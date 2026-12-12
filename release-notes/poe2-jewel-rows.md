@@ -3,3 +3,4 @@
 - Item hover on a unique base now says the price list below is the uniques that drop on it.
 - PoE 2 Gear page: the paper doll's weapon slot and weapon tiles use PoE 2's own weapon kinds (crossbows, spears, flails, quarterstaves, talismans, traps), and the off hand slot covers bucklers and foci, so every slot and tile has art and bases.
 - PoE 2 Gear page: bases new in 1.0 that have no rank yet count as rank 3 until they get a real one, so nothing hides them by accident. Runeforged and Runemastered bases keep their own ranks.
+- PoE 2 Gear page: Runemastered and Runeforged bases fold into one row each that you can open, and setting that row's rank sets them all.

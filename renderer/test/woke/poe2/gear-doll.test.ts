@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { setupPoe2Filter, teardownPoe2Filter } from '../../helpers/poe2/poe2-filter'
 import { catsOf, gearView, kindLabel } from '@/web/woke/loot-filter/base-ranks-view'
 import { allGearBases, baseInfo, kindIcon } from '@/web/woke/loot-filter/gear-bases'
+import { familyOf, foldFamilies } from '@/web/woke/loot-filter/base-families'
 
 describe('PoE 2 gear doll', () => {
   beforeAll(setupPoe2Filter, 60_000)
@@ -26,5 +27,13 @@ describe('PoE 2 gear doll', () => {
     expect(catsOf('weapon', null)).toContain('Crossbow')
     expect(catsOf('shield', null)).toEqual(['Shield', 'Buckler', 'Focus'])
     expect(kindLabel('Warstaff')).toBe('Quarterstaves')
+  })
+  // Guy 2026-12-12: "put all the runeforged stuff under one line item drilldown".
+  it('Runemastered and Runeforged bases fold into one row each', () => {
+    const bases = allGearBases().filter(b => /^(Runemastered|Runeforged) /.test(b))
+    expect(bases.length).toBeGreaterThan(10)
+    const rows = foldFamilies([...bases, 'Claymore'], b => familyOf(b, baseInfo(b).icon))
+    expect(rows.filter(r => r.kind === 'family').map(r => r.kind === 'family' ? r.family.label : '')).toEqual(expect.arrayContaining(['Runemastered']))
+    expect(rows.filter(r => r.kind === 'base').map(r => r.kind === 'base' ? r.base : '')).toEqual(['Claymore'])
   })
 })

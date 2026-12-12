@@ -17,6 +17,12 @@ const RULES: Array<[RegExp, Family]> = [
   [/MaskCrown|Helmet(StrDex|DexInt)R$/, { id: 'crown', label: 'Crowns and masks' }]
 ]
 
+// By name, before the art (PoE 2's variants of a plain base).
+const NAME_RULES: Array<[RegExp, Family]> = [
+  [/^Runemastered /, { id: 'runemastered', label: 'Runemastered' }],
+  [/^Runeforged /, { id: 'runeforged', label: 'Runeforged' }]
+]
+
 // The art path inside a poecdn "gen/image" URL, or null.
 export function artPath (icon: string | null | undefined): string | null {
   // PoE 2 art shipped with the app: /images/poe2-art/<path under 2DItems>.png
@@ -34,7 +40,10 @@ const cache = new Map<string, Family | null>()
 export function familyOf (name: string, icon: string | null | undefined): Family | null {
   if (cache.has(name)) return cache.get(name)!
   const path = artPath(icon)
-  let fam = path ? RULES.find(([re]) => re.test(path))?.[1] ?? null : null
+  // PoE 2's Runemastered and Runeforged bases share their plain base's art,
+  // so they fold by name (Guy 2026-12-12: "all the runeforged stuff under one
+  // line item drilldown").
+  let fam = NAME_RULES.find(([re]) => re.test(name))?.[1] ?? (path ? RULES.find(([re]) => re.test(path))?.[1] ?? null : null)
   // Jet Amulet and an orb share talisman art.
   if (fam?.id === 'talisman' && !/Talisman$/.test(name)) fam = null
   cache.set(name, fam)
