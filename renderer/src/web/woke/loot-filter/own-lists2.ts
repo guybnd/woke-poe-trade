@@ -25,22 +25,45 @@ const CLASS_OF: Record<string, string> = {
   TowerAugment: 'Tablet',
   VaultKey: 'Vault Keys',
   ExpeditionLogbook: 'Expedition Logbooks',
-  BrequelFruit: 'Wombgifts'
+  BrequelFruit: 'Wombgifts',
+  Jewel: 'Jewels',
+  Charm: 'Charms',
+  Relic: 'Relics'
+}
+// Classes that depend on the name: uncut gems and flasks.
+function classOf2 (cat: string, name: string): string | undefined {
+  if (cat === 'UncutSkillGem') return /Support/.test(name) ? 'Uncut Support Gems' : /Spirit/.test(name) ? 'Uncut Spirit Gems' : 'Uncut Skill Gems'
+  if (cat === 'Flask') return /Mana/.test(name) ? 'Mana Flasks' : 'Life Flasks'
+  return CLASS_OF[cat]
 }
 
 // The Loot tab's PoE 2 category for an item, by its craft category and name.
 export function category2 (cat: string, name: string): string | null {
   switch (cat) {
     case 'Currency':
+      // poe.ninja's PoE 2 pages: Verisium, Forgemarks, Expedition.
+      if (/Verisium|Starlit Ore$/.test(name)) return 'verisium2'
+      if (/Alloy$|Flux( \(Level \d+\))?$|Infuser$/.test(name)) return 'alloys2'
+      if (/^(Crimson|Scarlet|Vermilion|Sanguine|Sovereign|Eternal|Auric|Incurable|Undying) |^Bloodvial |^Raw Bloodstone$/.test(name)) return 'forge2'
+      if (/Artifact$|^Exotic Coinage$/.test(name)) return 'exped2'
       if (/Essence of /.test(name)) return 'essences2'
       if (/Catalyst$/.test(name)) return 'catalysts2'
-      if (/ Liquid |^Distilled /.test(name)) return 'emotions2'
+      if (/ Liquid |^Liquid |^Distilled /.test(name)) return 'emotions2'
       if (/Splinter$/.test(name)) return 'splinters2'
       if (/(Collarbone|Jawbone|Rib|Cranium|Vertebrae|Finger)$/.test(name)) return 'abyss2'
-      if (/(Orb|Shard)$|^Orb of |^Scroll of Wisdom$|Scrap$|Whetstone$|Bauble$|Prism$|Etcher$/.test(name)) return 'orbs2'
+      if (/(Orb|Shard)$|Orb of |^Mirror of Kalandra$|^Scroll of Wisdom$|Scrap$|Whetstone$|Bauble$|Prism$|Etcher$/.test(name)) return 'orbs2'
       return 'currother2'
     case 'Omen': return /^Omen of /.test(name) ? 'omens2' : 'keys2'
-    case 'SoulCore': return 'augments2'
+    case 'SoulCore':
+      if (/Soul Core/.test(name)) return 'cores2'
+      if (/\bRune\b/.test(name)) return 'runes2'
+      if (/ Idol$|^Idol of /.test(name)) return 'idols2'
+      return 'augments2'
+    case 'UncutSkillGem': return /Support/.test(name) ? 'gemsup2' : /Spirit/.test(name) ? 'gemspirit2' : 'gemskill2'
+    case 'Jewel': return 'jewels2'
+    case 'Charm': return 'charms2'
+    case 'Flask': return 'flasks2'
+    case 'Relic': return 'relics2'
     case 'BrequelFruit': return 'wombgifts2'
     case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
       return name === 'Expedition Logbook' ? 'keys2' : 'frag2'
@@ -57,9 +80,10 @@ export function listRows2 (items: Iterable<Poe2DataItem>): ListRow[] {
     if (it.namespace !== 'ITEM' || !it.name || seen.has(it.name)) continue
     const cat = it.craftable?.category ?? ''
     const id = category2(cat, it.name)
-    if (!id || !CLASS_OF[cat]) continue
+    const cls = classOf2(cat, it.name)
+    if (!id || !cls) continue
     seen.add(it.name)
-    out.push([it.name, CLASS_OF[cat], P2_TYPE + id])
+    out.push([it.name, cls, P2_TYPE + id])
   }
   return out
 }

@@ -17,19 +17,22 @@ import type { CStep, SectionMode } from './currency-settings'
 export const JEWEL_CATEGORIES: LootCategory[] = [
   { id: 'jewabyss', name: 'Abyss jewels', art: 'Murderous Eye Jewel' },
   { id: 'jewplain', name: 'Jewels', art: 'Cobalt Jewel' },
-  { id: 'jewclus', name: 'Cluster jewels', art: 'Large Cluster Jewel' }
+  { id: 'jewclus', name: 'Cluster jewels', art: 'Large Cluster Jewel' },
+  // PoE 2's (own-lists2.ts).
+  { id: 'jewels2', name: 'Jewels', art: 'Sapphire' }
 ]
 export const JEWEL_IDS = new Set(JEWEL_CATEGORIES.map(x => x.id))
 // Both start Always: each row shows at its set look; By price on the
 // section puts them on the price ladder instead (Guy 2026-11-28).
 // Cluster jewels start By price (Guy 2026-11-30): poe.ninja prices them, and
 // Always showed every cheap base. The fractured row keeps its Decent floor.
-export const JEWEL_MODES: Record<string, SectionMode> = { jewabyss: 'always', jewplain: 'always' }
+export const JEWEL_MODES: Record<string, SectionMode> = { jewabyss: 'always', jewplain: 'always', jewels2: 'always' }
 
 export const JEWEL_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   jewabyss: { text: [150, 215, 120], color: 'Green', shape: 'Raindrop' },
   jewplain: { text: [120, 190, 240], color: 'Blue', shape: 'Raindrop' },
-  jewclus: { text: [225, 195, 120], color: 'Yellow', shape: 'Raindrop' }
+  jewclus: { text: [225, 195, 120], color: 'Yellow', shape: 'Raindrop' },
+  jewels2: { text: [120, 190, 240], color: 'Blue', shape: 'Raindrop' }
 }
 
 export const ABYSS_BASES = ['Assembled Eye Jewel', 'Ghastly Eye Jewel', 'Hypnotic Eye Jewel', 'Murderous Eye Jewel', 'Searching Eye Jewel']

@@ -29,5 +29,7 @@ export function lootPriceText (v: number): string {
 export function sectionInGame (id: string, kind: string): boolean {
   const own2 = /2$/.test(id)
   if (!isPoe2Loot()) return !own2
-  return own2 || (kind !== 'currency' && kind !== 'fragments')
+  // Uniques sort into the same sections in both games; every other page
+  // lists only PoE 2's own.
+  return own2 || kind === 'uniques'
 }

@@ -46,6 +46,15 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await crossbows.click()
   await expect(crossbows).toHaveAttribute('aria-pressed', 'false')
   await overlay.snap('poe2 loot tab, levelling')
+  // PoE 2's own pages, laid out as PoE 1's: uncut gems, jewels, charms, relics.
+  for (const id of ['gems', 'jewels', 'flasks', 'league']) await expect(page.locator(`[data-loot-class="${id}"]`)).toHaveCount(1)
+  await expect(page.locator('[data-loot-class="cards"]')).toHaveCount(0)
+  await page.locator('[data-loot-class="gems"]').click()
+  await expect(page.locator('[data-currency-cat="gemskill2"]')).toBeVisible()
+  await expect(page.locator('[data-currency-cat="gemexc"]')).toHaveCount(0)
+  await overlay.snap('poe2 loot tab, uncut gems')
+  await page.locator('[data-loot-class="currency"]').click()
+  for (const id of ['runes2', 'cores2', 'idols2', 'forge2', 'verisium2', 'exped2']) await expect(page.locator(`[data-currency-cat="${id}"]`)).toHaveCount(1)
 })
 
 test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', async ({ overlay, fakeApp }) => {

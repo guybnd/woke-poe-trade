@@ -7,14 +7,13 @@ import fs from 'fs'
 import path from 'path'
 import * as Data from '@/assets/data'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
-import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
+import { DEFAULT_BUILD_RULES, CATEGORY_CLASSES2, WEAPON_CLASSES2 } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
-import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, CURRENCY_TYPE, kindOf } from '@/web/woke/loot-filter/currency-weights'
 import { OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
 import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
-import { CATEGORY_CLASSES2, WEAPON_CLASSES2 } from '@/web/woke/loot-filter/build-rules'
 import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
-import { ownTables2, category2 } from '@/web/woke/loot-filter/own-lists2'
+import { ownTables2, category2, listRows2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { formatCondition, parseFilter } from '@/web/woke/loot-filter/parse'
@@ -142,7 +141,7 @@ describe('PoE 2 item lists', () => {
     expect(category2('Currency', 'Essence of Battle')).toBe('essences2')
     expect(category2('Currency', 'Diluted Liquid Ire')).toBe('emotions2')
     expect(category2('Omen', "Olroth's Saga")).toBe('keys2')
-    expect(category2('SoulCore', 'Soul Core of Tacati')).toBe('augments2')
+    expect(category2('SoulCore', 'Soul Core of Tacati')).toBe('cores2')
     expect(own.lists.find(r => r[0] === 'Divine Orb')?.[1]).toBe('Stackable Currency')
     expect(own.lists.find(r => r[0] === 'Omen of Light')?.[1]).toBe('Omen')
     // Prices in exalts: an Exalted Orb is 1, a Divine Orb many.
@@ -306,5 +305,58 @@ describe('keepPoe2Conditions', () => {
     expect(doc.blocks.map(b => !!b.disabled)).toEqual([false, true, true, false])
     expect(doc.blocks[0].conditions.map(c => c.key)).toEqual(['Rarity'])
     expect(shared.map(c => c.key)).toEqual(['Rarity', 'Foulborn'])
+  })
+})
+
+describe('PoE 2 sections come from its own item classes and poe.ninja categories', () => {
+  const GEAR = new Set(['Amulet', 'Ring', 'Belt', 'Body Armour', 'Boots', 'Gloves', 'Helmet', 'Buckler', 'Shield', 'Focus', 'Quiver',
+    'Bow', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Sceptre', 'Spear', 'Staff', 'Talisman',
+    'TrapTool', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Wand', 'Warstaff'])
+  // Gear has its own rules; waystones the tier rules; gems with skills in
+  // them, quest items and Prospero's Coin aren't loot rows.
+  const NOT_ROWS = new Set(['Map', 'QuestItem', 'Support Skill Gem', 'Active Skill Gem', 'MetaSkillGem', 'AssassinCoin', 'Incubator'])
+  const loot = () => items.filter(it => it.namespace === 'ITEM' && it.craftable?.category && !GEAR.has(it.craftable.category) && !NOT_ROWS.has(it.craftable.category) && !/^\[DNT\]/.test(it.name))
+
+  it('gives every PoE 2 loot item class a section', () => {
+    const missing = [...new Set(loot().filter(it => category2(it.craftable!.category!, it.name) == null).map(it => it.craftable!.category!))]
+    expect(missing).toEqual([])
+  })
+
+  it('sorts poe.ninja\'s PoE 2 pages into their own sections, with little left in Other', () => {
+    const at = (name: string) => { const it = items.find(i => i.namespace === 'ITEM' && i.name === name)!; return category2(it.craftable!.category!, name) }
+    expect(at('Greater Orb of Augmentation')).toBe('orbs2')
+    expect(at('Mirror of Kalandra')).toBe('orbs2')
+    expect(at('Liquid Despair')).toBe('emotions2')
+    expect(at('Liquid Verisium')).toBe('verisium2')
+    expect(at('Crimson Leather')).toBe('forge2')
+    expect(at('Bloodvial of Komaki')).toBe('forge2')
+    expect(at('Sovereign Alloy')).toBe('alloys2')
+    expect(at('Thaumaturgic Flux (Level 12)')).toBe('alloys2')
+    expect(at('Black Scythe Artifact')).toBe('exped2')
+    expect(at('Adept Rune')).toBe('runes2')
+    expect(at("Atziri's Soul Core of Alacrity")).toBe('cores2')
+    expect(at('Bear Idol')).toBe('idols2')
+    expect(at('Uncut Spirit Gem (Level 10)')).toBe('gemspirit2')
+    expect(at('Sapphire')).toBe('jewels2')
+    expect(at('Golden Charm')).toBe('charms2')
+    expect(at('Urn Relic')).toBe('relics2')
+    const other = loot().filter(it => it.craftable!.category === 'Currency' && category2('Currency', it.name) === 'currother2')
+    expect(other.length).toBeLessThan(30)
+  })
+
+  it('every section a PoE 2 row lands in is a real section on its page, and its class is one PoE 2 knows', () => {
+    const rows = listRows2(items)
+    const ids = new Set(ALL_CATEGORIES.map(c => c.id))
+    expect(rows.map(r => r[2].slice(4)).filter(id => !ids.has(id))).toEqual([])
+    expect([...new Set(rows.map(r => r[1]))].filter(c => !NAMES.classes.has(c))).toEqual([])
+    expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'jewels', 'flasks', 'league']))
+  })
+
+  it('writes uncut gems, jewels and relics into the PoE 2 filter, and every rule still parses', () => {
+    const doc = compose('3-STRICT').doc
+    const live = doc.blocks.filter(b => !b.disabled)
+    const named = (cls: string) => live.some(b => b.conditions.some(c => c.key === 'Class' && c.values.includes(cls)))
+    for (const cls of ['Uncut Skill Gems', 'Uncut Support Gems', 'Jewels', 'Relics']) expect(named(cls), cls).toBe(true)
+    expect(validateFilter(doc).map(p => p.message)).toEqual([])
   })
 })
