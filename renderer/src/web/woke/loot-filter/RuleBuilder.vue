@@ -93,6 +93,7 @@ import type { NameCheck } from './rules'
 import type { OwnRule } from './rules'
 import { everyDrop } from './drops'
 import { gearDrops2 } from './step-pile'
+import { baseFactsVersion } from './base-facts'
 import { isPoe2Loot } from './loot-game'
 import { matchItem } from './match'
 import { groupName } from './groups'
@@ -121,7 +122,15 @@ const kinds = game2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
 // and waystones at area level 80 (every third base, so a change stays quick).
 // The old PoE 2 editor counts its own samples (testCatches).
 const TEST_AT = game2 ? 'at area level 80' : 'at T16'
-const TEST_SET = props.poe2 ? [] : game2 ? gearDrops2(80).filter((_, i) => i % 3 === 0) : everyDrop(83)
+const TEST_SET1 = props.poe2 || game2 ? [] : everyDrop(83)
+// PoE 2's base table loads with the filter: read again once it's in.
+let set2: { v: number, drops: ReturnType<typeof gearDrops2> } | null = null
+function testSet () {
+  if (!game2 || props.poe2) return TEST_SET1
+  const v = baseFactsVersion()
+  if (set2?.v !== v) set2 = { v, drops: gearDrops2(80).filter((_, i) => i % 3 === 0) }
+  return set2.drops
+}
 
 function kindAt (key: string) {
   return conditionKind(key, kinds)
@@ -166,17 +175,18 @@ const problem = computed(() => ruleProblem(props.rule, names.value, kinds))
 // How much of a pretend map's loot the rule catches, in the filter as it is.
 const catches = computed(() => {
   const doc = props.store.doc.value
-  const none = { count: 0, total: TEST_SET.length, examples: [] as string[] }
+  const set = testSet()
+  const none = { count: 0, total: set.length, examples: [] as string[] }
   if (!doc || problem.value || !props.rule.on) return none
   const tier = ruleTier(props.rule)
   if (props.testCatches) return props.testCatches(doc, tier)
   if (props.poe2) return none
-  const hit = TEST_SET.filter(d => {
+  const hit = set.filter(d => {
     const b = matchItem(doc, d.facts).final?.block
     return b?.type === RULE_TYPE && b.tier === tier
   })
   const names = hit.map(d => `${d.facts.rarity === 'Normal' || !d.facts.rarity || d.facts.itemClass === 'Stackable Currency' ? '' : `${d.facts.rarity.toLowerCase()} `}${d.facts.baseType ?? d.label}`)
-  return { count: hit.length, total: TEST_SET.length, examples: [...new Set(names)].slice(0, 4) }
+  return { count: hit.length, total: set.length, examples: [...new Set(names)].slice(0, 4) }
 })
 
 const previewText = computed(() => props.rule.conditions.find(c => c.key === 'BaseType')?.values[0] ?? props.rule.name)

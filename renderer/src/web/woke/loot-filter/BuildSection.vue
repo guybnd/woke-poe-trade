@@ -86,7 +86,8 @@ const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases 
 function setArchetype (v: string) {
   const a = ARCHETYPES.find(x => x.key === v)
   if (!a || a.key === 'custom') return
-  p.value.weapons = { on: w.value.on, archetype: a.key, classes: [] }
+  // Off-hands picked by hand stay picked.
+  p.value.weapons = { on: w.value.on, archetype: a.key, classes: [], ...(w.value.offHands ? { offHands: w.value.offHands } : {}) }
   clearLvDefences(c.value)
 }
 function toggleWeapon (k: string) {

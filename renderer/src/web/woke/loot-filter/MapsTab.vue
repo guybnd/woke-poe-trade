@@ -8,7 +8,7 @@
       <WInfo v-if="poe2" text="Waystones show by tier: most are worth little.
 - Waystones under the tier you pick hide.
 - Past tier 16, every waystone hides." />
-      <WInfo v-else text=""Normal maps show by tier, not price: most are worth under a chaos.
+      <WInfo v-else text="Normal maps show by tier, not price: most are worth under a chaos.
 - Maps under the tier you pick hide. Past tier 16, only special maps show.
 - **Endgame**, **Guardian and Citadel** and **Blighted** maps are priced by poe.ninja.
 - **Originator**, **Content mods** and **Corrupted** have no price: they start from a guess (**est.**), and you set the step or price.
