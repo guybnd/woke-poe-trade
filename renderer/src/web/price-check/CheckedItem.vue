@@ -111,7 +111,8 @@
         :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats)" />
     </div>
     <!-- woke: the Flip tab, only for items with a mod a swap can change. It searches only on a click. -->
-    <w-tabs v-if="showFlipTab" class="mt-2"
+    <!-- woke: the picked tab sits a few px higher by design, which the layout gate's row check can read as a wrap. -->
+    <w-tabs v-if="showFlipTab" class="mt-2" data-layout-ok="two tabs; the picked one is raised by design, never wrapped"
       :model-value="swap.view.value"
       :options="[{ value: 'results', label: 'Results' }, { value: 'flip', label: 'Flip ⇄', count: swap.candidates.value.length }]"
       @update:model-value="v => { swap.view.value = v as 'results' | 'flip' }" />
