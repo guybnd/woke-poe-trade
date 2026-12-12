@@ -16,7 +16,8 @@ const PLURAL: Partial<Record<ItemCategory, string>> = {
   [ItemCategory.BodyArmour]: 'body armours',
   [ItemCategory.Gem]: 'skill gems',
   [ItemCategory.DivinationCard]: 'divination cards',
-  [ItemCategory.Focus]: 'foci'
+  [ItemCategory.Focus]: 'foci',
+  [ItemCategory.Trap]: 'traps'
 }
 const plural = (c: ItemCategory) => PLURAL[c] ?? `${c.toLowerCase()}s`
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

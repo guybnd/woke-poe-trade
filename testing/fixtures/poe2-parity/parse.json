@@ -6638,6 +6638,390 @@
    }
   ]
  },
+ "RareTrap.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Brazier Trap",
+   "refName": "Brazier Trap",
+   "tradeTag": null
+  },
+  "category": "TrapTool",
+  "rarity": "Rare",
+  "itemLevel": 29,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Ignites you inflict spread to other Enemies that\nstay within 1.5 metres for 0.5 seconds",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3314057862"
+     ],
+     "implicit": [
+      "implicit.stat_3314057862"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "#% increased Physical Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1509134228"
+     ],
+     "fractured": [
+      "fractured.stat_1509134228"
+     ],
+     "enchant": [
+      "enchant.stat_1509134228"
+     ],
+     "rune": [
+      "rune.stat_1509134228"
+     ],
+     "desecrated": [
+      "desecrated.stat_1509134228"
+     ],
+     "crafted": [
+      "crafted.stat_1509134228"
+     ]
+    },
+    "values": [
+     27
+    ]
+   },
+   {
+    "ref": "# to Accuracy Rating",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_691932474",
+      "explicit.stat_803737631"
+     ],
+     "implicit": [
+      "implicit.stat_803737631"
+     ],
+     "fractured": [
+      "fractured.stat_691932474",
+      "fractured.stat_803737631"
+     ],
+     "enchant": [
+      "enchant.stat_803737631"
+     ],
+     "rune": [
+      "rune.stat_691932474",
+      "rune.stat_803737631"
+     ],
+     "desecrated": [
+      "desecrated.stat_691932474",
+      "desecrated.stat_803737631"
+     ],
+     "crafted": [
+      "crafted.stat_691932474",
+      "crafted.stat_803737631"
+     ]
+    },
+    "values": [
+     66
+    ]
+   },
+   {
+    "ref": "Adds # to # Physical Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1940865751"
+     ],
+     "fractured": [
+      "fractured.stat_1940865751"
+     ],
+     "rune": [
+      "rune.stat_1940865751"
+     ],
+     "desecrated": [
+      "desecrated.stat_1940865751"
+     ],
+     "crafted": [
+      "crafted.stat_1940865751"
+     ]
+    },
+    "values": [
+     10.5
+    ]
+   },
+   {
+    "ref": "Adds # to # Fire Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_709508406"
+     ],
+     "fractured": [
+      "fractured.stat_709508406"
+     ],
+     "enchant": [
+      "enchant.stat_709508406"
+     ],
+     "rune": [
+      "rune.stat_709508406"
+     ],
+     "desecrated": [
+      "desecrated.stat_709508406"
+     ],
+     "crafted": [
+      "crafted.stat_709508406"
+     ]
+    },
+    "values": [
+     17.5
+    ]
+   },
+   {
+    "ref": "# to Level of all Trap Skills",
+    "type": "fractured",
+    "trade": {
+     "explicit": [
+      "explicit.stat_239953100"
+     ],
+     "fractured": [
+      "fractured.stat_239953100"
+     ],
+     "desecrated": [
+      "desecrated.stat_239953100"
+     ]
+    },
+    "values": [
+     3
+    ]
+   },
+   {
+    "ref": "# to Level of all Trap Skills",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_239953100"
+     ],
+     "fractured": [
+      "fractured.stat_239953100"
+     ],
+     "desecrated": [
+      "desecrated.stat_239953100"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "# to Intelligence",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_328541901"
+     ],
+     "implicit": [
+      "implicit.stat_328541901"
+     ],
+     "fractured": [
+      "fractured.stat_328541901"
+     ],
+     "enchant": [
+      "enchant.stat_328541901"
+     ],
+     "rune": [
+      "rune.stat_328541901"
+     ],
+     "desecrated": [
+      "desecrated.stat_328541901"
+     ],
+     "crafted": [
+      "crafted.stat_328541901"
+     ]
+    },
+    "values": [
+     16
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_239953100",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1509134228",
+         "value": {
+          "min": 25
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1940865751",
+         "value": {
+          "min": 9
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_709508406",
+         "value": {
+          "min": 15
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_intelligence",
+         "value": {
+          "min": 14
+         },
+         "disabled": false
+        },
+        {
+         "id": "implicit.stat_3314057862",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_239953100",
+         "value": {
+          "min": 2
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_691932474",
+         "value": {
+          "min": 59
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_803737631",
+         "value": {
+          "min": 59
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "dps": {
+         "min": 115
+        },
+        "edps": {
+         "min": 48
+        },
+        "pdps": {
+         "min": 66
+        },
+        "aps": {
+         "min": 1.65
+        },
+        "crit": {
+         "min": 10
+        }
+       }
+      }
+     },
+     "type": "Brazier Trap"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_239953100",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 29
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Brazier Trap"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareWaystoneT15Corrupted.txt": {
   "item": {
    "namespace": "ITEM",
