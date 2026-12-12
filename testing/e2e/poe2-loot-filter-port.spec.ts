@@ -55,8 +55,9 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBeGreaterThan(150)
   const moved = (await panel.boundingBox())!
   await overlay.snap('poe2 alt f card moved')
-  // Alt+F on another item: the card stays where you dropped it, not beside
-  // the stash or inventory.
+  // Back in the game, Alt+F on another item: the card opens where you
+  // dropped it, not beside the stash or inventory.
+  fakeApp.focusGame(true)
   await overlay.copyItem(ANNUL, 'Alt + F')
   const next = page.locator('[data-currency-card="Orb of Annulment"]')
   await expect(next).toBeVisible({ timeout: 30_000 })
