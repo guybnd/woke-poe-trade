@@ -68,6 +68,17 @@ describe('levelling in PoE 2', () => {
     const wis = verdict(doc, stack('Scroll of Wisdom'), 10)
     expect(wis.note).not.toMatch(/levelling/)
     expect(wis.tier).toBe('s1')
+    // Guy 2026-12-12: "wisdom scroll should not be normal! small maximum",
+    // at every strictness, area and stack size.
+    for (const lv of ['1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT']) {
+      const d = poe2Filter(lv)
+      for (const area of [2, 10, 40, 64, 65, 80]) {
+        for (const n of [1, 10, 40]) {
+          const v = verdict(d, ['Item Class: Stackable Currency', 'Rarity: Currency', 'Scroll of Wisdom', '--------', `Stack Size: ${n}/40`], area)
+          expect([lv, area, n, v.visibility === 'Hide' || v.tier === 's1']).toEqual([lv, area, n, true])
+        }
+      }
+    }
   })
   it('quest-like items: trial keys show in quest green; trial coins, vault and pinnacle keys always show', () => {
     for (const lv of ['3-STRICT', '5-UBER-STRICT']) {

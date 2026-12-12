@@ -1,0 +1,1 @@
+- PoE 2 loot filter: league currency (Forgemarks and Bloodmarks such as Crimson Copper, Verisium, Breach catalysts and splinters, Expedition, Abyss bones, Delirium emotions, Wombgifts) now has its own mechanic colour on the default palette, instead of looking like any orb. Scroll of Wisdom never shows louder than Small.

@@ -2,7 +2,7 @@
 // reserved for maps, cards need a different one"): a shape on the minimap
 // tells the class at a glance.
 import { describe, it, expect } from 'vitest'
-import { ALL_CATEGORIES, CAT_LOOK, CLASS_ICON, catColour, currencyLook, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, CAT_LOOK, CLASS_ICON, LEAGUE_CURRENCY2, catColour, currencyLook, kindOf } from '@/web/woke/loot-filter/currency-weights'
 import { SPECIAL_LOOK } from '@/web/woke/loot-filter/special-gear'
 import { FLASK_LOOK } from '@/web/woke/loot-filter/flask-classes'
 import { CARD_LOOK } from '@/web/woke/loot-filter/card-classes'
@@ -54,5 +54,21 @@ describe('minimap shapes', () => {
     expect(Math.max(...grounds('relics2')[0]!.slice(0, 3))).toBeLessThan(80)
     // Other classes keep their class icon colour.
     expect(catColour('essences2', c).color).toBe(CLASS_ICON.currency!.color)
+  })
+
+  // Guy 2026-12-12, on a Crimson Copper that looked like any orb: "league
+  // currency should have special color".
+  it('PoE 2 league currency (Forgemarks, Verisium, Breach...) has its own colour on Classic, not the orbs look', () => {
+    const c = { steps: {}, cats: {}, chaseLook: undefined, mapLook: undefined } as unknown as Parameters<typeof currencyLook>[2]
+    const look = (cat: string) => [1, 2, 3, 4].map(s => { const l = currencyLook(s as 1, cat, c); return [l.background, l.text, l.border] })
+    for (const cat of LEAGUE_CURRENCY2) {
+      expect([cat, kindOf(cat)]).toEqual([cat, 'currency'])
+      expect([cat, catColour(cat, c).color]).not.toEqual([cat, CLASS_ICON.currency!.color])
+      expect(look(cat)).not.toEqual(look('orbs2'))
+      // Light text on a dark ground at every step.
+      for (const [bg, tx] of look(cat)) expect(Math.max(...bg!.slice(0, 3)) + 100).toBeLessThan(Math.max(...tx!.slice(0, 3)))
+    }
+    // Core crafting currency keeps the currency ladder.
+    for (const cat of ['orbs2', 'essences2', 'omens2', 'runes2', 'cores2']) expect(catColour(cat, c).color).toBe(CLASS_ICON.currency!.color)
   })
 })
