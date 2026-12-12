@@ -8,11 +8,13 @@ import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
-import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, randomDropsFirst, tieredMapBase } from './tip-content'
+import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, parseGemVariant, randomDropsFirst, tieredMapBase } from './tip-content'
 import { isNinjaRowType } from './ninja-row-types'
 import type { TipCorpse, TipKind, TipModel, TipPack } from './tip-content'
 import { isCorpse } from '../../shared/corpses'
-import { hideTip, marketFromRow, onTipHide, showTipAt } from './tooltip'
+import { hideTip, marketFromRow, onTipHide, showTipAt, tip } from './tooltip'
+import { levelWheel } from './level-wheel'
+import type { LevelWheel } from './level-wheel'
 import { retireHint } from '../../shared/hints'
 import { offerItem, openItemMenu } from './item-menu'
 import { kindOfName, uniqueModLines } from './item-menu-logic'
@@ -498,6 +500,7 @@ let closed: HTMLElement | null = null
 function leave () {
   closed = hovered
   hovered = null
+  wheelAt = null
   clearInterval(watch)
   hideTip()
 }
@@ -578,6 +581,40 @@ function watchHover () {
     if (!e.relatedTarget && hovered) { leave(); closed = null }
   })
   document.addEventListener('mousemove', () => { if (stale) reshow() }, { passive: true })
+  document.addEventListener('wheel', wheelLevel, { passive: false })
+}
+
+// A PoE 2 gem's tooltip has a level bar (TipLevelBar.vue): while it's up, the
+// mouse wheel over the row moves the level (level-wheel.ts). Before the
+// tooltip shows (a wheel passing over the rows), and at either end of the
+// range, the list scrolls as ever.
+let wheelSeq = 0
+// The level asked for last, ahead of the tooltip catching up: quick notches
+// each count.
+let wheelAt: number | null = null
+const wheelState: LevelWheel = { px: 0, dir: 0 }
+function wheelLevel (e: WheelEvent) {
+  const el = hovered
+  const shown = tip.value?.content
+  if (!el || live !== el || shown?.kind !== 'lookup' || !shown.model.level) return
+  const ref = refs.get(el)
+  if (!ref?.name) return
+  const range = shown.model.level
+  const from = wheelAt ?? range.at
+  const step = levelWheel(wheelState, e, from, range)
+  if (!step.take) return
+  e.preventDefault()
+  if (step.at === from) return
+  wheelAt = step.at
+  const { quality, corrupted } = parseGemVariant(ref.variant)
+  const variant = `${step.at}${quality ? `/${quality}` : ''}${corrupted ? 'c' : ''}`
+  const mine = ++wheelSeq
+  tipFor({ ...ref, variant }).then(({ model, market, uniques, effects }) => {
+    if (mine !== wheelSeq || hovered !== el || live !== el || !model || tip.value?.content.kind !== 'lookup') return
+    const note = ref.note ? [ref.note.split('\n').map(text => [{ text, tone: 'dim' as const }])] : []
+    // This level's own price, not the hovered copy's.
+    showTipAt(el, { kind: 'lookup', model: note.length ? { ...model, sections: [...model.sections, ...note] } : model, market, uniques, effects }, { menu: menuOwner(el) != null })
+  }).catch(() => {})
 }
 
 // Dock cards take clicks while the game has focus. Leaving one makes the window

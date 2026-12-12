@@ -1,5 +1,6 @@
 import type { PriceItem } from '../../market/types'
 import type { TipContent } from '../../ui/tooltip/tooltip'
+import type { TipModel } from '../../ui/tooltip/tip-content'
 
 // Answers the search palette shows as cards: currency maths, countdowns, boss
 // and recipe facts and the like. Each lookup is a plain function from the
@@ -28,7 +29,8 @@ export interface LookupRow {
 // items, each named short with its item tooltip ("Clear" for Clear Oil): the
 // tooltip gives that item's own price.
 export interface LookupTableRow {
-  cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[] }>
+  // `hi`: a number that changed from the row above (a gem's level table).
+  cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[], hi?: boolean }>
   chaos?: number | null
 }
 
@@ -48,7 +50,13 @@ export interface LookupSection {
   rows?: LookupRow[]
   text?: string[]
   // Columns of plain cells; the price, when given, goes in at `priceAt`.
-  table?: { head: string[], priceAt?: number, rows: LookupTableRow[] }
+  // `numeric`: every column after the first is numbers, set right and kept
+  // on one line (a gem's level table).
+  table?: { head: string[], priceAt?: number, rows: LookupTableRow[], numeric?: boolean }
+  // An item's own tooltip, drawn in place (a PoE 2 gem's side in Ctrl+Space).
+  tip?: TipModel
+  // The same tooltip at another level: the mouse wheel over it moves the level.
+  tipAt?: (level: number) => TipModel
   sort?: LookupSort
 }
 

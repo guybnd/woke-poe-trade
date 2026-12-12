@@ -199,10 +199,21 @@ export function buildAll (src, opts = {}) {
   return { stats, items }
 }
 
-/** What finishItems reads besides the build: renames (filter-names.json) and the wiki's uniques. */
+/** What finishItems reads besides the build: renames (filter-names.json), the
+ *  wiki's uniques, and which gems the game (gem-levels.json, from its files)
+ *  and the trade site (the trade sync's saved list) still have. */
 export function finishSources () {
   const read = f => JSON.parse(fs.readFileSync(path.join(DATA, 'poe2', f), 'utf8'))
-  return { renamed: read('filter-names.json').renamed ?? {}, wikiUniques: read('uniques.json').uniques ?? {} }
+  const tradeFile = path.join(ROOT, 'testing/fixtures/poe2-trade2/items.json')
+  const trade = fs.existsSync(tradeFile) ? JSON.parse(fs.readFileSync(tradeFile, 'utf8')) : []
+  return {
+    renamed: read('filter-names.json').renamed ?? {},
+    wikiUniques: read('uniques.json').uniques ?? {},
+    gems: {
+      game: new Set(Object.keys(read('gem-levels.json').gems ?? {})),
+      trade: new Set(trade.filter(r => r[0] === 'gem').map(r => r[2] ?? r[3]))
+    }
+  }
 }
 
 const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
