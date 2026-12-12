@@ -70,22 +70,57 @@ const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Ha
 const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Wands']
 // This game's one-handed weapon classes (a shield goes with them).
 export const oneHandedClasses = (): string[] => isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED
+// Off-hands while levelling (Guy 2026-12-12: "we should also be able to set
+// offhands"): one chip per kind, kept by your weapons unless picked by hand.
+// PoE 1: shields with a one-hander, quivers with a bow. PoE 2: shields and
+// bucklers with a one-handed melee weapon or sceptre, a focus with a wand or
+// sceptre, quivers with a bow (crossbows take none).
+export interface OffHandKind { key: string, label: string, classes: string[], with: string[] }
+const OFF_HANDS1: OffHandKind[] = [
+  { key: 'Shields', label: 'Shields', classes: ['Shields'], with: ONE_HANDED },
+  { key: 'Quivers', label: 'Quivers', classes: ['Quivers'], with: ['Bows'] }
+]
+const MELEE_ONE_HAND2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears']
+const OFF_HANDS2: OffHandKind[] = [
+  { key: 'Shields', label: 'Shields', classes: ['Tower Shields', 'Crest Shields', 'Targes'], with: MELEE_ONE_HAND2 },
+  { key: 'Bucklers', label: 'Bucklers', classes: ['Bucklers'], with: MELEE_ONE_HAND2 },
+  { key: 'Foci', label: 'Foci', classes: ['Foci'], with: ['Wands', 'Sceptres'] },
+  { key: 'Quivers', label: 'Quivers', classes: ['Quivers'], with: ['Bows'] }
+]
+export const offHandKinds = (): OffHandKind[] => isPoe2Loot() ? OFF_HANDS2 : OFF_HANDS1
+
 export interface LvTemplate {
   // Weapon classes kept; null keeps every one (Auto with no PoB weapons).
   weapons: string[] | null
   defences: number
-  shields: boolean
-  quivers: boolean
+  // Off-hand kinds kept (offHandKinds keys).
+  offHands: string[]
+  // Whether they were picked by hand rather than by the weapons.
+  offHandsPicked: boolean
 }
 export function lvTemplate (c: Mode, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null): LvTemplate {
   const kept = archetypeClasses({ weapons } as Presets, build?.weaponClasses ?? null)
   const list = kept ?? gameWeaponClasses()
+  const kinds = offHandKinds()
+  const picked = weapons.offHands?.filter(k => kinds.some(x => x.key === k))
   return {
     weapons: kept,
     defences: lvDefences(c, weapons, build?.rareBases ?? []),
-    shields: list.some(w => oneHandedClasses().includes(w)),
-    quivers: list.includes('Bows')
+    offHands: picked ?? kinds.filter(k => list.some(w => k.with.includes(w))).map(k => k.key),
+    offHandsPicked: picked != null
   }
+}
+// An off-hand chip clicked: the kept kinds with `key` flipped, picked by hand.
+export function toggleOffHand (c: Mode, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, key: string): Presets['weapons'] {
+  const now = lvTemplate(c, weapons, build).offHands
+  const next = now.includes(key) ? now.filter(k => k !== key) : [...now, key]
+  return { ...weapons, offHands: offHandKinds().map(k => k.key).filter(k => next.includes(k)) }
+}
+// Back to following the weapons.
+export function followOffHands (weapons: Presets['weapons']): Presets['weapons'] {
+  const rest = { ...weapons }
+  delete rest.offHands
+  return rest
 }
 
 // ---- looks ----
@@ -142,10 +177,9 @@ const BAND = 5
 export const MS_EARLY = ["Runner's", "Sprinter's"]
 export const MS_LATE = ["Stallion's", "Gazelle's", "Cheetah's", "Hellion's"]
 const ARMOUR = ['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Shields']
-// PoE 2's shields are four classes (filter-names.json); a focus is a caster's
-// off-hand and always shows like armour.
-const SHIELDS2 = ['Bucklers', 'Crest Shields', 'Targes', 'Tower Shields']
-const ARMOUR2 = ['Helmets', 'Body Armours', 'Gloves', 'Boots', ...SHIELDS2, 'Foci']
+// PoE 2's shields are four classes (filter-names.json), and a focus is a
+// caster's off-hand: all follow the off-hand chips (offHandKinds).
+const ARMOUR2 = ['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Bucklers', 'Crest Shields', 'Targes', 'Tower Shields', 'Foci']
 const JEWELLERY = ['Amulets', 'Rings', 'Belts']
 export const LV_JEWELLERY_BASES = [
   'Ruby Ring', 'Sapphire Ring', 'Topaz Ring', 'Two-Stone Ring',
@@ -249,7 +283,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const poe1 = !isPoe2Loot()
   const L = lvLast()
   const A = actEnd()
-  const g = { weapons: gameWeaponClasses(), armour: poe1 ? ARMOUR : ARMOUR2, shields: poe1 ? ['Shields'] : SHIELDS2 }
+  const g = { weapons: gameWeaponClasses(), armour: poe1 ? ARMOUR : ARMOUR2 }
   const until = (to: number) => lvConds(cfg, to)
   // From area `lo` to `hi`, inside the layer's own area.
   const from = (lo: number, hi = L): FilterCondition[] | null => {
@@ -338,12 +372,14 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const weaponsOf = t.weapons
   const others = weaponsOf ? g.weapons.filter(w => !weaponsOf.includes(w)) : []
   const mine = weaponsOf ?? g.weapons
-  const offHands = [...(t.shields ? [] : g.shields), ...(t.quivers ? [] : ['Quivers'])]
+  // Off-hands you don't use (other builds'), and whether quivers are yours.
+  const offHands = offHandKinds().filter(k => !t.offHands.includes(k.key)).flatMap(k => k.classes)
+  const quivers = t.offHands.includes('Quivers')
   // The game's base table (gear-bases.ts) says each base's defences.
   const offBases = offDefenceBases(t.defences, g.armour)
 
   // Rares: jewellery and boots always, other gear of your template.
-  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(t.quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
+  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
   // Other builds' weapons and off-hands, dimmed.
   const notMine = [...others, ...offHands]
   if (notMine.length) push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', notMine)], 1, 'rares for other builds', RARITY_RGB.Rare)
@@ -376,7 +412,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Your armour (and quivers for bows): every white and blue piece in Act 1,
   // then on a new base. NeverSink's levelling rules are off (retireNeverSink),
   // so what nothing here shows is hidden by its last layer.
-  const myArmour = [...g.armour.filter(c => !offHands.includes(c)), ...(t.quivers ? ['Quivers'] : [])]
+  const myArmour = [...g.armour.filter(c => !offHands.includes(c)), ...(quivers ? ['Quivers'] : [])]
   byRarity(until(A[1]), plain, 1, 'your armour in Act 1', [cond('Class', '==', myArmour)])
   for (const [lo, hi] of bands(A[1] + 1, L)) {
     byRarity(from(lo, hi), plain, 1, `your armour on a new base (area ${lo} to ${hi})`, [cond('Class', '==', myArmour), cond('DropLevel', '>=', [lo - WEAPON_RECENT])])

@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { LV_FLASK_SIZES2, LV_JEWELLERY_BASES2 } from '@/web/woke/loot-filter/levelling-gear'
+import { DEF_ALL, LV_FLASK_SIZES2, LV_JEWELLERY_BASES2, setLvDefences } from '@/web/woke/loot-filter/levelling-gear'
 import { LV_CURRENCY2 } from '@/web/woke/loot-filter/levelling'
 import { baseInfo } from '@/web/woke/loot-filter/gear-bases'
 import { WEIGHT_TYPE } from '@/web/woke/loot-filter/weight-settings'
@@ -12,7 +12,7 @@ import { poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
 import { baseRankTable } from '@/web/woke/loot-filter/base-ranks'
 import { gearDrops2, realPile2, stepCounts, stepPile } from '@/web/woke/loot-filter/step-pile'
 import { runDrops } from '@/web/woke/loot-filter/shower'
-import { NAMES, drop, poe2, poe2Composed, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
+import { NAMES, drop, poe2, poe2Composed, poe2Filter, type Presets, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
 import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
@@ -211,5 +211,27 @@ describe('the safety net in PoE 2', () => {
     const net = c.doc.blocks.filter(b => b.type === SAFETY_RULE_TYPE)
     expect(net.some(b => b.conditions.some(x => x.key === 'BaseType' && x.values.includes('Divine Orb')))).toBe(true)
     expect(poe2Composed('5-UBER-STRICT').doc.blocks.some(b => b.type === SAFETY_RULE_TYPE)).toBe(false)
+  })
+})
+
+describe('levelling off-hands in PoE 2', () => {
+  const white = (cls: string, base: string, area: number) => ['Item Class: ' + cls, 'Rarity: Normal', base, '--------', `Item Level: ${area}`]
+  const lv = (weapons: Presets['weapons']) => poe2Filter('3-STRICT', p => { p.weapons = weapons })
+  it('follow the weapons: a focus for a caster, a shield for melee, a quiver for a bow', () => {
+    const caster = lv({ on: false, archetype: 'caster', classes: [] })
+    expect(verdict(caster, white('Foci', 'Antler Focus', 12), 12).visibility).toBe('Show')
+    expect(verdict(caster, white('Tower Shields', 'Barricade Tower Shield', 18), 18).visibility).toBe('Hide')
+    expect(verdict(caster, white('Quivers', 'Fire Quiver', 10), 10).visibility).toBe('Hide')
+    const melee = lv({ on: false, archetype: 'melee', classes: [] })
+    expect(verdict(melee, white('Tower Shields', 'Barricade Tower Shield', 18), 18).visibility).toBe('Show')
+    expect(verdict(melee, white('Foci', 'Antler Focus', 12), 12).visibility).toBe('Hide')
+    const bow = lv({ on: false, archetype: 'bow', classes: [] })
+    expect(verdict(bow, white('Quivers', 'Fire Quiver', 10), 10).visibility).toBe('Show')
+  })
+  it('picked by hand: a caster that picks shields sees shields and no foci', () => {
+    // Every defence, so the shield's armour doesn't hide it on its own.
+    const doc = poe2Filter('3-STRICT', p => { p.weapons = { on: false, archetype: 'caster', classes: [], offHands: ['Shields'] }; setLvDefences(p.currency, DEF_ALL) })
+    expect(verdict(doc, white('Tower Shields', 'Barricade Tower Shield', 18), 18).visibility).toBe('Show')
+    expect(verdict(doc, white('Foci', 'Antler Focus', 12), 12).visibility).toBe('Hide')
   })
 })

@@ -20,6 +20,17 @@
         <WChip v-for="k in weaponClasses" :key="k" clickable :active="kept.includes(k)" :aria-pressed="kept.includes(k)" @click="toggleWeapon(k)">{{ k }}</WChip>
       </div>
     </div>
+    <div :class="$style.row">
+      <span :class="$style.lab">Off-hand</span>
+      <div :class="$style.chips" style="flex: 0 1 auto;" data-levelling-offhands>
+        <WChip v-for="k in offKinds" :key="k.key" clickable :active="tpl.offHands.includes(k.key)" :aria-pressed="tpl.offHands.includes(k.key)" :data-offhand="k.key" @click="toggleOff(k.key)">{{ k.label }}</WChip>
+      </div>
+      <WButton v-if="tpl.offHandsPicked" size="sm" data-levelling-offhands-follow @click="p.weapons = followOffHands(w)">Follow my weapons</WButton>
+      <span v-else class="text-xs w-faint">follows your weapons</span>
+      <WInfo text="The off-hands that show while levelling, white and blue, like your armour.
+- By default they follow your weapons: a shield with a one-hander, a quiver with a bow.
+- Click one to pick them yourself." />
+    </div>
 
     <template v-if="input">
       <div class="w-dim text-sm flex items-center gap-2" :class="$style.intro">
@@ -46,7 +57,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WDropChip, WInfo } from '../ui'
+import { WButton, WChip, WDropChip, WInfo } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterWidget } from './widget'
 import type { LootFilterStore } from './store'
@@ -55,7 +66,7 @@ import { BUILD_RULE_TYPE, gameBuildRules } from './build-rules'
 import { isPoe2Loot } from './loot-game'
 import type { BuildRuleSwitches } from './build-rules'
 import { COLOUR_NAME } from '../pob-builds/build-model'
-import { DEFENCE_CHIPS, clearLvDefences, lvDefences, setLvDefences } from './levelling-gear'
+import { DEFENCE_CHIPS, clearLvDefences, followOffHands, lvDefences, lvTemplate, offHandKinds, setLvDefences, toggleOffHand } from './levelling-gear'
 
 const props = defineProps<{ config: LootFilterWidget, store: LootFilterStore }>()
 const c = computed(() => props.config.presets.currency)
@@ -69,7 +80,6 @@ const ARCH_ICONS: Record<string, string> = { auto: 'fas fa-file-code', caster: '
 const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label, icon: ARCH_ICONS[a.key] }))
 // This game's weapon classes and levelling end (build-rules.ts).
 const game = gameBuildRules()
-// PoE 2's armour bases aren't sorted by defence yet: no Armour chips there.
 const weaponClasses = game.weaponClasses
 const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? weaponClasses)
 const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases ?? []))
@@ -81,6 +91,11 @@ function setArchetype (v: string) {
 }
 function toggleWeapon (k: string) {
   p.value.weapons = toggleWeaponClass(p.value, input.value?.weaponClasses ?? null, k)
+}
+const offKinds = offHandKinds()
+const tpl = computed(() => lvTemplate(c.value, w.value, input.value))
+function toggleOff (key: string) {
+  p.value.weapons = toggleOffHand(c.value, w.value, input.value, key)
 }
 function toggleDef (bit: number) {
   const next = defs.value ^ bit
