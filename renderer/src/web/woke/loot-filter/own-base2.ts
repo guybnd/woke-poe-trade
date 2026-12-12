@@ -58,38 +58,38 @@ const SPECIAL_WAY = { text: [255, 120, 165], bg: [60, 18, 34], icon: 'Pink Squar
 // - then the tier bands.
 function waystoneBlocks (from = 1, level = 2): string[] {
   const look = (size: number, text: readonly number[], border: readonly number[], bg: readonly number[], sound: string | null, icon: string | null) => [
-    `	SetFontSize ${size}`,
-    `	SetTextColor ${rgb(text)} 255`,
-    `	SetBorderColor ${rgb(border)} 255`,
-    `	SetBackgroundColor ${rgb(bg)} 255`,
-    ...(sound ? [`	PlayAlertSound ${sound} 300`] : []),
-    ...(icon ? [`	MinimapIcon ${icon}`] : []),
+    `\tSetFontSize ${size}`,
+    `\tSetTextColor ${rgb(text)} 255`,
+    `\tSetBorderColor ${rgb(border)} 255`,
+    `\tSetBackgroundColor ${rgb(bg)} 255`,
+    ...(sound ? [`\tPlayAlertSound ${sound} 300`] : []),
+    ...(icon ? [`\tMinimapIcon ${icon}`] : []),
     ''
   ]
   const special = [
     `Show # $type->${OWN_REST_TYPE} $tier->mapscorrupt7`,
-    '	Class == "Waystones"',
-    '	Corrupted True',
-    '	HasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
+    '\tClass == "Waystones"',
+    '\tCorrupted True',
+    '\tHasExplicitMod >= 7 "a" "e" "i" "o" "u" "y"',
     ...look(45, [255, 255, 255], SPECIAL_WAY.text, SPECIAL_WAY.text.map(v => Math.round(v * 0.55)), '5', `0 ${SPECIAL_WAY.icon}`),
     `Show # $type->${OWN_REST_TYPE} $tier->mapsenchanted`,
-    '	Class == "Waystones"',
-    '	AnyEnchantment True',
+    '\tClass == "Waystones"',
+    '\tAnyEnchantment True',
     ...look(42, SPECIAL_WAY.text, SPECIAL_WAY.text, SPECIAL_WAY.bg, '4', `1 ${SPECIAL_WAY.icon}`)
   ]
   // The Loot tab's Waystones page: "Show waystones from tier", past 16 none.
   const floor = from > 1
-    ? [`Hide # $type->${OWN_REST_TYPE} $tier->mapsbelow`, '	Class == "Waystones"', `	WaystoneTier < ${Math.min(17, from)}`, '	SetFontSize 18', '']
+    ? [`Hide # $type->${OWN_REST_TYPE} $tier->mapsbelow`, '\tClass == "Waystones"', `\tWaystoneTier < ${Math.min(17, from)}`, '\tSetFontSize 18', '']
     : []
   const gap = WAYSTONE_GAP[level] ?? 0
   const under = gap > 0
     ? [...Array(16).keys()].map(i => 16 - i).filter(t => t - gap >= 1).flatMap(t => [
         `Hide # $type->${OWN_REST_TYPE} $tier->mapsunder`,
-        '	Class == "Waystones"',
-        '	Rarity Normal Magic',
-        `	WaystoneTier <= ${t - gap}`,
-        `	AreaLevel >= ${WAYSTONE_AREA[t]}`,
-        '	SetFontSize 18',
+        '\tClass == "Waystones"',
+        '\tRarity Normal Magic',
+        `\tWaystoneTier <= ${t - gap}`,
+        `\tAreaLevel >= ${WAYSTONE_AREA[t]}`,
+        '\tSetFontSize 18',
         ''
       ])
     : []
@@ -98,20 +98,20 @@ function waystoneBlocks (from = 1, level = 2): string[] {
     const b = WAYSTONE_BANDS[Math.max(0, bandOf(t) - 1)]
     return [
       `Show # $type->${OWN_REST_TYPE} $tier->mapsup${t}`,
-      '	Class == "Waystones"',
-      `	WaystoneTier == ${t}`,
-      `	AreaLevel < ${WAYSTONE_AREA[t]}`,
+      '\tClass == "Waystones"',
+      `\tWaystoneTier == ${t}`,
+      `\tAreaLevel < ${WAYSTONE_AREA[t]}`,
       // Louder than its own band even at the top: a beam and a bigger icon.
       ...look(Math.min(45, b.size + 2), b.text, [255, 255, 255], b.bg, b.sound ?? '4', '0 White Square').slice(0, -1),
-      '	PlayEffect White Temp',
+      '\tPlayEffect White Temp',
       ''
     ]
   })
   return [...special, ...floor, ...under, ...upgrade, ...WAYSTONE_BANDS.flatMap((band, i) => [
     `Show # $type->${OWN_REST_TYPE} $tier->maps${band.from}`,
-    '	Class == "Waystones"',
-    `	WaystoneTier >= ${band.from}`,
-    ...(i > 0 ? [`	WaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
+    '\tClass == "Waystones"',
+    `\tWaystoneTier >= ${band.from}`,
+    ...(i > 0 ? [`\tWaystoneTier < ${WAYSTONE_BANDS[i - 1].from}`] : []),
     ...look(band.size, band.text, band.border, band.bg, band.sound, band.icon)
   ])]
 }
