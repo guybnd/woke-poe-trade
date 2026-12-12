@@ -24,13 +24,20 @@
       <div v-if="section.table" :class="section.table.numeric ? $style.scroll : undefined"><table :class="[$style.table, { [$style.numeric]: section.table.numeric }]">
         <thead><tr><th v-for="h in section.table.head" :key="h" :class="h === section.table.head[section.table.priceAt ?? -1] ? $style.num : undefined">{{ h }}</th></tr></thead>
         <tbody>
-          <tr v-for="(row, j) in section.table.rows" :key="j">
+          <template v-for="(row, j) in section.table.rows" :key="j">
+          <tr :class="row.ladder ? $style.opens : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
+            :data-ladder-row="row.ladder ? '' : undefined" @click="row.ladder && toggle(i, j)" @keydown.enter.space="e => row.ladder && (e.preventDefault(), toggle(i, j))">
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
+              <i v-if="row.ladder && k === 0" class="fas" :class="[isOpen(i, j) ? 'fa-caret-down' : 'fa-caret-right', $style.caret]" />
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
               <template v-else-if="typeof cell === 'string'">{{ cell }}</template>
               <template v-else><span :class="{ [$style.hi]: cell.hi }">{{ cell.text }}</span><span v-if="cell.sub" class="w-dim" :class="$style.sub">{{ cell.sub }}</span><span v-if="cell.items" class="w-dim" :class="$style.parts"><span v-for="(it, n) in cell.items" :key="n" v-item-tip="{ name: it.name }" :class="$style.part" :aria-label="it.name" data-cell-item><WIcon :src="rowIcon(it.name)" :title="''" />{{ it.label }}</span></span></template>
             </td>
           </tr>
+          <tr v-if="row.ladder && isOpen(i, j)" :class="$style.ladderRow">
+            <td :colspan="tableCells(row, section.table.priceAt).length"><TierLadder :steps="row.ladder" /></td>
+          </tr>
+          </template>
         </tbody>
       </table></div>
       <!-- The list's order under it ("Sort: Cost · Name"), each choice the
@@ -56,10 +63,23 @@ import WSortHead from '../ui/WSortHead.vue'
 import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
 import TipInline from '../ui/tooltip/TipInline.vue'
+import TierLadder from '../ui/tooltip/TierLadder.vue'
+import { ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
 import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
 
-defineProps<{ card: LookupCard, divine: number | null }>()
+const props = defineProps<{ card: LookupCard, divine: number | null }>()
+
+// Table rows opened to their tiers, by section and row; another card starts shut.
+const open = ref(new Set<string>())
+watch(() => props.card, () => { open.value = new Set() })
+const isOpen = (i: number, j: number) => open.value.has(`${i}:${j}`)
+function toggle (i: number, j: number) {
+  const next = new Set(open.value)
+  const key = `${i}:${j}`
+  if (!next.delete(key)) next.add(key)
+  open.value = next
+}
 
 // An item row's art, whatever kind of item it is (rows name it, not its kind).
 function rowIcon (name: string): string | undefined {
@@ -99,6 +119,10 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .table th { text-align: left; font-weight: var(--w-caps-weight); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); color: var(--w-dim); border-bottom: 1px solid var(--w-line); padding: 0 var(--w-s2) 2px 0; }
 .table td { border-bottom: 1px solid var(--w-line-soft); padding: 3px var(--w-s2) 3px 0; vertical-align: top; }
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table .opens { cursor: pointer; }
+.table .opens:hover td { background: var(--w-accent-soft); }
+.caret { width: 10px; margin-right: 4px; color: var(--w-dim); font-size: var(--w-fs-sm); }
+.ladderRow td { padding: 2px 0 6px 18px; border-bottom: 1px solid var(--w-line-soft); }
 .table .first { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .numeric th:not(:first-child), .numeric td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: var(--w-s2); }
 .numeric th:last-child, .numeric td:last-child { padding-right: 0; }

@@ -45,7 +45,7 @@ function askForWiki () {
     .catch(e => { console.warn('[search] PoE 2 wiki data', e) })
 }
 
-// poe2db's mod tiers, for what a base can roll. Tried again a minute after a
+// The game files' mod tiers (data/poe2/mod-tiers.json), for what a base can roll. Tried again a minute after a
 // failed load.
 const baseMods = shallowRef<Poe2Deps['baseMods'] | null>(null)
 let tiersAskedAt = 0

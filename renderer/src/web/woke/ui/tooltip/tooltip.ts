@@ -115,6 +115,9 @@ export interface ModTip {
   bench?: { text: string, cost: string, where: string }
 }
 
+// One tier of a mod's ladder (TierLadder.vue); weight: its spawn weight, where known.
+export type LadderRow = ModTip['steps'][number] & { weight?: number }
+
 export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | ModTip
 
 // `menu`: a right-click on the hovered row opens the item's menu (item-tip.ts),
