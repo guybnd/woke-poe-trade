@@ -64,7 +64,7 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await overlay.snap('poe2 loot tab, uncut gems')
   await page.locator('[data-loot-class="currency"]').click()
   for (const id of ['runes2', 'cores2', 'idols2', 'forge2', 'verisium2', 'exped2']) await expect(page.locator(`[data-currency-cat="${id}"]`)).toHaveCount(1)
-}  // Charms: the game's own tooltip on hover (Guy 2026-12-12, "no tooltip
+  // Charms: the game's own tooltip on hover (Guy 2026-12-12, "no tooltip
   // why"), Cleansing Charm (game-only, new in 1.0) with its row and art.
   await page.locator('[data-loot-class="charms"]').click()
   const dousing = page.locator('[data-equip-flask="Dousing Charm"] [data-item-tip]').first()
