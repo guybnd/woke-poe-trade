@@ -44,8 +44,9 @@
         <slot name="inputs">
           <div v-if="showInputs"
             class="flex items-baseline gap-x-1 shrink-0 ml-auto">
-            <div v-if="showQ20Notice"
-              :class="$style.qualityLabel">{{ t('item.prop_quality', [calcQuality]) }}</div>
+            <!-- woke: Guy's pick B (12 Dec): a small Q20 tag; the words are on hover. -->
+            <span v-if="showQ20Notice" data-q20-tag
+              :class="$style.qualityLabel" :title="`Compared at ${calcQuality}% quality, as the trade site does.`">Q{{ calcQuality }}</span>
             <woke-swap-element v-if="hasSwap" :filter="filter" />
             <woke-swap-marker v-if="hasSwap" :filter="filter" />
             <woke-mod-worth-tag v-if="!filter.group" :stat-ref="filter.statRef" :item="item" />
@@ -655,10 +656,18 @@ export default defineComponent({
 .clearNums:hover { color: #fff; }
 
 .qualityLabel {
-  padding-right: theme('spacing.1');
-  color: theme('colors.gray.500');
-  font-size: calc(0.8125rem * var(--w-text-user, 1));
+  margin: 0 theme('spacing.1') 0 theme('spacing.2');
+  padding: 0 4px;
+  border: 1px solid var(--w-line);
+  border-radius: 2px;
+  color: var(--w-dim);
+  font-family: var(--w-body);
+  font-size: var(--w-fs-xs);
+  line-height: 1.3;
   white-space: nowrap;
+  font-variant: normal;
+  text-transform: none;
+  cursor: help;
 }
 
 .miniRollOptions {
