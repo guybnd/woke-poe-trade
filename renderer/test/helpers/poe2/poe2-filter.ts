@@ -51,6 +51,9 @@ function prices () {
 
 export type Presets = ReturnType<typeof defaultPresets>
 export function poe2Filter (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null): FilterDoc {
+  return poe2Composed(level, tweak, build).doc
+}
+export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
@@ -72,7 +75,7 @@ export function poe2Filter (level = '3-STRICT', tweak?: (p: Presets) => void, bu
     ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
-  }).doc
+  })
 }
 
 // An item copied in PoE 2 ("Item Class: Boots" ...), as the matcher reads it.

@@ -10,7 +10,9 @@ import { WEIGHT_TYPE } from '@/web/woke/loot-filter/weight-settings'
 import { CHARM_BASES, LIFE_MANA_BASES } from '@/web/woke/loot-filter/flask-weights'
 import { poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
 import { baseRankTable } from '@/web/woke/loot-filter/base-ranks'
-import { NAMES, poe2, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
+import { gearDrops2, realPile2, stepCounts, stepPile } from '@/web/woke/loot-filter/step-pile'
+import { runDrops } from '@/web/woke/loot-filter/shower'
+import { NAMES, poe2, poe2Composed, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 
 const DROPS = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/base-drops.json'), 'utf8')).drops as Record<string, number>
 
@@ -119,5 +121,36 @@ describe('the Gear tab in PoE 2', () => {
     const flask = verdict(doc, ['Item Class: Life Flasks', 'Rarity: Normal', 'Lesser Life Flask', '--------', 'Item Level: 70'], 75)
     expect(flask).toMatchObject({ visibility: 'Hide', type: WEIGHT_TYPE })
     expect(verdict(doc, ['Item Class: Life Flasks', 'Rarity: Magic', 'Ultimate Life Flask', '--------', 'Quality: +20%', '--------', 'Item Level: 82'], 75).visibility).toBe('Show')
+  })
+})
+
+describe('the Preview page in PoE 2', () => {
+  it('Every step is a pile of PoE 2 drops, spread over the steps', () => {
+    const c = poe2Composed('3-STRICT')
+    for (const area of [15, 70]) {
+      const pile = stepPile(c.doc, area, 7, c.currencyItems)
+      expect(pile.length).toBeGreaterThan(15)
+      const unknown = pile.filter(d => !NAMES.bases.has(d.facts.baseType ?? ''))
+      expect(unknown.map(d => d.label)).toEqual([])
+      const counts = stepCounts(runDrops(c.doc, pile))
+      // Something hidden and something shown at three or more steps.
+      expect(counts[0]).toBeGreaterThan(0)
+      expect(counts.slice(1).filter(n => n > 0).length).toBeGreaterThanOrEqual(3)
+    }
+  })
+  it('gear drops are PoE 2 bases at their drop levels, waystones in maps', () => {
+    const early = gearDrops2(5)
+    expect(early.some(d => d.facts.baseType === 'Medium Mana Flask')).toBe(true)
+    expect(early.some(d => d.facts.baseType === 'Colossal Life Flask')).toBe(false)
+    expect(early.some(d => d.facts.itemClass === 'Charms' && d.facts.rarity === 'Rare')).toBe(false)
+    const maps = gearDrops2(70)
+    expect(maps.some(d => d.facts.itemClass === 'Waystones' && d.facts.waystoneTier === 6)).toBe(true)
+  })
+  it('the Real pile is mostly white and magic gear, all PoE 2 items', () => {
+    const c = poe2Composed('3-STRICT')
+    const pile = realPile2(70, 3, 60, c.currencyItems)
+    expect(pile.length).toBe(60)
+    expect(pile.filter(d => !NAMES.bases.has(d.facts.baseType ?? '')).map(d => d.label)).toEqual([])
+    expect(pile.filter(d => d.facts.rarity === 'Normal' || d.facts.rarity === 'Magic').length).toBeGreaterThan(25)
   })
 })

@@ -71,7 +71,7 @@
 
     <div v-if="problem" class="text-xs" style="color: var(--w-warn);"><i class="fas fa-exclamation-triangle" /> {{ problem }}. The rule is left out until then.</div>
     <div v-else-if="!poe2 || testCatches" class="text-xs w-dim" data-rule-catches>
-      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : 'at T16' }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
+      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : TEST_AT }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
     </div>
 
     <div class="w-group-label" :class="$style.label">Show it like</div>
@@ -92,6 +92,8 @@ import { CONDITION_KINDS, INFLUENCES, ITEM_TIERS, NUMBER_OPS, POE2_CONDITION_KIN
 import type { NameCheck } from './rules'
 import type { OwnRule } from './rules'
 import { everyDrop } from './drops'
+import { gearDrops2 } from './step-pile'
+import { isPoe2Loot } from './loot-game'
 import { matchItem } from './match'
 import { groupName } from './groups'
 import { ruleLabel } from './parse'
@@ -112,9 +114,14 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'delete'): void }>()
 
 const uid = `rb${Math.random().toString(36).slice(2, 8)}`
-const kinds = props.poe2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
-// PoE 1's pretend map drops: not built in PoE 2.
-const TEST_SET = props.poe2 ? [] : everyDrop(83)
+// The shared editor in PoE 2 takes PoE 2's conditions too.
+const game2 = props.poe2 || isPoe2Loot()
+const kinds = game2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
+// Pretend map drops: PoE 1's drop table at T16; PoE 2's gear, flasks, charms
+// and waystones at area level 80 (every third base, so a change stays quick).
+// The old PoE 2 editor counts its own samples (testCatches).
+const TEST_AT = game2 ? 'at area level 80' : 'at T16'
+const TEST_SET = props.poe2 ? [] : game2 ? gearDrops2(80).filter((_, i) => i % 3 === 0) : everyDrop(83)
 
 function kindAt (key: string) {
   return conditionKind(key, kinds)
