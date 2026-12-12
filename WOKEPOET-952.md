@@ -77,6 +77,16 @@ history:
       the shared levelling and build modules take the game. Next: the Gear tab
       in PoE 2.
     id: a-2026-12-12t03-35-37-235z
+  - type: activity
+    user: Agent
+    date: '2026-12-12T04:38:08.459Z'
+    comment: >-
+      PR 1496 merged: campaign gear, flask and quest rules (nothing falls to
+      unknown, all-bases test). Parity table for Guy's picks:
+      https://claude.ai/artifact/KmMBKYodSV5HCa6iRqoR1G (19 missing rows; the
+      old PoE 2 Gear/Charms/waystone/safety-net code isn't wired into the shared
+      window). PR 1495 waits for the picks.
+    id: a-2026-12-12t04-38-08-459z
 needsAction: null
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
