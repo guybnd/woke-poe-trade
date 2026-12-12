@@ -103,9 +103,11 @@ export function marketExtras (chunks: DenseChunk[], standIns: DenseChunk[], grou
       add(fallback, { name, variant: '' })
     }
   }
-  // Every unique, by base.
+  // Every unique, by base. One priced (or estimated) under any base isn't
+  // listed again as "no price": a base renamed since (Alpha's Howl's in 1.0)
+  // would read as a second item.
   for (const u of uniques) {
-    if (!u.unique?.base) continue
+    if (!u.unique?.base || typeOfName.has(u.name)) continue
     const type = uniqueType(u.tags ?? [])
     if (!type) continue
     const variant = uniqueVariant(type, u.unique.base)

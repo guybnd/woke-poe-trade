@@ -11,7 +11,7 @@ import { fixture, FIXTURES } from '../../helpers/game-data'
 import { addPoe2ExchangeGroups, loadPoe2Overviews, poe2ExchangeTypes, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, type DaysStore } from '@/web/background/poe2/ninja'
 import type { Day1Table2 } from '@/web/background/poe2/day1'
 import { categoryGroups, extraRows, sortRows, type MarketRow } from '@/web/woke/market/browser'
-import { POE2_MARKET } from '@/web/woke/market/poe2/market'
+import { POE2_MARKET, poe2MarketLayout } from '@/web/woke/market/poe2/market'
 import { marketExtras, uniqueType, uniqueVariant, type UniqueItem } from '@/web/woke/market/poe2/catalogue'
 import { namespaceForType, slugForType } from '@/web/woke/market/types'
 import type { DenseChunk } from '@/web/woke/market/parse'
@@ -139,6 +139,24 @@ describe('PoE 2 Market on a league\'s first day', () => {
     }
     expect(checked).toBeGreaterThan(500)
     expect(wrong).toEqual([])
+  })
+
+  it('a unique estimated under an older base is not listed again under its new one', () => {
+    // Alpha's Howl is on a new base in 1.0; the day-one table still has the old one.
+    const est = [{ ns: 'UNIQUE', url: slugForType('UniqueArmour'), lines: '{"type":"UniqueArmour","est":1,"lines":[{"name":"Alpha\'s Howl","variant":"Armoured Cap","chaos":5,"graph":[]}]}' }]
+    const howl = uniquesOf().filter(u => u.name === "Alpha's Howl")
+    expect(howl.length).toBeGreaterThan(0)
+    const rows = marketExtras([], est, [], howl).get('UniqueArmour')!
+    expect(rows.map(r => [r.name, r.variant, r.chaos])).toEqual([["Alpha's Howl", 'Armoured Cap', 5]])
+  })
+
+  it('a newer groups file names the categories it brings', () => {
+    const layout = poe2MarketLayout([...GROUPS.groups, { id: 'Wombgifts', label: 'Wombgifts & Graft Seeds', names: [] }])
+    expect(layout.labels.Wombgifts).toBe('Wombgifts & Graft Seeds')
+    expect(layout.labels.Forgemarks).toBe('Forgemarks & Bloodmarks')
+    // The Market's own names still win over the trade site's.
+    expect(layout.labels.Ritual).toBe('Omens')
+    expect(layout.groups).toBe(POE2_MARKET.groups)
   })
 
   it('puts rows with no price after the priced ones, whatever the sort', () => {

@@ -4,7 +4,12 @@
 // (the Market's list, market/poe2/catalogue.ts). Read from the live data, so a
 // newer file reaches players without a release.
 
+import BUNDLED from '../../../../public/data/poe2/exchange-groups.json'
+
 export interface ExchangeGroup { id: string, label: string, names: string[] }
+
+// The app's own copy, for when the live data can't be read.
+export const BUNDLED_EXCHANGE_GROUPS: ExchangeGroup[] = BUNDLED.groups
 
 let loading: Promise<ExchangeGroup[] | null> | null = null
 let watching = false

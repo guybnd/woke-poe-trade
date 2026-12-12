@@ -11,8 +11,7 @@ import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
 import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from '../ninja-units'
-import bundledGroups from '../../../../public/data/poe2/exchange-groups.json'
-import { loadExchangeGroups, type ExchangeGroup } from './exchange-groups'
+import { BUNDLED_EXCHANGE_GROUPS, loadExchangeGroups, type ExchangeGroup } from './exchange-groups'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
@@ -37,7 +36,7 @@ export function poe2ExchangeTypes (groups: ReadonlyArray<{ id: string }>, base: 
 
 // Every type the app downloads. A newer groups file from the live data adds to
 // this same list (addPoe2ExchangeGroups), so every reader sees the new ones.
-export const POE2_EXCHANGE_TYPES: string[] = poe2ExchangeTypes(bundledGroups.groups)
+export const POE2_EXCHANGE_TYPES: string[] = poe2ExchangeTypes(BUNDLED_EXCHANGE_GROUPS)
 
 export function addPoe2ExchangeGroups (groups: ReadonlyArray<{ id: string }>): void {
   for (const type of poe2ExchangeTypes(groups, POE2_EXCHANGE_TYPES)) if (!POE2_EXCHANGE_TYPES.includes(type)) POE2_EXCHANGE_TYPES.push(type)

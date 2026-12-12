@@ -183,5 +183,10 @@ test('PoE 2: every category and item is listed, priced or not', async ({ overlay
   await panel.getByText('Skip low confidence').click()
   await expect(panel.locator('.w-row', { hasText: 'no price' })).toHaveCount(0)
   await panel.getByText('Skip low confidence').click()
+  // Back from another tab with the prices already loaded: still every item.
+  await panel.getByRole('tab', { name: 'Movers' }).click()
+  await panel.getByRole('tab', { name: 'Prices' }).click()
+  await side.getByRole('button', { name: /^Unique Armours/ }).click()
+  await expect(panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first()).toContainText('no price')
   expect(overlay.errors).toEqual([])
 })

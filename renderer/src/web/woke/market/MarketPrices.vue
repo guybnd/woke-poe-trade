@@ -145,26 +145,31 @@ watch(() => isOpen.value && wm.active.value, (shown) => {
 
 // PoE 2's own side list (poe2/market.ts), loaded only in PoE 2.
 const layout = shallowRef<MarketLayout | null>(null)
-if (isPoe2Data()) import('./poe2/market').then(m => { layout.value = m.POE2_MARKET }).catch(() => {})
+if (isPoe2Data()) import('./poe2/market').then(m => { layout.value ??= m.POE2_MARKET }).catch(() => {})
 // PoE 2: every item of each category, poe.ninja's or not (poe2/catalogue.ts):
-// a day-one estimate where there is one, else "no price".
+// a day-one estimate where there is one, else "no price". Immediate: the tab
+// can open with prices already loaded (another tab, What's new's Show me).
 const extras = shallowRef<Map<string, ExtraRow[]> | undefined>(undefined)
 let extrasSeq = 0
 watch(chunks, async (list) => {
   const mine = ++extrasSeq
   if (!list || !isPoe2Data()) { extras.value = undefined; return }
   try {
-    const [{ marketExtras }, { loadExchangeGroups }, bundled] = await Promise.all([
-      import('./poe2/catalogue'), import('@/web/background/poe2/exchange-groups'), import('../../../../public/data/poe2/exchange-groups.json')
+    const [{ marketExtras }, { loadExchangeGroups, BUNDLED_EXCHANGE_GROUPS }, { poe2MarketLayout }] = await Promise.all([
+      import('./poe2/catalogue'), import('@/web/background/poe2/exchange-groups'), import('./poe2/market')
     ])
-    const groups = await loadExchangeGroups() ?? bundled.groups
+    const live = await loadExchangeGroups()
+    const groups = live ?? BUNDLED_EXCHANGE_GROUPS
     const standIns = lastWokeStandIns(leagueId.value ?? '')
     const uniques = ITEMS_ITERATOR('"namespace":"UNIQUE"') as Iterable<UniqueItem>
-    if (mine === extrasSeq) extras.value = marketExtras(list, standIns, groups, uniques)
+    if (mine !== extrasSeq) return
+    // A newer groups file's names for the categories it brings.
+    if (live) layout.value = poe2MarketLayout(live)
+    extras.value = marketExtras(list, standIns, groups, uniques)
   } catch (err) {
     console.error('[woke/market]', err)
   }
-})
+}, { immediate: true })
 const groups = computed(() => chunks.value && (layout.value || !isPoe2Data()) ? categoryGroups(chunks.value, layout.value ?? undefined, extras.value) : [])
 const category = computed(() => {
   const all = groups.value.flatMap(g => g.categories)
