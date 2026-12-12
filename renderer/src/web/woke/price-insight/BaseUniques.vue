@@ -17,11 +17,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ParsedItem } from '@/parser'
-import { ITEM_BY_REF } from '@/assets/data'
+import { ITEMS_ITERATOR } from '@/assets/data'
 import { usePoeninja } from '@/web/background/Prices'
 import { WPrice, vItemTip } from '../ui'
 import { usePrice } from '../shared/price'
-import { uniquesOnBase } from '../shared/uniques-on-base'
 import { baseUniqueChips, checksBase, SHOWN } from './base-uniques'
 
 const props = defineProps<{ item: ParsedItem }>()
@@ -29,18 +28,30 @@ const { xchgRate, updatedAt } = usePoeninja()
 const price = usePrice()
 
 const base = computed(() => props.item.info.refName)
+// This base's uniques, read from the item data for this base alone: the
+// whole unique index (shared/uniques-on-base.ts) stays unbuilt until
+// something needs it, which keeps the price check's memory as it was.
+const onBase = computed(() => {
+  if (!checksBase(props.item)) return []
+  const out: Array<{ refName: string, name: string }> = []
+  for (const u of ITEMS_ITERATOR(`"unique":{"base":${JSON.stringify(base.value)}`)) {
+    if (u.namespace === 'UNIQUE' && u.unique?.base === base.value && !out.some(o => o.refName === u.refName)) out.push({ refName: u.refName, name: u.name })
+  }
+  return out
+})
 const chips = computed(() => {
   // The price lookups read no ref: this follows each poe.ninja load.
-  if (!checksBase(props.item) || updatedAt.value === undefined) return []
+  if (!onBase.value.length || updatedAt.value === undefined) return []
+  const names = new Map(onBase.value.map(u => [u.refName, u.name]))
   return baseUniqueChips(
-    uniquesOnBase(base.value),
+    [...names.keys()],
     name => {
       // A rolled unique (Watcher's Eye) has no one price to show.
       if (price.isVariable(name)) return { chaos: null, varies: true }
       const found = price.priceOf(name, { ns: 'UNIQUE' })
       return found ? { chaos: found.chaos, est: found.row.est != null } : null
     },
-    name => ITEM_BY_REF('UNIQUE', name)?.[0]?.name ?? name)
+    name => names.get(name) ?? name)
 })
 </script>
 
