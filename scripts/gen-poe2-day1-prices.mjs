@@ -18,6 +18,7 @@
 //   { league, made, divineChaos, items: [[type, name, variant, divines, est], ...] }
 // est: 0 = the last league's first days, 1 = NeverSink tier estimate.
 import fs from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
@@ -26,11 +27,14 @@ const UA = { 'User-Agent': 'woke-poe-trade poe2-day1-prices' }
 const NINJA = 'https://poe.ninja/poe2/api'
 const NEVERSINK = "https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/NeverSink's%20filter%202%20-%202-SEMI-STRICT.filter"
 
-// Kept in step with background/poe2/ninja.ts (poe2-day1-prices.test.ts checks).
-export const EXCHANGE_TYPES = [
+// Kept in step with background/poe2/ninja.ts (poe2-day1-prices.test.ts checks):
+// its own list, then the trade site's exchange groups (data/poe2/exchange-groups.json).
+const BASE_EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
 ]
+const GROUPS = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '../renderer/public/data/poe2/exchange-groups.json'), 'utf8')).groups
+export const EXCHANGE_TYPES = [...BASE_EXCHANGE_TYPES, ...GROUPS.map(g => g.id).filter((id, i, all) => /^\w+$/.test(id) && !BASE_EXCHANGE_TYPES.includes(id) && all.indexOf(id) === i)]
 export const ITEM_TYPES = {
   UniqueWeapons: 'UniqueWeapon',
   UniqueArmours: 'UniqueArmour',

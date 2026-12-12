@@ -119,6 +119,8 @@ export const FILES = {
   [`${P2}/base-drops.json`]: { maps: ['drops'], ids: j => ({ 'base drop levels': Object.fromEntries(Object.entries(j.drops).map(([k, v]) => [k, String(v)])) }) },
   // Day-one stand-in prices (scripts/gen-poe2-day1-prices.mjs), not built by the refresh.
   [`${P2}/day1-prices.json`]: { maps: [], ids: j => ({ 'day-one prices': idList(j.items.map(r => [`${r[0]}: ${r[1]}${r[2] ? ` (${r[2]})` : ''}`, String(r[3])])) }), version: j => j.league },
+  // The trade site's exchange groups (scripts/poe2-exchange-groups.mjs, written by poe2-trade-sync.mjs).
+  [`${P2}/exchange-groups.json`]: { maps: [], ids: j => ({ 'exchange groups': idList(j.groups.flatMap(g => g.names.map(n => [`${g.id}: ${n}`, g.label]))) }) },
   [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
   [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => `${o.name} (tier ${o.tier})`), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
   [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },
@@ -212,11 +214,14 @@ export function ninjaShape (reply) {
 /** The type lists in background/poe2/ninja.ts, read from its source (a TS file). */
 export function ninjaTypes (root = ROOT) {
   const ts = fs.readFileSync(path.join(root, 'renderer/src/web/background/poe2/ninja.ts'), 'utf8')
-  const exchange = ts.match(/POE2_EXCHANGE_TYPES = \[([^\]]*)\]/)?.[1]
+  const exchange = ts.match(/POE2_BASE_EXCHANGE_TYPES = \[([^\]]*)\]/)?.[1]
   const item = ts.match(/POE2_ITEM_TYPES: Record<string, string> = \{([^}]*)\}/)?.[1]
-  if (!exchange || !item) throw new Error('could not find POE2_EXCHANGE_TYPES / POE2_ITEM_TYPES in ninja.ts')
+  if (!exchange || !item) throw new Error('could not find POE2_BASE_EXCHANGE_TYPES / POE2_ITEM_TYPES in ninja.ts')
+  // Then the trade site's exchange groups, as ninja.ts poe2ExchangeTypes adds them.
+  const base = [...exchange.matchAll(/'(\w+)'/g)].map(m => m[1])
+  const groups = JSON.parse(fs.readFileSync(path.join(root, 'renderer/public/data/poe2/exchange-groups.json'), 'utf8')).groups
   return {
-    exchange: [...exchange.matchAll(/'(\w+)'/g)].map(m => m[1]),
+    exchange: [...base, ...groups.map(g => g.id).filter((id, i, all) => /^\w+$/.test(id) && !base.includes(id) && all.indexOf(id) === i)],
     item: [...item.matchAll(/^\s*(\w+):/gm)].map(m => m[1])
   }
 }

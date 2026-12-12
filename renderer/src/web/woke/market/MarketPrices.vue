@@ -41,12 +41,18 @@
               </span>
               <span v-else class="w-trunc">{{ r.name }}<span v-if="r.variant" class="w-dim ml-1">{{ r.variant }}</span></span>
             </span>
-            <span :class="$style.value">
+            <span v-if="r.noPrice" :class="$style.value"><WPrice :chaos="null" :none="NO_PRICE_TITLE" /></span>
+            <span v-else-if="r.est" :class="[$style.value, $style.est]" :title="EST_TITLE">
+              <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk />
+            </span>
+            <span v-else :class="$style.value">
               <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk :thin="thinTip(r)" />
               <WPrice v-if="subUnit(r)" :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="subUnit(r)!" class="w-faint" :class="$style.sub" />
             </span>
             <span :class="$style.trend">
-              <template v-if="r.change != null">
+              <span v-if="r.est" class="w-faint text-xs" :title="EST_TITLE">est.</span>
+              <span v-else-if="r.noPrice" class="w-faint text-xs" :title="NO_PRICE_TITLE">Not on poe.ninja yet</span>
+              <template v-else-if="r.change != null">
                 <WSpark v-if="r.trend.length >= 2" :values="r.trend" :width="64" :times="r.times" :marks="patchMarks" />
                 <WDelta :value="r.change / 100" :class="$style.delta" />
               </template>
@@ -61,7 +67,7 @@
       </div>
       <WTableKeys v-if="category && shown.length" time />
       <div v-if="category" class="w-faint text-xs" :class="$style.note">
-        {{ filtered.length }} of {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }} · poe.ninja<template v-if="divine && exalt"> · Divine {{ Math.round(divine / exalt) }} ex</template><template v-else-if="divine"> · Divine {{ Math.round(divine) }}c</template>
+        {{ filtered.length }} of {{ rows.length }} {{ rows.length === 1 ? 'item' : 'items' }} · poe.ninja<template v-if="unpriced.est"> · {{ unpriced.est }} est.</template><template v-if="unpriced.none"> · {{ unpriced.none }} no price</template><template v-if="divine && exalt"> · Divine {{ Math.round(divine / exalt) }} ex</template><template v-else-if="divine"> · Divine {{ Math.round(divine) }}c</template>
       </div>
     </div>
   </div>
@@ -71,7 +77,7 @@
 import { computed, inject, onScopeDispose, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
-import { isPoe2Data } from '@/assets/data'
+import { ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { usePoeninja } from '@/web/background/Prices'
 import { ninjaArt } from './ninja-icons'
 import { WChip, WDelta, WEmpty, WIcon, WOrbToggle, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
@@ -83,10 +89,11 @@ import WNoMatch from '../ui/WNoMatch.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
 import { rarityClass } from '../search/search'
-import { lastWokePrices, onWokePricesLoaded } from './hook'
+import { lastWokePrices, onWokePricesLoaded, wokeStandInLeague, wokeStandIns } from './hook'
 import { feedDays } from './parse'
 import type { DenseChunk } from './parse'
-import { ICON_ITEMS, categoryGroups, filterRows, parseCategory, sortRows, weekChange } from './browser'
+import { ICON_ITEMS, categoryGroups, extraRows, filterRows, parseCategory, sortRows, weekChange } from './browser'
+import type { ExtraRow, UniqueItem } from './poe2/catalogue'
 import type { Category, MarketLayout, MarketRow, MarketSort } from './browser'
 import { marketState } from './widget'
 import type { MarketTrackerWidget } from './widget'
@@ -138,14 +145,54 @@ watch(() => isOpen.value && wm.active.value, (shown) => {
 
 // PoE 2's own side list (poe2/market.ts), loaded only in PoE 2.
 const layout = shallowRef<MarketLayout | null>(null)
-if (isPoe2Data()) import('./poe2/market').then(m => { layout.value = m.POE2_MARKET }).catch(() => {})
-const groups = computed(() => chunks.value && (layout.value || !isPoe2Data()) ? categoryGroups(chunks.value, layout.value ?? undefined) : [])
+if (isPoe2Data()) import('./poe2/market').then(m => { layout.value ??= m.POE2_MARKET }).catch(() => {})
+// PoE 2: every item of each category, poe.ninja's or not (poe2/catalogue.ts):
+// a day-one estimate where there is one, else "no price". Immediate: the tab
+// can open with prices already loaded (another tab, What's new's Show me).
+const extras = shallowRef<Map<string, ExtraRow[]> | undefined>(undefined)
+let extrasSeq = 0
+watch(chunks, async (list) => {
+  const mine = ++extrasSeq
+  if (!list || !isPoe2Data()) { extras.value = undefined; return }
+  try {
+    const [{ marketExtras }, { loadExchangeGroups, BUNDLED_EXCHANGE_GROUPS }, { poe2MarketLayout }] = await Promise.all([
+      import('./poe2/catalogue'), import('@/web/background/poe2/exchange-groups'), import('./poe2/market')
+    ])
+    const live = await loadExchangeGroups()
+    const groups = live ?? BUNDLED_EXCHANGE_GROUPS
+    const standIns = wokeStandInLeague() === leagueId.value ? wokeStandIns() : []
+    const uniques = ITEMS_ITERATOR('"namespace":"UNIQUE"') as Iterable<UniqueItem>
+    if (mine !== extrasSeq) return
+    // A newer groups file's names for the categories it brings.
+    if (live) layout.value = poe2MarketLayout(live)
+    extras.value = marketExtras(list, standIns, groups, uniques)
+  } catch (err) {
+    console.error('[woke/market]', err)
+  }
+}, { immediate: true })
+const groups = computed(() => chunks.value && (layout.value || !isPoe2Data()) ? categoryGroups(chunks.value, layout.value ?? undefined, extras.value) : [])
 const category = computed(() => {
   const all = groups.value.flatMap(g => g.categories)
   return all.find(c => c.type === marketState(props.config).priceCategory) ?? all[0] ?? null
 })
 const leagueDays = computed(() => chunks.value ? feedDays(chunks.value) : 7)
-const parsed = computed<MarketRow[]>(() => category.value ? parseCategory(category.value.type, category.value.chunk, leagueDays.value) : [])
+const parsed = computed<MarketRow[]>(() => {
+  const c = category.value
+  if (!c) return []
+  const rows = parseCategory(c.type, c.chunk, leagueDays.value)
+  return c.extra?.length ? [...rows, ...extraRows(c.type, c.extra)] : rows
+})
+const unpriced = computed(() => {
+  let est = 0
+  let none = 0
+  for (const r of parsed.value) {
+    if (r.est) est++
+    else if (r.noPrice) none++
+  }
+  return { est, none }
+})
+const EST_TITLE = "poe.ninja has no price for this yet: what it was worth over the last league's first days."
+const NO_PRICE_TITLE = 'poe.ninja has no price for this yet.'
 
 // The time range of the line and % change. Under 3 days it reads the prices
 // this app saved (main/src/woke/market-series.ts); poe.ninja has daily ones only.
@@ -244,7 +291,7 @@ const LONG_VARIANT = 24
 const sorted = computed(() => sortRows(rows.value, props.config.priceSort ?? 'value', props.config.priceDesc ?? true))
 const filtered = computed(() => {
   let list = filterRows(sorted.value, query.value)
-  if (props.config.priceSkipThin) list = list.filter(r => !thinMark(r))
+  if (props.config.priceSkipThin) list = list.filter(r => !r.est && !r.noPrice && !thinMark(r))
   if (category.value?.type === 'SkillGem' && corrupted.value !== 'any') {
     const want = corrupted.value === 'only'
     list = list.filter(r => isCorrupted(r) === want)
@@ -313,7 +360,7 @@ function rowMenu (e: MouseEvent | { x: number, y: number, from: Element }, r: Ma
     { label: `1 day: ${r.dayChange == null ? 'not enough data' : pct(r.dayChange)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} },
     { label: `7 days: ${week == null ? 'not enough data' : pct(week)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} },
     ...(range.value === '7d' ? [] : [{ label: `${rangeLong.value}: ${r.change == null ? 'not enough data' : pct(r.change)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} }]),
-    { label: r.gaps ? `No price on about ${r.gaps} of every 7 days` : 'Priced every day', icon: 'far fa-calendar', disabled: true, action: () => {} },
+    { label: r.est || r.noPrice ? NO_PRICE_TITLE : r.gaps ? `No price on about ${r.gaps} of every 7 days` : 'Priced every day', icon: 'far fa-calendar', disabled: true, action: () => {} },
     { separator: true },
     { label: 'Open on poe.ninja', icon: 'fas fa-external-link-alt', disabled: !page, action: () => { if (page) window.open(page) } }
   ]
@@ -345,6 +392,8 @@ function rowMenu (e: MouseEvent | { x: number, y: number, from: Element }, r: Ma
 .grid { grid-template-columns: minmax(0, 1fr) 6.5rem 8.5rem; }
 .right { justify-content: flex-end; }
 .value { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+/* A day-one estimate: greyed, so it never reads as poe.ninja's price. */
+.est { opacity: 0.55; font-style: italic; }
 .sub { font-size: var(--w-fs-xs); }
 .twoLine { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .trend { display: flex; align-items: center; justify-content: flex-end; gap: var(--w-s2); }

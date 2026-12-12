@@ -11,15 +11,36 @@ import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
 import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from '../ninja-units'
+import { BUNDLED_EXCHANGE_GROUPS, loadExchangeGroups, type ExchangeGroup } from './exchange-groups'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
 // 20)", the name the game gives them) and lineage supports by name. Cut skill
-// gems have no poe.ninja price.
-export const POE2_EXCHANGE_TYPES = [
+// gems have no poe.ninja price. Kept first and in this order: a name priced in
+// two categories is found in the first.
+const POE2_BASE_EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
 ]
+
+// Then every bulk exchange group of the trade site (data/poe2/exchange-groups.json,
+// written by scripts/poe2-trade-sync.mjs): its ids are poe.ninja's type names
+// (Forgemarks, Abyss, UncutGems...), so a category a new league adds is
+// downloaded, and shown in the Market, without a code change. A group poe.ninja
+// has nothing under (Vaal, Waystones so far) costs one empty reply.
+export function poe2ExchangeTypes (groups: ReadonlyArray<{ id: string }>, base: readonly string[] = POE2_BASE_EXCHANGE_TYPES): string[] {
+  const out = [...base]
+  for (const g of groups) if (/^\w+$/.test(g.id) && !out.includes(g.id)) out.push(g.id)
+  return out
+}
+
+// Every type the app downloads. A newer groups file from the live data adds to
+// this same list (addPoe2ExchangeGroups), so every reader sees the new ones.
+export const POE2_EXCHANGE_TYPES: string[] = poe2ExchangeTypes(BUNDLED_EXCHANGE_GROUPS)
+
+export function addPoe2ExchangeGroups (groups: ReadonlyArray<{ id: string }>): void {
+  for (const type of poe2ExchangeTypes(groups, POE2_EXCHANGE_TYPES)) if (!POE2_EXCHANGE_TYPES.includes(type)) POE2_EXCHANGE_TYPES.push(type)
+}
 
 // poe.ninja's PoE 2 unique categories (2026-12-01), each with the type name the
 // rows are filed under: PoE 1's where one exists (so the UNIQUE namespace and
@@ -221,8 +242,12 @@ export async function loadPoe2Overviews (
   get: (url: string) => Promise<Response>,
   store: DaysStore = localDaysStore,
   now = Date.now(),
-  day1: (league: string, now: number) => Promise<Day1Table2 | null> = loadDay1Table2
+  day1: (league: string, now: number) => Promise<Day1Table2 | null> = loadDay1Table2,
+  groups: () => Promise<ExchangeGroup[] | null> = loadExchangeGroups
 ): Promise<string> {
+  // A newer groups file (live data) brings a category this build doesn't know.
+  const newer = await groups().catch(() => null)
+  if (newer) addPoe2ExchangeGroups(newer)
   const loaded = await Promise.all(sources(league).map(async ({ type, kind, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
     try {

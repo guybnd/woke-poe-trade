@@ -2,6 +2,7 @@
 // filter, sorting and the 7-day line, beside the Movers and Watchlist tabs.
 import fs from 'node:fs'
 import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 // MARKET_DENSE=path/to/overviews.json shows a live poe.ninja download instead
 // of the recorded one (for screenshots of the current league).
@@ -144,5 +145,48 @@ test('a Viscera tooltip lists each of its effects with its price', async ({ over
   await expect(tip).toContainText('Enemies you Kill have a #% chance to Explode')
   await expect(tip).toContainText('Transfiguration of Body')
   await overlay.snap('viscera tooltip')
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 2: every category and item is listed, priced or not', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await routePoe2(overlay)
+  // 1.0's new category, priced by poe.ninja (its real first-day reply).
+  const forgemarks = fs.readFileSync(new URL('../fixtures/poe2-ninja/Forgemarks.json', import.meta.url), 'utf8')
+  await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*type=Forgemarks*', route => route.fulfill({ contentType: 'application/json', body: forgemarks }))
+  await overlay.boot({
+    game: 'poe2',
+    overlayActive: true,
+    patch: poe2League,
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 20, y: 12 } }]
+  })
+  const panel = overlay.widget('woke-market-tracker')
+  const side = panel.getByRole('navigation', { name: 'Categories' })
+  // The trade site's name for it, no code naming it.
+  await expect(side.getByRole('button', { name: /^Forgemarks & Bloodmarks\s*\d+$/ })).toBeVisible({ timeout: 20_000 })
+  // A category poe.ninja prices nothing in is still listed, every item with "no price".
+  await side.getByRole('button', { name: /^Unique Armours/ }).click()
+  const row = panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first()
+  await expect(row).toContainText('Not on poe.ninja yet')
+  await expect(row).toContainText('—')
+  await row.hover()
+  await expect(overlay.page.getByRole('tooltip')).toContainText('Ab Aeterno')
+  await overlay.page.mouse.move(0, 0)
+  await expect(panel).toContainText(/\d+ no price/)
+  await overlay.snap('poe2 unpriced uniques')
+  // Currency: poe.ninja's prices first, the rest of the game's currency after them.
+  await side.getByRole('button', { name: /^Currency/ }).click()
+  await expect(panel.locator('.w-row', { hasText: 'Divine Orb' }).first()).toBeVisible()
+  await expect(panel.locator('.w-row', { hasText: 'Not on poe.ninja yet' }).first()).toBeVisible()
+  await overlay.snap('poe2 currency with unpriced')
+  // Skip low confidence hides what poe.ninja doesn't price.
+  await panel.getByText('Skip low confidence').click()
+  await expect(panel.locator('.w-row', { hasText: 'Not on poe.ninja yet' })).toHaveCount(0)
+  await panel.getByText('Skip low confidence').click()
+  // Back from another tab with the prices already loaded: still every item.
+  await panel.getByRole('tab', { name: 'Movers' }).click()
+  await panel.getByRole('tab', { name: 'Prices' }).click()
+  await side.getByRole('button', { name: /^Unique Armours/ }).click()
+  await expect(panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first()).toContainText('Not on poe.ninja yet')
   expect(overlay.errors).toEqual([])
 })

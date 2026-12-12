@@ -101,7 +101,7 @@ export const usePoeninja = createGlobalState(() => {
       // (poe2/ninja.ts POE2_NOT_LIVE): used, but poe.ninja is asked again soon.
       const standIns = jsonBlob.startsWith('{"live":false,')
       PRICES_DB = readOverviews(jsonBlob)
-      // woke: PoE 2's stand-in blocks ("est":1) for League mechanics.
+      // woke: PoE 2's stand-in blocks ("est":1) for League mechanics and the Market window.
       setWokeStandIns(isPoe2Data() ? PRICES_DB : [], league.id)
       // woke: the Market's history, each game's in its own folder (main gameDataDir).
       if (!standIns) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))

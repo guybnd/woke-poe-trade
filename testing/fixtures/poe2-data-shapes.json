@@ -624,5 +624,16 @@
     "items[][]: string",
     "league: string",
     "made: string"
+  ],
+  "renderer/public/data/poe2/exchange-groups.json": [
+    ".: object",
+    "groups: array",
+    "groups[].id: string",
+    "groups[].label: string",
+    "groups[].names: array",
+    "groups[].names[]: string",
+    "groups[]: object",
+    "made: string",
+    "source: string"
   ]
 }
