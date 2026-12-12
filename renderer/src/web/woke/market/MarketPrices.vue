@@ -41,7 +41,7 @@
               </span>
               <span v-else class="w-trunc">{{ r.name }}<span v-if="r.variant" class="w-dim ml-1">{{ r.variant }}</span></span>
             </span>
-            <span v-if="r.noPrice" :class="$style.value" class="w-faint text-xs" :title="NO_PRICE_TITLE">no price</span>
+            <span v-if="r.noPrice" :class="$style.value"><WPrice :chaos="null" :none="NO_PRICE_TITLE" /></span>
             <span v-else-if="r.est" :class="[$style.value, $style.est]" :title="EST_TITLE">
               <WPrice :chaos="r.chaos" :divine="divine" :exalt="exaltFor(r)" :unit="mainUnit(r)" bulk />
             </span>
@@ -360,7 +360,7 @@ function rowMenu (e: MouseEvent | { x: number, y: number, from: Element }, r: Ma
     { label: `1 day: ${r.dayChange == null ? 'not enough data' : pct(r.dayChange)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} },
     { label: `7 days: ${week == null ? 'not enough data' : pct(week)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} },
     ...(range.value === '7d' ? [] : [{ label: `${rangeLong.value}: ${r.change == null ? 'not enough data' : pct(r.change)}`, icon: 'fas fa-chart-line', disabled: true, action: () => {} }]),
-    { label: r.est || r.noPrice ? 'No poe.ninja price yet' : r.gaps ? `No price on about ${r.gaps} of every 7 days` : 'Priced every day', icon: 'far fa-calendar', disabled: true, action: () => {} },
+    { label: r.est || r.noPrice ? NO_PRICE_TITLE : r.gaps ? `No price on about ${r.gaps} of every 7 days` : 'Priced every day', icon: 'far fa-calendar', disabled: true, action: () => {} },
     { separator: true },
     { label: 'Open on poe.ninja', icon: 'fas fa-external-link-alt', disabled: !page, action: () => { if (page) window.open(page) } }
   ]

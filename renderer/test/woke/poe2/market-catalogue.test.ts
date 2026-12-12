@@ -15,7 +15,9 @@ import { POE2_MARKET, poe2MarketLayout } from '@/web/woke/market/poe2/market'
 import { marketExtras, uniqueType, uniqueVariant, type UniqueItem } from '@/web/woke/market/poe2/catalogue'
 import { namespaceForType, slugForType } from '@/web/woke/market/types'
 import type { DenseChunk } from '@/web/woke/market/parse'
-import GROUPS from '../../../public/data/poe2/exchange-groups.json'
+import { BUNDLED_EXCHANGE_GROUPS } from '@/web/background/poe2/exchange-groups'
+
+const GROUPS = { groups: BUNDLED_EXCHANGE_GROUPS }
 
 const DATA = path.resolve(__dirname, '../../../public/data/poe2')
 const store: DaysStore = { load: () => null, save: () => {} }
