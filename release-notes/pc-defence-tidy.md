@@ -1,1 +1,0 @@
-- Price check: the defence area reads more clearly. Mods keep their "+" ("+15 to maximum Energy Shield"), the min and max boxes explain themselves on hover, the roll buttons read Any / Near / Top, and a picked defence number no longer repeats the range bar its row shows just below.

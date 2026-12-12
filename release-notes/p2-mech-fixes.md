@@ -1,1 +1,0 @@
-- PoE 2 League mechanics: live poe.ninja prices now list above the league-start estimates, Thaumaturgic Flux rows all have their icon, and a new Citadels tab prices the Origin Core, Cradle and Spark and the Arbiter key, opening in the citadels and the Tower of Origins.

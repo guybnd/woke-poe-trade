@@ -1,1 +1,0 @@
-- PoE 2 League mechanics: every tab now lists all of its 1.0 rewards, whatever poe.ninja category they're in (all the liquid emotions, refined catalysts, Wombgifts, Verisium, sagas, artifacts and boss keys), fills what poe.ninja doesn't price yet with the league-start estimates (tagged "est."), and has rules of thumb rewritten for 1.0.

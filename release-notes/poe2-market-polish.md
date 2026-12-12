@@ -1,1 +1,0 @@
-- PoE 2 Market: unique rows put their base under the name so nothing is cut off, long category names wrap, and unpriced rows show just the dash.
