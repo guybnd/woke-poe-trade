@@ -29,6 +29,9 @@ export interface CampaignState {
   // Steps of PoE 2's plain zone lists ticked ahead of the current one: zones
   // entered out of order (route-parse.ts enterListedZone).
   listDone?: number[]
+  // A town visit that moved the route on (route-parse.ts TownTrip): going
+  // back into the zone it came from takes the route back.
+  townTrip?: { step: number, area: string }
 }
 
 export interface ZoneNote {
@@ -123,6 +126,8 @@ export function switchCharacter (w: CampaignProgress, c: { charName: string, cla
   w.state.charName = c.charName
   w.state.className = c.className
   w.state.level = c.level
+  // A town visit was the other character's.
+  w.state.townTrip = undefined
 }
 
 // Keeps `state` as the followed character's own: saves the one before under

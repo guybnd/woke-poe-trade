@@ -138,6 +138,13 @@ const STEPS = [
     run: () => node('scripts/build-poe2-item-art.mjs', arg('--league') ? ['--league', arg('--league')] : [])
   },
   {
+    // Art for the rest from the game's own files (needs the game: Steam install, or --cdn).
+    id: 'game-art',
+    // Also writes renderer/public/images/poe2-art (not put back by a dry run, so it only reports then).
+    files: [`${P2}/en/items.ndjson`],
+    run: () => node('scripts/build-poe2-game-art.mjs', [...(process.env.GAME_DATA_SOURCE === 'steam' ? [] : ['--cdn']), ...(flag('--dry-run') ? ['--check'] : [])])
+  },
+  {
     id: 'areas',
     files: [`${P2}/areas.json`],
     run: async (notes) => {

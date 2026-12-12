@@ -73,6 +73,11 @@ export interface BaseType {
   icon: string
   // woke: icon is the base's (a unique with no art of its own in the data).
   artFromBase?: true
+  // woke: PoE 2 art read from the game's files and shipped with the app
+  // (/images/poe2-art/..., scripts/build-poe2-game-art.mjs), for an item whose
+  // icon is '%NOT_FOUND%'. Its own field so an older app that downloads the data
+  // keeps showing no art instead of a picture it doesn't have.
+  localArt?: string
   w?: number
   h?: number
   tradeTag?: string

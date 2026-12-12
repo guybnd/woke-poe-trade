@@ -19,6 +19,8 @@ const RULES: Array<[RegExp, Family]> = [
 
 // The art path inside a poecdn "gen/image" URL, or null.
 export function artPath (icon: string | null | undefined): string | null {
+  // PoE 2 art shipped with the app: /images/poe2-art/<path under 2DItems>.png
+  if (icon?.startsWith('/images/poe2-art/')) return icon.slice('/images/poe2-art/'.length).replace(/\.png$/, '')
   const seg = icon?.split('/image/')[1]?.split('/')[0]
   if (!seg) return null
   try {
