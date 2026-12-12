@@ -1,0 +1,70 @@
+<template>
+  <!-- A tooltip model drawn in place, as the game tooltip draws it
+       (GameTooltip.vue): a PoE 2 gem's side in Ctrl+Space shows its own
+       tooltip instead of rows of labels. The name is already the card's title,
+       so it's no item-tip target of its own. -->
+  <div :class="[$style.tip, $style[model.frame]]" data-no-item-tip="the item's own tooltip, drawn in place">
+    <header :class="$style.head">
+      <div>{{ model.name }}</div>
+      <div v-if="model.base">{{ model.base }}</div>
+    </header>
+    <section v-for="(lines, s) in model.sections" :key="s" :class="$style.block">
+      <div v-for="(line, l) in lines" :key="l">
+        <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { TipModel } from './tip-content'
+
+defineProps<{ model: TipModel }>()
+</script>
+
+<style module>
+.tip {
+  --tip: var(--w-r-normal);
+  --tip-rgb: 200, 200, 200;
+  margin: var(--w-s2) auto 0;
+  width: max-content;
+  max-width: 100%;
+  min-width: 240px;
+  text-align: center;
+  font-family: var(--w-head);
+  font-size: var(--w-fs-lg);
+  line-height: 1.25;
+  background: var(--w-tip-bg);
+  border: 1px solid rgba(var(--tip-rgb), 0.55);
+}
+.normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; }
+.unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
+.currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; }
+.card { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
+.gem-r { --tip: var(--w-gem-r); --tip-rgb: 234, 111, 95; }
+.gem-g { --tip: var(--w-gem-g); --tip-rgb: 114, 207, 100; }
+.gem-b { --tip: var(--w-gem-b); --tip-rgb: 127, 168, 242; }
+.gem-w { --tip: var(--w-gem-w); --tip-rgb: 230, 226, 216; }
+.head {
+  padding: 5px 34px;
+  color: var(--tip);
+  font-size: var(--w-fs-xl);
+  background: linear-gradient(90deg, rgba(var(--tip-rgb), 0.08), rgba(var(--tip-rgb), 0.26) 22%, rgba(var(--tip-rgb), 0.26) 78%, rgba(var(--tip-rgb), 0.08));
+  border-bottom: 1px solid rgba(var(--tip-rgb), 0.7);
+}
+.block { padding: 5px 14px; }
+.block + .block { background: linear-gradient(90deg, transparent, rgba(var(--tip-rgb), 0.6), transparent) top / 80% 1px no-repeat; }
+.t-label { color: var(--w-faint); }
+.t-value { color: #fff; }
+.t-text { color: var(--w-r-normal); }
+.t-mod { color: var(--w-r-magic); }
+.t-dim { color: var(--w-dim); }
+.t-gem { color: var(--w-r-gem); }
+.t-flavour { color: var(--w-r-unique); font-style: italic; }
+.t-corrupted { color: var(--w-down); }
+.t-mutated { color: var(--w-corrupt); }
+.t-unique { color: var(--w-r-unique); }
+.t-rare { color: var(--w-r-rare); }
+.t-currency { color: var(--w-r-currency); }
+.t-card { color: var(--w-r-divination); }
+</style>

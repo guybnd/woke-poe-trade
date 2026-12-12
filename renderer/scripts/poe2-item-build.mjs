@@ -162,13 +162,24 @@ const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace >
  * - Uniques the wiki lists as in the game, on a base we have, that the trade
  *   site doesn't list yet (1.0 brought back Kaom's Roots, Windripper...): a
  *   line so a copy reads, with its base's tags and size; no art yet.
+ * - A gem neither the game's gem table (gem-levels.json) nor the trade site
+ *   has is marked `gone`: 1.0 removed it (Rapid Attacks III, Ambush), and the
+ *   trade sync only ever adds lines. Its line stays so an old copy still
+ *   reads; Ctrl+Space leaves it out. A gem either one has loses the mark.
  * @param items the built lines
- * @param opts { renamed: old name -> new name (filter-names.json), wikiUniques: uniques.json's uniques }
+ * @param opts { renamed: old name -> new name (filter-names.json), wikiUniques: uniques.json's uniques,
+ *   gems: { game: Set of names, trade: Set of names } }
  */
-export function finishItems (items, { renamed = {}, wikiUniques = {} } = {}) {
+export function finishItems (items, { renamed = {}, wikiUniques = {}, gems } = {}) {
   const seenLines = new Set()
   const out = []
-  for (const i of items) {
+  const gone = i => !!(gems?.game.size && gems.trade.size && !gems.game.has(i.name) && !gems.trade.has(i.name))
+  for (let i of items) {
+    if (i.namespace === 'GEM' && gems?.game.size && gems.trade.size) {
+      const rest = { ...i }
+      delete rest.gone
+      i = gone(i) ? { ...rest, gone: true } : rest
+    }
     const line = JSON.stringify(i)
     if (seenLines.has(line)) continue
     seenLines.add(line)

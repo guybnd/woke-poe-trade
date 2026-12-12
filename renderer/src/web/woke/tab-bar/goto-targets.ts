@@ -45,6 +45,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'regex-library-poe2-list': 'generate',
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',
+  'loot-poe2-port': 'poe2-pages',
   'net-worth-inflation': 'inflation',
   'net-worth-inflation-basket': 'per-hour',
   'loot-filter-section-looks': 'section-look',

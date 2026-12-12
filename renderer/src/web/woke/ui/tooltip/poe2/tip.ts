@@ -9,14 +9,13 @@
 import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
-import type { Poe2Gem, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
+import type { Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
-import { dropSource, parseGemVariant, randomDropsFirst } from '../tip-content'
-import type { TipKind, TipLine, TipModel, TipTone, TipFrame } from '../tip-content'
+import { dropSource, randomDropsFirst } from '../tip-content'
+import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
-import { uncutLine, uncutOf } from '../../../pob-builds/uncut'
 import type { TipBaseUnique } from '../tooltip'
 import { topTierLineOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
@@ -51,53 +50,9 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
   }
 }
 
-const GEM_FRAME: Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'gem-r', dexterity: 'gem-g', intelligence: 'gem-b' }
-
-// The in-game gem tooltip: tags, level, cost or reservation, cast time,
-// crit, cooldown, requirement, description, then what it does at this level
-// (the game files' numbers, data/poe2/gem-levels.json: levels 1, 5, 10, 15
-// and 20, so a level between shows the one below it, and says so), what
-// quality adds, and GGG's recommended supports.
-export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLevels, variant?: string } = {}): TipModel {
-  const L = more.levels
-  const { level: asked, quality } = parseGemVariant(more.variant)
-  const shownLevel = more.variant ? asked : null
-  const have = Object.keys(L?.levels ?? {}).map(Number).sort((a, b) => a - b)
-  const at = have.length ? (have.filter(l => l <= (shownLevel ?? 1)).pop() ?? have[0]) : null
-  const row = at != null ? L?.levels?.[String(at)] : undefined
-  // The game's level table for the level shown (a corrupted 21 needs what 20 does,
-  // the table's last); with no level asked, the gem's
-  // own (lowest) requirement.
-  const req = shownLevel != null && g.class !== 'support' && L?.requires ? (L.requires[Math.min(shownLevel, L.requires.length - 1)] ?? 0) : g.level
-  const figures: TipLine[] = []
-  if (shownLevel != null) figures.push(pair('Level', String(shownLevel)))
-  if (row?.reserve) figures.push(pair('Reservation', row.reserve))
-  if (row?.cost) figures.push(pair('Cost', row.cost))
-  if (L?.cast) figures.push(pair('Cast Time', `${L.cast} sec`))
-  if (row?.cooldown) figures.push(pair('Cooldown Time', `${row.cooldown} sec`))
-  if (L?.crit) figures.push(pair('Critical Hit Chance', `${L.crit}%`))
-  if (quality) figures.push(pair('Quality', `+${quality}%`))
-  const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]
-  // No level asked (a sale, Ctrl+Space): the numbers are level 1's, and say so.
-  const between = at != null && (row?.lines?.length || row?.cost) && at !== shownLevel
-  return {
-    name,
-    base: g.tags?.length ? g.tags.join(', ') : undefined,
-    frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
-    sections: present([
-      figures,
-      req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }]] : [],
-      g.text ? [line(g.text, 'gem')] : [],
-      lines.map(t => line(t, 'mod')),
-      between ? [line(shownLevel == null ? `Numbers at level ${at}` : `Numbers at level ${at}: the game data has levels ${have.join(', ')}`, 'dim')] : [],
-      L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
-      L?.supports?.length ? [line('Recommended supports:', 'label'), line(L.supports.join(', '), 'dim')] : [],
-      // PoE 2 has no gem vendors: the uncut gem that makes it.
-      [line(uncutLine(uncutOf(g))!, 'dim')]
-    ])
-  }
-}
-
+// The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
+import { poe2GemTip } from './gem-tip'
+export { poe2GemTip }
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
 
 export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {

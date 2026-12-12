@@ -36,9 +36,9 @@ export async function poe2Gems (game, levels) {
     game.table('SkillGems', ['BaseItemType', 'GemEffects', 'ItemExperienceType']),
     game.table('GemEffects', ['Id', 'GrantedEffect', 'AdditionalGrantedEffects']),
     game.table('GrantedEffects', ['Id', 'IsSupport', 'CastTime', 'ActiveSkill', 'StatSet', 'AdditionalStatSets', 'CostTypes']),
-    game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts']),
+    game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts', 'AttackSpeedMultiplier']),
     game.table('GrantedEffectStatSets', ['Id', 'Label', 'ImplicitStats', 'ConstantStats', 'ConstantStatsValues', 'IgnoredStats']),
-    game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues', 'AdditionalFlags']),
+    game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues', 'AdditionalFlags', 'BaseMultiplier']),
     game.table('GrantedEffectQualityStats', ['GrantedEffect', 'Stats', 'StatsValuesPermille', 'ApplyToStatSets']),
     game.table('GrantedEffectLabels', ['Id']),
     game.table('ActiveSkills', ['StatDescription']),
@@ -125,6 +125,8 @@ export async function poe2Gems (game, levels) {
       if (Object.keys(costs).length) row.costs = costs
       if (r.Reservation) row.reservations = { spirit: r.Reservation }
       if (r.Cooldown) row.cooldown = r.Cooldown
+      // "Attack Speed: 85% of base" (-15).
+      if (r.AttackSpeedMultiplier) row.attack_speed_multiplier = r.AttackSpeedMultiplier
       skill.per_level[r.Level] = row
     }
     const q = qualityOf.get(i)
@@ -199,9 +201,13 @@ export async function poe2Gems (game, levels) {
         }
         if (stat) out.static.quality_stats = [{ stat, stats: qs }]
       }
+      // "Attack Damage: 60% of base": the set's BaseMultiplier, in hundredths of
+      // a percent off 100% (-4000).
+      const multiplier = new Map((setLevelsOf.get(k) ?? []).map(r => [r.GemLevel, r.BaseMultiplier]))
       for (const [lvl, values] of levelValues) {
         const t = Object.fromEntries(Object.entries(statText(w, { ...add(constant, values), ...flags })).filter(([key]) => byLevel(key)))
         out.per_level[lvl] = Object.keys(t).length ? { stat_text: t } : {}
+        if (multiplier.get(lvl)) out.per_level[lvl].base_multiplier = multiplier.get(lvl)
       }
       skill.stat_sets.push(out)
     }

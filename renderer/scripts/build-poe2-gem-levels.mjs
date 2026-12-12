@@ -21,7 +21,8 @@ const CACHE = join(RENDERER, '.poe2-repoe-cache')
 const BASE = 'https://repoe-fork.github.io/poe2/'
 // The app's own PoE 2 item data: only gems it knows.
 const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
-export const LEVELS = [1, 5, 10, 15, 20]
+// Every level a gem goes to without corruption, for the level table.
+export const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1)
 
 async function cached (file) {
   const path = join(CACHE, file)
@@ -111,15 +112,18 @@ export function mainSkill (gem, skills) {
   return (granted.find(x => !STUB.test(x.id) && !x.s.is_support) ?? granted.find(x => !STUB.test(x.id)) ?? granted[0])?.s
 }
 
-// A set's lines; a second or third set's lines carry its label ("Explosion:"),
-// once per sentence: a sentence the game wrapped over two lines labels only
-// the first ("Explosion: Ignites as though dealing 30% of" / "Overkill damage
-// as ..."), while a stat's second sentence keeps it ("Freeze Consumption:
-// Secondary explosions cannot Consume Freeze"). A line left out as a repeat
-// passes the label on to the next line shown.
-function setLines (skill, pick) {
+// A set's lines, one per sentence: a sentence the game wrapped over two
+// lines ("While Dual Wielding, both weapons Hit separately with 30%" / "less
+// damage") is joined back into one. A second or third set's lines carry its
+// label ("Explosion: ..."). With `same` off, a set's fixed lines that set 0
+// already has word for word are left out: Viper Strike's Hidden set repeats
+// all but its range, and shows only "Hidden: +0.8 metres to Melee Strike
+// Range". Damage by level stays per set: Fireball's explosion dealing what
+// the bolt deals is worth saying.
+export function setLines (skill, pick, { same = true } = {}) {
   const out = []
   const sets = skill.stat_sets ?? []
+  const first = new Set()
   sets.forEach((set, i) => {
     const t = pick(set)
     if (!t) return
@@ -127,14 +131,18 @@ function setLines (skill, pick) {
     const label = i > 0 && typeof set.label?.[0] === 'string' ? set.label[0].replace(/([a-z])([A-Z])/g, '$1 $2') : ''
     const seen = new Set()
     for (const text of Object.values(t)) {
-      let shown = false
-      cleanLines(text).forEach((line, j, all) => {
-        const wrap = j > 0 && shown && wrapsOnto(all[j - 1], line)
-        shown = !seen.has(line)
-        if (!shown) return
+      const joined = []
+      for (const line of cleanLines(text)) {
+        if (joined.length && wrapsOnto(joined[joined.length - 1], line)) joined[joined.length - 1] += ' ' + line
+        else joined.push(line)
+      }
+      for (const line of joined) {
+        if (i === 0) first.add(line)
+        else if (!same && first.has(line)) continue
+        if (seen.has(line)) continue
         seen.add(line)
-        out.push(label && !wrap ? `${label}: ${line}` : line)
-      })
+        out.push(label ? `${label}: ${line}` : line)
+      }
     }
   })
   return out
@@ -155,8 +163,12 @@ export function readGems (gems, skills, known) {
   }
   const out = {}
   for (const [name, { g }] of byName) {
-    const skill = mainSkill(g, skills)
     const granted = (g.grants_skills ?? []).map(id => skills[id]).filter(Boolean)
+    // A persistent buff whose own skill says nothing (Lingering Illusion,
+    // Projected Mirage): the skill it spawns has the lines.
+    const says = s => setLines(s, set => set.static?.stat_text).length || LEVELS.some(l => setLines(s, set => set.per_level?.[l]?.stat_text).length)
+    const main = mainSkill(g, skills)
+    const skill = main && !says(main) ? granted.find(s => s !== main && !s.is_support && says(s)) ?? main : main
     const entry = {}
     const supports = (g.recommended_supports ?? []).map(s => names.get(s)).filter(n => n && known.has(n))
     if (supports.length) entry.supports = [...new Set(supports)]
@@ -169,8 +181,14 @@ export function readGems (gems, skills, known) {
         const q = qualityLine(s.stat_sets?.[0]?.static?.quality_stats?.[0])
         if (q) { entry.quality = q; break }
       }
-      const still = setLines(skill, set => set.static?.stat_text)
+      // A support that also grants a skill (Overchannel, Impending Doom), or a
+      // skill that supports others (Projected Mirage): the support's lines
+      // first, then the skill's.
+      const support = granted.find(s => s.is_support && s !== skill)
+      const still = [...(support ? setLines(support, set => set.static?.stat_text, { same: false }) : []), ...setLines(skill, set => set.static?.stat_text, { same: false })]
       if (still.length) entry.static = still
+      // A level at exactly 100% has no multiplier: it shows 100.
+      const anyDamage = LEVELS.some(l => skill.stat_sets?.[0]?.per_level?.[l]?.base_multiplier)
       const levels = {}
       for (const lvl of LEVELS) {
         // Costs and reservations from whichever granted skill has them.
@@ -184,6 +202,12 @@ export function readGems (gems, skills, known) {
         const cd = per.find(p => p.cooldown)?.cooldown
         if (cd) row.cooldown = cd / 1000
         const lines = setLines(skill, set => set.per_level?.[lvl]?.stat_text)
+        // Attack damage and speed as % of base (the game's "Attack Damage: 60%
+        // of base"), when not 100%.
+        const bm = skill.stat_sets?.[0]?.per_level?.[lvl]?.base_multiplier
+        if (anyDamage) row.damage = Math.round((100 + (bm ?? 0) / 100) * 10) / 10
+        const sp = skill.per_level?.[lvl]?.attack_speed_multiplier
+        if (sp) row.speed = 100 + sp
         if (lines.length) row.lines = lines
         levels[lvl] = row
       }

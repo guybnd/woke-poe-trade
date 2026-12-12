@@ -180,8 +180,7 @@ describe('a stat over two lines (bug hunt POB-4, POB-5)', () => {
     expect(readGems(gems, skills, new Set(['Gem'])).Gem.static).toEqual([
       'Explosion: Shockwave radius is 3 metres',
       'Explosion: Shocked Ground radius is 3 metres',
-      'Explosion: Ignites as though dealing 30% of',
-      'Overkill damage'
+      'Explosion: Ignites as though dealing 30% of Overkill damage'
     ])
   })
 })

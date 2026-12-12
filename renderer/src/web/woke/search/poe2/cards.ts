@@ -17,6 +17,7 @@ import { MOD_GROUP } from '../groups'
 import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
+import { poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -37,6 +38,8 @@ export interface Poe2Item {
   armour?: { ar?: number[], ev?: number[], es?: number[] }
   map?: { tier?: number }
   augment?: Poe2Augment[]
+  // A 0.5 gem 1.0 removed (Rapid Attacks III): kept so an old copy reads, never searched.
+  gone?: boolean
 }
 
 // Gear: a base with these classes is a base type, with its uniques (the
@@ -105,6 +108,7 @@ export function buildPoe2Index (items: Iterable<Poe2Item>): Poe2Index {
   for (const item of items) {
     if (!item.name || (item.namespace !== 'UNIQUE' && item.namespace !== 'GEM' && item.namespace !== 'ITEM')) continue
     if (item.craftable?.category === 'QuestItem') continue
+    if (item.gone) continue
     // The trade site's placeholders, never dropped: "INCOMPLETE" uniques, "[DNT]" items.
     if (item.name === 'INCOMPLETE' || item.name.startsWith('[DNT]')) continue
     const key = `${item.namespace}|${item.name}`
@@ -242,7 +246,8 @@ export function tradeQuery (entry: Pick<Poe2Entry, 'name' | 'kind'>): { name?: s
 
 // ---- cards ----
 
-export interface Poe2GemLevel { cost?: string, reserve?: string, cooldown?: number, lines?: string[] }
+// `damage` and `speed`: an attack's damage and speed as % of base.
+export interface Poe2GemLevel { cost?: string, reserve?: string, cooldown?: number, damage?: number, speed?: number, lines?: string[] }
 export interface Poe2GemLevels {
   supports?: string[]
   // Seconds.
@@ -257,28 +262,61 @@ export interface Poe2GemLevels {
   levels?: Record<string, Poe2GemLevel>
 }
 
-// A gem's levels, as rows: what it costs and does at each.
-export function gemLevelSections (g: Poe2GemLevels, price: (name: string) => number | null): LookupSection[] {
-  const out: LookupSection[] = []
-  const facts: LookupRow[] = []
-  if (g.cast) facts.push({ label: 'Cast time', value: `${g.cast} sec` })
-  if (g.crit) facts.push({ label: 'Critical hit chance', value: `${g.crit}%` })
-  if (facts.length) out.push({ rows: facts })
-  if (g.static?.length) out.push({ text: g.static })
-  const levels = Object.entries(g.levels ?? {})
-  if (levels.length) {
-    out.push({
-      label: 'By level',
-      table: {
-        head: ['Level', 'Cost', 'Does'],
-        rows: levels.map(([lvl, r]) => ({
-          cells: [lvl, [r.cost, r.reserve && `Reserves ${r.reserve}`, r.cooldown && `${r.cooldown} sec cooldown`].filter(Boolean).join(', ') || '–', (r.lines ?? []).join('; ') || '–']
-        }))
-      }
-    })
-  }
-  if (g.quality) out.push({ label: 'At 20% quality', text: [g.quality] })
-  if (g.supports?.length) out.push({ label: 'Recommended supports', rows: g.supports.map(n => ({ label: n, item: { name: n }, chaos: price(n), bulk: true })) })
+// A gem's numbers by level, as poedb lays them out: a row per level, a
+// column per number that changes (what it needs, costs, deals), each lit
+// where it changes from the row above. A changing line's column is "#" (or
+// "#1", "#2"), its wording under the table. What stays the same is in the
+// gem's tooltip above it.
+const NUM = /-?\d+(?:\.\d+)?/g
+type LevelCell = (lvl: number, r: Poe2GemLevel) => string
+export function gemLevelSections (g: Poe2GemLevels): LookupSection[] {
+  const levels = Object.entries(g.levels ?? {}).map(([l, r]) => [Number(l), r] as const).sort((a, b) => a[0] - b[0])
+  if (levels.length < 2) return []
+  const cols: Array<{ head: string, cell: LevelCell }> = []
+  const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
+  const add = (head: string, cell: LevelCell) => { if (varies(cell)) cols.push({ head, cell }) }
+  add('Requires', l => g.requires?.[l] ? String(g.requires[l]) : '')
+  // "5 Mana": the number under a "Mana" heading when every cost is mana.
+  const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
+  add(mana ? 'Mana' : 'Cost', (_, r) => mana ? (r.cost ?? '').replace(/ Mana$/, '') : r.cost ?? '')
+  add('Reserves', (_, r) => r.reserve ?? '')
+  add('Cooldown', (_, r) => r.cooldown ? `${r.cooldown} s` : '')
+  add('Damage', (_, r) => r.damage != null ? `${r.damage}%` : '')
+  add('Speed', (_, r) => r.speed != null ? `${r.speed}%` : '')
+  // Each line by its wording with the numbers taken out; "Deals 9 to 13" reads "9–13".
+  const shape = (t: string) => t.replace(NUM, '#')
+  const shapes: string[] = []
+  for (const [, r] of levels) for (const t of r.lines ?? []) if (!shapes.includes(shape(t))) shapes.push(shape(t))
+  const lineCols = shapes.map(s => ({
+    shape: s,
+    cell: (_: number, r: Poe2GemLevel) => {
+      const t = r.lines?.find(x => shape(x) === s)
+      if (!t) return ''
+      const n = t.match(NUM) ?? []
+      return /# to #/.test(s) && n.length === 2 ? `${n[0]}–${n[1]}` : n.join(' / ')
+    }
+  })).filter(c => varies(c.cell))
+    // Lines with the same numbers at every level share a column: Fireball's
+    // bolt, explosion and firebolts all deal 9–13 at level 1.
+    .reduce<Array<{ shape: string, cell: LevelCell }>>((acc, c) => {
+      const key = (f: LevelCell) => levels.map(([l, r]) => f(l, r)).join('|')
+      const same = acc.find(a => key(a.cell) === key(c.cell))
+      if (same) same.shape += ` · ${c.shape}`
+      else acc.push({ ...c })
+      return acc
+    }, [])
+  const mark = (i: number) => lineCols.length > 1 ? `#${i + 1}` : '#'
+  lineCols.forEach((c, i) => cols.push({ head: mark(i), cell: c.cell }))
+  if (!cols.length) return []
+  const rows = levels.map(([l, r], i) => ({
+    cells: [String(l), ...cols.map(c => {
+      const text = c.cell(l, r)
+      const before = i ? c.cell(levels[i - 1][0], levels[i - 1][1]) : text
+      return { text: text || '–', ...(text && text !== before ? { hi: true } : {}) }
+    })]
+  }))
+  const out: LookupSection[] = [{ label: 'By level', table: { head: ['Level', ...cols.map(c => c.head)], rows, numeric: true } }]
+  if (lineCols.length) out.push({ text: lineCols.map((c, i) => `${mark(i)}: ${c.shape}`) })
   return out
 }
 
@@ -299,7 +337,7 @@ export interface Poe2Deps {
   // The item level a gear base starts dropping at (data/poe2/base-drops.json),
   // once that's loaded.
   dropLevel?: (base: string) => number | undefined
-  // A gem's numbers by level and GGG's recommended supports
+  // A gem's numbers by level
   // (data/poe2/gem-levels.json), once that's loaded.
   gemLevels?: (gem: string) => Poe2GemLevels | undefined
   // poe2wiki's text (assets/data/poe2/wiki.ts), once it's loaded.
@@ -362,12 +400,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const gem = entry.kind === 'gem' ? wiki?.gem(entry.name) : undefined
   // A trap is a base with a stackable's row: the skill it grants.
   const stack = entry.kind !== 'unique' && entry.kind !== 'gem' ? wiki?.stackable(entry.name) : undefined
-  if (unique?.level ?? gem?.level) facts.push({ label: 'Requires level', value: String(unique?.level ?? gem?.level) })
-  if (gem) {
-    if (gem.tags?.length) facts.push({ label: 'Tags', value: gem.tags.join(', ') })
-    if (gem.attr) facts.push({ label: 'Attribute', value: ATTR[gem.attr] })
-    if (gem.tier) facts.push({ label: 'Gem tier', value: String(gem.tier) })
-  }
+  // A gem's level, tags and tier are in its own tooltip below.
+  if (unique?.level) facts.push({ label: 'Requires level', value: String(unique.level) })
   if (entry.kind === 'unique') {
     facts.push(...defenceRows(index.byName.get(entry.bases[0])).map(r => ({ ...r, label: `Base ${r.label.toLowerCase()}` })))
   } else if (entry.kind === 'base') {
@@ -381,9 +415,12 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   // Its base, as an item row with the base's tooltip.
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
   if (unique) sections.push(...uniqueSections(unique))
-  if (gem?.text) sections.push({ text: [gem.text] })
+  // A gem: its own tooltip at level 1, as the game draws it (tags, cost,
+  // description, lines, quality, the uncut gem), then its numbers by level.
   const levels = entry.kind === 'gem' ? deps.gemLevels?.(entry.name) : undefined
-  if (levels) sections.push(...gemLevelSections(levels, n => deps.price(n, 'GEM') ?? deps.price(n, 'ITEM')))
+  if (gem) sections.push({ tip: poe2GemTip(entry.name, gem, { levels, variant: '1' }) })
+  else if (levels?.static?.length) sections.push({ text: levels.static })
+  if (levels) sections.push(...gemLevelSections(levels))
   // In the tooltip's order (poe2StackableTip): its lines (a trap's skill), a
   // rune's slot lines, then the description.
   if (stack?.stats?.length) sections.push({ text: stack.stats })
@@ -464,7 +501,6 @@ export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
   return out
 }
 
-const ATTR: Record<NonNullable<Poe2Gem['attr']>, string> = { strength: 'Strength', dexterity: 'Dexterity', intelligence: 'Intelligence' }
 
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {

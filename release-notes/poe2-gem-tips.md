@@ -1,0 +1,1 @@
+- PoE 2 Ctrl+Space: a gem now shows its real tooltip (cost, attack speed and damage, every line at the level you pick) with a level 1 to 20 table that highlights what changes each level. Gems that were in 0.5 but left in 1.0, such as Rapid Attacks III, no longer show up as half-empty cards, rows with no value are hidden, and the recommended supports list is gone.
