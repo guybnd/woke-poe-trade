@@ -671,6 +671,40 @@
    }
   ]
  },
+ "CrimsonLeather.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Crimson Leather",
+   "refName": "Crimson Leather",
+   "tradeTag": "crimson-leather"
+  },
+  "category": "Currency",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {},
+     "type": "Crimson Leather"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "DjinnBarya.txt": {
   "item": {
    "namespace": "ITEM",

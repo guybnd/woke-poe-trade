@@ -139,7 +139,7 @@ describe('loading every PoE 2 category', () => {
   it('a category poe.ninja adds later is learned from its search list and loaded', async () => {
     const asked: string[] = []
     // The real search list, with a category we don't know (answered with the Forgemarks reply).
-    const search = JSON.parse(fixture('poe2-ninja/search.json'))
+    const search = JSON.parse(fixture('poe2-ninja-search.json'))
     expect(newExchangeTypes(search)).toEqual([])
     expect(newExchangeTypes({ items: { ...search.items, Bloodmarks: [], UniqueIdols: [], 'bad type': [] } })).toEqual(['Bloodmarks'])
     expect(newExchangeTypes(null)).toEqual([])
