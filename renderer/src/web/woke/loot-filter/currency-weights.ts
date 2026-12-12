@@ -1316,7 +1316,7 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   wombgifts2: { text: [249, 150, 25], color: 'Orange', shape: 'Circle' },
   exped2: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
   verisium2: { text: [170, 230, 255], color: 'Blue', shape: 'Circle' },
-  forge2: { text: [235, 95, 95], color: 'Purple', shape: 'Circle' },
+  forge2: { text: [235, 95, 95], color: 'Purple', shape: 'Circle' }, // red icons are Tink's
   alloys2: { text: [215, 215, 230], color: 'White', shape: 'Circle' },
   currother2: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' }
 }
@@ -1429,6 +1429,13 @@ export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
 // Each Classic step's league ground: the section colour scaled so its
 // brightest channel is this (Small darkest, Big brightest).
 const LEAGUE_GROUND = [64, 76, 88, 100]
+// PoE 2's league-mechanic currency (Guy 2026-12-12, Crimson Copper looked
+// like any orb: "league currency should have special color"): on Classic it
+// takes the league treatment, its mechanic's colour on the icon and a dark
+// ground of it, with light text of that colour. Core crafting currency
+// (orbs, essences, omens, runes, soul cores) keeps the currency ladder.
+export const LEAGUE_CURRENCY2: ReadonlySet<string> = new Set(['forge2', 'alloys2', 'verisium2', 'exped2', 'abyss2', 'emotions2', 'catalysts2', 'splinters2', 'wombgifts2'])
+const leagueLook = (cat: string) => kindOf(cat) === 'league' || LEAGUE_CURRENCY2.has(cat)
 const tintDark = (c: number[], top: number) => { const m = Math.max(1, ...c); return c.map(v => Math.round(v * top / m)) }
 // One map icon per class on Classic (Guy's shapes: square maps, circle
 // currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
@@ -1456,7 +1463,7 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   // League sections keep their own icon colour on Classic too (Guy
   // 2026-12-12: "why do sanctum relics not have a special color"): the
   // pentagon says league, its colour which mechanic.
-  if (strict && kindOf(cat) === 'league') return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
+  if (strict && leagueLook(cat)) return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
     color: own?.icon?.color ?? strict?.color ?? d.color,
@@ -1488,13 +1495,16 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   const lad = step >= 1 && step <= 4 && classicOf(cat, c) ? CLASSIC_LADDER[kindOf(cat)] : undefined
   if (lad) {
     const [t, b] = lad[step - 1]
-    const text = step === 1 && c.cats[cat]?.text ? rgb : t
+    const text = step === 1 && c.cats[cat]?.text ? rgb : LEAGUE_CURRENCY2.has(cat) ? mixTo(rgb, 255, 0.45) : t
     // League items: a ground tinted by their section's colour (relics teal,
     // Expedition orange...), deeper on quiet steps; the text stays the
     // item's rarity colour, so the ground stays dark whatever the colour
     // (a white section is grey, never light).
-    const ground = kindOf(cat) === 'league' ? tintDark(rgb, LEAGUE_GROUND[step - 1]) : b
-    const edge = step === 1 ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
+    // (A dark colour of your own as Small's text: its ground goes darker still.)
+    const league = leagueLook(cat)
+    const ground = league ? tintDark(rgb, step === 1 && c.cats[cat]?.text ? Math.min(LEAGUE_GROUND[0], Math.max(...rgb) * 0.4) : LEAGUE_GROUND[step - 1]) : b
+    // A league ground is always dark: its edge is always the lighter tint.
+    const edge = step === 1 ? rgb : league || lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
