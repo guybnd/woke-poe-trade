@@ -3,7 +3,7 @@
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
-import { enter } from './poe2-world'
+import { enter, poe2League, routePoe2 } from './poe2-world'
 import { expectTabsClearOfRail } from './mechanics-clear'
 
 const MECHANICS = {
@@ -95,13 +95,13 @@ const NINJA_1_0: Record<string, string> = {
 
 test("PoE 2's Abyss card shows the Abyss omens and every group, not only the bones", async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  const empty = JSON.stringify({ core: JSON.parse(NINJA_1_0.Abyss).core, items: [], lines: [] })
+  // PoE 2's world (its league, poe.ninja's Currency), with poe.ninja's real Abyss and Ritual replies on top.
+  await routePoe2(overlay)
   await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', route => {
     const type = new URL(route.request().url()).searchParams.get('type') ?? ''
-    return route.fulfill({ contentType: 'application/json', body: NINJA_1_0[type] ?? empty })
+    return NINJA_1_0[type] ? route.fulfill({ contentType: 'application/json', body: NINJA_1_0[type] }) : route.fallback()
   })
-  await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => route.fulfill({ json: { core: JSON.parse(NINJA_1_0.Abyss).core, lines: [] } }))
-  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-mechanics' }] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-mechanics' }] })
   await overlay.log(enter('Abyss_Depths1', 'Abyssal Depths', 79))
   const icon = overlay.dockIcon('mechanics')
   await expect(icon).toBeVisible({ timeout: 20_000 })
