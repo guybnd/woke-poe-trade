@@ -59,7 +59,9 @@ export enum ItemCategory {
   Flail = 'Flail',
   Talisman = 'Talisman',
   Focus = 'Focus',
-  Buckler = 'Buckler'
+  Buckler = 'Buckler',
+  // 1.0's traps: two-handed weapons with their own damage (data names the class TrapTool).
+  Trap = 'TrapTool'
 }
 
 export const WEAPON_ONE_HANDED_MELEE = new Set([
@@ -92,6 +94,7 @@ export const WEAPON = new Set([
   ItemCategory.FishingRod,
   ItemCategory.Bow,
   ItemCategory.Crossbow,
+  ItemCategory.Trap,
   ...WEAPON_ONE_HANDED,
   ...WEAPONE_TWO_HANDED_MELEE
 ])

@@ -1,0 +1,45 @@
+Item Class: Traps
+Rarity: Rare
+Hate Contraption
+Brazier Trap
+--------
+Trap
+Physical Damage: 27-48 (augmented)
+Elemental Damage: 17-37 (fire), 1-10 (lightning)
+Critical Hit Chance: 10.00%
+Attacks per Second: 1.65
+--------
+Requires: Level 21, 23 Dex, 23 Int
+--------
+Sockets: S
+--------
+Item Level: 29
+--------
+Grants Skill: Level 25 Shrapnel Trap
+--------
+Adds 1 to 10 Lightning Damage (rune)
+--------
+{ Implicit Modifier }
+Ignites you inflict spread to other Enemies that
+stay within 1.5 metres for 0.5 seconds
+--------
+{ Prefix Modifier "Reaver's" (Tier: 6) — Damage, Physical, Attack }
+27(25-34)% increased Physical Damage
++66(47-72) to Accuracy Rating
+
+{ Prefix Modifier "Burnished" (Tier: 8) — Damage, Physical, Attack }
+Adds 7(5-8) to 14(9-14) Physical Damage
+
+{ Prefix Modifier "Smoking" (Tier: 8) — Damage, Elemental, Fire, Attack }
+Adds 10(10-16) to 25(17-26) Fire Damage
+
+{ Suffix Modifier "of Sabotage" (Tier: 3) — Gem }
++3 to Level of all Trap Skills (fractured)
+
+{ Suffix Modifier "of Shrapnel" (Tier: 4) — Gem }
++2 to Level of all Trap Skills
+
+{ Suffix Modifier "of the Prodigy" (Tier: 6) — Attribute }
++16(13-16) to Intelligence
+--------
+Fractured Item

@@ -62,6 +62,8 @@ describe('PoE 2 price check rows', () => {
     ['RareFlail.txt', 'weapon.flail', 'item.physical_dps'],
     ['RareTalisman.txt', 'weapon.talisman', 'item.physical_dps'],
     ['HighDamageRareItem.txt', 'weapon.crossbow', 'item.physical_dps'],
+    // 1.0's traps (class TrapTool), from a Conquerors of Wraeclast listing.
+    ['RareTrap.txt', 'weapon.trap', 'item.physical_dps'],
     ['RareFocus.txt', 'armour.focus', 'item.energy_shield'],
     ['RareBuckler.txt', 'armour.buckler', 'item.evasion_rating']
   ])('%s gets its class rows and category chip', (file, category, prop) => {
@@ -116,6 +118,14 @@ describe('PoE 2 price check rows', () => {
     const crit = row(spear, 'item.crit')!
     expect(crit.text).toBe('Critical Hit Chance: #%')
     expect(crit.roll!.min).toBeLessThan(crit.roll!.value)
+  })
+
+  it('reads a trap as a weapon: dps rows and its own damage', () => {
+    const { item, stats } = rowsOf('RareTrap.txt')
+    expect(item.category).toBe('TrapTool')
+    expect(item.weaponPHYSICAL).toBeGreaterThan(0)
+    expect(item.weaponAS).toBe(1.65)
+    for (const id of ['item.physical_dps', 'item.elemental_dps', 'item.total_dps', 'item.aps']) expect(row(stats, id), id).toBeTruthy()
   })
 
   // A3

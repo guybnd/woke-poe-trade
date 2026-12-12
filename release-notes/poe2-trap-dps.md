@@ -1,0 +1,1 @@
+- PoE 2: traps are weapons again in the price check. A trap now shows its DPS, physical and elemental DPS and attack speed, and searches the trade site's Trap category.

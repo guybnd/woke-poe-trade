@@ -25,7 +25,7 @@ const WEAPONS = new Set<ItemCategory>([
   ItemCategory.Dagger, ItemCategory.RuneDagger, ItemCategory.OneHandedAxe, ItemCategory.TwoHandedAxe,
   ItemCategory.OneHandedMace, ItemCategory.TwoHandedMace, ItemCategory.OneHandedSword, ItemCategory.TwoHandedSword,
   // PoE 2's own weapon kinds.
-  ItemCategory.Crossbow, ItemCategory.Spear, ItemCategory.Flail, ItemCategory.Talisman
+  ItemCategory.Crossbow, ItemCategory.Spear, ItemCategory.Flail, ItemCategory.Talisman, ItemCategory.Trap
 ])
 
 // The build's slots an item of this category could go in.
