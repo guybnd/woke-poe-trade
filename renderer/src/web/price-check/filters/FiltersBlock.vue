@@ -12,12 +12,13 @@
         aria-label="All mods"
         @click="toggleAll">
         <i :class="(allState === 'none') ? 'far fa-square' : (allState === 'all') ? 'fas fa-check-square' : 'fas fa-minus-square'" />
+        <span :class="$style.allWord">All</span>
       </button>
       <!-- woke: a map whose numbers and mods all sit on the strip has no rows here: just the presets. -->
       <button v-if="!(onStrip && !stats.length)" type="button" :class="$style.statBtn" :aria-expanded="!statsVisibility.disabled"
         @click="statsVisibility.disabled = !statsVisibility.disabled">
-        <span>{{ stats.length
-          ? t((presets.length > 1) ? 'filters.selected_some_short' : 'filters.selected_some', [totalSelectedMods, stats.length])
+        <span>{{ countedRows
+          ? t((presets.length > 1) ? 'filters.selected_some_short' : 'filters.selected_some', [totalSelectedMods, countedRows])
           : t('filters.selected_none') }}</span>
         <i class="pl-1 text-xs" :class="statsVisibility.disabled ? 'fas fa-chevron-down' : 'fas fa-chevron-up'" />
       </button>
@@ -25,6 +26,12 @@
       <ui-toggle v-if="!statsVisibility.disabled && hasAnySources" data-mods-toggle title="Under each total, show the mods it adds up: prefix or suffix, name, tier and what each adds. Doesn't change the search."
         v-model="showFilterSources" :class="$style.headToggle">{{ t('filters.mods_toggle') }}</ui-toggle>
       <slot name="rolls" />
+      <!-- woke: the filters kept out of the way, counted up here; a click fades them in among the
+           rest (Guy's compact pick A, Dec 12: one collapse, no bar under the list). -->
+      <button v-if="!statsVisibility.disabled && hiddenCount > 0" type="button" data-hidden-toggle
+        :class="[$style.hiddenBtn, { [$style.hiddenOn]: showHidden }]" :aria-pressed="showHidden"
+        title="The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."
+        @click="showHidden = !showHidden">{{ showHidden ? `Hide ${hiddenCount}` : `+${hiddenCount} hidden` }}</button>
     </div>
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
@@ -70,13 +77,6 @@
       <w-tip-line v-if="hasActions && filteredStats.length > 1" :id="MOD_KEYS_HINT">
         <w-kbd keys="Ctrl + Click" /> a mod: search only it<template v-if="anyExcludable"> · <w-kbd keys="Alt + Click" /> leave it out</template> · <w-kbd keys="Right-click" /> tiers and more
       </w-tip-line>
-      <!-- woke: the toggles keep their label on one line; with no room one moves to a second line. -->
-      <div class="w-pc-stat-foot flex flex-wrap gap-x-4" :class="$style.foot">
-        <button @click="statsVisibility.disabled = !statsVisibility.disabled" class="w-pc-collapse bg-gray-700 px-2 py-1 text-gray-400 leading-none rounded-b w-40 whitespace-nowrap"
-          >{{ t('filters.collapse') }} <i class="fas fa-chevron-up pl-1 text-xs text-gray-600"></i></button>
-        <ui-toggle v-if="hiddenCount > 0" title="Show the filters the price check keeps out of the way, such as rolls that can't vary, faded in among the others. Doesn't change the search."
-          v-model="showHidden" class="text-gray-400 pt-2 whitespace-nowrap">{{ t('filters.hidden_toggle') }}</ui-toggle>
-      </div>
     </div>
   </div>
 </template>
@@ -227,6 +227,10 @@ export default defineComponent({
       return isHiddenFilter(s)
     }
     const hiddenCount = computed(() => props.stats.filter(isHiddenRow).length)
+    // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
+    // as they search too), and not a header number left unpicked, which the header draws instead.
+    const countedStats = computed(() => props.stats.filter(s =>
+      (showHidden.value || isTicked(s) || !isHiddenRow(s)) && (s.group || !s.disabled || !headerOwned.value.has(s))))
     // "Hidden filters" shows the hidden rows faded in their place among the rest.
     const filteredStats = computed(() => showHidden.value
       ? props.stats
@@ -310,14 +314,9 @@ export default defineComponent({
       sourcesShown: computed(() => showFilterSources.value ? sourcesFound.value : new Map<StatFilter, StatFilter['sources']>()),
       // No toggle when it would list nothing, a split total's mods being their own rows.
       hasAnySources: computed(() => sourcesFound.value.size > 0),
-      totalSelectedMods: computed(() => {
-        return props.stats.filter(stat => {
-          if (stat.group) {
-            return !stat.meta.disabled
-          }
-          return !stat.disabled
-        }).length
-      }),
+      // "Mods 0 of 2": the lines on show, never the hidden ones (Guy's compact pick A, Dec 12).
+      totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length),
+      countedRows: computed(() => countedStats.value.length),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
       presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),
@@ -366,8 +365,15 @@ export default defineComponent({
 .allBox.allOn { color: var(--w-fg); }
 .allBox:hover { color: var(--w-fg); }
 .statBtn:hover i { color: var(--w-fg); }
-/* The toggles a step smaller than the window's text, so both fit beside Collapse. */
-.foot > button + button { font-size: .85em; }
+.allBox { align-items: center; gap: 5px; }
+.allWord { font-size: .85em; }
+.hiddenBtn {
+  margin-left: auto;
+  font-size: .85em;
+  white-space: nowrap;
+  color: var(--w-dim);
+}
+.hiddenBtn:hover, .hiddenOn { color: var(--w-fg); }
 .headToggle {
   font-size: .85em;
   white-space: nowrap;

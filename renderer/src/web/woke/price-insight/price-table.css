@@ -114,6 +114,8 @@
 .w-pc-price { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .w-pc-amount { min-width: 2.25rem; text-align: right; font-weight: 500; }
 .w-pc-coin { width: 16px; height: 16px; object-fit: contain; flex: none; }
+/* The coin's short word: ex, c, div (Guy's compact pick B, Dec 12). */
+.w-pc-coin-word { min-width: 1.6em; text-align: left; font-family: var(--w-label); }
 .w-pc-unit { color: var(--w-dim); font-size: var(--w-fs-sm); }
 
 /* Count: a bar for how much is for sale at this price. */

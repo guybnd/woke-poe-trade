@@ -19,6 +19,8 @@
           :class="[$style.chip, cellClass(c)]" :title="cellTitle(c)">
           <span>{{ c.text }} <span :class="$style.ck">{{ c.label }}</span></span>
           <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
+          <!-- woke: the bar's low and high under it, so it has a scale (Guy's compact pick B, Dec 12). -->
+          <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
         </component>
       </span>
     </div>

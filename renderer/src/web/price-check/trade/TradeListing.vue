@@ -143,6 +143,8 @@
                 <span class="w-pc-price">
                   <span class="w-pc-amount" :class="{ 'line-through': strikesAsk(row.lead.priceCurrency) }">{{ row.lead.priceAmount }}</span>
                   <img v-if="coinFor(row.lead.priceCurrency)" class="w-pc-coin" :src="coinFor(row.lead.priceCurrency)" :alt="row.lead.priceCurrency">
+                  <!-- woke: a short word after the coin, so an exalt never reads as a divine (Guy's compact pick B, Dec 12). -->
+                  <span v-if="coinFor(row.lead.priceCurrency)" class="w-pc-unit w-pc-coin-word" data-coin-word>{{ COIN_WORD[row.lead.priceCurrency] }}</span>
                   <span v-else class="w-pc-unit">{{ row.lead.priceCurrency }}</span>
                 </span>
               </td>
@@ -319,12 +321,13 @@ const SKELETON_ROWS = 8
 // woke: fewer rows than this after filtering here gets Load more or a Search hint.
 const SHORT_LIST = 5
 const COINS: Record<string, CoinUnit> = { chaos: 'chaos', divine: 'div', exalted: 'ex' }
+const COIN_WORD: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
 const API_FETCH_LIMIT = 100
 const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
 
 // Room the table's other columns take, in px at normal text size.
-const WIDTH_BASE = 200 // price, count, listed
+const WIDTH_BASE = 200 // price (its coin word fits in the slack), count, listed
 const WIDTH_NUMBER_COLUMN = 44
 // Six socket dots need more than a number column.
 const WIDTH_SOCKET_DOTS = 40
@@ -745,11 +748,14 @@ export default defineComponent({
     // woke: items that can have six sockets list them in their own column (Guy's pick "6L / 6S column").
     // PoE 2 has no links or six-socket gear, so no column there.
     const showSockets = computed(() => !isPoe2Data() && props.item.category != null && SIX_SOCKETS.has(props.item.category))
-    // woke: PoE 2 gear with augment sockets (yours or a listing's): a Runes
-    // column with the rune or soul core in each socket.
-    const runeMost = computed(() => isPoe2Data()
-      ? Math.max(props.item.runeSockets ?? 0, ...groupedResults.value.map(r => runeSlots(r.listedItem).length))
-      : 0)
+    // woke: PoE 2 gear whose listings have augment sockets: a Runes column with the rune or
+    // soul core in each socket. Your own sockets alone don't open it: a column empty on every
+    // listing only took room (Guy's compact pick, Dec 12).
+    const runeMost = computed(() => {
+      if (!isPoe2Data()) return 0
+      const most = Math.max(0, ...groupedResults.value.map(r => runeSlots(r.listedItem).length))
+      return most && Math.max(most, props.item.runeSockets ?? 0)
+    })
     const showRunes = computed(() => runeMost.value > 0)
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)
@@ -1081,6 +1087,7 @@ export default defineComponent({
       pobMenuRef,
       FIX_TAG,
       skeletonRows,
+      COIN_WORD,
       coinFor: (currency: string) => COINS[currency] ? coinSrc(COINS[currency]) : undefined,
       inRange,
       maxCount,

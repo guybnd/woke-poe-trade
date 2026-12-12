@@ -177,7 +177,9 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
     const split = (['phys', 'fire', 'cold', 'lightning', 'ele', 'chaos'] as const)
       .map(key => ({ key, share: s[key], color: COLORS[key] }))
       .filter(x => x.share > 0)
-    return finish({ kind: 'weapon', bigs, chips, split, legend }, item)
+    // One damage type: its line would repeat the big number (which then picks that type's filter,
+    // as Total DPS only exists for two or more types), so only mixed weapons get the legend.
+    return finish({ kind: 'weapon', bigs, chips, split, legend: legend.length > 1 ? legend : [] }, item)
   }
 
   if (ARMOUR.has(cat)) {
