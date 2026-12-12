@@ -39,6 +39,12 @@ for (const c of CASES) {
     // The row has the range bar; the picked header number keeps only its number.
     await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'hidden')
 
+    // Guy's pick B: a small Q20 tag, the words on hover.
+    const q20 = row.locator('[data-q20-tag]')
+    await expect(q20).toHaveText('Q20')
+    await expect(q20).toHaveAttribute('title', 'Compared at 20% quality, as the trade site does.')
+    await expect(row).not.toContainText('(Quality')
+
     const [min, max] = [row.locator('input').nth(0), row.locator('input').nth(1)]
     await expect(min).toHaveAttribute('title', /^Search minimum: listings need at least \d+\./)
     await expect(max).toHaveAttribute('title', /^Search maximum/)
