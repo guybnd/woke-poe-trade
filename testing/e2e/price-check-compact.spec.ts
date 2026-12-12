@@ -37,12 +37,12 @@ for (const c of CASES) {
     await expect(name.locator('.filter-name-line2 > .filter-name-facts')).toHaveCount(1)
 
     // One damage type: DPS once, no phys legend line. APS keeps its bar, with its low and high
-    // under it when a mod rolls it (the PoE 2 flail's 26% attack speed; the PoE 1 sword has none).
+    // under it when a mod rolls it (the PoE 2 flail's 26% attack speed, the PoE 1 sword's 26%).
     await expect(head.locator('[data-cell="dps"]')).toBeVisible()
     await expect(head.locator('[data-cell="phys"]')).toHaveCount(0)
     const aps = head.locator('[data-cell="aps"]')
     await expect(aps).toBeVisible()
-    await expect(aps.locator('[data-range]')).toHaveCount(c.game === 'poe2' ? 1 : 0)
+    await expect(aps.locator('[data-range]')).toHaveCount(1)
 
     // The count matches the mod lines on show; one collapse, no bar under the list.
     const rows = win.locator('form [data-stat-row]')

@@ -327,7 +327,7 @@ const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
 
 // Room the table's other columns take, in px at normal text size.
-const WIDTH_BASE = 214 // price (with its coin word), count, listed
+const WIDTH_BASE = 200 // price (its coin word fits in the slack), count, listed
 const WIDTH_NUMBER_COLUMN = 44
 // Six socket dots need more than a number column.
 const WIDTH_SOCKET_DOTS = 40
