@@ -3,7 +3,7 @@ id: WOKEPOET-953
 title: >-
   Price check: clearer defence area (+ sign, quality note, box hovers,
   Any/Near/Top, one bar)
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -36,6 +36,27 @@ history:
       PR 1484 merged (+ sign incl. PoE 2 wording, box hovers, Any/Near/Top, one
       range bar). Quality note waits on pick page choice/q20.
     id: a-2026-12-12t01-44-48-263z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped PR 1484 (+ sign incl. PoE 2, box hovers, Any/Near/Top, one range
+      bar) and PR 1486 (Guy's pick B: Q20 tag). Both games tested in
+      price-check-defence-row.spec.ts.
+    date: '2026-12-12T02:27:59.742Z'
+    completionComment: true
+    id: c-2026-12-12t02-27-59-742z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-12T02:27:59.743Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-12T02:28:01.388Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1484'
+needsAction: null
+reviewState: null
 ---
 Guy's PoE 2 screenshot of a focus's ES area. PR https://github.com/guybnd/woke-poe-trade/pull/1484 (branch pc-defence-tidy). Fast mode (wording/visual).
