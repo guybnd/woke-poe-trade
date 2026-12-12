@@ -21,7 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { openGame } from '../../scripts/game-data/game-data.mjs'
+// The game reader (scripts/game-data, own packages) loads only when the build runs, so tests can use the helpers.
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ITEMS = path.join(HERE, '../public/data/poe2/en/items.ndjson')
@@ -198,6 +198,7 @@ async function main () {
   const text = fs.readFileSync(ITEMS, 'utf8')
   const eol = text.includes('\r\n') ? '\r\n' : '\n'
   const lines = text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
   const game = await openGame('poe2', process.argv.includes('--cdn') ? {} : { steam: true })
   const [bases, visuals, stashLayout, words] = await Promise.all([
     game.table('BaseItemTypes', ['Name', 'ItemVisualIdentity']),

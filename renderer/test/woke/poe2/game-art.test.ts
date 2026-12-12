@@ -167,10 +167,10 @@ describe('PoE 2 item art: the build', () => {
   })
 
   it('a data rebuild keeps local art only while the item has no CDN art', () => {
-    const src = (prev: object[]) => buildItems({ tradeItems: [['currency', '', 'Novel Orb']], tradeStatic: [], baseItems: { x: { id: 'x', name: 'Novel Orb', item_class: 'StackableCurrency', tags: [], inventory_width: 1, inventory_height: 1 } }, itemClasses: { StackableCurrency: { category_id: 'Currency' } }, augments: {}, stats: [], prev })
+    const src = (prev: object[]) => (buildItems as (s: unknown) => Line[])({ tradeItems: [['currency', '', 'Novel Orb']], tradeStatic: [], baseItems: { x: { id: 'x', name: 'Novel Orb', item_class: 'StackableCurrency', tags: [], inventory_width: 1, inventory_height: 1 } }, itemClasses: { StackableCurrency: { category_id: 'Currency' } }, augments: {}, stats: [], prev })
     const kept = src([{ name: 'Novel Orb', refName: 'Novel Orb', namespace: 'ITEM', icon: NOT_FOUND, localArt: '/images/poe2-art/Currency/Novel.png' }])
-    expect(kept.find((i: Line) => i.name === 'Novel Orb')?.localArt).toBe('/images/poe2-art/Currency/Novel.png')
+    expect(kept.find(i => i.name === 'Novel Orb')?.localArt).toBe('/images/poe2-art/Currency/Novel.png')
     const listed = src([{ name: 'Novel Orb', refName: 'Novel Orb', namespace: 'ITEM', icon: 'https://web.poecdn.com/gen/image/a/1/b.png', localArt: '/images/poe2-art/Currency/Novel.png' }])
-    expect(listed.find((i: Line) => i.name === 'Novel Orb')?.localArt).toBeUndefined()
+    expect(listed.find(i => i.name === 'Novel Orb')?.localArt).toBeUndefined()
   })
 })
