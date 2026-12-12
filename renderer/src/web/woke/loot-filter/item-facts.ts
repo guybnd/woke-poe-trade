@@ -6,7 +6,7 @@
 // stays undefined, and the matcher treats conditions on it as unknown.
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { clusterNodeOf, clusterSizeOfBase } from './cluster-node-text'
 import { isFated, isFoulborn, isReplica, unfatedBase } from '../shared/item-identity'
 import { isPoe2Loot } from './loot-game'
@@ -172,7 +172,7 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
   }
 
   const name = nameLines.join(' ')
-  const known = baseType != null ? BASE_FACTS[baseType] : undefined
+  const known = baseType != null ? baseFacts(baseType) : undefined
   const isGem = /Gem/.test(itemClass ?? '')
   const facts: ItemFacts = {
     name,

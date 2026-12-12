@@ -1,8 +1,10 @@
 // Facts the Gear page's base picker shows and filters on: slot, defence kind,
 // drop level and art, from the app's item data and RePoE's base facts.
 import { ITEM_BY_REF } from '@/assets/data'
-import { BASE_FACTS } from './base-facts'
+import { baseFactNames, baseFacts, baseFactsVersion } from './base-facts'
 import { CATEGORY_CLASSES } from './build-rules'
+import { isPoe2Loot } from './loot-game'
+import { gearClassOf } from './gear-classes2'
 
 export type Slot = 'Helmet' | 'Body' | 'Gloves' | 'Boots' | 'Shield' | 'Quiver' | 'Ring' | 'Amulet' | 'Belt' | '1H' | '2H' | 'Caster' | 'Bow'
 export type Defence = 'AR' | 'EV' | 'ES' | 'AR/EV' | 'AR/ES' | 'EV/ES' | 'Ward' | 'All'
@@ -72,7 +74,49 @@ export interface BaseInfo {
   icon: string | null
 }
 
-const cache = new Map<string, BaseInfo>()
+// PoE 2: the slot of each gear class (its categories differ from PoE 1's).
+const SLOT2: Record<string, Slot> = {
+  'Helmets': 'Helmet',
+  'Body Armours': 'Body',
+  'Gloves': 'Gloves',
+  'Boots': 'Boots',
+  'Bucklers': 'Shield',
+  'Targes': 'Shield',
+  'Tower Shields': 'Shield',
+  'Crest Shields': 'Shield',
+  'Foci': 'Shield',
+  'Quivers': 'Quiver',
+  'Rings': 'Ring',
+  'Amulets': 'Amulet',
+  'Belts': 'Belt',
+  'Daggers': '1H',
+  'Flails': '1H',
+  'One Hand Axes': '1H',
+  'One Hand Maces': '1H',
+  'One Hand Swords': '1H',
+  'Spears': '1H',
+  'Sceptres': 'Caster',
+  'Wands': 'Caster',
+  'Staves': 'Caster',
+  'Traps': 'Caster',
+  'Quarterstaves': '2H',
+  'Talismans': '2H',
+  'Two Hand Axes': '2H',
+  'Two Hand Maces': '2H',
+  'Two Hand Swords': '2H',
+  'Bows': 'Bow',
+  'Crossbows': 'Bow'
+}
+
+// Per game (a name can be a base in both) and per base-facts table: the
+// PoE 2 table arrives with the filter.
+const caches = new Map<string, Map<string, BaseInfo>>()
+function cacheNow (): Map<string, BaseInfo> {
+  const key = `${isPoe2Loot() ? 2 : 1}:${baseFactsVersion()}`
+  let c = caches.get(key)
+  if (!c) { caches.clear(); kindIcons.clear(); all = null; c = new Map(); caches.set(key, c) }
+  return c
+}
 
 // Bases that only exist as one unique (poewiki: can't drop as a base, the
 // unique can't be bricked into one). They have no art of their own, so
@@ -80,10 +124,12 @@ const cache = new Map<string, BaseInfo>()
 export const UNIQUE_ONLY: Readonly<Record<string, string>> = { 'Ring': 'Kalandra\'s Touch', 'Ruby Amulet': 'Star of Wraeclast' }
 
 export function baseInfo (name: string): BaseInfo {
+  const cache = cacheNow()
   let info = cache.get(name)
   if (info) return info
   const item = ITEM_BY_REF('ITEM', name)?.[0]
   const category = item?.craftable?.category
+  const cls2 = isPoe2Loot() ? gearClassOf(category, name, (item as { tags?: string[] } | undefined)?.tags ?? []) : null
   const a = item?.armour
   let defence: Defence | null = null
   if (a) {
@@ -96,10 +142,10 @@ export function baseInfo (name: string): BaseInfo {
   info = {
     name,
     category: category ?? null,
-    cls: category ? ARMOUR_CLASS[category] ?? CATEGORY_CLASSES[category]?.[0] ?? null : null,
-    slot: (category && CATEGORY_SLOT[category]) ?? null,
+    cls: isPoe2Loot() ? cls2 : category ? ARMOUR_CLASS[category] ?? CATEGORY_CLASSES[category]?.[0] ?? null : null,
+    slot: isPoe2Loot() ? (cls2 && SLOT2[cls2]) ?? null : (category && CATEGORY_SLOT[category]) ?? null,
     defence,
-    dropLevel: BASE_FACTS[name]?.[0] ?? null,
+    dropLevel: baseFacts(name)?.[0] ?? null,
     // The data marks missing art '%NOT_FOUND%' (plain Ring).
     icon: (item?.icon && item.icon !== '%NOT_FOUND%' ? item.icon : null) ?? (UNIQUE_ONLY[name] ? ITEM_BY_REF('UNIQUE', UNIQUE_ONLY[name])?.[0]?.icon : null) ?? null
   }
@@ -110,6 +156,7 @@ export function baseInfo (name: string): BaseInfo {
 // The art for a kind: its highest drop level base that has art.
 const kindIcons = new Map<string, string | null>()
 export function kindIcon (category: string): string | null {
+  cacheNow()
   if (kindIcons.has(category)) return kindIcons.get(category)!
   let best: BaseInfo | null = null
   for (const n of allGearBases()) {
@@ -124,8 +171,9 @@ export function kindIcon (category: string): string | null {
 // Every gear base the game drops, for the "Unranked" lane and search.
 let all: string[] | null = null
 export function allGearBases (): string[] {
+  cacheNow()
   if (all) return all
-  all = Object.keys(BASE_FACTS).filter(n => baseInfo(n).slot != null).sort()
+  all = baseFactNames().filter(n => baseInfo(n).slot != null).sort()
   // Item data may not be loaded yet (tests, first frame): try again later.
   if (!all.length) { all = null; return [] }
   return all

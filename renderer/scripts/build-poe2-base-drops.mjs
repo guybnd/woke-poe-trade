@@ -37,8 +37,9 @@ async function bases () {
 export function readDrops (all, known) {
   const out = {}
   for (const b of Object.values(all)) {
-    // "[DNT] Aged Axe": placeholders the game never drops.
-    if (b.domain !== 'item' || b.release_state !== 'released' || !b.drop_level || !b.name || /^\[/.test(b.name) || SKIP.has(b.item_class) || !known.has(b.name)) continue
+    // "[DNT] Aged Axe": placeholders the game never drops. Flasks and charms
+    // are their own domain (the levelling flask sizes read their levels).
+    if ((b.domain !== 'item' && b.domain !== 'flask') || b.release_state !== 'released' || !b.drop_level || !b.name || /^\[/.test(b.name) || SKIP.has(b.item_class) || !known.has(b.name)) continue
     // A name on two bases: the lower level.
     if (out[b.name] == null || b.drop_level < out[b.name]) out[b.name] = b.drop_level
   }

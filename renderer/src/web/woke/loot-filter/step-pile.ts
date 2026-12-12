@@ -8,7 +8,7 @@ import { everyDrop } from './drops'
 import type { Drop } from './drops'
 import { runDrops } from './shower'
 import type { ShownDrop } from './shower'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { kindOf } from './currency-weights'
 import type { CStep, CurrencyItem } from './currency-weights'
 import { WEIGHT_TYPE } from './weight-settings'
@@ -79,7 +79,7 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
             baseType: base,
             rarity: unique ? 'Unique' : 'Normal',
             itemLevel: area,
-            dropLevel: BASE_FACTS[base]?.[0],
+            dropLevel: baseFacts(base)?.[0],
             width: w || 1,
             height: h || 1,
             stackSize: unique ? undefined : n,

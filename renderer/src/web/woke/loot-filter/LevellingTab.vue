@@ -59,7 +59,7 @@ import { computed } from 'vue'
 import { WIcon, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
 import BuildSection from './BuildSection.vue'
 import { LEVELLING_ICONS } from './section-icons'
-import { LV_CURRENCY, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from './levelling'
+import { lvCurrencyList, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from './levelling'
 import type { LvGate } from './levelling'
 import { isPoe2Loot } from './loot-game'
 import type { LootFilterWidget } from './widget'
@@ -117,11 +117,11 @@ const TIMELINE: TRow[] = [
 ]
 
 interface Row { name: string, art: string, tip: boolean, stack?: number, on: boolean, essence?: true }
-const ESSENCE = 'Low essences (Whispering to Wailing)'
+const ESSENCE = poe2 ? 'Lesser essences' : 'Low essences (Whispering to Wailing)'
 const rows = computed<Row[]>(() => {
   const cfg = c.value
-  const listed: Row[] = LV_CURRENCY.map(x => ({ name: x.name, art: x.name, tip: true, stack: x.stack, on: !!lvCurrencyOf(cfg, x.name) }))
-  const ess: Row = { name: ESSENCE, art: 'Wailing Essence of Greed', tip: false, on: lvEssences(cfg), essence: true }
+  const listed: Row[] = lvCurrencyList().map(x => ({ name: x.name, art: x.name, tip: true, stack: x.stack, on: !!lvCurrencyOf(cfg, x.name) }))
+  const ess: Row = { name: ESSENCE, art: poe2 ? 'Lesser Essence of Battle' : 'Wailing Essence of Greed', tip: false, on: lvEssences(cfg), essence: true }
   const added: Row[] = lvAdded(cfg).filter(n => !isLvDefault(n)).map(n => ({ name: n, art: n, tip: true, on: true }))
   return [...listed, ess, ...added]
 })

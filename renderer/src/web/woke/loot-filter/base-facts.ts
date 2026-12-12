@@ -2,6 +2,8 @@
 // From RePoE (MIT, https://repoe-fork.github.io/base_items.min.json); regenerate
 // when a league adds bases. Anything missing stays "unknown" in the matcher.
 
+import { isPoe2Loot } from './loot-game'
+
 export const BASE_FACTS: Readonly<Record<string, readonly [number, number, number]>> = {
   'Abyssal Axe': [55, 2, 4],
   'Abyssal Sceptre': [53, 2, 3],
@@ -1078,3 +1080,19 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Zealot Helmet': [44, 2, 2],
   'Zodiac Leather': [65, 2, 3]
 }
+
+// ---- per game ----------------------------------------------------------------
+// PoE 2's table (poe2/base-facts2.json, scripts/build-poe2-base-facts.mjs) is
+// loaded with the filter in PoE 2 (base-ranks.ts loadBaseRanks), so neither
+// game's startup JS carries the other's. Read a base's facts through these,
+// never BASE_FACTS directly: a name on both games' lists ("Iron Ring") has
+// other facts in each.
+type Facts = Readonly<Record<string, readonly [number, number, number]>>
+let facts2: Facts | null = null
+export function setBaseFacts2 (t: Facts | null) { facts2 = t; version++ }
+// Bumped when a table arrives, for caches keyed on it (gear-bases.ts).
+let version = 0
+export const baseFactsVersion = () => version
+const table = (): Facts => isPoe2Loot() ? facts2 ?? {} : BASE_FACTS
+export const baseFacts = (name: string): readonly [number, number, number] | undefined => Object.hasOwn(table(), name) ? table()[name] : undefined
+export const baseFactNames = (): string[] => Object.keys(table())
