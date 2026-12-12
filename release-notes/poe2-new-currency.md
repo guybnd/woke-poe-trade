@@ -1,0 +1,1 @@
+- PoE 2: 1.0's Forgemarks and Bloodmarks (Crimson Leather, Scarlet Hide, Vermilion Gold and the rest) now get the full currency price check: poe.ninja's price card and chart, the Market's Forgemarks list and the related list. New poe.ninja categories are picked up on their own from now on.

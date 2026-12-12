@@ -10,7 +10,7 @@ import type { MarketLayout } from '../browser'
 
 export const POE2_MARKET: MarketLayout = {
   groups: [
-    { label: 'General', types: ['Currency', 'Fragment', 'Abyss', 'Delirium', 'Breach', 'Expedition', 'Verisium'] },
+    { label: 'General', types: ['Currency', 'Fragment', 'Abyss', 'Delirium', 'Breach', 'Expedition', 'Verisium', 'Forgemarks'] },
     { label: 'Crafting', types: ['Runes', 'Essence', 'SoulCores', 'Ritual', 'Idols'] },
     { label: 'Equipment & gems', types: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueCharm', 'UniqueJewel', 'UniqueTablet', 'UniqueSanctumRelic', 'UncutGems', 'LineageSupportGems'] }
   ],
@@ -21,6 +21,7 @@ export const POE2_MARKET: MarketLayout = {
     Breach: 'Breach',
     Expedition: 'Expedition',
     Verisium: 'Verisium',
+    Forgemarks: 'Forgemarks & Bloodmarks',
     Runes: 'Runes',
     SoulCores: 'Soul Cores',
     Idols: 'Idols',
@@ -33,6 +34,7 @@ export const POE2_MARKET: MarketLayout = {
     Currency: 'Exalted Orb',
     Breach: 'Breachstone',
     Expedition: 'Expedition Logbook',
-    Verisium: 'Verisium'
+    Verisium: 'Verisium',
+    Forgemarks: 'Crimson Iron'
   }
 }

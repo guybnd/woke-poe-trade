@@ -16,6 +16,13 @@ const SPECIAL_ESSENCES = new Set(['Essence of Delirium', 'Essence of Horror', 'E
 // Distilled emotions: "Liquid Envy", "Diluted Liquid Ire", "Ancient Potent Liquid Contempt"...
 const EMOTION = /^(Ancient )?(?:(?:Diluted|Concentrated|Potent) )?Liquid (?!Verisium$)\w+$/
 const BREACH = new Set(['Breach Splinter', 'Breachstone', 'Breachlord Sac'])
+// 1.0's Forgemarks & Bloodmarks (trade2's own category, poe.ninja's Forgemarks).
+const FORGEMARKS = [
+  'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron', 'Crimson Copper', 'Crimson Silver', 'Crimson Leather',
+  'Scarlet Hide', 'Incurable Hide', 'Undying Hide', 'Vermilion Gold', 'Auric Gold', 'Eternal Gold',
+  'Raw Bloodstone', 'Bloodvial of Komaki', 'Bloodvial of Eldra', 'Bloodvial of Rithva', 'Bloodvial of Sevira'
+]
+const FORGEMARK = new Set(FORGEMARKS)
 
 const TIER_LABEL: Record<string, string> = { Lesser: 'Lesser', Greater: 'Greater', Perfect: 'Perfect' }
 
@@ -115,6 +122,12 @@ export const POE2_FAMILY_RULES: Rule[] = [
     needle: () => 'Breach',
     key: ref => BREACH.has(ref) ? 'breach' : null,
     label: () => 'Breach'
+  },
+  {
+    extra: FORGEMARKS,
+    needle: starting('Crimson '),
+    key: ref => FORGEMARK.has(ref) ? 'forgemarks' : null,
+    label: () => 'Forgemarks & Bloodmarks'
   },
   {
     needle: ending(' Catalyst'),

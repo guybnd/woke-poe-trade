@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import { fixture } from '../helpers/game-data'
 import {
-  exchangeBlock, exchangeUrl, itemRows, itemUrl, loadPoe2Overviews, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES,
+  exchangeBlock, exchangeUrl, itemRows, itemUrl, loadPoe2Overviews, newExchangeTypes, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, searchUrl,
   type DaysStore
 } from '@/web/background/poe2/ninja'
 import { graphOf, recordDay, emptyDays, DAYS_KEPT, type PriceDays } from '@/web/background/poe2/price-days'
@@ -30,7 +30,8 @@ function memoryStore (): DaysStore & { saved: Map<string, PriceDays> } {
 function server (replies: Record<string, string>, asked: string[] = []) {
   return async (url: string) => {
     asked.push(url)
-    const type = new URL(`https://${url}`).searchParams.get('type')!
+    // poe.ninja's search list (no type) answers as `search`.
+    const type = new URL(`https://${url}`).searchParams.get('type') ?? 'search'
     const file = replies[type]
     return file ? new Response(fixture(`poe2-ninja/${file}.json`)) : new Response('nope', { status: 503 })
   }
@@ -108,7 +109,9 @@ describe('loading every PoE 2 category', () => {
   it('asks every category and keeps the ones that answer, side by side', async () => {
     const asked: string[] = []
     const blob = await loadPoe2Overviews('Forbidden Rites', server({ Currency: 'Currency', Runes: 'Runes', UniqueAccessories: 'UniqueAccessories' }, asked), memoryStore(), T0)
-    expect(asked.length).toBe(POE2_EXCHANGE_TYPES.length + Object.keys(POE2_ITEM_TYPES).length)
+    // Every category and poe.ninja's search list (which names new ones).
+    expect(asked.length).toBe(POE2_EXCHANGE_TYPES.length + Object.keys(POE2_ITEM_TYPES).length + 1)
+    expect(asked).toContain(searchUrl('Forbidden Rites'))
     expect(asked[0]).toBe(exchangeUrl('Forbidden Rites', 'Currency'))
     expect(asked[0]).toBe('poe.ninja/poe2/api/economy/exchange/current/overview?league=Forbidden%20Rites&type=Currency')
     const parsed = JSON.parse(blob)
@@ -119,6 +122,46 @@ describe('loading every PoE 2 category', () => {
 
   it('throws when nothing loads, so the last prices stay', async () => {
     await expect(loadPoe2Overviews('Standard', async () => new Response('', { status: 500 }), memoryStore(), T0)).rejects.toThrow()
+  })
+
+  // Guy's price check of Crimson Leather (1.0, 2026-12-12): poe.ninja files
+  // 1.0's Forgemarks & Bloodmarks in a category of its own, never asked for,
+  // so it had no price and none of the currency view. Real reply, same day.
+  it("prices 1.0's Forgemarks (Crimson Leather)", async () => {
+    expect(POE2_EXCHANGE_TYPES).toContain('Forgemarks')
+    const blob = await loadPoe2Overviews('Conquerors of Wraeclast', server({ Forgemarks: 'Forgemarks' }), memoryStore(), T0)
+    const block = JSON.parse(blob).overviews.find((o: { type: string }) => o.type === 'Forgemarks')
+    expect(block.lines.map((l: { name: string }) => l.name)).toEqual(expect.arrayContaining(['Crimson Leather', 'Scarlet Hide', 'Vermilion Gold']))
+    // 0.6038 exalts, at 0.5424 chaos an exalt.
+    expect(row(blob, 'Crimson Leather')!.chaos).toBeCloseTo(0.6038 * 0.5424, 3)
+  })
+
+  it('a category poe.ninja adds later is learned from its search list and loaded', async () => {
+    const asked: string[] = []
+    // The real search list, with a category we don't know (answered with the Forgemarks reply).
+    const search = JSON.parse(fixture('poe2-ninja/search.json'))
+    expect(newExchangeTypes(search)).toEqual([])
+    expect(newExchangeTypes({ items: { ...search.items, Bloodmarks: [], UniqueIdols: [], 'bad type': [] } })).toEqual(['Bloodmarks'])
+    expect(newExchangeTypes(null)).toEqual([])
+    expect(newExchangeTypes({ items: [] })).toEqual([])
+    const before = POE2_EXCHANGE_TYPES.length
+    const get = async (url: string) => {
+      if (url === searchUrl('Later')) { asked.push(url); return new Response(JSON.stringify({ items: { ...search.items, Bloodmarks: [] } })) }
+      return server({ Bloodmarks: 'Forgemarks' }, asked)(url)
+    }
+    const blob = await loadPoe2Overviews('Later', get, memoryStore(), T0)
+    expect(asked).toContain(exchangeUrl('Later', 'Bloodmarks'))
+    expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Bloodmarks'])
+    expect(row(blob, 'Crimson Leather')).not.toBeNull()
+    // Everyone reading the list sees it, once.
+    expect(POE2_EXCHANGE_TYPES.slice(before)).toEqual(['Bloodmarks'])
+    await loadPoe2Overviews('Later', get, memoryStore(), T0)
+    expect(POE2_EXCHANGE_TYPES.filter(t => t === 'Bloodmarks')).toHaveLength(1)
+  })
+
+  it('a search list that fails changes nothing', async () => {
+    const blob = await loadPoe2Overviews('NoSearch', server({ Currency: 'Currency' }), memoryStore(), T0)
+    expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Currency'])
   })
 
   it('a category that fails keeps its last good prices', async () => {

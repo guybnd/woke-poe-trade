@@ -12,14 +12,34 @@ import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
 import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from '../ninja-units'
 
-// The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
+// The exchange categories poe.ninja has for PoE 2 (2026-11-29; Forgemarks, 1.0's
+// Crimson Leather, Scarlet Hide, Bloodvials..., added 2026-12-12). Gems are here
 // too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
 // 20)", the name the game gives them) and lineage supports by name. Cut skill
 // gems have no poe.ninja price.
 export const POE2_EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
-  'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
+  'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium',
+  'Forgemarks'
 ]
+
+// A category poe.ninja adds later (a new league's currency) is learned from its
+// search list, which names every category it prices: without that, a new
+// currency got no poe.ninja price and so none of the currency view (1.0's
+// Forgemarks went unread, 2026-12-12). Learned ones join POE2_EXCHANGE_TYPES,
+// so every reader of that list (Ctrl+Space, last league's prices) sees them.
+// An item category we don't map (Unique...) is left out: its rows need a type.
+export function searchUrl (league: string): string {
+  return `poe.ninja/poe2/api/economy/exchange/current/search?league=${encodeURIComponent(league)}`
+}
+
+export function newExchangeTypes (reply: unknown): string[] {
+  const items = (reply as { items?: unknown })?.items
+  if (!items || typeof items !== 'object' || Array.isArray(items)) return []
+  return Object.keys(items).filter(type =>
+    /^[A-Z][A-Za-z]+$/.test(type) && !type.startsWith('Unique') &&
+    !POE2_EXCHANGE_TYPES.includes(type) && !Object.hasOwn(POE2_ITEM_TYPES, type))
+}
 
 // poe.ninja's PoE 2 unique categories (2026-12-01), each with the type name the
 // rows are filed under: PoE 1's where one exists (so the UNIQUE namespace and
@@ -202,9 +222,12 @@ const lastGood = new Map<string, Row[]>()
 
 interface Source { type: string, kind: 'exchange' | 'item', url: string, read: (reply: unknown) => Row[] | null }
 
+const exchangeSource = (league: string, type: string): Source =>
+  ({ type, kind: 'exchange', url: exchangeUrl(league, type), read: (r: unknown) => exchangeRows(type, r as ExchangeReply) })
+
 function sources (league: string): Source[] {
   return [
-    ...POE2_EXCHANGE_TYPES.map(type => ({ type, kind: 'exchange' as const, url: exchangeUrl(league, type), read: (r: unknown) => exchangeRows(type, r as ExchangeReply) })),
+    ...POE2_EXCHANGE_TYPES.map(type => exchangeSource(league, type)),
     ...Object.entries(POE2_ITEM_TYPES).map(([ninjaType, type]) => ({ type, kind: 'item' as const, url: itemUrl(league, ninjaType), read: (r: unknown) => itemRows(type, r as ItemReply) }))
   ]
 }
@@ -223,7 +246,7 @@ export async function loadPoe2Overviews (
   now = Date.now(),
   day1: (league: string, now: number) => Promise<Day1Table2 | null> = loadDay1Table2
 ): Promise<string> {
-  const loaded = await Promise.all(sources(league).map(async ({ type, kind, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
+  const loadOne = async ({ type, kind, url, read }: Source): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
     try {
       const res = await get(url)
@@ -237,7 +260,15 @@ export async function loadPoe2Overviews (
     } catch {}
     const old = lastGood.get(key)
     return old ? { type, rows: old, fresh: false } : null
-  }))
+  }
+  // The known categories load while the search list is read; a category it
+  // names that we don't know yet loads after, in the same pass.
+  const known = sources(league).map(loadOne)
+  const learned = await get(searchUrl(league))
+    .then(async res => res.ok ? newExchangeTypes(await res.json()) : [])
+    .catch(() => [] as string[])
+  for (const type of learned) if (!POE2_EXCHANGE_TYPES.includes(type)) POE2_EXCHANGE_TYPES.push(type)
+  const loaded = [...await Promise.all(known), ...await Promise.all(learned.map(type => loadOne(exchangeSource(league, type))))]
   const kept = loaded.filter((c): c is Category & { fresh: boolean } => c != null)
   // A new league's first week: the last league's day-one prices stand in
   // for what poe.ninja doesn't price yet, even when it prices nothing.
