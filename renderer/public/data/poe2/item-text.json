@@ -1,6 +1,6 @@
 {
-  "source": "the game's tables (1.0.0.2); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
-  "built": "2026-12-11",
+  "source": "the game's tables (1.0.0.2.4); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
+  "built": "2026-12-12",
   "gems": {
     "Abiding Hex": {"class":"support","tags":["Support","Curse"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Curse Skills you cast yourself. Supported Skills will consume a Power Charge on use, gaining significant Curse duration if they do. Cannot Support Skills which already consume Power Charges."},
     "Abundant Remnants I": {"class":"support","tags":["Support","Remnant"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Skills which create Remnants, causing those Skills to create additional Remnants."},
@@ -2000,5 +2000,39 @@
     "Zarokh's Reliquary Key: Sandstorm Visage": {"class":"VaultKey","stats":["Chest drops Sandstorm Visage"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."},
     "Zarokh's Reliquary Key: Sekhema's Resolve": {"class":"VaultKey","stats":["Chest drops Sekhema's Resolve"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."},
     "Zarokh's Reliquary Key: Temporalis": {"class":"VaultKey","stats":["Chest drops Temporalis"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."}
+  },
+  "flasks": {
+    "Amethyst Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":40,"class":"Charms","seconds":4,"charges":[30,40],"lines":["Used when you take Chaos damage from a Hit"],"buff":["+18% to Chaos Resistance"]},
+    "Anemic Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":60,"class":"Mana Flasks","recovers":333,"seconds":3,"charges":[10,50]},
+    "Antidote Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":24,"class":"Charms","seconds":3,"charges":[20,40],"lines":["Used when you become Poisoned"],"buff":["Immune to Poison"]},
+    "Cleansing Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":40,"class":"Charms","seconds":3,"charges":[20,40],"lines":["Used when you become Cursed"],"buff":["Immune to Curses"]},
+    "Colossal Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":30,"class":"Life Flasks","recovers":450,"seconds":4,"charges":[10,75]},
+    "Colossal Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":30,"class":"Mana Flasks","recovers":165,"seconds":2.5,"charges":[10,75]},
+    "Dousing Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":32,"class":"Charms","seconds":3,"charges":[30,40],"lines":["Used when you become Ignited"],"buff":["Immune to Ignite"]},
+    "Gargantuan Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":40,"class":"Life Flasks","recovers":710,"seconds":5,"charges":[10,75]},
+    "Gargantuan Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":40,"class":"Mana Flasks","recovers":185,"seconds":2,"charges":[10,75]},
+    "Giant Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":23,"class":"Life Flasks","recovers":340,"seconds":4,"charges":[10,75]},
+    "Giant Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":23,"class":"Mana Flasks","recovers":165,"seconds":3.5,"charges":[10,75]},
+    "Golden Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":50,"class":"Charms","seconds":1,"charges":[80,80],"lines":["Used when you kill a Rare or Unique enemy"],"buff":["15% increased Rarity of Items found"]},
+    "Grand Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":16,"class":"Life Flasks","recovers":260,"seconds":5,"charges":[10,75]},
+    "Grand Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":16,"class":"Mana Flasks","recovers":110,"seconds":2.5,"charges":[10,75]},
+    "Greater Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":10,"class":"Life Flasks","recovers":150,"seconds":4,"charges":[10,70]},
+    "Greater Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":10,"class":"Mana Flasks","recovers":90,"seconds":2.5,"charges":[10,70]},
+    "Grounding Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":32,"class":"Charms","seconds":3,"charges":[30,40],"lines":["Used when you become Shocked"],"buff":["Immune to Shock"]},
+    "Lesser Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":1,"class":"Life Flasks","recovers":50,"seconds":3,"charges":[10,60]},
+    "Lesser Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":1,"class":"Mana Flasks","recovers":50,"seconds":2,"charges":[10,60]},
+    "Medium Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":4,"class":"Life Flasks","recovers":90,"seconds":5,"charges":[10,65]},
+    "Medium Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":4,"class":"Mana Flasks","recovers":70,"seconds":3,"charges":[10,65]},
+    "Ruby Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":5,"class":"Charms","seconds":4,"charges":[20,40],"lines":["Used when you take Fire damage from a Hit"],"buff":["+25% to Fire Resistance"]},
+    "Sapphire Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":5,"class":"Charms","seconds":4,"charges":[20,40],"lines":["Used when you take Cold damage from a Hit"],"buff":["+25% to Cold Resistance"]},
+    "Silver Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":10,"class":"Charms","seconds":3,"charges":[20,40],"lines":["Used when you are affected by a Slow"],"buff":["Your speed is unaffected by Slows"]},
+    "Staunching Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":18,"class":"Charms","seconds":3,"charges":[30,40],"lines":["Used when you start Bleeding"],"buff":["You are Immune to Bleeding"]},
+    "Stone Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":8,"class":"Charms","seconds":3,"charges":[20,40],"lines":["Used when you become Stunned"],"buff":["Cannot be Stunned"]},
+    "Thawing Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":12,"class":"Charms","seconds":3,"charges":[40,40],"lines":["Used when you become Frozen"],"buff":["Immune to Freeze"]},
+    "Topaz Charm": {"kind":"charm","category":"Charm","w":1,"h":1,"level":5,"class":"Charms","seconds":4,"charges":[20,40],"lines":["Used when you take Lightning damage from a Hit"],"buff":["+25% to Lightning Resistance"]},
+    "Transcendent Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":50,"class":"Life Flasks","recovers":840,"seconds":4,"charges":[10,75]},
+    "Transcendent Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":50,"class":"Mana Flasks","recovers":285,"seconds":3.5,"charges":[10,75]},
+    "Ultimate Life Flask": {"kind":"life","category":"Flask","w":1,"h":2,"level":60,"class":"Life Flasks","recovers":920,"seconds":3,"charges":[10,75]},
+    "Ultimate Mana Flask": {"kind":"mana","category":"Flask","w":1,"h":2,"level":60,"class":"Mana Flasks","recovers":310,"seconds":3,"charges":[10,75]}
   }
 }

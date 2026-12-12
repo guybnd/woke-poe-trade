@@ -180,7 +180,84 @@ export async function poe2ItemText (game, opts = {}) {
     }
     stackables[b.Name] = row
   }
-  return { gems: sortKeys(gems), stackables: sortKeys(stackables), unworded }
+  return { gems: sortKeys(gems), stackables: sortKeys(stackables), flasks: await poe2Flasks(game, words), unworded }
+}
+
+// The Flasks table's FlaskType: 1 life, 2 mana, 3 charm.
+const FLASK_KIND = { 1: 'life', 2: 'mana', 3: 'charm' }
+
+/**
+ * Every flask and charm the game has (its Flasks table), with what its
+ * tooltip shows: what it recovers or grants, for how long, its charges and
+ * the level it needs, plus its item class and size so a base the trade
+ * site doesn't list yet (1.0's Cleansing Charm) still gets an item line.
+ *
+ *   flasks['Dousing Charm'] -> { kind: 'charm', category: 'Charm', class: 'Charms',
+ *     w: 1, h: 1, level: 32, seconds: 3, charges: [30, 40],
+ *     lines: ['Used when you become Ignited'], buff: ['Immune to Ignite'] }
+ *   flasks['Ultimate Life Flask'] -> { kind: 'life', ..., recovers: 920, seconds: 3, charges: [10, 75] }
+ *
+ * A charm's buff is its stats (Ruby Charm's +25% Fire Resistance) or, for an
+ * immunity, the flag it grants, worded by the stat descriptions; the buff's
+ * own description when no wording covers it.
+ */
+export async function poe2Flasks (game, words) {
+  const [flasks, bases, classes, charges, utility, buffs, mods, stats] = await Promise.all([
+    game.table('Flasks', ['BaseItemType', 'Type', 'LifePerUse', 'ManaPerUse', 'RecoveryTime', 'UtilityBuff']),
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'DropLevel', 'Implicit_Mods']),
+    game.table('ItemClasses', ['Id', 'Name']),
+    game.table('ComponentCharges', ['BaseItemTypesKey', 'MaxCharges', 'PerCharge']),
+    game.table('UtilityFlaskBuffs', ['BuffDefinition', 'StatValues']),
+    game.table('BuffDefinitions', ['Description', 'Stats', 'GrantedFlags']),
+    game.table('Mods', ['Id', ...[1, 2, 3, 4, 5, 6].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
+    game.table('Stats', ['Id'])
+  ])
+  const chargesOf = new Map(charges.map(c => [c.BaseItemTypesKey, c]))
+  const worded = (values) => words.lines(values).flatMap(l => l.split('\n')).map(plain).filter(Boolean)
+  const modLines = (m) => {
+    const v = {}
+    for (let k = 1; k <= 6; k++) {
+      const st = m?.[`Stat${k}`]
+      if (st == null) continue
+      const val = m[`Stat${k}Value`]
+      v[stats[st]?.Id] = Array.isArray(val) ? val[0] : val ?? 0
+    }
+    return worded(v)
+  }
+  const out = {}
+  for (const f of flasks) {
+    const b = bases[f.BaseItemType]
+    const kind = FLASK_KIND[f.Type]
+    if (!b || !kind || hidden(b.Name) || out[b.Name]) continue
+    const cls = classes[b.ItemClass]
+    const row = {
+      kind,
+      category: kind === 'charm' ? 'Charm' : 'Flask',
+      w: b.Width,
+      h: b.Height,
+      level: b.DropLevel
+    }
+    if (cls?.Id === 'LifeFlask' || cls?.Id === 'ManaFlask' || cls?.Id === 'UtilityFlask') row.class = plain(cls.Name)
+    const recovers = kind === 'life' ? f.LifePerUse : kind === 'mana' ? f.ManaPerUse : 0
+    if (recovers > 0) row.recovers = recovers
+    if (f.RecoveryTime > 0) row.seconds = f.RecoveryTime / 10
+    const ch = chargesOf.get(b.Id)
+    if (ch) row.charges = [ch.PerCharge, ch.MaxCharges]
+    const lines = (b.Implicit_Mods ?? []).flatMap(i => modLines(mods[i]))
+    if (lines.length) row.lines = lines
+    const buff = []
+    for (const u of (f.UtilityBuff ?? []).map(i => utility[i]).filter(Boolean)) {
+      const def = buffs[u.BuffDefinition]
+      if (!def) continue
+      const values = Object.fromEntries((def.Stats ?? []).map((st, i) => [stats[st]?.Id, u.StatValues?.[i] ?? 1]))
+      for (const st of def.GrantedFlags ?? []) values[stats[st]?.Id] = 1
+      const l = worded(values)
+      buff.push(...(l.length ? l : [plain(def.Description)].filter(Boolean)))
+    }
+    if (buff.length) row.buff = buff
+    out[b.Name] = row
+  }
+  return sortKeys(out)
 }
 
 /**
@@ -201,6 +278,8 @@ export function mergeItemText (game, old, known) {
   // outcomes): those lines are gone, listed so the wiki build can bring them back.
   const reworded = []
   const out = {}
+  // Flasks: the game's own rows only (every row is a real flask or charm).
+  if (game.flasks) out.flasks = game.flasks
   for (const kind of ['gems', 'stackables']) {
     const rows = {}
     for (const [name, row] of Object.entries(game[kind])) {

@@ -9,7 +9,7 @@
 import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
-import type { Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
+import type { Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { dropSource, randomDropsFirst } from '../tip-content'
@@ -176,6 +176,8 @@ export interface Poe2BaseFacts {
   tiers?: TipLine | null
   // A trap's granted skill and what it does (item-text.json).
   text?: Poe2Stackable
+  // A flask or charm's recovery, duration, charges and buff (item-text.json).
+  flask?: Poe2Flask
 }
 
 /** A gear base's tooltip: its defences, the item level it drops from, the
@@ -191,10 +193,30 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
     sections: present([
       defences,
       [...(facts.text?.stats ?? []).map(t => line(t, 'mod')), ...(facts.text?.text ? [line(facts.text.text, 'text')] : [])],
-      facts.drop != null ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
+      ...(facts.flask ? flaskSections(facts.flask) : []),
+      // A flask's Requires Level is its drop level: said once.
+      facts.drop != null && !facts.flask?.level ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
       facts.tiers ? [facts.tiers] : []
     ])
   }
+}
+
+const secs = (n: number) => `${n} Second${n === 1 ? '' : 's'}`
+
+/** A flask or charm's lines as the game's copy has them: what a use
+ *  recovers or how long it lasts, its charges and a charm's buff, then the
+ *  level it needs, then its implicit in mod colour. */
+export function flaskSections (f: Poe2Flask): TipLine[][] {
+  const props: TipLine[] = []
+  if (f.recovers && f.seconds) props.push([{ text: 'Recovers ', tone: 'label' }, { text: String(f.recovers), tone: 'value' }, { text: ` ${f.kind === 'mana' ? 'Mana' : 'Life'} over `, tone: 'label' }, { text: secs(f.seconds), tone: 'value' }])
+  else if (f.seconds) props.push([{ text: 'Lasts ', tone: 'label' }, { text: secs(f.seconds), tone: 'value' }])
+  if (f.charges) props.push([{ text: 'Consumes ', tone: 'label' }, { text: String(f.charges[0]), tone: 'value' }, { text: ' of ', tone: 'label' }, { text: String(f.charges[1]), tone: 'value' }, { text: ' Charges on use', tone: 'label' }])
+  for (const b of f.buff ?? []) props.push(line(b, 'value'))
+  return [
+    props,
+    f.level && f.level > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${f.level}`, tone: 'value' }]] : [],
+    (f.lines ?? []).map(t => line(t, 'mod'))
+  ]
 }
 
 /** "Best tiers need item level 82 Life · 81 Resistances ...", from the mods
@@ -234,7 +256,8 @@ export async function loadPoe2BaseTip (name: string, chaos: (name: string) => nu
   const model = poe2BaseTip(name, rows, {
     drop: drops?.(name),
     tiers: tiers ? poe2TopTierLine(tiers, rows) : null,
-    text: text?.stackable(name)
+    text: text?.stackable(name),
+    flask: text?.flask(name)
   })
   const names = uniquesOnBase(name)
   return names.length ? { model, uniques: poe2BaseUniques(names, uniques, chaos) } : { model }

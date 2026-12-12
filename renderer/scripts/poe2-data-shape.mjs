@@ -85,7 +85,7 @@ export const FILES = {
   [`${P2}/filter-names.json`]: { maps: ['renamed'], ids: j => ({ 'filter bases': idList(j.bases.map(n => [n, ''])), 'filter classes': idList(j.classes.map(n => [n, ''])), 'renamed bases': byKey(j.renamed) }), version: j => j.version },
   [`${P2}/bosses.json`]: { maps: ['bosses', 'areas'], ids: j => ({ bosses: byKey(j.bosses), 'boss areas': byKey(j.areas) }) },
   [`${P2}/uniques.json`]: { maps: ['uniques'], ids: j => ({ uniques: byKey(j.uniques) }) },
-  [`${P2}/item-text.json`]: { maps: ['gems', 'stackables'], ids: j => ({ gems: byKey(j.gems), stackables: byKey(j.stackables) }) },
+  [`${P2}/item-text.json`]: { maps: ['gems', 'stackables', 'flasks'], ids: j => ({ gems: byKey(j.gems), stackables: byKey(j.stackables), flasks: byKey(j.flasks ?? {}) }) },
   [`${P2}/campaign-route.json`]: {
     maps: ['areas', 'recommend'],
     ids: j => ({

@@ -169,11 +169,15 @@ const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace >
  *   has is marked `gone`: 1.0 removed it (Rapid Attacks III, Ambush), and the
  *   trade sync only ever adds lines. Its line stays so an old copy still
  *   reads; Ctrl+Space leaves it out. A gem either one has loses the mark.
+ * - A flask or charm the game has (item-text.json's flasks, from its Flasks
+ *   table) that the trade site doesn't list yet (1.0's Cleansing Charm): a
+ *   base line with the tags of its kind's other bases, so it has a tooltip,
+ *   a Loot row and (build-poe2-game-art.mjs) art.
  * @param items the built lines
  * @param opts { renamed: old name -> new name (filter-names.json), wikiUniques: uniques.json's uniques,
- *   gems: { game: Set of names, trade: Set of names } }
+ *   gems: { game: Set of names, trade: Set of names }, flasks: item-text.json's flasks }
  */
-export function finishItems (items, { renamed = {}, wikiUniques = {}, gems } = {}) {
+export function finishItems (items, { renamed = {}, wikiUniques = {}, gems, flasks = {} } = {}) {
   const seenLines = new Set()
   const out = []
   const gone = i => !!(gems?.game.size && gems.trade.size && !gems.game.has(i.name) && !gems.trade.has(i.name))
@@ -220,6 +224,14 @@ export function finishItems (items, { renamed = {}, wikiUniques = {}, gems } = {
       w: lines[0].w ?? 1,
       h: lines[0].h ?? 1
     })
+  }
+  // A flask kind's tags, from a base of that kind the file has.
+  const KIND_TAG = { life: 'life_flask', mana: 'mana_flask', charm: 'utility_flask' }
+  const kindTags = (f) => [...bases.values()].flat().find(l => l.craftable?.category === f.category && l.tags?.includes(KIND_TAG[f.kind]))?.tags
+  for (const [name, f] of Object.entries(flasks)) {
+    const tags = kindTags(f)
+    if (bases.has(name) || !tags) continue
+    added.push({ name, refName: name, namespace: 'ITEM', icon: '%NOT_FOUND%', tags, craftable: { category: f.category }, w: f.w ?? 1, h: f.h ?? 1 })
   }
   return added.length ? [...filled, ...added].sort(byNamespaceName) : filled
 }

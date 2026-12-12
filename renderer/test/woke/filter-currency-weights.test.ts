@@ -399,11 +399,14 @@ describe('currency weights', () => {
     const mine = { ...c, cats: { ...c.cats, oils: { text: [10, 200, 20, 255] as [number, number, number, number], icon: { size: 1, color: 'Green', shape: 'Star' } } } }
     expect(currencyLook(1, 'oils', mine).text?.slice(0, 3)).toEqual([10, 200, 20])
     expect(currencyLook(3, 'oils', mine).icon).toMatchObject({ color: 'Green', shape: 'Star' })
-    // League steel, jewels rose, special gear a white hexagon (ideas 1-3).
-    expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([60, 75, 95])
+    // League: each section's own colour on a dark ground of it (Guy 2026-12-12,
+    // relics had no colour of their own), jewels rose, special gear a white hexagon.
+    expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([88, 57, 42])
+    // A white section (Mercenaries) stays a dark grey under white or yellow rarity text.
+    expect(Math.max(...currencyLook(4, 'lgmerc', c).background!.slice(0, 3))).toBeLessThanOrEqual(100)
     expect(currencyLook(3, 'jewplain', c).background?.slice(0, 3)).toEqual([90, 15, 65])
     expect(icon(3, 'sgveil')).toMatchObject({ color: 'White', shape: 'Hexagon' })
-    expect(icon(3, 'lgheist')).toMatchObject({ color: 'Grey', shape: 'Pentagon' })
+    expect(icon(3, 'lgheist')).toMatchObject({ color: 'Brown', shape: 'Pentagon' })
     // Previews show the text the game draws: the items' rarity colour (Legend, header strips, cards).
     expect(currencyFullLook(2, 'uniqplain', c).text?.slice(0, 3)).toEqual([175, 96, 37])
     expect(currencyFullLook(3, 'jewabyss', c).text?.slice(0, 3)).toEqual([255, 255, 119])
