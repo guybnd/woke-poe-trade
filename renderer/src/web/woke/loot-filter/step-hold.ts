@@ -50,6 +50,8 @@ export interface StepHold {
 export interface HeldInfo {
   // poe.ninja's price now, before your bias, while the item counts at `chaos`.
   live: number
+  // The price it counts at, before your bias (withHold sets it).
+  ref?: number
   // Since when the new price has cleared the line (absent: not by enough yet).
   since?: number
 }
@@ -120,7 +122,7 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null): Currenc
     const was = hold.p[key]
     if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
-    return { ...it, chaos: was, held: { live: it.chaos, ...(since != null ? { since: Math.abs(since) } : {}) } }
+    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}) } }
   })
 }
 
