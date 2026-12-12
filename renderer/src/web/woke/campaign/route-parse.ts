@@ -312,6 +312,15 @@ function lastFightEntry (route: Route, data: RouteData): number {
   return i
 }
 
+// The route has taken you to `areaId` before step `current` (or starts there).
+function beenTo (route: Route, current: number, areaId: string, data: RouteData): boolean {
+  if (current <= 0) return false
+  if ((data.start?.[0] ?? route.steps[0]?.areaBefore) === areaId) return true
+  const end = Math.min(current, route.steps.length)
+  for (let i = 0; i < end; i++) if (route.steps[i].areaAfter === areaId) return true
+  return false
+}
+
 // Returns the new current step after entering an area, or `current` when
 // the area isn't the next stop on the route.
 export function advanceOnEnter (route: Route, current: number, areaId: string, data: RouteData): number {
@@ -322,15 +331,22 @@ export function advanceOnEnter (route: Route, current: number, areaId: string, d
   // order, used to jump to a later town step and skip whole zones).
   // Past the last such zone (the epilogue's town steps) nothing later could
   // catch up, so there the town step is taken anyway.
+  // The same goes for going back to a zone the route has already been
+  // through (a waypoint back, a death in the zone you're in): a trip back
+  // isn't progress, unless that zone is the route's next stop. Guy's PoE 2
+  // log, 2026-12-12: dying in the Grelwood jumped to its later "Break the 3
+  // runic seals", and a trip back to Freythorn skipped Ogham Village.
   const toTown = data.areas[areaId]?.[3] === true
+  const back = toTown || beenTo(route, current, areaId, data)
   let skipsZone = false
   for (let i = current; i < end; i++) {
     if (entersArea(steps[i], areaId)) return skipsZone && i < lastFightEntry(route, data) ? current : i + 1
-    if (toTown && entersFightZone(steps[i], data)) skipsZone = true
+    if (back && entersFightZone(steps[i], data)) skipsZone = true
   }
   // Far ahead (skipped part of the route, or progress was lost): only trust
-  // non-town areas, which the route enters once or twice at most.
-  if (data.areas[areaId]?.[3]) return current
+  // non-town areas the route hasn't been to yet, which it enters once or
+  // twice at most.
+  if (back) return current
   const act = actOfArea(areaId, data)
   if (act == null) return current
   for (let i = end; i < steps.length; i++) {
@@ -338,6 +354,39 @@ export function advanceOnEnter (route: Route, current: number, areaId: string, d
     if (entersArea(steps[i], areaId)) return i + 1
   }
   return current
+}
+
+// A town visit that moved the route on, from a zone with monsters: where the
+// route was, and the zone left. A portal home from the middle of a zone looks
+// the same as going home once it's done (Ogham Manor's bosses log no line),
+// so going back into that zone takes the route back to where it was.
+export interface TownTrip { step: number, area: string }
+
+export interface AreaMove {
+  // The step before the area change, and the one the change moved it to.
+  prev: number
+  step: number
+  from: string
+  to: string
+}
+
+// The step after an area change, given the town trip it may end (Guy's PoE 2
+// log, 2026-12-12: a portal home from Ogham Manor's first floor jumped to Act
+// 2's "Hooded One: Vastiri Outskirts", and going back in left it there).
+// When the zone is the route's next stop anyway, the move forward stands.
+export function stepAfterTrip (m: AreaMove, trip: TownTrip | undefined): number {
+  return trip && m.to === trip.area && m.step === m.prev ? trip.step : m.step
+}
+
+// The town trip to keep after an area change: a new one when a town visit
+// from a zone with monsters moved the route on; the one before through towns
+// and places off the route (a hideout, a league area); none otherwise.
+export function nextTownTrip (m: AreaMove, trip: TownTrip | undefined, data: RouteData, onRoute: (areaId: string) => boolean): TownTrip | undefined {
+  const toTown = data.areas[m.to]?.[3] === true
+  const fromZone = onRoute(m.from) && data.areas[m.from]?.[3] !== true
+  if (toTown && fromZone && m.step > m.prev) return { step: m.prev, area: m.from }
+  if (trip && m.to !== trip.area && (toTown || !onRoute(m.to))) return trip
+  return undefined
 }
 
 // PoE 2's acts that are a plain zone list (no guide steps yet: Acts 5 and 6

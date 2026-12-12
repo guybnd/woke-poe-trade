@@ -18,7 +18,7 @@
         </label>
         <div class="flex items-center gap-2">
           <span class="w-dim">Step {{ Math.min(progress().step + 1, total) }} of {{ total }}</span>
-          <button class="btn" @click="progress().step = 0">Restart route</button>
+          <button class="btn" @click="progress().step = 0; progress().state.townTrip = undefined">Restart route</button>
         </div>
       </div>
     </div>
