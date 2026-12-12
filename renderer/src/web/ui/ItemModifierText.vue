@@ -24,6 +24,9 @@ const props = defineProps<{
 const parts = computed(() => {
   const res = [] as Array<{ text: string, placeholder?: boolean }>
   let n = 0
+  // woke: a "+#" keeps its plus as the game writes it ("+15 to maximum Energy Shield").
+  const signs = [...props.text.matchAll(/(?<![#])([+-]?)[#]/gm)].map(m => m[1])
+  const signed = (idx: number, v: number) => (signs[idx] === '+' && v >= 0 ? '+' : '') + String(v)
   props.text.split(/(?<![#])[+-]?[#]/gm).forEach((text, idx, parts) => {
     if (text !== '') {
       res.push({ text })
@@ -31,12 +34,12 @@ const parts = computed(() => {
     if (idx !== (parts.length - 1)) {
       const own = props.rolls?.[n++]
       if (own != null) {
-        res.push({ text: String(own), placeholder: true })
+        res.push({ text: signed(idx, own), placeholder: true })
       } else if (props.roll == null) {
         res.push({ text: '#' })
       } else {
         res.push({
-          text: String(props.roll),
+          text: signed(idx, props.roll),
           placeholder: true
         })
       }

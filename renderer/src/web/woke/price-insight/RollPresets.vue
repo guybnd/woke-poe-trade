@@ -32,9 +32,9 @@ const BASE_TITLE = 'Price it as its base: base, item level, influence, quality o
 // One short title per button, for every ticked mod; each runs the search.
 const options = computed(() => [
   ...(showBase.value ? [{ value: 'base', label: 'Base', title: BASE_TITLE, attrs: { 'data-base-preset': '' } }] : []),
-  { value: 'low', label: 'Low', title: 'Any roll of each ticked mod. Runs the search.' },
-  { value: 'current', label: 'Approx', title: 'Close to this item\'s rolls (map stats: this roll or better). Runs the search.' },
-  ...(canUseHighRolls(props.stats) ? [{ value: 'high', label: 'High', title: 'The best quarter of each ticked mod\'s range. Runs the search.' }] : []),
+  { value: 'low', label: 'Any', title: 'Any roll of each ticked mod. Runs the search.' },
+  { value: 'current', label: 'Near', title: 'Close to this item\'s rolls (map stats: this roll or better). Runs the search.' },
+  ...(canUseHighRolls(props.stats) ? [{ value: 'high', label: 'Top', title: 'The best quarter of each ticked mod\'s range. Runs the search.' }] : []),
   ...(showValue.value ? [{ value: 'value', label: sourceText.value === 'measured' ? 'By value\u00a0\u00a0' : 'By value ≈', title: valueTitle.value }] : [])
 ])
 

@@ -2,12 +2,12 @@
   <div :class="[$style.pick, 'w-rollpick']">
     <button v-for="o in OPTIONS" :key="o.value" type="button"
       :class="{ [$style.on]: active === o.value }" :title="o.title" :aria-label="o.title" :aria-pressed="active === o.value"
-      @click="choose(o.value)"><span :class="{ 'w-sym': o.value === 'current' }">{{ o.label }}</span></button>
+      @click="choose(o.value)"><span>{{ o.label }}</span></button>
   </div>
 </template>
 
 <script setup lang="ts">
-// Low / Approx / High for one mod, under its min and max boxes. A pick only sets
+// Any / Near / Top for one mod, under its min and max boxes. A pick only sets
 // the range, like typing in the boxes: results on screen dim (or filter, when the
 // range got tighter) until Search. Searching on each pick spent a trade search per
 // click and hit the rate limit when setting several mods in a row (Discord report,
@@ -19,9 +19,9 @@ import { applyRollToFilter, activeRollOf, RollPreset } from './roll-presets'
 const props = defineProps<{ filter: StatFilter }>()
 
 const OPTIONS: Array<{ value: RollPreset, label: string, title: string }> = [
-  { value: 'low', label: 'Low', title: 'Any roll of this range' },
-  { value: 'current', label: '≈', title: 'A tight window around this roll' },
-  { value: 'high', label: 'High', title: 'The best quarter of this range' }
+  { value: 'low', label: 'Any', title: 'Any roll: from the bottom of this range up' },
+  { value: 'current', label: 'Near', title: 'Near this roll: a tight window around it' },
+  { value: 'high', label: 'Top', title: 'Top rolls: the best quarter of this range' }
 ]
 
 const active = computed(() => activeRollOf(props.filter))
