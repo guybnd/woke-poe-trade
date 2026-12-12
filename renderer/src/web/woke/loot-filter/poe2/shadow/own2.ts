@@ -60,7 +60,7 @@ export interface BaseRanks2 { x1: string[], x2: string[], breach: string[], r1: 
 // Bases new in 1.0 with no rank yet are rank 3 (Guy 2026-12-12), as on the Gear page (base-ranks.ts ranks2).
 const R2 = RANKS2 as unknown as BaseRanks2
 const RANKED2 = new Set([R2.x1, R2.x2, R2.breach, R2.r1, R2.r2, R2.r3, R2.r4, R2.j1, R2.j2, R2.j3, R2.j4].flat())
-export const BASE_RANKS2: BaseRanks2 = { ...R2, r3: [...R2.r3, ...NEW_BASES10.bases.filter(b => !RANKED2.has(b))] }
+export const BASE_RANKS2: BaseRanks2 = { ...R2, r3: [...R2.r3, ...(NEW_BASES10.bases as string[]).filter((b: string) => !RANKED2.has(b))] }
 
 // Rare gear by base rank, NeverSink's shape: each rank shows in item-level
 // bands (82 and up, 75-81, 70-74, 65 to the band's top) up to the strictest
