@@ -4419,3 +4419,10 @@
 {"name":"Seske's Spoon","refName":"Seske's Spoon","namespace":"UNIQUE","unique":{"base":"Crone Knife"},"icon":"%NOT_FOUND%","tags":["ezomyte_basetype","dagger","one_hand_weapon","onehand","weapon"],"w":1,"h":3}
 {"name":"Shiversting","refName":"Shiversting","namespace":"UNIQUE","unique":{"base":"Bastard Sword"},"icon":"%NOT_FOUND%","tags":["ezomyte_basetype","sword","two_hand_weapon","twohand","weapon"],"w":2,"h":4}
 {"name":"Viper's Pledge","refName":"Viper's Pledge","namespace":"UNIQUE","unique":{"base":"Bloodletting Dagger"},"icon":"%NOT_FOUND%","tags":["vaal_basetype","dagger","one_hand_weapon","onehand","weapon"],"w":1,"h":3}
+{"name":"Dreadroar","refName":"Dreadroar","namespace":"UNIQUE","unique":{"base":"Bloodstone Amulet"},"icon":"%NOT_FOUND%","tags":["amulet"],"w":1,"h":1}
+{"name":"Fellflight","refName":"Fellflight","namespace":"UNIQUE","unique":{"base":"Stellar Amulet"},"icon":"%NOT_FOUND%","tags":["amulet"],"w":1,"h":1}
+{"name":"Solerai's Radiance","refName":"Solerai's Radiance","namespace":"UNIQUE","unique":{"base":"Plate Belt"},"icon":"%NOT_FOUND%","tags":["belt"],"w":2,"h":1}
+{"name":"Caged Mammoth","refName":"Caged Mammoth","namespace":"UNIQUE","unique":{"base":"Titan Mitts"},"icon":"%NOT_FOUND%","tags":["str_armour","oriath_basetype","gloves","armour"],"w":2,"h":2}
+{"name":"Killjoy","refName":"Killjoy","namespace":"UNIQUE","unique":{"base":"Buckled Wraps"},"icon":"%NOT_FOUND%","tags":["dex_int_armour","karui_basetype","gloves","armour"],"w":2,"h":2}
+{"name":"Torchoak Step","refName":"Torchoak Step","namespace":"UNIQUE","unique":{"base":"Reefsteel Greaves"},"icon":"%NOT_FOUND%","tags":["str_armour","karui_basetype","boots","armour"],"w":2,"h":2}
+{"name":"Ashcaller","refName":"Ashcaller","namespace":"UNIQUE","unique":{"base":"Searing Wand"},"icon":"%NOT_FOUND%","tags":["no_cold_spell_mods","no_lightning_spell_mods","no_chaos_spell_mods","no_physical_spell_mods","fire_implicit_skill","wand","onehand"],"w":1,"h":3}
