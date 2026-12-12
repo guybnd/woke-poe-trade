@@ -324,7 +324,7 @@ function getGemKinds (item: ParsedItem, variant: string | undefined) {
 // those that drop at random on that base (a boss-only or league unique, or a
 // Heist replica, never comes from one), priciest first, each priced on this
 // base. Chance works only on a normal item that isn't corrupted or mirrored.
-function getChanceTargets (item: ParsedItem, drops: TipPack['drops'], dropTiers: Record<string, number> | null) {
+function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dropTiers: Record<string, number> | null) {
   if (item.rarity !== ItemRarity.Normal || item.isCorrupted || item.isMirrored) return []
   const base = item.info.refName
   const rows: SideRow[] = []
@@ -771,7 +771,8 @@ export default defineComponent({
         ...(uniquePack.value ? uniqueSections(props.item, getUniqueInfo(props.item, uniquePack.value), getVersions(props.item, uniquePack.value), getChance(props.item, uniquePack.value)) : []),
         ...reward,
         ...getGemKinds(props.item, queryId?.variant),
-        ...(tipDrops.value ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
+        // PoE 2 has no drop data (its tooltips aren't PoE 1's): every unique on the base counts.
+        ...(tipDrops.value || isPoe2Data() ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
         ...getEmblems(props.item, conquest.value),
         ...recipes,
         ...cards,

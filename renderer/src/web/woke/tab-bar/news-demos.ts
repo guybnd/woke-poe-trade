@@ -139,7 +139,32 @@ Leather Belt
 A mind unfettered, a body freed of shackles.
 `
 
+// A rare Heavy Belt: the uniques it can become (Mageblood first).
+const HEAVY_BELT = `Item Class: Belts
+Rarity: Rare
+Kraken Lock
+Heavy Belt
+--------
+Item Level: 84
+--------
++30(25-35) to Strength (implicit)
+--------
++80(70-79) to maximum Life
++21(18-23)% to Fire Resistance`
+
+// PoE 2: Guy's normal Fierce Greathelm, which can be Blood Price.
+const FIERCE_GREATHELM = `Item Class: Helmets
+Rarity: Normal
+Fierce Greathelm
+--------
+Armour: 128
+--------
+Item Level: 62`
+
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
+  // A gear base: the uniques it can become, priced, under its name.
+  'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'base-uniques' },
+  'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'base-uniques' },
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // The same: poe.ninja's mark on the name line, which opens the chart.

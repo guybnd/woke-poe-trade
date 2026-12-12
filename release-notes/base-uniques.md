@@ -1,0 +1,1 @@
+- Price check: a normal, magic or rare gear base now shows the uniques it can become under its name, priciest first with their poe.ninja price; "+N more" lists them all on hover. In PoE 2 the side list's "Uniques on" a normal base now shows too. Ctrl+Space for a base's name lists every unique on it, also ones poe.ninja has no price for yet.

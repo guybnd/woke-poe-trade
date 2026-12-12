@@ -83,7 +83,7 @@
                 <WIcon v-else-if="e.kind === 'lookup' && isImageIcon(e.icon)" :src="e.icon" size="md" />
                 <i v-else :class="e.icon" :style="{ width: 'var(--w-icon-md)', textAlign: 'center' }" />
                 <span :class="$style.resName">
-                  <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && e.mod ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
+                  <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && (e.mod || e.info.namespace === 'UNIQUE') ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
                   <!-- A mod search's hit: the line it matched, the typed words lit. -->
                   <span v-if="e.mod" class="w-trunc" :class="[$style.small, $style.modSub, { [$style.modVest]: e.mod.kind === 'vestigial', [$style.modFoul]: e.mod.kind === 'foulborn' }]" :title="e.sub" data-search-mod-hit><span v-if="e.mod.kind === 'vestigial'" :class="$style.modTag">Vestigial</span><span v-if="e.mod.pool" :class="$style.modTag" title="A jewel that can roll this mod, not one that always has it">Can roll</span><template v-for="(p, i) in e.mod.parts" :key="i"><mark v-if="p.lit" :class="$style.modLit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
                   <span v-else class="w-dim w-trunc" :class="$style.small">{{ e.sub }}</span>
@@ -546,6 +546,24 @@ function modSection (q: string, items: readonly PriceItem[], shown: ReadonlySet<
 // ---- a base's uniques ----
 // Only a query naming a few bases: "shagreen" is three, "boots" is dozens.
 const BASE_MATCH_MAX = 3
+// The uniques on these bases that poe.ninja has no price for at all (any
+// corruption), by name, each saying its base.
+function unpricedUniques (items: readonly PriceItem[], bases: readonly BaseType[]): ItemEntry[] {
+  const names = new Set(bases.flatMap(b => uniquesOnBase(b.refName)))
+  if (!names.size) return []
+  const has = new Set(uniquePrices(items, names, { limit: 1000 }).map(g => baseUniqueName(g.name)))
+  const out: ItemEntry[] = []
+  for (const b of bases) {
+    for (const n of uniquesOnBase(b.refName)) {
+      if (has.has(n)) continue
+      has.add(n)
+      const info = ITEM_BY_REF('UNIQUE', n)?.find(u => u.unique?.base === b.refName) ?? ITEM_BY_REF('UNIQUE', n)?.[0]
+      if (!info) continue
+      out.push({ kind: 'item', id: `i:UNIQUE:${info.name}`, name: info.name, sub: `${b.name} · ${snapshot.value ? 'no price yet' : 'No saved prices yet'}`, info })
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
 function basesWithUniques (q: string): BaseType[] {
   gameItems()
   const bases = searchNamed(uniqueBases, q, i => i.name, BASE_MATCH_MAX + 1)
@@ -1174,6 +1192,10 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const onBase = uniquePrices(priceRows, new Set(bases.flatMap(b => uniquesOnBase(b.refName))), { corrupted: corrupted.value })
     .filter(g => !listed.has(groupKey(g)))
   const shownBases = new Set(bases.map(b => b.refName))
+  // Those with no price at all yet (a new league's day one) still show, after
+  // the priced ones (Guy, 12 Dec: "Blood Price only showed once I picked the base").
+  const unpricedOnBase = unpricedUniques(items, bases)
+    .filter(e => !other.some(o => o.id === e.id))
   const cards = lookupCards(q)
   const commands = searchNamed(commandEntries(), q, e => bestName([e.name, ...(e.aliases ?? [])], q))
   // A command and a setting row of the same name ("Check for updates"): the command does more.
@@ -1182,7 +1204,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
     answer: cardSections(cards, ['Answer']),
     items: [
       { label: 'Prices', entries: groups.map(priceEntry) as Entry[], capped: groups.length >= PRICE_GROUP_LIMIT },
-      { label: bases.length === 1 ? `Uniques on ${bases[0].name}` : 'Uniques on these bases', entries: onBase.map(g => onBaseEntry(g, shownBases)) as Entry[] },
+      { label: bases.length === 1 ? `Uniques on ${bases[0].name}` : 'Uniques on these bases', entries: [...onBase.map(g => onBaseEntry(g, shownBases)), ...unpricedOnBase] as Entry[] },
       modSection(q, items, new Set([...listed, ...onBase.map(groupKey), ...other.map(e => e.id)])),
       { label: 'Other items', entries: other as Entry[] }
     ],
