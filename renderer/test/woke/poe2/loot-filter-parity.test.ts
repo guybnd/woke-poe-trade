@@ -27,6 +27,47 @@ afterAll(teardownPoe2Filter)
 const gear = (cls: string, rarity: string, name: string, mods: string[] = []) => [`Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Song'] : []), name, '--------', 'Item Level: 30', ...(mods.length ? ['--------', ...mods] : [])]
 const stack = (name: string) => ['Item Class: Stackable Currency', 'Rarity: Currency', name, '--------', 'Stack Size: 1/40']
 
+// Guy 2026-12-12, on nine flat Small jewel rows: "this seems awfully
+// simplified too". Rows by rarity, Time-Lost and corruption, as PoE 1's.
+describe('jewels in PoE 2', () => {
+  const jewel = (rarity: string, base: string, extra: string[] = []) => ['Item Class: Jewels', `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Eye'] : []), base, '--------', 'Item Level: 75', ...extra]
+  it('a row per rarity, Time-Lost and corruption, each at its step', () => {
+    const doc = poe2Filter('3-STRICT')
+    const at = (lines: string[], area = 70) => verdict(doc, lines, area)
+    expect(at(jewel('Rare', 'Sapphire'))).toMatchObject({ visibility: 'Show', tier: 's2' })
+    expect(at(jewel('Magic', 'Sapphire'))).toMatchObject({ visibility: 'Show', tier: 's1' })
+    expect(at(jewel('Magic', 'Ruby'), 30)).toMatchObject({ visibility: 'Show', tier: 's2' })
+    expect(at(jewel('Rare', 'Time-Lost Ruby'))).toMatchObject({ visibility: 'Show', tier: 's3' })
+    expect(at(jewel('Magic', 'Time-Lost Emerald'))).toMatchObject({ visibility: 'Show', tier: 's2' })
+    expect(at(jewel('Rare', 'Emerald', ['--------', 'Corrupted']))).toMatchObject({ tier: 's2' })
+  })
+  it('a magic jewel hides from Uber strict; Time-Lost and rare ones still show', () => {
+    const doc = poe2Filter('5-UBER-STRICT')
+    expect(verdict(doc, jewel('Magic', 'Sapphire'), 70).visibility).toBe('Hide')
+    expect(verdict(doc, jewel('Rare', 'Time-Lost Sapphire'), 70).visibility).toBe('Show')
+  })
+  it('unique-only bases (Diamond, Time-Lost Diamond, Timeless Jewel) are not jewel rows', () => {
+    const doc = poe2Filter('3-STRICT')
+    const rows = doc.blocks.filter(b => b.conditions.some(x => x.key === 'Class' && x.values.includes('Jewels')) && /jewels2/.test(b.comment ?? ''))
+    expect(rows.length).toBeGreaterThan(4)
+    for (const b of rows) {
+      const bt = b.conditions.find(x => x.key === 'BaseType')
+      for (const n of ['Diamond', 'Time-Lost Diamond', 'Timeless Jewel']) expect(bt?.values ?? []).not.toContain(n)
+    }
+  })
+})
+
+// Guy 2026-12-12: bases new in 1.0 are at least rank 3 until each gets a
+// real rank, so nothing hides them by accident.
+describe('new 1.0 bases in PoE 2', () => {
+  it('an unranked new base is rank 3 (Runeforged and Runemastered are left to their own ranks)', async () => {
+    const { baseRankTable } = await import('@/web/woke/loot-filter/base-ranks')
+    const t = baseRankTable()
+    for (const b of ['Basket Trap', 'Claymore', 'Gladiator Armour']) expect([...t.x1, ...t.x2, ...t.r1, ...t.r2, ...t.r3], b).toContain(b)
+    expect(t.r3).not.toContain('Runeforged Adorned Coat')
+  })
+})
+
 describe('levelling in PoE 2', () => {
   it('flask sizes and their drop levels are the game\'s', () => {
     for (const { sizes } of LV_FLASK_SIZES2) for (const [base, level] of sizes) expect([base, DROPS[base]]).toEqual([base, level])

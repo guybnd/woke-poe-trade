@@ -33,7 +33,7 @@ import type { CardFacts } from './card-classes'
 import { FOULBORN_PREFIX, FOULBORN_TYPE, REPLICA_GUESS, REPLICA_PREFIX, REPLICA_TYPE, SIXLINK_CAT, SIXLINK_LOOK, SPECIAL_ROLLS, UNIQUE_CATEGORIES, UNIQUE_CLS, UNIQUE_IDS, UNIQUE_LOOK, UNIQUE_MODES, chaseLookOf, foulCategoryOf, foulGuess, uniqueCategoryOf, uniqueGuess } from './unique-classes'
 import { GEM_CATEGORIES, GEM_IDS, GEM_LOOK, GEM_MODES, gemBand, gemCategoryOf } from './gem-classes'
 import { CHRONICLE, LEAGUE_CATEGORIES, LEAGUE_IDS, LEAGUE_LOOK, LEAGUE_MODES, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, corpseGuess, wombgiftGuess } from './league-classes'
-import { CLUSTER_BASE_TYPE, CLUSTER_ROWS, CLUSTER_SIZES, JEWEL_CATEGORIES, JEWEL_IDS, JEWEL_LOOK, JEWEL_MODES, JEWEL_ROWS, JEWEL_TYPE, clusterEnchantRows, clusterFloor, clusterSizeOf } from './jewel-classes'
+import { CLUSTER_BASE_TYPE, CLUSTER_ROWS, CLUSTER_SIZES, JEWEL_CATEGORIES, JEWEL_IDS, JEWEL_LOOK, JEWEL_MODES, JEWEL_ROWS, JEWEL_ROWS2, JEWEL_TYPE, clusterEnchantRows, clusterFloor, clusterSizeOf } from './jewel-classes'
 import { FLASK_CATEGORIES, FLASK_IDS, FLASK_LOOK, FLASK_PAGE, FLASK_ROWS, FLASK_RULE_TYPE } from './flask-classes'
 import type { ClusterPrice } from './cluster-prices'
 import { replicaBases, uniquesOnBase } from '../shared/uniques-on-base'
@@ -733,6 +733,8 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   if (p1 && (ownSkeleton || doc.blocks.some(b => b.type != null && JEWEL_TYPE.test(b.type)))) {
     for (const j of JEWEL_ROWS) setRow(j, 'jewels', j.bts[0])
   }
+  // PoE 2's jewels: rows by rarity, Time-Lost and corruption (JEWEL_ROWS2).
+  if (!p1) for (const j of JEWEL_ROWS2) setRow(j, 'jewels', j.bts[0])
   // Cluster jewels (WOKEPOET-726): band rows at the cheapest cluster jewel
   // of the band on poe.ninja, else a guess, and a row for each money enchant.
   const enchants = clusters?.length ? clusterEnchantRows(clusters) : []

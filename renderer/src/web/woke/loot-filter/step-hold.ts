@@ -19,6 +19,7 @@
 // Guesses (est.) and rows with no price aren't held.
 import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
+import { lootPriceText } from './loot-game'
 
 // The steps an item gets at a price (currency-weights.ts stacksFor), passed
 // in so this file stays out of that one's imports.
@@ -27,6 +28,10 @@ export type StepsOf = (it: CurrencyItem, cfg: CurrencySettings) => ReadonlyArray
 export const HOLD_UP = 0.2
 export const HOLD_DOWN = 0.5
 export const HOLD_MS = 24 * 3_600_000
+// A price three times higher or lower isn't wobbling on a line: it moved
+// (Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex on launch day while
+// its uniques sold for 2 ex). It applies at once.
+export const HOLD_JUMP = 3
 
 export interface StepHold {
   league: string
@@ -45,6 +50,8 @@ export interface StepHold {
 export interface HeldInfo {
   // poe.ninja's price now, before your bias, while the item counts at `chaos`.
   live: number
+  // The price it counts at, before your bias (withHold sets it).
+  ref?: number
   // Since when the new price has cleared the line (absent: not by enough yet).
   since?: number
 }
@@ -80,6 +87,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     // Counts at today's price; `ref` stays what steps are judged from.
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
+    if (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
     // Same steps now: today's price shows. The reference only follows it
@@ -114,7 +122,7 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null): Currenc
     const was = hold.p[key]
     if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
-    return { ...it, chaos: was, held: { live: it.chaos, ...(since != null ? { since: Math.abs(since) } : {}) } }
+    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}) } }
   })
 }
 
@@ -136,7 +144,8 @@ export function normalizeHold (x: unknown): StepHold | null {
 
 // The hover on a held price in the Loot tab.
 export function heldTitle (h: HeldInfo, at = new Date()): string {
-  const c = (n: number) => `${n >= 100 ? Math.round(n).toLocaleString('en-US') : +n.toPrecision(3)}c`
+  // In the Loot tab's unit (exalts in PoE 2).
+  const c = (n: number) => lootPriceText(n)
   const lead = `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
   if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for a day.`
   const when = new Date(h.since + HOLD_MS)

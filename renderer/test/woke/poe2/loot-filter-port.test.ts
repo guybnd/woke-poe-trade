@@ -352,7 +352,8 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     const ids = new Set(ALL_CATEGORIES.map(c => c.id))
     expect(rows.map(r => r[2].slice(4)).filter(id => !ids.has(id))).toEqual([])
     expect([...new Set(rows.map(r => r[1]))].filter(c => !NAMES.classes.has(c))).toEqual([])
-    expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'jewels', 'league']))
+    // Jewels come from JEWEL_ROWS2 (rows by rarity and corruption), not one row per base.
+    expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'league']))
   })
 
   it('writes uncut gems, jewels and relics into the PoE 2 filter, and every rule still parses', () => {

@@ -147,6 +147,8 @@
           </div>
         </section>
         <footer v-if="lookup.uniques" :class="$style.uniques">
+          <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
+          <div class="w-faint" data-uniques-head>Uniques that drop on this base</div>
           <div v-for="u in shownUniques" :key="u.name" :class="[$style.uniqueRow, { [$style.restrictedRow]: u.drop }]">
             <span :class="$style.uniqueCell">
               <!-- An item name, so v-item-tip as everywhere else. The tooltip

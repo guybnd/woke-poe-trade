@@ -37,7 +37,9 @@ export const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from NeverSink's (only ever goes down).
 // Reset 2026-12-12 for his 1.0.0 file and 1.0's items (17,689): ours on master
 // was 10,322 from it; base ranks reseeded from his 1.0 ranks, 9,995.
-const GAP_BUDGET = 9995
+// 10,085 the same day on Guy's own ask ("all the new bases ... should be at least
+// rank 3 until we sort out their real rank"): 75 new rare bases show longer than his.
+const GAP_BUDGET = 10085
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)

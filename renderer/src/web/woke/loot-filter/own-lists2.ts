@@ -79,7 +79,8 @@ export function listRows2 (items: Iterable<Poe2DataItem>): ListRow[] {
     const cat = it.craftable?.category ?? ''
     const id = category2(cat, it.name)
     const cls = classOf2(cat, it.name)
-    if (!id || !cls) continue
+    // Jewels: rows by rarity and corruption instead (JEWEL_ROWS2).
+    if (!id || !cls || id === 'jewels2') continue
     seen.add(it.name)
     out.push([it.name, cls, P2_TYPE + id])
   }
