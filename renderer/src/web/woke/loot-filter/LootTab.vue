@@ -27,6 +27,8 @@
     </nav>
     <OwnRulesPage v-if="sel === 'own'" :store="store" :config="config" :class="$style.main" />
     <AlwaysOnPage v-else-if="sel === 'always'" :store="store" :config="config" :class="$style.main" @open="openAt" />
+    <MapsTab v-else-if="poe2 && sel === 'maps'" :config="config" :class="$style.main" />
+    <FlasksTab v-else-if="sel === 'charms' || sel === 'lifemana'" :key="sel" :store="store" :config="config" :set="sel" :class="$style.main" />
     <CurrencyTab v-else-if="PRICED.has(sel)" :key="sel" :kind="lootKind" :store="store" :config="config" :focus-item="focusItem" top-to="[data-loot-all-top]" :class="$style.main">
       <template v-if="sel === 'maps'" #extra><MapsTab :config="config" /></template>
       <template v-if="sel === 'jewels' && !poe2" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
@@ -48,6 +50,7 @@ import WBackLink from '../ui/WBackLink.vue'
 import { navStamp } from './nav'
 import CurrencyTab from './CurrencyTab.vue'
 import MapsTab from './MapsTab.vue'
+import FlasksTab from './FlasksTab.vue'
 import JewelsTab from './JewelsTab.vue'
 import RecipesTab from './RecipesTab.vue'
 import LevellingTab from './LevellingTab.vue'
@@ -77,7 +80,7 @@ const emit = defineEmits<{
 // The classes, in the order Guy picked (round 1 and 2 mockups), each with an
 // item's art that stands for it (Guy 2026-11-28: "this needs icons").
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
-type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'recipes' | 'levelling'
+type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'charms' | 'lifemana' | 'recipes' | 'levelling'
 interface Row { id: ClassId, name: string, art?: string, ns?: Ns, src?: string, fa: string }
 const GROUPS_1: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
   { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }, { id: 'always', name: 'Always on', fa: 'fas fa-thumbtack' }] },
@@ -134,13 +137,17 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     rows: [
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
       { id: 'gems', name: 'Uncut gems', art: "Gemcutter's Prism", ns: 'ITEM', fa: 'fas fa-gem' },
-      { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' }
+      { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' },
+      { id: 'maps', name: 'Waystones', fa: 'fas fa-map' }
     ]
   },
   {
     id: 'other',
     name: 'Other',
     rows: [
+      // The Gear tab's charm and flask pages, here too (parity table 2026-12-12).
+      { id: 'charms', name: 'Charms', fa: 'fas fa-shield-alt' },
+      { id: 'lifemana', name: 'Life & mana flasks', fa: 'fas fa-flask' },
       { id: 'levelling', name: 'Levelling & build', art: 'Scroll of Wisdom', ns: 'ITEM', fa: 'fas fa-seedling' }
     ]
   }
@@ -158,7 +165,7 @@ const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
   if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
-  if (id === 'recipes' || id === 'levelling') return ''
+  if (id === 'recipes' || id === 'levelling' || id === 'charms' || id === 'lifemana') return ''
   return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? 'On' : 'Off'
 }
 

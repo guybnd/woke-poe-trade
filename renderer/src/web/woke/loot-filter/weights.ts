@@ -17,7 +17,9 @@ import { tuning } from './tuning'
 import { baseRankTable } from './base-ranks'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { allGearBases, baseInfo } from './gear-bases'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
+import { isPoe2Loot } from './loot-game'
+import { GEAR_CLASS as GEAR_CLASS2 } from './gear-classes2'
 import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE } from './weight-settings'
 import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from './weight-settings'
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
@@ -115,14 +117,30 @@ export interface WeightItem {
   old: boolean
 }
 
+// ---- Per game -----------------------------------------------------------------
+// The item level rows' thresholds: PoE 1's 68/75/83/86; PoE 2's maps start at
+// 65 and its best mod tiers need 81 and 82 (mod-tiers.json).
+export interface IlvlSteps { i68: number, i75: number, i83: number, i86: number }
+const ILVL1: IlvlSteps = { i68: 68, i75: 75, i83: 83, i86: 86 }
+const ILVL2: IlvlSteps = { i68: 65, i75: 75, i83: 81, i86: 82 }
+export const ilvlSteps = (): IlvlSteps => isPoe2Loot() ? ILVL2 : ILVL1
+// The rows PoE 2 has no condition for (links, influence, fracture, sockets,
+// corrupted implicits...): they count ×1 there and the Gear tab hides them.
+export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'fract', 'synth', 'fated', 'strand', 'cruc', 'ci'])
+export const rowInGame = (k: WeightKey): boolean => !isPoe2Loot() || !POE1_ONLY_ROWS.has(k)
+// Look rows that read a PoE 1-only mark.
+const POE1_ONLY_LOOKS: ReadonlySet<string> = new Set(['synth', 'fract', 'infl', 'eld', 'abyss', 'l6', 'l5', 'cruc', 'strand', 'fated'])
+export const lookInGame = (k: string): boolean => !isPoe2Loot() || !POE1_ONLY_LOOKS.has(k)
+
 // Every multiplier a rare has, base rank first.
 export function termsOf (it: WeightItem): WeightKey[] {
   const out: WeightKey[] = baseTerms(it)
   out.push(RARITY_KEY[it.rarity ?? 'Rare'])
   const t = it.tier >= 2 && it.tier <= 5 ? it.tier : 1
   out.push(`${(it.rarity ?? 'Rare') === 'Rare' ? 't' : 'mt'}${t}` as WeightKey)
-  out.push(it.itemLevel >= 86 ? 'i86' : it.itemLevel >= 83 ? 'i83' : it.itemLevel >= 75 ? 'i75' : 'i68')
-  if ((it.rarity ?? 'Rare') !== 'Rare' && it.itemLevel >= 86) out.push('w86')
+  const iv = ilvlSteps()
+  out.push(it.itemLevel >= iv.i86 ? 'i86' : it.itemLevel >= iv.i83 ? 'i83' : it.itemLevel >= iv.i75 ? 'i75' : 'i68')
+  if ((it.rarity ?? 'Rare') !== 'Rare' && it.itemLevel >= iv.i86) out.push('w86')
   if (it.corruption === 'double') out.push('dc')
   else if (it.corruption === 'implicit') out.push('ci')
   else if (it.corruption === 'plain') out.push('cp')
@@ -147,6 +165,10 @@ export function termsOf (it: WeightItem): WeightKey[] {
 // ---- Bases ------------------------------------------------------------------
 
 // Endgame rare gear, as NeverSink's last rare hide rule names it.
+// PoE 2's: every gear class but traps, flasks and charms (gear-classes2.ts),
+// with its three shield classes.
+export const GEAR_CLASSES_POE2 = [...new Set([...Object.values(GEAR_CLASS2).filter(x => x !== 'Charms' && x !== 'Traps'), 'Tower Shields', 'Targes', 'Crest Shields'])].sort()
+export const gearClasses = (): string[] => isPoe2Loot() ? GEAR_CLASSES_POE2 : GEAR_CLASSES
 export const GEAR_CLASSES = ['Amulets', 'Belts', 'Body Armours', 'Boots', 'Bows', 'Claws', 'Daggers', 'Gloves', 'Helmets', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quivers', 'Rings', 'Rune Daggers', 'Sceptres', 'Shields', 'Staves', 'Thrusting One Hand Swords', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands', 'Warstaves']
 // Old bases: armour pieces under drop level 40 (NeverSink hides them in maps).
 const OLD_CLASSES = ['Body Armours', 'Boots', 'Gloves', 'Helmets']
@@ -185,7 +207,7 @@ export function baseTable (ranks: BaseRanks, gear: string[], known: (name: strin
     const k = known(name)
     // Only gear the app knows: a jewel or flask on NeverSink's exotic list
     // isn't rare gear.
-    if (!k.cls || !GEAR_CLASSES.includes(k.cls)) continue
+    if (!k.cls || !gearClasses().includes(k.cls)) continue
     const [drop, width, height] = k.facts ?? [0, 0, 0]
     out.push({ name, cls: k.cls, rank: rankOf.get(name) ?? 'r0', width, height, old: !!k.facts && !!k.cls && OLD_CLASSES.includes(k.cls) && drop < OLD_DROP_LEVEL })
   }
@@ -310,6 +332,7 @@ export function withTop (look: Record<LookChannel, readonly LookKey[]>): Record<
 // (one variant per rank list each would blow the filter up), the rarity's
 // unranked tint there.
 function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: ExoticLists, ranked = true): Alt[] {
+  if (!lookInGame(k)) return []
   switch (k) {
     case 'qual': return ([[24, [200, 110, 175]], [26, [235, 115, 200]], [28, [255, 122, 217]], [30, [255, 60, 210]]] as Array<[number, [number, number, number]]>)
       .map(([q, rgb]) => ({ conds: [c('Quality', '>=', [q])], rgb: op(rgb), has: (it: WeightItem) => it.quality >= q }))
@@ -329,7 +352,7 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     // Drop tier 2 to 5 (5 the best): a gold edge, stronger each tier.
     case 'tier': return ([2, 3, 4, 5] as const).map(n => ({ conds: [c('UnidentifiedItemTier', '>=', [n])], rgb: op(TIER_EDGE[n]), has: (it: WeightItem) => it.tier >= n }))
     // Item level 86 rares (Guy 2026-11-29): lime, a colour nothing else uses.
-    case 'i86': return [{ conds: [c('Rarity', '', ['Rare']), c('ItemLevel', '>=', [86])], rgb: op(I86_RGB), has: (it: WeightItem) => rarityOf(it) === 'Rare' && it.itemLevel >= 86 }]
+    case 'i86': { const lv = ilvlSteps().i86; return [{ conds: [c('Rarity', '', ['Rare']), c('ItemLevel', '>=', [lv])], rgb: op(I86_RGB), has: (it: WeightItem) => rarityOf(it) === 'Rare' && it.itemLevel >= lv }] }
     case 'corr': return [{ conds: [T('Corrupted')], rgb: ch === 'border' ? [210, 40, 40, 255] : [90, 0, 0, 255], has: it => it.corruption !== 'no' }]
     case 'exotop': return exotic.x1.length ? [{ conds: [c('BaseType', '==', exotic.x1)], rgb: op(EXOTIC_TOP[ch]), has: (it: WeightItem) => it.rank === 'x1' }] : []
     case 'exotic': return (['x2', 'x1'] as const).filter(r => exotic[r].length)
@@ -381,12 +404,15 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
 // row ("always show") is one of its terms.
 // The multipliers in use: a row turned off counts as ×1 (a mark then has no
 // rules at all), whatever was typed into it.
+// In PoE 2 the rows it has no condition for count ×1 too.
+const gameOff = (off: readonly WeightKey[] | undefined): readonly WeightKey[] => isPoe2Loot() ? [...(off ?? []), ...POE1_ONLY_ROWS] : off ?? []
 export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[] }): Record<WeightKey, number> {
-  if (!w.off?.length) return w.mult
-  return { ...w.mult, ...Object.fromEntries(w.off.map(k => [k, 1])) }
+  const off = gameOff(w.off)
+  if (!off.length) return w.mult
+  return { ...w.mult, ...Object.fromEntries(off.map(k => [k, 1])) }
 }
 // Pins on rows that are off don't pin.
-const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => w.off?.length ? w.always.filter(k => !w.off!.includes(k)) : w.always
+const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => { const off = gameOff(w.off); return off.length ? w.always.filter(k => !off.includes(k)) : w.always }
 // Pins by level (Guy's picks on the strictness test page, 2026-12-02): a
 // 6-link always shows, a 5-link through Strict, whatever its base (plain
 // bases' hid in white and yellow maps). 6-socket items and every rare: by
@@ -395,7 +421,8 @@ export const LINK5_PIN_UNTIL = 3
 // A row set to count nothing (×1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]
-  const add = (k: WeightKey) => { if (!out.includes(k) && !w.off?.includes(k) && (w.mult?.[k] ?? 2) > 1) out.push(k) }
+  const off = gameOff(w.off)
+  const add = (k: WeightKey) => { if (!out.includes(k) && !off.includes(k) && (w.mult?.[k] ?? 2) > 1) out.push(k) }
   add('l6')
   if (w.level != null && w.level <= tuning().link5Until) add('l5')
   return out
@@ -509,7 +536,9 @@ function pinConds (k: WeightKey, bases: BaseRow[]): FilterCondition[][] {
     const names = bases.filter(b => b.rank === k).map(b => b.name)
     return names.length ? [[c('BaseType', '==', names)]] : []
   }
-  if (k === 'w86') return [[c('Rarity', '', ['Normal', 'Magic']), c('ItemLevel', '>=', [86])]]
+  if (k === 'w86') return [[c('Rarity', '', ['Normal', 'Magic']), c('ItemLevel', '>=', [ilvlSteps().i86])]]
+  // PoE 2: twice corrupted, or corrupted once (no corrupted-implicit count).
+  if (isPoe2Loot() && (k === 'cp' || k === 'dc')) return [[T('Corrupted'), k === 'dc' ? T('TwiceCorrupted') : F('TwiceCorrupted')]]
   if (k === 'cp' || k === 'ci' || k === 'dc') return [[T('Corrupted'), c('CorruptedMods', k === 'dc' ? '>=' : '', [k === 'dc' ? 2 : k === 'ci' ? 1 : 0])]]
   if (k === 'mirr') return [[T('Mirrored')]]
   return MARKS.filter(x => x.key === k).map(x => x.yes)
@@ -564,14 +593,22 @@ function splits (bases: BaseRow[], m: Record<WeightKey, number>): Split[] {
         { conds: [F('Mirrored')], factor: 1, note: '' }
       ]
     },
-    {
-      parts: [
-        { conds: [T('Corrupted'), c('CorruptedMods', '>=', [2])], factor: m.dc, note: 'double corrupted' },
-        { conds: [T('Corrupted'), c('CorruptedMods', '', [1])], factor: m.ci, note: 'corrupted implicit' },
-        { conds: [T('Corrupted'), c('CorruptedMods', '', [0])], factor: m.cp, note: 'plain corrupted' },
-        { conds: [F('Corrupted')], factor: 1, note: '' }
-      ]
-    },
+    isPoe2Loot()
+      ? {
+          parts: [
+            { conds: [T('Corrupted'), T('TwiceCorrupted')], factor: m.dc, note: 'double corrupted' },
+            { conds: [T('Corrupted'), F('TwiceCorrupted')], factor: m.cp, note: 'plain corrupted' },
+            { conds: [F('Corrupted')], factor: 1, note: '' }
+          ]
+        }
+      : {
+          parts: [
+            { conds: [T('Corrupted'), c('CorruptedMods', '>=', [2])], factor: m.dc, note: 'double corrupted' },
+            { conds: [T('Corrupted'), c('CorruptedMods', '', [1])], factor: m.ci, note: 'corrupted implicit' },
+            { conds: [T('Corrupted'), c('CorruptedMods', '', [0])], factor: m.cp, note: 'plain corrupted' },
+            { conds: [F('Corrupted')], factor: 1, note: '' }
+          ]
+        },
     {
       // Bases worth more than the rest come first, then the rest, then...
       // the lighter ones must come before the rest too (a rule can't say "not
@@ -597,8 +634,8 @@ const SCOPES = (ids = false): FilterCondition[][] => [
 // The gear the rules cover (with one of SCOPES, or the rarity split).
 const BASE_CONDS = (): FilterCondition[] => [
   c('Rarity', '', ['Normal', 'Magic', 'Rare']),
-  c('ItemLevel', '>=', [68]),
-  c('Class', '==', GEAR_CLASSES)
+  c('ItemLevel', '>=', [ilvlSteps().i68]),
+  c('Class', '==', gearClasses())
 ]
 
 // The rares are split into parts a rule can name exactly (mirrored or not,
@@ -637,10 +674,11 @@ function know (rule: FilterCondition[], alt: FilterCondition[]): 'yes' | 'no' | 
 }
 
 export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGroup[] = []): Compiled {
-  const w = wIn.off?.length ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
+  const w = gameOff(wIn.off).length ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
   const m = w.mult
   const up = upMarks(m)
-  const ILVL: Array<[number, WeightKey]> = [[86, 'i86'], [83, 'i83'], [75, 'i75'], [68, 'i68']]
+  const iv = ilvlSteps()
+  const ILVL: Array<[number, WeightKey]> = [[iv.i86, 'i86'], [iv.i83, 'i83'], [iv.i75, 'i75'], [iv.i68, 'i68']]
   // Drop tier and item level, for one rarity's tier rows (best first).
   // On white and magic gear ilvl 86 also counts the crafting-base row.
   // Identified items have no drop tier (counted as tier 1).
@@ -931,7 +969,7 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
           const n = counts[counts.length - 1]
           // Magic its rarity alone shows is left to its base's rules.
           if (rarity === 'Magic' && !n) continue
-          emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...(rarity === 'Magic' && m.w86 > 1 ? [c('ItemLevel', '<', [86])] : []), ...countConds(g, counts)], step, `identified ${rarity.toLowerCase()}, ${n} mod${n === 1 ? '' : 's'}`)
+          emit([c('Rarity', '', [rarity]), T('Identified'), c('Class', '==', g.classes), ...unmarked, ...(rarity === 'Magic' && m.w86 > 1 ? [c('ItemLevel', '<', [ilvlSteps().i86])] : []), ...countConds(g, counts)], step, `identified ${rarity.toLowerCase()}, ${n} mod${n === 1 ? '' : 's'}`)
         }
       }
       // Great mod pinned: one is enough for Small (louder ones went above).
@@ -1047,7 +1085,7 @@ export function filterBases (doc: FilterDoc, own: Record<string, Rank> = {}): Ba
   // Before the item data loads nothing is known (and baseInfo would remember
   // that): every base counts as a plain one until then.
   if (!allGearBases().length) return []
-  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: BASE_FACTS[n] })), own)
+  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: baseFacts(n) })), own)
 }
 
 // Your own ranks over the filter's.

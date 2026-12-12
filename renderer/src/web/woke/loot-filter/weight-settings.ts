@@ -244,7 +244,8 @@ export interface WeightSettings {
 }
 
 export type BaseMode = 'always' | 'off'
-export type FlaskSetKey = 'flasks' | 'tinctures'
+// PoE 2's charms and life and mana flasks (flask-weights.ts FLASK_SETS2).
+export type FlaskSetKey = 'flasks' | 'tinctures' | 'charms' | 'lifemana'
 export type FlaskRank = 'r1' | 'r2' | 'r3' | 'rj'
 export interface FlaskSettings {
   // Multipliers, as Rare gear's: a base's rank, quality 20..30% (20% the
@@ -348,7 +349,7 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
@@ -548,7 +549,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     flasks: (() => {
       const was = defaultFlaskSet({ r1: mult.r1, r2: mult.r2, r3: mult.r3, rj: mult.rj }, ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? w.flaskLine : 4)
       const fresh = w?.flasks == null && (w?.v ?? 0) >= 7 ? defaultFlaskSet() : was
-      return { flasks: normalizeFlaskSet(w?.flasks?.flasks, fresh), tinctures: normalizeFlaskSet(w?.flasks?.tinctures, fresh) }
+      return { flasks: normalizeFlaskSet(w?.flasks?.flasks, fresh), tinctures: normalizeFlaskSet(w?.flasks?.tinctures, fresh), charms: normalizeFlaskSet(w?.flasks?.charms, defaultFlaskSet()), lifemana: normalizeFlaskSet(w?.flasks?.lifemana, defaultFlaskSet()) }
     })(),
     v: WEIGHTS_V,
     ranks: w?.ranks && typeof w.ranks === 'object'

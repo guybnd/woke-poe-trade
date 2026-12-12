@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 67,
+  "version": 68,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -43,7 +43,7 @@
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
     "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
     "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
-    "poe2/base-drops.json": "ceaeea07b8dce1d9cae9f6767eb53e07ff54b59f0fb3eedb46b51979428341ee",
+    "poe2/base-drops.json": "64a827e4edf6f44df3e3f66adbc50f7cda8b6eb8d716100f47a36783e63f4f40",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
     "poe2/corruption.json": "ed94f309809aaedcc95387f15f4eb035f78acad7884e7f5183d3e3df1b88a967",

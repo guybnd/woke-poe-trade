@@ -8,7 +8,9 @@ import { everyDrop } from './drops'
 import type { Drop } from './drops'
 import { runDrops } from './shower'
 import type { ShownDrop } from './shower'
-import { BASE_FACTS } from './base-facts'
+import { baseFactNames, baseFacts } from './base-facts'
+import { baseInfo } from './gear-bases'
+import { isPoe2Loot } from './loot-game'
 import { kindOf } from './currency-weights'
 import type { CStep, CurrencyItem } from './currency-weights'
 import { WEIGHT_TYPE } from './weight-settings'
@@ -79,7 +81,7 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
             baseType: base,
             rarity: unique ? 'Unique' : 'Normal',
             itemLevel: area,
-            dropLevel: BASE_FACTS[base]?.[0],
+            dropLevel: baseFacts(base)?.[0],
             width: w || 1,
             height: h || 1,
             stackSize: unique ? undefined : n,
@@ -102,12 +104,95 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
   return out
 }
 
+// PoE 2's gear, flasks and charms (PoE 1's drop table is PoE 1's items):
+// every base the area drops (base-facts2.json), white, magic and rare
+// (flasks and charms never roll rare), and waystones in maps.
+const FLASKLIKE = new Set(['Life Flasks', 'Mana Flasks', 'Charms'])
+export function gearDrops2 (area: number, firstId = 0): Drop[] {
+  const out: Drop[] = []
+  const push = (name: string, cls: string, rarity: 'Normal' | 'Magic' | 'Rare', extra: Partial<Drop['facts']> = {}) => {
+    const f = baseFacts(name)
+    out.push({
+      id: firstId + out.length,
+      label: name,
+      facts: {
+        name,
+        itemClass: cls,
+        baseType: name,
+        rarity,
+        itemLevel: area,
+        dropLevel: f?.[0],
+        width: f?.[1] ?? 1,
+        height: f?.[2] ?? 1,
+        identified: false,
+        corrupted: false,
+        mirrored: false,
+        fractured: false,
+        synthesised: false,
+        foulborn: false,
+        influences: [],
+        explicitModNames: [],
+        areaLevel: area,
+        ...extra
+      }
+    })
+  }
+  for (const name of baseFactNames()) {
+    const f = baseFacts(name)
+    const cls = baseInfo(name).cls
+    if (!f || !cls || f[0] > area) continue
+    for (const r of FLASKLIKE.has(cls) ? ['Normal', 'Magic'] as const : ['Normal', 'Magic', 'Rare'] as const) push(name, cls, r)
+  }
+  // Waystones: the tiers an area drops (its own, one up, one down).
+  if (area >= 65) {
+    const t = Math.max(1, Math.min(16, area - 64))
+    for (const tier of new Set([Math.max(1, t - 1), t, Math.min(16, t + 1)])) {
+      for (const r of ['Normal', 'Magic', 'Rare'] as const) push(`Waystone (Tier ${tier})`, 'Waystones', r, { waystoneTier: tier, width: 1, height: 1 })
+    }
+  }
+  return out
+}
+
+// PoE 2's Real pile: about how often each kind falls. Mostly white and magic
+// gear, some rares and flasks, and the cheap stackables far more often than
+// the dear ones (a Loot row's chance goes as 1 over its price).
+export function realPile2 (area: number, seed: number, count: number, items: readonly CurrencyItem[]): Drop[] {
+  const r = rng(seed * 7919 + area)
+  const gear = gearDrops2(area)
+  const stack = itemDrops(items, area, 0, new Map()).filter(c => !/^\d+x /.test(c.drop.label))
+  const byRarity = (x: string) => gear.filter(d => d.facts.rarity === x)
+  const pools = [
+    { w: 40, pick: () => byRarity('Normal') },
+    { w: 25, pick: () => byRarity('Magic') },
+    { w: 7, pick: () => byRarity('Rare') }
+  ].map(p => ({ w: p.w, list: p.pick() }))
+  const stackW = stack.map(c => 1 / (c.worth + 0.05))
+  const stackTotal = stackW.reduce((a, b) => a + b, 0)
+  const out: Drop[] = []
+  for (let i = 0; i < count; i++) {
+    const roll = r() * 100
+    let acc = 0
+    let d: Drop | undefined
+    for (const p of pools) {
+      acc += p.w
+      if (roll < acc && p.list.length) { d = p.list[Math.floor(r() * p.list.length)]; break }
+    }
+    if (!d && stack.length) {
+      let x = r() * stackTotal
+      d = stack[stack.length - 1].drop
+      for (let k = 0; k < stack.length; k++) { x -= stackW[k]; if (x <= 0) { d = stack[k].drop; break } }
+    }
+    if (d) out.push({ ...d, id: i, facts: { ...d.facts } })
+  }
+  return out
+}
+
 // A few drops per step, the same ones for the same seed. Cheap and pricey
 // candidates are tried in turn, so the pricey steps fill without trying all.
 export function stepPile (doc: FilterDoc, area: number, seed: number, items: readonly CurrencyItem[], quota: readonly number[] = STEP_QUOTA): Drop[] {
   const r = rng(seed * 104729 + area)
   const cands = [
-    ...everyDrop(area, true).map(drop => ({ drop, worth: 0 })),
+    ...(isPoe2Loot() ? gearDrops2(area) : everyDrop(area, true)).map(drop => ({ drop, worth: 0 })),
     ...itemDrops(items, area, 50000, filterClasses(doc))
   ]
   // Six groups by worth, each shuffled; one from each in turn.

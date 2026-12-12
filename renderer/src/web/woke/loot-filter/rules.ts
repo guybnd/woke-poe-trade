@@ -3,7 +3,7 @@
 // kept in the widget config, so a new NeverSink version keeps them.
 import type { FilterBlock, FilterCondition, FilterDoc, Visibility } from './parse'
 import { applyStyle } from './edits'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { WEAPON_CLASSES } from './build-rules'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { StylePatch } from './edits'
@@ -161,7 +161,7 @@ export function gameNameCheck (own?: ReadonlyArray<readonly [string, ...unknown[
     if (/^Map \(Tier \d+\)$/.test(value)) return true
     // Gold has no item in the game data, but the game knows its BaseType.
     if (value === 'Gold') return true
-    return value in BASE_FACTS || !dataLoaded || inGameData(value)
+    return baseFacts(value) != null || !dataLoaded || inGameData(value)
   }
 }
 

@@ -71,7 +71,7 @@
 
     <div v-if="problem" class="text-xs" style="color: var(--w-warn);"><i class="fas fa-exclamation-triangle" /> {{ problem }}. The rule is left out until then.</div>
     <div v-else-if="!poe2 || testCatches" class="text-xs w-dim" data-rule-catches>
-      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : 'at T16' }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
+      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : TEST_AT }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
     </div>
 
     <div class="w-group-label" :class="$style.label">Show it like</div>
@@ -92,6 +92,9 @@ import { CONDITION_KINDS, INFLUENCES, ITEM_TIERS, NUMBER_OPS, POE2_CONDITION_KIN
 import type { NameCheck } from './rules'
 import type { OwnRule } from './rules'
 import { everyDrop } from './drops'
+import { gearDrops2 } from './step-pile'
+import { baseFactsVersion } from './base-facts'
+import { isPoe2Loot } from './loot-game'
 import { matchItem } from './match'
 import { groupName } from './groups'
 import { ruleLabel } from './parse'
@@ -112,9 +115,22 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'delete'): void }>()
 
 const uid = `rb${Math.random().toString(36).slice(2, 8)}`
-const kinds = props.poe2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
-// PoE 1's pretend map drops: not built in PoE 2.
-const TEST_SET = props.poe2 ? [] : everyDrop(83)
+// The shared editor in PoE 2 takes PoE 2's conditions too.
+const game2 = props.poe2 || isPoe2Loot()
+const kinds = game2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
+// Pretend map drops: PoE 1's drop table at T16; PoE 2's gear, flasks, charms
+// and waystones at area level 80 (every third base, so a change stays quick).
+// The old PoE 2 editor counts its own samples (testCatches).
+const TEST_AT = game2 ? 'at area level 80' : 'at T16'
+const TEST_SET1 = props.poe2 || game2 ? [] : everyDrop(83)
+// PoE 2's base table loads with the filter: read again once it's in.
+let set2: { v: number, drops: ReturnType<typeof gearDrops2> } | null = null
+function testSet () {
+  if (!game2 || props.poe2) return TEST_SET1
+  const v = baseFactsVersion()
+  if (set2?.v !== v) set2 = { v, drops: gearDrops2(80).filter((_, i) => i % 3 === 0) }
+  return set2.drops
+}
 
 function kindAt (key: string) {
   return conditionKind(key, kinds)
@@ -159,17 +175,18 @@ const problem = computed(() => ruleProblem(props.rule, names.value, kinds))
 // How much of a pretend map's loot the rule catches, in the filter as it is.
 const catches = computed(() => {
   const doc = props.store.doc.value
-  const none = { count: 0, total: TEST_SET.length, examples: [] as string[] }
+  const set = testSet()
+  const none = { count: 0, total: set.length, examples: [] as string[] }
   if (!doc || problem.value || !props.rule.on) return none
   const tier = ruleTier(props.rule)
   if (props.testCatches) return props.testCatches(doc, tier)
   if (props.poe2) return none
-  const hit = TEST_SET.filter(d => {
+  const hit = set.filter(d => {
     const b = matchItem(doc, d.facts).final?.block
     return b?.type === RULE_TYPE && b.tier === tier
   })
   const names = hit.map(d => `${d.facts.rarity === 'Normal' || !d.facts.rarity || d.facts.itemClass === 'Stackable Currency' ? '' : `${d.facts.rarity.toLowerCase()} `}${d.facts.baseType ?? d.label}`)
-  return { count: hit.length, total: TEST_SET.length, examples: [...new Set(names)].slice(0, 4) }
+  return { count: hit.length, total: set.length, examples: [...new Set(names)].slice(0, 4) }
 })
 
 const previewText = computed(() => props.rule.conditions.find(c => c.key === 'BaseType')?.values[0] ?? props.rule.name)

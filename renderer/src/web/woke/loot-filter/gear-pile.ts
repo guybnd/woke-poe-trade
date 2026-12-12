@@ -2,7 +2,7 @@
 // and rare, every drop tier, with the decorators you pick, ready to run
 // through the filter as it is now.
 import type { ItemFacts } from './item-facts'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { baseInfo } from './gear-bases'
 import { seededRandom as rng } from '../shared/numbers'
 
@@ -56,8 +56,8 @@ export function rollPile (input: PileInput): PileDrop[] {
       rarity,
       itemLevel: 75 + Math.floor(r() * 12),
       dropLevel: info.dropLevel ?? undefined,
-      width: BASE_FACTS[base]?.[1],
-      height: BASE_FACTS[base]?.[2],
+      width: baseFacts(base)?.[1],
+      height: baseFacts(base)?.[2],
       unidentifiedItemTier: tier ?? undefined,
       identified: false,
       corrupted: false,

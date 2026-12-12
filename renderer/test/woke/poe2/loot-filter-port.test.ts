@@ -272,11 +272,13 @@ describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', ()
     expect(named.filter(c => !NAMES.classes.has(c))).toEqual([])
   })
 
-  it('writes no PoE 1-only levelling rules (links, socket colours, flasks)', () => {
+  it('writes no PoE 1-only levelling rules (links, socket colours); flasks go by PoE 2 sizes', () => {
     const doc = compose('3-STRICT', {}, caster).doc
     const keys = doc.blocks.filter(b => b.type === LV_GEAR_TYPE).flatMap(b => b.conditions.map(c => c.key))
     for (const k of ['LinkedSockets', 'SocketGroup', 'HasInfluence', 'SynthesisedItem']) expect(keys).not.toContain(k)
-    expect(doc.blocks.some(b => b.type === LV_GEAR_TYPE && /Flask/.test(b.comment))).toBe(false)
+    const flasks = doc.blocks.filter(b => b.type === LV_GEAR_TYPE && /Flask/.test(b.comment))
+    expect(flasks.length).toBeGreaterThan(0)
+    expect(flasks.some(b => /Hybrid|Quicksilver|Tincture/.test(b.comment + JSON.stringify(b.conditions)))).toBe(false)
   })
 })
 
@@ -414,9 +416,11 @@ describe('no PoE 2 drop falls to the unknown look', () => {
   })
   it('Brazier Trap and Iron Greaves in Act 2 meet a real rule', () => {
     const doc = compose('3-STRICT').doc
-    for (const [cls, name] of [['Traps', 'Brazier Trap'], ['Boots', 'Iron Greaves'], ['Mana Flasks', 'Medium Mana Flask']]) {
+    // The Medium Mana Flask in Act 1 (area 5): the newest flask size. By area
+    // 20 two newer sizes drop and the levelling rules hide it, as in PoE 1.
+    for (const [cls, name, area] of [['Traps', 'Brazier Trap', 20], ['Boots', 'Iron Greaves', 20], ['Mana Flasks', 'Medium Mana Flask', 5]] as const) {
       for (const rarity of ['Normal', 'Magic']) {
-        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, `Rarity: ${rarity}`, name, '--------', 'Item Level: 20']), 20))
+        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, `Rarity: ${rarity}`, name, '--------', 'Item Level: 20']), area))
         expect([name, rarity, m.final?.block.tier === 'unknown', m.visibility]).toEqual([name, rarity, false, 'Show'])
       }
     }

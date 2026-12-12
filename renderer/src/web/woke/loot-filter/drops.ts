@@ -3,7 +3,7 @@
 // drops. Seeded, so a reroll is a new pile and two filters can be compared on
 // the same pile.
 import type { FilterRarity, ItemFacts } from './item-facts'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { seededRandom as rng } from '../shared/numbers'
 
 interface DropEntry {
@@ -159,7 +159,7 @@ const TABLE: DropEntry[] = [
 
 // The game's own DropLevel of a base, when it has one.
 function baseDropLevel (e: DropEntry): number | undefined {
-  return e.gear || e.rarity === 'Unique' ? BASE_FACTS[e.name]?.[0] : undefined
+  return e.gear || e.rarity === 'Unique' ? baseFacts(e.name)?.[0] : undefined
 }
 
 // The lowest area a row drops in: never below its base's DropLevel, which the

@@ -45,6 +45,8 @@ export const NEWS_SPOTS: Record<string, string> = {
   'regex-library-poe2-list': 'generate',
   'loot-poe2-port': 'poe2-pages',
   'loot-poe2-levelling': 'loot-levelling',
+  'loot-poe2-gear-tab': 'editor-tabs',
+  'loot-offhand-chips': 'loot-levelling',
   'loot-poe2-sections': 'poe2-pages',
   'map-mods-poe2-presets': 'poe2-presets',
   'loot-filter-noapp-copy': 'noapp-copy',

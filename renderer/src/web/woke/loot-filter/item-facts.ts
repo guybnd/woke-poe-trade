@@ -6,7 +6,7 @@
 // stays undefined, and the matcher treats conditions on it as unknown.
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 import { clusterNodeOf, clusterSizeOfBase } from './cluster-node-text'
 import { isFated, isFoulborn, isReplica, unfatedBase } from '../shared/item-identity'
 import { isPoe2Loot } from './loot-game'
@@ -70,6 +70,10 @@ export interface ItemFacts {
   waystoneTier?: number
   socketCount?: number
   twiceCorrupted?: boolean
+  // PoE 2: a Vaal unique (IsVaalUnique), or one with a Vaal unique mod
+  // (HasVaalUniqueMod). The copy doesn't say; an uncorrupted item is neither.
+  vaalUnique?: boolean
+  vaalUniqueMod?: boolean
   baseArmour?: number
   baseEvasion?: number
   baseEnergyShield?: number
@@ -172,7 +176,7 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
   }
 
   const name = nameLines.join(' ')
-  const known = baseType != null ? BASE_FACTS[baseType] : undefined
+  const known = baseType != null ? baseFacts(baseType) : undefined
   const isGem = /Gem/.test(itemClass ?? '')
   const facts: ItemFacts = {
     name,
@@ -248,4 +252,5 @@ export function poe2Facts (facts: ItemFacts, lines: readonly string[]): void {
   facts.socketGroups = undefined
   facts.twiceCorrupted = lines.includes('Twice Corrupted') || undefined
   if (facts.twiceCorrupted == null && facts.corrupted === false) facts.twiceCorrupted = false
+  if (facts.corrupted === false) { facts.vaalUnique = false; facts.vaalUniqueMod = false }
 }

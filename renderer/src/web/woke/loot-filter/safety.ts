@@ -12,7 +12,7 @@ import type { EconomyGroup, PriceLookup } from './economy'
 import { NET_GROUPS } from './economy'
 import { byBase, matchItem } from './match'
 import type { ItemFacts } from './item-facts'
-import { BASE_FACTS } from './base-facts'
+import { baseFacts } from './base-facts'
 
 export const SAFETY_RULE_TYPE = 'woke->safety'
 
@@ -79,7 +79,7 @@ const MAP_AREA_LEVEL = 83
 // The drop the net is about: one item, straight off a monster in a map, with
 // nothing special about it.
 function plainDrop (group: EconomyGroup, base: string, itemClass: string | undefined): ItemFacts {
-  const known = BASE_FACTS[base]
+  const known = baseFacts(base)
   return {
     name: base,
     baseType: base,

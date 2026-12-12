@@ -69,7 +69,7 @@ export interface Presets {
   // While levelling, hide white and blue weapons other builds use and dim
   // the rares. 'auto' takes the weapon classes of the PoB build; 'custom'
   // keeps exactly `classes` (picked by hand, starting from a build type).
-  weapons: { on: boolean, archetype: Archetype, classes: string[] }
+  weapons: { on: boolean, archetype: Archetype, classes: string[], offHands?: string[] }
   // Text size, background and colour strength for every rule (look.ts).
   look: Look
   // 3.30's drop tiers: white, blue and rare gear below item tier `tier`
@@ -129,6 +129,8 @@ export const ARCHETYPES: Array<{ key: Archetype, label: string, classes: string[
 ]
 // A build type's weapon classes in the game the filter is for.
 const archetypeList = (a: (typeof ARCHETYPES)[number]) => isPoe2Loot() ? a.classes2 : a.classes
+// Every off-hand chip's key in either game (levelling-gear.ts offHandKinds).
+export const OFF_HAND_KEYS = ['Shields', 'Bucklers', 'Foci', 'Quivers']
 
 const DUST_LINE = 5000
 // Dust in the price rule is worked out for drops at this item level or more.
@@ -181,7 +183,9 @@ function normalizeWeapons (w: Partial<Presets['weapons']> | undefined, isOn: boo
   // Known classes only, once each, in the game's order.
   const picked = Array.isArray(w?.classes) ? w!.classes : []
   const classes = archetype === 'custom' ? [...new Set([...WEAPON_CLASSES, ...WEAPON_CLASSES2])].filter(c => picked.includes(c)) : []
-  return { on: isOn, archetype, classes }
+  // Off-hands picked by hand (OFF_HAND_KEYS); none: they follow the weapons.
+  const offHands = Array.isArray(w?.offHands) ? [...new Set(w!.offHands.filter(k => typeof k === 'string' && OFF_HAND_KEYS.includes(k)))] : null
+  return { on: isOn, archetype, classes, ...(offHands ? { offHands } : {}) }
 }
 
 export const RECIPE_SLOTS = [
@@ -373,12 +377,14 @@ export function toggleWeaponClass (p: Presets, buildWeapons: string[] | null, cl
   const classes = gameWeaponClasses().filter(c => next.includes(c))
   const sameAs = (list: string[]) => list.length === classes.length && list.every(c => classes.includes(c))
   if (buildWeapons?.length && sameAs(gameWeaponClasses().filter(c => buildWeapons.includes(c)))) {
-    return { on: p.weapons.on, archetype: 'auto', classes: [] }
+    return { on: p.weapons.on, archetype: 'auto', classes: [], ...(p.weapons.offHands ? { offHands: p.weapons.offHands } : {}) }
   }
   const same = ARCHETYPES.find(a => a.key !== 'auto' && a.key !== 'custom' && sameAs(archetypeList(a)))
+  // Off-hands picked by hand stay picked.
+  const off = p.weapons.offHands ? { offHands: p.weapons.offHands } : {}
   return same
-    ? { on: p.weapons.on, archetype: same.key, classes: [] }
-    : { on: p.weapons.on, archetype: 'custom', classes }
+    ? { on: p.weapons.on, archetype: same.key, classes: [], ...off }
+    : { on: p.weapons.on, archetype: 'custom', classes, ...off }
 }
 
 const FLASK_CLASSES = ['Life Flasks', 'Mana Flasks', 'Hybrid Flasks', 'Utility Flasks']

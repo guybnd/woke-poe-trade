@@ -574,8 +574,7 @@ const activePriceMoves = computed(() => props.config.priceTiers.on ? livePriceMo
 const ours = computed(() => props.config.ownBase === true)
 const tabOptions = computed(() => [
   { value: 'currency', label: 'Loot', title: 'Everything that drops, by what it is worth, with your own rules first' },
-  // PoE 2's gear has no scores of its own yet (WOKEPOET-952 M2).
-  ...(isPoe2Loot() ? [] : [{ value: 'weights', label: 'Gear', title: 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' }]),
+  { value: 'weights', label: 'Gear', title: isPoe2Loot() ? 'Rare gear, charms and flasks by a score you tune, and base ranks' : 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' },
   { value: 'style', label: 'Style', title: 'The look and sound of the whole filter' },
   ...(ours.value
     ? []

@@ -96,16 +96,37 @@ export const LV_CURRENCY: readonly LvCurrency[] = [
   { name: 'Regal Orb', step: 2 },
   { name: 'Blessed Orb', step: 2 }
 ]
-// The four lowest essence tiers, by name.
-export const LV_ESSENCE = /^(Whispering|Muttering|Weeping|Wailing) Essence of /
-const BY_NAME = new Map(LV_CURRENCY.map(x => [x.name, x]))
+// PoE 2's: the crafting orbs and quality currency a leveller uses. Not the
+// Scroll of Wisdom: it is common and cheap, so it goes by its price (Small),
+// as Guy asked when it showed at Normal (2026-12-12).
+export const LV_CURRENCY2: readonly LvCurrency[] = [
+  { name: 'Orb of Transmutation', step: 2, stack: 3 },
+  { name: 'Orb of Augmentation', step: 2, stack: 3 },
+  { name: 'Orb of Alchemy', step: 2, stack: 3 },
+  { name: 'Regal Orb', step: 2 },
+  { name: "Artificer's Orb", step: 2 },
+  { name: "Lesser Jeweller's Orb", step: 2 },
+  { name: "Armourer's Scrap", step: 2, stack: 5 },
+  { name: "Blacksmith's Whetstone", step: 2, stack: 5 },
+  { name: "Arcanist's Etcher", step: 2 },
+  { name: "Glassblower's Bauble", step: 2 },
+  { name: "Gemcutter's Prism", step: 2 }
+]
+export const lvCurrencyList = (): readonly LvCurrency[] => isPoe2Loot() ? LV_CURRENCY2 : LV_CURRENCY
+// The lowest essence tiers, by name (PoE 2's lowest is Lesser).
+const LV_ESSENCE1 = /^(Whispering|Muttering|Weeping|Wailing) Essence of /
+const LV_ESSENCE2 = /^Lesser Essence of /
+export const lvEssenceTest = (name: string): boolean => (isPoe2Loot() ? LV_ESSENCE2 : LV_ESSENCE1).test(name)
+const BY_NAME1 = new Map(LV_CURRENCY.map(x => [x.name, x]))
+const BY_NAME2 = new Map(LV_CURRENCY2.map(x => [x.name, x]))
+const byName = () => isPoe2Loot() ? BY_NAME2 : BY_NAME1
 
 // An item's own switch (Alt+F and the Levelling page): `lv:<name>` 1 adds
 // it at Normal, 0 takes it off; unset follows the list.
 export function lvCurrencyOf (c: Mode, name: string): LvCurrency | null {
   const own = mode(c)[`lv:${name}`]
   if (own === 0) return null
-  const listed = BY_NAME.get(name) ?? (LV_ESSENCE.test(name) && lvEssences(c) ? { name, step: 2 as CStep } : null)
+  const listed = byName().get(name) ?? (lvEssenceTest(name) && lvEssences(c) ? { name, step: 2 as CStep } : null)
   if (listed) return listed
   return own === 1 ? { name, step: 2 } : null
 }
@@ -120,7 +141,7 @@ export function setLvEssences (c: Mode, on: boolean) {
   c.catMode = next as CurrencySettings['catMode']
 }
 export function isLvDefault (name: string): boolean {
-  return BY_NAME.has(name) || LV_ESSENCE.test(name)
+  return byName().has(name) || lvEssenceTest(name)
 }
 export function setLvCurrency (c: Mode, name: string, on: boolean) {
   const key = `lv:${name}`

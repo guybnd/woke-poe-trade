@@ -20,6 +20,10 @@ import { isPoe2Loot } from './loot-game'
 import { lookups2 } from './prices2'
 import { ownTables } from './own-lists'
 import { exaltRateRaw } from '../ui/small-unit'
+import type { Prices2 } from './poe2/safety2'
+import type { FilterDoc } from './parse'
+import type { NetList } from './safety'
+import type { Lists2 } from './poe2/shadow/lists2'
 
 export { uniquesOnBase, randomDropsOnBase }
 
@@ -86,11 +90,12 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
-  return { lookup, lootLookup, safety, pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices }
+  return { lookup, lootLookup, safety, net2: computed(() => null as ((doc: FilterDoc) => NetList) | null), pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices }
 }
 
-// PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts. No safety net or
-// price moves yet (those read PoE 1's poe.ninja pages).
+// PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts, and the safety
+// net's input (poe2/safety2.ts). No price moves yet (those read PoE 1's
+// poe.ninja pages).
 function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const ninja = usePoeninja()
   const leagues = useLeagues()
@@ -121,6 +126,33 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     })
   })
   const lookup = computed<PriceLookup | null>(() => both.value?.lookup ?? null)
+  // The safety net's lists (PoE 2's item data, read once) and its prices:
+  // live poe.ninja chaos only, never the first days' stand-ins.
+  const lists = shallowRef<Lists2 | null>(null)
+  const net = shallowRef<typeof import('./poe2/safety2') | null>(null)
+  function loadLists () {
+    Promise.all([import('./poe2/shadow/store'), import('./poe2/safety2')])
+      .then(([m, s]) => { net.value = s; lists.value = m.readLists() })
+      .catch(() => {})
+  }
+  loadLists()
+  onSharedDataChange(loadLists)
+  // The item data wasn't in yet: try again with each price download.
+  watch(() => ninja.updatedAt.value, () => { if (!lists.value) loadLists() })
+  const net2 = computed<((doc: FilterDoc) => NetList) | null>(() => {
+    const divine = ninja.xchgRate.value
+    const s = net.value
+    const l = lists.value
+    if (ninja.updatedAt.value == null || !divine || !l || !s) return null
+    const real = (p: { chaos: number, est?: string } | null | undefined) => p && !p.est && p.chaos > 0 ? p.chaos : null
+    const prices: Prices2 = {
+      divine,
+      item: name => real(ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })),
+      unique: (name, base) => real(ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: 'Relic' }))
+    }
+    // A tenth of a divine, as the old PoE 2 editor's net.
+    return (doc: FilterDoc) => s.safetyNet2(doc, { lists: l, prices, line: { on: true, minDiv: s.DEFAULT_SAFETY2.minDiv } })
+  })
   const lootLookup = computed<PriceLookup | null>(() => both.value?.loot ?? null)
   const none = computed<PriceLookup | null>(() => null)
   const divine = computed(() => ninja.xchgRate.value ?? null)
@@ -132,6 +164,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     lookup,
     lootLookup,
     safety: none,
+    net2,
     pricedTypes: computed(() => null as Set<string> | null),
     currentLeague: leagues.selectedId,
     startedAt: leagues.startedAt,
