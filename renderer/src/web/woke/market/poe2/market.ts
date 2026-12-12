@@ -7,6 +7,20 @@
 // "Fragments" and "Essences" come back as PoE 1's Fragment and Essence. Its
 // omens are in Ritual (its "omens" page); the Omen category is empty in PoE 2.
 import type { MarketLayout } from '../browser'
+import { slugForType, typeForSlug } from '../types'
+import GROUPS from '../../../../../public/data/poe2/exchange-groups.json'
+
+// A category without a name of its own here takes the trade site's for its
+// exchange group ("Forgemarks & Bloodmarks"), so a new league's category reads
+// right with no code change. A category goes under General unless placed below.
+function groupLabels (): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const g of GROUPS.groups) {
+    const type = typeForSlug(slugForType(g.id))
+    if (type && !out[type]) out[type] = g.label
+  }
+  return out
+}
 
 export const POE2_MARKET: MarketLayout = {
   groups: [
@@ -15,6 +29,7 @@ export const POE2_MARKET: MarketLayout = {
     { label: 'Equipment & gems', types: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueCharm', 'UniqueJewel', 'UniqueTablet', 'UniqueSanctumRelic', 'UncutGems', 'LineageSupportGems'] }
   ],
   labels: {
+    ...groupLabels(),
     Abyss: 'Abyssal Bones',
     Ritual: 'Omens',
     Delirium: 'Distilled Emotions',

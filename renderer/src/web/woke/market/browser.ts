@@ -3,7 +3,8 @@
 // parses only the category on screen, so it holds no copy of the prices.
 import { categoryGaps } from './parse'
 import type { DenseChunk } from './parse'
-import { SKIPPED_TYPES, typeForSlug } from './types'
+import { SKIPPED_TYPES, namespaceForType, slugForType, typeForSlug } from './types'
+import type { ExtraRow } from './poe2/catalogue'
 
 // The order and grouping of poe.ninja's side list. A category poe.ninja adds
 // later (a league's new currency) lands under General.
@@ -54,6 +55,8 @@ export interface Category {
   chunk: DenseChunk
   // The first few item names, for an icon when ICON_ITEMS has none.
   sample: string[]
+  // PoE 2: its items poe.ninja doesn't price (poe2/catalogue.ts), counted in `count`.
+  extra?: ExtraRow[]
 }
 
 // The item whose art stands for a category in the side list, like poe.ninja's.
@@ -118,26 +121,37 @@ function countEntries (lines: string): number {
 }
 
 // A price load is counted once, however often the window opens.
-const groupCache = new WeakMap<DenseChunk[], { layout?: MarketLayout, groups: CategoryGroup[] }>()
+const groupCache = new WeakMap<DenseChunk[], { layout?: MarketLayout, extras?: Map<string, ExtraRow[]>, groups: CategoryGroup[] }>()
 // Rows of the last category read only: skill gems alone are thousands of rows.
 let rowCache: { chunk: DenseChunk, days: number, rows: MarketRow[] } | null = null
 
 // Categories with at least one price, grouped like poe.ninja's side list.
-export function categoryGroups (chunks: DenseChunk[], layout?: MarketLayout): CategoryGroup[] {
+// `extras`: PoE 2's unpriced items by type (poe2/catalogue.ts), so a category
+// poe.ninja prices nothing in yet is listed too.
+export function categoryGroups (chunks: DenseChunk[], layout?: MarketLayout, extras?: Map<string, ExtraRow[]>): CategoryGroup[] {
   const hit = groupCache.get(chunks)
-  if (hit && hit.layout === layout) return hit.groups
-  const groups = readGroups(chunks, layout)
-  groupCache.set(chunks, { layout, groups })
+  if (hit && hit.layout === layout && hit.extras === extras) return hit.groups
+  const groups = readGroups(chunks, layout, extras)
+  groupCache.set(chunks, { layout, extras, groups })
   return groups
 }
 
-function readGroups (chunks: DenseChunk[], layout?: MarketLayout): CategoryGroup[] {
+function readGroups (chunks: DenseChunk[], layout?: MarketLayout, extras?: Map<string, ExtraRow[]>): CategoryGroup[] {
   const byType = new Map<string, Category>()
   for (const chunk of chunks) {
     const type = typeForSlug(chunk.url)
     if (!type || SKIPPED_TYPES.has(type) || byType.has(type)) continue
     const count = countEntries(chunk.lines)
     if (count) byType.set(type, { type, label: categoryLabel(type, layout?.labels), count, chunk, sample: sampleNames(chunk.lines) })
+  }
+  for (const [type, extra] of extras ?? []) {
+    if (!extra.length || SKIPPED_TYPES.has(type)) continue
+    const c = byType.get(type)
+    if (c) byType.set(type, { ...c, count: c.count + extra.length, extra })
+    else {
+      const chunk = { ns: namespaceForType(type), url: slugForType(type), lines: '' }
+      byType.set(type, { type, label: categoryLabel(type, layout?.labels), count: extra.length, chunk, sample: extra.slice(0, 8).map(r => r.name), extra })
+    }
   }
   const placed = new Set<string>()
   const groups = (layout?.groups ?? CATEGORY_GROUPS).map(g => ({
@@ -174,6 +188,26 @@ export interface MarketRow {
   graph?: unknown
   // When each `trend` value was (ranges.ts rowRangeTimes), for patch marks.
   times?: number[] | null
+  // PoE 2 (poe2/catalogue.ts): a day-one estimate, not poe.ninja's price.
+  est?: true
+  // PoE 2: an item with no price at all (chaos is 0).
+  noPrice?: true
+}
+
+// A category's unpriced items as rows: the estimate's price, or none.
+export function extraRows (type: string, extra: readonly ExtraRow[]): MarketRow[] {
+  return extra.map(r => ({
+    key: `${r.name}\u0000${r.variant}`,
+    type,
+    name: r.name,
+    variant: r.variant,
+    chaos: r.chaos ?? 0,
+    trend: [],
+    change: null,
+    dayChange: null,
+    gaps: 0,
+    ...(r.chaos != null ? { est: true as const } : { noPrice: true as const })
+  }))
 }
 
 // One category's rows. poe.ninja's graph is 7 daily values, % change against
@@ -263,6 +297,11 @@ const NAMES = new Intl.Collator('en')
 
 export function sortRows (rows: MarketRow[], sort: MarketSort, desc: boolean): MarketRow[] {
   const dir = desc ? -1 : 1
+  // Rows with no price go after every priced one, by name, whatever the sort.
+  if (sort !== 'name' && rows.some(r => r.noPrice)) {
+    const priced = sortRows(rows.filter(r => !r.noPrice), sort, desc)
+    return [...priced, ...rows.filter(r => r.noPrice).sort((a, b) => NAMES.compare(a.name, b.name))]
+  }
   const sorted = [...rows]
   if (sort === 'name') sorted.sort((a, b) => dir * NAMES.compare(a.name, b.name) || b.chaos - a.chaos)
   // Rows without a change go last either way.

@@ -3,7 +3,7 @@ import { createGlobalState } from '@vueuse/core'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
-import { emitWokePricesLoaded } from '@/web/woke/market/hook'
+import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
 import { splitJsonBlob, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
@@ -102,6 +102,8 @@ export const usePoeninja = createGlobalState(() => {
       const standIns = jsonBlob.startsWith('{"live":false,')
       PRICES_DB = readOverviews(jsonBlob)
       // woke: the Market's history, each game's in its own folder (main gameDataDir).
+      // woke: PoE 2's day-one stand-ins, shown as estimates in the Market window.
+      if (isPoe2Data()) setWokeStandIns(league.id, PRICES_DB.filter(chunk => chunk.lookupOnly && chunk.lines.includes('","est":1,')))
       if (!standIns) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
       const divine = findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })
       lastUpdateTime = Date.now()

@@ -24,6 +24,18 @@ export function lastWokePrices (): { leagueId: string, chunks: DenseChunk[], at:
   return last
 }
 
+// PoE 2's day-one stand-ins (poe2/ninja.ts estBlocks), kept apart: the Market
+// window shows them as estimates, its history never records them.
+let standIns: { leagueId: string, chunks: DenseChunk[] } | null = null
+
+export function setWokeStandIns (leagueId: string, chunks: DenseChunk[]): void {
+  standIns = chunks.length ? { leagueId, chunks } : null
+}
+
+export function lastWokeStandIns (leagueId: string): DenseChunk[] {
+  return standIns?.leagueId === leagueId ? standIns.chunks : []
+}
+
 export function emitWokePricesLoaded (leagueId: string, chunks: DenseChunk[]): void {
   last = { leagueId, chunks, at: Date.now() }
   notify(leagueId, chunks, last.at)

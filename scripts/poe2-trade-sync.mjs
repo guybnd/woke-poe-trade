@@ -29,6 +29,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeGroups } from './poe2-exchange-groups.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'renderer/public/data/poe2/en')
@@ -275,7 +276,7 @@ export function keepEmptyGroups (live, saved, liveGroups) {
 export async function readLive () {
   const staticGroups = await fetchList('static')
   const saved = fs.existsSync(path.join(SNAPSHOT, 'static.json')) ? readSnapshot().static : []
-  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: keepEmptyGroups(compactStatic(staticGroups), saved, staticGroups) }
+  const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: keepEmptyGroups(compactStatic(staticGroups), saved, staticGroups), groups: staticGroups }
   // A short or broken list would read as hundreds of dead ids.
   if (trade.stats.length < 5000 || trade.items.length < 2000) throw new Error(`The trade site's lists look short (${trade.stats.length} stats, ${trade.items.length} items): not trusting them`)
   return trade
@@ -356,6 +357,8 @@ async function main () {
     write('stats.json', trade.stats)
     write('items.json', trade.items)
     write('static.json', trade.static)
+    // The exchange groups: poe.ninja's PoE 2 categories and the Market's item lists.
+    writeGroups(trade.groups, trade.static)
     console.log(`Saved ${trade.stats.length} stats, ${trade.items.length} items and ${trade.static.length} exchange entries to ${path.relative(ROOT, SNAPSHOT)}`)
     return
   }
@@ -372,6 +375,7 @@ async function main () {
     if (problemCount(report)) process.exitCode = 1
     return
   }
+  if (trade.groups) writeGroups(trade.groups, trade.static)
   const n = apply(report, statLines, itemLines)
   const tags = applyStatic(report, itemLines)
   writeNdjson(statsFile, statLines)
