@@ -40,6 +40,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T06:48:23.193Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Delivered page (Fix/Leave):
+      https://claude.ai/artifact/KHQx8Gpn97A1Yp891SbEcN
+    date: '2026-12-12T06:59:22.885Z'
+    selfAttested: true
+    id: c-2026-12-12t06-59-22-885z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1503'
 needsAction: null
 reviewState: null
