@@ -36,7 +36,7 @@ export async function setupPoe2Filter () {
   poe2.items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
   poe2.own = ownTables2(poe2.items, DAY1.items, ownRules)!
   setBaseFacts2(JSON.parse(fs.readFileSync(path.join(SRC, 'base-facts2.json'), 'utf8')))
-  setBaseRanks2(ranks2(JSON.parse(fs.readFileSync(path.join(SRC, 'shadow/base-ranks2.json'), 'utf8'))))
+  setBaseRanks2(ranks2(JSON.parse(fs.readFileSync(path.join(SRC, 'shadow/base-ranks2.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(SRC, 'shadow/new-bases10.json'), 'utf8')).bases))
 }
 export function teardownPoe2Filter () {
   lootGame.value = 'poe1'

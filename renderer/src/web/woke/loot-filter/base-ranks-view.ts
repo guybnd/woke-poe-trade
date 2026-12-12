@@ -2,6 +2,7 @@
 // shows, in what order, and which moves a rank choice makes. Kept apart from
 // BaseRanks.vue so it can be tested.
 import type { GearMove } from './gear-drop'
+import { isPoe2Loot } from './loot-game'
 
 // A base's place: a rank, an exotic lane, no rank, or Never.
 export type RankLane = 'exotichi' | 'exotic' | 'r1' | 'r2' | 'r3' | 'none' | 'never'
@@ -86,7 +87,21 @@ export const KIND_LABEL: Record<string, string> = {
   'Two-Handed Sword': 'Two hand swords',
   'Two-Handed Axe': 'Two hand axes',
   'Two-Handed Mace': 'Two hand maces',
-  'Quiver': 'Quivers'
+  'Quiver': 'Quivers',
+  // PoE 2's categories (its item data names them "One Hand Sword").
+  'One Hand Sword': 'One hand swords',
+  'One Hand Axe': 'One hand axes',
+  'One Hand Mace': 'One hand maces',
+  'Flail': 'Flails',
+  'Spear': 'Spears',
+  'Talisman': 'Talismans',
+  'Crossbow': 'Crossbows',
+  'Two Hand Sword': 'Two hand swords',
+  'Two Hand Axe': 'Two hand axes',
+  'Two Hand Mace': 'Two hand maces',
+  'Focus': 'Foci',
+  'Buckler': 'Bucklers',
+  'TrapTool': 'Traps'
 }
 // All gear's categories, folded, in doll order then each weapon kind.
 export const GROUPS: Array<{ key: string, label: string, cats: string[] }> = [
@@ -106,9 +121,29 @@ export const GROUPS: Array<{ key: string, label: string, cats: string[] }> = [
 export function catsOf (slot: string | null, kind: string | null): string[] | null {
   if (kind) return [kind]
   if (!slot) return null
-  if (slot === 'weapon') return WEAPONS
-  return DOLL.find(d => slotKey(d.key) === slot)?.cats ?? GROUPS.find(g => g.key === slot)?.cats ?? null
+  const v = gearView()
+  if (slot === 'weapon') return v.weapons
+  return v.doll.find(d => slotKey(d.key) === slot)?.cats ?? v.groups.find(g => g.key === slot)?.cats ?? null
 }
+
+// PoE 2's weapon kinds (Guy 2026-12-12: the doll's weapon slot and most kind
+// tiles were empty, PoE 1's "One-Handed Sword" isn't a PoE 2 category). Off
+// hands: shields, bucklers and foci share the right hand cell.
+export const ONE_HAND2 = ['Dagger', 'One Hand Sword', 'One Hand Axe', 'One Hand Mace', 'Flail', 'Spear', 'Sceptre', 'Wand', 'TrapTool']
+export const TWO_HAND2 = ['Bow', 'Crossbow', 'Staff', 'Warstaff', 'Talisman', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace']
+const WEAPONS2 = [...ONE_HAND2, ...TWO_HAND2]
+const OFF_HAND2 = ['Shield', 'Buckler', 'Focus']
+const DOLL2: DollSlot[] = DOLL.map(d => d.key === 'weapon' ? { ...d, cats: WEAPONS2 } : d.key === 'shield' ? { ...d, label: 'Off hands', cats: OFF_HAND2 } : d)
+const GROUPS2 = [
+  ...GROUPS.filter(g => g.key !== 'shield' && !WEAPONS.includes(g.key)).flatMap(g => g.key === 'amulet' ? [...OFF_HAND2.map(c => ({ key: c, label: KIND_LABEL[c], cats: [c] })), g] : [g]),
+  ...WEAPONS2.map(c => ({ key: c, label: c === 'Warstaff' ? 'Quarterstaves' : KIND_LABEL[c], cats: [c] }))
+]
+const VIEW1 = { oneHand: ONE_HAND, twoHand: TWO_HAND, weapons: WEAPONS, doll: DOLL, groups: GROUPS, kindRow: [...ONE_HAND, ...TWO_HAND, 'Quiver'], weaponArt: 'Two-Handed Sword' }
+const VIEW2 = { oneHand: ONE_HAND2, twoHand: TWO_HAND2, weapons: WEAPONS2, doll: DOLL2, groups: GROUPS2, kindRow: [...ONE_HAND2, ...TWO_HAND2, 'Quiver'], weaponArt: 'Two Hand Sword' }
+// The doll, kinds and folds for the game the loot filter runs for.
+export const gearView = () => isPoe2Loot() ? VIEW2 : VIEW1
+// A kind's label: PoE 2 calls its warstaves quarterstaves.
+export const kindLabel = (k: string): string => isPoe2Loot() && k === 'Warstaff' ? 'Quarterstaves' : KIND_LABEL[k] ?? k
 
 // Rows in rank order, then highest drop level first, then by name.
 export function sortBases (bases: readonly string[], lane: (b: string) => RankLane, level: (b: string) => number): string[] {

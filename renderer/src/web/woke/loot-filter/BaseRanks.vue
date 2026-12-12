@@ -50,7 +50,7 @@
           </button>
         </div>
         <div :class="$style.kinds">
-          <button v-for="k in KIND_ROW" :key="k" type="button" :class="[$style.kind, kind === k && $style.on]" :aria-pressed="kind === k" :title="`${KIND_LABEL[k]} · ${inCats([k]).length}`" :data-kind="k" @click="pickKind(k)">
+          <button v-for="k in KIND_ROW" :key="k" type="button" :class="[$style.kind, kind === k && $style.on]" :aria-pressed="kind === k" :title="`${kindLabel(k)} · ${inCats([k]).length}`" :data-kind="k" @click="pickKind(k)">
             <img v-if="kindIcon(k)" :src="kindIcon(k)!" alt="">
           </button>
         </div>
@@ -147,14 +147,17 @@ import { tierLabel } from './names'
 import type { GearMove } from './gear-drop'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import RankGlyph from './RankGlyph.vue'
-import { DOLL, GROUPS, KIND_LABEL, LANES, LANE_BY_KEY, ONE_HAND, TWO_HAND, catsOf, choicesFor, laneOfKey, movesFor, slotKey, sortBases } from './base-ranks-view'
+import { LANES, LANE_BY_KEY, catsOf, gearView, kindLabel, choicesFor, laneOfKey, movesFor, slotKey, sortBases } from './base-ranks-view'
 import type { DollSlot, RankLane } from './base-ranks-view'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
 const useCss = useCssModule()
 const U = 30
 const LEVELS = [0, 60, 68]
-const KIND_ROW = [...ONE_HAND, ...TWO_HAND, 'Quiver']
+// Per game (gearView): PoE 2's weapon categories differ.
+const view = computed(() => gearView())
+const DOLL = computed(() => view.value.doll)
+const KIND_ROW = computed(() => view.value.kindRow)
 
 const g = computed(() => props.config.presets.gear)
 const info = (b: string): BaseInfo => baseInfo(b)
@@ -257,10 +260,10 @@ const viewBases = computed(() => {
   return rf.value ? list.filter(b => laneOfB(b) === rf.value) : list
 })
 const laneCount = (k: RankLane | 'build') => k === 'build' ? scope.value.filter(b => inBuild.value.has(b)).length : scope.value.filter(b => laneOfB(b) === k).length
-const title = computed(() => kind.value ? KIND_LABEL[kind.value] : slot.value === 'weapon' ? 'Weapons' : slot.value ? DOLL.find(d => slotKey(d.key) === slot.value)?.label ?? '' : 'All gear')
+const title = computed(() => kind.value ? kindLabel(kind.value) : slot.value === 'weapon' ? 'Weapons' : slot.value ? DOLL.value.find(d => slotKey(d.key) === slot.value)?.label ?? '' : 'All gear')
 const headArt = computed(() => slot.value || kind.value ? topArt(scope.value) : null)
-const slotOn = (d: DollSlot) => d.key === 'weapon' ? slot.value === 'weapon' || WEAPON_SET.has(kind.value ?? '') : !kind.value && slot.value === slotKey(d.key)
-const WEAPON_SET = new Set([...ONE_HAND, ...TWO_HAND])
+const slotOn = (d: DollSlot) => d.key === 'weapon' ? slot.value === 'weapon' || WEAPON_SET.value.has(kind.value ?? '') : !kind.value && slot.value === slotKey(d.key)
+const WEAPON_SET = computed(() => new Set(view.value.weapons))
 function pickSlot (d: DollSlot) {
   const k = slotKey(d.key)
   slot.value = slot.value === k && !kind.value ? null : k
@@ -268,7 +271,7 @@ function pickSlot (d: DollSlot) {
 }
 function pickKind (k: string) {
   kind.value = kind.value === k ? null : k
-  slot.value = WEAPON_SET.has(k) ? 'weapon' : kind.value ? null : slot.value
+  slot.value = WEAPON_SET.value.has(k) ? 'weapon' : kind.value ? null : slot.value
 }
 // A slot's picture: its best ranked base with art.
 function topArt (list: string[]): string | null {
@@ -276,7 +279,7 @@ function topArt (list: string[]): string | null {
   const best = [...list].filter(b => info(b).icon).sort((a, b) => order.indexOf(laneOfB(a)) - order.indexOf(laneOfB(b)) || (info(b).dropLevel ?? 0) - (info(a).dropLevel ?? 0))[0]
   return best ? info(best).icon : null
 }
-const slotArt = (d: DollSlot) => d.key === 'weapon' ? kindIcon('Two-Handed Sword') : topArt(inCats(d.cats))
+const slotArt = (d: DollSlot) => d.key === 'weapon' ? kindIcon(view.value.weaponArt) : topArt(inCats(d.cats))
 function mixOf (list: string[]) {
   const n = list.length || 1
   return LANES.filter(l => l.key !== 'build').map(l => ({ key: l.key, colour: l.colour, pct: list.filter(b => laneOfB(b) === l.key).length / n * 100 })).filter(m => m.pct)
@@ -309,7 +312,7 @@ const rows = computed<Row[]>(() => {
   const list = viewBases.value
   // A slot, a kind, a rank or a search shows one list; All gear folds by category.
   if (slot.value || kind.value || rf.value || search.value.trim()) return folded(list, 'one')
-  return GROUPS.flatMap((grp): Row[] => {
+  return view.value.groups.flatMap((grp): Row[] => {
     const mine = list.filter(b => grp.cats.includes(info(b).category ?? ''))
     if (!mine.length) return []
     const all = inCats(grp.cats)

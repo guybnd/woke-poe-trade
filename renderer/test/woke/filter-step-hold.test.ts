@@ -64,6 +64,16 @@ describe('sticky steps', () => {
     expect(r3.items[0].held).toBeUndefined()
   })
 
+  // Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex while its uniques sold for 2 ex.
+  it('a price three times higher or lower is a move, not a wobble: it applies at once', () => {
+    const hold0 = run(line * 0.9, null, T0).next
+    const up = run(line * 0.9 * 3, hold0, T0 + 3_600_000)
+    expect(up.items[0].held).toBeUndefined()
+    expect(up.items[0].chaos).toBe(line * 0.9 * 3)
+    const down = run(line * 0.9 / 3, run(line * 0.9, null, T0).next, T0 + 3_600_000)
+    expect(down.items[0].held).toBeUndefined()
+    expect(down.items[0].chaos).toBe(line * 0.9 / 3)
+  })
   it('a spike that falls back within the day never moves it', () => {
     const hold0 = run(line * 0.9, null, T0).next
     const r1 = run(line * 1.5, hold0, T0 + 1000)
@@ -168,9 +178,10 @@ describe('sticky steps', () => {
     const mid = line * 1.0001
     const hold0 = run(mid, null, T0).next
     const r1 = run(mid * 1.6, hold0, T0)
-    const r2 = run(mid * 0.5, r1.next, T0 + HOLD_MS / 2)
+    // 0.6, not 0.5: a third of the price or less is a move (HOLD_JUMP), not a hold.
+    const r2 = run(mid * 0.6, r1.next, T0 + HOLD_MS / 2)
     expect(r2.items[0].held?.since).toBe(T0 + HOLD_MS / 2)
-    expect(run(mid * 0.5, r2.next, T0 + HOLD_MS).items[0].held).toBeDefined()
+    expect(run(mid * 0.6, r2.next, T0 + HOLD_MS).items[0].held).toBeDefined()
   })
 
   // PoE 2's filter (loot-filter/poe2) is its own widget with its own price

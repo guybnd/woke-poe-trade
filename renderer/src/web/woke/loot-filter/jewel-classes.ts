@@ -94,6 +94,29 @@ export const JEWEL_ROWS: JewelRow[] = [
   { cat: 'jewplain', name: 'Magic or white jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.1, fixed: 1, offFrom: 5, conds: [LOW] }
 ]
 
+// PoE 2's jewels (Guy 2026-12-12, on nine flat Small rows: "this seems
+// awfully simplified too"): rows by what a filter can see, as PoE 1's. A
+// filter sees no mods on an unidentified jewel and poe.ninja prices none of
+// them, so every row has a fixed step you can change. Time-Lost jewels (radius
+// jewels) and corrupted jewels with an enchantment or 5 mods are the ones
+// worth a look; rares beat magic; magic is louder while levelling. Diamond,
+// Time-Lost Diamond and Timeless Jewel only drop unique: the Uniques page has
+// them. PoE 2 filters have no FracturedItem, so no fractured row.
+export const JEWEL_BASES2 = ['Emerald', 'Ruby', 'Sapphire']
+export const TIME_LOST_BASES2 = ['Time-Lost Emerald', 'Time-Lost Ruby', 'Time-Lost Sapphire']
+const ANY_JEWEL2 = [...JEWEL_BASES2, ...TIME_LOST_BASES2]
+const NOT_UNIQUE2 = cnd('Rarity', '', ['Normal', 'Magic', 'Rare'])
+const CORRUPTED = cnd('Corrupted', '', ['True'])
+export const JEWEL_ROWS2: JewelRow[] = [
+  { cat: 'jewels2', name: 'Corrupted jewel, 5 mods', cls: 'Jewels', bts: ANY_JEWEL2, guess: 20, fixed: 4, conds: [NOT_UNIQUE2, CORRUPTED, cnd('HasExplicitMod', '>=', ['a', 'e', 'i', 'o', 'u', 'y'], 5)] },
+  { cat: 'jewels2', name: 'Corrupted jewel with an enchantment', cls: 'Jewels', bts: ANY_JEWEL2, guess: 5, fixed: 3, conds: [NOT_UNIQUE2, CORRUPTED, cnd('AnyEnchantment', '', ['True'])] },
+  { cat: 'jewels2', name: 'Rare Time-Lost jewel', cls: 'Jewels', bts: TIME_LOST_BASES2, guess: 5, fixed: 3, conds: [RARE] },
+  { cat: 'jewels2', name: 'Magic or white Time-Lost jewel', cls: 'Jewels', bts: TIME_LOST_BASES2, guess: 1.5, fixed: 2, conds: [LOW] },
+  { cat: 'jewels2', name: 'Rare jewel', cls: 'Jewels', bts: JEWEL_BASES2, guess: 1, fixed: 2, conds: [RARE] },
+  { cat: 'jewels2', name: 'Magic or white jewel while levelling', cls: 'Jewels', bts: JEWEL_BASES2, guess: 0.5, fixed: 2, conds: [LOW, cnd('AreaLevel', '<=', ['64'])] },
+  { cat: 'jewels2', name: 'Magic or white jewel', cls: 'Jewels', bts: JEWEL_BASES2, guess: 0.1, fixed: 1, offFrom: 5, conds: [LOW] }
+]
+
 // NeverSink's jewel rules; ours go above the first of them.
 export const JEWEL_TYPE = /^jewels->(special|leveling|abyss|generic)$/
 

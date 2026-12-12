@@ -1,0 +1,5 @@
+- PoE 2 loot filter: jewels get real rules instead of one plain row per base. Time-Lost jewels, corrupted jewels with an enchantment or five mods, and rare jewels each get their own step; magic jewels are louder while levelling and hide from Uber strict. Bases that only drop as uniques (Diamond, Time-Lost Diamond, Timeless Jewel) are left to the Uniques page.
+- Loot tab: a price "held" by sticky steps now shows today's price beside it, and its hover is in exalts in PoE 2. A price that moved three times or more applies at once instead of being held for a day (on launch day an omen was held at 0.15 ex while it sold for 5.8 ex).
+- Item hover on a unique base now says the price list below is the uniques that drop on it.
+- PoE 2 Gear page: the paper doll's weapon slot and weapon tiles use PoE 2's own weapon kinds (crossbows, spears, flails, quarterstaves, talismans, traps), and the off hand slot covers bucklers and foci, so every slot and tile has art and bases.
+- PoE 2 Gear page: bases new in 1.0 that have no rank yet count as rank 3 until they get a real one, so nothing hides them by accident. Runeforged and Runemastered bases keep their own ranks.

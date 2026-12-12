@@ -20,14 +20,19 @@ let loading: Promise<void> | null = null
 let loading2: Promise<void> | null = null
 
 interface Table2 { x1: string[], x2: string[], r1: string[], r2: string[], r3: string[], r4: string[], j1: string[], j2: string[], j3: string[], j4: string[] }
-export function ranks2 (t: Table2): BaseRankTable {
-  return { x1: t.x1, x2: t.x2, r1: [...t.r1, ...t.j1], r2: [...t.r2, ...t.j2], r3: [...t.r3, ...t.r4, ...t.j3, ...t.j4] }
+// `fresh`: bases new in 1.0 (poe2/shadow/new-bases10.json). Guy 2026-12-12:
+// any of them without a rank yet is rank 3, so nothing hides it by accident.
+export function ranks2 (t: Table2, fresh: readonly string[] = []): BaseRankTable {
+  const out = { x1: t.x1, x2: t.x2, r1: [...t.r1, ...t.j1], r2: [...t.r2, ...t.j2], r3: [...t.r3, ...t.r4, ...t.j3, ...t.j4] }
+  const ranked = new Set([...out.x1, ...out.x2, ...out.r1, ...out.r2, ...out.r3])
+  for (const b of fresh) if (!ranked.has(b)) out.r3.push(b)
+  return out
 }
 
 export function loadBaseRanks (): Promise<void> {
   if (isPoe2Loot()) {
-    loading2 ??= Promise.all([import('./poe2/shadow/base-ranks2.json'), import('./poe2/base-facts2.json')])
-      .then(([r, f]) => { table2 = ranks2(r.default as unknown as Table2); setBaseFacts2(f.default as Record<string, [number, number, number]>) })
+    loading2 ??= Promise.all([import('./poe2/shadow/base-ranks2.json'), import('./poe2/base-facts2.json'), import('./poe2/shadow/new-bases10.json')])
+      .then(([r, f, n]) => { table2 = ranks2(r.default as unknown as Table2, n.default.bases); setBaseFacts2(f.default as Record<string, [number, number, number]>) })
       .catch(() => { loading2 = null })
     return loading2
   }
