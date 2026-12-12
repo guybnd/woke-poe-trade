@@ -1,0 +1,1 @@
+- PoE 2: a unique's price by name (hover, Ctrl+Space, Net worth, Boss runs, builds, card rewards) is the unique on its own base, never a cheaper or dearer Runemastered or Runeforged copy's (Constricting Command showed a Runemastered Viper Cap's 5.3 ex).

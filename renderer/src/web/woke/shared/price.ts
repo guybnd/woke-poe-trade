@@ -11,7 +11,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { formatChaos } from '../ui/format'
 import { VARIABLE_ITEMS, useTradePrices } from './unid-prices'
-import { pickRow, divineRate } from './price-row'
+import { pickRow, divineRate, withoutRunicBases } from './price-row'
 import { rewardPrice } from './reward-price'
 import type { RewardPrice } from './reward-price'
 import { heldPrice } from './price-trust'
@@ -90,7 +90,7 @@ export function usePrice () {
     // The plain row (findPricesByName only finds rows with a variant) and every variant.
     const plain = ninja.findPriceByQuery({ ns, name, variant: undefined })
     const rows: Array<{ variant?: string | null, chaos: number }> = []
-    for (const r of [...(plain ? [plain] : []), ...ninja.findPricesByName(ns, name)]) {
+    for (const r of [...(plain ? [plain] : []), ...withoutRunicBases(ninja.findPricesByName(ns, name))]) {
       // A price that looks fake counts at the usual price, or not at all (price-trust.ts).
       const held = heldPrice(r.chaos, r.graph, days, 'gear')
       const chaos = held ? held.chaos : r.chaos

@@ -10,6 +10,7 @@ import { priceHistory } from './history'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
 import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
+import { isRunicBase, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
 import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
@@ -95,7 +96,10 @@ export function ninjaPriceOf (): PriceOf {
       const exact = ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })
       const links = item.links ?? 0
       const linked = links >= 5 ? rows.find(r => r.variant === `${links}L`) : undefined
-      const row = linked ?? exact ?? cheapest(rows.filter(r => !/^\dL$/.test(r.variant ?? '')))
+      // A PoE 2 unique on a Runemastered or Runeforged base is that row; any
+      // other, its own base's (shared/price-row.ts withoutRunicBases).
+      const runic = isRunicBase(item.typeLine) ? rows.find(r => r.variant === item.typeLine) : undefined
+      const row = linked ?? exact ?? runic ?? cheapest(withoutRunicBases(rows.filter(r => !/^\dL$/.test(r.variant ?? ''))))
       return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, history: priceHistory('UNIQUE', name, row.variant) } : null
     }
     if (item.frame === 4) {

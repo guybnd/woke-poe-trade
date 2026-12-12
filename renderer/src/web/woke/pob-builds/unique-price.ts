@@ -9,6 +9,7 @@ import { pobItemText } from './item-text'
 import type { PobItem } from './widget'
 import type { ParsedItem } from '@/parser'
 import { isFoulborn } from '../shared/item-identity'
+import { withoutRunicBases } from '../shared/price-row'
 
 export function useUniquePrice () {
   const ninja = usePoeninja()
@@ -28,7 +29,7 @@ export function useUniquePrice () {
         if (exact) return { chaos: exact.chaos }
       } catch {}
     }
-    const all = ninja.findPricesByName('UNIQUE', item.name).map(r => r.chaos)
+    const all = withoutRunicBases(ninja.findPricesByName('UNIQUE', item.name)).map(r => r.chaos)
     if (!all.length) return null
     const low = Math.min(...all)
     const high = Math.max(...all)

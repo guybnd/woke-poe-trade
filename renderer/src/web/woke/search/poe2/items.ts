@@ -9,6 +9,7 @@ import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { usePoeninja } from '@/web/background/Prices'
+import { withoutRunicBases } from '@/web/woke/shared/price-row'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
 import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
@@ -122,9 +123,9 @@ function makeLookup (): Lookup {
   const league = leagues.selectedId.value
   const data = readIndex()
   if (!data) return () => []
-  // A unique's rows are by base (background/poe2/ninja.ts): its cheapest, the
-  // plain base's (Runeforged and Runemastered ones cost more), as Net worth
-  // counts it. Other rows have no variant. One look per name for this lookup:
+  // A unique's rows are by base (background/poe2/ninja.ts): its cheapest on
+  // its own base, never a Runeforged or Runemastered copy's (those can be
+  // cheaper or dearer), as Net worth counts it. Other rows have no variant. One look per name for this lookup:
   // it's made again when prices change.
   const seen = new Map<string, number | null>()
   const priceIn = (ns: string, name: string) => {
@@ -133,7 +134,7 @@ function makeLookup (): Lookup {
     if (chaos === undefined) {
       // A unique flask's row has no base, so no variant.
       const byBase = ns === 'UNIQUE'
-        ? ninja.findPricesByName(ns, name).reduce<number | null>((m, r) => r.chaos > 0 && (m == null || r.chaos < m) ? r.chaos : m, null)
+        ? withoutRunicBases(ninja.findPricesByName(ns, name)).reduce<number | null>((m, r) => r.chaos > 0 && (m == null || r.chaos < m) ? r.chaos : m, null)
         : null
       chaos = byBase ?? ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
       seen.set(key, chaos)

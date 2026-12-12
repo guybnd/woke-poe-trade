@@ -23,7 +23,10 @@ const NINJA: Record<string, NinjaRow[]> = {
     { name: 'Two Variants', variant: 'Pricey', chaos: 90, graph: [] },
     { name: 'Two Variants', variant: 'Cheap', chaos: 10, graph: [] },
     { name: 'Has Plain', variant: '6L', chaos: 500, graph: [] },
-    { name: 'Has Plain', chaos: 40, graph: [] }
+    { name: 'Has Plain', chaos: 40, graph: [] },
+    // PoE 2 1.0: a cheaper copy on a Runemastered base (13 Dec).
+    { name: 'Constricting Command', variant: 'Runemastered Viper Cap', chaos: 53, graph: [] },
+    { name: 'Constricting Command', variant: 'Viper Cap', chaos: 237, graph: [] }
   ],
   ITEM: [],
   GEM: [],
@@ -47,7 +50,9 @@ const SNAPSHOT = [
   snap('Two Variants', 'Pricey', 90),
   snap('Two Variants', 'Cheap', 10),
   snap('Has Plain', '6L', 500),
-  snap('Has Plain', '', 40)
+  snap('Has Plain', '', 40),
+  snap('Constricting Command', 'Runemastered Viper Cap', 53),
+  snap('Constricting Command', 'Viper Cap', 237)
 ]
 
 describe('price row by name', () => {
@@ -72,6 +77,16 @@ describe('price row by name', () => {
   it('tooltip: no plain row takes the cheapest variant, as every window does', async () => {
     const { marketFor } = await import('@/web/woke/ui/tooltip/item-tip')
     expect(marketFor({ name: 'Two Variants' }, 'unique')?.chaos).toBe(10)
+  })
+
+  it('PoE 2: a unique by name is on its own base, never a cheaper Runemastered copy', async () => {
+    const { marketFor } = await import('@/web/woke/ui/tooltip/item-tip')
+    expect(marketFor({ name: 'Constricting Command' }, 'unique')?.chaos).toBe(237)
+    expect(marketFor({ name: 'Constricting Command' }, 'unique')?.variant).toBe('Viper Cap')
+    expect(marketFor({ name: 'Constricting Command', variant: 'Runemastered Viper Cap' }, 'unique')?.chaos).toBe(53)
+    expect(priceResolver(SNAPSHOT).price('Constricting Command')).toBe(237)
+    // Only a runic row: that is the price there is.
+    expect(pickRow([{ variant: 'Runeforged Bow', chaos: 7 }])?.chaos).toBe(7)
   })
 
   it('a row and its tooltip show the same price for the same item', async () => {
