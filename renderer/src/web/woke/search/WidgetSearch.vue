@@ -546,23 +546,27 @@ function modSection (q: string, items: readonly PriceItem[], shown: ReadonlySet<
 // ---- a base's uniques ----
 // Only a query naming a few bases: "shagreen" is three, "boots" is dozens.
 const BASE_MATCH_MAX = 3
-// The uniques on these bases that poe.ninja has no price for at all (any
-// corruption), by name, each saying its base.
-function unpricedUniques (items: readonly PriceItem[], bases: readonly BaseType[]): ItemEntry[] {
+// The uniques on these bases the price rows don't list: PoE 1's with no
+// price at all (any corruption), and in PoE 2, whose item cards stand in for
+// price rows, every one with its loaded price or estimate (itemSub). Each
+// says its base; priciest first, then by name.
+function otherUniquesOnBase (rows: readonly PriceItem[], bases: readonly BaseType[]): ItemEntry[] {
   const names = new Set(bases.flatMap(b => uniquesOnBase(b.refName)))
   if (!names.size) return []
-  const has = new Set(uniquePrices(items, names, { limit: 1000 }).map(g => baseUniqueName(g.name)))
-  const out: ItemEntry[] = []
+  const has = new Set(uniquePrices(rows, names, { limit: 1000 }).map(g => baseUniqueName(g.name)))
+  const out: Array<ItemEntry & { chaos: number }> = []
   for (const b of bases) {
     for (const n of uniquesOnBase(b.refName)) {
       if (has.has(n)) continue
       has.add(n)
       const info = ITEM_BY_REF('UNIQUE', n)?.find(u => u.unique?.base === b.refName) ?? ITEM_BY_REF('UNIQUE', n)?.[0]
       if (!info) continue
-      out.push({ kind: 'item', id: `i:UNIQUE:${info.name}`, name: info.name, sub: `${b.name} · ${snapshot.value ? 'no price yet' : 'No saved prices yet'}`, info })
+      const chaos = poe2() ? ninja.findPriceByQuery({ ns: 'UNIQUE', name: n, variant: undefined })?.chaos ?? -1 : -1
+      const price = poe2() ? itemSub(info) : snapshot.value ? 'no price yet' : 'No saved prices yet'
+      out.push({ kind: 'item', id: `i:UNIQUE:${info.name}`, name: info.name, sub: `${b.name} · ${price}`, info, chaos })
     }
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name))
+  return out.sort((a, b) => b.chaos - a.chaos || a.name.localeCompare(b.name)).map(({ chaos: _, ...e }) => e)
 }
 function basesWithUniques (q: string): BaseType[] {
   gameItems()
@@ -1192,9 +1196,10 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const onBase = uniquePrices(priceRows, new Set(bases.flatMap(b => uniquesOnBase(b.refName))), { corrupted: corrupted.value })
     .filter(g => !listed.has(groupKey(g)))
   const shownBases = new Set(bases.map(b => b.refName))
-  // Those with no price at all yet (a new league's day one) still show, after
-  // the priced ones (Guy, 12 Dec: "Blood Price only showed once I picked the base").
-  const unpricedOnBase = unpricedUniques(items, bases)
+  // Those with no price row still show, after the priced ones: a new league's
+  // unpriced ones, and all of PoE 2's (Guy, 12 Dec: "Blood Price only showed
+  // once I picked the base").
+  const unpricedOnBase = otherUniquesOnBase(priceRows, bases)
     .filter(e => !other.some(o => o.id === e.id))
   const cards = lookupCards(q)
   const commands = searchNamed(commandEntries(), q, e => bestName([e.name, ...(e.aliases ?? [])], q))

@@ -41,6 +41,17 @@ describe('base uniques, PoE 1', () => {
   })
 })
 
+describe('base uniques, rolled and estimated', () => {
+  it('a rolled unique (no one price) sorts after priced ones, before unpriced', () => {
+    const poe1 = index('en/items.ndjson')
+    const names = poe1.byBase.get('Prismatic Jewel') ?? []
+    expect(names).toContain("Watcher's Eye")
+    const chips = baseUniqueChips(names, n => n === "Watcher's Eye" ? { chaos: null, varies: true } : n === 'Sublime Vision' ? { chaos: 30, est: true } : null)
+    expect(chips[0]).toMatchObject({ refName: 'Sublime Vision', chaos: 30, est: true })
+    expect(chips[1]).toMatchObject({ refName: "Watcher's Eye", varies: true })
+  })
+})
+
 describe('checksBase', () => {
   type Checked = Parameters<typeof checksBase>[0]
   const base = { info: { namespace: 'ITEM' } } as unknown as Checked

@@ -12,7 +12,13 @@ export interface BaseUniqueChip {
   // In the game's language.
   name: string
   chaos: number | null
+  // A stand-in price (PoE 2's first days), not poe.ninja's own.
+  est?: boolean
+  // A rolled unique (Watcher's Eye): several prices, none shown.
+  varies?: boolean
 }
+
+export type ChipPrice = Pick<BaseUniqueChip, 'chaos' | 'est' | 'varies'>
 
 // How many uniques the line names before "+N more".
 export const SHOWN = 2
@@ -25,18 +31,24 @@ export function checksBase (item: Pick<ParsedItem, 'rarity' | 'category' | 'info
   return item.category !== ItemCategory.Map
 }
 
-// Priciest first; ones with no price after, by name. A Heist replica (only
-// from Heist's reward rooms) goes after the uniques that drop as this base.
+// Priciest first; a rolled one (no one price) next, then ones with no price,
+// by name. A Heist replica (only from Heist's reward rooms) goes after the
+// uniques that drop as this base.
 export function baseUniqueChips (
   names: readonly string[],
-  priceOf: (refName: string) => number | null,
+  priceOf: (refName: string) => ChipPrice | number | null,
   nameOf: (refName: string) => string = n => n
 ): BaseUniqueChip[] {
   const replica = (n: string) => n.startsWith('Replica ') ? 1 : 0
+  const rank = (c: BaseUniqueChip) => c.chaos ?? (c.varies ? -1 : -2)
   return names
-    .map(refName => ({ refName, name: nameOf(refName), chaos: priceOf(refName) }))
+    .map(refName => {
+      const p = priceOf(refName)
+      const price: ChipPrice = typeof p === 'number' || p == null ? { chaos: p } : p
+      return { refName, name: nameOf(refName), ...price }
+    })
     .sort((a, b) =>
       replica(a.refName) - replica(b.refName) ||
-      (b.chaos ?? -1) - (a.chaos ?? -1) ||
+      rank(b) - rank(a) ||
       a.name.localeCompare(b.name))
 }

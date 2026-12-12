@@ -772,7 +772,7 @@ export default defineComponent({
         ...reward,
         ...getGemKinds(props.item, queryId?.variant),
         // PoE 2 has no drop data (its tooltips aren't PoE 1's): every unique on the base counts.
-        ...(tipDrops.value || isPoe2Data() ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
+        ...(isPoe2Data() ? getChanceTargets(props.item, null, null) : tipDrops.value ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
         ...getEmblems(props.item, conquest.value),
         ...recipes,
         ...cards,

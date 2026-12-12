@@ -85,8 +85,21 @@ test('PoE 2: Ctrl+Space for a base lists its unpriced unique', async ({ overlay 
     await box.fill('fierce greathelm')
     await expect(panel.getByText('Uniques on Fierce Greathelm')).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
-  await expect(panel.getByRole('button', { name: /Blood Price/ }).first()).toBeVisible()
+  // The results' own row (it says its base), not the base card's list.
+  await expect(panel.getByRole('button', { name: /Blood Price.*Fierce Greathelm ·/ }).first()).toBeVisible()
   await overlay.snap('poe2 search base uniques')
+})
+
+test('PoE 2: Ctrl+Space lists a priced unique on the base too', async ({ overlay }) => {
+  await routePoe2Ninja(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', widgets: [] })
+  const { panel, box } = await palette(overlay)
+  await expect(async () => {
+    await box.fill('temple maul')
+    await expect(panel.getByText('Uniques on Temple Maul')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(panel.getByRole('button', { name: /Shyaba.*Temple Maul ·/ }).first()).toBeVisible()
 })
 
 test('PoE 1: a rare Heavy Belt names its priciest uniques, the rest on hover', async ({ overlay }) => {

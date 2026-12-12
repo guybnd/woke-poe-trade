@@ -6,7 +6,8 @@
     <span v-item-tip="{ name: base }" :class="$style.head" data-base-uniques-head>Can be</span>
     <span v-for="c in chips.slice(0, SHOWN)" :key="c.refName" v-item-tip="{ name: c.refName }" :class="$style.chip" data-base-unique :data-unique="c.refName">
       <span :class="$style.name">{{ c.name }}</span>
-      <b v-if="c.chaos != null" :class="$style.price"><w-price :chaos="c.chaos" :divine="xchgRate" /></b>
+      <b v-if="c.chaos != null" :class="$style.price" :title="c.est ? 'An estimate: poe.ninja has no price for it in this league yet' : undefined"><template v-if="c.est">~</template><w-price :chaos="c.chaos" :divine="xchgRate" /></b>
+      <span v-else-if="c.varies" :class="$style.none" title="Its price depends on its rolls: hover for the details">price varies</span>
       <span v-else :class="$style.none" title="poe.ninja has no price for it yet">no price yet</span>
     </span>
     <span v-if="chips.length > SHOWN" v-item-tip="{ name: base }" :class="$style.more" data-base-uniques-more>+{{ chips.length - SHOWN }} more</span>
@@ -24,16 +25,21 @@ import { uniquesOnBase } from '../shared/uniques-on-base'
 import { baseUniqueChips, checksBase, SHOWN } from './base-uniques'
 
 const props = defineProps<{ item: ParsedItem }>()
-const { xchgRate } = usePoeninja()
+const { xchgRate, updatedAt } = usePoeninja()
 const price = usePrice()
 
 const base = computed(() => props.item.info.refName)
 const chips = computed(() => {
-  if (!checksBase(props.item)) return []
+  // The price lookups read no ref: this follows each poe.ninja load.
+  if (!checksBase(props.item) || updatedAt.value === undefined) return []
   return baseUniqueChips(
     uniquesOnBase(base.value),
-    // A rolled unique (Watcher's Eye) has no one price to show.
-    name => price.isVariable(name) ? null : price.priceOf(name, { ns: 'UNIQUE' })?.chaos ?? null,
+    name => {
+      // A rolled unique (Watcher's Eye) has no one price to show.
+      if (price.isVariable(name)) return { chaos: null, varies: true }
+      const found = price.priceOf(name, { ns: 'UNIQUE' })
+      return found ? { chaos: found.chaos, est: found.row.est != null } : null
+    },
     name => ITEM_BY_REF('UNIQUE', name)?.[0]?.name ?? name)
 })
 </script>
