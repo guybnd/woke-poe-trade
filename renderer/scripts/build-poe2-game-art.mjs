@@ -45,6 +45,7 @@ export function decodeDds (buf) {
   const fourcc = buf.toString('latin1', 84, 88)
   let offset = 128
   let order
+  let opaque = false
   if (fourcc === 'DX10') {
     const dxgi = buf.readUInt32LE(128)
     offset = 148
@@ -56,6 +57,8 @@ export function decodeDds (buf) {
     const r = buf.readUInt32LE(92)
     order = r === 0xff ? 'rgba' : r === 0xff0000 ? 'bgra' : null
     if (!order) throw new Error(`pixel masks ${r.toString(16)} not handled`)
+    // No alpha mask: the fourth byte is padding, not transparency.
+    opaque = !(pfFlags & 0x1)
   } else {
     throw new Error(`format ${fourcc || pfFlags} not handled`)
   }
@@ -63,6 +66,7 @@ export function decodeDds (buf) {
   if (buf.length < offset + n) throw new Error('DDS shorter than its picture')
   const data = new Uint8Array(buf.subarray(offset, offset + n))
   if (order === 'bgra') for (let i = 0; i < n; i += 4) { const b = data[i]; data[i] = data[i + 2]; data[i + 2] = b }
+  if (opaque) for (let i = 3; i < n; i += 4) data[i] = 255
   return { width, height, data }
 }
 
@@ -91,6 +95,24 @@ export function resize (img, width, height) {
       out[o + 3] = Math.round(a / area)
     }
   }
+  return { width, height, data: out }
+}
+
+/**
+ * Scaled to fit inside width x height keeping its shape, centred on a clear
+ * canvas: one picture can serve items of two sizes (Twisted Wand 1x3, Runic
+ * Fork 2x3), and the game draws it unstretched in both.
+ */
+export function fit (img, width, height) {
+  const k = Math.min(width / img.width, height / img.height)
+  const w = Math.max(1, Math.min(width, Math.round(img.width * k)))
+  const h = Math.max(1, Math.min(height, Math.round(img.height * k)))
+  const small = resize(img, w, h)
+  if (w === width && h === height) return small
+  const out = new Uint8Array(width * height * 4)
+  const x0 = (width - w) >> 1
+  const y0 = (height - h) >> 1
+  for (let y = 0; y < h; y++) out.set(small.data.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * width + x0) * 4)
   return { width, height, data: out }
 }
 
@@ -133,8 +155,14 @@ export function encodePng ({ width, height, data }) {
 
 // ---- the build ----
 
-/** Art/2DItems/Gems/Foo.dds -> /images/poe2-art/Gems/Foo.png */
-export const artUrlOf = (dds) => ART_URL + dds.replace(/^Art\/2DItems\//i, '').replace(/\.dds$/i, '') + '.png'
+/**
+ * Art/2DItems/Gems/Foo.dds -> /images/poe2-art/Gems/Foo.png; with a size
+ * (a second item size for the same picture), Foo.1x3.png. Only [\w/-] in the
+ * name, so the url reads the same however it's encoded (main's LOCAL_ART).
+ */
+export const artUrlOf = (dds, size) => ART_URL + dds.replace(/^Art\/2DItems\//i, '').replace(/\.dds$/i, '').replace(/[^\w/-]/g, '_') + (size ? `.${size}` : '') + '.png'
+/** The list of shipped pictures the app checks localArt against (live data can be newer than the app). */
+export const MANIFEST = 'files.json'
 
 /**
  * The .dds of each line that needs one: bases and gems by BaseItemTypes name,
@@ -180,22 +208,26 @@ async function main () {
   const renamed = JSON.parse(fs.readFileSync(FILTER_NAMES, 'utf8')).renamed ?? {}
   const want = ddsFor(lines, { bases, visuals, stashLayout, words, renamed })
 
+  // One file per picture and item size: the first size a picture is met at
+  // gets the plain name, any other size its own file (Foo.1x3.png).
   const files = new Map() // url -> { dds, w, h }
-  const failed = []
+  const firstSize = new Map()
+  const urlOfLine = new Map()
   for (const [i, dds] of want) {
     const l = lines[i]
-    const url = artUrlOf(dds)
-    const w = l.w ?? 1; const h = l.h ?? 1
-    const had = files.get(url)
-    // Two sizes for one picture: the first line's wins (sizes come from the item, not the art).
-    if (!had) files.set(url, { dds, w, h })
+    const size = `${l.w ?? 1}x${l.h ?? 1}`
+    if (!firstSize.has(dds)) firstSize.set(dds, size)
+    const url = artUrlOf(dds, firstSize.get(dds) === size ? undefined : size)
+    urlOfLine.set(i, url)
+    if (!files.has(url)) files.set(url, { dds, w: l.w ?? 1, h: l.h ?? 1 })
   }
   const written = new Set()
+  const failed = []
   for (const [url, f] of files) {
     const out = path.join(ART_DIR, url.slice(ART_URL.length))
     try {
       const img = decodeDds(Buffer.from(await game.file(f.dds)))
-      const png = encodePng(resize(img, f.w * CELL_PX, f.h * CELL_PX))
+      const png = encodePng(fit(img, f.w * CELL_PX, f.h * CELL_PX))
       if (!check) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, png) }
       written.add(url)
     } catch (e) {
@@ -203,32 +235,42 @@ async function main () {
     }
   }
 
-  let set = 0; let dropped = 0
+  let set = 0; let dropped = 0; let keptOld = 0
   const missing = []
+  const exists = (url) => fs.existsSync(path.join(ART_DIR, url.slice(ART_URL.length)))
   lines.forEach((l, i) => {
-    const url = want.has(i) ? artUrlOf(want.get(i)) : null
+    const url = urlOfLine.get(i)
     if (url && written.has(url)) { if (l.localArt !== url) set++; l.localArt = url; return }
+    // A picture that failed this run (a download timed out) keeps the one shipped before.
+    if (url && l.localArt && exists(l.localArt)) { keptOld++; return }
     if (l.localArt) { delete l.localArt; dropped++ }
     if (l.icon === NOT_FOUND && l.namespace !== 'UNIQUE') missing.push(`${l.namespace}:${l.name}`)
   })
   const keep = new Set(lines.map(l => l.localArt).filter(Boolean))
   console.log(`game: ${game.version} (${game.source}); ${want.size} lines take game art, ${files.size} pictures`)
-  console.log(`localArt set on ${set} lines, dropped from ${dropped}`)
-  if (failed.length) console.log(`pictures that failed (${failed.length}): ${failed.join(' | ')}`)
+  console.log(`localArt set on ${set} lines, dropped from ${dropped}${keptOld ? `, ${keptOld} kept their old picture` : ''}`)
+  if (failed.length) {
+    console.log(`pictures that failed (${failed.length}): ${failed.join(' | ')}`)
+    process.exitCode = 1
+  }
   if (missing.length) console.log(`bases and gems still without art (${missing.length}): ${missing.join(' | ')}`)
   if (check) return
 
-  // Pictures no line points at any more go.
+  // Pictures no line points at any more go; the list of those kept is the manifest.
   let removed = 0
+  const manifest = path.join(ART_DIR, MANIFEST)
   const walk = (dir) => {
     for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
       const p = path.join(dir, e.name)
       if (e.isDirectory()) { walk(p); if (!fs.readdirSync(p).length) fs.rmdirSync(p); continue }
+      if (p === manifest) continue
       const url = ART_URL + path.relative(ART_DIR, p).split(path.sep).join('/')
       if (!keep.has(url)) { fs.unlinkSync(p); removed++ }
     }
   }
   walk(ART_DIR)
+  fs.mkdirSync(ART_DIR, { recursive: true })
+  fs.writeFileSync(manifest, JSON.stringify([...keep].map(u => u.slice(ART_URL.length)).sort()) + '\n')
   fs.writeFileSync(ITEMS, lines.map(l => JSON.stringify(l)).join(eol) + eol)
   console.log(`written: items.ndjson, ${written.size} pictures${removed ? `, ${removed} old ones removed` : ''}`)
 }

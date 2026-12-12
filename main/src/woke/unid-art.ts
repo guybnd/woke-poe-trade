@@ -71,7 +71,7 @@ export function forgetUnidArt (): void {
 }
 
 // PoE 2 art shipped with the app (renderer public/images/poe2-art), from the overlay's own page server.
-export const LOCAL_ART = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/images\/poe2-art\/(?!.*\.\.)[\w/' -]+\.png$/
+export const LOCAL_ART = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}\/images\/poe2-art\/[\w/-]+(\.\d+x\d+)?\.png$/
 
 const templates = new Map<string, Promise<Template | null>>()
 

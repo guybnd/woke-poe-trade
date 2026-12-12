@@ -9,7 +9,7 @@ import * as Data from '@/assets/data'
 import { ITEM_BY_REF, ITEMS_ITERATOR } from '@/assets/data'
 import { gameIcon } from '@/web/woke/ui/game-icons'
 import { artPath } from '@/web/woke/loot-filter/base-families'
-import { ART_URL, CELL_PX, artUrlOf, ddsFor, decodeDds, encodePng, resize } from '../../../scripts/build-poe2-game-art.mjs'
+import { ART_URL, CELL_PX, MANIFEST, artUrlOf, ddsFor, decodeDds, encodePng, fit, resize } from '../../../scripts/build-poe2-game-art.mjs'
 import { buildItems } from '../../../scripts/poe2-item-build.mjs'
 
 const ROOT = path.join(__dirname, '../../..')
@@ -46,24 +46,28 @@ describe('PoE 2 item art: shipped data', () => {
     const used = new Set<string>()
     for (const l of poe2.filter((l): l is Line & { localArt: string } => !!l.localArt)) {
       expect(l.localArt.startsWith(ART_URL), l.localArt).toBe(true)
-      expect(l.localArt, l.name).toMatch(/^\/images\/poe2-art\/[\w/' -]+\.png$/)
+      expect(l.localArt, l.name).toMatch(/^\/images\/poe2-art\/[\w/-]+(\.\d+x\d+)?\.png$/)
       const file = path.join(PUBLIC, l.localArt)
       expect(fs.existsSync(file), l.localArt).toBe(true)
       const { sig, w, h } = pngSize(file)
       expect(sig).toBe(0x89504e47)
-      if (!used.has(l.localArt)) expect([w, h], l.name).toEqual([(l.w ?? 1) * CELL_PX, (l.h ?? 1) * CELL_PX])
+      // Every line, not only the first: one picture serves only one item size.
+      expect([w, h], l.name).toEqual([(l.w ?? 1) * CELL_PX, (l.h ?? 1) * CELL_PX])
       used.add(l.localArt)
     }
     const files: string[] = []
     const walk = (d: string) => {
       for (const e of fs.readdirSync(d, { withFileTypes: true })) {
         if (e.isDirectory()) walk(path.join(d, e.name))
-        else files.push(ART_URL + path.relative(ART_DIR, path.join(d, e.name)).split(path.sep).join('/'))
+        else if (path.join(d, e.name) !== path.join(ART_DIR, MANIFEST)) files.push(ART_URL + path.relative(ART_DIR, path.join(d, e.name)).split(path.sep).join('/'))
       }
     }
     walk(ART_DIR)
     expect(files.filter(f => !used.has(f))).toEqual([])
     expect(used.size).toBe(files.length)
+    // The manifest the app checks localArt against lists exactly these.
+    const manifest = JSON.parse(fs.readFileSync(path.join(ART_DIR, MANIFEST), 'utf8')) as string[]
+    expect(manifest.map(f => ART_URL + f).sort()).toEqual([...used].sort())
   })
 
   it('PoE 1 is untouched: no local art in its data', () => {
@@ -85,6 +89,9 @@ describe('PoE 2 item art: in the app', () => {
     expect(ITEM_BY_REF('UNIQUE', 'Abyssus')![0].icon).toMatch(/^\/images\/poe2-art\/.*Abyssus\.png$/)
     // Renamed in 1.0: the old name looks like the base it became.
     expect(ITEM_BY_REF('ITEM', 'Vampiric Blade')![0].icon).toBe(ITEM_BY_REF('ITEM', 'Sanctuary Sword')![0].icon)
+    // One picture, two item sizes: each its own file, neither stretched.
+    expect(ITEM_BY_REF('ITEM', 'Runic Fork')![0].icon).toBe('/images/poe2-art/Weapons/OneHandWeapons/Wands/Basetypes/Wand01.png')
+    expect(ITEM_BY_REF('ITEM', 'Twisted Wand')![0].icon).toBe('/images/poe2-art/Weapons/OneHandWeapons/Wands/Basetypes/Wand01.1x3.png')
     // A listed item keeps its CDN url.
     expect(ITEM_BY_REF('ITEM', 'Divine Orb')![0].icon).toMatch(CDN)
   })
@@ -117,6 +124,15 @@ describe('PoE 2 item art: the build', () => {
     expect([...decodeDds(dds(87)).data.subarray(0, 4)]).toEqual([0, 0, 255, 255])
     expect(() => decodeDds(dds(98))).toThrow(/not handled/)
     expect(() => decodeDds(Buffer.from('nope'))).toThrow()
+  })
+
+  it('fits a picture into another item size without stretching it', () => {
+    // 4x2 into 2x2: 2x1 (red, clear) at the top row (centred: (2-1)>>1 = 0), the rest clear.
+    const out = fit(decodeDds(dds()), 2, 2)
+    expect([out.width, out.height]).toEqual([2, 2])
+    expect([...out.data]).toEqual([255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    expect(artUrlOf('Art/2DItems/Wands/Wand01.dds', '1x3')).toBe('/images/poe2-art/Wands/Wand01.1x3.png')
+    expect(artUrlOf("Art/2DItems/Odd Name's.dds")).toBe('/images/poe2-art/Odd_Name_s.png')
   })
 
   it('scales by area without darkening edges, and writes a valid PNG', () => {

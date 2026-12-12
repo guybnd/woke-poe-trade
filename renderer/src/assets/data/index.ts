@@ -16,9 +16,22 @@ export const isPoe2Data = () => DATA_GAME === 'poe2'
 // the app runs (PoE 2: web/woke/ui/poe2/listed-art.ts). Every item lookup fills it in.
 let ART_FALLBACK: ((ns: BaseType['namespace'], refName: string) => string | undefined) | null = null
 export function useArtFallback (fn: typeof ART_FALLBACK) { ART_FALLBACK = fn }
+// woke: PoE 2 pictures from the game's files that this app ships
+// (public/images/poe2-art, listed in its files.json). Downloaded item data can
+// be newer than the app and name pictures it lacks: those count as no art.
+const LOCAL_ART_DIR = '/images/poe2-art/'
+let LOCAL_ART_FILES: Set<string> | null = null
+async function loadLocalArtFiles (): Promise<Set<string>> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}images/poe2-art/files.json`)
+    return new Set(res.ok ? (await res.json() as string[]).map(f => LOCAL_ART_DIR + f) : [])
+  } catch {
+    return new Set()
+  }
+}
 function withArt (record: BaseType): BaseType {
   // The game's own picture, shipped with the app (PoE 2 items nobody has listed yet).
-  if (record.icon === '%NOT_FOUND%' && record.localArt) record.icon = record.localArt
+  if (record.icon === '%NOT_FOUND%' && record.localArt && LOCAL_ART_FILES?.has(record.localArt)) record.icon = record.localArt
   if (ART_FALLBACK && record.icon === '%NOT_FOUND%') {
     const icon = ART_FALLBACK(record.namespace, record.refName)
     if (icon) record.icon = icon
@@ -104,11 +117,13 @@ function itemNamesFromLines (items: Generator<BaseType>) {
 
 async function loadItems (language: string) {
   // woke: the three files load side by side (they were fetched one by one).
-  const [ndjson, namesBuf, refNamesBuf] = await Promise.all([
+  const [ndjson, namesBuf, refNamesBuf, artFiles] = await Promise.all([
     fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items.ndjson`).then(r => r.text()),
     fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items-name.index.bin`).then(r => r.arrayBuffer()),
-    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items-ref.index.bin`).then(r => r.arrayBuffer())
+    fetch(`${import.meta.env.BASE_URL}data/${langDir(language)}/items-ref.index.bin`).then(r => r.arrayBuffer()),
+    DATA_GAME === 'poe2' && !LOCAL_ART_FILES ? loadLocalArtFiles() : null
   ])
+  if (artFiles?.size) LOCAL_ART_FILES = artFiles
   useItems(ndjson, new Uint32Array(namesBuf), new Uint32Array(refNamesBuf))
 }
 

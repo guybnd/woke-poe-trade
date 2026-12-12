@@ -23,6 +23,8 @@ describe('unid art guess: shipped PoE 2 pictures', () => {
   it('every shipped PoE 2 picture\'s path passes', () => {
     const arts = fs.readFileSync(ITEMS, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l).localArt).filter(Boolean)
     expect(arts.length).toBeGreaterThan(500)
-    expect(arts.filter((a: string) => !LOCAL_ART.test(`http://localhost:8585${a}`))).toEqual([])
+    // Built as the page builds it (UnidentifiedResolver's artUrl): new URL against its own address.
+    expect(arts.filter((a: string) => !LOCAL_ART.test(new URL(a, 'http://localhost:8585/index.html').href))).toEqual([])
+    expect(LOCAL_ART.test('http://localhost:8585/images/poe2-art/Weapons/Wand01.1x3.png')).toBe(true)
   })
 })
