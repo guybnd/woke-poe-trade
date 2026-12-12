@@ -99,7 +99,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Boss keys', match: /^Olroth's Reliquary Key$|^The Triskelion Reforged$|^Shattered Triskelion$/ }
     ],
     tips: [
-      'A saga is a logbook for one boss: Medved, Vorana, Uhtred, Olroth or Aldur.'
+      "Sagas are omens for your next logbook: Medved's, Vorana's, Uhtred's or Olroth's makes sure that one shows up in it, Aldur's adds special modifiers to its Grand Expedition areas."
     ],
     zone: /Expedition/i
   },

@@ -74,10 +74,11 @@ function glanceGroups () {
   const shown = props.items.length ? groups.value.filter(g => g.rows.length || g.thinOnly) : []
   return shown.length ? shown : groups.value.slice(0, 1)
 }
-// Best: the top live row of the first group that has one, as verdict() does
-// (estimates left out).
+// Best: the top live row of the first group with rows, as verdict() does.
+// A first group of estimates only gives no Best, rather than one from a
+// later group.
 const pick = computed(() => {
-  const g = groups.value.find(x => x.best || x.thinOnly)
+  const g = groups.value.find(x => x.rows.length || x.thinOnly)
   return g?.best && !g.unranked ? { best: g.best, next: g.next } : null
 })
 const EST_TITLE = "Estimate: poe.ninja has no price for this league yet, so this is what it sold for in the last league's first days (or a rough guess from its loot filter tier)."

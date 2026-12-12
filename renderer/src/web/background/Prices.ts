@@ -102,7 +102,7 @@ export const usePoeninja = createGlobalState(() => {
       const standIns = jsonBlob.startsWith('{"live":false,')
       PRICES_DB = readOverviews(jsonBlob)
       // woke: PoE 2's stand-in blocks ("est":1) for League mechanics.
-      setWokeStandIns(isPoe2Data() ? PRICES_DB : [])
+      setWokeStandIns(isPoe2Data() ? PRICES_DB : [], league.id)
       // woke: the Market's history, each game's in its own folder (main gameDataDir).
       if (!standIns) emitWokePricesLoaded(league.id, PRICES_DB.filter(chunk => !chunk.lookupOnly))
       const divine = findPriceByQuery({ ns: 'ITEM', name: 'Divine Orb', variant: undefined })

@@ -208,8 +208,18 @@ describe('PoE 2 league mechanics', () => {
       const delirium = POE2_MECHANICS.find(m => m.id === 'delirium')!
       expect(priceGroup(delirium.groups[0], items).map(r => r.item.name)).toEqual(['Ancient Potent Liquid Contempt', 'Liquid Paranoia'])
       expect(priceGroup(delirium.groups[1], items).map(r => r.item.name)).toEqual(['Simulacrum'])
+      // Ctrl+Space tags them too.
+      const ctx = { price: () => null, items: [], tools: new Set(), divine: null, now: 0, league: null } as unknown as LookupContext
+      const card = mechanicCard(delirium, ctx, items)
+      expect(card.sections[0].rows?.map(r => [r.label, r.note])).toEqual([['Ancient Potent Liquid Contempt', 'est.'], ['Liquid Paranoia', undefined]])
+      // A stand-ins-only load of a new league: the last live load is another
+      // league's, so its rows don't count as live here.
+      setWokeStandIns(db, 'Next League')
+      expect(poe2PriceItems().find(i => i.name === 'Liquid Paranoia')).toMatchObject({ chaos: 900, day1: true })
+      const est = mechanicCard(delirium, ctx, poe2PriceItems())
+      expect(est.sections[0].text?.[0]).toMatch(/No poe.ninja prices for it yet: est\./)
       // A load with no stand-ins (PoE 1, or after the first week): nothing extra.
-      setWokeStandIns(db.filter(c => !c.lookupOnly))
+      setWokeStandIns(db.filter(c => !c.lookupOnly), 'Conquerors of Wraeclast')
       expect(poe2PriceItems().some(i => i.day1)).toBe(false)
     } finally {
       setWokeStandIns([])

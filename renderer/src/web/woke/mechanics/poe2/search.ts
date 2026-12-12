@@ -26,9 +26,11 @@ export function mechanicCard (m: Mechanic, ctx: LookupContext, items: readonly P
   for (const g of m.groups) {
     const rows = priceGroup(g, [...items]).slice(0, ROWS)
     if (!rows.length) continue
-    sections.push({ label: g.label, rows: rows.map(r => ({ label: r.rowName ?? r.item.name, chaos: r.chaos, item: { name: r.item.name }, bulk: true })) })
+    // A day-one stand-in says so, as on the panel (MechanicPrices' est.).
+    sections.push({ label: g.label, rows: rows.map(r => ({ label: r.rowName ?? r.item.name, chaos: r.chaos, item: { name: r.item.name }, bulk: true, ...(r.item.day1 ? { note: 'est.', dim: true } : {}) })) })
   }
   if (!sections.length) sections.push({ text: ['No poe.ninja prices for it yet.'] })
+  else if (sections.every(s => s.rows?.every(r => r.note === 'est.'))) sections.unshift({ text: ["No poe.ninja prices for it yet: est. is what it sold for in the last league's first days."] })
   sections.push({ text: m.tips })
   return {
     id: `poe2-mechanic:${m.id}`,

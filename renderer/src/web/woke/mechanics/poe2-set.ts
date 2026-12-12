@@ -4,7 +4,7 @@
 import { computed, shallowRef } from 'vue'
 import { activeGame } from '../game'
 import { usePoeninja } from '@/web/background/Prices'
-import { lastWokePrices, wokeStandIns } from '../market/hook'
+import { lastWokePrices, wokeStandInLeague, wokeStandIns } from '../market/hook'
 import { parseDenseChunks } from '../market/parse'
 import type { DenseChunk } from '../market/parse'
 import type { PriceItem } from '../market/types'
@@ -45,7 +45,11 @@ export function setHidden (cfg: MechanicsWidget, list: string[]): void {
 // the rows say they're estimates instead.
 let parsed: { chunks: DenseChunk[] | null, est: DenseChunk[], items: PriceItem[] } | null = null
 export function poe2PriceItems (): PriceItem[] {
-  const chunks = lastWokePrices()?.chunks ?? null
+  // A stand-ins-only load (a league's first hours) doesn't replace the last
+  // live load, which may be another league's: those rows aren't this league's.
+  const last = lastWokePrices()
+  const league = wokeStandInLeague()
+  const chunks = last && (league == null || last.leagueId === league) ? last.chunks : null
   const est = wokeStandIns()
   if (!chunks && !est.length) return []
   if (parsed?.chunks !== chunks || parsed.est !== est) {
