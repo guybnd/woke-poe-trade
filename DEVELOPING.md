@@ -58,6 +58,14 @@ woke-dev packaged     # stop the dev copy and start the packaged build
 - A DevTools
   window opens alongside the overlay.
 - The overlay can be inspected on the debug port `127.0.0.1:9333`.
+- Follow master: every start also starts a detached follower. While the dev copy
+  runs on `master`, it fetches `origin/master` each minute and, when master
+  moves, waits 90 s (so a run of merges costs one restart) and runs
+  `woke-dev master`. It idles on any other branch, while the dev copy is
+  stopped, or when local master has commits of its own; a failed reload waits
+  30 minutes unless master moves again. `stop` and `packaged` end it, and
+  `status` shows it. It writes to `<folder>\.woke-dev\auto-reload.log`. After
+  you copy in a new `woke-dev.ps1`, the running follower restarts on it.
 
 # Testing (woke)
 

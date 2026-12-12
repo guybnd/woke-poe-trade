@@ -230,7 +230,8 @@ function Start-Dev {
   $viteCmd = "cmd.exe /s /c `"`"$node`" node_modules\vite\bin\vite.js --strictPort > `"$State\vite.log`" 2>&1`""
   Set-Content (Join-Path $State 'vite.pid') (Start-Detached $viteCmd (Join-Path $Repo 'renderer'))
 
-  $deadline = (Get-Date).AddSeconds(60)
+  # Vite took 65-78 s to be ready on 2 Dec 2026 (PC busy with the game), so 60 s was too short.
+  $deadline = (Get-Date).AddSeconds(180)
   while (-not (Vite-Answers)) {
     if ((Get-Date) -gt $deadline) {
       Get-Content "$State\vite.log" -Tail 20 -ErrorAction SilentlyContinue | Write-Host
@@ -291,12 +292,118 @@ function Show-Status {
   if ($running) { Write-Host "Debug:  http://127.0.0.1:$DebugPort" }
 }
 
+# Master follower: while the dev copy runs on master, a detached loop fetches
+# origin/master every minute and restarts the dev copy when it moves, so the
+# build can't fall behind when no thread is watching. It idles on any other
+# branch or when the dev copy is stopped, and only `stop` and `packaged` end it.
+# Its log is $State\auto-reload.log.
+$FollowPid = Join-Path $State 'follow.pid'
+$FollowLog = Join-Path $State 'auto-reload.log'
+
+function Follow-Log ($msg) {
+  Add-Content -Path $FollowLog -Value ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') + " $msg")
+}
+
+function Follower-Process {
+  if (-not (Test-Path $FollowPid)) { return $null }
+  $id = [int](Get-Content $FollowPid -ErrorAction SilentlyContinue)
+  if (-not $id) { return $null }
+  $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+  if ($proc -and $proc.CommandLine -like '*woke-dev.ps1*follow-loop*') { return $proc }
+  return $null
+}
+
+function Start-Follower {
+  if (Follower-Process) { return }
+  $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" follow-loop"
+  Set-Content $FollowPid (Start-Detached $cmd $Root)
+}
+
+function Stop-Follower {
+  $proc = Follower-Process
+  if ($proc) { Kill-Tree $proc.ProcessId }
+  Remove-Item $FollowPid -Force -ErrorAction SilentlyContinue
+}
+
+function Dev-Running {
+  return @(Find-Electrons | Where-Object { $_.ExecutablePath -like "$Repo\*" }).Count -gt 0
+}
+
+function Follow-Loop {
+  Follow-Log "follower start (process $PID)"
+  $scriptStamp = (Get-Item $PSCommandPath).LastWriteTimeUtc
+  $failedSha = $null
+  $failedAt = [datetime]::MinValue
+  $note = $null
+  while ($true) {
+    Start-Sleep -Seconds 60
+    # One follower at a time: a newer one took over the pid file.
+    if ([int](Get-Content $FollowPid -ErrorAction SilentlyContinue) -ne $PID) { Follow-Log "follower $PID replaced, exiting"; exit 0 }
+    # A new copy of this script was installed: hand over to it.
+    if ((Get-Item $PSCommandPath).LastWriteTimeUtc -ne $scriptStamp) {
+      Follow-Log 'script changed, restarting the follower'
+      Remove-Item $FollowPid -Force -ErrorAction SilentlyContinue
+      Start-Follower
+      exit 0
+    }
+    try {
+      $why = $null
+      if (-not (Dev-Running)) { $why = 'dev copy not running' }
+      elseif ((Git rev-parse --abbrev-ref HEAD) -ne 'master') { $why = 'dev copy is not on master' }
+      if ($why) {
+        if ($note -ne $why) { Follow-Log "idle: $why"; $note = $why }
+        continue
+      }
+      if (-not (GitOk fetch -q origin '+refs/heads/master:refs/remotes/origin/master')) { continue }
+      $head = Git rev-parse HEAD
+      $target = Git rev-parse origin/master
+      if ($head -eq $target) { $note = $null; continue }
+      if (-not (GitOk merge-base --is-ancestor HEAD origin/master)) {
+        $why = 'local master has commits that are not on origin/master'
+        if ($note -ne $why) { Follow-Log "idle: $why"; $note = $why }
+        continue
+      }
+      # A reload that failed waits 30 minutes, unless master moves again.
+      if ($target -eq $failedSha -and ((Get-Date) - $failedAt).TotalMinutes -lt 30) { continue }
+      # Merges often come in runs: wait a moment so one restart takes them all.
+      Start-Sleep -Seconds 90
+      if (-not (Dev-Running)) { continue }
+      GitOk fetch -q origin '+refs/heads/master:refs/remotes/origin/master' | Out-Null
+      $target = Git rev-parse origin/master
+      $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath master 2>&1 | Out-String
+      $code = $LASTEXITCODE
+      $now = Git rev-parse HEAD
+      if ($code -eq 0 -and $now -eq $target) {
+        # Windows PowerShell 5.1: no ?? operator.
+        $line = $out -split "`r?`n" | Where-Object { $_ -like 'Dev copy RUNNING*' } | Select-Object -First 1
+        if (-not $line) { $line = "reloaded to $target" }
+        Follow-Log $line
+        $note = $null
+      } else {
+        Follow-Log "reload to $target failed (exit $code): $(($out -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 3) -join ' | ')"
+        $failedSha = $target
+        $failedAt = Get-Date
+      }
+    } catch {
+      Follow-Log "error: $($_.Exception.Message -replace '\s+', ' ')"
+    }
+  }
+}
+
 New-Item -ItemType Directory -Force -Path $State | Out-Null
 
 switch ($Target) {
-  'status' { Show-Status; exit 0 }
-  'stop' { Stop-Dev; Write-Host 'Dev copy stopped.'; exit 0 }
+  'status' {
+    Show-Status
+    $proc = Follower-Process
+    if ($proc) { Write-Host "Follow: restarts on new master commits (process $($proc.ProcessId)), log $FollowLog" }
+    else { Write-Host 'Follow: not running (any woke-dev start brings it back)' }
+    exit 0
+  }
+  'follow-loop' { Follow-Loop; exit 0 }
+  'stop' { Stop-Follower; Stop-Dev; Write-Host 'Dev copy stopped.'; exit 0 }
   'packaged' {
+    Stop-Follower
     Stop-Dev
     Stop-OtherBuilds
     if (-not (Test-Path $PackagedExe)) { Fail "no packaged build at $PackagedExe" }
@@ -317,4 +424,5 @@ Ensure-Deps
 Ensure-DataIndexes
 Backup-Config
 Start-Dev
+Start-Follower
 Show-Status
