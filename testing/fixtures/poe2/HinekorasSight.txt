@@ -1,0 +1,20 @@
+Item Class: Amulets
+Rarity: Unique
+Hinekora's Sight
+Stellar Amulet
+--------
+Requires: Level 24
+--------
+Item Level: 80
+--------
+{ Implicit Modifier — Attribute }
++6(5-7) to all Attributes
+--------
+{ Unique Modifier — Attack }
++607(500-1000) to Accuracy Rating
+{ Unique Modifier — Defences, Evasion }
++738(500-1000) to Evasion Rating
+{ Unique Modifier — Attack, Critical }
+Inevitable Attack Critical Hits
+--------
+Remember the past, anticipate the future.
