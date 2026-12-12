@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: three lines, one job each (WOKEPOET-933, Guy's pick A): the name and poe.ninja's mark,
-       the search's switches and numbers, then quiet facts about the item (only when there are some). -->
+  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name and poe.ninja's
+       mark, then the search's switches, quiet facts about the item, and its numbers at the right. -->
   <div class="filter-name" :class="{ 'w-poe-head': poe }">
     <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
@@ -64,6 +64,9 @@
         <filter-btn-logical v-if="filters.split && !filters.split.hidden" active
           :filter="filters.split" :text="t(filters.split.disabled ? 'item.not_split' : 'item.split')" />
       </div>
+      <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a
+           line of their own (Guy's compact pick A, Dec 12). -->
+      <div class="filter-name-facts"><slot name="meta" /><slot /></div>
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
       <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile
@@ -100,7 +103,6 @@
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
     </div>
-    <div class="filter-name-facts"><slot name="meta" /><slot /></div>
   </div>
 </template>
 
@@ -271,9 +273,10 @@ export default defineComponent({
   min-width: 0;
 }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
-/* Line 3: facts about the item, small and quiet; gone when there are none. */
+/* Facts about the item, small and quiet, after the switches; gone when there are none. */
 .filter-name-facts {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
@@ -310,10 +313,10 @@ export default defineComponent({
   font-size: calc(12px * var(--w-text-scale, 1));
   color: var(--w-dim);
 }
-/* Takes what the title leaves and wraps inside, so the first chips stay beside the title. */
+/* Wraps inside when the row is short of room; the facts follow it. */
 .filter-name-chips {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;

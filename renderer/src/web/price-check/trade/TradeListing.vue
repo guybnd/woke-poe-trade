@@ -745,11 +745,14 @@ export default defineComponent({
     // woke: items that can have six sockets list them in their own column (Guy's pick "6L / 6S column").
     // PoE 2 has no links or six-socket gear, so no column there.
     const showSockets = computed(() => !isPoe2Data() && props.item.category != null && SIX_SOCKETS.has(props.item.category))
-    // woke: PoE 2 gear with augment sockets (yours or a listing's): a Runes
-    // column with the rune or soul core in each socket.
-    const runeMost = computed(() => isPoe2Data()
-      ? Math.max(props.item.runeSockets ?? 0, ...groupedResults.value.map(r => runeSlots(r.listedItem).length))
-      : 0)
+    // woke: PoE 2 gear whose listings have augment sockets: a Runes column with the rune or
+    // soul core in each socket. Your own sockets alone don't open it: a column empty on every
+    // listing only took room (Guy's compact pick, Dec 12).
+    const runeMost = computed(() => {
+      if (!isPoe2Data()) return 0
+      const most = Math.max(0, ...groupedResults.value.map(r => runeSlots(r.listedItem).length))
+      return most && Math.max(most, props.item.runeSockets ?? 0)
+    })
     const showRunes = computed(() => runeMost.value > 0)
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)

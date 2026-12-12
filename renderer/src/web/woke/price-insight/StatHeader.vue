@@ -16,9 +16,9 @@
         <component :is="c.filter ? 'button' : 'span'" v-for="c of model.chips" :key="c.key"
           :type="c.filter ? 'button' : undefined" :data-cell="c.key"
           :data-goto-spot="c.key === 'base' ? 'base-percentile' : undefined"
-          :class="[$style.chip, cellClass(c)]" :title="cellTitle(c)">
+          :class="[$style.chip, cellClass(c)]" :title="cellTitle(c, false)">
+          <!-- Just the number (Guy's compact pick A, Dec 12): a thin bar here had no scale. Its range is in the hover. -->
           <span>{{ c.text }} <span :class="$style.ck">{{ c.label }}</span></span>
-          <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
         </component>
       </span>
     </div>
@@ -53,7 +53,7 @@ function cellClass (c: HeaderCell) {
   return { [$style.hit]: Boolean(c.filter), [$style.sel]: c.filter != null && !c.filter.disabled, [$style.ro]: !c.filter, [$style.fixed]: c.fixed }
 }
 
-function cellTitle (c: HeaderCell) {
+function cellTitle (c: HeaderCell, hasBar = true) {
   const name = c.name ?? c.label
   const max = !c.max
     ? ''
@@ -62,7 +62,7 @@ function cellTitle (c: HeaderCell) {
       : `${name} ${c.text}, from ${c.min} to ${c.max} on this item. Max: ${c.maxNote}.\n`
   if (!c.filter) return max + `${name}: nothing on this item can change it`
   if (c.fixed && c.filter.disabled) return `${name} is the same on every copy unless a corruption, enchant or quality raised it. Click to search at least yours.`
-  const bar = (c.fill == null) ? ' Grey bar: nothing on this item can roll it.' : ' Bar: how close its rolls came to their max.'
+  const bar = !hasBar ? '' : (c.fill == null) ? ' Grey bar: nothing on this item can roll it.' : ' Bar: how close its rolls came to their max.'
   return max + (c.filter.disabled
     ? `Click to search ${name}. Searches only when you press Search.`
     : `Click to stop searching ${name}.`) + bar

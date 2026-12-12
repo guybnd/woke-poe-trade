@@ -39,8 +39,9 @@ async function linesInOrder (panel: Locator) {
   const b1 = (await l1.boundingBox())!
   const b2 = (await l2.boundingBox())!
   expect(b2.y).toBeGreaterThanOrEqual(b1.y + b1.height - 1)
-  const facts = head.locator('.filter-name-facts')
-  if (await facts.isVisible()) expect((await facts.boundingBox())!.y).toBeGreaterThanOrEqual(b2.y + b2.height - 1)
+  // The facts ride line 2, after the switches (Guy's compact pick A, Dec 12): no third line.
+  const facts = l2.locator('.filter-name-facts')
+  await expect(head.locator('.filter-name-facts')).toHaveCount(1)
   return { l1, l2, facts }
 }
 

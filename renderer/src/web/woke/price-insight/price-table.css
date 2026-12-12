@@ -113,7 +113,8 @@
 /* Price: numbers line up on the right, the coin sits after them. */
 .w-pc-price { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .w-pc-amount { min-width: 2.25rem; text-align: right; font-weight: 500; }
-.w-pc-coin { width: 16px; height: 16px; object-fit: contain; flex: none; }
+/* Big enough to tell an exalt from a chaos or a divine at a glance (Guy's compact pick A, Dec 12). */
+.w-pc-coin { width: calc(20px * var(--w-text-scale, 1)); height: calc(20px * var(--w-text-scale, 1)); margin: -2px 0; object-fit: contain; flex: none; }
 .w-pc-unit { color: var(--w-dim); font-size: var(--w-fs-sm); }
 
 /* Count: a bar for how much is for sale at this price. */

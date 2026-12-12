@@ -203,10 +203,11 @@ test('PoE mode: other items keep their features', async ({ overlay }) => {
   }
 })
 
-// At a big window and text size (20px, 115%), Hidden filters under the list and Mod details
-// in the header each keep their label on one line, in both window styles.
+// At a big window and text size (20px, 115%), the "+N hidden" button and Mod details in the
+// header each keep their label on one line, in both window styles. No bar under the list:
+// the header's arrow is the one collapse (Guy's compact pick A, Dec 12).
 for (const style of ['poe', 'standard']) {
-  test(`${style}: Hidden filters and Mod details stay on one line at a big size`, async ({ overlay }) => {
+  test(`${style}: +N hidden and Mod details stay on one line at a big size`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
     await overlay.boot({
       patch: (config: any) => {
@@ -220,9 +221,9 @@ for (const style of ['poe', 'standard']) {
     })
     await overlay.copyItem('items/rare-ring.txt')
     const win = overlay.page.locator('#price-window')
-    const foot = win.locator('.w-pc-stat-foot')
-    await expect(foot).toBeVisible()
-    const toggles = [foot.locator('button', { hasText: 'Hidden filters' }), win.locator('[data-mods-toggle]')]
+    await expect(win.locator('[data-mods-toggle]')).toBeVisible()
+    await expect(win.getByRole('button', { name: /^Collapse/ })).toHaveCount(0)
+    const toggles = [win.locator('[data-hidden-toggle]'), win.locator('[data-mods-toggle]')]
     for (const toggle of toggles) {
       await expect(toggle).toHaveCount(1)
       const h = await toggle.evaluate(el => {
@@ -231,11 +232,7 @@ for (const style of ['poe', 'standard']) {
       })
       expect(h).toBeLessThan(1.9)
     }
-    if (style === 'poe') {
-      const well = (await win.locator('.w-poe-well').boundingBox())!
-      const footBox = (await foot.boundingBox())!
-      expect(footBox.y).toBeGreaterThanOrEqual(well.y + well.height)
-    }
+    await expect(win.locator('[data-hidden-toggle]')).toHaveText(/^\+\d+ hidden$/)
   })
 }
 

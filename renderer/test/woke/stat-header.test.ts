@@ -119,8 +119,10 @@ describe('buildStatHeader', () => {
     expect(m.bigs[0].filter).toBe(prop('item.physical_dps'))
     // Its hover names what it really searches.
     expect(m.bigs[0].name).toBe('Physical DPS')
-    expect(m.legend!.map(c => c.key)).toEqual(['phys'])
-    expect(m.legend![0].fill).not.toBeNull()
+    // One damage type: no legend line repeating the big number (Guy's compact pick A, Dec 12).
+    expect(m.legend).toEqual([])
+    expect(m.quiet).toEqual([])
+    expect(m.bigs[0].fill).not.toBeNull()
   })
 
   it('armour: one big number per defence, base percentile chip', () => {
