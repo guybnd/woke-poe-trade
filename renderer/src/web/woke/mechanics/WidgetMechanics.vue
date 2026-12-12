@@ -205,6 +205,12 @@ useGoto(props.config, 'woke-mechanics', {
     if (hiddenOf(props.config).includes('conquerors')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'conquerors'))
     props.config.tab = 'conquerors'
     props.config.expanded = true
+  },
+  // PoE 2's citadels and the Tower of Origins.
+  citadels: () => {
+    if (hiddenOf(props.config).includes('citadels')) setHidden(props.config, hiddenOf(props.config).filter(id => id !== 'citadels'))
+    props.config.tab = 'citadels'
+    props.config.expanded = true
   }
 })
 
