@@ -511,7 +511,7 @@ export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
     const best = new Map<string, { top: Poe2Mod, weight: number, all: Poe2Mod[] }>()
     for (const m of mods) {
       if (m.gen !== gen) continue
-      const key = `${m.family}|${template(m.text)}`
+      const key = `${m.family}|${affixKey(m.text)}`
       const b = best.get(key)
       if (!b) best.set(key, { top: m, weight: m.weight, all: [m] })
       else {
@@ -547,11 +547,15 @@ export function modLadder (all: readonly Poe2Mod[]): LadderRow[] {
 }
 // "+(125-149) to maximum Mana" -> "125–149"; "(18.1-23) Life ..." -> "18.1–23";
 // "Adds (3-5) to (8-10)" -> "3–5 to 8–10"; a line with no range keeps its number.
+// "Adds (1-2) to 3" -> "1–2 to 3": each range and fixed number, in order.
 function rangesOf (line: string): string {
-  const ranges = [...line.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)/g)].map(r => `${r[1]}–${r[2]}`)
-  if (ranges.length) return ranges.join(' to ')
-  return (line.match(/-?\d+(?:\.\d+)?/g) ?? []).join(' to ') || line
+  const parts = [...line.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|-?\d+(?:\.\d+)?/g)].map(r => r[1] != null ? `${r[1]}–${r[2]}` : r[0])
+  // "an additional Projectile": the 1 of the ladder's "# additional Projectiles".
+  return parts.join(' to ') || (/\ban? [A-Za-z]/.test(line) ? '1' : line)
 }
+// One mod's wording, whatever its tier: "an additional Projectile" and
+// "# additional Projectiles" are one ladder.
+const affixKey = (text: string) => template(text).replace(/\b(an?) (?=[A-Za-z])/g, '# ').replace(/(\w)s\b/g, '$1')
 
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {

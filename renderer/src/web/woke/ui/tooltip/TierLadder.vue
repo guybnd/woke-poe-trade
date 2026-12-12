@@ -4,7 +4,7 @@
       <span :class="tone(s)">{{ s.label ?? `T${s.tier}` }}</span>
       <span :class="tone(s)">{{ s.text ?? (s.min === s.max ? s.min : `${s.min}–${s.max}`) }}</span>
       <span :class="tone(s)">{{ s.level != null ? `ilvl ${s.level}` : '' }}</span>
-      <span v-if="weighted" :class="tone(s)">{{ s.weight ? s.weight : '' }}</span>
+      <span v-if="weighted" :class="tone(s)">{{ s.weight ? `weight ${s.weight}` : '' }}</span>
     </template>
   </div>
 </template>

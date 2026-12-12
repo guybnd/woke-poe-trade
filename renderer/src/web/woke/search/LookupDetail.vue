@@ -26,7 +26,7 @@
         <tbody>
           <template v-for="(row, j) in section.table.rows" :key="j">
           <tr :class="row.ladder ? $style.opens : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
-            :data-ladder-row="row.ladder ? '' : undefined" @click="row.ladder && toggle(i, j)" @keydown.enter.space="e => row.ladder && (e.preventDefault(), toggle(i, j))">
+            :data-ladder-row="row.ladder ? '' : undefined" @mousedown="e => row.ladder && e.preventDefault()" @click="row.ladder && toggle(i, j)" @keydown.enter.space="e => row.ladder && (e.preventDefault(), toggle(i, j))">
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <i v-if="row.ladder && k === 0" class="fas" :class="[isOpen(i, j) ? 'fa-caret-down' : 'fa-caret-right', $style.caret]" />
               <WPrice v-if="cell === PRICE" :chaos="row.chaos ?? null" :divine="divine" />
@@ -72,7 +72,7 @@ const props = defineProps<{ card: LookupCard, divine: number | null }>()
 
 // Table rows opened to their tiers, by section and row; another card starts shut.
 const open = ref(new Set<string>())
-watch(() => props.card, () => { open.value = new Set() })
+watch(() => props.card.id, () => { open.value = new Set() })
 const isOpen = (i: number, j: number) => open.value.has(`${i}:${j}`)
 function toggle (i: number, j: number) {
   const next = new Set(open.value)

@@ -321,6 +321,18 @@ describe('what a PoE 2 base can roll', () => {
     ])
     expect(rows[1].ladder![0].text).toBe('39–42 / 33–39')
   })
+  // Review (12 Dec): "an additional Projectile" and "2 additional Projectiles"
+  // are one affix, and a fixed number beside a range stays.
+  it('keeps one ladder across singular and plural wording, and fixed numbers', () => {
+    const rows = modTierSections([
+      { name: 'a', gen: 'prefix', family: 'AdditionalProjectiles', level: 80, text: 'Fires 2 additional Projectiles', weight: 10, tier: 1, tiers: 2 },
+      { name: 'b', gen: 'prefix', family: 'AdditionalProjectiles', level: 40, text: 'Fires an additional Projectile', weight: 10, tier: 2, tiers: 2 },
+      { name: 'c', gen: 'prefix', family: 'Phys', level: 1, text: 'Adds (1-2) to 3 Physical Damage to Attacks', weight: 10, tier: 1, tiers: 1 }
+    ])[0].table!.rows
+    expect(rows).toHaveLength(2)
+    expect(rows.find(r => r.ladder!.length === 2)!.ladder!.map(s => s.text)).toEqual(['2', '1'])
+    expect(rows.find(r => r.ladder!.length === 1)!.ladder![0].text).toBe('1–2 to 3')
+  })
   it("opens a real PoE 2 base's affixes to its 1.0 tiers", () => {
     const card = search('viper cap', { baseMods }).find(c => /Viper Cap$/.test(c.name))!
     const life = card.sections.find(s => s.label === 'Prefixes')!.table!.rows.find(r => /maximum Life$/.test(String(r.cells[0])))!
