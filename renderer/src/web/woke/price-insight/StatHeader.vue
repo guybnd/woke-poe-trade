@@ -9,7 +9,7 @@
         :type="c.filter ? 'button' : undefined" :data-cell="c.key"
         :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
         <span><span :class="$style.v">{{ c.text }}</span> <span :class="$style.k">{{ c.label }}</span></span>
-        <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
+        <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
         <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
       </component>
       <span v-if="model.chips.length" :class="$style.chips">

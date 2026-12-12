@@ -36,7 +36,7 @@ for (const c of CASES) {
     const row = win.locator('[data-pc-mod]', { hasText: 'Energy Shield:' }).first()
     await expect(row).toBeVisible()
     // The row has the range bar; the picked header number keeps only its number.
-    await expect(es.locator('[data-range]')).toHaveCSS('visibility', 'hidden')
+    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'hidden')
 
     const [min, max] = [row.locator('input').nth(0), row.locator('input').nth(1)]
     await expect(min).toHaveAttribute('title', /^Search minimum: listings need at least \d+\./)
@@ -49,6 +49,6 @@ for (const c of CASES) {
     // Unpicking the number brings its bar back.
     await es.click()
     await expect(es).not.toHaveClass(/sel/)
-    await expect(es.locator('[data-range]')).toHaveCSS('visibility', 'visible')
+    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'visible')
   })
 }

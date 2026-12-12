@@ -32,8 +32,8 @@ function choose (preset: RollPreset) {
 </script>
 
 <style module>
-.pick { display: flex; width: calc(2 * 3rem + 1px); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; flex: none; font-family: var(--w-body); }
-.pick button { flex: 1 1 0; font-size: var(--w-fs-xs); line-height: calc(16px * var(--w-text-scale, 1)); color: var(--w-dim); text-align: center; }
+.pick { display: flex; min-width: calc(2 * 3rem + 1px); /* grows at large text sizes rather than clip Top */ border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; flex: none; font-family: var(--w-body); }
+.pick button { flex: 1 0 auto; padding: 0 2px; font-size: var(--w-fs-xs); line-height: calc(16px * var(--w-text-scale, 1)); color: var(--w-dim); text-align: center; }
 .pick button + button { border-left: 1px solid var(--w-line-soft); }
 .pick button:hover { color: var(--w-fg); }
 .pick button.on { background: var(--w-accent-soft); color: var(--w-accent); }
