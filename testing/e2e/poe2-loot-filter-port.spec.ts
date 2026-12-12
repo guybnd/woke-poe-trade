@@ -15,10 +15,14 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await expect(page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
-  // PoE 2's pages only; no Gear tab (PoE 2's gear scores come next).
+  // PoE 2's pages only, with its Waystones, Charms and Life & mana rows, and
+  // the Gear tab for PoE 2's rare scores (parity batch, 2026-12-12).
   await expect(page.locator('[data-loot-class="cards"]')).toHaveCount(0)
   await expect(page.locator('[data-loot-class="flasks"]')).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: /^Gear/ })).toHaveCount(0)
+  await expect(page.locator('[data-loot-class="maps"]')).toContainText('Waystones')
+  await expect(page.locator('[data-loot-class="charms"]')).toHaveCount(1)
+  await expect(page.locator('[data-loot-class="lifemana"]')).toHaveCount(1)
+  await expect(page.getByRole('tab', { name: /^Gear/ })).toHaveCount(1)
   // PoE 2's sections, its own currency in them, prices in exalts.
   const orbs = page.locator('[data-currency-cat="orbs2"]')
   await expect(orbs).toBeVisible()
@@ -38,6 +42,11 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await expect(weapons).toContainText('Crossbows')
   await expect(weapons).toContainText('Quarterstaves')
   await expect(weapons).not.toContainText('Claws')
+  // Off-hands: PoE 2's four kinds, following the weapons (every type kept: all on).
+  const off = page.locator('[data-levelling-offhands]')
+  await expect(off).toContainText('Foci')
+  await expect(off).toContainText('Bucklers')
+  await expect(off.locator('[data-offhand="Foci"]')).toHaveAttribute('aria-pressed', 'true')
   // PoE 1's levelling currency and act timeline aren't PoE 2's.
   await expect(page.locator('[data-levelling-timeline]')).toHaveCount(0)
   // Auto with no PoB build keeps every type; a click takes one off.

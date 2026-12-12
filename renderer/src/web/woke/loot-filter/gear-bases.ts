@@ -125,7 +125,7 @@ export const UNIQUE_ONLY: Readonly<Record<string, string>> = { 'Ring': 'Kalandra
 
 export function baseInfo (name: string): BaseInfo {
   const cache = cacheNow()
-  let info = cache.get(name)
+  const info = cache.get(name)
   if (info) return info
   const item = ITEM_BY_REF('ITEM', name)?.[0]
   const category = item?.craftable?.category
@@ -139,18 +139,18 @@ export function baseInfo (name: string): BaseInfo {
       defence = parts.length === 3 ? 'All' : parts.length ? parts.join('/') as Defence : null
     }
   }
-  info = {
+  const made: BaseInfo = {
     name,
     category: category ?? null,
     cls: isPoe2Loot() ? cls2 : category ? ARMOUR_CLASS[category] ?? CATEGORY_CLASSES[category]?.[0] ?? null : null,
-    slot: isPoe2Loot() ? (cls2 && SLOT2[cls2]) ?? null : (category && CATEGORY_SLOT[category]) ?? null,
+    slot: isPoe2Loot() ? (cls2 ? SLOT2[cls2] ?? null : null) : (category && CATEGORY_SLOT[category]) ?? null,
     defence,
     dropLevel: baseFacts(name)?.[0] ?? null,
     // The data marks missing art '%NOT_FOUND%' (plain Ring).
     icon: (item?.icon && item.icon !== '%NOT_FOUND%' ? item.icon : null) ?? (UNIQUE_ONLY[name] ? ITEM_BY_REF('UNIQUE', UNIQUE_ONLY[name])?.[0]?.icon : null) ?? null
   }
-  cache.set(name, info)
-  return info
+  cache.set(name, made)
+  return made
 }
 
 // The art for a kind: its highest drop level base that has art.

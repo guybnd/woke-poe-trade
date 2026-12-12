@@ -138,7 +138,7 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
       { id: 'gems', name: 'Uncut gems', art: "Gemcutter's Prism", ns: 'ITEM', fa: 'fas fa-gem' },
       { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' },
-      { id: 'maps', name: 'Waystones', art: 'Waystone (Tier 15)', ns: 'ITEM', fa: 'fas fa-map' }
+      { id: 'maps', name: 'Waystones', fa: 'fas fa-map' }
     ]
   },
   {
@@ -146,8 +146,8 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     name: 'Other',
     rows: [
       // The Gear tab's charm and flask pages, here too (parity table 2026-12-12).
-      { id: 'charms', name: 'Charms', art: 'Golden Charm', ns: 'ITEM', fa: 'fas fa-shield-alt' },
-      { id: 'lifemana', name: 'Life & mana flasks', art: 'Ultimate Life Flask', ns: 'ITEM', fa: 'fas fa-flask' },
+      { id: 'charms', name: 'Charms', fa: 'fas fa-shield-alt' },
+      { id: 'lifemana', name: 'Life & mana flasks', fa: 'fas fa-flask' },
       { id: 'levelling', name: 'Levelling & build', art: 'Scroll of Wisdom', ns: 'ITEM', fa: 'fas fa-seedling' }
     ]
   }
