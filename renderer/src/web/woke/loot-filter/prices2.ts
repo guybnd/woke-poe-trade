@@ -120,9 +120,9 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
   // Every unique on the base with its price, for tooltips and the Alt+F list.
   const breakdown: Breakdown2 = (group, base) => group.unique
     ? src.uniquesOn(base).map(name => {
-      const c = src.unique(name, base)
-      return { name, chaos: c != null && c > 0 ? c / src.exalt : null, thin: false }
-    })
+        const c = src.unique(name, base)
+        return { name, chaos: c != null && c > 0 ? c / src.exalt : null, thin: false }
+      })
     : [{ name: base, chaos: item(base)?.chaos ?? null, thin: false }]
   return { lookup, loot, breakdown }
 }

@@ -48,13 +48,13 @@ const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
 // Unique prices for the unique tests, in exalts (real uniques on real bases).
 const UNIQUE_EX: Record<string, number> = {
   // Amethyst Ring: two cheap world uniques, a chase, and Veilpiercer (boss only).
-  Blackflame: 5,
+  'Blackflame': 5,
   "Ming's Heart": 3,
   'Original Sin': 400,
-  Veilpiercer: 40,
+  'Veilpiercer': 40,
   // Solar Amulet: world uniques and Immaculate Adherence (boss only), no chase.
   'Beacon of Azis': 4,
-  Fireflower: 6,
+  'Fireflower': 6,
   'Immaculate Adherence': 30,
   // Grand Cuisses: only Ab Aeterno, the Arbiter of Ash's.
   'Ab Aeterno': 25
@@ -206,7 +206,7 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
   it('prices a boss-only base by its best unique', () => {
     const p = prices(UNIQUE_EX).loot(UNIQUE, 'Grand Cuisses')!
     expect(p).toMatchObject({ noWorld: true, note: 'Ab Aeterno' })
-    expect(p.chaos).toBeCloseTo(25)  // A base with no uniques at all isn't a boss base.
+    expect(p.chaos).toBeCloseTo(25) // A base with no uniques at all isn't a boss base.
     expect(prices(UNIQUE_EX).loot(UNIQUE, 'Not A Base')).toBeNull()
   })
 
