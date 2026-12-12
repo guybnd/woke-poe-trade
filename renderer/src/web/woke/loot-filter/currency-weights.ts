@@ -1298,7 +1298,27 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   embers: { text: [255, 130, 60], color: 'Orange', shape: 'Circle' },
   runegrafts: { text: [255, 120, 160], color: 'Pink', shape: 'Circle' },
   gold: { text: [255, 211, 90], color: 'Yellow', shape: 'Cross' },
-  other: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' }
+  other: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' },
+  // PoE 2's sections (Guy 2026-12-12: each its own colour, as PoE 1's): the
+  // same colour as PoE 1's section of the same kind, a new one where PoE 1
+  // has none. Before this they all fell back to Other's grey.
+  orbs2: { text: [235, 210, 150], color: 'Yellow', shape: 'Circle' },
+  essences2: { text: [230, 140, 240], color: 'Pink', shape: 'Circle' },
+  omens2: { text: [150, 200, 255], color: 'Blue', shape: 'Circle' },
+  runes2: { text: [120, 220, 200], color: 'Cyan', shape: 'Circle' },
+  cores2: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
+  idols2: { text: [225, 200, 160], color: 'Brown', shape: 'Circle' },
+  augments2: { text: [200, 170, 255], color: 'Purple', shape: 'Circle' },
+  catalysts2: { text: [120, 220, 230], color: 'Cyan', shape: 'Circle' },
+  emotions2: { text: [255, 200, 90], color: 'Orange', shape: 'Circle' },
+  splinters2: { text: [180, 220, 255], color: 'Cyan', shape: 'Circle' },
+  abyss2: { text: [140, 220, 140], color: 'Green', shape: 'Circle' },
+  wombgifts2: { text: [249, 150, 25], color: 'Orange', shape: 'Circle' },
+  exped2: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
+  verisium2: { text: [170, 230, 255], color: 'Blue', shape: 'Circle' },
+  forge2: { text: [235, 95, 95], color: 'Purple', shape: 'Circle' },
+  alloys2: { text: [215, 215, 230], color: 'White', shape: 'Circle' },
+  currother2: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' }
 }
 
 // The ladder (Guy 2026-11-27, O2C: the orange the game's players know).
@@ -1406,6 +1426,9 @@ export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
   jewels: [[[255, 255, 119], DK], [[255, 255, 119], [55, 10, 40]], [[255, 255, 119], [90, 15, 65]], [[255, 255, 119], [125, 20, 90]]],
   special: [[[255, 255, 119], DK], [[255, 255, 119], [0, 55, 30]], [[255, 255, 119], [0, 85, 45]], [[255, 255, 119], [0, 115, 60]]]
 }
+// How far each Classic step's league ground is from its section colour
+// toward black (Small darkest, Big brightest).
+const LEAGUE_GROUND = [0.72, 0.62, 0.5, 0.38]
 // One map icon per class on Classic (Guy's shapes: square maps, circle
 // currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
 // flasks and tinctures). Maps keep each kind's colour (special maps), gold
@@ -1429,6 +1452,10 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   const d = cat === 'uniqchase' ? { ...UNIQUE_LOOK.uniqchase, text: chaseLookOf(c.chaseLook).text as [number, number, number], color: chaseLookOf(c.chaseLook).color } : CAT_LOOK[cat] ?? FRAGMENT_LOOK[cat] ?? CARD_LOOK[cat] ?? UNIQUE_LOOK[cat] ?? GEM_LOOK[cat] ?? MAP_LOOK[cat] ?? JEWEL_LOOK[cat] ?? LEAGUE_LOOK[cat] ?? SPECIAL_LOOK[cat] ?? FLASK_LOOK[cat] ?? CAT_LOOK.other
   const own = c.cats[cat]
   const strict = classicOf(cat, c) ? CLASS_ICON[kindOf(cat)] : undefined
+  // League sections keep their own icon colour on Classic too (Guy
+  // 2026-12-12: "why do sanctum relics not have a special color"): the
+  // pentagon says league, its colour which mechanic.
+  if (strict && kindOf(cat) === 'league') return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
     color: own?.icon?.color ?? strict?.color ?? d.color,
@@ -1462,7 +1489,11 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     const [t, b] = lad[step - 1]
     const text = step === 1 && c.cats[cat]?.text ? rgb : t
     const edge = step === 1 ? rgb : lum(b) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
-    Object.assign(out, { text: col(text), border: col(edge), background: col(b) })
+    // League items: a ground tinted by their section's colour (relics teal,
+    // Expedition orange...), deeper on quiet steps; the text stays the
+    // item's rarity colour.
+    const ground = kindOf(cat) === 'league' ? mixTo(rgb, 0, LEAGUE_GROUND[step - 1]) : b
+    Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })

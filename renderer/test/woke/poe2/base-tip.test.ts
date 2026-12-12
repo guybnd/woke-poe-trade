@@ -39,10 +39,42 @@ const lineText = (l: TipLine) => l.map(p => p.text).join('')
 const lines = (m: TipModel) => m.sections.flat().map(lineText)
 const baseTip = (name: string) => {
   const rows = rowsOf(name)
-  return poe2BaseTip(name, rows, { drop: drops[name], tiers: poe2TopTierLine(tiers, rows), text: text.stackable(name) })
+  return poe2BaseTip(name, rows, { drop: drops[name], tiers: poe2TopTierLine(tiers, rows), text: text.stackable(name), flask: text.flask(name) })
 }
 
 describe('PoE 2 base tooltip', () => {
+  // Guy (12 Dec): a charm's hover showed only its drop level. The game's
+  // Flasks table gives what its tooltip shows.
+  it('a charm: how long it lasts, its charges, the level it needs, what uses it and its buff', () => {
+    expect(lines(baseTip('Dousing Charm'))).toEqual([
+      'Lasts 3 Seconds',
+      'Consumes 30 of 40 Charges on use',
+      'Requires Level 32',
+      'Used when you become Ignited',
+      'Immune to Ignite',
+      'Drops from item level 32'
+    ])
+    expect(lines(baseTip('Ruby Charm'))).toContain('+25% to Fire Resistance')
+  })
+
+  it('a life and a mana flask: what a use recovers and over how long', () => {
+    expect(lines(baseTip('Ultimate Life Flask')).slice(0, 3)).toEqual(['Recovers 920 Life over 3 Seconds', 'Consumes 10 of 75 Charges on use', 'Requires Level 60'])
+    expect(lines(baseTip('Lesser Mana Flask')).slice(0, 2)).toEqual(['Recovers 50 Mana over 2 Seconds', 'Consumes 10 of 60 Charges on use'])
+  })
+
+  it('every charm and flask the game has gets an item line, its art and these lines (Cleansing Charm was missing in 1.0)', () => {
+    const flasks = Object.keys(json('item-text.json').flasks)
+    expect(flasks.length).toBeGreaterThan(20)
+    for (const name of flasks) {
+      const rows = rowsOf(name)
+      expect([name, rows.length > 0, isPoe2Gear(rows)]).toEqual([name, true, true])
+      expect([name, !!rows[0].icon && (rows[0].icon !== '%NOT_FOUND%' || !!(rows[0] as { localArt?: string }).localArt)]).toEqual([name, true])
+      expect([name, drops[name] > 0]).toEqual([name, true])
+      expect(lines(baseTip(name)).some(l => /^(Lasts|Recovers) /.test(l))).toBe(true)
+    }
+    expect(lines(baseTip('Cleansing Charm'))).toContain('Immune to Curses')
+  })
+
   it('a helmet: its evasion, the item level it drops from and the item level its best tiers need', () => {
     const tip = baseTip('Hunter Hood')
     expect(tip.name).toBe('Hunter Hood')

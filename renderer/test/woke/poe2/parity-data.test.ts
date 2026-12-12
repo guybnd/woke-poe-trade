@@ -30,6 +30,17 @@ const json = (f: string) => JSON.parse(fs.readFileSync(path.join(P2, f), 'utf8')
 const row = (name: string, extra: Record<string, unknown> = {}) => ({ name, refName: name, namespace: 'ITEM', icon: '%NOT_FOUND%', tags: [], w: 1, h: 1, ...extra })
 
 describe('PoE 2 item list: last pass', () => {
+  it("adds a flask or charm the game has and the trade site doesn't list, with its kind's tags", () => {
+    const charm = { kind: 'charm', category: 'Charm', w: 1, h: 1 }
+    const out = finishItems([
+      row('Dousing Charm', { tags: ['utility_flask', 'flask'], craftable: { category: 'Charm' } }),
+      row('Lesser Life Flask', { tags: ['life_flask', 'flask'], craftable: { category: 'Flask' }, h: 2 })
+    ], { flasks: { 'Dousing Charm': charm, 'Cleansing Charm': charm, 'Giant Life Flask': { kind: 'life', category: 'Flask', w: 1, h: 2 } } })
+    expect(out.find(i => i.name === 'Cleansing Charm')).toEqual({ name: 'Cleansing Charm', refName: 'Cleansing Charm', namespace: 'ITEM', icon: '%NOT_FOUND%', tags: ['utility_flask', 'flask'], craftable: { category: 'Charm' }, w: 1, h: 1 })
+    expect(out.find(i => i.name === 'Giant Life Flask')?.tags).toEqual(['life_flask', 'flask'])
+    expect(out.filter(i => i.name === 'Dousing Charm')).toHaveLength(1)
+  })
+
   it('drops exact repeats, keeps look-alike lines and the trade site\'s placeholders', () => {
     const dup = row('Spark', { namespace: 'GEM', icon: 'a.png' })
     const out = finishItems([

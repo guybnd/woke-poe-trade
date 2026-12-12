@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 68,
+  "version": 69,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -19,7 +19,7 @@
       "stats": "3c2a4833b0e33c2845e10a1d79d36a54577f71ccc9c166f1f5421c6c292d9dd7"
     },
     "poe2/en": {
-      "items": "088a20cb50589f0ff321d4619f3f6a28ff31e59455bf0bce645ecc8ba18df6a3",
+      "items": "06c4c2b749bef3d771b3de0b618fbbdb7b133d7132b8f80b7ca4eb3154f276c7",
       "stats": "305ad31c0009bc72ff15ac9f2f7b5cdfe535b153324457a3ae7fa39bfaa041c0"
     }
   },
@@ -43,14 +43,14 @@
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
     "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
     "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
-    "poe2/base-drops.json": "64a827e4edf6f44df3e3f66adbc50f7cda8b6eb8d716100f47a36783e63f4f40",
+    "poe2/base-drops.json": "3256f3f081853b48a62f1c490f029c3f9ce51219aca7fb7d7409de0dc9797999",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
     "poe2/corruption.json": "ed94f309809aaedcc95387f15f4eb035f78acad7884e7f5183d3e3df1b88a967",
     "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
     "poe2/filter-names.json": "91cd6247bc3a2af001bb7e43cc15908cf18fd046990bc494414fa75d455b8cb3",
     "poe2/gem-levels.json": "95e976730f6de2bfdf558167868e66352653343ea1ddbfa6454aaa332b371b3f",
-    "poe2/item-text.json": "ae058339b9b80fe06e72dea1e31e87cc72ab5bc0288e3dedfacc5623794ee111",
+    "poe2/item-text.json": "e5eab662ac4970300dc9e93e40cfbd0b14db578c1543eddd42e57659c208deaf",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
     "poe2/mod-tiers.json": "b037fe778725362a3188530a597c828e9811f5a5ed0c8e24e93c026bd82ff9f1",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",

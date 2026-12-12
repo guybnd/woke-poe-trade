@@ -11,7 +11,7 @@ const { poe2ItemText, mergeItemText, plain } = itemText as any
 const rows = (list: Array<Record<string, unknown>>) => list.map((r, i) => ({ _index: i, ...r }))
 const TABLES: Record<string, unknown[]> = {
   ItemClasses: rows([{ Id: 'Active Skill Gem' }, { Id: 'Support Skill Gem' }, { Id: 'StackableCurrency' }, { Id: 'SoulCore' }, { Id: 'Body Armour' },
-    { Id: 'One Hand Sword', Name: 'One Hand Swords' }, { Id: 'TrapTool', Name: 'Traps' }]),
+    { Id: 'One Hand Sword', Name: 'One Hand Swords' }, { Id: 'TrapTool', Name: 'Traps' }, { Id: 'UtilityFlask', Name: 'Charms' }, { Id: 'LifeFlask', Name: 'Life Flasks' }]),
   BaseItemTypes: rows([
     { Id: 'Metadata/Items/Gem/SkillGemSpark', Name: 'Spark', ItemClass: 0 },
     { Id: 'Metadata/Items/Gem/SupportGemLineage', Name: 'Atziri\'s Communion', ItemClass: 1 },
@@ -23,8 +23,29 @@ const TABLES: Record<string, unknown[]> = {
     { Id: 'Metadata/Items/SoulCores/AldurLegacy7', Name: 'Legacy of Bluetongue', ItemClass: 3 },
     { Id: 'Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap4', Name: 'Urn Trap', ItemClass: 6 },
     { Id: 'Metadata/Items/Gem/SkillGemReleaseToxins', Name: 'Release Toxins', ItemClass: 0 },
-    { Id: 'Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap1', Name: 'Basket Trap', ItemClass: 6 }
+    { Id: 'Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap1', Name: 'Basket Trap', ItemClass: 6 },
+    { Id: 'Metadata/Items/Flasks/FourCharm4', Name: 'Dousing Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 32, Implicit_Mods: [0] },
+    { Id: 'Metadata/Items/Flasks/FourCharm7', Name: 'Ruby Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 33, Implicit_Mods: [] },
+    { Id: 'Metadata/Items/Flasks/FourFlaskLife9', Name: 'Ultimate Life Flask', ItemClass: 8, Width: 1, Height: 2, DropLevel: 60, Implicit_Mods: [] }
   ]),
+  // 1.0's flask tables (a real run's values): a charm's buff is a flag
+  // (immunity) or stats; a life flask recovers over RecoveryTime tenths of a second.
+  Flasks: rows([
+    { BaseItemType: 11, Type: 3, LifePerUse: 0, ManaPerUse: 0, RecoveryTime: 30, UtilityBuff: [0] },
+    { BaseItemType: 12, Type: 3, LifePerUse: 0, ManaPerUse: 0, RecoveryTime: 40, UtilityBuff: [1] },
+    { BaseItemType: 13, Type: 1, LifePerUse: 920, ManaPerUse: 0, RecoveryTime: 30, UtilityBuff: [] }
+  ]),
+  ComponentCharges: rows([
+    { BaseItemTypesKey: 'Metadata/Items/Flasks/FourCharm4', MaxCharges: 40, PerCharge: 30 },
+    { BaseItemTypesKey: 'Metadata/Items/Flasks/FourCharm7', MaxCharges: 40, PerCharge: 30 },
+    { BaseItemTypesKey: 'Metadata/Items/Flasks/FourFlaskLife9', MaxCharges: 75, PerCharge: 10 }
+  ]),
+  UtilityFlaskBuffs: rows([{ BuffDefinition: 0, StatValues: [] }, { BuffDefinition: 1, StatValues: [25] }]),
+  BuffDefinitions: rows([
+    { Description: 'All Ignite has been removed from you.', Stats: [], GrantedFlags: [7] },
+    { Description: 'You have additional Fire Resistance.', Stats: [8], GrantedFlags: [] }
+  ]),
+  Mods: rows([{ Id: 'CharmImplicitUseOnIgnite1', Stat1: 6, Stat1Value: 1 }]),
   SkillGems: rows([
     { BaseItemType: 0, GemEffects: [0], GemType: 0, GemColour: 3, CraftingLevel: 1, MinLevelReq: 1 },
     { BaseItemType: 1, GemEffects: [1], GemType: 1, GemColour: 2, CraftingLevel: 0, MinLevelReq: 65 },
@@ -64,21 +85,31 @@ const TABLES: Record<string, unknown[]> = {
   ]),
   SoulCoreTypes: rows([{ Name: '[Rune|Rune]' }]),
   SoulCoreLimits: rows([{ Limit: 1, Text: '' }, { Limit: 1, Text: '{0} [AldursLegacy|Aldur\'s Legacy]' }]),
-  Stats: rows([{ Id: 'additional_dexterity' }, { Id: 'base_maximum_life' }, { Id: 'base_maximum_mana' }, { Id: 'damage_+%_while_on_low_mana' }, { Id: 'maximum_mana_+%' }, { Id: 'hidden_flag' }])
+  Stats: rows([{ Id: 'additional_dexterity' }, { Id: 'base_maximum_life' }, { Id: 'base_maximum_mana' }, { Id: 'damage_+%_while_on_low_mana' }, { Id: 'maximum_mana_+%' }, { Id: 'hidden_flag' },
+    { Id: 'local_flask_use_on_affected_by_ignite' }, { Id: 'base_immune_to_ignite' }, { Id: 'base_fire_damage_resistance_%' }])
 }
 const WORDS: Record<string, (v: number) => string> = {
   'additional_dexterity': v => `+${v} to [Dexterity|Dexterity]`,
   'base_maximum_life': v => `+${v} to maximum Life`,
   'base_maximum_mana': v => `+${v} to maximum Mana`,
   'damage_+%_while_on_low_mana': v => `${v}% increased Damage while on [LowMana|Low Mana]`,
-  'maximum_mana_+%': v => `${v}% increased maximum Mana`
+  'maximum_mana_+%': v => `${v}% increased maximum Mana`,
+  'local_flask_use_on_affected_by_ignite': () => 'Used when you become [Ignite|Ignited]',
+  'base_immune_to_ignite': () => 'Immune to [Ignite]',
+  'base_fire_damage_resistance_%': v => `+${v}% to [Fire] Resistance`
 }
 // stat-text.mjs's lines(): one line per worded stat, none for the rest.
 const words = { lines: (values: Record<string, number>) => Object.entries(values).flatMap(([id, v]) => WORDS[id] ? [WORDS[id](v)] : []) }
 const fakeGame = () => ({ game: 'poe2', table: async (name: string) => TABLES[name] })
 
 describe('poe2ItemText', async () => {
-  const { gems, stackables, unworded } = await poe2ItemText(fakeGame(), { words })
+  const { gems, stackables, flasks, unworded } = await poe2ItemText(fakeGame(), { words })
+
+  it('reads flasks and charms: recovery or duration, charges, the level, what uses a charm and its buff', () => {
+    expect(flasks['Dousing Charm']).toEqual({ kind: 'charm', category: 'Charm', w: 1, h: 1, level: 32, class: 'Charms', seconds: 3, charges: [30, 40], lines: ['Used when you become Ignited'], buff: ['Immune to Ignite'] })
+    expect(flasks['Ruby Charm'].buff).toEqual(['+25% to Fire Resistance'])
+    expect(flasks['Ultimate Life Flask']).toEqual({ kind: 'life', category: 'Flask', w: 1, h: 2, level: 60, class: 'Life Flasks', recovers: 920, seconds: 3, charges: [10, 75] })
+  })
 
   it('reads gems: class, tags, attribute, tier, level and what they do', () => {
     expect(gems.Spark).toEqual({ class: 'active', tags: ['Spell', 'Lightning'], attr: 'intelligence', tier: 1, level: 1, text: 'Launch a spray of sparking Projectiles.' })

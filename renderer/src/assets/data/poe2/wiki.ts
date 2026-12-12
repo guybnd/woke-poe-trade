@@ -92,7 +92,25 @@ export interface Poe2BossArea {
 // item-text.json is built from the game's tables (`built`); the others fetched from the wiki.
 interface WikiHead { source: string, fetched?: string, built?: string }
 export interface Poe2UniqueFile extends WikiHead { uniques: Record<string, Poe2UniqueInfo> }
-export interface Poe2ItemTextFile extends WikiHead { gems: Record<string, Poe2Gem>, stackables: Record<string, Poe2Stackable> }
+// A flask or charm from the game's Flasks table (scripts/game-data/poe2-item-text.mjs).
+export interface Poe2Flask {
+  kind: 'life' | 'mana' | 'charm'
+  category: 'Flask' | 'Charm'
+  class?: string
+  w?: number
+  h?: number
+  // The level it needs (its drop level).
+  level?: number
+  // Life or mana a use recovers, over `seconds`; a charm lasts `seconds`.
+  recovers?: number
+  seconds?: number
+  // [charges a use takes, most charges it holds]
+  charges?: [number, number]
+  // Its implicit ("Used when you become Ignited") and a charm's buff.
+  lines?: string[]
+  buff?: string[]
+}
+export interface Poe2ItemTextFile extends WikiHead { gems: Record<string, Poe2Gem>, stackables: Record<string, Poe2Stackable>, flasks?: Record<string, Poe2Flask> }
 export interface Poe2BossFile extends WikiHead { bosses: Record<string, Poe2Boss>, areas: Record<string, Poe2BossArea> }
 
 const own = <T>(o: Record<string, T>, k: string): T | undefined =>
@@ -107,6 +125,7 @@ export class Poe2ItemText {
   constructor (readonly file: Poe2ItemTextFile) {}
   gem (name: string) { return own(this.file.gems, name) }
   stackable (name: string) { return own(this.file.stackables, name) }
+  flask (name: string) { return own(this.file.flasks ?? {}, name) }
 }
 
 export class Poe2Bosses {
