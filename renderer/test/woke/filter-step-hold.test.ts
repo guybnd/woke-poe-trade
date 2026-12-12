@@ -74,7 +74,7 @@ describe('sticky steps', () => {
     expect(down.items[0].held).toBeUndefined()
     expect(down.items[0].chaos).toBe(line * 0.9 / 3)
   })
-  it('a held row keeps the price it counts at, so a biased row can show today's price with the same bias', () => {
+  it('a held row keeps the price it counts at, so a biased row can show today’s price with the same bias', () => {
     const hold0 = run(line * 0.9, null, T0).next
     const r1 = run(line * 1.25, hold0, T0 + 3_600_000)
     const rows = withHold([card(line * 1.25)], { ...r1.next })
