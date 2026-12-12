@@ -1,0 +1,1 @@
+- Loot filter, PoE 2: white and blue gear, flasks and traps in the campaign no longer show in the magenta "unknown" look, and quest items (Kabala Clan Relic, Book of Specialisation) and Sanctum keys show in quest green again.

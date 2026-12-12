@@ -26,6 +26,7 @@ import { freshLootFields, swapLootGameFields } from '@/web/woke/loot-filter/game
 import type { LootGameFieldsWidget } from '@/web/woke/loot-filter/game-fields'
 import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import { gearClassOf } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture } from '../../helpers/game-data'
 
@@ -291,5 +292,53 @@ describe('keepPoe2Conditions', () => {
     expect(doc.blocks.map(b => !!b.disabled)).toEqual([false, true, true, false])
     expect(doc.blocks[0].conditions.map(c => c.key)).toEqual(['Rarity'])
     expect(shared.map(c => c.key)).toEqual(['Rarity', 'Foulborn'])
+  })
+})
+
+describe('no PoE 2 drop falls to the unknown look', () => {
+  // A white Pathfinder Coat in Act 2 showed magenta (Guy 2026-12-12): plain
+  // gear below waystones had no rule. Every base the game drops, at each
+  // rarity, in the campaign and in maps, must meet a real rule.
+  it('every gear and flask base, normal, magic and rare, in Act 2 and at a waystone', () => {
+    const bases = items.filter(it => it.namespace === 'ITEM' && !/^\[DNT\]/.test(it.name))
+      .map(it => ({ name: it.name, cls: gearClassOf(it.craftable?.category, it.name, (it as { tags?: string[] }).tags ?? []) }))
+      .filter((b): b is { name: string, cls: string } => b.cls != null)
+    expect(bases.length).toBeGreaterThan(1000)
+    for (const level of ['1-REGULAR', '3-STRICT']) {
+      const doc = compose(level).doc
+      const unknown: string[] = []
+      for (const b of bases) {
+        // Flasks don't roll rare in PoE 2.
+        for (const rarity of /Flasks$/.test(b.cls) ? ['Normal', 'Magic'] : ['Normal', 'Magic', 'Rare']) {
+          for (const area of [20, 70]) {
+            const m = matchItem(doc, facts(copy([`Item Class: ${b.cls}`, `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Song'] : []), b.name, '--------', `Item Level: ${area}`]), area))
+            if (m.final?.block.tier === 'unknown') unknown.push(`${level} ${rarity} ${b.name} (${b.cls}) @${area}`)
+          }
+        }
+      }
+      expect(unknown.slice(0, 10)).toEqual([])
+    }
+  })
+  it('quest items show in quest green, in the campaign and at a waystone', () => {
+    const doc = compose('5-UBER-STRICT').doc
+    for (const area of [20, 70]) {
+      for (const [cls, name] of [['Quest Items', 'Kabala Clan Relic'], ['Quest Items', 'Book of Specialisation'], ['Instance Local Items', 'Book of Specialisation']]) {
+        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, 'Rarity: Normal', name, '--------']), area))
+        expect([name, m.final?.block.tier, m.visibility]).toEqual([name, 'questitems', 'Show'])
+      }
+    }
+  })
+  it('Brazier Trap and Iron Greaves in Act 2 meet a real rule', () => {
+    const doc = compose('3-STRICT').doc
+    for (const [cls, name] of [['Traps', 'Brazier Trap'], ['Boots', 'Iron Greaves'], ['Mana Flasks', 'Medium Mana Flask']]) {
+      for (const rarity of ['Normal', 'Magic']) {
+        const m = matchItem(doc, facts(copy([`Item Class: ${cls}`, `Rarity: ${rarity}`, name, '--------', 'Item Level: 20']), 20))
+        expect([name, rarity, m.final?.block.tier === 'unknown', m.visibility]).toEqual([name, rarity, false, 'Show'])
+      }
+    }
+  })
+  it('a white Pathfinder Coat in Act 2 shows in plain colours', () => {
+    const m = matchItem(compose('3-STRICT').doc, facts(copy(['Item Class: Body Armours', 'Rarity: Normal', 'Pathfinder Coat', '--------', 'Item Level: 22']), 22))
+    expect([m.final?.block.tier, m.visibility]).toEqual(['campaigngear', 'Show'])
   })
 })
