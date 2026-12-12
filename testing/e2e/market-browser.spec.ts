@@ -167,8 +167,11 @@ test('PoE 2: every category and item is listed, priced or not', async ({ overlay
   // A category poe.ninja prices nothing in is still listed, every item with "no price".
   await side.getByRole('button', { name: /^Unique Armours/ }).click()
   const row = panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first()
-  await expect(row).toContainText('Not on poe.ninja yet')
   await expect(row).toContainText('—')
+  // The dash says it once; the trend column stays empty, and the base sits under the name.
+  await expect(row).not.toContainText('Not on poe.ninja yet')
+  await expect(row.locator('[data-no-price-row]')).toHaveCount(1)
+  await expect(side.getByRole('button', { name: /^Forgemarks & Bloodmarks/ })).not.toContainText('…')
   await row.hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Ab Aeterno')
   await overlay.page.mouse.move(0, 0)
@@ -177,16 +180,16 @@ test('PoE 2: every category and item is listed, priced or not', async ({ overlay
   // Currency: poe.ninja's prices first, the rest of the game's currency after them.
   await side.getByRole('button', { name: /^Currency/ }).click()
   await expect(panel.locator('.w-row', { hasText: 'Divine Orb' }).first()).toBeVisible()
-  await expect(panel.locator('.w-row', { hasText: 'Not on poe.ninja yet' }).first()).toBeVisible()
+  await expect(panel.locator('.w-row:has([data-no-price-row])').first()).toBeVisible()
   await overlay.snap('poe2 currency with unpriced')
   // Skip low confidence hides what poe.ninja doesn't price.
   await panel.getByText('Skip low confidence').click()
-  await expect(panel.locator('.w-row', { hasText: 'Not on poe.ninja yet' })).toHaveCount(0)
+  await expect(panel.locator('.w-row:has([data-no-price-row])')).toHaveCount(0)
   await panel.getByText('Skip low confidence').click()
   // Back from another tab with the prices already loaded: still every item.
   await panel.getByRole('tab', { name: 'Movers' }).click()
   await panel.getByRole('tab', { name: 'Prices' }).click()
   await side.getByRole('button', { name: /^Unique Armours/ }).click()
-  await expect(panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first()).toContainText('Not on poe.ninja yet')
+  await expect(panel.locator('.w-row', { hasText: 'Ab Aeterno' }).first().locator('[data-no-price-row]')).toHaveCount(1)
   expect(overlay.errors).toEqual([])
 })
