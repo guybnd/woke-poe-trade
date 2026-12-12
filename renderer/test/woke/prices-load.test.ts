@@ -10,7 +10,7 @@ vi.mock('@/web/background/Leagues', () => ({
     selectedId: shallowRef('Mirage')
   })
 }))
-vi.mock('@/web/woke/market/hook', () => ({ emitWokePricesLoaded: () => {} }))
+vi.mock('@/web/woke/market/hook', () => ({ emitWokePricesLoaded: () => {}, setWokeStandIns: () => {} }))
 
 /* eslint-disable import/first */
 import { usePoeninja } from '@/web/background/Prices'
