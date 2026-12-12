@@ -43,6 +43,7 @@ import type { CurrencyItem, CurrencySettings } from './currency-weights'
 import { holdSteps } from './step-hold'
 import type { StepHold } from './step-hold'
 import type { BaseRow } from './weights'
+import { keepPoe2Conditions } from './game-conditions'
 
 // The safety net's rule names (safetyBlocks): items, uniques, stacks20...
 const NET_TIER = /^(items|uniques|stacks\d+)$/
@@ -302,6 +303,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // PoE 2 refuses a whole filter that names a base or class it doesn't know:
   // only the names in the game's own list (poe2/filter-names.ts).
   if (poe2) cfg.gameNames?.(next)
+  // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
+  if (poe2) keepPoe2Conditions(next)
   return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold }
 }
 
