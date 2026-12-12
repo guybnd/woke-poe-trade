@@ -53,7 +53,7 @@ export type Presets = ReturnType<typeof defaultPresets>
 export function poe2Filter (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null): FilterDoc {
   return poe2Composed(level, tweak, build).doc
 }
-export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null) {
+export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null, net2: Parameters<typeof composeFilter>[1]['prices']['net2'] = null) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
@@ -67,7 +67,7 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
     build,
     moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null, net2 },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,

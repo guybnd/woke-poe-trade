@@ -14,6 +14,10 @@ import { gearDrops2, realPile2, stepCounts, stepPile } from '@/web/woke/loot-fil
 import { runDrops } from '@/web/woke/loot-filter/shower'
 import { NAMES, drop, poe2, poe2Composed, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { matchItem } from '@/web/woke/loot-filter/match'
+import { safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
+import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
 
 const DROPS = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/base-drops.json'), 'utf8')).drops as Record<string, number>
 
@@ -180,5 +184,32 @@ describe('endgame rules in PoE 2', () => {
     // An uncorrupted unique is neither (the copy can't say), and a plain one doesn't match.
     expect(drop(['Item Class: Body Armours', 'Rarity: Unique', 'Some Unique', 'Pathfinder Coat', '--------', 'Item Level: 80'], 80)).toMatchObject({ vaalUnique: false, vaalUniqueMod: false })
     expect(doc.blocks.filter(b => /vaal/.test(b.tier ?? '')).every(b => !b.disabled)).toBe(true)
+  })
+})
+
+describe('the safety net in PoE 2', () => {
+  it("lists what our own skeleton hides that poe.ninja prices over the line, never the Loot tab's priced hides", () => {
+    const doc = poe2Filter('5-UBER-STRICT')
+    const lists = readLists2(poe2.items)
+    const target = lists.omens[0]
+    // A skeleton hide (woke->rest) for it, at the top.
+    const extra = parseFilter(`Hide # $type->woke->rest $tier->test
+\tBaseType == "${target}"
+`).blocks
+    const withHide = { ...doc, blocks: [...extra, ...doc.blocks] }
+    const prices = { divine: 100, item: (n: string) => n === target ? 50 : null, unique: () => null }
+    expect(safetyNet2(withHide, { lists, line: { on: true, minDiv: 0.1 }, prices }).plain).toContain(target)
+    // The same hide as a Loot tab row (woke->currency): your Lowest step, left alone.
+    const loot = parseFilter(`Hide # $type->woke->currency $tier->test
+\tBaseType == "${target}"
+`).blocks
+    expect(safetyNet2({ ...doc, blocks: [...loot, ...doc.blocks] }, { lists, line: { on: true, minDiv: 0.1 }, prices }).plain).not.toContain(target)
+  })
+  it("compose writes the net's rules on top, and none without prices", () => {
+    const c = poe2Composed('5-UBER-STRICT', undefined, null, () => ({ plain: ['Divine Orb'], unique: [] }))
+    expect(c.netCount).toBe(1)
+    const net = c.doc.blocks.filter(b => b.type === SAFETY_RULE_TYPE)
+    expect(net.some(b => b.conditions.some(x => x.key === 'BaseType' && x.values.includes('Divine Orb')))).toBe(true)
+    expect(poe2Composed('5-UBER-STRICT').doc.blocks.some(b => b.type === SAFETY_RULE_TYPE)).toBe(false)
   })
 })

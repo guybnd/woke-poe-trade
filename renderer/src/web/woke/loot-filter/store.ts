@@ -421,7 +421,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         loot: cfg().presets.currency.on ? prices.lootLookup.value : null,
         safety: cfg().safetyNet.on ? prices.safety.value : null,
         breakdown: cfg().presets.cheapUniques.on ? prices.breakdown.value : null,
-        pricedTypes: cfg().safetyNet.on ? prices.pricedTypes?.value : null
+        pricedTypes: cfg().safetyNet.on ? prices.pricedTypes?.value : null,
+        net2: cfg().safetyNet.on ? prices.net2?.value : null
       },
       dustList: dustList.value,
       heldBack,

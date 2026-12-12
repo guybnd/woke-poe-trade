@@ -66,6 +66,9 @@ export interface ComposeInput {
     breakdown: UniqueBreakdown | null
     // Types the price snapshot has at all.
     pricedTypes?: Set<string> | null
+    // PoE 2's safety net (poe2/safety2.ts, loaded on demand): what it lists
+    // for a filter; null before PoE 2's item lists and prices are in.
+    net2?: ((doc: FilterDoc) => NetList) | null
   }
   // Bases for the dust preset's price rule, or null.
   dustList: string[] | null
@@ -254,7 +257,20 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   let netStackCount = 0
   let netList = ''
   let netFresh: NetList | null = null
-  // PoE 2's safety net (never hide value) comes with its own prices (M2).
+  // PoE 2's safety net (poe2/safety2.ts): every item PoE 2's data knows,
+  // judged in an end-game waystone, shown when poe.ninja prices it at a tenth
+  // of a divine or more and the rest of the filter hides it. No prices: no net.
+  if (cfg.safetyNet.on && poe2 && cfg.prices.net2) {
+    const bases = cfg.prices.net2(next)
+    const netBlocks = safetyBlocks(bases)
+    if (cfg.presets.colourBlind.on) netBlocks.forEach(colourBlindActions)
+    const volume = cfg.presets.volume
+    if (volume.on && volume.percent < 100) netBlocks.forEach(b => scaleVolume(b, volume.percent))
+    insertBuildBlocks(next, netBlocks)
+    netStackCount = Object.values(bases.stacks ?? {}).reduce((n, l) => n + l.length, 0)
+    netCount = bases.plain.length + bases.unique.length + netStackCount
+    netList = JSON.stringify(bases)
+  }
   if (cfg.safetyNet.on && !poe2) {
     // woke: no prices (a new league, a fresh install) must not take the net
     // out of the file: the last list stays until there are prices again.
