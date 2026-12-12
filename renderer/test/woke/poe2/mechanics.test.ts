@@ -3,9 +3,9 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, expect, it, vi } from 'vitest'
-import { POE2_GUIDE, POE2_MECHANICS, POE2_NPC_MECHANIC } from '@/web/woke/mechanics/poe2/mechanics'
+import { ABYSS_OMENS, POE2_GUIDE, POE2_MECHANICS, POE2_NPC_MECHANIC } from '@/web/woke/mechanics/poe2/mechanics'
 import { mechanicCard } from '@/web/woke/mechanics/poe2/search'
-import { MECHANICS, gameMechanics, mechanicForZone, priceGroup } from '@/web/woke/mechanics/data'
+import { MECHANICS, gameMechanics, mechanicForZone, priceGroup, verdict } from '@/web/woke/mechanics/data'
 import { NPC_MECHANIC, mechanicForSpeaker, setNpcMechanics, zoneTracker } from '@/web/woke/mechanics/zone'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
@@ -23,7 +23,7 @@ const item = (ninjaType: string, name: string, chaos: number): PriceItem => ({ t
 const ITEMS: PriceItem[] = [
   item('Breach', 'Refined Sibilant Catalyst', 2000), item('Breach', 'Xoph\'s Catalyst', 20), item('Breach', 'Breach Splinter', 1), item('Breach', 'Breachstone', 600),
   item('Delirium', 'Ancient Potent Liquid Contempt', 2100), item('Fragments', 'Simulacrum', 380), item('Fragments', 'Simulacrum Splinter', 1.4),
-  item('Ritual', 'Omen of Chance', 4300), item('Ritual', 'An Audience with the King', 5), item('Ritual', 'Head of the King', 300),
+  item('Ritual', 'Omen of Chance', 4300), item('Ritual', 'Omen of Light', 1700), item('Ritual', 'An Audience with the King', 5), item('Ritual', 'Head of the King', 300),
   item('Expedition', 'Perfect Flux', 6100), item('Expedition', 'Expedition Logbook', 35), item('Expedition', 'Uhtred\'s Saga', 250), item('Fragments', 'Olroth\'s Reliquary Key', 13700),
   item('Abyss', 'Preserved Cranium', 2600), item('Abyss', 'Kurgal\'s Gaze', 3000), item('Fragments', 'Kulemak\'s Invitation', 400),
   item('Fragments', 'Victorious Fate', 1150), item('Fragments', 'Faded Crisis Fragment', 1440), item('Fragments', 'The Trialmaster\'s Reliquary Key', 40000)
@@ -118,5 +118,40 @@ describe('PoE 2 league mechanics', () => {
     expect(card.name).toBe('Delirium prices')
     expect(card.sections[0].rows?.[0]).toMatchObject({ label: 'Ancient Potent Liquid Contempt', chaos: 2100 })
     expect(card.actions[0]).toMatchObject({ tool: 'woke-mechanics' })
+  })
+
+  // Guy, 12 Dec: the Abyss card listed only bones. poe.ninja's real 1.0 replies
+  // file the Abyss omens under Ritual, which the card never read.
+  it("Abyss lists the Abyss omens, from poe.ninja's Ritual category, ahead of the bones", () => {
+    const fixture = (t: string) => JSON.parse(fs.readFileSync(path.join(__dirname, `../../../../testing/fixtures/http/poe.ninja/poe2/1.0-${t}.json`), 'utf8')) as { items: Array<{ id: string, name: string }>, lines: Array<{ id: string, primaryValue: number }> }
+    const rows = (t: string) => {
+      const reply = fixture(t.toLowerCase())
+      const names = new Map(reply.items.map(i => [i.id, i.name]))
+      return reply.lines.map(l => item(t, names.get(l.id)!, l.primaryValue))
+    }
+    const live = [...rows('Abyss'), ...rows('Ritual')]
+    const abyss = POE2_MECHANICS.find(m => m.id === 'abyss')!
+    expect(abyss.groups.map(g => g.label)).toEqual(['Omens', 'Bones', 'Gazes', 'Kulemak'])
+    expect(abyss.glanceAll).toBe(true)
+    expect(priceGroup(abyss.groups[0], live).map(r => r.item.name)).toEqual([
+      'Omen of Light', 'Omen of Abyssal Echoes', 'Omen of Sinistral Necromancy', 'Omen of Putrefaction', 'Omen of the Sovereign'
+    ])
+    expect(priceGroup(abyss.groups[1], live).map(r => r.item.name)).toHaveLength(7)
+    expect(verdict(abyss, live)?.best.item.name).toBe('Omen of Light')
+    // The game's eight Abyss omens, and no other omen.
+    const text = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/item-text.json'), 'utf8')).stackables as Record<string, unknown>
+    expect(Object.keys(text).filter(n => ABYSS_OMENS.test(n)).sort()).toEqual([
+      'Omen of Abyssal Echoes', 'Omen of Dextral Necromancy', 'Omen of Light', 'Omen of Putrefaction',
+      'Omen of Sinistral Necromancy', 'Omen of the Blackblooded', 'Omen of the Liege', 'Omen of the Sovereign'
+    ])
+    // Every bone the game has, the 1.0 waystone one included.
+    const bones = Object.keys(text).filter(n => abyss.groups[1].match!.test(n))
+    expect(bones).toContain('Ancient Jawbone')
+    expect(bones).toContain('Preserved Vertebrae')
+  })
+
+  it("only PoE 2's Abyss card shows every group; PoE 1's cards keep the first", () => {
+    expect(POE2_MECHANICS.filter(m => m.glanceAll).map(m => m.id)).toEqual(['abyss'])
+    expect(MECHANICS.filter(m => m.glanceAll)).toEqual([])
   })
 })

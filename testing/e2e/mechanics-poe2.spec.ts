@@ -1,5 +1,7 @@
 // League mechanics in PoE 2: PoE 2's own mechanics on the rail, their prices
 // and tips, and Ctrl+Space's card for one.
+import fs from 'fs'
+import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
 import { enter } from './poe2-world'
 import { expectTabsClearOfRail } from './mechanics-clear'
@@ -82,4 +84,41 @@ test("Ctrl+Space shows a PoE 2 mechanic's prices", async ({ overlay }) => {
     await expect(palette.getByText('Breach prices').first()).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
   await overlay.snap('poe2 search breach prices')
+})
+
+// poe.ninja's real 1.0 replies (12 Dec 2026): its Abyss category holds only the
+// bones; the Abyss omens are filed under Ritual with every other omen.
+const NINJA_1_0: Record<string, string> = {
+  Abyss: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-abyss.json', import.meta.url)), 'utf8'),
+  Ritual: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-ritual.json', import.meta.url)), 'utf8')
+}
+
+test("PoE 2's Abyss card shows the Abyss omens and every group, not only the bones", async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  const empty = JSON.stringify({ core: JSON.parse(NINJA_1_0.Abyss).core, items: [], lines: [] })
+  await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', route => {
+    const type = new URL(route.request().url()).searchParams.get('type') ?? ''
+    return route.fulfill({ contentType: 'application/json', body: NINJA_1_0[type] ?? empty })
+  })
+  await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => route.fulfill({ json: { core: JSON.parse(NINJA_1_0.Abyss).core, lines: [] } }))
+  await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-mechanics' }] })
+  await overlay.log(enter('MapAbyss_NoBoss', 'Abyssal Depths', 79))
+  const icon = overlay.dockIcon('mechanics')
+  await expect(icon).toBeVisible({ timeout: 20_000 })
+  const body = overlay.page.locator('body')
+  await expect(async () => {
+    await overlay.hoverDockIcon('mechanics')
+    await expect(overlay.page.getByText('Omen of Light').first()).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 30_000 })
+  // Omens first (Omen of Light is the priciest Abyss drop), then the bones.
+  await expect(body).toContainText('Best: Omen of Light')
+  for (const name of ['Omen of Abyssal Echoes', 'Omen of Sinistral Necromancy', 'Preserved Cranium', 'Preserved Collarbone', 'Preserved Jawbone']) {
+    await expect(body).toContainText(name)
+  }
+  for (const label of ['Omens', 'Bones']) await expect(overlay.page.locator('.w-group-label', { hasText: label }).first()).toBeVisible()
+  // poe.ninja prices no gazes and no Kulemak's Invitation yet: those groups stay off the card.
+  await expect(body).not.toContainText('poe.ninja has no prices for these')
+  // Not an Abyss omen: Ritual's own.
+  await expect(body).not.toContainText('Omen of Greater Exaltation')
+  await overlay.snap('poe2 abyss card')
 })

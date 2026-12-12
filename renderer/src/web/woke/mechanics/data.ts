@@ -54,6 +54,9 @@ export interface Mechanic {
   // Never the tab a fresh window opens on (PoE 2's league card, first in the
   // list only so its zones win).
   notDefault?: true
+  // The dock card shows every group's top rows, not only the first group's
+  // (PoE 2's Abyss: omens, bones, gazes and the key all drop there).
+  glanceAll?: true
 }
 
 const EXPEDITION_VENDORS: Record<string, string> = {

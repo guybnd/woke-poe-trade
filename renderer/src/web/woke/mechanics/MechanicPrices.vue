@@ -42,7 +42,7 @@ const props = withDefaults(defineProps<{
   mech: Mechanic
   items: PriceItem[]
   divine: number | null
-  // Glance mode: only the first group, this many rows.
+  // Glance mode: only the first group (every group with glanceAll), this many rows.
   top?: number
   // Thin-market prices leave the lists and can't be Best.
   skipThin?: boolean
@@ -63,7 +63,13 @@ const groups = computed(() => props.mech.groups.map(g => {
 }))
 const shownGroups = computed(() => props.top == null
   ? groups.value
-  : groups.value.slice(0, 1).map(g => ({ ...g, rows: g.rows.slice(0, props.top) })))
+  : (props.mech.glanceAll ? glanceGroups() : groups.value.slice(0, 1)).map(g => ({ ...g, rows: g.rows.slice(0, props.top) })))
+// Every group on the card, less the ones with nothing to show (no prices
+// yet): the first stays so the card never goes blank.
+function glanceGroups () {
+  const shown = props.items.length ? groups.value.filter(g => g.rows.length) : []
+  return shown.length ? shown : groups.value.slice(0, 1)
+}
 // Best: the top of the first group that has rows, as verdict() does.
 const pick = computed(() => {
   if (!props.skipThin && picked.value == null) return verdict(props.mech, props.items)
