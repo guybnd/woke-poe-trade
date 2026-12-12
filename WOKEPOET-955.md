@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-955
 title: Campaign guide moves on when going back to a zone
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -20,7 +20,27 @@ history:
     date: '2026-12-12T02:38:45.933Z'
     comment: Updated implementation link.
     id: a-2026-12-12t02-38-45-933z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1488 merged: going back to a zone (death, waypoint back, portal home
+      and back in) no longer moves the Campaign guide on, in both games.
+    date: '2026-12-12T02:43:21.492Z'
+    completionComment: true
+    id: c-2026-12-12t02-43-21-492z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-12T02:43:21.492Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-12T02:43:23.374Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1488'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR** Going back to a zone (waypoint back, death, portal home mid-zone and back in) moved the campaign guide forward. Fix in both games; branch campaign-revisit.
 
