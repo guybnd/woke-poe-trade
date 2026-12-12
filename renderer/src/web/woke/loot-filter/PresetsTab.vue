@@ -232,7 +232,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { Presets } from './presets'
 import { ARCHETYPES, DUST_ILVL, ITEM_TIER_MAX, ITEM_TIER_MIN, RECIPE_SLOTS, archetypeClasses, toggleWeaponClass, cheapCards, cheapCurrencyBases, cheapSplinters, cheapUniqueBases, isNeverSinkDustTier, neverSinkDustBases } from './presets'
-import { WEAPON_CLASSES } from './build-rules'
+import { gameWeaponClasses } from './build-rules'
 import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
 import { poeColour } from './colours'
@@ -287,8 +287,8 @@ const archetypeOptions = ARCHETYPES
   .map(a => ({ value: a.key, label: SHORT[a.key] ?? a.label }))
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
 const WEAPON_GROUPS = [
-  { label: 'One-handed', classes: WEAPON_CLASSES.filter(c => ONE_HANDED.includes(c)) },
-  { label: 'Two-handed', classes: WEAPON_CLASSES.filter(c => !ONE_HANDED.includes(c)) }
+  { label: 'One-handed', classes: gameWeaponClasses().filter(c => ONE_HANDED.includes(c)) },
+  { label: 'Two-handed', classes: gameWeaponClasses().filter(c => !ONE_HANDED.includes(c)) }
 ]
 function setArchetype (v: string) {
   const a = ARCHETYPES.find(x => x.key === v)
@@ -332,7 +332,7 @@ const uniqueNote = computed(() => {
   return priceNote(cheapUniqueBases(doc, props.store.prices.breakdown.value, p.value.cheapUniques.chaos, keep, guard()))
 })
 // Auto with no build hides nothing, so every chip shows as kept.
-const keptWeapons = computed(() => archetypeClasses(p.value, build.value?.weaponClasses ?? null) ?? WEAPON_CLASSES)
+const keptWeapons = computed(() => archetypeClasses(p.value, build.value?.weaponClasses ?? null) ?? gameWeaponClasses())
 function toggleWeapon (c: string) {
   p.value.weapons = toggleWeaponClass(p.value, build.value?.weaponClasses ?? null, c)
 }
@@ -341,8 +341,8 @@ const weaponNote = computed(() => {
   if (!keep) return 'No weapons in your PoB build yet, so nothing is hidden. Pick a build type or click a weapon type to hide it.'
   if (!keep.length) return 'Nothing kept: every white and blue weapon is hidden.'
   const custom = p.value.weapons.archetype === 'custom' ? 'Custom. ' : ''
-  const hidden = WEAPON_CLASSES.length - keep.length
-  return custom + (hidden ? `Keeps ${keep.length} of ${WEAPON_CLASSES.length} weapon types.` : 'Keeps every weapon type, so nothing is hidden.')
+  const hidden = gameWeaponClasses().length - keep.length
+  return custom + (hidden ? `Keeps ${keep.length} of ${gameWeaponClasses().length} weapon types.` : 'Keeps every weapon type, so nothing is hidden.')
 })
 
 const biggerSize = computed({

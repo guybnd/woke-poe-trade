@@ -11,6 +11,7 @@ import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-weights'
 import { OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
+import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
 import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import { ownTables2, category2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
@@ -75,10 +76,11 @@ function prices (uniqueEx: Record<string, number> = {}) {
   })
 }
 
-function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}) {
+function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}, tweak?: (p: ReturnType<typeof defaultPresets>) => void) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
+  tweak?.(p)
   const l = prices(uniqueEx)
   return composeFilter(`#TYPE: ${level}`, {
     presets: p,
@@ -219,5 +221,37 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     const ring = c.currencyItems.find(i => i.name === 'Amethyst Ring')!
     expect(ring.chase?.map(x => x.name)).toEqual(['Original Sin'])
     expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
+  })
+})
+
+describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', () => {
+  const caster = (p: ReturnType<typeof defaultPresets>) => { p.weapons = { on: true, archetype: 'caster', classes: [] } }
+
+  it('hides white and blue weapons of other builds in the campaign, and keeps yours', () => {
+    const doc = compose('3-STRICT', {}, caster).doc
+    const hide = doc.blocks.find(b => b.type === LV_GEAR_TYPE && b.visibility === 'Hide' && /other builds/.test(b.comment))!
+    const classes = hide.conditions.find(c => c.key === 'Class')!.values
+    expect(classes).toEqual(expect.arrayContaining(['Crossbows', 'Spears', 'Two Hand Maces', 'Quivers']))
+    expect(classes).not.toContain('Wands')
+    // PoE 1's classes never go in a PoE 2 filter.
+    expect(classes).not.toContain('Claws')
+    expect(hide.conditions.find(c => c.key === 'AreaLevel' && c.op === '<=')?.values).toEqual(['64'])
+    // A real PoE 2 magic two-hand mace in Act 2 hides; at a waystone it doesn't meet this rule.
+    const mace = matchItem(doc, facts(fixture('poe2/MagicItem.txt'), 20))
+    expect([mace.final?.block.type, mace.visibility]).toEqual([LV_GEAR_TYPE, 'Hide'])
+    expect(matchItem(doc, facts(fixture('poe2/MagicItem.txt'), 70)).final?.block.type).not.toBe(LV_GEAR_TYPE)
+    const wand = matchItem(doc, facts(copy(['Item Class: Wands', 'Rarity: Normal', 'Withered Wand', '--------', 'Item Level: 20']), 20))
+    expect(wand.visibility).toBe('Show')
+    // A rare for another build shows, dimmed.
+    const spear = matchItem(doc, facts(fixture('poe2/RareSpear.txt'), 20))
+    expect([spear.final?.block.type, spear.final?.block.tier, spear.visibility]).toEqual([LV_GEAR_TYPE, 's1', 'Show'])
+    expect(validateFilter(doc).map(p => p.message)).toEqual([])
+  })
+
+  it('writes no PoE 1-only levelling rules (links, socket colours, flasks)', () => {
+    const doc = compose('3-STRICT', {}, caster).doc
+    const keys = doc.blocks.filter(b => b.type === LV_GEAR_TYPE).flatMap(b => b.conditions.map(c => c.key))
+    for (const k of ['LinkedSockets', 'SocketGroup', 'HasInfluence', 'SynthesisedItem']) expect(keys).not.toContain(k)
+    expect(doc.blocks.some(b => b.type === LV_GEAR_TYPE && /Flask/.test(b.comment))).toBe(false)
   })
 })

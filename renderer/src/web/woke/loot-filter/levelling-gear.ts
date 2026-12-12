@@ -13,9 +13,10 @@ import type { CStep, CurrencySettings } from './currency-settings'
 import { CSTEP_NAMES } from './currency-settings'
 import { archetypeClasses } from './presets'
 import type { Presets } from './presets'
-import { WEAPON_CLASSES } from './build-rules'
+import { gameWeaponClasses } from './build-rules'
+import { isPoe2Loot } from './loot-game'
 import { allGearBases, baseInfo } from './gear-bases'
-import { lvConds, lvGate } from './levelling'
+import { lvConds, lvGate, lvLast } from './levelling'
 import { baseRankTable } from './base-ranks'
 import { LEVEL_NAMES } from './strictness'
 
@@ -66,6 +67,7 @@ export function clearLvDefences (c: Mode) {
 }
 
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
+const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Talismans', 'Wands']
 export interface LvTemplate {
   // Weapon classes kept; null keeps every one (Auto with no PoB weapons).
   weapons: string[] | null
@@ -75,11 +77,11 @@ export interface LvTemplate {
 }
 export function lvTemplate (c: Mode, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null): LvTemplate {
   const kept = archetypeClasses({ weapons } as Presets, build?.weaponClasses ?? null)
-  const list = kept ?? WEAPON_CLASSES
+  const list = kept ?? gameWeaponClasses()
   return {
     weapons: kept,
     defences: lvDefences(c, weapons, build?.rareBases ?? []),
-    shields: list.some(w => ONE_HANDED.includes(w)),
+    shields: list.some(w => (isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED).includes(w)),
     quivers: list.includes('Bows')
   }
 }
@@ -127,6 +129,9 @@ function gearBlock (step: CStep, conds: FilterCondition[], note: string, rgb: re
 
 // The last area level of each act (an act's own areas end there).
 export const ACT_END = { 1: 13, 2: 23, 3: 33, 4: 40, 5: 45, 6: 55 } as const
+// PoE 2 (data/poe2/areas.json): acts 1 to 4, then the interludes to 64.
+export const ACT_END2 = { 1: 15, 2: 32, 3: 45, 4: 53, 5: 60, 6: 64 } as const
+const actEnd = () => isPoe2Loot() ? ACT_END2 : ACT_END
 // A white or blue weapon is new when its base starts dropping within this
 // many levels of the area; a rare when within RARE_RECENT.
 export const WEAPON_RECENT = 5
@@ -135,6 +140,10 @@ const BAND = 5
 export const MS_EARLY = ["Runner's", "Sprinter's"]
 export const MS_LATE = ["Stallion's", "Gazelle's", "Cheetah's", "Hellion's"]
 const ARMOUR = ['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Shields']
+// PoE 2's shields are four classes (filter-names.json); a focus is a caster's
+// off-hand and always shows like armour.
+const SHIELDS2 = ['Bucklers', 'Crest Shields', 'Targes', 'Tower Shields']
+const ARMOUR2 = ['Helmets', 'Body Armours', 'Gloves', 'Boots', ...SHIELDS2, 'Foci']
 const JEWELLERY = ['Amulets', 'Rings', 'Belts']
 export const LV_JEWELLERY_BASES = [
   'Ruby Ring', 'Sapphire Ring', 'Topaz Ring', 'Two-Stone Ring',
@@ -212,9 +221,16 @@ export const LV_STEP_UNTIL: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 
 export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, level: number | null = null): FilterBlock[] {
   const lv = lvConds(cfg)
   if (!lv) return []
+  // What differs by game: where levelling ends, the acts, weapon and armour
+  // classes. PoE 2 has no links, socket colours, flask sizes, movement
+  // speed names or base ranks like PoE 1's, so those rules are PoE 1's only.
+  const poe1 = !isPoe2Loot()
+  const L = lvLast()
+  const A = actEnd()
+  const g = { weapons: gameWeaponClasses(), armour: poe1 ? ARMOUR : ARMOUR2, shields: poe1 ? ['Shields'] : SHIELDS2 }
   const until = (to: number) => lvConds(cfg, to)
   // From area `lo` to `hi`, inside the layer's own area.
-  const from = (lo: number, hi = 67): FilterCondition[] | null => {
+  const from = (lo: number, hi = L): FilterCondition[] | null => {
     const c = until(hi)
     if (!c) return null
     const ge = c.find(x => x.key === 'AreaLevel' && x.op === '>=')
@@ -236,6 +252,8 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // reading every base would leave baseInfo remembering them as unknown.
   let spared: string[] | null = null
   const spareConds = (conds: FilterCondition[]): FilterCondition[] => {
+    // PoE 2 has no influence, fracture or synthesis conditions, nor base ranks.
+    if (!poe1) return []
     if (!spared) {
       const special = baseRankTable()
       // Enshrouded bases (special-gear.ts's list).
@@ -248,7 +266,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     // Only the names this block could take (its classes, bases that drop by
     // its last area level): the list goes on every hidden block.
     const classes = conds.find(x => x.key === 'Class')?.values
-    const upTo = Number(conds.find(x => x.key === 'AreaLevel' && x.op === '<=')?.values[0] ?? 67)
+    const upTo = Number(conds.find(x => x.key === 'AreaLevel' && x.op === '<=')?.values[0] ?? L)
     const names = spared.filter(n => {
       const i = baseInfo(n)
       return (!classes || (i.cls != null && classes.includes(i.cls))) && (i.dropLevel ?? 0) <= upTo
@@ -268,34 +286,37 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const gear = ['Normal', 'Magic', 'Rare']
   const plain = ['Normal', 'Magic']
 
-  flaskBlocks(cfg, put, from)
+  if (poe1) flaskBlocks(cfg, put, from)
 
   // Links: 5- and 6-links always, 4-links until maps, 3-links until Act 3.
   // Your build's colours are louder on the Build tab.
-  byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
-  // Movement speed boots (pick A): 10 to 15% until Act 5, 20%+ until maps.
-  const boots = (to: number, mods: string[], note: string) => {
-    const c = until(to)
-    for (const r of ['Magic', 'Rare']) {
-      push(c && [...c, cond('Rarity', '', [r]), cond('Class', '==', ['Boots']), cond('HasExplicitMod', '', mods)], 3, note, BOOTS_RGB,
-        [...gearActions(3, RARITY_RGB[r]).filter(x => x.key !== 'SetBorderColor' && x.key !== 'MinimapIcon'), a('SetBorderColor', ...BOOTS_RGB, 255), a('PlayEffect', 'Cyan', 'Temp'), a('MinimapIcon', 1, 'Cyan', 'Hexagon')])
+  if (poe1) {
+    byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
+    // Movement speed boots (pick A): 10 to 15% until Act 5, 20%+ until maps.
+    const boots = (to: number, mods: string[], note: string) => {
+      const c = until(to)
+      for (const r of ['Magic', 'Rare']) {
+        push(c && [...c, cond('Rarity', '', [r]), cond('Class', '==', ['Boots']), cond('HasExplicitMod', '', mods)], 3, note, BOOTS_RGB,
+          [...gearActions(3, RARITY_RGB[r]).filter(x => x.key !== 'SetBorderColor' && x.key !== 'MinimapIcon'), a('SetBorderColor', ...BOOTS_RGB, 255), a('PlayEffect', 'Cyan', 'Temp'), a('MinimapIcon', 1, 'Cyan', 'Hexagon')])
+      }
     }
-  }
-  boots(ACT_END[5], MS_EARLY, 'boots with 10 to 15% movement speed')
-  boots(67, MS_LATE, 'boots with 20% movement speed or more')
-  byRarity(lv, gear, 3, '4-links', [cond('LinkedSockets', '>=', [4])])
-  byRarity(until(ACT_END[3]), gear, 2, '3-links', [cond('LinkedSockets', '>=', [3])])
-  // R-G-B for a Chromatic Orb at the vendor, small items only, until Act 3;
-  // later the Loot tab's Recipes decide.
-  for (const size of [[cond('Width', '<=', [2]), cond('Height', '<=', [2])], [cond('Width', '<=', [1]), cond('Height', '<=', [3])]]) {
-    byRarity(until(ACT_END[3]), plain, 1, 'small R-G-B items for a Chromatic Orb', [cond('SocketGroup', '', ['RGB']), ...size])
+    boots(A[5], MS_EARLY, 'boots with 10 to 15% movement speed')
+    boots(L, MS_LATE, 'boots with 20% movement speed or more')
+    byRarity(lv, gear, 3, '4-links', [cond('LinkedSockets', '>=', [4])])
+    byRarity(until(A[3]), gear, 2, '3-links', [cond('LinkedSockets', '>=', [3])])
+    // R-G-B for a Chromatic Orb at the vendor, small items only, until Act 3;
+    // later the Loot tab's Recipes decide.
+    for (const size of [[cond('Width', '<=', [2]), cond('Height', '<=', [2])], [cond('Width', '<=', [1]), cond('Height', '<=', [3])]]) {
+      byRarity(until(A[3]), plain, 1, 'small R-G-B items for a Chromatic Orb', [cond('SocketGroup', '', ['RGB']), ...size])
+    }
   }
 
   const weaponsOf = t.weapons
-  const others = weaponsOf ? WEAPON_CLASSES.filter(w => !weaponsOf.includes(w)) : []
-  const mine = weaponsOf ?? WEAPON_CLASSES
-  const offHands = [...(t.shields ? [] : ['Shields']), ...(t.quivers ? [] : ['Quivers'])]
-  const offBases = offDefenceBases(t.defences)
+  const others = weaponsOf ? g.weapons.filter(w => !weaponsOf.includes(w)) : []
+  const mine = weaponsOf ?? g.weapons
+  const offHands = [...(t.shields ? [] : g.shields), ...(t.quivers ? [] : ['Quivers'])]
+  // PoE 1's base table (gear-bases.ts) says each base's defences.
+  const offBases = poe1 ? offDefenceBases(t.defences) : []
 
   // Rares: jewellery and boots always, other gear of your template.
   push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(t.quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
@@ -303,44 +324,44 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const notMine = [...others, ...offHands]
   if (notMine.length) push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', notMine)], 1, 'rares for other builds', RARITY_RGB.Rare)
   // Armour in other defences, dimmed after Act 3.
-  if (offBases.length) push(from(ACT_END[3] + 1) && [...from(ACT_END[3] + 1)!, cond('Rarity', '', ['Rare']), cond('BaseType', '==', offBases)], 1, 'rare armour in other defences', RARITY_RGB.Rare)
-  const rareGear = [...ARMOUR.filter(c => c !== 'Boots' && !offHands.includes(c)), ...mine]
+  if (offBases.length) push(from(A[3] + 1) && [...from(A[3] + 1)!, cond('Rarity', '', ['Rare']), cond('BaseType', '==', offBases)], 1, 'rare armour in other defences', RARITY_RGB.Rare)
+  const rareGear = [...g.armour.filter(c => c !== 'Boots' && !offHands.includes(c)), ...mine]
   const big = [cond('Width', '>=', [2]), cond('Height', '>=', [3])]
   // Big rares (2x3 and up) one step quieter than small ones.
   push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), ...big], 1, 'big rares', RARITY_RGB.Rare)
-  push(until(ACT_END[3]) && [...until(ACT_END[3])!, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 2, 'every rare until Act 3', RARITY_RGB.Rare)
-  for (const [lo, hi] of bands(ACT_END[3] + 1, 67)) {
+  push(until(A[3]) && [...until(A[3])!, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 2, 'every rare until Act 3', RARITY_RGB.Rare)
+  for (const [lo, hi] of bands(A[3] + 1, L)) {
     const c = from(lo, hi)
     push(c && [...c, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), cond('DropLevel', '>=', [lo - RARE_RECENT])], 2, `rares on a recent base (area ${lo} to ${hi})`, RARITY_RGB.Rare)
   }
   push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 1, 'rares on an older base', RARITY_RGB.Rare)
 
   // White and blue weapons of your type on a new base; other types hidden.
-  for (const [lo, hi] of bands(1, 67)) {
+  for (const [lo, hi] of bands(1, L)) {
     const c = from(lo, hi)
     byRarity(c, plain, 2, `your weapons on a new base (area ${lo} to ${hi})`, [cond('Class', '==', mine), cond('DropLevel', '>=', [Math.max(1, lo - WEAPON_RECENT)])])
   }
   // Exotic bases (base ranks x1, x2) never hide here: the rules below
   // (NeverSink's or our skeleton's) show them.
-  const ranks = baseRankTable()
+  const ranks = poe1 ? baseRankTable() : { x1: [], x2: [] }
   const exotic = [...ranks.x1, ...ranks.x2]
   const notExotic = exotic.length ? [cond('BaseType', '!=', exotic)] : []
   const offPlain = offBases.filter(b => !exotic.includes(b))
   if (notMine.length) push(lv && [...lv, cond('Rarity', '', plain), cond('Class', '==', notMine), ...notExotic], 0, 'white and blue gear for other builds', RARITY_RGB.Normal)
-  if (offPlain.length) push(from(ACT_END[1] + 1) && [...from(ACT_END[1] + 1)!, cond('Rarity', '', plain), cond('BaseType', '==', offPlain)], 0, 'white and blue armour in other defences', RARITY_RGB.Normal)
+  if (offPlain.length) push(from(A[1] + 1) && [...from(A[1] + 1)!, cond('Rarity', '', plain), cond('BaseType', '==', offPlain)], 0, 'white and blue armour in other defences', RARITY_RGB.Normal)
   // Your armour (and quivers for bows): every white and blue piece in Act 1,
   // then on a new base. NeverSink's levelling rules are off (retireNeverSink),
   // so what nothing here shows is hidden by its last layer.
-  const myArmour = [...ARMOUR.filter(c => !offHands.includes(c)), ...(t.quivers ? ['Quivers'] : [])]
-  byRarity(until(ACT_END[1]), plain, 1, 'your armour in Act 1', [cond('Class', '==', myArmour)])
-  for (const [lo, hi] of bands(ACT_END[1] + 1, 67)) {
+  const myArmour = [...g.armour.filter(c => !offHands.includes(c)), ...(t.quivers ? ['Quivers'] : [])]
+  byRarity(until(A[1]), plain, 1, 'your armour in Act 1', [cond('Class', '==', myArmour)])
+  for (const [lo, hi] of bands(A[1] + 1, L)) {
     byRarity(from(lo, hi), plain, 1, `your armour on a new base (area ${lo} to ${hi})`, [cond('Class', '==', myArmour), cond('DropLevel', '>=', [lo - WEAPON_RECENT])])
   }
 
   // Jewellery (pick A): every white and blue piece until Act 2, the useful
   // bases until Act 6.
-  byRarity(until(ACT_END[2]), plain, 2, 'jewellery until Act 2', [cond('Class', '==', JEWELLERY)])
-  byRarity(until(ACT_END[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', LV_JEWELLERY_BASES)])
+  byRarity(until(A[2]), plain, 2, 'jewellery until Act 2', [cond('Class', '==', JEWELLERY)])
+  if (poe1) byRarity(until(A[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', LV_JEWELLERY_BASES)])
   return out
 }
 

@@ -17,7 +17,7 @@
     <div :class="$style.row">
       <span :class="$style.lab">Weapons</span>
       <div :class="$style.chips" data-levelling-weapons>
-        <WChip v-for="k in WEAPON_CLASSES" :key="k" clickable :active="kept.includes(k)" :aria-pressed="kept.includes(k)" @click="toggleWeapon(k)">{{ k }}</WChip>
+        <WChip v-for="k in weaponClasses" :key="k" clickable :active="kept.includes(k)" :aria-pressed="kept.includes(k)" @click="toggleWeapon(k)">{{ k }}</WChip>
       </div>
     </div>
 
@@ -51,7 +51,8 @@ import LabelPreview from './LabelPreview.vue'
 import type { LootFilterWidget } from './widget'
 import type { LootFilterStore } from './store'
 import { ARCHETYPES, archetypeClasses, toggleWeaponClass } from './presets'
-import { BUILD_RULE_TYPE, LEVELLING_BELOW, WEAPON_CLASSES } from './build-rules'
+import { BUILD_RULE_TYPE, gameBuildRules } from './build-rules'
+import { isPoe2Loot } from './loot-game'
 import type { BuildRuleSwitches } from './build-rules'
 import { COLOUR_NAME } from '../pob-builds/build-model'
 import { DEFENCE_CHIPS, clearLvDefences, lvDefences, setLvDefences } from './levelling-gear'
@@ -66,7 +67,10 @@ const input = computed(() => props.store.buildInput.value)
 // type). Shared with the Presets tab's "only weapons for" switch.
 const ARCH_ICONS: Record<string, string> = { auto: 'fas fa-file-code', caster: 'fas fa-hat-wizard', melee: 'fas fa-hand-fist', bow: 'fas fa-bullseye', minion: 'fas fa-skull' }
 const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label, icon: ARCH_ICONS[a.key] }))
-const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? WEAPON_CLASSES)
+// This game's weapon classes and levelling end (build-rules.ts).
+const game = gameBuildRules()
+const weaponClasses = game.weaponClasses
+const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? weaponClasses)
 const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases ?? []))
 function setArchetype (v: string) {
   const a = ARCHETYPES.find(x => x.key === v)
@@ -91,13 +95,15 @@ const buildRows = computed(() => {
   const list = (xs: string[]) => xs.length > 4 ? `${xs.slice(0, 4).join(', ')} +${xs.length - 4}` : xs.join(', ')
   const coloured = b.linkColours.filter(x => x !== 'w')
   const rows: Array<{ key: keyof BuildRuleSwitches, label: string, detail: string, tier: string, sample: string }> = [
-    { key: 'gems', label: 'Show my gems', tier: 'gems', sample: b.gems[0] ?? 'Gem', detail: `${b.gems.length} gems, while levelling (area level below ${LEVELLING_BELOW})` },
+    { key: 'gems', label: 'Show my gems', tier: 'gems', sample: b.gems[0] ?? 'Gem', detail: `${b.gems.length} gems, while levelling (area level below ${game.levellingBelow})` },
     { key: 'links', label: 'Linked items in my colours', tier: coloured.length >= 4 ? 'links4' : 'links3', sample: 'Linked item', detail: coloured.length >= 2 ? `${coloured.map(x => COLOUR_NAME[x]).join('-')} main link, 3- and 4-links, while levelling` : 'The main link needs 2+ coloured gems' },
     { key: 'uniques', label: 'My uniques', tier: 'uniques', sample: b.uniqueBases[0] ?? 'Unique', detail: b.uniqueBases.length ? `Bases: ${list(b.uniqueBases)}` : 'No uniques in the build' },
     { key: 'bases', label: 'My rare bases', tier: 'bases', sample: b.rareBases[0] ?? 'Rare', detail: b.rareBases.length ? list(b.rareBases) : 'No rare items in the item set for your level' },
-    { key: 'hideWeapons', label: 'Hide other weapon types while levelling', tier: 'otherweapons', sample: 'Other weapon', detail: b.weaponClasses.length ? `White and blue only; keeps ${b.weaponClasses.join(', ')} (${WEAPON_CLASSES.length - b.weaponClasses.length} types hidden)` : 'No weapon in the build' }
+    { key: 'hideWeapons', label: 'Hide other weapon types while levelling', tier: 'otherweapons', sample: 'Other weapon', detail: b.weaponClasses.length ? `White and blue only; keeps ${b.weaponClasses.join(', ')} (${weaponClasses.length - b.weaponClasses.length} types hidden)` : 'No weapon in the build' }
   ]
-  return rows.map(r => ({ ...r, block: props.config.buildRules[r.key] ? buildBlock(r.tier) : null }))
+  // PoE 2: gems drop uncut and sockets have no colours, so no gem or link rules.
+  const shown = isPoe2Loot() ? rows.filter(r => r.key !== 'gems' && r.key !== 'links') : rows
+  return shown.map(r => ({ ...r, block: props.config.buildRules[r.key] ? buildBlock(r.tier) : null }))
 })
 </script>
 

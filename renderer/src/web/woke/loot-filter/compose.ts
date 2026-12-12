@@ -19,7 +19,7 @@ import type { Presets, UniqueBreakdown } from './presets'
 import { applyEdits } from './edits'
 import { applyGear } from './gear'
 import type { EditStatus, FilterEdit } from './edits'
-import { buildRuleBlocks, insertBuildBlocks } from './build-rules'
+import { POE2_BUILD_RULES, buildRuleBlocks, insertBuildBlocks } from './build-rules'
 import type { BuildRuleInput, BuildRuleSwitches } from './build-rules'
 import { NET_GROUPS, applyPriceMoves, movesOutOfPlace } from './economy'
 import type { EconomyGroup, PriceLookup, PriceMove } from './economy'
@@ -190,18 +190,22 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     applyMapFloor(next, migrated.currency)
     applyMapLooks(next, migrated.currency)
   }
-  const input = poe2 ? null : cfg.build
+  const input = cfg.build
   // Gear while levelling (Loot › Levelling): over NeverSink's levelling
-  // gear, under the build rules, presets and your own rules.
-  if (currency && !poe2) {
-    retireNeverSinkLevelling(next, migrated.currency)
-    insertBuildBlocks(next, [...questlikeBlocks(), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
+  // gear, under the build rules, presets and your own rules. PoE 2 gets the
+  // same template rules on its own classes (levelling-gear.ts).
+  if (currency) {
+    if (!poe2) retireNeverSinkLevelling(next, migrated.currency)
+    insertBuildBlocks(next, [...(poe2 ? [] : questlikeBlocks()), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
   }
   if (cfg.ownBase || poe2) ownGearHideFrom(next, currency && !poe2 ? lvConds(migrated.currency) : null, poe2)
   // Build rules go in first, so edits to them (restyles) apply on top.
   let buildCount = 0
   if (input) {
-    const blocks = buildRuleBlocks(input, cfg.buildRules)
+    // PoE 2: gems drop uncut and sockets have no colours (build-rules2.ts).
+    const blocks = poe2
+      ? buildRuleBlocks({ ...input, gems: [], linkColours: [] }, { ...cfg.buildRules, gems: false, links: false }, POE2_BUILD_RULES)
+      : buildRuleBlocks(input, cfg.buildRules)
     insertBuildBlocks(next, blocks)
     buildCount = blocks.length
   }

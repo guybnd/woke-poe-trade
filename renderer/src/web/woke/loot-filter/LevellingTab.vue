@@ -18,6 +18,9 @@
       <span class="text-xs w-dim">{{ layerNote }}</span>
     </div>
 
+    <!-- PoE 1's levelling currency and timeline; PoE 2 has the build template
+         (BuildSection) on its own classes for now. -->
+    <template v-if="!poe2">
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.currency" size="sm" />Currency while levelling</h3>
     <p class="text-xs w-dim">At least Normal below maps, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
     <div :class="$style.grid">
@@ -43,6 +46,7 @@
         </div>
       </template>
     </div>
+    </template>
 
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.build" size="sm" />Your build</h3>
     <BuildSection :config="config" :store="store" :class="$style.build" />
@@ -57,6 +61,7 @@ import BuildSection from './BuildSection.vue'
 import { LEVELLING_ICONS } from './section-icons'
 import { LV_CURRENCY, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from './levelling'
 import type { LvGate } from './levelling'
+import { isPoe2Loot } from './loot-game'
 import type { LootFilterWidget } from './widget'
 import type { LootFilterStore } from './store'
 
@@ -67,14 +72,18 @@ const INFO = `The Loot tab's rules for acts 1 to 10 and hideouts.
 - Everywhere: one look from Act 1 to the endgame.
 - Levelling rules keep supplies, uniques and gems visible below maps when their price would hide them.
 - They stop at area level 68 by themselves: no filter to switch.`
-const GATES = LV_GATES.map(g => ({ value: String(g.value), label: g.label }))
+const poe2 = isPoe2Loot()
+// PoE 2 has no act 8 gate, and its maps (waystones) start at 65.
+const GATE_NOTES2: Record<number, string> = { 2: 'From Act 1 to the endgame, hideouts too.', 0: 'Area level 65 and up (waystones). Below that, the filter rules decide.' }
+const GATES = LV_GATES.filter(g => !poe2 || g.value !== 1).map(g => ({ value: String(g.value), label: g.label }))
 const gate = computed(() => lvGate(c.value))
-const gateNote = computed(() => LV_GATES.find(g => g.value === gate.value)!.note)
+const gateNote = computed(() => poe2 ? GATE_NOTES2[gate.value] ?? '' : LV_GATES.find(g => g.value === gate.value)!.note)
 const layer = computed(() => lvOn(c.value))
 const lvOk = computed(() => lvConds(c.value) != null)
 const layerNote = computed(() => gate.value === 0
   ? 'Only with the Loot looks below maps.'
-  : layer.value ? 'On: below maps these rules replace NeverSink\'s levelling rules.' : 'Off: prices and NeverSink\'s levelling rules decide below maps.')
+  : poe2 ? (layer.value ? 'On: in the campaign your build template decides weapons and armour.' : 'Off: every weapon and armour type shows in the campaign.')
+    : layer.value ? 'On: below maps these rules replace NeverSink\'s levelling rules.' : 'Off: prices and NeverSink\'s levelling rules decide below maps.')
 
 // "Also below maps" as an act timeline (Guy's pick B, 2026-11-28): one bar
 // per rule across Act 1 to maps, coloured by look; the details on hover.
