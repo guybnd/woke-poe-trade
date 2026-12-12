@@ -18,7 +18,7 @@ const CASES = [
 ]
 
 for (const c of CASES) {
-  test(`${c.game}: defence row, quality note, box hovers, roll picks, one range bar`, async ({ overlay }) => {
+  test(`${c.game}: defence row, box hovers, roll picks, one range bar`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
     await overlay.boot(c.game === 'poe2'
       ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
@@ -38,8 +38,6 @@ for (const c of CASES) {
     // The row has the range bar; the picked header number keeps only its number.
     await expect(es.locator('[data-range]')).toHaveCSS('visibility', 'hidden')
 
-    await expect(row.locator('[data-q20-note]')).toHaveText('at 20% quality')
-    await expect(row.locator('[data-q20-note]')).toHaveAttribute('title', /trade site compares this number at 20% quality/)
     const [min, max] = [row.locator('input').nth(0), row.locator('input').nth(1)]
     await expect(min).toHaveAttribute('title', /^Search minimum: listings need at least \d+\./)
     await expect(max).toHaveAttribute('title', /^Search maximum/)

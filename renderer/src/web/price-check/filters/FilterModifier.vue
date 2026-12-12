@@ -44,9 +44,8 @@
         <slot name="inputs">
           <div v-if="showInputs"
             class="flex items-baseline gap-x-1 shrink-0 ml-auto">
-            <!-- woke: the trade site compares defences and DPS at 20% quality: say so in words, spaced off the number. -->
-            <div v-if="showQ20Notice" data-q20-note
-              :class="$style.qualityLabel" :title="`Searched as if at ${calcQuality}% quality: the trade site compares this number at ${calcQuality}% quality, so items with less quality still match fairly.`">at {{ calcQuality }}% quality</div>
+            <div v-if="showQ20Notice"
+              :class="$style.qualityLabel">{{ t('item.prop_quality', [calcQuality]) }}</div>
             <woke-swap-element v-if="hasSwap" :filter="filter" />
             <woke-swap-marker v-if="hasSwap" :filter="filter" />
             <woke-mod-worth-tag v-if="!filter.group" :stat-ref="filter.statRef" :item="item" />
@@ -656,7 +655,7 @@ export default defineComponent({
 .clearNums:hover { color: #fff; }
 
 .qualityLabel {
-  padding: 0 theme('spacing.1') 0 theme('spacing.2');
+  padding-right: theme('spacing.1');
   color: theme('colors.gray.500');
   font-size: calc(0.8125rem * var(--w-text-user, 1));
   white-space: nowrap;
