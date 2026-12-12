@@ -26,7 +26,7 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })
   const panel = overlay.widget('woke-mechanics')
   const rail = panel.getByRole('tablist')
-  await expect(rail.getByRole('tab')).toHaveCount(7)
+  await expect(rail.getByRole('tab')).toHaveCount(8)
   await expect(rail.getByRole('tab', { name: /Trials|TRL/ })).toBeVisible()
   // PoE 1's mechanics aren't there.
   await expect(rail.getByRole('tab', { name: /Delve|DLV/ })).toHaveCount(0)

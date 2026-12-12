@@ -29,6 +29,7 @@ const ITEMS: PriceItem[] = [
   item('Delirium', 'Ancient Potent Liquid Contempt', 2100), item('Fragments', 'Simulacrum', 380), item('Fragments', 'Simulacrum Splinter', 1.4),
   item('Ritual', 'Omen of Chance', 4300), item('Ritual', 'Omen of Light', 1700), item('Ritual', 'An Audience with the King', 5), item('Ritual', 'Head of the King', 300),
   item('Expedition', 'Perfect Flux', 6100), item('Expedition', 'Expedition Logbook', 35), item('Expedition', 'Uhtred\'s Saga', 250), item('Fragments', 'Olroth\'s Reliquary Key', 13700),
+  item('Fragments', 'Origin Core', 900), item('Fragments', "The Arbiter's Reliquary Key", 5000),
   item('Verisium', 'Exceptional Verisium', 90), item('Expedition', 'Exotic Coinage', 4),
   item('Abyss', 'Preserved Cranium', 2600), item('Abyss', 'Kurgal\'s Gaze', 3000), item('Fragments', 'Kulemak\'s Invitation', 400),
   item('Fragments', 'Victorious Fate', 1150), item('Fragments', 'Faded Crisis Fragment', 1440), item('Fragments', 'The Trialmaster\'s Reliquary Key', 40000)
@@ -75,6 +76,10 @@ describe('PoE 2 league mechanics', () => {
         Abyss_Hub: 'abyss',
         MapAbyss_NoBoss: 'abyss',
         Sanctum_1_Foyer_1: 'ultimatum',
+        // Atlas citadels and the Tower of Origins (Guy, 12 Dec).
+        MapUberBoss_CopperCitadel: 'citadels',
+        MapUberBoss_StoneCitadel: 'citadels',
+        MapUberBoss_Divinity: 'citadels',
         // Conquerors of Wraeclast (1.0): acts, Atlas castles, and the two
         // with "Ritual" in their id.
         Conquerors_ForestCamp: 'conquerors',
@@ -174,6 +179,7 @@ describe('PoE 2 league mechanics', () => {
     expect(hits('breach', 'Wombgifts')).toContain('Revelatory Wombgift')
     expect(hits('expedition', 'Verisium and crests')).toEqual(expect.arrayContaining(['Liquid Verisium', 'Exceptional Verisium']))
     expect(hits('expedition', 'Logbooks and sagas')).toContain("Aldur's Saga")
+    expect(hits('citadels', 'Origin fragments').sort()).toEqual(['Origin Core', 'Origin Cradle', 'Origin Spark'])
     // The Trials card no longer claims the Azmeri or Twilight keys.
     expect(hits('ultimatum', 'Trial of the Sekhemas').some(n => /Azmeri|Twilight/.test(n))).toBe(false)
     // Aldur's Saga filed under Ritual on poe.ninja still lands on Expedition, not on Ritual's omens.
@@ -206,12 +212,14 @@ describe('PoE 2 league mechanics', () => {
       expect(items.find(i => i.name === 'Ancient Potent Liquid Contempt')).toMatchObject({ chaos: 4000, day1: true })
       expect(items.find(i => i.name === 'Simulacrum')).toMatchObject({ day1: true })
       const delirium = POE2_MECHANICS.find(m => m.id === 'delirium')!
-      expect(priceGroup(delirium.groups[0], items).map(r => r.item.name)).toEqual(['Ancient Potent Liquid Contempt', 'Liquid Paranoia'])
+      expect(priceGroup(delirium.groups[0], items).map(r => r.item.name)).toEqual(['Liquid Paranoia', 'Ancient Potent Liquid Contempt'])
       expect(priceGroup(delirium.groups[1], items).map(r => r.item.name)).toEqual(['Simulacrum'])
+      // Live prices first, estimates under them, however high (Guy, 12 Dec).
+      expect(priceGroup(delirium.groups[0], items).map(r => r.item.day1 ?? false)).toEqual([false, true])
       // Ctrl+Space tags them too.
       const ctx = { price: () => null, items: [], tools: new Set(), divine: null, now: 0, league: null } as unknown as LookupContext
       const card = mechanicCard(delirium, ctx, items)
-      expect(card.sections[0].rows?.map(r => [r.label, r.note])).toEqual([['Ancient Potent Liquid Contempt', 'est.'], ['Liquid Paranoia', undefined]])
+      expect(card.sections[0].rows?.map(r => [r.label, r.note])).toEqual([['Liquid Paranoia', undefined], ['Ancient Potent Liquid Contempt', 'est.']])
       // A stand-ins-only load of a new league: the last live load is another
       // league's, so its rows don't count as live here.
       setWokeStandIns(db, 'Next League')

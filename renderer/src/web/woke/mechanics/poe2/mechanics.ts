@@ -141,6 +141,22 @@ export const POE2_MECHANICS: Mechanic[] = [
       'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'
     ],
     zone: /^Sanctum_|Ultimatum|Trial ?of ?Chaos/i
+  },
+  {
+    // The Atlas citadels (Copper, Iron, Stone): their bosses drop the Origin
+    // pieces for the Tower of Origins (MapUberBoss_Divinity), Guy 12 Dec.
+    id: 'citadels',
+    label: 'Citadels',
+    short: 'CIT',
+    icon: 'fas fa-chess-rook',
+    groups: [
+      { label: 'Origin fragments', match: /^Origin (Core|Cradle|Spark)$/ },
+      { label: 'Arbiter key', match: /^The Arbiter's Reliquary Key$/ }
+    ],
+    tips: [
+      'The citadel bosses drop the Origin pieces: the Spark and the Cradle combine in the Tower of Origins, and the Core goes to its apex.'
+    ],
+    zone: /^MapUberBoss_(Copper|Iron|Stone)Citadel|^MapUberBoss_Divinity$/
   }
 ]
 
@@ -192,5 +208,10 @@ export const POE2_GUIDE: Record<string, MechanicGuide> = {
     kind: 'zone',
     gets: 'Trial of Chaos fates and Inscribed Ultimatums, Trial of the Sekhemas Baryas, fragments and keys, by price.',
     when: ['You enter the Trial of the Sekhemas', 'The Trialmaster speaks']
+  },
+  citadels: {
+    kind: 'zone',
+    gets: 'The Origin Core, Cradle and Spark from the citadel bosses, and the Arbiter key, by price.',
+    when: ['You enter the Copper, Iron or Stone Citadel, or the Tower of Origins']
   }
 }

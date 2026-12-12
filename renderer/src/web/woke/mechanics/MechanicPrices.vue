@@ -18,7 +18,7 @@
       <div v-for="row in g.rows" :key="row.item.name" class="w-row" :class="$style.priceGrid">
         <span v-item-tip="row.item" class="flex items-center gap-1" :class="$style.name">
           <WIcon v-if="row.kind" :src="row.kind.icon" :title="`The ${row.kind.label}`" />
-          <WIcon v-else :src="ninjaIcon(row.item.type, row.item.name) ?? ninjaArt(row.item.type, row.item.name)" fallback="fas fa-coins" /><span :class="$style.label">{{ row.rowName ?? row.item.name }}</span><span v-if="row.tag" class="w-faint ml-1 text-xs" :class="$style.tag">{{ row.tag }}</span>
+          <WIcon v-else :src="rowIcon(row.item)" fallback="fas fa-coins" /><span :class="$style.label">{{ row.rowName ?? row.item.name }}</span><span v-if="row.tag" class="w-faint ml-1 text-xs" :class="$style.tag">{{ row.tag }}</span>
           <span v-if="row.item.day1" class="w-faint ml-1 text-xs" :class="$style.tag" :title="EST_TITLE" data-est>est.</span>
           <span v-if="row === g.best && !g.unranked" class="w-up ml-1" :class="$style.best">best</span>
         </span>
@@ -62,7 +62,7 @@ const groups = computed(() => props.mech.groups.map(g => {
   const pickedKind = g.kindOf ? g.kinds?.find(k => k.id === picked.value) : undefined
   // A day-one stand-in is listed (marked est.) but is never Best.
   const live = rows.filter(r => !r.item.day1)
-  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, best: live[0], next: live[1], max: rows[0]?.chaos ?? 0, unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
+  return { label: g.unit ? `${g.label} (per ${g.unit})` : g.label, unit: g.unit, rows, best: live[0], next: live[1], max: Math.max(0, ...(live.length ? live : rows).map(r => r.chaos)), unranked: g.unranked, thinOnly, kinds: g.kinds, picked: pickedKind }
 }))
 const shownGroups = computed(() => props.top == null
   ? groups.value
@@ -81,10 +81,15 @@ const pick = computed(() => {
   const g = groups.value.find(x => x.rows.length || x.thinOnly)
   return g?.best && !g.unranked ? { best: g.best, next: g.next } : null
 })
+// Thaumaturgic Flux levels 1 to 7 have no art in the item data: they borrow level 20's.
+function rowIcon (item: PriceItem): string | undefined {
+  return ninjaIcon(item.type, item.name) ?? ninjaArt(item.type, item.name) ??
+    (/ \(Level \d+\)$/.test(item.name) ? ninjaIcon(item.type, item.name.replace(/\(Level \d+\)$/, '(Level 20)')) ?? undefined : undefined)
+}
 const EST_TITLE = "Estimate: poe.ninja has no price yet, so this is the last league's first-days price (or a guess from its filter tier)."
 
 function barWidth (chaos: number, max: number) {
-  return max > 0 ? `${Math.max(3, chaos / max * 100)}%` : '0%'
+  return max > 0 ? `${Math.min(100, Math.max(3, chaos / max * 100))}%` : '0%'
 }
 </script>
 
