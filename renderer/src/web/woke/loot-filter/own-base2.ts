@@ -39,8 +39,12 @@ function levelIn (strictness: string | null): number {
 }
 
 // Waystones by tier band; the Loot tab's rows for them go above.
-function waystoneBlocks (): string[] {
-  return WAYSTONE_BANDS.flatMap((band, i) => [
+function waystoneBlocks (from = 1): string[] {
+  // The Loot tab's Waystones page: "Show waystones from tier", past 16 none.
+  const floor = from > 1
+    ? [`Hide # $type->${OWN_REST_TYPE} $tier->mapsbelow`, '\tClass == "Waystones"', `\tWaystoneTier < ${Math.min(17, from)}`, '\tSetFontSize 18', '']
+    : []
+  return [...floor, ...WAYSTONE_BANDS.flatMap((band, i) => [
     `Show # $type->${OWN_REST_TYPE} $tier->maps${band.from}`,
     '\tClass == "Waystones"',
     `\tWaystoneTier >= ${band.from}`,
@@ -52,7 +56,7 @@ function waystoneBlocks (): string[] {
     ...(band.sound ? [`\tPlayAlertSound ${band.sound} 300`] : []),
     ...(band.icon ? [`\tMinimapIcon ${band.icon}`] : []),
     ''
-  ])
+  ])]
 }
 
 // Vaal uniques (the parity table's unique specials, 2026-12-12): PoE 1's
@@ -89,7 +93,7 @@ export function vaalUniqueBlocks (): FilterBlock[] {
   return blocks
 }
 
-export function ownBaseText2 (strictness: string | null, cap: number | null = null): string {
+export function ownBaseText2 (strictness: string | null, cap: number | null = null, waystonesFrom = 1): string {
   const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
   const t = tuning()
   const flasksOff = level >= t.flasksOffFrom
@@ -194,7 +198,7 @@ export function ownBaseText2 (strictness: string | null, cap: number | null = nu
     '\tSetBackgroundColor 53 13 13 255',
     '\tMinimapIcon 2 Brown Star',
     '',
-    ...waystoneBlocks(),
+    ...waystoneBlocks(waystonesFrom),
     `Show # $type->${OWN_REST_TYPE} $tier->rares`,
     '\tRarity Rare',
     `\tClass == ${quoted(GEAR_CLASSES_2)}`,

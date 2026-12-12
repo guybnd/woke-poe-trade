@@ -235,3 +235,16 @@ describe('levelling off-hands in PoE 2', () => {
     expect(verdict(doc, white('Foci', 'Antler Focus', 12), 12).visibility).toBe('Hide')
   })
 })
+
+describe('the Waystones page in PoE 2', () => {
+  const way = (t: number) => ['Item Class: Waystones', 'Rarity: Normal', `Waystone (Tier ${t})`, '--------', `Waystone Tier: ${t}`, '--------', 'Item Level: 80']
+  it('hides waystones under the tier you pick, and every one past 16', () => {
+    const doc = poe2Filter('3-STRICT', p => { p.currency.mapFrom = 10 })
+    expect(verdict(doc, way(9), 79)).toMatchObject({ visibility: 'Hide', tier: 'mapsbelow' })
+    expect(verdict(doc, way(10), 79).visibility).toBe('Show')
+    const none = poe2Filter('3-STRICT', p => { p.currency.mapFrom = 17 })
+    expect(verdict(none, way(16), 80).visibility).toBe('Hide')
+    // Every tier by default.
+    expect(verdict(poe2Filter('3-STRICT'), way(1), 65).visibility).toBe('Show')
+  })
+})

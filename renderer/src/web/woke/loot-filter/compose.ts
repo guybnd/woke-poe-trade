@@ -165,7 +165,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   setTuning(cfg.presets.currency.tuning)
   const poe2 = cfg.game === 'poe2'
   const header = /^#\s*TYPE:\s*(\S+)/m.exec(text.slice(0, 4000))?.[1] ?? null
-  const next = parseFilterCopy(poe2 ? ownBaseText2(header, cfg.startCap ?? null) : cfg.ownBase ? ownBaseText(header, cfg.startCap ?? null) : text)
+  const next = parseFilterCopy(poe2 ? ownBaseText2(header, cfg.startCap ?? null, cfg.presets.currency.on ? cfg.presets.currency.mapFrom : 1) : cfg.ownBase ? ownBaseText(header, cfg.startCap ?? null) : text)
   // The Loot tab's first-time carry-over, even before the tab is opened.
   const presets0 = migratedPresets(cfg.presets)
   // League start mode: Strictness no stricter than its cap, everywhere it's read.
