@@ -1500,8 +1500,11 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     // Expedition orange...), deeper on quiet steps; the text stays the
     // item's rarity colour, so the ground stays dark whatever the colour
     // (a white section is grey, never light).
-    const ground = leagueLook(cat) ? tintDark(rgb, LEAGUE_GROUND[step - 1]) : b
-    const edge = step === 1 ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
+    // (A dark colour of your own as Small's text: its ground goes darker still.)
+    const league = leagueLook(cat)
+    const ground = league ? tintDark(rgb, step === 1 && c.cats[cat]?.text ? Math.min(LEAGUE_GROUND[0], Math.max(...rgb) * 0.4) : LEAGUE_GROUND[step - 1]) : b
+    // A league ground is always dark: its edge is always the lighter tint.
+    const edge = step === 1 ? rgb : league || lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined

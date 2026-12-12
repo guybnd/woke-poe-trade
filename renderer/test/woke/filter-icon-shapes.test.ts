@@ -16,6 +16,11 @@ import { TOP_ACCENTS } from '@/web/woke/loot-filter/top-step'
 import { stepActions } from '@/web/woke/loot-filter/weights'
 import { SAFETY_LOOK } from '@/web/woke/loot-filter/safety'
 
+// WCAG contrast of two colours.
+const lin = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }
+const lumOf = (c: readonly number[]) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+const ratio = (a: readonly number[], b: readonly number[]) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
 describe('minimap shapes', () => {
   it('gives each class one shape, and no two classes the same one', () => {
     const byKind = new Map<string, Set<string>>()
@@ -65,8 +70,14 @@ describe('minimap shapes', () => {
       expect([cat, kindOf(cat)]).toEqual([cat, 'currency'])
       expect([cat, catColour(cat, c).color]).not.toEqual([cat, CLASS_ICON.currency!.color])
       expect(look(cat)).not.toEqual(look('orbs2'))
-      // Light text on a dark ground at every step.
-      for (const [bg, tx] of look(cat)) expect(Math.max(...bg!.slice(0, 3)) + 100).toBeLessThan(Math.max(...tx!.slice(0, 3)))
+      // Readable text (4.5:1) and a visible edge (3:1) on its ground at every step.
+      look(cat).forEach(([bg, tx, bd], i) => {
+        expect([cat, i + 1, ratio(tx!, bg!) >= 4.5]).toEqual([cat, i + 1, true])
+        expect([cat, i + 1, ratio(bd!, bg!) >= 3]).toEqual([cat, i + 1, true])
+      })
+      // A dark colour of your own as Small's text: the ground stays darker than it.
+      const own = currencyLook(1, cat, { ...c, cats: { [cat]: { text: [60, 0, 0, 255] } } } as typeof c)
+      expect(lumOf(own.background!)).toBeLessThan(lumOf(own.text!))
     }
     // Core crafting currency keeps the currency ladder.
     for (const cat of ['orbs2', 'essences2', 'omens2', 'runes2', 'cores2']) expect(catColour(cat, c).color).toBe(CLASS_ICON.currency!.color)
