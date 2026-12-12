@@ -18,6 +18,7 @@
 import { computed } from 'vue'
 // woke: element words get a CSS hook (coloured only in PoE mode).
 import { elementParts } from '@/web/woke/ui/element-words'
+import { isPoe2Data } from '@/assets/data'
 
 const props = defineProps<{
   text: string
@@ -35,7 +36,9 @@ const parts = computed(() => {
   let n = 0
   // woke: a "+#" keeps its plus as the game writes it ("+15 to maximum Energy Shield").
   const signs = [...props.text.matchAll(/(?<![#])([+-]?)[#]/gm)].map(m => m[1])
-  const signed = (idx: number, v: number) => (signs[idx] === '+' && v >= 0 ? '+' : '') + String(v)
+  // PoE 2's stat wording drops the plus ("# to maximum Energy Shield") that the game shows on the item.
+  const plusLead = isPoe2Data() && /^#%? to /.test(props.text)
+  const signed = (idx: number, v: number) => ((signs[idx] === '+' || (idx === 0 && plusLead)) && v >= 0 ? '+' : '') + String(v)
   props.text.split(/(?<![#])[+-]?[#]/gm).forEach((text, idx, parts) => {
     if (text !== '') {
       res.push({ text })
