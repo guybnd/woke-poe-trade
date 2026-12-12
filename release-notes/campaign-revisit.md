@@ -1,1 +1,0 @@
-- Campaign: going back to a zone (a waypoint back, a death, or a portal home and back in) no longer moves the guide on. Back in the zone you portalled out of, the guide shows that zone's step again. Both games.

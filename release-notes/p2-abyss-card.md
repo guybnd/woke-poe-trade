@@ -1,1 +1,0 @@
-- PoE 2 League mechanics: the Abyss card now lists the Abyss omens (Omen of Light, the Necromancy omens and the rest), which poe.ninja files under Ritual, and shows its bones, gazes and Kulemak's Invitation on the atlas card instead of the bones alone.

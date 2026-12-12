@@ -1,1 +1,0 @@
-- Price check: the "(Quality: 20%)" note on Armour, Evasion, Energy Shield, Ward and DPS rows is now a small Q20 tag; hover it for what it means.

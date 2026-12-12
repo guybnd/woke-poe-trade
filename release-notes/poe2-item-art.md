@@ -1,1 +1,0 @@
-- PoE 2: every item now has its picture. About 780 bases, skill gems (Shroud and the rest) and uniques new in 1.0 showed a plain placeholder; they now show their real art, read from the game's own files and shipped with the app.

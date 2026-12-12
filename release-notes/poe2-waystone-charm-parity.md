@@ -1,1 +1,0 @@
-- PoE 2 loot filter: waystones are no longer the same at every Strictness. A waystone above the map you're in shows louder, corrupted waystones with 7 mods and enchanted ones always show (even under "Show waystones from tier"), and from Uber strict normal and magic waystones well under your map hide.

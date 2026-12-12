@@ -1,1 +1,0 @@
-- Item info: the wiki, poedb and Craft of Exile keys (Alt+W) open an item the app doesn't know yet (new PoE 2 1.0 bases and uniques) by the name on its copy, instead of doing nothing.

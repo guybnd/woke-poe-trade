@@ -1,1 +1,0 @@
-- Loot filter, PoE 2: fixed PoE 2 refusing to load the filter ("Invalid Socket description AA"). Rules written for PoE 1-only items (abyss sockets, links, replicas, synthesised) no longer go into the PoE 2 filter, and every rule is checked against what PoE 2 can read before the file is saved.

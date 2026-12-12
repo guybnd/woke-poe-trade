@@ -1,1 +1,0 @@
-- PoE 2 Market: lists every item the game has in each category, not only what poe.ninja prices. Items poe.ninja hasn't priced yet show last league's first-days estimate (greyed, "est.") or "no price". poe.ninja's categories now follow the trade site's exchange groups, so new ones such as Forgemarks & Bloodmarks appear without an update.
