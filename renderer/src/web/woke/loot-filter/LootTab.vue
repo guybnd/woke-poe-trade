@@ -141,7 +141,6 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     id: 'other',
     name: 'Other',
     rows: [
-      { id: 'flasks', name: 'Charms & flasks', art: 'Golden Charm', ns: 'ITEM', fa: 'fas fa-flask' },
       { id: 'levelling', name: 'Levelling & build', art: 'Scroll of Wisdom', ns: 'ITEM', fa: 'fas fa-seedling' }
     ]
   }

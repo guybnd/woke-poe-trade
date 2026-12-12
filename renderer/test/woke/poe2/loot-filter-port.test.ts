@@ -313,8 +313,9 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     'Bow', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Sceptre', 'Spear', 'Staff', 'Talisman',
     'TrapTool', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Wand', 'Warstaff'])
   // Gear has its own rules; waystones the tier rules; gems with skills in
-  // them, quest items and Prospero's Coin aren't loot rows.
-  const NOT_ROWS = new Set(['Map', 'QuestItem', 'Support Skill Gem', 'Active Skill Gem', 'MetaSkillGem', 'AssassinCoin', 'Incubator'])
+  // them, quest items and Prospero's Coin aren't loot rows. Charms and
+  // flasks stay with the filter's own rules (by quality and area).
+  const NOT_ROWS = new Set(['Map', 'QuestItem', 'Support Skill Gem', 'Active Skill Gem', 'MetaSkillGem', 'AssassinCoin', 'Incubator', 'Charm', 'Flask'])
   const loot = () => items.filter(it => it.namespace === 'ITEM' && it.craftable?.category && !GEAR.has(it.craftable.category) && !NOT_ROWS.has(it.craftable.category) && !/^\[DNT\]/.test(it.name))
 
   it('gives every PoE 2 loot item class a section', () => {
@@ -338,7 +339,6 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     expect(at('Bear Idol')).toBe('idols2')
     expect(at('Uncut Spirit Gem (Level 10)')).toBe('gemspirit2')
     expect(at('Sapphire')).toBe('jewels2')
-    expect(at('Golden Charm')).toBe('charms2')
     expect(at('Urn Relic')).toBe('relics2')
     const other = loot().filter(it => it.craftable!.category === 'Currency' && category2('Currency', it.name) === 'currother2')
     expect(other.length).toBeLessThan(30)
@@ -349,7 +349,7 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     const ids = new Set(ALL_CATEGORIES.map(c => c.id))
     expect(rows.map(r => r[2].slice(4)).filter(id => !ids.has(id))).toEqual([])
     expect([...new Set(rows.map(r => r[1]))].filter(c => !NAMES.classes.has(c))).toEqual([])
-    expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'jewels', 'flasks', 'league']))
+    expect(new Set(rows.map(r => kindOf(r[2].slice(4))))).toEqual(new Set(['currency', 'fragments', 'gems', 'jewels', 'league']))
   })
 
   it('writes uncut gems, jewels and relics into the PoE 2 filter, and every rule still parses', () => {
@@ -358,5 +358,15 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     const named = (cls: string) => live.some(b => b.conditions.some(c => c.key === 'Class' && c.values.includes(cls)))
     for (const cls of ['Uncut Skill Gems', 'Uncut Support Gems', 'Jewels', 'Relics']) expect(named(cls), cls).toBe(true)
     expect(validateFilter(doc).map(p => p.message)).toEqual([])
+  })
+
+  it('never hides a charm or flask in the campaign with the loot rules', () => {
+    for (const level of ['1-REGULAR', '3-STRICT', '5-UBER-STRICT']) {
+      const doc = compose(level).doc
+      const charm = matchItem(doc, facts(fixture('poe2/CharmQuality.txt'), 10))
+      expect([level, charm.final?.block.type === CURRENCY_TYPE && charm.visibility === 'Hide']).toEqual([level, false])
+      const flask = matchItem(doc, facts(copy(['Item Class: Life Flasks', 'Rarity: Normal', 'Lesser Life Flask', '--------', 'Item Level: 5']), 5))
+      expect([level, flask.visibility]).toEqual([level, 'Show'])
+    }
   })
 })

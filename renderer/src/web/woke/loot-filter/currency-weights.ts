@@ -34,7 +34,7 @@ import { FOULBORN_PREFIX, FOULBORN_TYPE, REPLICA_GUESS, REPLICA_PREFIX, REPLICA_
 import { GEM_CATEGORIES, GEM_IDS, GEM_LOOK, GEM_MODES, gemBand, gemCategoryOf } from './gem-classes'
 import { CHRONICLE, LEAGUE_CATEGORIES, LEAGUE_IDS, LEAGUE_LOOK, LEAGUE_MODES, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, corpseGuess, wombgiftGuess } from './league-classes'
 import { CLUSTER_BASE_TYPE, CLUSTER_ROWS, CLUSTER_SIZES, JEWEL_CATEGORIES, JEWEL_IDS, JEWEL_LOOK, JEWEL_MODES, JEWEL_ROWS, JEWEL_TYPE, clusterEnchantRows, clusterFloor, clusterSizeOf } from './jewel-classes'
-import { FLASK_CATEGORIES, FLASK_IDS, FLASK_LOOK, FLASK_MODES, FLASK_PAGE, FLASK_ROWS, FLASK_RULE_TYPE } from './flask-classes'
+import { FLASK_CATEGORIES, FLASK_IDS, FLASK_LOOK, FLASK_PAGE, FLASK_ROWS, FLASK_RULE_TYPE } from './flask-classes'
 import type { ClusterPrice } from './cluster-prices'
 import { replicaBases, uniquesOnBase } from '../shared/uniques-on-base'
 import { SPECIAL_CATEGORIES, SPECIAL_IDS, SPECIAL_LOOK, SPECIAL_MODES, SPECIAL_ROWS, retireSpecial, specialAnchor } from './special-gear'
@@ -59,7 +59,7 @@ const SCOPE = /^(p2->\w+|currency(->(essence|fossil|oil|deliriumorbs|trial->omen
 const TIER_GUESS = [150, 150, 60, 20, 5, 1.5, 0.5, 0.2, 0.1, 0.05]
 const UNTIERED_GUESS = 0.3
 // PoE 2 pages whose items are one to a pile.
-const P2_SINGLE = new Set(['gems', 'jewels', 'flasks', 'league'])
+const P2_SINGLE = new Set(['gems', 'jewels', 'league'])
 // NeverSink tiers that it hides: worth nothing much.
 const HIDDEN_TIERS = /^(exhide|restex)$/
 // League threads (Breach Thread, Ritual Thread...), from the fragment rules.
@@ -118,7 +118,7 @@ export type LootKind = 'currency' | 'gold' | 'fragments' | 'cards' | 'uniques' |
 export const kindOf = (cat: string): LootKind => cat === 'gold' ? 'gold' : FRAGMENT_IDS.has(cat) ? 'fragments' : CARD_IDS.has(cat) ? 'cards' : UNIQUE_IDS.has(cat) ? 'uniques' : GEM_IDS.has(cat) ? 'gems' : MAP_IDS.has(cat) ? 'maps' : JEWEL_IDS.has(cat) ? 'jewels' : LEAGUE_IDS.has(cat) ? 'league' : SPECIAL_IDS.has(cat) ? 'special' : FLASK_IDS.has(cat) ? 'flasks' : 'currency'
 // A section's Off / Weighted / Always: yours, else its default (boss-only
 // uniques: Always).
-export const sectionMode = (c: Pick<CurrencySettings, 'catMode'>, cat: string): SectionMode => c.catMode?.[cat] ?? UNIQUE_MODES[cat] ?? GEM_MODES[cat] ?? LEAGUE_MODES[cat] ?? JEWEL_MODES[cat] ?? SPECIAL_MODES[cat] ?? MAP_MODES[cat] ?? FLASK_MODES[cat] ?? 'auto'
+export const sectionMode = (c: Pick<CurrencySettings, 'catMode'>, cat: string): SectionMode => c.catMode?.[cat] ?? UNIQUE_MODES[cat] ?? GEM_MODES[cat] ?? LEAGUE_MODES[cat] ?? JEWEL_MODES[cat] ?? SPECIAL_MODES[cat] ?? MAP_MODES[cat] ?? 'auto'
 
 const BY_TYPE: Record<string, string> = {
   'currency->essence': 'essences',
@@ -445,7 +445,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         ...(own == null && !priced && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
         // Fragments don't stack: one is the whole pile. A card's pile is at
         // most a set (10 until the sizes are read).
-        // PoE 2's gems, jewels, charms, flasks and relics don't stack either.
+        // PoE 2's gems, jewels and relics don't stack either.
         full: card ? cards?.get(name)?.stack ?? 10 : (frags && !thread) || (p2 && P2_SINGLE.has(kindOf(categoryOf(name, b.type)))) ? 1 : fullStack(name),
         ...((card ? STACK_CARDS : STACK_SINGLES).has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {})
       })

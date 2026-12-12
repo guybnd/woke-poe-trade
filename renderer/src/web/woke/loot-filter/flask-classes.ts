@@ -10,25 +10,17 @@
 // Rows never overlap. Below area level 68 the levelling rules decide.
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
-import type { SectionMode } from './currency-settings'
 
 export const FLASK_CATEGORIES: LootCategory[] = [
-  { id: 'flasklife', name: 'Life and mana flasks', art: 'Divine Life Flask' },
-  // PoE 2's (own-lists2.ts). Off by default: the filter's own rules show
-  // them by quality and area as before; By price puts them on the ladder.
-  { id: 'charms2', name: 'Charms', art: 'Golden Charm' },
-  { id: 'flasks2', name: 'Life and mana flasks', art: 'Ultimate Life Flask' }
+  { id: 'flasklife', name: 'Life and mana flasks', art: 'Divine Life Flask' }
 ]
 export const FLASK_IDS = new Set(FLASK_CATEGORIES.map(x => x.id))
 
 // The flask red; Moon on the minimap (gear is Hexagon, utility flasks and
 // tinctures score with the gear).
 export const FLASK_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
-  flasklife: { text: [235, 120, 120], color: 'Pink', shape: 'Moon' },
-  charms2: { text: [235, 200, 120], color: 'Yellow', shape: 'Moon' },
-  flasks2: { text: [235, 120, 120], color: 'Pink', shape: 'Moon' }
+  flasklife: { text: [235, 120, 120], color: 'Pink', shape: 'Moon' }
 }
-export const FLASK_MODES: Record<string, SectionMode> = { charms2: 'off', flasks2: 'off' }
 
 // NeverSink's endgame flask and tincture rules; ours go above the first.
 export const FLASK_RULE_TYPE = /^endgame(flasks|tinctures)$/

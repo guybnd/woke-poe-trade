@@ -27,13 +27,13 @@ const CLASS_OF: Record<string, string> = {
   ExpeditionLogbook: 'Expedition Logbooks',
   BrequelFruit: 'Wombgifts',
   Jewel: 'Jewels',
-  Charm: 'Charms',
   Relic: 'Relics'
 }
-// Classes that depend on the name: uncut gems and flasks.
+// Uncut gems' class depends on the name. Charms and flasks get no rows:
+// as rows the loot rules' catch-all would hide every one in the campaign;
+// the filter's own rules show them by quality and area (own-base2.ts).
 function classOf2 (cat: string, name: string): string | undefined {
   if (cat === 'UncutSkillGem') return /Support/.test(name) ? 'Uncut Support Gems' : /Spirit/.test(name) ? 'Uncut Spirit Gems' : 'Uncut Skill Gems'
-  if (cat === 'Flask') return /Mana/.test(name) ? 'Mana Flasks' : 'Life Flasks'
   return CLASS_OF[cat]
 }
 
@@ -61,8 +61,6 @@ export function category2 (cat: string, name: string): string | null {
       return 'augments2'
     case 'UncutSkillGem': return /Support/.test(name) ? 'gemsup2' : /Spirit/.test(name) ? 'gemspirit2' : 'gemskill2'
     case 'Jewel': return 'jewels2'
-    case 'Charm': return 'charms2'
-    case 'Flask': return 'flasks2'
     case 'Relic': return 'relics2'
     case 'BrequelFruit': return 'wombgifts2'
     case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
