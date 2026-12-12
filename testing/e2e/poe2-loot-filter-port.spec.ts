@@ -55,9 +55,9 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   await expect.poll(async () => Math.round((await panel.boundingBox())!.x - before.x)).toBeGreaterThan(150)
   const moved = (await panel.boundingBox())!
   await overlay.snap('poe2 alt f card moved')
-  // Closed and opened again: where you dropped it.
-  await page.keyboard.press('Escape')
-  await expect(card).toHaveCount(0)
+  // Back to the game and Alt+F again: where you dropped it.
+  fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
+  await expect(card).toBeHidden()
   await overlay.copyItem(DIVINE, 'Alt + F')
   await expect(card).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => Math.abs((await panel.boundingBox())!.x - moved.x)).toBeLessThan(4)

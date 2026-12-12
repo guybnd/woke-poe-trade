@@ -44,18 +44,18 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   sginfl: { item: "Awakener's Orb" },
   sgshroud: { item: 'Karui Enshrouding Crystal' },
   // PoE 2's sections (own-lists2.ts): PoE 2 art, a glyph where PoE 1's data has none.
-  orbs2: { item: "Divine Orb", fa: 'fas fa-coins' },
-  essences2: { item: "Greater Essence of Haste", fa: 'fas fa-flask' },
-  omens2: { item: "Omen of Light", fa: 'fas fa-eye' },
-  augments2: { item: "Soul Core of Tacati", fa: 'fas fa-gem' },
-  catalysts2: { item: "Flesh Catalyst", fa: 'fas fa-vial' },
-  emotions2: { item: "Diluted Liquid Ire", fa: 'fas fa-tint' },
-  splinters2: { item: "Breach Splinter", fa: 'fas fa-puzzle-piece' },
-  abyss2: { item: "Ancient Collarbone", fa: 'fas fa-bone' },
-  wombgifts2: { item: "Lavish Wombgift", fa: 'fas fa-egg' },
-  currother2: { item: "Albino Rhoa Feather", fa: 'fas fa-feather' },
-  frag2: { item: "Breachstone", fa: 'fas fa-puzzle-piece' },
-  keys2: { item: "Expedition Logbook", fa: 'fas fa-book' }
+  orbs2: { item: 'Divine Orb', fa: 'fas fa-coins' },
+  essences2: { item: 'Greater Essence of Haste', fa: 'fas fa-flask' },
+  omens2: { item: 'Omen of Light', fa: 'fas fa-eye' },
+  augments2: { item: 'Soul Core of Tacati', fa: 'fas fa-gem' },
+  catalysts2: { item: 'Flesh Catalyst', fa: 'fas fa-vial' },
+  emotions2: { item: 'Diluted Liquid Ire', fa: 'fas fa-tint' },
+  splinters2: { item: 'Breach Splinter', fa: 'fas fa-puzzle-piece' },
+  abyss2: { item: 'Ancient Collarbone', fa: 'fas fa-bone' },
+  wombgifts2: { item: 'Lavish Wombgift', fa: 'fas fa-egg' },
+  currother2: { item: 'Albino Rhoa Feather', fa: 'fas fa-feather' },
+  frag2: { item: 'Breachstone', fa: 'fas fa-puzzle-piece' },
+  keys2: { item: 'Expedition Logbook', fa: 'fas fa-book' }
 }
 
 // The Levelling page's headings.

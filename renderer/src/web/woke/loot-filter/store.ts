@@ -1018,10 +1018,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (activeGame.value === 'poe2' && !cfg().ownBase) cfg().ownBase = true
     // and names only what the game knows (its own list, loaded on demand).
     if (activeGame.value === 'poe2' && !gameNames.value) {
-      void import('./poe2/filter-names').then(m => {
-        void m.loadFilterNames()
+      import('./poe2/filter-names').then(m => {
+        m.loadFilterNames().catch(() => {})
         gameNames.value = (d: FilterDoc) => m.keepGameNames(d)
-      })
+      }).catch(e => { console.warn('[loot filter] PoE 2 names', e) })
     }
     if (cfg().ownBase) {
       // Our own filter: nothing to read or download, the skeleton at the
