@@ -67,7 +67,7 @@ describe('PoE 2 base tooltip', () => {
     for (const name of flasks) {
       const rows = rowsOf(name)
       expect([name, rows.length > 0, isPoe2Gear(rows)]).toEqual([name, true, true])
-      expect([name, !!rows[0].icon && (rows[0].icon !== '%NOT_FOUND%' || !!(rows[0] as { localArt?: string }).localArt)]).toEqual([name, true])
+      expect([name, !!(rows[0] as { icon?: string }).icon && ((rows[0] as { icon?: string }).icon !== '%NOT_FOUND%' || !!(rows[0] as { localArt?: string }).localArt)]).toEqual([name, true])
       expect([name, drops[name] > 0]).toEqual([name, true])
       expect(lines(baseTip(name)).some(l => /^(Lasts|Recovers) /.test(l))).toBe(true)
     }
