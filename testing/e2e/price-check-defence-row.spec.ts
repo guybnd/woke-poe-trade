@@ -3,7 +3,7 @@
 // boxes say what they are on hover, the roll picks read Any / Near / Top, and a picked
 // header number doesn't draw the same range bar its row draws right under it.
 import { test, expect } from './harness'
-import { poe2League } from './poe2-world'
+import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -20,6 +20,7 @@ const CASES = [
 for (const c of CASES) {
   test(`${c.game}: defence row, box hovers, roll picks, one range bar`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+    if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
       ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
       : { patch: poe })
