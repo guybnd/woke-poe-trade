@@ -162,9 +162,9 @@ Armour: 128
 Item Level: 62`
 
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
-  // A gear base: the uniques it can become, priced, under its name.
-  'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'base-uniques' },
-  'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'base-uniques' },
+  // A gear base: the uniques it can become, priced, in the side list.
+  'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'related' },
+  'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // The same: poe.ninja's mark on the name line, which opens the chart.

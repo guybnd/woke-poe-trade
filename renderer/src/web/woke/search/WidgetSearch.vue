@@ -76,7 +76,7 @@
                 <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span class="w-dim ml-1">{{ section.more ? `${e.sub} · show` : e.sub }}</span>
               </button>
               <span v-else :class="$style.line" class="w-line">
-              <button v-item-tip="tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected }]"
+              <button v-item-tip="tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
                 :data-selected="e === selected || undefined" @click="e.kind === 'again' ? runAgain(e) : selected = e" @dblclick="onDouble(e)">
                 <WIcon v-if="e.kind === 'price'" :src="ninjaIcon(e.group.type, e.group.name) ?? ninjaArt(e.group.type, e.group.name)" size="md" />
                 <WIcon v-else-if="e.kind === 'item'" :src="e.info.icon" size="md" />
@@ -233,6 +233,7 @@ import { isFoulborn } from '../shared/item-identity'
 import { CHIPS, GROUP_CAP, chipOf, groupMode, shapeSections } from './groups'
 import type { ChipId, GroupMode } from './groups'
 import SearchGroups from './SearchGroups.vue'
+import type { ResultSection } from './search'
 import { PRICE_GROUP_LIMIT, arrangeSections, baseUniqueName, bestName, changeSince, groupKey, groupTip, namedUniquePrices, rarityClass, searchNamed, searchPrices, tradeUrl, typeLabel, uniquePrices } from './search'
 import type { ModKind, ModLine } from './mod-index'
 import { MOD_GROUP } from './groups'
@@ -380,7 +381,8 @@ const listsToWrite = () => searchLists(props.config, poe2())
 // `line`: a row of the empty box's Saved or Recent, with its save and remove buttons.
 // `mod`: a mod search's hit, the line it matched in pieces with the typed words lit.
 interface ModMark { line: string, parts: Array<{ text: string, lit: boolean }>, kind: ModKind, pool: boolean }
-interface Base { id: string, name: string, sub: string, line?: SearchLine, saved?: boolean, mod?: ModMark }
+// `under`: tucked under the row before it, a base's unique under the base.
+interface Base { id: string, name: string, sub: string, line?: SearchLine, saved?: boolean, mod?: ModMark, under?: boolean }
 interface PriceEntry extends Base { kind: 'price', group: PriceGroup }
 interface ItemEntry extends Base { kind: 'item', info: BaseType }
 interface ActionEntry extends Base { kind: 'tool' | 'command' | 'setting' | 'more' | 'again', icon: string, about: string, verb: string, keys?: string | null, aliases?: string[], action: () => void }
@@ -567,6 +569,41 @@ function otherUniquesOnBase (rows: readonly PriceItem[], bases: readonly BaseTyp
     }
   }
   return out.sort((a, b) => b.chaos - a.chaos || a.name.localeCompare(b.name)).map(({ chaos: _, ...e }) => e)
+}
+// A base's uniques go right under the base's own row, wherever it is (a
+// price row, an item row, PoE 2's item card), indented (Guy's pick B, 12 Dec:
+// "I have to pick the base and scroll down to see it"). A base with no row
+// keeps them in the "Uniques on" group.
+function tuckUnderBases (bases: readonly BaseType[], sections: Array<ResultSection<Entry>>): Array<ResultSection<Entry>> {
+  const pool = sections.find(s => s.label.startsWith('Uniques on '))
+  if (!pool || !bases.length) return sections
+  const baseOf = (e: Entry): string | undefined => e.kind === 'price'
+    ? basesOfUnique(baseUniqueName(e.group.name)).find(b => bases.some(x => x.refName === b))
+    : e.kind === 'item' ? e.info.unique?.base : undefined
+  const isRowOf = (e: Entry, b: BaseType) => !e.under && (
+    (e.kind === 'price' && e.group.type === 'BaseType' && e.group.name === b.refName) ||
+    (e.kind === 'item' && e.info.namespace === 'ITEM' && e.info.refName === b.refName) ||
+    (e.kind === 'lookup' && tipOf(e)?.name === b.refName))
+  const placed = new Set<string>()
+  const out = sections.map(s => {
+    if (s === pool) return s
+    const entries: Entry[] = []
+    for (const e of s.entries) {
+      entries.push(e)
+      const b = bases.find(b => !placed.has(b.refName) && isRowOf(e, b))
+      if (!b) continue
+      placed.add(b.refName)
+      for (const u of pool.entries) {
+        if (baseOf(u) !== b.refName) continue
+        // The base is right above: the row says its price, not the base again.
+        const sub = u.kind === 'price' ? priceEntry(u.group).sub : u.sub.split(' · ').slice(1).join(' · ') || u.sub
+        entries.push({ ...u, sub, under: true })
+      }
+    }
+    return { ...s, entries }
+  })
+  return out.map(s => s === pool ? { ...s, entries: s.entries.filter(u => { const b = baseOf(u); return !b || !placed.has(b) }) } : s)
+    .filter(s => s.entries.length)
 }
 function basesWithUniques (q: string): BaseType[] {
   gameItems()
@@ -1205,7 +1242,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const commands = searchNamed(commandEntries(), q, e => bestName([e.name, ...(e.aliases ?? [])], q))
   // A command and a setting row of the same name ("Check for updates"): the command does more.
   const commandNames = new Set(commands.map(c => c.name.toLowerCase()))
-  return arrangeSections<Entry>(q, {
+  return tuckUnderBases(bases, arrangeSections<Entry>(q, {
     answer: cardSections(cards, ['Answer']),
     items: [
       { label: 'Prices', entries: groups.map(priceEntry) as Entry[], capped: groups.length >= PRICE_GROUP_LIMIT },
@@ -1220,7 +1257,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
       { label: 'Settings', entries: settingEntries(q).filter(e => !commandNames.has(e.name.toLowerCase())) as Entry[] }
     ],
     web: cardSections(cards, ['Search the web'])
-  })
+  }))
 })
 // What each group shows (groups.ts): its best rows, then a "+N more" row; a
 // folded group is that one row. Groups you open stay open until the query changes.
@@ -2140,6 +2177,8 @@ const dataNote = computed(() => {
 .lineAct:hover, .lineAct:focus-visible { color: var(--w-gold); outline: none; }
 .res { display: flex; align-items: center; gap: var(--w-s2); width: 100%; min-height: 40px; padding: 2px var(--w-pad); text-align: left; }
 .res:hover { background: var(--w-panel-2); }
+/* A base's unique, tucked under the base's row. */
+.under { padding-left: calc(var(--w-pad) + var(--w-icon-md) + var(--w-s2)); min-height: 34px; }
 /* A group's "+N more" row, and a folded group's one line. */
 .more { display: block; width: 100%; padding: 2px var(--w-pad) 4px calc(var(--w-pad) + var(--w-icon-md) + var(--w-s2)); text-align: left; font-size: var(--w-fs-sm); color: var(--w-accent); }
 .fold { display: block; width: 100%; padding: 6px var(--w-pad) 3px; text-align: left; font-size: var(--w-fs-caps); }

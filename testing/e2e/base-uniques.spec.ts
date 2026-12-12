@@ -1,7 +1,7 @@
-// The uniques a gear base can become (Guy, 12 Dec, picks A/A): the price
-// check's "Can be" line on a normal, magic or rare base, the side list's
-// "Uniques on" in PoE 2, and Ctrl+Space listing a base's uniques with or
-// without a price. Both games, real items.
+// The uniques a gear base can become (Guy, 12 Dec, picks B/B): the price
+// check's side list "Uniques on <base>" for a normal, magic or rare base in
+// both games, and Ctrl+Space tucking a base's uniques, priced or not, under
+// the base's own row. Both games, real items.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 
@@ -47,85 +47,79 @@ async function palette (overlay: Overlay) {
   return { panel, box }
 }
 
-test('PoE 2: a normal Fierce Greathelm can be Blood Price, with no price yet', async ({ overlay }) => {
+// The side list's "Uniques on" group: its heading, then its rows.
+function sideList (overlay: Overlay, base: string) {
+  return overlay.page.getByRole('button', { name: new RegExp(`Uniques on ${base}`) })
+}
+
+test('PoE 2: a normal Fierce Greathelm lists Blood Price beside the check', async ({ overlay }) => {
   await routePoe2Ninja(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2' })
   await overlay.copyItem(FIERCE_GREATHELM)
-  const panel = overlay.widget('price-check')
-  const line = panel.locator('[data-base-uniques]')
-  await expect(line).toBeVisible({ timeout: 15_000 })
-  await expect(line.locator('[data-base-unique]')).toHaveCount(1)
-  await expect(line.locator('[data-unique="Blood Price"]')).toContainText('no price yet')
-  await expect(line.locator('[data-base-uniques-more]')).toHaveCount(0)
-  // The side list, which PoE 2 never loaded before.
-  await expect(overlay.page.getByRole('button', { name: /Uniques on Fierce Greathelm/ })).toBeVisible()
+  await expect(sideList(overlay, 'Fierce Greathelm')).toBeVisible({ timeout: 15_000 })
+  await expect(overlay.page.locator('.w-pc-side').getByText('Blood Price').first()).toBeVisible()
   await overlay.snap('poe2 base uniques normal')
 })
 
-test('PoE 2: a magic Temple Maul can be Shyaba at its price', async ({ overlay }) => {
+test('PoE 2: a magic Temple Maul lists Shyaba at its price', async ({ overlay }) => {
   await routePoe2Ninja(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/MagicItem.txt')
-  const chip = overlay.widget('price-check').locator('[data-base-unique][data-unique="Shyaba"]')
-  await expect(chip).toBeVisible({ timeout: 15_000 })
-  await expect(chip).not.toContainText('no price yet', { timeout: 15_000 })
-  await chip.hover()
+  await expect(sideList(overlay, 'Temple Maul')).toBeVisible({ timeout: 15_000 })
+  const row = overlay.page.locator('.w-pc-side').getByText('Shyaba').first()
+  await expect(row).toBeVisible()
+  await row.hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Shyaba')
   await overlay.snap('poe2 base uniques magic')
 })
 
-test('PoE 2: Ctrl+Space for a base lists its unpriced unique', async ({ overlay }) => {
+test('PoE 2: Ctrl+Space puts Blood Price under the Fierce Greathelm row', async ({ overlay }) => {
   await routePoe2Ninja(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', widgets: [] })
   const { panel, box } = await palette(overlay)
   await expect(async () => {
     await box.fill('fierce greathelm')
-    await expect(panel.getByText('Uniques on Fierce Greathelm')).toBeVisible({ timeout: 1000 })
+    await expect(panel.locator('[data-under]').filter({ hasText: 'Blood Price' })).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
-  // The results' own row (it says its base), not the base card's list.
-  await expect(panel.getByRole('button', { name: /Blood Price.*Fierce Greathelm ·/ }).first()).toBeVisible()
   await overlay.snap('poe2 search base uniques')
 })
 
-test('PoE 2: Ctrl+Space lists a priced unique on the base too', async ({ overlay }) => {
+test('PoE 2: Ctrl+Space puts a priced unique under its base too', async ({ overlay }) => {
   await routePoe2Ninja(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', widgets: [] })
   const { panel, box } = await palette(overlay)
   await expect(async () => {
     await box.fill('temple maul')
-    await expect(panel.getByText('Uniques on Temple Maul')).toBeVisible({ timeout: 1000 })
+    await expect(panel.locator('[data-under]').filter({ hasText: 'Shyaba' })).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
-  await expect(panel.getByRole('button', { name: /Shyaba.*Temple Maul ·/ }).first()).toBeVisible()
 })
 
-test('PoE 1: a rare Heavy Belt names its priciest uniques, the rest on hover', async ({ overlay }) => {
+test('PoE 1: a rare Heavy Belt lists its uniques beside the check', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot()
   await overlay.copyItem('items/rare-belt-catalysed.txt')
-  const line = overlay.widget('price-check').locator('[data-base-uniques]')
-  await expect(line).toBeVisible({ timeout: 15_000 })
-  await expect(line.locator('[data-base-unique]')).toHaveCount(2)
-  await expect(line.locator('[data-base-unique]').first()).toHaveAttribute('data-unique', 'Mageblood', { timeout: 15_000 })
-  await expect(line.locator('[data-base-uniques-more]')).toHaveText(/^\+\d+ more$/)
-  await line.locator('[data-base-uniques-more]').hover()
-  await expect(overlay.page.getByRole('tooltip')).toContainText("Kaom's Binding")
+  await expect(sideList(overlay, 'Heavy Belt')).toBeVisible({ timeout: 15_000 })
+  const side = overlay.page.locator('.w-pc-side')
+  await expect(side.getByText('Mageblood').first()).toBeVisible()
+  // A rare isn't what an Orb of Chance works on: no Chance line.
+  await expect(side.getByText('An Orb of Chance can make one of these')).toHaveCount(0)
   await overlay.snap('poe1 base uniques rare')
 })
 
-test('PoE 1: Ctrl+Space for a base lists every unique on it', async ({ overlay }) => {
+test('PoE 1: Ctrl+Space puts every unique under its base row', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ widgets: [] })
   const { panel, box } = await palette(overlay)
   await expect(async () => {
     await box.fill('rustic sash')
-    await expect(panel.getByText('Uniques on Rustic Sash')).toBeVisible({ timeout: 1000 })
+    await expect(panel.locator('[data-under]').first()).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
   for (const name of ['Prismweave', 'Feastbind', 'Faminebind', 'The Retch']) {
-    await expect(panel.getByRole('button', { name: new RegExp(name) }).first()).toBeVisible()
+    await expect(panel.locator('[data-under]').filter({ hasText: name }).first()).toBeVisible()
   }
   await overlay.snap('poe1 search base uniques')
 })

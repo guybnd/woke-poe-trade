@@ -39,8 +39,6 @@
         :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
-    <!-- woke: the uniques this base can become, priced; the rest on the base's hover (pick A, 12 Dec). -->
-    <woke-base-uniques v-if="item.rarity !== 'Unique'" :item="item" class="mb-2" />
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
     <div ref="chartSlot" class="w-pc-chart-slot" :class="{ 'w-pc-results-stale': resultsDimmed }" />
     <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. poeprices' guess shows
@@ -226,7 +224,6 @@ export default defineComponent({
     WokeGemVersions: defineAsyncComponent(() => import('@/web/woke/gem-versions/GemVersions.vue')),
     WokeVaalChip: defineAsyncComponent(() => import('@/web/woke/gem-versions/VaalChip.vue')),
     WokeImbueChip: defineAsyncComponent(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
-    WokeBaseUniques: defineAsyncComponent(() => import('@/web/woke/price-insight/BaseUniques.vue')),
     WokeVisceraStrip: defineAsyncComponent(() => import('@/web/woke/wickerman/VisceraStrip.vue')),
     WokeUltimatumStrip: defineAsyncComponent(() => import('@/web/woke/special-items/UltimatumStrip.vue')),
     WokeTempleStrip: defineAsyncComponent(() => import('@/web/woke/special-items/TempleStrip.vue')),

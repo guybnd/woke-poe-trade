@@ -127,7 +127,8 @@ import { uniqueItemText } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
 import { usePrice } from '@/web/woke/shared/price'
 import { dropOf, type TipPack } from '@/web/woke/ui/tooltip/tip-content'
-import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
+import { uniquesOnOneBase } from '@/web/woke/shared/uniques-on-base'
+import { checksBase } from '@/web/woke/price-insight/base-uniques'
 import type { VaultTable, Vault } from '@/web/woke/vaults/vaults'
 import { bossOf } from '@/web/woke/related-family/boss-drops'
 import type { Conqueror } from '@/web/woke/related-family/conquest'
@@ -320,17 +321,24 @@ function getGemKinds (item: ParsedItem, variant: string | undefined) {
   }]
 }
 
-// woke: a normal base lists the uniques an Orb of Chance can make of it:
-// those that drop at random on that base (a boss-only or league unique, or a
-// Heist replica, never comes from one), priciest first, each priced on this
-// base. Chance works only on a normal item that isn't corrupted or mirrored.
+// woke: a gear base lists the uniques it can become (Guy, 12 Dec, pick B:
+// normal, magic and rare, both games), priciest first, each priced on this
+// base. A normal one that isn't corrupted or mirrored is what an Orb of
+// Chance works on: with the drop data (PoE 1) it lists only those that drop
+// at random on that base (a boss-only or league unique never comes from one),
+// and says so. A Heist replica never drops as the base.
 function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dropTiers: Record<string, number> | null) {
-  if (item.rarity !== ItemRarity.Normal || item.isCorrupted || item.isMirrored) return []
+  const normal = item.rarity === ItemRarity.Normal
+  if (!normal && !checksBase(item)) return []
+  const chance = normal && !item.isCorrupted && !item.isMirrored
   const base = item.info.refName
   const rows: SideRow[] = []
-  for (const name of randomDropsOnBase(drops)(base)) {
+  // One base's uniques, not the whole index (the price check's memory budget).
+  for (const name of uniquesOnOneBase(base)) {
     // Not every replica is flagged in the drop data (Replica Dragonfang's Flight).
     if (name.startsWith('Replica ')) continue
+    const d = drops ? dropOf(drops, name) : undefined
+    if (chance && (d?.d || d?.r)) continue
     const all = ITEM_BY_REF('UNIQUE', name) ?? []
     const info = all.find(u => u.unique?.base === base) ?? all[0]
     if (!info) continue
@@ -343,7 +351,9 @@ function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dro
   if (!rows.length) return []
   rows.sort((a, b) => chaosOfPrice(b.price) - chaosOfPrice(a.price))
   const tiered = rows.some(r => r.tag)
-  return [{ key: 'chance', title: `Uniques on ${item.info.name}`, rows, note: `An Orb of Chance can make one of these.${tiered ? ' T0 is the rarest drop, T5 the most common.' : ''}` }]
+  const tierNote = tiered ? 'T0 is the rarest drop, T5 the most common.' : ''
+  const note = chance ? `An Orb of Chance can make one of these.${tierNote ? ` ${tierNote}` : ''}` : tierNote
+  return [{ key: 'chance', title: `Uniques on ${item.info.name}`, rows, ...(note ? { note } : {}) }]
 }
 
 // woke: a Templar Vault reward: the vault that gives it and its other
@@ -742,10 +752,12 @@ export default defineComponent({
     // Which uniques drop at random, for a normal or magic base's chance list.
     const tipDrops = shallowRef<TipPack['drops'] | null>(null)
     const dropTiers = shallowRef<Record<string, number> | null>(null)
+    // A magic or rare base reads only the tiers: the drop data, which only
+    // the Orb of Chance note needs, is large (the price check's memory budget).
     watch(() => props.item, item => {
-      if (tipDrops.value || !item || item.rarity !== ItemRarity.Normal) return
-      loadTipDrops().then(drops => { tipDrops.value = drops }).catch(() => {})
-      loadTipDropTiers().then(t => { dropTiers.value = t ?? null }).catch(() => {})
+      if (!item || isPoe2Data()) return
+      if (!dropTiers.value && (item.rarity === ItemRarity.Normal || checksBase(item))) loadTipDropTiers().then(t => { dropTiers.value = t ?? null }).catch(() => {})
+      if (!tipDrops.value && item.rarity === ItemRarity.Normal) loadTipDrops().then(drops => { tipDrops.value = drops }).catch(() => {})
     }, { immediate: true })
     // Templar Vault rewards, read on the first check. The vault code loads
     // then too, not at startup.
@@ -772,7 +784,11 @@ export default defineComponent({
         ...reward,
         ...getGemKinds(props.item, queryId?.variant),
         // PoE 2 has no drop data (its tooltips aren't PoE 1's): every unique on the base counts.
-        ...(isPoe2Data() ? getChanceTargets(props.item, null, null) : tipDrops.value ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
+        // PoE 2 has no drop data (its tooltips aren't PoE 1's). A PoE 1 normal
+        // base waits for it: its list is only what drops at random.
+        ...(isPoe2Data() ? getChanceTargets(props.item, null, null)
+          : props.item.rarity !== ItemRarity.Normal ? getChanceTargets(props.item, null, dropTiers.value)
+            : tipDrops.value ? getChanceTargets(props.item, tipDrops.value, dropTiers.value) : []),
         ...getEmblems(props.item, conquest.value),
         ...recipes,
         ...cards,
