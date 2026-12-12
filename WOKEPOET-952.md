@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-952
 title: 'PoE 2: port the whole PoE 1 loot filter (editor, Alt+F window, dock) as is'
-status: In Progress
+status: Todo
 priority: High
 effort: XL
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - loot-filter
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -58,11 +58,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-12T01:32:43.543Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-12T02:04:07.559Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-12t02-04-07-559z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-12T02:04:07.565Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-12T01:32:43.543Z'
-  expiresAt: '2026-12-12T02:02:43.543Z'
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
 
