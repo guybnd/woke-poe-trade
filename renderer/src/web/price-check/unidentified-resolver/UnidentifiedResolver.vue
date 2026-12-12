@@ -57,6 +57,10 @@ import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
 import { narrowByInfluence } from '@/web/woke/shared/unique-influences'
 import type { Poe2UnidRules } from './poe2/rules'
 
+const isLocalArt = (icon: string) => icon.startsWith('/images/poe2-art/')
+// Main reads the art by url: a bundled picture needs this page's address.
+const artUrl = (icon: string) => isLocalArt(icon) ? new URL(icon, location.href).href : icon
+
 // poecdn icon links carry the item's size: /gen/image/<base64 of [.., .., { w, h }]>/...
 function iconCells (url: string): { w: number, h: number } | null {
   const m = /\/gen\/image\/([A-Za-z0-9_-]+)/.exec(url)
@@ -73,7 +77,8 @@ function iconCells (url: string): { w: number, h: number } | null {
 // items only (sockets and links are drawn over bigger art); PoE 2 also reads
 // belts, armour and weapons up to 2x4. The candidates share a base, so a size.
 function artCells (list: BaseType[], poe2: boolean): { w: number, h: number } | null {
-  const sizes = list.map(c => iconCells(c.icon))
+  // Art shipped with the app (/images/poe2-art) has no size in its path: the item's.
+  const sizes = list.map(c => iconCells(c.icon) ?? (isLocalArt(c.icon) && c.w && c.h ? { w: c.w, h: c.h } : null))
   const first = sizes[0]
   if (!first || !sizes.every(z => z != null && z.w === first.w && z.h === first.h)) return null
   if (first.w === 1 && first.h === 1) return first
@@ -160,7 +165,7 @@ export default defineComponent({
         return
       }
       guess.value = { state: 'reading' }
-      hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: c.icon })), size: cells }, 10_000)
+      hostRequest('unid-art-guess', { itemText: item.rawText, candidates: list.map(c => ({ name: c.refName, icon: artUrl(c.icon) })), size: cells }, 10_000)
         .then(res => {
           if (id !== ask || origin.value !== item || props.item !== item) return
           if (!res.ranked) {
