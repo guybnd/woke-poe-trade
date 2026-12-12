@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-952
 title: 'PoE 2: port the whole PoE 1 loot filter (editor, Alt+F window, dock) as is'
-status: Todo
+status: Done
 priority: High
 effort: XL
 assignee: unassigned
@@ -87,7 +87,35 @@ history:
       old PoE 2 Gear/Charms/waystone/safety-net code isn't wired into the shared
       window). PR 1495 waits for the picks.
     id: a-2026-12-12t04-38-08-459z
+  - type: activity
+    user: Agent
+    date: '2026-12-12T05:59:31.988Z'
+    comment: Updated implementation link.
+    id: a-2026-12-12t05-59-31-988z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1500 merged: PoE 2 loot filter parity (Gear tab, campaign
+      flasks/boots/jewellery/armour, off-hand chips in both games, Vaal uniques,
+      id flasks, exotic bases, safety net, waystone floor + ladder, Preview/rule
+      counts, Waystones/Charms/Flasks rail rows). Open: identified-mod scoring
+      in PoE 2 (no affix table).
+    date: '2026-12-12T05:59:33.514Z'
+    completionComment: true
+    id: c-2026-12-12t05-59-33-514z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-12T05:59:33.514Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-12T05:59:37.139Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1500'
+reviewState: null
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
 
