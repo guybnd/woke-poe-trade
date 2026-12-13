@@ -269,6 +269,13 @@ export function orderedGems (group: PobSkillGroup): PobGem[] {
   return [...gems.filter(g => !isSupport(g)), ...gems.filter(g => isSupport(g))]
 }
 
+// A group's active skill(s) and its supports, apart: the Leveling tab's
+// Skills view puts the supports under their skill.
+export function skillChain (group: PobSkillGroup): { skills: PobGem[], supports: PobGem[] } {
+  const gems = activeGems(group)
+  return { skills: gems.filter(g => !isSupport(g)), supports: gems.filter(g => isSupport(g)) }
+}
+
 export function linkColours (group: PobSkillGroup): GemColour[] {
   return orderedGems(group).map(g => gemData(g.name)?.colour ?? 'w')
 }

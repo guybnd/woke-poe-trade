@@ -49,8 +49,16 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(detail.getByRole('tab', { name: 'Trades' })).toBeVisible()
   await expect(detail).toContainText('Skills')
   await expect(detail).not.toContainText('Gems by campaign order')
-  // PoE 2 has no gem vendors: the build's gems by the uncut gem that cuts them.
+  // Skills view first: each skill with its supports under it, PoE 2 gem icons on both.
+  await expect(detail).not.toContainText('Gems by uncut gem')
+  await expect(detail.locator('[class*="skills"]').filter({ hasText: 'Flameblast' }).locator('img.w-game-icon').first()).toBeVisible()
+  await expect(detail.locator('[class*="supports"]').filter({ hasText: 'Controlled Destruction' }).locator('img.w-game-icon').first()).toBeVisible()
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('poe2 leveling skills')
+  // PoE 2 has no gem vendors: the switch's other view lists the build's gems by the uncut gem that cuts them.
+  await detail.locator('.w-seg button').filter({ hasText: 'Uncut gems' }).click()
   await expect(detail).toContainText('Gems by uncut gem')
+  await expect(detail.locator('[class*="gemRow"]').filter({ hasText: 'Flameblast' }).locator('img.w-game-icon').first()).toBeVisible()
   await expect(detail).toContainText('Uncut Skill Gem')
   await expect(detail).toContainText('Uncut Support Gem')
   await expect(detail).toContainText('No uncut gem makes these')
