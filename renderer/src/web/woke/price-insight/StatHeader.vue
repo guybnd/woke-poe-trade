@@ -152,8 +152,8 @@ function onClick (e: MouseEvent) {
 .chip.ro { border-color: transparent; opacity: .7; cursor: default; }
 /* Nothing can roll it, so no roll bar either. */
 .ro .track, .fixed .track { visibility: hidden; }
-/* woke: a picked number's row opens under the header with the same range bar: one bar is enough. */
-.sel .track, .sel .ends { visibility: hidden; }
+/* woke: a picked number keeps its bar and range too. DPS is always picked, so hiding them
+ * there meant the header's bar was never seen (Guy, 13 Dec). */
 .track {
   position: relative;
   display: block;

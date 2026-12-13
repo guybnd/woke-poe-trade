@@ -36,8 +36,8 @@ for (const c of CASES) {
 
     const row = win.locator('[data-pc-mod]', { hasText: 'Energy Shield:' }).first()
     await expect(row).toBeVisible()
-    // The row has the range bar; the picked header number keeps only its number.
-    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'hidden')
+    // A picked header number keeps its range bar (DPS is always picked).
+    await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'visible')
 
     // Guy's pick B: a small Q20 tag, the words on hover.
     const q20 = row.locator('[data-q20-tag]')
@@ -53,7 +53,7 @@ for (const c of CASES) {
     await expect(pick).toHaveText('AnyNearTop')
     await overlay.snap(`${c.game} defence row`)
 
-    // Unpicking the number brings its bar back.
+    // Unpicked, it still has its bar.
     await es.click()
     await expect(es).not.toHaveClass(/sel/)
     await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'visible')

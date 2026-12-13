@@ -1,0 +1,1 @@
+- Price check: a picked number at the top (DPS, armour) keeps its roll bar and range. DPS is always picked, so its bar never showed before.

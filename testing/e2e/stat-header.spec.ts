@@ -65,13 +65,17 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
     const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
     await expect(dps).toBeVisible()
+    // DPS is picked by default; its bar and range still show (they used to hide when picked).
+    await expect(dps).toHaveClass(/sel/)
+    await expect(dps.locator('[data-track]')).toHaveCSS('visibility', 'visible')
     const tick = await dps.locator('b').first().evaluate(el => {
       const s = getComputedStyle(el, '::after')
-      return { content: s.content, width: s.width, display: s.display, html: el.closest('[data-cell]')!.outerHTML }
+      return { content: s.content, width: s.width, display: s.display, visibility: s.visibility, html: el.closest('[data-cell]')!.outerHTML }
     })
     expect(tick.content, tick.html).not.toBe('none')
     expect(tick.display, tick.html).not.toBe('none')
     expect(tick.width, tick.html).toBe('2px')
+    expect(tick.visibility, tick.html).toBe('visible')
     await overlay.snap(`stat header ${game} dps tick`)
   })
 }
