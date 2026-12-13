@@ -48,7 +48,6 @@ export function frameOf (n: Pick<Poe2TreeNode, 'kind' | 'asc' | 'anyAttribute' |
     case 'small': return n.anyAttribute ? `plus${s}` : `small${s}`
     case 'notable': case 'start': return `notable${s}`
     case 'keystone': return `keystone${s}`
-    case 'jewel': return `jewel${s}`
     default: return null
   }
 }
