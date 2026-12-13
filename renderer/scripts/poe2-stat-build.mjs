@@ -421,10 +421,14 @@ function optionStats (rows, opts) {
     const ids = {}
     const matchers = []
     const seen = new Set()
+    // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
+    // some only as an anoint (enchant) option, which an explicit search never finds.
+    const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       const m = { string: r.text, value: r.value }
       if (hash === H.ALLOCATES_NOTABLE && opts.oils?.has(r.value)) m.oils = opts.oils.get(r.value)
+      if (hash === H.ALLOCATES_NOTABLE && !explicitValues.has(r.value)) m.noExplicit = true
       if (hash === H.UNIQUE_JEWEL_PLUS_LEVEL) m.string = m.string.replace(/\+/g, '')
       const k = JSON.stringify(m)
       if (!seen.has(k)) { seen.add(k); matchers.push(m) }
@@ -466,6 +470,9 @@ function indexOptionStats (rows, byDesc) {
     const ids = {}
     const matchers = []
     const seen = new Set()
+    // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
+    // some only as an anoint (enchant) option, which an explicit search never finds.
+    const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       if (seen.has(r.value)) continue

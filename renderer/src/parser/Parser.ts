@@ -1418,7 +1418,7 @@ function parseStatsFromMod (lines: string[], item: ParsedItem, modifier: ParsedM
     return
   }
 
-  const statIterator = linesToStatStrings(lines)
+  const statIterator = linesToStatStrings(lines, true)
   let stat = statIterator.next()
   while (!stat.done) {
     const parsedStat = tryParseTranslation(stat.value, modifier.info.type, item.category)

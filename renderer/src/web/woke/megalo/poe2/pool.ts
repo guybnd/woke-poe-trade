@@ -72,6 +72,6 @@ export async function loadPoe2Pool (): Promise<Poe2Pool> {
   const file = await loadPoe2PassiveTreeFile()
   const stat = STAT_BY_REF_V2(ALLOCATES_REF)
   const options = new Set<number>()
-  for (const m of stat && 'matchers' in stat ? stat.matchers : []) if (typeof m.value === 'number') options.add(m.value)
+  for (const m of stat && 'matchers' in stat ? stat.matchers : []) if (typeof m.value === 'number' && !m.noExplicit) options.add(m.value)
   return poe2NotablePool(file.nodes, options)
 }

@@ -99,6 +99,15 @@ for (const game of ['poe2', 'poe1'] as const) {
           if (!best || d.length < best.length) best = d
           if (!d.length) break
         }
+        // A stat worded over two lines (Andvarius's "#% increased Rarity of Items
+        // found\nYour other Modifiers ... do not apply") must read as that stat:
+        // one of its lines left over means its first line took another stat.
+        for (const entry of mod.lines.filter(l => l.includes('\n'))) {
+          const copied = entry.split('\n').map(l => asCopied(l).trimEnd())
+          if (!copied.some(l => best!.includes(l))) continue
+          const trade = tradeStatFor(copied.join('\n'), index)
+          if (trade) missed.push(`${mod.id}: ${copied.join(' / ')}  (trade: ${trade}, read as separate lines)`)
+        }
         for (const line of best!) {
           dead.set(line, mod.id)
           const trade = tradeStatFor(line, index)
@@ -155,6 +164,19 @@ Minions gain Unholy Might for 10 seconds on Kill
 --------
 Necromancy demands sacrifice.`
 
+const ANDVARIUS = `Item Class: Rings
+Rarity: Unique
+Andvarius
+Gold Ring
+--------
+Item Level: 80
+--------
+{ Unique Modifier }
+60(50-70)% increased Rarity of Items found
+Your other Modifiers to Rarity of Items found do not apply
+{ Unique Modifier }
+-25(-30--20)% to all Elemental Resistances`
+
 describe('real copies', () => {
   afterAll(() => { Data.useGameData('poe1') })
 
@@ -170,6 +192,17 @@ describe('real copies', () => {
       'explicit.stat_993866933', 'explicit.stat_2796170852']))
     // "1% reduced" is -1 of the site's "#% increased".
     expect(item.statsByType.find(s => s.stat.trade.ids.explicit?.includes('explicit.stat_1465017524'))!.sources[0].contributes!.value).toBe(-1)
+  })
+
+  it('PoE 2: Andvarius reads its two rarity lines as one stat, not plain rarity plus a leftover', async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    const res = parseClipboard(ANDVARIUS)
+    if (res.isErr()) throw new Error(res.error)
+    expect(res.value.unknownModifiers).toEqual([])
+    const ids = res.value.statsByType.flatMap(s => s.stat.trade.ids.explicit ?? [])
+    expect(ids).toContain('explicit.stat_2261942307')
+    expect(ids).not.toContain('explicit.stat_3917489142')
   })
 
   it('PoE 1: Vis Mortis reads its Unholy Might line', async () => {
