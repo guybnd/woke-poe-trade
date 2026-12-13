@@ -337,6 +337,14 @@ export function createFilters (
       value: 'magic',
       disabled: false
     }
+  } else if (item.rarity === ItemRarity.Magic && hasRarityChip(item)) {
+    // woke: magic gear is priced against magic gear. Rares with the same two
+    // mods ask far more, and magic bases sell for crafting in both games.
+    // The rarity chip steps on to Rare and Any.
+    filters.rarity = {
+      value: 'magic',
+      disabled: false
+    }
   } else if (
     opts.exact &&
     item.rarity === ItemRarity.Magic &&

@@ -1,0 +1,1 @@
+- Price check: a magic item (ring, weapon, armour, jewel) now searches magic items by default, in PoE 1 and PoE 2, so it's priced against other magic items instead of rares. The rarity chip still steps to Rare and Any.

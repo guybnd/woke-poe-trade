@@ -1,0 +1,15 @@
+Item Class: Rings
+Rarity: Magic
+Robust Topaz Ring of Expertise
+--------
+Requires: Level 30
+--------
+Item Level: 52
+--------
+{ Implicit Modifier — Elemental, Lightning, Resistance }
++21(20-30)% to Lightning Resistance
+--------
+{ Prefix Modifier "Robust" (Tier: 3) — Life }
++96(80-99) to maximum Life
+{ Suffix Modifier "of Expertise" (Tier: 3) — Caster, Speed }
+16(15-16)% increased Cast Speed

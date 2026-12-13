@@ -1203,6 +1203,130 @@
    }
   }
  },
+ "magic-ring.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "pseudo.pseudo_total_elemental_resistance",
+       "value": {
+        "min": 70
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_lightning_resistance",
+       "value": {
+        "min": 46
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_total_life",
+       "value": {
+        "min": 60
+       },
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "type_filters": {
+     "filters": {
+      "rarity": {
+       "option": "magic"
+      },
+      "category": {
+       "option": "accessory.ring"
+      }
+     }
+    },
+    "misc_filters": {
+     "filters": {
+      "corrupted": {
+       "option": "false"
+      },
+      "fractured_item": {
+       "option": "false"
+      },
+      "split": {
+       "option": "false"
+      },
+      "mirrored": {
+       "option": "false"
+      }
+     }
+    }
+   }
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "pseudo.pseudo_total_elemental_resistance",
+       "value": {
+        "min": 70
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_lightning_resistance",
+       "value": {
+        "min": 46
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_life",
+       "value": {
+        "min": 60
+       },
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "type_filters": {
+     "filters": {
+      "rarity": {
+       "option": "magic"
+      },
+      "category": {
+       "option": "accessory.ring"
+      }
+     }
+    },
+    "misc_filters": {
+     "filters": {
+      "corrupted": {
+       "option": "false"
+      },
+      "fractured_item": {
+       "option": "false"
+      },
+      "split": {
+       "option": "false"
+      },
+      "mirrored": {
+       "option": "false"
+      }
+     }
+    }
+   }
+  }
+ },
  "map-citadel.txt": {
   "opened": {
    "status": {
