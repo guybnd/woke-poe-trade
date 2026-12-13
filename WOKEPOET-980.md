@@ -14,6 +14,15 @@ history:
     user: Agent
     date: '2026-12-13T06:31:19.640Z'
     comment: Created ticket.
+    id: a-2026-12-13t06-31-19-640z
+  - type: activity
+    user: Agent
+    date: '2026-12-13T06:35:38.117Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1526 open (option A
+      built). Pick page https://claude.ai/artifact/VnVqVL1TC8NPNd55bHPCZg
+      awaiting Guy's pick. CI + adversarial review running.
+    id: a-2026-12-13t06-35-38-117z
 ---
 > **TL;DR** Show which uncut gem cuts a PoE 2 gem as a chip (uncut gem icon + "level N+") at the top of the gem tooltip, instead of a grey foot line. PoE 1 untouched.
 
