@@ -117,6 +117,9 @@ export interface CurrencySettings {
   estLine?: number
   // Worked out by scaled(); never saved: the strictness level in force.
   level?: number
+  // Worked out by scaled() for older settings (no per-slot line, so no
+  // `level`); never saved: the filter is at Soft.
+  soft?: boolean
   // Tests only, never saved: -1 turns off what shows whatever its price
   // (every currency item and fragment through Strict, every card at Soft),
   // so price rules can be checked alone.

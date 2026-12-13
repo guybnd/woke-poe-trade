@@ -209,8 +209,8 @@ export interface CurrencyItem {
   // Hides from this strictness level up until you set a step or price.
   offFrom?: number
   // Off by default whatever its price from Regular up (Soft still shows it),
-  // until you set a step, price, supply or Collecting, or its section is
-  // Always (white top flasks: Guy's pick, 2026-12-13).
+  // never Faint either (offByDefault; white top flasks: Guy's pick,
+  // 2026-12-13).
   off?: true
   // No price now or last league: `chaos` is only a placeholder, shown as
   // "no price" (Guy's price audit, 2026-11-28).
@@ -1030,7 +1030,7 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
   const sizeOn = c.sizeCut === 'on' || (c.sizeCut !== 'off' && m >= 1.25)
   if (m === 1) return sizeOn === Boolean(c.sizeOn) ? c : { ...c, sizeOn }
-  return { ...c, sizeOn, line: c.line * m, from: c.from.map(f => f * m) as CurrencySettings['from'], gold: c.gold.map(g => Math.max(1, Math.round(g * m))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([k, r]) => [k, r.map(v => v * m)])) }
+  return { ...c, sizeOn, ...(levelOf(strictness) === 0 && c.mult == null ? { soft: true } : {}), line: c.line * m, from: c.from.map(f => f * m) as CurrencySettings['from'], gold: c.gold.map(g => Math.max(1, Math.round(g * m))), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([k, r]) => [k, r.map(v => v * m)])) }
 }
 
 // The line for a category, after its Price bias: items counting at 125% is
@@ -1121,7 +1121,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // Always; Always shows every pile at least Small.
   const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
-  if (it.off && (c.level ?? 1) > 0 && mode !== 'always' && e?.price == null && !e?.priced && e?.supply == null && !e?.min) return [null, null, null, null, null]
+  if (offByDefault(it, c, e, mode)) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
   // A set-step row that hides from a strictness level (rare jewels from Uber),
   // unless you set it (a step, price, supply or Collecting).
@@ -1179,12 +1179,20 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   return out
 }
 
+// A row Off by default (white top flasks) from Regular up, until you set a
+// price, By price, supply or Collecting, or its section is Always. A step of
+// your own is checked before this.
+function offByDefault (it: Pick<CurrencyItem, 'off'>, c: Pick<CurrencySettings, 'level' | 'soft'>, e: ItemEdit | undefined, mode: SectionMode): boolean {
+  const soft = c.level != null ? c.level === 0 : Boolean(c.soft)
+  return Boolean(it.off) && !soft && mode !== 'always' && e?.step == null && e?.price == null && !e?.priced && e?.supply == null && !e?.min
+}
+
 // Hidden by hand, so never Faint either: the item's own Off, or its
 // category's Off without the item's own Always.
-export function forcedHidden (it: Pick<CurrencyItem, 'name' | 'cat' | 'fixed'>, c: Pick<CurrencySettings, 'items' | 'catMode'>): boolean {
+export function forcedHidden (it: Pick<CurrencyItem, 'name' | 'cat' | 'fixed' | 'off'>, c: Pick<CurrencySettings, 'items' | 'catMode' | 'level' | 'soft'>): boolean {
   const e = c.items[it.name]
   const mode = itemMode(c, it)
-  return e?.step === 0 || (mode === 'off' && e?.supply !== 1 && e?.step == null && !e?.min) || (fixedOf(it, e, mode) === 0 && mode !== 'always')
+  return e?.step === 0 || offByDefault(it, c, e, mode) || (mode === 'off' && e?.supply !== 1 && e?.step == null && !e?.min) || (fixedOf(it, e, mode) === 0 && mode !== 'always')
 }
 
 // The Strictness multiplier in force: the player's own, or the filter's level's.

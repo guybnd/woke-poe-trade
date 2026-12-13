@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
-import { currencyItems, defaultCurrency, stacksFor } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems, defaultCurrency, forcedHidden, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
 import { dropLookup } from '@/web/woke/loot-filter/economy'
 import { RETIRED } from '@/web/woke/loot-filter/own-rules'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
@@ -33,6 +33,14 @@ describe('white top flasks in maps (pick flasks B, 13 Dec)', () => {
       expect(stacksFor(r, { ...c, items: { [name]: { step: 2 } } } as never)).toEqual([null, 1, null, null, null])
       // Soft still shows them (a looser Strictness for a flask craft).
       expect(stacksFor(r, { ...c, level: 0 }).some(s => s != null)).toBe(true)
+      // Never Faint either (review: Faint caught what the steps hid).
+      expect(forcedHidden(r, { ...c, level: 2 })).toBe(true)
+      expect(forcedHidden(r, { ...c, level: 0 })).toBe(false)
+      // Older settings (no per-slot line, so no level): Soft still shows them.
+      const old = scaled({ ...c, slotV: 0 }, '0-SOFT')
+      expect(old.level).toBeUndefined()
+      expect(stacksFor(r, old).some(s => s != null)).toBe(true)
+      expect(stacksFor(r, scaled({ ...c, slotV: 0 }, '1-REGULAR')).every(s => s == null)).toBe(true)
       expect(stacksFor(r, { ...c, items: { [name]: { price: 50 } } } as never).some(s => s != null)).toBe(true)
     }
     // Quality rows keep their price ladder.

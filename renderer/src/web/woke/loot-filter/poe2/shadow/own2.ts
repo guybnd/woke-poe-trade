@@ -9,6 +9,7 @@
 // (kept per step, edits.ts) land on ours as they do on NeverSink's.
 //
 // Pure: the input names the strictness, the lists and a price per item.
+import { OVERSOCKET_2, OVERSOCKET_3 } from '../../own-base2'
 import type { Lists2 } from './lists2'
 import { JEWELLERY } from './lists2'
 import { startShowsType } from '../league-start2'
@@ -262,7 +263,10 @@ export function ownRules2 (input: Own2Input): Rule[] {
 
   // Twice corrupted and over-quality or over-socketed items: always worth a look.
   out.push({ vis: 'Show', type: 'exotic->state', tier: 'twicecorrupted', conds: ['TwiceCorrupted True'], look: LOOKS.b })
-  out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'oversocket', conds: ['Rarity Normal Magic Rare', 'Sockets >= 3'], look: LOOKS.c })
+  // Over-socketed by class, as the live filter (own-base2.ts oversocketBlocks2).
+  for (const [n, cls] of [[3, OVERSOCKET_3], [2, OVERSOCKET_2]] as Array<[number, string[]]>) {
+    out.push({ vis: 'Show', type: 'exotic->exceptional', tier: `oversocket${n}`, conds: ['Corrupted False', 'Rarity Normal Magic Rare', `Sockets >= ${n}`, `Class == ${cls.map(c => `"${c}"`).join(' ')}`], look: LOOKS.c })
+  }
   out.push({ vis: 'Show', type: 'exotic->exceptional', tier: 'overquality', conds: ['Rarity Normal Magic Rare', 'Quality >= 21'], look: LOOKS.c })
 
   // Exotic bases: odd or special bases worth a look at any rarity (ours, base-ranks2.json).
