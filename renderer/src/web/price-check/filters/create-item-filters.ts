@@ -116,7 +116,10 @@ export function createFilters (
   if (
     item.category === ItemCategory.DivinationCard ||
     item.category === ItemCategory.Currency ||
-    item.info.refName === 'Charged Compass'
+    item.info.refName === 'Charged Compass' ||
+    // woke: a Chronicle has no category in the data, so its area level
+    // brackets below were never reached (trade searched every level).
+    item.info.refName === 'Chronicle of Atzoatl'
   ) {
     filters.searchExact = {
       baseType: item.info.name,
@@ -124,7 +127,7 @@ export function createFilters (
     }
     if (item.info.refName === 'Chronicle of Atzoatl') {
       filters.areaLevel = {
-        value: floorToBracket(item.areaLevel!, [1, 68, 73, 75, 78, 80]),
+        value: floorToBracket(item.areaLevel!, [1, 68, 73, 75, 78, 80, 84]),
         disabled: false
       }
     } else if (item.info.refName === 'Mirrored Tablet') {

@@ -494,6 +494,8 @@ export default defineComponent({
       rollTags: computed(() => {
         const out: string[] = []
         for (const source of props.filter.sources) {
+          // Mercenary gems' sources have no stat (the types can't say so).
+          if (!source.stat) return []
           if (source.stat.roll?.generation === 'volatile') {
             out.push('/images/VolatileVaalOrb.png'); break
           } else if (source.stat.roll?.generation === 'reflecting') {
