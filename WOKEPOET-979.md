@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-979
 title: 'Builds: Solved Exile links explain how to import; accept pasted .xml'
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -31,6 +31,33 @@ history:
     date: '2026-12-13T05:21:09.078Z'
     selfAttested: true
     id: c-2026-12-13t05-21-09-078z
+  - type: activity
+    user: Agent
+    date: '2026-12-13T05:23:19.403Z'
+    comment: Updated implementation link.
+    id: a-2026-12-13t05-23-19-403z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1522 merged: Solved Exile links and SEB1 codes show the Share › Copy
+      build code how-to; pasted build .xml accepted (game-checked, needs
+      <Build>). Tests in both games.
+    date: '2026-12-13T05:23:22.210Z'
+    completionComment: true
+    id: c-2026-12-13t05-23-22-210z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-13T05:23:22.211Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-13T05:23:24.382Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1522'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR** Solved Exile build links carry the site's own SEB1 format, not a PoB code, so the app can't download a build from them. The import now says how (Share › Copy build code) and also accepts a build's pasted .xml text. Branch solvedexile-import.
 
