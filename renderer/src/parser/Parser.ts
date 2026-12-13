@@ -180,8 +180,6 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
 }
 
 function itemTextToSections (text: string) {
-  // Gem icons come through as zero-width spaces in copied text.
-  text = text.replaceAll('\u200b', '')
   const lines = text.split(/\r?\n/)
   if (lines[lines.length - 1] === '') {
     lines.pop()
