@@ -111,6 +111,20 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
   await overlay.snap('poe2 gem levels fireball')
 })
 
+// Guy (13 Dec): the uncut gem a gem is cut from was a grey line at the tooltip's foot.
+test("a gem's tooltip shows the uncut gem that cuts it as a chip under the name", async ({ overlay }) => {
+  const { panel, box } = await palette(overlay)
+  await ask(panel, box, 'magnified', 'Magnified Area I')
+  await panel.getByText('Magnified Area I', { exact: true }).first().click()
+  const chip = panel.locator('[data-tip="gem-source"]').first()
+  await expect(chip).toContainText('Uncut Support Gem', { timeout: 10_000 })
+  await expect(chip).toContainText('level 1+')
+  await expect(chip.locator('img.w-game-icon')).toBeVisible()
+  // The chip, not the old foot line.
+  await expect(panel.getByText(/^Cut from an Uncut/)).toHaveCount(0)
+  await overlay.snap('poe2 gem uncut chip magnified')
+})
+
 // Guy (12 Dec): "where we show affixes we should allow dropdown to see tiers".
 test("a base's affix row opens to every tier, from PoE 2's 1.0 mod tiers", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)

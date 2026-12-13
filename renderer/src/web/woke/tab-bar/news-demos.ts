@@ -186,6 +186,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // PoE 2: every uncut gem by level, priced.
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   'search-gemling-quality-poe2': { search: 'Incendiary Shot' },
+  'search-gem-uncut-chip-poe2': { search: 'Magnified Area I' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
