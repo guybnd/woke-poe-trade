@@ -423,10 +423,12 @@ export default defineComponent({
     const windowStyle = computed(() => {
       if (isBrowserShown.value) return { width: `${windowWidth()}px` }
       const f = floating.value
+      // A resized window's height is the most it grows to, so a check with no
+      // results yet hugs its filters instead of a tall empty frame (Guy, 14 Dec).
       return {
         width: `${f ? f.width : windowWidth()}px`,
-        height: f?.height ? `${f.height}px` : 'auto',
-        maxHeight: '100%',
+        height: 'auto',
+        maxHeight: f?.height ? `min(${f.height}px, 100%)` : '100%',
         alignSelf: 'flex-start'
       }
     })

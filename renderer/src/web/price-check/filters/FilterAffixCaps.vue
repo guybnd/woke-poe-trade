@@ -11,7 +11,7 @@
       <button type="button" class="w-poe-nlab" :aria-pressed="caps[side.key] != null"
         @click="step(side.key)">{{ side.label }} <span class="w-sym">≤</span></button>
       <input class="w-poe-ninp" type="number" min="0" :max="caps.most - 1" :aria-label="`Most ${side.what}`"
-        placeholder="–"
+        placeholder="any"
         :value="caps[side.key] ?? ''"
         @change="e => set(side.key, (e.target as HTMLInputElement).value)"
         @keydown.enter="e => set(side.key, (e.target as HTMLInputElement).value)"
@@ -91,6 +91,8 @@ function step (side: Side) {
   cursor: text;
   -moz-appearance: textfield;
 }
+/* Empty reads "any", so it gets the room for the word. */
+#price-window .w-affix-caps .w-affix-cap input:placeholder-shown { width: 3ch; }
 .w-affix-cap input::-webkit-inner-spin-button,
 .w-affix-cap input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 #price-window .w-affix-caps .w-poe-nlab { padding-right: 3px; }

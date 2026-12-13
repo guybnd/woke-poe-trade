@@ -1,6 +1,6 @@
 <template>
   <button v-if="verdict?.tone === 'quiet'" type="button" :class="$style.quiet" aria-haspopup="menu"
-    :title="verdict.title" aria-label="Loot filter: go to rule or hide it" @click="openFixMenu"><i :class="verdict.icon" /></button>
+    :title="verdict.title" aria-label="Loot filter: go to rule or hide it" data-filter-shown @click="openFixMenu"><i :class="verdict.icon" /> Shown</button>
   <span v-else-if="verdict" :class="[$style.chip, $style[verdict.tone]]" :title="verdict.title">
     <i :class="[verdict.icon, $style.icon]" />
     {{ verdict.label }}
