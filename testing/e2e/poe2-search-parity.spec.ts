@@ -130,13 +130,12 @@ test("a gem's level table heads its columns with the game's words and lights the
   await expect(panel.locator('th', { hasText: /^#\d*$/ })).toHaveCount(0)
   await expect(panel.getByText('Gemling (Advanced Thaumaturgy):', { exact: true }).first()).toBeVisible()
   await expect(panel.getByText('With Advanced Thaumaturgy', { exact: false })).toHaveCount(0)
-  // Page shots of the boxes: an element shot waits for the panel to stop
-  // moving, and the card's live parts keep it moving.
-  const shot = async (l: typeof panel) => { const clip = await l.boundingBox(); return clip ? await l.page().screenshot({ clip }) : Buffer.from('') }
-  await test.info().attach('poe2 entangle card', { body: await shot(panel), contentType: 'image/png' })
+  // The widget's own box has no height (its window is placed inside it), so
+  // the card shot is the screen and the table shot is the table.
+  await test.info().attach('poe2 entangle card', { body: await overlay.page.screenshot(), contentType: 'image/png' })
   const table = panel.locator('table').filter({ has: head }).first()
   await table.scrollIntoViewIfNeeded()
-  await test.info().attach('poe2 entangle level table', { body: await shot(table), contentType: 'image/png' })
+  await test.info().attach('poe2 entangle level table', { body: await table.screenshot(), contentType: 'image/png' })
 })
 
 // Guy (13 Dec): the uncut gem a gem is cut from was a grey line at the tooltip's foot.
