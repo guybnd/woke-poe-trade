@@ -31,13 +31,19 @@ function call (url: string) {
 }
 
 describe('proxy: dropped connections', () => {
-  it('a reset during the answer is logged, not thrown', () => {
+  it('a reset during the answer is logged once, not thrown', async () => {
     const { proxyReq, res, logger } = call('/proxy/poe.ninja/api/data/x')
     const proxyRes = Object.assign(new PassThrough(), { statusCode: 200, statusMessage: 'OK', headers: {} })
     proxyReq.emit('response', proxyRes)
     const err = new Error('net::ERR_CONNECTION_RESET')
+    // As Electron does it: the answer is destroyed (its error comes a tick
+    // later), then the request fails with the same error.
+    proxyRes.destroy(err)
+    proxyReq.emit('error', err)
     expect(() => proxyRes.emit('error', err)).not.toThrow()
+    await new Promise(resolve => setImmediate(resolve))
     expect(res.destroy).toHaveBeenCalledWith(err)
+    expect(logger.write).toHaveBeenCalledTimes(1)
     expect(logger.write).toHaveBeenCalledWith(expect.stringContaining('net::ERR_CONNECTION_RESET'))
   })
 

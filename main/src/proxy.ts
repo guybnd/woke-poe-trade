@@ -75,12 +75,11 @@ export class HttpProxy {
         resHeaders['content-security-policy'] = 'sandbox'
         res.writeHead(proxyRes.statusCode, proxyRes.statusMessage, resHeaders)
         // woke: a connection dropped mid-answer (net::ERR_CONNECTION_RESET)
-        // fails the answer, not the request, and pipe() doesn't pass that on:
-        // with no listener it became an uncaught error and a crash report.
-        proxyRes.on('error', (err: Error) => {
-          logger.write(`error [cors-proxy] ${err.message} (${host}, during the answer)`)
-          res.destroy(err)
-        })
+        // fails the answer as well as the request. The request's listener
+        // below logs it and ends the call; pipe() doesn't take the answer's
+        // copy, so with no listener here it was an uncaught error and a
+        // crash report.
+        proxyRes.on('error', (err: Error) => { res.destroy(err) })
         ;(proxyRes as unknown as NodeJS.ReadableStream).pipe(res)
       })
       proxyReq.addListener('error', (err) => {
