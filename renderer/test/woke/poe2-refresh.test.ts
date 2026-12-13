@@ -4,9 +4,10 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
-import { diffData, KNOWN_STRATS, setSource } from '../../scripts/refresh-poe2-data.mjs'
+import { diffData, finishSources, KNOWN_STRATS, lineKey, lostStats, lostTradeItems, rebuiltItems, setSource } from '../../scripts/refresh-poe2-data.mjs'
 import { buildStats, describe as describeStat, statHash } from '../../scripts/poe2-stat-build.mjs'
 import { buildItems } from '../../scripts/poe2-item-build.mjs'
+import { readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
 
 const POE2 = path.join(__dirname, '../../public/data/poe2')
 const lines = (file: string) => fs.readFileSync(path.join(POE2, file), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l) as Record<string, unknown>)
@@ -100,5 +101,44 @@ describe('PoE 2 data build', () => {
     const readme = fs.readFileSync(path.join(POE2, 'README.md'), 'utf8')
     expect(setSource(readme, 'RePoE and the trade site\'s lists, 2026-12-11.')).toContain('Built from: RePoE and the trade site\'s lists, 2026-12-11.')
     expect(() => setSource('no source here', 'x')).toThrow()
+  })
+})
+
+// A full rebuild on 1.0 (CDN 1.0.0.2.8) wrote only what the trade site lists
+// and the game's bases name: it dropped 124 gems (removed ones old copies
+// still need, ascendancy and lineage gems the site doesn't list), quest items
+// and keys (Sevira's First Signet), renamed bases (Stone Greatsword) and lines
+// the trade sync and wiki had added.
+describe('PoE 2 rebuild loses nothing', () => {
+  type Line = { namespace: string, name: string, refName: string, unique?: { base: string }, gone?: true }
+  const trade = readSnapshot() as { items: Array<[string, string | null, string, unknown]>, static: unknown[], stats: Array<[string, string]> }
+  const shipped = lines('en/items.ndjson') as unknown as Line[]
+  // The worst case: game files that name no base at all, so the build makes
+  // only the trade site's uniques.
+  const built = buildItems({ tradeItems: trade.items, tradeStatic: trade.static, baseItems: {}, itemClasses: {}, augments: {}, stats: [], statHashes: new Map(), prev: shipped }) as unknown as Line[]
+  const items = rebuiltItems(built, shipped, finishSources()) as Line[]
+
+  it('keeps every shipped item line, removed gems still marked gone', () => {
+    const keys = new Set(items.map(lineKey))
+    expect(shipped.map(lineKey).filter(k => !keys.has(k))).toEqual([])
+    for (const name of ['Ambush', 'Accelerated Growth II']) expect(items.find(i => i.namespace === 'GEM' && i.name === name)?.gone, name).toBe(true)
+    for (const [ns, name] of [['ITEM', "Sevira's First Signet"], ['ITEM', 'Stone Greatsword'], ['GEM', "Kelari's Judgement"]]) {
+      expect(items.some(i => i.namespace === ns && i.name === name), name).toBe(true)
+    }
+  })
+
+  it('has a line for every item, gem and unique the trade site lists', () => {
+    expect(lostTradeItems(items, trade.items)).toEqual([])
+    expect(lostTradeItems(shipped, trade.items)).toEqual([])
+  })
+
+  it('names a trade-listed item or gem with no line, and a lost stat the site still lists', () => {
+    const gem = shipped.find(i => i.namespace === 'GEM' && !i.gone && trade.items.some(t => t[2] === i.name))!
+    const unique = shipped.find(i => i.namespace === 'UNIQUE' && trade.items.some(t => t[1] === i.name))!
+    expect(lostTradeItems(shipped.filter(i => i !== gem && i !== unique), trade.items).sort())
+      .toEqual([gem.name, `${unique.name} (${unique.unique!.base})`].sort())
+    const stat = (ref: string, id: string) => ({ ref, matchers: [{ string: ref }], trade: { ids: { explicit: [id] } } })
+    const before = [stat('Kept', 'explicit.stat_1'), stat('Listed', 'explicit.stat_2|3'), stat('Gone from the site', 'explicit.stat_9')]
+    expect(lostStats(before, [before[0]], [['explicit.stat_1', 'Kept'], ['explicit.stat_2|3', 'Listed']])).toEqual(['Listed'])
   })
 })

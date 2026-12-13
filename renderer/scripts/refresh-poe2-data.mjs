@@ -17,14 +17,19 @@
 //    (poe2-item-build.mjs). A few things no export carries are kept from the
 //    files being replaced: item art, a unique's fixed stats, a notable's
 //    anointing emotions, which stats are waystone mods, Logbook factions and
-//    the shield skills a base grants.
+//    the shield skills a base grants. Every shipped item line the build can't
+//    make (gems a patch removed, quest items and keys the trade site doesn't
+//    list, renamed bases) is kept as it was (rebuiltItems).
 // 4. Rebuilds client_strings.js (build-poe2-client-strings.mjs, PoE 1's sheet
 //    plus our PoE 2 lines).
 // 5. Prints what changed (items and stats added, dropped and changed) to review,
 //    and items with no art yet, and stops before writing if a list lost more
-//    than a tenth of its lines or of the stats with the game's wording.
-// 6. Runs scripts/poe2-trade-sync.mjs apply (skip with --no-trade-sync): ids,
-//    stats and items only the trade site lists yet.
+//    than a tenth of its lines or of the stats with the game's wording, or
+//    lost an item or stat the trade site lists. The comparison includes the
+//    trade sync's additions (6), so --check shows what a run writes.
+// 6. Applies scripts/poe2-trade-sync.mjs (skip with --no-trade-sync): ids,
+//    stats and items only the trade site lists yet; after writing, its apply
+//    runs again for the exchange group file.
 //
 // --check builds and compares without writing anything.
 //
@@ -157,14 +162,68 @@ export function withLaunchNotes (items, names, isGem) {
   return out
 }
 
+/** One item line's identity: a unique on two bases has a line for each. */
+export const lineKey = o => `${o.namespace}|${o.refName ?? o.name}|${o.unique?.base ?? ''}`
+
 /**
- * The old item lines, each unchanged, plus the built lines whose item they lack,
- * in the build's order (namespace, then name).
+ * The first list's lines, each unchanged, plus the second list's lines whose
+ * item (by name, and base for a unique) the first lacks, in the build's order
+ * (namespace, then name). A rebuild keeps every shipped line the build can't
+ * make this way: gems a patch removed (old copies still read, `gone` marks
+ * them), quest items and keys the trade site doesn't list (Sevira's Signets),
+ * bases a patch renamed, and lines the trade sync or the wiki added.
  */
 export function addNewItems (old, built) {
-  const have = new Set(old.map(itemKey))
+  const have = new Set(old.map(lineKey))
   const order = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
-  return [...old, ...built.filter(i => !have.has(itemKey(i)))].sort(order)
+  return [...old, ...built.filter(i => !have.has(lineKey(i)))].sort(order)
+}
+
+/**
+ * The items file a rebuild writes: the built lines, plus every shipped line
+ * whose item the build lacks, unchanged (addNewItems), then finishItems. The
+ * build only makes what the trade site lists and the game's bases name, so
+ * without the shipped lines a rebuild dropped removed gems, quest items and
+ * renamed bases that old copies still need (1.0: 124 gems, Sevira's Signets).
+ * oldFirst keeps every shipped line as it is and adds only new items (a build
+ * before a patch's trade site opens).
+ */
+export function rebuiltItems (built, old, finish, { oldFirst = false } = {}) {
+  return finishItems(oldFirst ? addNewItems(old, built) : addNewItems(built, old), finish)
+}
+
+/**
+ * Items the trade site lists (api/trade2/data/items) that have no line: a
+ * unique by name and base, anything else by name. A rebuild that loses one
+ * isn't written.
+ * @param {Array<[string, string | null, string, unknown]>} tradeItems
+ */
+export function lostTradeItems (items, tradeItems) {
+  const known = new Set(items.flatMap(i => i.namespace === 'UNIQUE'
+    ? [`${i.name}|${i.unique?.base}`, `${i.refName}|${i.unique?.base}`]
+    : [i.name, i.refName]))
+  const out = new Set()
+  for (const [, name, type, disc] of tradeItems) {
+    // A variant keyed by an internal name, and placeholders with no letters.
+    if (disc && !name) continue
+    const key = name ? `${name}|${type}` : type
+    if (!known.has(key) && /[a-z]/i.test(name ?? type)) out.add(name ? `${name} (${type})` : type)
+  }
+  return [...out]
+}
+
+/**
+ * Shipped stat lines the rebuild lost while the trade site still lists one of
+ * their ids (a stat whose ids the site dropped may go). Option stats the
+ * site splits per value ("explicit.stat_1|3") count by their base id too.
+ * @param {Array<[string, string]>} tradeStats
+ */
+export function lostStats (before, after, tradeStats) {
+  const live = new Set(tradeStats.flatMap(([id]) => [id, id.split('|')[0]]))
+  const have = new Set(after.flatMap(statKeys))
+  return before.filter(s => !statKeys(s).some(k => have.has(k)))
+    .filter(s => ('stats' in s ? s.stats : [s]).some(st => Object.values(st.trade?.ids ?? {}).flat().some(id => live.has(id) || live.has(id.split('|')[0]))))
+    .map(s => statKeys(s).join(' / '))
 }
 
 /** Everything the build reads, built into the two files' lines. */
@@ -315,6 +374,8 @@ async function main () {
   const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame(statsOnly)
   console.log(`game data: ${src.source}`)
   const trade = await readTrade()
+  // What the site lists, before --launch-notes adds the patch's names: every one needs a line.
+  const tradeListed = trade.items
   if (process.argv.includes('--launch-notes')) {
     const notes = JSON.parse(fs.readFileSync(path.join(HERE, 'poe2-1.0-filter-notes.json'), 'utf8'))
     // Renames found by base id (filter-names.json, built from the same tables) too: GGG's
@@ -327,13 +388,21 @@ async function main () {
   const itemsOnly = process.argv.includes('--items-only')
   const built = buildAll({ ...src, trade, carry: carryOver(readLines(before.stats), readLines(before.items)) }, { statsOnly })
   const { stats } = built
-  // Before the trade site opens (--offline): every line of the file stays as it
-  // is (old names too, for copies of them), and only the patch's new names are
-  // added. With the live site on launch day (its lists still lack some items:
-  // daggers, many new gems), every line is built afresh from the site's lists
-  // plus the patch's names, and a line the build lacks is kept as it was.
-  const notes = process.argv.includes('--launch-notes')
-  const items = statsOnly ? readLines(before.items) : finishItems(!notes ? built.items : process.argv.includes('--offline') ? addNewItems(readLines(before.items), built.items) : addNewItems(built.items, readLines(before.items)), finishSources())
+  // Before the trade site opens (--launch-notes --offline): every line of the
+  // file stays as it is, and only the patch's new names are added. Otherwise
+  // every line is built afresh from the site's lists, and a line the build
+  // lacks is kept as it was (see rebuiltItems).
+  const oldFirst = process.argv.includes('--launch-notes') && process.argv.includes('--offline')
+  const items = statsOnly ? readLines(before.items) : rebuiltItems(built.items, readLines(before.items), finishSources(), { oldFirst })
+  // The trade sync's additions (option stats split per value, uniques, exchange
+  // tags) before the comparison, so the lines below are what gets written.
+  // The sync runs again after writing (below) for its exchange group file.
+  if (!process.argv.includes('--no-trade-sync')) {
+    const sync = await import('../../scripts/poe2-trade-sync.mjs')
+    const report = { ...sync.compare(trade, stats, items), ...sync.compareStatic(trade.static ?? [], items) }
+    sync.apply(report, stats, items)
+    sync.applyStatic(report, items)
+  }
 
   // Build everything before writing anything, so a failure leaves the files as they were.
   const after = { stats: toNdjson(stats), items: toNdjson(items) }
@@ -352,13 +421,20 @@ async function main () {
   const described = text => readLines(text).filter(s => s.id && s.matchers?.length).length
   console.log(`stats with the game's wording: ${described(before.stats)} -> ${described(after.stats)}`)
   if (!itemsOnly && described(after.stats) < described(before.stats) * 0.9) shrunk = true
+  // Nothing the trade site lists may go: an item it lists with no line, or a
+  // stat line lost while the site still lists its id.
+  const lostItems = lostTradeItems(items, tradeListed)
+  const lost = itemsOnly ? [] : lostStats(readLines(before.stats), stats, trade.stats)
+  list('LOST items the trade site lists', lostItems)
+  list('LOST stats the trade site lists', lost)
+  if (lostItems.length || lost.length) shrunk = true
   // No export has art for an item the old file didn't: it shows no icon until
   // it's listed (the trade site's bulk list gives currency theirs;
   // build-poe2-item-art.mjs takes poe.ninja's too, and a rerun keeps them).
   list('items with no art', items.filter(i => i.icon === '%NOT_FOUND%').map(i => `${i.namespace}:${i.name}`))
   const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(path.join(OUT, 'client_strings.js'), 'utf8'))
   if (check) return
-  if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings: not writing (read the lines above)')
+  if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings, or lost lines the trade site lists: not writing (read the lines above)')
 
   if (!statsOnly) fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
   if (itemsOnly) { console.log('written: items.ndjson'); return }

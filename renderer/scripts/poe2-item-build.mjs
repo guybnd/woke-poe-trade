@@ -31,7 +31,10 @@ export const AUGMENT_CLASSES = {
   'One Hand Mace or Quarterstaff': ['One Hand Mace', 'Warstaff'],
   'Quarterstaff or Spear': ['Warstaff', 'Spear'],
   'Crossbow Bow or Spear': ['Spear', 'Crossbow', 'Bow'],
-  'Maces or Talisman': ['One Hand Mace', 'Two Hand Mace', 'Talisman']
+  'Maces or Talisman': ['One Hand Mace', 'Two Hand Mace', 'Talisman'],
+  // 1.0's Ancient Runes.
+  Sword: ['One Hand Sword', 'Two Hand Sword'],
+  Trap: ['TrapTool']
 }
 
 // Uniques the trade site lists under an older name than the game's.
