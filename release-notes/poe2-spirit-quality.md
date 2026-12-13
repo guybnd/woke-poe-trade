@@ -1,1 +1,0 @@
-- Price check (PoE 2): a sceptre's Spirit shows as the item has it (quality doesn't raise Spirit), and the Spirit row starts ticked only when Spirit mods raised it. Loot filter: Go to rule on a levelling gear rule ("white and blue gear for other builds") now lands on the item's tile in Your build instead of the top of Levelling.

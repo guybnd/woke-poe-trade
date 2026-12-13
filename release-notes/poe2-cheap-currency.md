@@ -1,1 +1,0 @@
-- Loot filter (PoE 2): cheap currency like Orb of Transmutation and Augmentation now shows Small while levelling instead of the same Normal label as a Chaos Orb. Only its price makes it louder. PoE 1 is unchanged.
