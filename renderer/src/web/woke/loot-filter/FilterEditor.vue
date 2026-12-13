@@ -1138,7 +1138,7 @@ async function openOwn (r: RuleJump, remember = false) {
     // The page opens at its top; the reason a levelling gear rule hides an
     // item is its class's tile in Your build (Guy 13 Dec: "generic filter window").
     const cls = r.itemClass ?? r.facts?.itemClass
-    if (toLevelling && cls) flashLevellingSpot(cls)
+    if (r.type === 'woke->levelling' && cls) flashLevellingSpot(cls)
     return
   }
   toast(`${ruleLabel(r.type, r.tier)} has no page of its own`, { anchor: panel.value?.el })

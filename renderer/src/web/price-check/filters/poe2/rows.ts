@@ -17,7 +17,7 @@ import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import { tryParseTranslation } from '@/parser/stat-translations'
-import { calcPropBounds } from '@/parser/calc-q20'
+import { calcPropBounds, propBase } from '@/parser/calc-q20'
 import { TRIAL_ITEMS } from '@/parser/poe2/steps'
 import { calculatedStatToFilter, createExactStatFilters, type FiltersCreationContext } from '../create-stat-filters'
 import { createFilters } from '../create-item-filters'
@@ -99,7 +99,9 @@ const SPIRIT_STATS = { flat: ['# to Spirit'], incr: ['#% increased Spirit'] }
 // the same Spirit, so the row starts ticked only when Spirit mods raised it.
 function spiritRow (item: ParsedItem, ctx: FiltersCreationContext): StatFilter {
   const { roll, sources } = calcPropBounds(item.spirit!, SPIRIT_STATS, item)
-  const raised = sources.length > 0
+  // Raised: a Spirit mod, or a socketed rune or soul core (counted in the base
+  // sum but not a source).
+  const raised = sources.length > 0 || propBase(item.spirit!, SPIRIT_STATS, item) < item.spirit! - 0.5
   const f = propToFilter({ ref: 'Spirit: #', tradeId: 'item.spirit', roll, sources, disabled: item.category !== ItemCategory.Sceptre || !raised }, ctx)
   f.tip = TIPS.spirit
   return f
