@@ -25,6 +25,12 @@ history:
     date: '2026-12-13T05:13:33.357Z'
     selfAttested: true
     id: c-2026-12-13t05-13-33-357z
+  - type: comment
+    user: Agent
+    comment: 'Guy: keep the how-to message, no hidden-window import. Shipping PR 1522.'
+    date: '2026-12-13T05:21:09.078Z'
+    selfAttested: true
+    id: c-2026-12-13t05-21-09-078z
 ---
 > **TL;DR** Solved Exile build links carry the site's own SEB1 format, not a PoB code, so the app can't download a build from them. The import now says how (Share › Copy build code) and also accepts a build's pasted .xml text. Branch solvedexile-import.
 
