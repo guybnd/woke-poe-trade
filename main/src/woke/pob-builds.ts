@@ -203,13 +203,16 @@ const LINK_SITES = {
 // build (<PathOfBuilding>), nor PoE 1's a PoE 2 one (<PathOfBuilding2>), whose
 // tree and gem ids PoE 1's data doesn't know.
 export function decodePobCode (code: string, game = activeGame()): string {
-  const text = code.trim().replace(/^﻿/, '')
+  const text = code.trim()
   const notABuild = 'That code is not a Path of Building build'
-  if (SEB1_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
+  if (SEB1_RE.test(text)) throw new Error(SOLVED_EXILE_CODE_HOW)
   let xml: string
-  // A build file's own text (PoB's .xml, or a site's "Copy file contents").
-  if (text.startsWith('<')) xml = text
-  else {
+  // A build file's own text (PoB's .xml, or a site's "Copy file contents"),
+  // not another PoB file such as its Settings.xml.
+  if (text.startsWith('<')) {
+    if (!/<Build[\s>/]/.test(text)) throw new Error(notABuild)
+    xml = text
+  } else {
     const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
     // zlib's own message ("incorrect header check") means nothing to a player.
     try { xml = zlib.inflateSync(Buffer.from(clean, 'base64')).toString('utf8') } catch { throw new Error(notABuild) }
@@ -224,9 +227,10 @@ export function decodePobCode (code: string, game = activeGame()): string {
 // Solved Exile keeps builds in its own format ("SEB1:", inside the page), and
 // only its in-browser PoB turns one into a PoB build, so there's no PoB code to
 // download behind its links. Its Share menu copies a real one.
-const SOLVED_EXILE_RE = /^https?:\/\/(?:[\w-]+\.)*solvedexile\.com\//i
+const SOLVED_EXILE_RE = /^(?:https?:\/\/)?(?:[\w-]+\.)*solvedexile\.com(?:[/?#]|$)/i
 const SEB1_RE = /^(?:SEB1:|U0VCM[Q-Za-f])/
 export const SOLVED_EXILE_HOW = "Solved Exile links don't carry a PoB code. On the build's page press Share, then Copy build code, and paste that here"
+export const SOLVED_EXILE_CODE_HOW = "That's Solved Exile's own code, not a PoB code. On the build's page press Share, then Copy build code, and paste that here"
 
 async function fetchCode (input: string): Promise<string> {
   const text = input.trim()
