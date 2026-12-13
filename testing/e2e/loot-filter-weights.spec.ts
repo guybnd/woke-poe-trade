@@ -73,6 +73,8 @@ test('price check: an item the filter shows gets a quiet icon that can hide it',
   await expect(icon).toBeVisible()
   await expect(pc.getByText('Your filter hides this')).toHaveCount(0)
   await expect(icon).toHaveAttribute('title', /^Your filter shows this: /)
+  // The icon says what it means (Guy, 14 Dec: a lone funnel read as nothing).
+  await expect(icon).toHaveText('Shown')
   await icon.hover()
   await icon.click()
   await expect(page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()
