@@ -57,7 +57,7 @@
          on hover; the same on the Loot row editor. -->
     <div :class="$style.under" data-currency-card-flags>
         <button v-if="LV_KINDS.has(kindOf(it.cat))" type="button" :class="[$style.flag, { [$style.flagOn]: !!lvCurrencyOf(cfg, it.name) }]" :aria-pressed="!!lvCurrencyOf(cfg, it.name)"
-          :title="`Levelling: ${it.name} shows as at least Normal below maps${lvCurrencyOf(cfg, it.name) ? '' : ' (off: click to set)'}`" aria-label="Levelling" data-currency-card-levelling
+          :title="`Levelling: ${it.name} shows as at least ${lvStep() === 1 ? 'Small' : 'Normal'} below maps${lvCurrencyOf(cfg, it.name) ? '' : ' (off: click to set)'}`" aria-label="Levelling" data-currency-card-levelling
           @click="setLvCurrency(cfg, it.name, !lvCurrencyOf(cfg, it.name))"><i class="fas fa-seedling" aria-hidden="true" /></button>
         <button v-if="(it.full ?? 1) > 1" type="button" :class="[$style.flag, { [$style.flagOn]: floorN > 1 }]" :aria-pressed="floorN > 1"
           :title="floorN > 1 ? `Always shows from ${floorN}: a stack this big shows as at least Small` : 'Stack floor: off. Click to always show it from a stack size'" aria-label="Stack floor" data-currency-card-floor-flag
@@ -134,7 +134,7 @@ import { withHold } from './step-hold'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
-import { lvCurrencyOf, setLvCurrency } from './levelling'
+import { lvCurrencyOf, lvStep, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import type { StylePatch } from './edits'
 import { cssColour } from './label-style'

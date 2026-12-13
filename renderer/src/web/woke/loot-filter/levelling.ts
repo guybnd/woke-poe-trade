@@ -98,28 +98,34 @@ export const LV_CURRENCY: readonly LvCurrency[] = [
 ]
 // PoE 2's: the crafting orbs and quality currency a leveller uses. Not the
 // Scroll of Wisdom: it is common and cheap, so it goes by its price (Small),
-// as Guy asked when it showed at Normal (2026-12-12).
+// as Guy asked when it showed at Normal (2026-12-12). They show at least
+// Small, not Normal: an Orb of Transmutation in Normal's tan label looked
+// worth a Chaos Orb (Guy 2026-12-14: "trans/aug and under ex stuff should be
+// small"). Their price still makes them louder, so one worth an Exalted Orb
+// or more keeps its own step.
 export const LV_CURRENCY2: readonly LvCurrency[] = [
-  { name: 'Orb of Transmutation', step: 2, stack: 3 },
-  { name: 'Orb of Augmentation', step: 2, stack: 3 },
-  { name: 'Orb of Alchemy', step: 2, stack: 3 },
-  { name: 'Regal Orb', step: 2 },
-  { name: "Artificer's Orb", step: 2 },
-  { name: "Lesser Jeweller's Orb", step: 2 },
-  { name: "Armourer's Scrap", step: 2, stack: 5 },
-  { name: "Blacksmith's Whetstone", step: 2, stack: 5 },
-  { name: "Arcanist's Etcher", step: 2 },
-  { name: "Glassblower's Bauble", step: 2 },
-  { name: "Gemcutter's Prism", step: 2 }
+  { name: 'Orb of Transmutation', step: 1 },
+  { name: 'Orb of Augmentation', step: 1 },
+  { name: 'Orb of Alchemy', step: 1 },
+  { name: 'Regal Orb', step: 1 },
+  { name: "Artificer's Orb", step: 1 },
+  { name: "Lesser Jeweller's Orb", step: 1 },
+  { name: "Armourer's Scrap", step: 1 },
+  { name: "Blacksmith's Whetstone", step: 1 },
+  { name: "Arcanist's Etcher", step: 1 },
+  { name: "Glassblower's Bauble", step: 1 },
+  { name: "Gemcutter's Prism", step: 1 }
 ]
+// The levelling floor's step: Normal in PoE 1, Small in PoE 2 (above).
+export const lvStep = (): CStep => isPoe2Loot() ? 1 : 2
 export const lvCurrencyList = (): readonly LvCurrency[] => isPoe2Loot() ? LV_CURRENCY2 : LV_CURRENCY
 // The lowest essence tiers, by name (PoE 2's lowest is Lesser).
 const LV_ESSENCE1 = /^(Whispering|Muttering|Weeping|Wailing) Essence of /
 const LV_ESSENCE2 = /^Lesser Essence of /
 export const lvEssenceTest = (name: string): boolean => (isPoe2Loot() ? LV_ESSENCE2 : LV_ESSENCE1).test(name)
-// PoE 2's soul cores and runes: a leveller sockets them into gear, and one
-// worth just under an Exalted Orb showed Small while the crafting orbs above
-// showed Normal (Guy 2026-12-12). Each can still be taken off with Alt+F.
+// PoE 2's soul cores and runes: a leveller sockets them into gear, so they
+// get the same levelling floor as the crafting orbs above (Guy 2026-12-12:
+// a rune showed quieter than the orbs). Each can still be taken off with Alt+F.
 const LV_SOCKET2 = /Soul Core|\bRune\b/
 export const lvSocketTest = (name: string): boolean => isPoe2Loot() && LV_SOCKET2.test(name)
 const BY_NAME1 = new Map(LV_CURRENCY.map(x => [x.name, x]))
@@ -131,9 +137,9 @@ const byName = () => isPoe2Loot() ? BY_NAME2 : BY_NAME1
 export function lvCurrencyOf (c: Mode, name: string): LvCurrency | null {
   const own = mode(c)[`lv:${name}`]
   if (own === 0) return null
-  const listed = byName().get(name) ?? ((lvEssenceTest(name) && lvEssences(c)) || (lvSocketTest(name) && lvSockets(c)) ? { name, step: 2 as CStep } : null)
+  const listed = byName().get(name) ?? ((lvEssenceTest(name) && lvEssences(c)) || (lvSocketTest(name) && lvSockets(c)) ? { name, step: lvStep() } : null)
   if (listed) return listed
-  return own === 1 ? { name, step: 2 } : null
+  return own === 1 ? { name, step: lvStep() } : null
 }
 // The low essences as one switch (`lvess` 0 turns them off).
 export function lvEssences (c: Mode): boolean {

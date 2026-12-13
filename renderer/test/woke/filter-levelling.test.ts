@@ -99,7 +99,7 @@ describe('levelling', () => {
         expect(lvCurrencyOf(c, essence)).toBeNull()
         setLvCurrency(c, essence, true)
         expect(c.catMode).toMatchObject({ [`lv:${essence}`]: 1 })
-        expect(lvCurrencyOf(c, essence)).toMatchObject({ step: 2 })
+        expect(lvCurrencyOf(c, essence)).toMatchObject({ step: game === 'poe2' ? 1 : 2 })
         expect(lvAdded(c)).toEqual([essence])
         // Taken off again: back to the switch's choice, the key goes.
         setLvCurrency(c, essence, false)
@@ -395,7 +395,7 @@ describe('soul cores and runes switch', () => {
     const at = levelling()
     for (const n of CORES) {
       expect(isLvDefault(n, c), n).toBe(true)
-      expect(at(n), n).toMatchObject({ visibility: 'Show', tier: 's2' })
+      expect(at(n), n).toMatchObject({ visibility: 'Show', tier: 's1' })
       expect(at(n).note, n).toMatch(/levelling/)
     }
   })
@@ -411,7 +411,7 @@ describe('soul cores and runes switch', () => {
     // Added by hand with the switch off: writes its own key and shows.
     setLvCurrency(c, 'Lesser Iron Rune', true)
     expect(c.catMode).toMatchObject({ 'lv:Lesser Iron Rune': 1 })
-    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 2 })
+    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 1 })
   })
 
   it('poe2: one taken off on its Alt+F card comes back when the switch is turned on again', () => {
@@ -424,8 +424,58 @@ describe('soul cores and runes switch', () => {
     setLvSockets(c, false)
     setLvSockets(c, true)
     expect(Object.keys(c.catMode).filter(k => k.startsWith('lv:') || k === 'lvsock')).toEqual(['lv:Scroll of Wisdom'])
-    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 2 })
+    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 1 })
     const at = levelling(x => { setLvCurrency(x, 'Lesser Iron Rune', false); setLvSockets(x, false); setLvSockets(x, true) })
     expect(at('Lesser Iron Rune').note).toMatch(/levelling/)
+  })
+})
+
+// Guy 2026-12-14: in PoE 2 an Orb of Transmutation showed in Normal's tan
+// label, the same step and look as a Chaos Orb. The levelling floor (PoE 1's
+// Normal, 3+ Decent) was ported as is; PoE 2's cheap orbs are worth a few
+// hundredths of an Exalted Orb, so their floor is Small and only their price
+// makes them louder. PoE 1 keeps Normal.
+describe('PoE 2 levelling floor is Small', () => {
+  beforeAll(setupPoe2Filter, 60000)
+  afterAll(teardownPoe2Filter)
+  const cur = (n: string, stack = 1) => ['Item Class: Stackable Currency', 'Rarity: Currency', n, '--------', `Stack Size: ${stack}/40`]
+  const CHEAP = ['Orb of Transmutation', 'Orb of Augmentation', 'Regal Orb', "Lesser Jeweller's Orb", "Arcanist's Etcher"]
+  const step = (v: { visibility: string, tier?: string | null }) => v.visibility === 'Hide' ? 0 : Number(v.tier?.slice(1)) || 0
+
+  it('poe2: cheap orbs show Small while levelling, one or a pile, at every level', () => {
+    for (const level of ['1-SOFT', '2-SEMI-STRICT', '3-STRICT', '5-UBER-STRICT']) {
+      const doc = poe2Filter(level)
+      for (const n of CHEAP) {
+        // One Orb of Transmutation or Augmentation: Small, never hidden and
+        // never louder (worth a few hundredths of an Exalted Orb).
+        if (/Transmutation|Augmentation/.test(n)) expect(verdict(doc, cur(n), 30), `${level} ${n}`).toMatchObject({ visibility: 'Show', tier: 's1' })
+        // Any of them, one or a pile: at least Small; louder only by its
+        // price, never by the levelling floor (it was Normal, 3+ Decent).
+        for (const stack of [1, 3, 5]) {
+          const v = verdict(doc, cur(n, stack), 30)
+          expect(step(v), `${level} ${n} x${stack}`).toBeGreaterThanOrEqual(1)
+          if (step(v) > 1) expect(v.note, `${level} ${n} x${stack}`).not.toMatch(/levelling/)
+        }
+      }
+    }
+  })
+
+  it('poe2: a Chaos Orb stays louder than an Orb of Transmutation', () => {
+    const doc = poe2Filter('2-SEMI-STRICT')
+    expect(step(verdict(doc, cur('Chaos Orb'), 30))).toBeGreaterThan(step(verdict(doc, cur('Orb of Transmutation'), 30)))
+  })
+
+  it('poe2: the floor and an Alt+F add are Small; poe1 keeps Normal', () => {
+    lootGame.value = 'poe2'
+    const c = defaultCurrency()
+    for (const n of CHEAP) expect(lvCurrencyOf(c, n), n).toEqual({ name: n, step: 1 })
+    setLvCurrency(c, 'Vaal Orb', true)
+    expect(lvCurrencyOf(c, 'Vaal Orb')).toMatchObject({ step: 1 })
+    lootGame.value = 'poe1'
+    const c1 = defaultCurrency()
+    expect(lvCurrencyOf(c1, 'Orb of Transmutation')).toEqual({ name: 'Orb of Transmutation', step: 2, stack: 3 })
+    setLvCurrency(c1, 'Orb of Scouring', true)
+    expect(lvCurrencyOf(c1, 'Orb of Scouring')).toMatchObject({ step: 2 })
+    lootGame.value = 'poe2'
   })
 })

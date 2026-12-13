@@ -21,13 +21,13 @@
     <!-- Levelling currency in both games (PoE 2 since the soul cores and runes
          switch, bug hunt 13 Dec pick A); the act timeline is PoE 1's. -->
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.currency" size="sm" />Currency while levelling</h3>
-    <p class="text-xs w-dim">At least Normal below {{ poe2 ? 'waystones' : 'maps' }}, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
+    <p class="text-xs w-dim">At least {{ lvWord }} below {{ poe2 ? 'waystones' : 'maps' }}, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
     <div :class="$style.grid">
     <div v-for="r in rows" :key="r.name" :class="$style.item" :data-levelling-item="r.name">
       <WIcon :item="r.art" size="sm" />
       <span v-if="r.tip" v-item-tip="{ name: r.name }" :class="$style.name">{{ r.name }}</span>
       <span v-else :class="$style.name" :data-no-item-tip="r.group === 'sock' ? 'a group of soul cores and runes, not one item' : 'a group of essences, not one item'">{{ r.name }}</span>
-      <span class="text-xs w-dim">{{ r.stack ? `Normal, ${r.stack}+ Decent` : 'Normal' }}</span>
+      <span class="text-xs w-dim">{{ r.stack ? `${lvWord}, ${r.stack}+ Decent` : lvWord }}</span>
       <span class="grow" />
       <input type="checkbox" :checked="r.on" :disabled="!lvOk" :aria-label="`${r.name} while levelling`" @change="toggle(r, !r.on)">
     </div>
@@ -76,6 +76,7 @@ const INFO = isPoe2Loot() ? `The Loot tab's rules for the campaign.
 - Levelling rules keep supplies, uniques and gems visible below maps when their price would hide them.
 - They stop at area level 68 by themselves: no filter to switch.`
 const poe2 = isPoe2Loot()
+const lvWord = poe2 ? 'Small' : 'Normal'
 // PoE 2 has no act 8 gate, and its maps (waystones) start at 65.
 const GATE_NOTES2: Record<number, string> = { 2: 'From Act 1 to the endgame, hideouts too.', 0: 'Area level 65 and up (waystones). Below that, the filter rules decide.' }
 const GATES = LV_GATES.filter(g => !poe2 || g.value !== 1).map(g => ({ value: String(g.value), label: g.label }))
