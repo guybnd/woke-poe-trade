@@ -115,10 +115,10 @@ test('a seller with several listings is marked, and pointing at any of their row
 test('PoE 2: a repeat seller is marked and lit from any of their rows', async ({ overlay }) => {
   await routePoe2(overlay, {
     listings: [
-      { amount: 3, currency: 'exalted', seller: 'Vaalborn' },
-      { amount: 4, currency: 'exalted', seller: 'Solo' },
-      { amount: 5, currency: 'exalted', seller: 'Vaalborn' },
-      { amount: 6, currency: 'exalted', seller: 'Vaalborn' }
+      { amount: 3, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
+      { amount: 4, currency: 'exalted', seller: 'Solo', fee: 1 },
+      { amount: 5, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
+      { amount: 6, currency: 'exalted', seller: 'Vaalborn', fee: 1 }
     ]
   })
   await overlay.boot({ game: 'poe2', patch: poe2League })
