@@ -320,7 +320,9 @@ onUnmounted(setRuleOpener((at) => {
 
 function openEditorFromCard (at?: { type: string, tier: string }) {
   const b = match.value?.final?.block
-  focus.value = at ?? (b?.type && b.tier ? { type: b.type, tier: b.tier, ...(match.value?.facts?.itemClass ? { itemClass: match.value.facts.itemClass } : {}) } : null)
+  // The item's class, for a levelling gear rule's tile (levelling-spot.ts).
+  const cls = sample.value?.itemClass ? { itemClass: sample.value.itemClass } : {}
+  focus.value = at ? { ...at, ...cls } : (b?.type && b.tier ? { type: b.type, tier: b.tier, ...cls } : null)
   mode.value = 'editor'
 }
 
