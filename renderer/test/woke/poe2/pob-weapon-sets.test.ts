@@ -293,6 +293,10 @@ describe("PoE 2's full gem tooltip", () => {
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '10' }))).toContain('Requires Level 36, 65 Int')
     // A corrupted 21 needs what 20 does (the table ends at 20).
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '21c' }))).toContain('Requires Level 90, 157 Int')
+    // A lineage support needs only its level, though the game files give it a
+    // split: "Requires: Level 65" (testing/fixtures/poe2/LineageSupportGem.txt).
+    expect(gems["Ahn's Citadel"].attributes?.some(Boolean)).toBe(true)
+    expect(lines(poe2GemTip("Ahn's Citadel", text.gem("Ahn's Citadel")!, { levels: gems["Ahn's Citadel"] })).filter(l => l.startsWith('Requires'))).toEqual(['Requires Level 65'])
     // Level 1 needs no level.
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '1' })).some(l => l.startsWith('Requires'))).toBe(false)
   })

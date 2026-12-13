@@ -68,8 +68,9 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     source,
     sections: present([
       figures,
-      // "Requires Level 31, 57 Int", as the game words it.
-      req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, L?.attributes).flatMap(a => [{ text: ', ', tone: 'label' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'label' as const }])]] : [],
+      // "Requires Level 31, 57 Int", as the game words it. A support needs no
+      // attributes (a lineage support: "Requires: Level 65" only).
+      req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, g.class === 'support' ? undefined : L?.attributes).flatMap(a => [{ text: ', ', tone: 'label' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'label' as const }])]] : [],
       g.text ? [line(g.text, 'gem')] : [],
       lines.map(t => line(t, 'mod')),
       between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],
