@@ -1,6 +1,6 @@
 {
-  "source": "the game's tables (1.0.0.2.4); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
-  "built": "2026-12-12",
+  "source": "the game's tables (1.0.0.2.8); stat and outcome lines the tables lack kept from poe2wiki.net (https://www.poe2wiki.net), CC BY-NC-SA 3.0",
+  "built": "2026-12-13",
   "gems": {
     "Abiding Hex": {"class":"support","tags":["Support","Curse"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Curse Skills you cast yourself. Supported Skills will consume a Power Charge on use, gaining significant Curse duration if they do. Cannot Support Skills which already consume Power Charges."},
     "Abundant Remnants I": {"class":"support","tags":["Support","Remnant"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Skills which create Remnants, causing those Skills to create additional Remnants."},
@@ -289,6 +289,7 @@
     "Deadly Resolve": {"class":"support","tags":["Support","Attack","Trigger","AoE","Physical","Channelling","Staged"],"attr":"strength","tier":3,"level":1,"text":"Supports Channelling Skills you use yourself. While Channelling Supported Skills, periodically gain stages of Deadly Resolve. Expend a stage of Deadly Resolve when a target Hits you to Trigger a deadly slash towards that target."},
     "Deatheater": {"class":"support","tags":["Support"],"attr":"dexterity","tier":4,"level":1,"text":"Supports Skills that grant Stealth, causing them to consume nearby corpses when you enter Stealth to recover Life and Mana."},
     "Deathmarch": {"class":"support","tags":["Support","Minion","Persistent"],"attr":"intelligence","tier":2,"level":1,"text":"Supports Skills which summon Reviving Minions. Supported Minions will restore Life to nearby Allied Minions on death, as well as removing Ailments from those Minions."},
+    "Decay": {"class":"support","tags":["Support"],"attr":"intelligence","tier":3,"level":1,"text":"Supports Skills that inflict Decay, causing the Skill to apply more Decay but deal less damage."},
     "Decaying Hex": {"class":"support","tags":["Support","Spell","Trigger","Chaos","Duration","Curse"],"attr":"intelligence","tier":3,"level":1,"text":"Supports Curse Skills. Supported Skills Trigger Profane Decay on each target they curse to inflict a non-damaging Debuff that inflicts Decay."},
     "Decompose": {"class":"active","tags":["Spell","AoE","Fire","Chaos","Duration"],"attr":"intelligence","level":1,"text":"Consume a Corpse to create a cloud of flammable gas that inflicts Necrotic Poison on enemies within it. Detonator Skills will explode the gas cloud, creating a fiery blast."},
     "Deep Cuts I": {"class":"support","tags":["Support","Physical"],"attr":"strength","tier":3,"level":1,"text":"Supports any Skill that Hits, causing it to deal less damage but inflict more potent Bleeding."},
