@@ -45,6 +45,7 @@
     <div v-else :class="$style.wrap">
       <div ref="box" :class="$style.map">
         <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
+          :data-art="art ? 'ready' : 'none'"
           :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
           @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
       </div>

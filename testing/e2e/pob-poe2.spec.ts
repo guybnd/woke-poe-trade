@@ -112,6 +112,15 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   await expect(setChips.getByRole('button', { name: 'Weapon set I', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await overlay.page.waitForTimeout(800)
   await overlay.snap('poe2 tree')
+  // The game's node art (icons, frames, the medallion) from the game files.
+  const canvas = tree.locator('canvas')
+  await expect(canvas).toHaveAttribute('data-art', 'ready')
+  const box = (await canvas.boundingBox())!
+  await overlay.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 7; i++) { await overlay.page.mouse.wheel(0, -100); await overlay.page.waitForTimeout(60) }
+  await overlay.page.waitForTimeout(400)
+  await overlay.snap('poe2 tree zoomed in')
+  await canvas.dblclick()
   await tree.getByRole('button', { name: 'Totals' }).click()
   await expect(tree).toContainText('Intelligence')
   await expect(tree).toContainText('Weapon set passives: set I only.')
