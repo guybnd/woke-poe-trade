@@ -51,3 +51,23 @@ test('armour header: one number per defence', async ({ overlay }) => {
   await expect(overlay.page.locator('#price-window .w-poe-row', { hasText: 'Evasion Rating' })).toBeVisible()
   await overlay.snap('stat header armour')
 })
+
+// Bug report (2026-12-13): a 288 DPS weapon (278-347) looked like it had no bar: a
+// low roll left a few pixels of fill. The big numbers' bars mark the value with a lit
+// tick at the fill's end, in both games.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
+    await overlay.boot({ patch: poe, ...(game === 'poe2' ? { game } : {}) })
+    await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-local-phys.txt')
+    const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
+    await expect(dps.locator('[data-range]')).toBeVisible()
+    const tick = await dps.locator('b').first().evaluate(el => {
+      const s = getComputedStyle(el, '::after')
+      return { content: s.content, width: s.width, display: s.display }
+    })
+    expect(tick.content).not.toBe('none')
+    expect(tick.display).not.toBe('none')
+    expect(tick.width).toBe('2px')
+    await overlay.snap(`stat header ${game} dps tick`)
+  })
+}
