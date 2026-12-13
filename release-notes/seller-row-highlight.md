@@ -1,1 +1,0 @@
-- Price check: a seller with several listings now shows it without pointing: their rows get a colour edge and a ×2, ×3 count by the time, and pointing anywhere on one of their rows lights up their others with the name.

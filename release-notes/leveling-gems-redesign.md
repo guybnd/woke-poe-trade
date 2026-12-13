@@ -1,1 +1,0 @@
-- PoB builds: a build's Leveling tab now switches between its skills, with each skill's supports under it, and the gem list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). PoE 2 gems show their icons there and everywhere else in the builds window.

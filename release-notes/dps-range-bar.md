@@ -1,1 +1,0 @@
-- Price check: the big number's roll bar (DPS, armour) now marks where the value sits in its range, so a low roll no longer looks like an empty bar.

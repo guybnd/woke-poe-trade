@@ -1,1 +1,0 @@
-- PoE 2: Ctrl+Space shows the lines of 1.0's Ancient Runes and more Legacy soul cores, and the price check reads a few more 1.0 mod wordings (reduced Decay, Minion damage per Life and others).

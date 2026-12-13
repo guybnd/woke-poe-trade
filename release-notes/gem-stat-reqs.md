@@ -1,1 +1,0 @@
-- PoE 2 gems (Ctrl+Space and gem tooltips): the Str, Dex and Int a gem needs at each level, as a column in the By level table and in the tooltip's "Requires Level 31, 57 Int" line. Long column headers wrap less: the part of the skill a line is about ("Vines") sits on a small line over the wording.

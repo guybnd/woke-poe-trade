@@ -1,1 +1,0 @@
-- Loot filter, Levelling: long names on the Your build tiles (Quarterstaves) no longer break mid-word.

@@ -1,1 +1,0 @@
-- Trade and prices: a connection that drops while the trade site or poe.ninja is answering no longer files an "Error in the app" crash report; that one search fails and is logged.

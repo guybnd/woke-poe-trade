@@ -1,1 +1,0 @@
-- Loot filter, Levelling: the Your build panel shows each armour, weapon and off-hand type as a tile with its game art, in boxes for Armour, One hand, Two hand, Ranged and Off-hand.
