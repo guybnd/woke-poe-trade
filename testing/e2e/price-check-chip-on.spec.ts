@@ -1,0 +1,88 @@
+// The price check's chips under the item name light up while they narrow the
+// search and stay dim while they don't (Guy, 14 Dec: "must be highlighted when
+// it is applying"). Corrupted Not and Corr both apply; Any doesn't. Checked on a
+// magic ring in PoE 1 and PoE 2, where Magic, the corrupted chip and Not
+// Catalysed all show.
+import type { Locator, Page } from '@playwright/test'
+import { test, expect } from './harness'
+import type { Overlay } from './harness'
+
+test.describe.configure({ mode: 'parallel' })
+
+const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
+
+async function fakeTrade (page: Page) {
+  await page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
+  await page.route(/\/api\/trade2?\/search\//, (route) => route.fulfill({
+    contentType: 'application/json',
+    headers: LIMITS,
+    body: JSON.stringify({ id: 'q', total: 0, result: [] })
+  }))
+}
+
+// What a glance sees: the chip's background and text colour.
+async function look (chip: Locator) {
+  return await chip.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return `${s.backgroundColor} ${s.color}`
+  })
+}
+
+async function checkChips (overlay: Overlay, label: string) {
+  const panel = overlay.widget('price-check')
+  const corrupted = panel.locator('[data-corrupted-chip]')
+  const rarity = panel.locator('[data-rarity-chip]')
+  const catalysed = panel.locator('[data-not-catalysed]')
+
+  // A magic ring opens on Magic and Not (uncorrupted): both apply, so both are lit.
+  await expect(rarity.locator('span.shown')).toHaveText('Magic')
+  await expect(rarity).toHaveClass(/\bon\b/)
+  await expect(corrupted.locator('span.shown')).toHaveText('Not')
+  await expect(corrupted).toHaveClass(/\bon\b/)
+  // Not Catalysed starts off: dim.
+  await expect(catalysed).not.toHaveClass(/\bon\b/)
+  const dim = await look(catalysed)
+  await overlay.snap(`${label} chips as opened`)
+
+  await catalysed.click()
+  await expect(catalysed).toHaveClass(/\bon\b/)
+  expect(await look(catalysed)).not.toBe(dim)
+
+  // Corrupted: Not → Any (dim) → Corr (lit, red).
+  const notLook = await look(corrupted)
+  await corrupted.click()
+  await expect(corrupted.locator('span.shown')).toHaveText('Any')
+  await expect(corrupted).not.toHaveClass(/\bon\b/)
+  const anyLook = await look(corrupted)
+  expect(anyLook).not.toBe(notLook)
+  await corrupted.click()
+  await expect(corrupted.locator('span.shown')).toHaveText('Corr')
+  await expect(corrupted).toHaveClass(/\bon\b/)
+  await expect(corrupted).toHaveAttribute('data-search', 'corrupted')
+  expect(await look(corrupted)).not.toBe(anyLook)
+
+  // Rarity: Magic → Rare (lit) → Any (dim).
+  const magicLook = await look(rarity)
+  await rarity.click()
+  await expect(rarity.locator('span.shown')).toHaveText('Rare')
+  await expect(rarity).toHaveClass(/\bon\b/)
+  await rarity.click()
+  await expect(rarity.locator('span.shown')).toHaveText('Any')
+  await expect(rarity).not.toHaveClass(/\bon\b/)
+  expect(await look(rarity)).not.toBe(magicLook)
+  await overlay.snap(`${label} chips flipped`)
+}
+
+test('PoE 1 magic ring: chips are lit while they apply, dim while they don\'t', async ({ overlay }) => {
+  await fakeTrade(overlay.page)
+  await overlay.boot()
+  await overlay.copyItem('items/magic-ring.txt')
+  await checkChips(overlay, 'poe1')
+})
+
+test('PoE 2 magic ring: chips are lit while they apply, dim while they don\'t', async ({ overlay }) => {
+  await fakeTrade(overlay.page)
+  await overlay.boot({ game: 'poe2' })
+  await overlay.copyItem('poe2/MagicRingLifeCast.txt')
+  await checkChips(overlay, 'poe2')
+})

@@ -1,0 +1,1 @@
+- Price check: the chips under the item name (Magic, corrupted Not/Corr, Not Catalysed, influences and the rest) now light up while they narrow the search and stay dim while they don't. Corrupted Not counts as on, and a cluster jewel's size chip is lit on This size, the one that narrows.

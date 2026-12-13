@@ -19,11 +19,11 @@
       <div class="filter-name-chips">
         <!-- The title's scope switch, moved here while the title picks the type. -->
         <button v-if="clusterSize && stats && filters.searchRelaxed" type="button" data-cluster-scope
-          class="filter-name-corrupted" :class="{ on: !filters.searchRelaxed.disabled }"
+          class="filter-name-corrupted" :class="{ on: filters.searchRelaxed.disabled }"
           :title="filters.searchRelaxed.disabled ? 'Searching this size only. Click to search every size.' : 'Searching every size. Click to search this size only.'"
           @click="setScope(filters.searchRelaxed.disabled ? 'generic' : 'base')">{{ filters.searchRelaxed.disabled ? 'This size' : 'Any size' }}</button>
         <button v-if="filters.corrupted" type="button" data-corrupted-chip
-          class="filter-name-corrupted" :class="{ on: filters.corrupted.search === 'corrupted' }"
+          class="filter-name-corrupted" :class="{ on: filters.corrupted.search !== 'any' }" :data-search="filters.corrupted.search"
           :title="filters.corrupted.twice
             ? 'This item is twice corrupted. Corrupted filter: click to change: Any, Twice Corrupted (corrupted only, once or twice), Not (uncorrupted only).'
             : 'Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only).'"
@@ -340,7 +340,16 @@ export default defineComponent({
 .filter-name-corrupted-labels > span { grid-area: 1 / 1; visibility: hidden; }
 .filter-name-corrupted-labels > span.shown { visibility: visible; }
 .filter-name-corrupted:hover { color: var(--w-fg); }
+/* A chip that narrows the search is lit, one that doesn't is dim (Guy, 14 Dec):
+   Corr is red, every other narrowing chip lit like a toggle. The game look is in ui/controls.css. */
+.filter-name-chips > .filter-name-corrupted:not(.on) { color: var(--w-faint); }
+.filter-name-chips > .filter-name-corrupted:not(.on):hover { color: var(--w-fg); }
 .filter-name-corrupted.on {
+  background: var(--w-accent-soft);
+  border-color: var(--w-line-strong);
+  color: var(--w-fg);
+}
+.filter-name-corrupted.on[data-search="corrupted"] {
   border-color: var(--w-down);
   color: var(--w-down);
 }

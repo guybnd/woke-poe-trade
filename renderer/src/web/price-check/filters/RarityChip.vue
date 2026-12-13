@@ -2,7 +2,7 @@
   <!-- woke: gear steps its rarity: Any, Magic (bases to craft or recombine), Rare.
        Every label stays in the grid cell, so the chip keeps its width under the mouse. -->
   <button type="button" data-rarity-chip
-    class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash }"
+    class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash, on: now !== 'nonunique' }"
     :title="title"
     @click="nextRarity(rarity)">
     <w-icon item="Orb of Transmutation" size="sm" title="" />
@@ -38,7 +38,7 @@ const title = computed(() => {
 
 <style>
 /* The chip takes the rarity's colour; amber when Magic can't match the ticked mods. */
-.filter-name-rarity[data-step="magic"] { border-color: var(--w-r-magic); color: var(--w-r-magic); }
-.filter-name-rarity[data-step="rare"] { border-color: var(--w-r-rare); color: var(--w-r-rare); }
-.filter-name-rarity.clash { border-color: var(--w-warn); color: var(--w-warn); }
+.filter-name-rarity.on[data-step="magic"] { border-color: var(--w-r-magic); color: var(--w-r-magic); background: color-mix(in srgb, var(--w-r-magic) 14%, transparent); }
+.filter-name-rarity.on[data-step="rare"] { border-color: var(--w-r-rare); color: var(--w-r-rare); background: color-mix(in srgb, var(--w-r-rare) 10%, transparent); }
+.filter-name-rarity.on.clash { border-color: var(--w-warn); color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 12%, transparent); }
 </style>
