@@ -9,7 +9,7 @@
     <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
-      <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" />
+      <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
       <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :class="$style.row">
         <span :class="$style.name">
@@ -21,11 +21,11 @@
         <span v-else-if="row.value" :class="[$style.value, row.dim ? 'w-dim' : undefined]">{{ row.value }}</span>
         <button v-if="row.action" class="w-icon-btn" :class="$style.rowAct" :title="row.action.label" :aria-label="row.action.label" @click="$emit('act', row.action)"><i :class="'trade' in row.action ? 'fas fa-search' : 'fas fa-arrow-right'" /></button>
       </div>
-      <div v-if="section.table" :class="section.table.numeric ? $style.scroll : undefined"><table :class="[$style.table, { [$style.numeric]: section.table.numeric }]">
-        <thead><tr><th v-for="h in section.table.head" :key="h" :class="h === section.table.head[section.table.priceAt ?? -1] ? $style.num : undefined">{{ h }}</th></tr></thead>
+      <div v-if="section.table" :class="section.table.numeric ? (section.table.fold ? $style.wide : $style.scroll) : undefined"><table :class="[$style.table, { [$style.numeric]: section.table.numeric }]">
+        <thead><tr><th v-for="(h, n) in section.table.head" :key="n" :title="typeof h === 'string' ? undefined : h.title" :class="[n === section.table.priceAt ? $style.num : undefined, typeof h !== 'string' && h.title ? $style.worded : undefined]">{{ typeof h === 'string' ? h : h.text }}<span v-if="typeof h !== 'string' && h.sub" :class="$style.hsub">{{ h.sub }}</span></th></tr></thead>
         <tbody>
-          <template v-for="(row, j) in section.table.rows" :key="j">
-          <tr :class="row.ladder ? $style.opens : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
+          <template v-for="(row, j) in tableRows(section, i)" :key="j">
+          <tr :class="[row.ladder ? $style.opens : undefined, row.level != null && row.level === shownLevel ? $style.atLevel : undefined]" :data-at-level="row.level != null && row.level === shownLevel ? '' : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
             :data-ladder-row="row.ladder ? '' : undefined" @mousedown="e => row.ladder && e.preventDefault()" @click="row.ladder && toggle(i, j)" @keydown.enter.space="e => row.ladder && (e.preventDefault(), toggle(i, j))">
             <td v-for="(cell, k) in tableCells(row, section.table.priceAt)" :key="k" :class="cell === PRICE ? $style.num : (k === 0 && isNumber(cell) ? $style.first : undefined)">
               <WFoldCaret v-if="row.ladder && k === 0" :open="isOpen(i, j)" :class="$style.caret" />
@@ -40,6 +40,8 @@
           </template>
         </tbody>
       </table></div>
+      <!-- A gem's levels past 20: one click opens them; the tooltip wheeled past 20 opens them too. -->
+      <button v-if="section.table?.fold && !foldOpen(section, i)" type="button" :class="$style.fold" @click="unfold(i)">{{ section.table.foldLabel }} <WFoldCaret :open="false" /></button>
       <!-- The list's order under it ("Sort: Cost · Name"), each choice the
            shared sort heading; a choice re-runs the search that sorts that way. -->
       <div v-if="section.sort" :class="$style.sort">Sort:
@@ -65,7 +67,7 @@ import { itemArt } from '../ui/game-icons'
 import ItemActions from './ItemActions.vue'
 import TipInline from '../ui/tooltip/TipInline.vue'
 import TierLadder from '../ui/tooltip/TierLadder.vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
 import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
 
@@ -91,6 +93,22 @@ function rowIcon (name: string): string | undefined {
 const shownRows = (section: LookupSection) => (section.rows ?? []).filter(r => r.item || r.action || r.chaos !== undefined || r.note || r.value == null || r.value.trim() !== '')
 // Rows without an item keep a blank icon box so the names line up.
 const hasItems = (section: LookupSection) => !!section.rows?.some(r => r.item)
+
+// The level the card's gem tooltip shows (the wheel moves it): its row in
+// the level table is lit. Another card starts at its tooltip's own level.
+const tipLevel = ref<number | null>(null)
+watch(() => props.card.id, () => { tipLevel.value = null; unfolded.value = new Set() })
+const shownLevel = computed(() => tipLevel.value ?? props.card.sections.find(s => s.tip)?.tip?.level?.at ?? null)
+// Table rows past a fold stay hidden until opened, or until the tooltip's
+// level is one of them.
+const unfolded = ref(new Set<number>())
+function foldOpen (section: LookupSection, i: number): boolean {
+  const t = section.table
+  if (!t?.fold) return true
+  return unfolded.value.has(i) || t.rows.slice(t.fold).some(r => r.level != null && r.level === shownLevel.value)
+}
+const tableRows = (section: LookupSection, i: number) => foldOpen(section, i) ? section.table!.rows : section.table!.rows.slice(0, section.table!.fold)
+function unfold (i: number) { unfolded.value = new Set([...unfolded.value, i]) }
 
 // The row's cells with the price slotted in where the table wants it.
 const PRICE = Symbol('price')
@@ -129,7 +147,15 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .numeric th:last-child, .numeric td:last-child { padding-right: 0; }
 /* A gem's level table: twenty rows, scrolled in place past a screen's worth. */
 .scroll { max-height: 360px; overflow: auto; }
-.hi { color: var(--w-gold); }
+/* A gem's level table with its levels past 20 folded: no inner scroll down, only across when wide. */
+.wide { overflow-x: auto; }
+.numeric th { vertical-align: bottom; line-height: 1.2; }
+.worded { cursor: help; }
+.hsub { display: block; font-family: var(--w-num); font-size: var(--w-fs-sm); font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--w-gold); white-space: normal; max-width: 6em; margin-left: auto; }
+.atLevel td { background: var(--w-accent-soft); }
+.fold { display: flex; align-items: center; gap: 4px; margin-top: var(--w-s1); padding: 2px 0; background: none; border: 0; color: var(--w-gold); font: inherit; font-size: var(--w-fs-sm); cursor: pointer; }
+.fold:hover { color: var(--w-gold-hi); }
+.hi { color: var(--w-gold-hi); font-weight: 600; }
 .sub { display: block; font-size: var(--w-fs-sm); }
 .parts { display: flex; flex-wrap: wrap; gap: 2px var(--w-s2); font-size: var(--w-fs-sm); }
 /* An oil or emotion of a recipe: its game art, then its short name; the hover is the item with its price. */

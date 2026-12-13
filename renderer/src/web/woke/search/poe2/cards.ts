@@ -14,11 +14,12 @@ import type { Poe2Gem, Poe2Stackable, Poe2UniqueInfo } from '@/assets/data/poe2/
 import { template } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2Mod } from '@/assets/data/poe2/mod-tiers'
 import { MOD_GROUP } from '../groups'
-import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection } from '../lookups/types'
+import type { Lookup, LookupAction, LookupCard, LookupRow, LookupSection, LookupTableHead } from '../lookups/types'
 import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
+import { statName, statUnit } from './gem-stat-names'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -266,21 +267,28 @@ export interface Poe2GemLevels {
 }
 
 // A gem's numbers by level, as poedb lays them out: a row per level, a
-// column per number that changes (what it needs, costs, deals), each lit
-// where it changes from the row above. A changing line's column is "#" (or
-// "#1", "#2"), its wording under the table. What stays the same is in the
-// gem's tooltip above it.
+// column per number that changes (what it needs, costs, deals). A changing
+// line's column is named for what it is ("Limit # Fissures" is Max
+// fissures, the whole line on hover; gem-stat-names.ts). A column that holds
+// still for some levels and then steps up (Entangle's fissure limit: 4, 4,
+// 4, 4, 5) is lit only where it steps, and its header lists the levels it
+// steps at; a column that changes every level isn't lit (Guy, 13 Dec, pick
+// page Ls5SzWpjXWRoDMUbB1BVqg). Levels past 20 (corruption, +levels) fold
+// away. What stays the same is in the gem's tooltip above it.
 const NUM = /-?\d+(?:\.\d+)?/g
+// The last level a gem reaches without corruption or +levels.
+const NATURAL = 20
 type LevelCell = (lvl: number, r: Poe2GemLevel) => string
 export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   // From the lowest level the gem can be (its uncut tier).
   const levels = Object.entries(g.levels ?? {}).map(([l, r]) => [Number(l), r] as const).filter(([l]) => l >= from).sort((a, b) => a[0] - b[0])
   if (levels.length < 2) return []
-  const cols: Array<{ head: string, cell: LevelCell }> = []
+  const cols: Array<{ head: string, title?: string, cell: LevelCell }> = []
   const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
-  const add = (head: string, cell: LevelCell) => { if (varies(cell)) cols.push({ head, cell }) }
-  // The game's table stops at 20: past it, 20's.
-  add('Requires', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return v ? String(v) : '' })
+  const add = (head: string, cell: LevelCell, title?: string) => { if (varies(cell)) cols.push({ head, cell, ...(title ? { title } : {}) }) }
+  // The game's table stops at 20: past it, 20's. Level 1 needs nothing,
+  // which is level 1.
+  add('Requires', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return g.requires ? String(v || 1) : '' })
   // "5 Mana": the number under a "Mana" heading when every cost is mana.
   const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
   add(mana ? 'Mana' : 'Cost', (_, r) => mana ? (r.cost ?? '').replace(/ Mana$/, '') : r.cost ?? '')
@@ -289,10 +297,12 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   add('Damage', (_, r) => r.damage != null ? `${r.damage}%` : '')
   add('Speed', (_, r) => r.speed != null ? `${r.speed}%` : '')
   // Each line by its wording with the numbers taken out; "Deals 9 to 13" reads
-  // "9–13". A line whose wording moves with its number is one line: "a Frenzy
-  // Charge" is 1 of "# Frenzy Charges", and "36% reduced" is -36 of "#% increased".
-  // An "a" counts as 1 only where another level has a number in its place
-  // (Disengage); Arctic Armour's steady "a Stage" stays a word.
+  // "9–13" ("1 to 1" reads 1). A line whose wording moves with its number is
+  // one line: "a Frenzy Charge" is 1 of "# Frenzy Charges", "36% reduced" is
+  // -36 of "#% increased", "every second" is every 1 second, "1 Volcano" and
+  // "2 Volcanoes" are one count. An "a" counts as 1 only where another level
+  // has a number in its place (Disengage); Arctic Armour's steady "a Stage"
+  // stays a word.
   const shapes = new Map<string, { label: string, most: number }>()
   for (const [, r] of levels) {
     for (const t of r.lines ?? []) {
@@ -302,17 +312,22 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
       shapes.set(k, { label: (n < most ? counted(signed(t)) : signed(t)).replace(NUM, '#'), most })
     }
   }
-  const lineCols = [...shapes].map(([key, { label: s, most }]) => ({
-    shape: s,
-    cell: (_: number, r: Poe2GemLevel) => {
-      const raw = r.lines?.find(x => shapeKey(x) === key)
-      if (!raw) return ''
-      const own = signed(raw)
-      const t = (own.match(NUM) ?? []).length < most ? counted(own) : own
-      const n = t.match(NUM) ?? []
-      return /# to #/.test(s) && n.length === 2 ? `${n[0]}–${n[1]}` : n.join(' / ')
+  const lineCols = [...shapes].map(([key, { label: s, most }]) => {
+    // The number's unit from its wording: 1.5 m, 8 s, -35%.
+    const unit = statUnit(s)
+    return {
+      shape: s,
+      cell: (_: number, r: Poe2GemLevel) => {
+        const raw = r.lines?.find(x => shapeKey(x) === key)
+        if (!raw) return ''
+        const own = signed(raw)
+        const t = (own.match(NUM) ?? []).length < most ? counted(own) : own
+        const n = t.match(NUM) ?? []
+        if (/# to #/.test(s) && n.length === 2) return n[0] === n[1] ? n[0] : `${n[0]}–${n[1]}`
+        return [`${n[0]}${unit}`, ...n.slice(1)].join(' / ')
+      }
     }
-  })).filter(c => varies(c.cell))
+  }).filter(c => varies(c.cell))
     // Lines with the same numbers at every level share a column: Fireball's
     // bolt, explosion and firebolts all deal 9–13 at level 1.
     .reduce<Array<{ shape: string, cell: LevelCell }>>((acc, c) => {
@@ -322,30 +337,46 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
       else acc.push({ ...c })
       return acc
     }, [])
-  const mark = (i: number) => lineCols.length > 1 ? `#${i + 1}` : '#'
-  lineCols.forEach((c, i) => cols.push({ head: mark(i), cell: c.cell }))
+  lineCols.forEach(c => cols.push({ head: statName(c.shape), title: c.shape, cell: c.cell }))
   if (!cols.length) return []
-  const rows = levels.map(([l, r], i) => ({
-    cells: [String(l), ...cols.map(c => {
-      const text = c.cell(l, r)
-      const before = i ? c.cell(levels[i - 1][0], levels[i - 1][1]) : text
-      return { text: text || '–', ...(text && text !== before ? { hi: true } : {}) }
+  const text = cols.map(c => levels.map(([l, r]) => c.cell(l, r)))
+  // A column steps when it holds still for at least half the levels up to 20:
+  // lit where it changes, the levels named in its header.
+  const natural = levels.filter(([l]) => l <= NATURAL).length
+  const steps = text.map(vals => {
+    const pairs = Math.max(1, natural - 1)
+    const changes = vals.slice(1, natural).filter((v, i) => v !== vals[i]).length
+    return changes > 0 && changes * 2 <= pairs
+  })
+  const head: LookupTableHead[] = ['Level', ...cols.map((c, k) => {
+    if (!steps[k] && !c.title) return c.head
+    const at = levels.filter(([l], i) => i && l <= NATURAL && text[k][i] !== text[k][i - 1]).map(([l]) => l)
+    const sub = steps[k] && at.length ? `steps at ${at.slice(0, 6).join(' ')}${at.length > 6 ? ' …' : ''}` : undefined
+    return { text: c.head, ...(c.title ? { title: c.title } : {}), ...(sub ? { sub } : {}) }
+  })]
+  const rows = levels.map(([l], i) => ({
+    level: l,
+    cells: [String(l), ...cols.map((_, k) => {
+      const t = text[k][i]
+      const lit = steps[k] && i > 0 && t !== text[k][i - 1]
+      return { text: t || '–', ...(t && lit ? { hi: true } : {}) }
     })]
   }))
-  const out: LookupSection[] = [{ label: 'By level', table: { head: ['Level', ...cols.map(c => c.head)], rows, numeric: true } }]
-  if (lineCols.length) out.push({ text: lineCols.map((c, i) => `${mark(i)}: ${c.shape}`) })
-  return out
+  // Past 20 (corruption, +levels) behind a fold, when the gem reaches 20.
+  const fold = rows.findIndex(r => r.level > NATURAL)
+  const folded = fold > 0 ? { fold, foldLabel: `Levels ${NATURAL + 1} to ${levels[levels.length - 1][0]}` } : {}
+  return [{ label: 'By level', table: { head, rows, numeric: true, ...folded } }]
 }
 
 // "36% reduced" -> "-36% increased".
 function signed (t: string): string {
-  return t.replace(/(\d+(?:\.\d+)?)% reduced/g, '-$1% increased')
+  return t.replace(/\bevery second\b/g, 'every 1 seconds').replace(/(\d+(?:\.\d+)?)% reduced/g, '-$1% increased')
     .replace(/(\d+(?:\.\d+)?)% less/g, '-$1% more')
 }
 // "Grants a Frenzy Charge" -> "Grants 1 Frenzy Charge".
 const counted = (t: string) => t.replace(/\b(a|an) (?=[A-Z])/g, '1 ')
 // The wording with numbers, articles and plural endings taken out.
-const shapeKey = (t: string) => counted(signed(t)).replace(NUM, '#').replace(/(\w)s\b/g, '$1')
+const shapeKey = (t: string) => counted(signed(t)).replace(NUM, '#').replace(/oes\b/g, 'o').replace(/(\w)s\b/g, '$1')
 
 export interface Poe2Deps {
   // poe.ninja's price in chaos, or null.

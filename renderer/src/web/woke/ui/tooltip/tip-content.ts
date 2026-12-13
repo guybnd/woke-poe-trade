@@ -4,10 +4,12 @@
 // the result, item-tip.ts loads the data and adds the price.
 import { dataUniqueName } from '../../shared/item-identity'
 
-export type TipTone = 'label' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
+// `tag`: a small mark of our own inside the game look (the Gemling quality line).
+export type TipTone = 'label' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card' | 'tag'
 // `item`: the part names an item, whose tooltip it shows where it's hoverable
-// (TipInline.vue).
-export interface TipPart { text: string, tone: TipTone, item?: string }
+// (TipInline.vue). `title`: a hover note where the tooltip takes the mouse
+// (Ctrl+Space's inline tooltip).
+export interface TipPart { text: string, tone: TipTone, item?: string, title?: string }
 export type TipLine = TipPart[]
 export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 
