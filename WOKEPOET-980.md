@@ -58,6 +58,16 @@ history:
     date: '2026-12-13T07:38:39.512Z'
     selfAttested: true
     id: c-2026-12-13t07-38-39-512z
+  - type: comment
+    user: Agent
+    comment: >-
+      Delivered picks shipped: PR
+      https://github.com/guybnd/woke-poe-trade/pull/1529 (merged). Inline badge
+      on Ctrl+Space gem results, no doubled tooltip on the selected row.
+      Delivered page updated.
+    date: '2026-12-13T10:23:38.507Z'
+    selfAttested: true
+    id: c-2026-12-13t10-23-38-507z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1526'
 needsAction: null
 reviewState: null
