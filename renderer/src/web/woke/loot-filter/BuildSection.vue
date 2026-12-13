@@ -151,13 +151,13 @@ const buildRows = computed(() => {
 .follow:hover { color: var(--w-gold-hi, var(--w-fg)); }
 .tiles { display: flex; flex-wrap: wrap; gap: 4px; }
 /* A tile: the base's art over its short name, the chip look in a square. */
-.tile { min-width: 4.4em; max-width: 7em; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 4px 3px;
+.tile { min-width: 4.4em; max-width: 9em; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 4px 3px;
   font-family: var(--w-label); font-size: max(var(--w-fs-sm), 13px); line-height: 1.1; letter-spacing: 0.03em; text-align: center;
   color: var(--w-dim); background: var(--w-chip-ground); border: 1px solid var(--w-chip-line); border-radius: var(--w-r-sm); cursor: pointer; }
 .tile:hover { color: var(--w-gold-hi, var(--w-fg)); border-color: var(--w-frame-hi, var(--w-line-strong)); }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .tile.on { color: var(--w-gold-hi, var(--w-accent)); border-color: var(--w-frame-hi, var(--w-accent)); background: var(--w-chip-on); }
-.tile > span { overflow-wrap: anywhere; }
+.tile > span { overflow-wrap: normal; hyphens: none; }
 .tile :global(.w-game-icon) { width: calc(var(--w-icon-lg) * 1.4) !important; height: calc(var(--w-icon-lg) * 1.4) !important; object-fit: contain; }
 /* Unpicked tiles grey their art so the picked ones stand out. */
 .tile:not(.on) :global(.w-game-icon) { opacity: 0.5; filter: grayscale(0.7); }
