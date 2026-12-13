@@ -18,22 +18,22 @@
       <span class="text-xs w-dim">{{ layerNote }}</span>
     </div>
 
-    <!-- PoE 1's levelling currency and timeline; PoE 2 has the build template
-         (BuildSection) on its own classes for now. -->
-    <template v-if="!poe2">
+    <!-- Levelling currency in both games (PoE 2 since the soul cores and runes
+         switch, bug hunt 13 Dec pick A); the act timeline is PoE 1's. -->
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.currency" size="sm" />Currency while levelling</h3>
-    <p class="text-xs w-dim">At least Normal below maps, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
+    <p class="text-xs w-dim">At least Normal below {{ poe2 ? 'waystones' : 'maps' }}, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
     <div :class="$style.grid">
     <div v-for="r in rows" :key="r.name" :class="$style.item" :data-levelling-item="r.name">
       <WIcon :item="r.art" size="sm" />
       <span v-if="r.tip" v-item-tip="{ name: r.name }" :class="$style.name">{{ r.name }}</span>
-      <span v-else :class="$style.name" data-no-item-tip="a group of essences, not one item">{{ r.name }}</span>
+      <span v-else :class="$style.name" :data-no-item-tip="r.group === 'sock' ? 'a group of soul cores and runes, not one item' : 'a group of essences, not one item'">{{ r.name }}</span>
       <span class="text-xs w-dim">{{ r.stack ? `Normal, ${r.stack}+ Decent` : 'Normal' }}</span>
       <span class="grow" />
       <input type="checkbox" :checked="r.on" :disabled="!lvOk" :aria-label="`${r.name} while levelling`" @change="toggle(r, !r.on)">
     </div>
     </div>
 
+    <template v-if="!poe2">
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.below" size="sm" />Also below maps</h3>
     <div :class="$style.tl" data-levelling-timeline>
       <span /><span />
@@ -59,7 +59,7 @@ import { computed } from 'vue'
 import { WIcon, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
 import BuildSection from './BuildSection.vue'
 import { LEVELLING_ICONS } from './section-icons'
-import { lvCurrencyList, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from './levelling'
+import { lvCurrencyList, LV_GATES, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvEssences, lvGate, lvOn, lvSockets, setLvCurrency, setLvEssences, setLvGate, setLvOn, setLvSockets } from './levelling'
 import type { LvGate } from './levelling'
 import { isPoe2Loot } from './loot-game'
 import type { LootFilterWidget } from './widget'
@@ -116,17 +116,20 @@ const TIMELINE: TRow[] = [
   { name: 'Quest-like items', art: 'Treasure Key', look: 'Green', segs: [{ from: 1, to: 11, look: 'green' }], tip: 'Lab trinkets and keys, incursion items and heist targets: green with a moon on the minimap, everywhere.' }
 ]
 
-interface Row { name: string, art: string, tip: boolean, stack?: number, on: boolean, essence?: true }
+interface Row { name: string, art: string, tip: boolean, stack?: number, on: boolean, group?: 'ess' | 'sock' }
 const ESSENCE = poe2 ? 'Lesser essences' : 'Low essences (Whispering to Wailing)'
 const rows = computed<Row[]>(() => {
   const cfg = c.value
   const listed: Row[] = lvCurrencyList().map(x => ({ name: x.name, art: x.name, tip: true, stack: x.stack, on: !!lvCurrencyOf(cfg, x.name) }))
-  const ess: Row = { name: ESSENCE, art: poe2 ? 'Lesser Essence of Battle' : 'Wailing Essence of Greed', tip: false, on: lvEssences(cfg), essence: true }
+  const ess: Row = { name: ESSENCE, art: poe2 ? 'Lesser Essence of Battle' : 'Wailing Essence of Greed', tip: false, on: lvEssences(cfg), group: 'ess' }
+  // PoE 2 only: soul cores and runes are levelling defaults there (#1512).
+  const sock: Row[] = poe2 ? [{ name: 'Soul cores and runes', art: 'Lesser Iron Rune', tip: false, on: lvSockets(cfg), group: 'sock' }] : []
   const added: Row[] = lvAdded(cfg).filter(n => !isLvDefault(n, cfg)).map(n => ({ name: n, art: n, tip: true, on: true }))
-  return [...listed, ess, ...added]
+  return [...listed, ess, ...sock, ...added]
 })
 function toggle (r: Row, on: boolean) {
-  if (r.essence) setLvEssences(c.value, on)
+  if (r.group === 'ess') setLvEssences(c.value, on)
+  else if (r.group === 'sock') setLvSockets(c.value, on)
   else setLvCurrency(c.value, r.name, on)
 }
 </script>

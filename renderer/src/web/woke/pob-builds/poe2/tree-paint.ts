@@ -95,12 +95,16 @@ export interface DrawState {
 // What a frame does with the cache: 'blit' it as it is, show it 'scaled'
 // while the wheel turns (drawn sharp once it rests), or 'paint' the tree
 // again. `wheeling`: whether the wheel's stand-in is still showing after it.
-// A frame the cache covers ends the wheel, so a notch that changed nothing
-// (at max or min zoom) doesn't leave a later Fit blurred.
+// While the wheel turns the scaled picture always stands in, even once it no
+// longer fills the panel (the plain ground shows at the edges): a full paint
+// is CPU-only and costs too much every few notches of a fast zoom-out. A
+// pixel ratio change still paints. A frame the cache covers ends the wheel,
+// so a notch that changed nothing (at max or min zoom) doesn't leave a later
+// Fit blurred.
 export function drawPlan (s: DrawState): { plan: 'blit' | 'scaled' | 'paint', wheeling: boolean } {
   const { box, view: v, width, height, px } = s
   if (s.fresh && cacheCovers(box, v, width, height, px)) return { plan: 'blit', wheeling: false }
-  if (s.wheeling && s.fresh && box && box.zoom !== v.zoom && scaledCovers(box, v, width, height, px)) return { plan: 'scaled', wheeling: true }
+  if (s.wheeling && s.fresh && box && box.zoom !== v.zoom && box.px === px) return { plan: 'scaled', wheeling: true }
   return { plan: 'paint', wheeling: false }
 }
 

@@ -22,7 +22,7 @@
                 <span v-if="g.lines.length === 1" :class="$style.name" data-no-item-tip="A tool's name, not an item"><ToolIcon :art="artFor(n.wmType)" :icon="iconFor(n.wmType)" :class="$style.toolIcon" />{{ n.name }}</span>
                 <span>{{ sentence(n.note) }}</span>
               </div>
-              <w-button v-if="hasShowMe(n, byName, personalOn)" size="sm" variant="ghost" data-whats-new-show @click="show(n, $event)">Show me</w-button>
+              <w-button v-if="hasShowMe(n, byName, personalOn, hasOwn)" size="sm" variant="ghost" data-whats-new-show @click="show(n, $event)">Show me</w-button>
               <w-button size="sm" variant="ghost" icon="fas fa-times" title="Dismiss" data-whats-new-dismiss @click="markSeen([n])" />
             </div>
           </div>
@@ -73,6 +73,8 @@ import { personalOn } from '../personal'
 import { requestGoto } from '../tab-bar/goto'
 import { NEWS_SPOTS } from '../tab-bar/goto-targets'
 import { NEWS_DEMOS, hasShowMe } from '../tab-bar/news-demos'
+import type { ShowMeNeed } from '../tab-bar/news-demos'
+import { lastBuildList } from '../pob-builds/widget'
 import { isPoe2Data } from '@/assets/data'
 import { searchRequest } from '../search/widget'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
@@ -106,7 +108,7 @@ const worth = computed<NewsItem | null>(() => {
     reader: personalOn.value,
     toolOn: t => isWidgetTypeOn(AppConfig(), t)
   })
-  return l && hasShowMe(l, sampleChecks(), personalOn.value) ? { ...l, since: '' } : null
+  return l && hasShowMe(l, sampleChecks(), personalOn.value, hasOwn) ? { ...l, since: '' } : null
 })
 // Its note with key chips; Ctrl + Space reads the player's own search key.
 const worthBits = computed(() => worth.value
@@ -137,6 +139,11 @@ function toggle (g: NewsGroup) {
 // A sample check needs English names, and its items are PoE 1's.
 function sampleChecks () { return AppConfig().language === 'en' && !isPoe2Data() }
 const byName = computed(sampleChecks)
+// What a SHOW_ME_NEEDS line needs: a build in the PoB builds list (read by
+// its window when it mounts; none read yet counts as none).
+function hasOwn (need: ShowMeNeed) {
+  return need === 'build' ? (lastBuildList.value?.builds.length ?? 0) > 0 : true
+}
 // "New: a Planner tab…" reads "A Planner tab…" under the tool's name.
 function sentence (note: string) {
   const s = note.replace(/^New: /, '')

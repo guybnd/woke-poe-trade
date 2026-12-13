@@ -237,4 +237,21 @@ describe('PoE 2 tree cache and ascendancy sizes (bug hunt 13 Dec)', () => {
     // A stale cache always paints.
     expect(drawPlan({ box, fresh: false, wheeling: true, view: v, width: 800, height: 600, px: 1 })).toEqual({ plan: 'paint', wheeling: false })
   })
+
+  it('zooming out fast keeps the scaled picture until the wheel rests, even when it no longer fills the panel', () => {
+    // Three notches out on a wide panel: the old picture, scaled, leaves dark edges.
+    const v = { zoom: 0.3, ox: 1000, oy: 300 }
+    const box = cacheBoxFor(v, 2000, 600, 1)
+    const out = 1 / 1.2 ** 3
+    const zoomed = { zoom: v.zoom * out, ox: 1000 - (1000 - v.ox) * out, oy: 300 - (300 - v.oy) * out }
+    expect(scaledCovers(box, zoomed, 2000, 600, 1)).toBe(false)
+    // Still the stand-in while the wheel turns: no full repaint per notch.
+    expect(drawPlan({ box, fresh: true, wheeling: true, view: zoomed, width: 2000, height: 600, px: 1 })).toEqual({ plan: 'scaled', wheeling: true })
+    // Once the wheel rests (the 150 ms timer ends wheeling), it's drawn sharp.
+    expect(drawPlan({ box, fresh: true, wheeling: false, view: zoomed, width: 2000, height: 600, px: 1 })).toEqual({ plan: 'paint', wheeling: false })
+    // A pixel ratio change still draws it again, wheel or not.
+    expect(drawPlan({ box, fresh: true, wheeling: true, view: zoomed, width: 2000, height: 600, px: 1.5 })).toEqual({ plan: 'paint', wheeling: false })
+    // No picture yet: paint.
+    expect(drawPlan({ box: null, fresh: false, wheeling: true, view: zoomed, width: 2000, height: 600, px: 1 })).toEqual({ plan: 'paint', wheeling: false })
+  })
 })

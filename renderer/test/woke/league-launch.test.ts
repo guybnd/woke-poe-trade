@@ -1,7 +1,7 @@
 // The league list is read at launch, then now and then. A failed read keeps last launch's
 // list and tries again; a league that opened since then is offered, once.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
+import { fallbackLeague, leagueCheckDelay, leagueRetryDelay, newLeagueOffer, rememberLeagues } from '@/web/woke/shared/league-pick'
 
 const API = (ids: string[]) => ids.map(id => ({ id, rules: [] as Array<{ id: string }> }))
 
@@ -124,6 +124,39 @@ describe('a saved league that is gone', () => {
     const leagues = await freshLeagues()
     await leagues.load()
     expect(config.leagueId).toBe('Hardcore Mirage')
+  })
+  it('a hardcore player goes to the hardcore twin of the challenge league (PoE 1)', async () => {
+    config.leagueId = 'Hardcore Allflame'
+    proxy.mockResolvedValue(ok(['Standard', 'Mirage', 'Hardcore Mirage']))
+    const leagues = await freshLeagues()
+    await leagues.load()
+    expect(config.leagueId).toBe('Hardcore Mirage')
+  })
+})
+
+// Hunt 13 Dec: a hardcore player whose league ended was moved to the softcore
+// challenge league, so they priced in softcore.
+describe('fallbackLeague: hardcore twin', () => {
+  const poe2 = ['Standard', 'Conquerors of Wraeclast', 'HC Conquerors of Wraeclast']
+  const poe1 = ['Standard', 'Mirage', 'Hardcore', 'Hardcore Mirage']
+  it('PoE 2: HC Rise of the Abyssal -> HC Conquerors of Wraeclast', () => {
+    expect(fallbackLeague(poe2, 'HC Rise of the Abyssal')).toBe('HC Conquerors of Wraeclast')
+  })
+  it('PoE 1: Hardcore Allflame -> Hardcore Mirage', () => {
+    expect(fallbackLeague(poe1, 'Hardcore Allflame')).toBe('Hardcore Mirage')
+  })
+  it('only Standard left: a hardcore player goes to Hardcore', () => {
+    expect(fallbackLeague(['Standard', 'Hardcore'], 'HC Rise of the Abyssal')).toBe('Hardcore')
+    expect(fallbackLeague(['Standard'], 'Hardcore Allflame')).toBe('Standard')
+  })
+  it('no hardcore twin listed: the pick, as before', () => {
+    expect(fallbackLeague(['Standard', 'Conquerors of Wraeclast'], 'HC Rise of the Abyssal')).toBe('Conquerors of Wraeclast')
+  })
+  it('softcore unchanged in both games', () => {
+    expect(fallbackLeague(poe2, 'Rise of the Abyssal')).toBe('Conquerors of Wraeclast')
+    expect(fallbackLeague(poe1, 'Allflame')).toBe('Mirage')
+    expect(fallbackLeague(poe2, undefined)).toBe('Conquerors of Wraeclast')
+    expect(fallbackLeague(['Standard', 'HC Conquerors of Wraeclast'], 'Rise of the Abyssal')).toBe('Standard')
   })
 })
 

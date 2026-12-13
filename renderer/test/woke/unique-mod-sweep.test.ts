@@ -14,11 +14,18 @@ import fs from 'fs'
 import path from 'path'
 import * as Data from '@/assets/data'
 import { parseClipboard } from '@/parser'
+import { noTradeKey, type NoTradeFile } from '@/web/price-check/filters/unique-no-trade'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ leagueId: 'Mercenaries', woke: { poe2: { leagueId: 'Conquerors of Wraeclast' } } }) }))
 
 const DIR = path.resolve(__dirname, '../../../testing/fixtures/unique-mod-lines')
 const read = <T>(f: string): T => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))
+// The shipped lists of unique lines with no trade stat (unique-no-trade.ts):
+// only these show plain. WRITE_UNIQUE_NO_TRADE=1 rewrites them from this sweep.
+const NO_TRADE = {
+  poe1: path.resolve(__dirname, '../../public/data/unique-no-trade.json'),
+  poe2: path.resolve(__dirname, '../../public/data/poe2/unique-no-trade.json')
+}
 
 // A rolled line as the advanced copy (Ctrl+Alt+C) shows it: "(15-30)% x" -> "22(15-30)% x".
 export function asCopied (line: string): string {
@@ -116,6 +123,14 @@ for (const game of ['poe2', 'poe1'] as const) {
       }
       console.log(`${game}: ${mods.length} unique mods, ${lines} lines; ${dead.size} distinct lines have no trade stat (shown plain)`)
       expect(missed).toEqual([])
+      // Bug hunt 13 Dec (pick A): only the lines found here show plain in the
+      // price check, so the shipped list must be this sweep's.
+      const keys = [...new Set([...dead.keys()].filter(l => !l.startsWith('PARSE ERROR')).map(noTradeKey))].sort()
+      if (process.env.WRITE_UNIQUE_NO_TRADE) {
+        const file: NoTradeFile = { built: 'test/woke/unique-mod-sweep.test.ts (WRITE_UNIQUE_NO_TRADE=1) from testing/fixtures/unique-mod-lines', lines: keys }
+        fs.writeFileSync(NO_TRADE[game], '{\n  "built": ' + JSON.stringify(file.built) + ',\n  "lines": [\n' + keys.map(k => '    ' + JSON.stringify(k)).join(',\n') + '\n  ]\n}\n')
+      }
+      expect(JSON.parse(fs.readFileSync(NO_TRADE[game], 'utf8')).lines, 'rerun with WRITE_UNIQUE_NO_TRADE=1').toEqual(keys)
       // The sweep reads the lines it should: a broken fixture or reader would
       // leave most of them unread and still list nothing above.
       expect(dead.size / lines).toBeLessThan(0.1)

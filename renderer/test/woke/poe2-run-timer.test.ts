@@ -252,6 +252,25 @@ describe('PoE 2 run timer', () => {
     enter(w, 'G1_15', 8 * MIN)
     expect(w.run!.marks).toEqual([{ id: 'geonor', totalMs: 8 * MIN }])
   })
+
+  // Hunt 13 Dec: 1.0's acts 5 and 6 had no boss split. Area lines as PoE 2
+  // writes them, with the ids in data/poe2/areas.json.
+  it('1.0: times the act 5 and act 6 last bosses (Lumerius, The Beast)', () => {
+    const w = widget()
+    enter(w, 'G1_1', 0)
+    const first: Record<number, string> = { 2: 'G2_1', 3: 'G3_1', 4: 'G4_town', 5: 'G5_1', 6: 'G6_1' }
+    for (let ch = 2; ch <= 5; ch++) enter(w, first[ch], ch * 10 * MIN)
+    enter(w, 'G5_15', 55 * MIN)
+    enter(w, 'G5_16', 58 * MIN) // Square of the Saviour
+    enter(w, 'G6_1', 60 * MIN)
+    enter(w, 'G6_6_1', 68 * MIN)
+    enter(w, 'G6_6_2', 70 * MIN) // Nexus of Nightmare
+    enter(w, 'G6_6_2', 72 * MIN) // back in after a death: the first entry stays
+    expect(w.run!.marks).toEqual([{ id: 'lumerius', totalMs: 58 * MIN }, { id: 'beast', totalMs: 70 * MIN }])
+    const rows = splitRows(w.run, null, [], 72 * MIN)
+    expect(rows.find(r => r.act === 5)!.marks.map(m => m.label)).toEqual(['Lumerius'])
+    expect(rows.find(r => r.act === 6)!.marks.map(m => m.label)).toEqual(['The Beast'])
+  })
 })
 
 describe('PoE 2 runs kept apart', () => {

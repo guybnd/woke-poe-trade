@@ -52,12 +52,15 @@ export function chapterLabel (ch: number | null): string {
 }
 
 // The last boss of each chapter, timed by the first entry into its area
-// (boss names and areas from poe2wiki, data/poe2/bosses.json).
+// (boss names and areas from poe2wiki, data/poe2/bosses.json). Acts 5 and 6
+// from poe2db's area pages: each is its act's last zone in data/poe2/areas.json.
 export const SUB_SPLITS: SubSplitDef[] = [
   { id: 'geonor', act: 1, label: 'Count Geonor', areaId: 'G1_15' },
   { id: 'jamanra', act: 2, label: 'Jamanra', areaId: 'G2_12' },
   { id: 'doryani', act: 3, label: 'Doryani', areaId: 'G3_17' },
   { id: 'tavakai', act: 4, label: 'Tavakai', areaId: 'G4_11_2' },
+  { id: 'lumerius', act: 5, label: 'Lumerius', areaId: 'G5_16' }, // Square of the Saviour
+  { id: 'beast', act: 6, label: 'The Beast', areaId: 'G6_6_2' }, // Nexus of Nightmare
   { id: 'wulfric', act: 21, label: 'Thane Wulfric', areaId: 'P1_6' },
   { id: 'azmadi', act: 22, label: 'Azmadi', areaId: 'P2_7' },
   { id: 'zolin', act: 23, label: 'Zolin and Zelina', areaId: 'P3_7' }

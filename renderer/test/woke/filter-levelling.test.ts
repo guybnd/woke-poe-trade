@@ -1,14 +1,15 @@
 // Levelling (levelling.ts, Guy's picks 2026-11-28): the Loot tab's rules
 // apply everywhere by default, the hideout (area level 60) too, and below
 // maps a leveller's supplies, gems and uniques never hide by price.
-import { beforeAll, describe, it, expect } from 'vitest'
+import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { CURRENCY_TYPE, applyCurrency, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
-import { gateConds, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from '@/web/woke/loot-filter/levelling'
+import { gateConds, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvGate, lvOn, lvSocketTest, lvSockets, setLvCurrency, setLvEssences, setLvGate, setLvOn, setLvSockets } from '@/web/woke/loot-filter/levelling'
+import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../helpers/poe2/poe2-filter'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
@@ -354,5 +355,77 @@ describe('NeverSink levelling retired, quest-like items', () => {
       const m = matchItem(d, item('Labyrinth Trinkets', 'Dummy', 'Normal', area))
       expect(m.final?.block.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['0', 'Green', 'Moon'])
     }
+  })
+})
+
+describe('soul cores and runes switch in PoE 1', () => {
+  it('poe1: the switch changes nothing', () => {
+    const plain = parseFilter(SEMI)
+    applyCurrency(plain, on(), lookup)
+    const off = parseFilter(SEMI)
+    applyCurrency(off, on(c => setLvSockets(c, false)), lookup)
+    expect(serializeFilter(off)).toBe(serializeFilter(plain))
+    const c = defaultCurrency()
+    setLvCurrency(c, 'Scroll of Wisdom', false)
+    setLvSockets(c, true)
+    expect(c.catMode).toMatchObject({ 'lv:Scroll of Wisdom': 0 })
+    expect(lvSocketTest('Lesser Iron Rune')).toBe(false)
+  })
+})
+
+// Bug hunt 13 Dec, pick A (lv-cores): PoE 2's soul cores and runes are
+// levelling defaults (#1512) but the Levelling page had no row for them, so
+// one taken off on its Alt+F card could only come back from that card. The
+// page's "Soul cores and runes" switch (PoE 2 only, on by default) decides
+// them all and drops their own `lv:` keys.
+describe('soul cores and runes switch', () => {
+  beforeAll(setupPoe2Filter, 60000)
+  afterAll(teardownPoe2Filter)
+  const aug = (n: string) => ['Item Class: Augment', 'Rarity: Currency', n, '--------', 'Stack Size: 1/10']
+  const CORES = ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']
+  const levelling = (p: (c: CurrencySettings) => void = () => {}) => {
+    const doc = poe2Filter('5-UBER-STRICT', x => p(x.currency))
+    return (n: string, area = 30) => verdict(doc, aug(n), area)
+  }
+
+  it('poe2: on by default, each soul core and rune keeps its levelling floor', () => {
+    lootGame.value = 'poe2'
+    const c = defaultCurrency()
+    expect(lvSockets(c)).toBe(true)
+    const at = levelling()
+    for (const n of CORES) {
+      expect(isLvDefault(n, c), n).toBe(true)
+      expect(at(n), n).toMatchObject({ visibility: 'Show', tier: 's2' })
+      expect(at(n).note, n).toMatch(/levelling/)
+    }
+  })
+
+  it('poe2: switched off, no soul core or rune gets the levelling floor; one added by hand still does', () => {
+    lootGame.value = 'poe2'
+    const at = levelling(c => setLvSockets(c, false))
+    for (const n of CORES) expect(at(n).note, n).not.toMatch(/levelling/)
+    const c = defaultCurrency()
+    setLvSockets(c, false)
+    expect(c.catMode).toMatchObject({ lvsock: 0 })
+    for (const n of CORES) expect(lvCurrencyOf(c, n), n).toBeNull()
+    // Added by hand with the switch off: writes its own key and shows.
+    setLvCurrency(c, 'Lesser Iron Rune', true)
+    expect(c.catMode).toMatchObject({ 'lv:Lesser Iron Rune': 1 })
+    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 2 })
+  })
+
+  it('poe2: one taken off on its Alt+F card comes back when the switch is turned on again', () => {
+    lootGame.value = 'poe2'
+    const c = defaultCurrency()
+    setLvCurrency(c, 'Lesser Iron Rune', false)
+    setLvCurrency(c, 'Scroll of Wisdom', true)
+    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toBeNull()
+    // The page shows the switch on; switching it off and on clears the card's key.
+    setLvSockets(c, false)
+    setLvSockets(c, true)
+    expect(Object.keys(c.catMode).filter(k => k.startsWith('lv:') || k === 'lvsock')).toEqual(['lv:Scroll of Wisdom'])
+    expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 2 })
+    const at = levelling(x => { setLvCurrency(x, 'Lesser Iron Rune', false); setLvSockets(x, false); setLvSockets(x, true) })
+    expect(at('Lesser Iron Rune').note).toMatch(/levelling/)
   })
 })

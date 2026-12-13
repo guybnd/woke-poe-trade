@@ -1432,7 +1432,8 @@ function parseStatsFromMod (lines: string[], item: ParsedItem, modifier: ParsedM
 
   item.unknownModifiers.push(...stat.value.map(line => ({
     text: line,
-    type: modifier.info.type
+    type: modifier.info.type,
+    ...(modifier.info.mechanic ? { mechanic: modifier.info.mechanic } : {})
   })))
 }
 

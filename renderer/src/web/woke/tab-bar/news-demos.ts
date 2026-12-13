@@ -257,6 +257,15 @@ const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool'])
+// Lines whose spot only exists once you have something of your own: a build
+// (its Leveling tab, its tree). With none there is nothing to flash, so no
+// Show me until there is. The dock says what it has (`has`).
+export type ShowMeNeed = 'build'
+export const SHOW_ME_NEEDS: Record<string, ShowMeNeed> = {
+  'pob-leveling-gem-view': 'build',
+  'pob-poe2-uncut-gems': 'build',
+  'pob-poe2-weapon-sets': 'build'
+}
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
@@ -264,8 +273,11 @@ export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'sou
 // stash reader is on; without it Net worth has nothing to show. The sample
 // checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
 // byName false in PoE 2 (this file stays free of app imports: e2e reads it).
-export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true): boolean {
+// `has`: whether the player has what a SHOW_ME_NEEDS line needs.
+export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true, has: (need: ShowMeNeed) => boolean = () => true): boolean {
   if (n.wmType === 'woke-net-worth' && !reader) return false
+  const need = SHOW_ME_NEEDS[n.id]
+  if (need && !has(need)) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false
   const demo = NEWS_DEMOS[n.id]
   if (demo) return !('check' in demo) || byName

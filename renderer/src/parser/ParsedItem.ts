@@ -1,4 +1,4 @@
-import type { ModifierType, StatCalculated } from './modifiers'
+import type { ModifierMechanic, ModifierType, StatCalculated } from './modifiers'
 import type { ParsedModifier } from './advanced-mod-desc'
 import type { ParsedStat } from './stat-translations'
 import type { BaseType } from '@/assets/data'
@@ -130,6 +130,8 @@ export interface ParsedItem {
   unknownModifiers: Array<{
     text: string
     type: ModifierType
+    // woke: the mod's mechanic (a Foulborn mutated line always warns, unique-no-trade.ts).
+    mechanic?: ModifierMechanic
   }>
   category?: ItemCategory
   info: BaseType

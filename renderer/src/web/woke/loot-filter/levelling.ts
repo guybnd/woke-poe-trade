@@ -131,7 +131,7 @@ const byName = () => isPoe2Loot() ? BY_NAME2 : BY_NAME1
 export function lvCurrencyOf (c: Mode, name: string): LvCurrency | null {
   const own = mode(c)[`lv:${name}`]
   if (own === 0) return null
-  const listed = byName().get(name) ?? ((lvEssenceTest(name) && lvEssences(c)) || lvSocketTest(name) ? { name, step: 2 as CStep } : null)
+  const listed = byName().get(name) ?? ((lvEssenceTest(name) && lvEssences(c)) || (lvSocketTest(name) && lvSockets(c)) ? { name, step: 2 as CStep } : null)
   if (listed) return listed
   return own === 1 ? { name, step: 2 } : null
 }
@@ -145,11 +145,25 @@ export function setLvEssences (c: Mode, on: boolean) {
   else next.lvess = 0
   c.catMode = next as CurrencySettings['catMode']
 }
+// PoE 2's soul cores and runes as one switch (`lvsock` 0 turns them off;
+// bug hunt 13 Dec, pick A). The Levelling page had no row for them, so one
+// taken off on its Alt+F card could only come back from that card. Flipping
+// the switch drops every soul core's and rune's own `lv:` key, so the switch
+// alone decides them all again.
+export function lvSockets (c: Mode): boolean {
+  return mode(c).lvsock !== 0
+}
+export function setLvSockets (c: Mode, on: boolean) {
+  const next = Object.fromEntries(Object.entries(mode(c)).filter(([k]) => !(k.startsWith('lv:') && lvSocketTest(k.slice(3)))))
+  if (on) delete next.lvsock
+  else next.lvsock = 0
+  c.catMode = next as CurrencySettings['catMode']
+}
 // Whether the list has an item on with no `lv:` key of its own. The low
-// essences only while their switch is on: with it off, adding one by hand
-// must write `lv:<name>` 1 (lvCurrencyOf reads the same).
+// essences, soul cores and runes only while their switch is on: with it off,
+// adding one by hand must write `lv:<name>` 1 (lvCurrencyOf reads the same).
 export function isLvDefault (name: string, c: Mode): boolean {
-  return byName().has(name) || (lvEssenceTest(name) && lvEssences(c)) || lvSocketTest(name)
+  return byName().has(name) || (lvEssenceTest(name) && lvEssences(c)) || (lvSocketTest(name) && lvSockets(c))
 }
 export function setLvCurrency (c: Mode, name: string, on: boolean) {
   const key = `lv:${name}`

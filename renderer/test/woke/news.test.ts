@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NEWS, liveNews, newsInGame, newsExpired, markAllNewsSeen, markNewsSeen, seenNewsIds, unseenNews } from '@/web/woke/tab-bar/news'
 import { setNewsOff } from '@/web/woke/tab-bar/news-off'
 import { GOTO_SPOTS, GOTO_TARGETS, NEWS_SPOTS, NO_TABS, gotoSpots, gotoTargets } from '@/web/woke/tab-bar/goto-targets'
-import { NEWS_DEMOS, WHOLE_TOOL, hasShowMe } from '@/web/woke/tab-bar/news-demos'
+import { NEWS_DEMOS, SHOW_ME_NEEDS, WHOLE_TOOL, hasShowMe } from '@/web/woke/tab-bar/news-demos'
 import { WORTH } from '@/web/woke/tab-bar/worth-knowing'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -89,6 +89,31 @@ describe("What's new lines", () => {
     expect(hasShowMe({ id: 'search-recent-queries', wmType: 'woke-search' })).toBe(false)
     // Net worth with the stash reader off has nothing to show.
     expect(hasShowMe({ id: 'x', wmType: 'woke-net-worth', goto: 'holdings' }, true, false)).toBe(false)
+  })
+
+  it('offers no Show me for a build spot while no build is imported', () => {
+    const noBuild = (need: string) => need !== 'build'
+    const withBuild = () => true
+    // The Leveling Skills / gem list switch (both games) and PoE 2's uncut gem list.
+    for (const id of ['pob-leveling-gem-view', 'pob-poe2-uncut-gems', 'pob-poe2-weapon-sets']) {
+      const n = NEWS.find(l => l.id === id)!
+      expect(n, id).toBeTruthy()
+      expect(hasShowMe(n, true, true, noBuild), `${id}: nothing to flash with no build`).toBe(false)
+      expect(hasShowMe(n, false, true, noBuild), `${id}: PoE 2 dock, no build`).toBe(false)
+      expect(hasShowMe(n, true, true, withBuild), `${id}: a build shows it`).toBe(true)
+      expect(hasShowMe(n, false, true, withBuild), `${id}: PoE 2 dock, a build`).toBe(true)
+    }
+    // The import box is there with no build: still offered.
+    const imp = NEWS.find(l => l.id === 'pob-import-all-sites')
+    if (imp) expect(hasShowMe(imp, true, true, noBuild)).toBe(true)
+    // Every line that needs a build is a real line on a PoB builds spot.
+    for (const [id, need] of Object.entries(SHOW_ME_NEEDS)) {
+      const n = NEWS.find(l => l.id === id)
+      expect(n, `${id}: no such line`).toBeTruthy()
+      expect(need).toBe('build')
+      expect(n!.wmType).toBe('woke-pob-builds')
+      expect(gotoSpots('woke-pob-builds')![NEWS_SPOTS[id]], `${id}: spot`).toBeTruthy()
+    }
   })
 
   it('reads the Settings page names', () => {

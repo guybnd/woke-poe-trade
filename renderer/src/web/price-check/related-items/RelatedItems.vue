@@ -129,7 +129,7 @@ import { VARIABLE_ITEMS } from '@/web/woke/shared/unid-prices'
 import { usePrice } from '@/web/woke/shared/price'
 import { dropOf, type TipPack } from '@/web/woke/ui/tooltip/tip-content'
 import { uniquesOnOneBase } from '@/web/woke/shared/uniques-on-base'
-import { checksBase } from '@/web/woke/price-insight/base-uniques'
+import { baseUniquesCap, checksBase, foldRows, sortByPrice } from '@/web/woke/price-insight/base-uniques'
 import type { VaultTable, Vault } from '@/web/woke/vaults/vaults'
 import { bossOf } from '@/web/woke/related-family/boss-drops'
 import type { Conqueror } from '@/web/woke/related-family/conquest'
@@ -353,11 +353,13 @@ function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dro
     rows.push(tier != null ? { ...row, tag: `T${tier}`, ownTag: true } : row)
   }
   if (!rows.length) return []
-  rows.sort((a, b) => chaosOfPrice(b.price) - chaosOfPrice(a.price))
+  const sorted = sortByPrice(rows, r => r.price ? chaosOfPrice(r.price) : undefined)
+  // A magic or rare jewel: the priciest few, the rest behind "N more".
+  const cap = baseUniquesCap(item)
   const tiered = rows.some(r => r.tag)
   const tierNote = tiered ? 'T0 is the rarest drop, T5 the most common.' : ''
   const note = chance ? `An Orb of Chance can make one of these.${tierNote ? ` ${tierNote}` : ''}` : tierNote
-  return [{ key: 'chance', title: `Uniques on ${item.info.name}`, rows, ...(note ? { note } : {}) }]
+  return [{ key: 'chance', title: `Uniques on ${item.info.name}`, rows: sorted, ...(cap ? { cap } : {}), ...(note ? { note } : {}) }]
 }
 
 // woke: a Templar Vault reward: the vault that gives it and its other
@@ -743,6 +745,8 @@ export default defineComponent({
       foul?: FoulKindRow[]
       vest?: string[][]
       versions?: VersionRow[]
+      // Rows shown until "N more" (base-uniques.ts foldRows).
+      cap?: number
     }
     // The card rewards load with the first unique, currency or card checked, and
     // again on the next check if that load failed.
@@ -938,6 +942,7 @@ export default defineComponent({
         const own = rows.findIndex(r => r.highlight)
         rows = own >= FAMILY_ROWS ? [...rows.slice(0, FAMILY_ROWS - 1), rows[own]] : rows.slice(0, FAMILY_ROWS)
       }
+      if (sec.cap != null) rows = foldRows(rows, sec.cap).shown as SideRow[]
       return rows
     }
     // Foulborn kinds: the first FOUL_ROWS (and the checked item's own) until "N more".

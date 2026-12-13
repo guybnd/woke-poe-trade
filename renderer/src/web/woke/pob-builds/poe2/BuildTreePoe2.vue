@@ -241,7 +241,9 @@ function draw () {
   }
   const px = pxRatio()
   // Zooming with the wheel: the old picture scaled until the wheel rests,
-  // then drawn sharp; at once if the scaled picture would leave a gap.
+  // then drawn sharp, even when zooming out leaves it short of the edges:
+  // the panel was cleared to the background above, so they show plain
+  // ground, never stale pixels.
   const { plan, wheeling: still } = drawPlan({ box: cache ? cacheBox : null, fresh: cacheFresh, wheeling, view: v, width: c.width, height: c.height, px })
   wheeling = still
   if (plan === 'blit') {
