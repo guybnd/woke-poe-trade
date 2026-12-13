@@ -197,7 +197,7 @@
               </td>
               <!-- woke: hovering the time names the seller on each of their rows, beside the time so no column moves. -->
               <!-- woke: a seller with several rows gets a colour edge and their row count, always on. -->
-              <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead), }]">
+              <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead) }]">
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
                 <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
                   :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
