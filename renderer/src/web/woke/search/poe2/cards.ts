@@ -324,6 +324,7 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
         const own = signed(raw)
         const t = (own.match(NUM) ?? []).length < most ? counted(own) : own
         const n = t.match(NUM) ?? []
+        if (!n.length) return ''
         if (/# to #/.test(s) && n.length === 2) return n[0] === n[1] ? n[0] : `${n[0]}–${n[1]}`
         return [`${n[0]}${unit}`, ...n.slice(1)].join(' / ')
       }

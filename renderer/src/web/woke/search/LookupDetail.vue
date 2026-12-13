@@ -97,7 +97,10 @@ const hasItems = (section: LookupSection) => !!section.rows?.some(r => r.item)
 // The level the card's gem tooltip shows (the wheel moves it): its row in
 // the level table is lit. Another card starts at its tooltip's own level.
 const tipLevel = ref<number | null>(null)
-watch(() => props.card.id, () => { tipLevel.value = null; unfolded.value = new Set() })
+watch(() => props.card.id, () => { unfolded.value = new Set() })
+// The tooltip keeps its wheel level while it shows the same gem (one gem can
+// be several cards, one per search group), so the lit row follows the gem.
+watch(() => props.card.sections.find(s => s.tip)?.tip?.name, () => { tipLevel.value = null })
 const shownLevel = computed(() => tipLevel.value ?? props.card.sections.find(s => s.tip)?.tip?.level?.at ?? null)
 // Table rows past a fold stay hidden until opened, or until the tooltip's
 // level is one of them.
