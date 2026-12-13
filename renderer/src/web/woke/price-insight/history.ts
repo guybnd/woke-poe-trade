@@ -9,7 +9,7 @@
 
 import type { DailyRow } from '../market/types'
 import type { PriceLogEntry } from './price-log'
-import { formatTimeOfDay } from '../ui/format'
+import { formatAmount, formatTimeOfDay } from '../ui/format'
 
 export interface HistoryPoint { ts: number, chaos: number }
 
@@ -24,6 +24,27 @@ export const RANGE_LABEL: Record<HistoryRange, string> = {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * What hovering a point on the chart says (Guy, 14 Dec: "why can't I hover to see
+ * price, why can't I see chaos and ex"): when, then the price in every unit that
+ * means something here: divines (once a divine rate is known), exalts in PoE 2
+ * (exalt = chaos per exalt), and chaos. A unit under 0.01 is left out.
+ */
+export function pointReadout (p: HistoryPoint, range: HistoryRange, divine: number | undefined, exalt: number | undefined): { when: string, prices: string[] } {
+  const d = new Date(p.ts)
+  const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  // The app's own snapshots and your checks are times of day; poe.ninja's graphs are daily.
+  const when = (range === 'day' || range === 'mine') ? `${date}, ${formatTimeOfDay(p.ts)}` : date
+  const prices: string[] = []
+  // Under a hundredth of one (0.004 div) reads as noise: left out.
+  const add = (v: number, unit: string) => { if (v >= 0.01) prices.push(`${formatAmount(v)} ${unit}`) }
+  if (divine && divine > 0) add(p.chaos / divine, 'div')
+  if (exalt && exalt > 0) add(p.chaos / exalt, 'ex')
+  add(p.chaos, 'c')
+  if (!prices.length) prices.push(`${formatAmount(p.chaos)} c`)
+  return { when, prices }
+}
 
 /** Shortest first: the order the chart's switch lists them in. */
 export const RANGE_ORDER: readonly HistoryRange[] = ['day', '3d', 'week', 'league', 'mine']

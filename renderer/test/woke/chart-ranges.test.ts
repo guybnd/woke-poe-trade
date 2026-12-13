@@ -3,7 +3,7 @@
 // age (24h on day 1, 3 days on days 2-3, 7 days to day 7, then League). Plain
 // time maths: the same for PoE 1 and PoE 2 leagues.
 import { describe, it, expect } from 'vitest'
-import { lastDays, openingRange, orderRanges, rangeForLeagueAge, savedSeries, RANGE_LABEL } from '@/web/woke/price-insight/history'
+import { lastDays, openingRange, orderRanges, pointReadout, rangeForLeagueAge, savedSeries, RANGE_LABEL } from '@/web/woke/price-insight/history'
 
 const DAY = 24 * 60 * 60 * 1000
 const START = Date.UTC(2026, 11, 11, 19) // PoE 2 1.0 launch hour, any start works
@@ -58,5 +58,25 @@ describe('savedSeries', () => {
   it('drops missing and zero prices', () => {
     expect(savedSeries([1, 2, 3, 4], [5, null, 0, 7])).toEqual([{ ts: 1, chaos: 5 }, { ts: 4, chaos: 7 }])
     expect(savedSeries([1, 2], undefined)).toEqual([])
+  })
+})
+
+// Hovering a point (Guy, 14 Dec): its time, then its price in div, ex (PoE 2) and chaos.
+describe('pointReadout', () => {
+  const at = Date.UTC(2026, 11, 13, 1, 51)
+  it('PoE 1: divines and chaos, a 24h point with its time of day', () => {
+    const r = pointReadout({ ts: at, chaos: 180 }, 'day', 180, undefined)
+    expect(r.prices).toEqual(['1 div', '180 c'])
+    expect(r.when).toMatch(/\d\d:\d\d$/)
+  })
+  it('PoE 2: divines, exalts and chaos; a daily point shows only its date', () => {
+    // 1 div = 98 ex, 1 ex = 0.5c here.
+    const r = pointReadout({ ts: at, chaos: 49 }, 'week', 49, 0.5)
+    expect(r.prices).toEqual(['1 div', '98 ex', '49 c'])
+    expect(r.when).not.toMatch(/:/)
+  })
+  it('leaves out a unit under 0.01, and works without a divine rate', () => {
+    expect(pointReadout({ ts: at, chaos: 2 }, 'week', 20000, undefined).prices).toEqual(['2 c'])
+    expect(pointReadout({ ts: at, chaos: 2 }, '3d', undefined, undefined).prices).toEqual(['2 c'])
   })
 })

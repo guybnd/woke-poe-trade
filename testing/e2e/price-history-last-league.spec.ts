@@ -140,13 +140,19 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(line).toHaveCount(0)
   await expect(panel.locator('[data-league-day]')).toHaveCount(0)
   await expect(panel.locator('[data-chart-legend]')).toHaveCount(0)
-  // No two-line card here: this range keeps its own dot titles.
+  // No two-league card here: the hover reads the point under the mouse, its
+  // date and its price in divines and chaos (Guy, 14 Dec).
   const week = (await panel.locator('svg[aria-label="Price history, 7 days"]').boundingBox())!
   await overlay.page.mouse.move(week.x + week.width / 2, week.y + week.height / 2)
-  await overlay.page.waitForTimeout(700)
+  await expect(panel.locator('[data-chart-guide]')).toHaveCount(1)
+  await expect(panel.locator('[data-hover-dot]')).toHaveCount(1)
+  const pointCard = overlay.page.locator('[role="tooltip"][data-w-popup]')
+  await expect(pointCard).toContainText(/\d div/)
+  await expect(pointCard).toContainText(/\d c\b/)
   await expect(overlay.page.locator('[role="tooltip"]', { hasText: /Covens|last league/ })).toHaveCount(0)
-  await expect(panel.locator('[data-chart-guide]')).toHaveCount(0)
+  await overlay.snap('price history point hover')
   await overlay.page.mouse.move(0, 0)
+  await expect(panel.locator('[data-chart-guide]')).toHaveCount(0)
   // Asked once: the same item again is answered from the day's copy.
   await panel.getByText('League', { exact: true }).click()
   await expect(line).toHaveCount(1)

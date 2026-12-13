@@ -24,9 +24,7 @@
       </g>
       <circle v-if="hover && hover.y != null" :cx="hover.x" :cy="hover.y" r="3" :class="$style.hoverPt" data-hover-dot />
       <circle v-if="hover && hover.lastY != null" :cx="hover.lastX" :cy="hover.lastY" r="2.6" :class="$style.lastPt" data-hover-last-dot />
-      <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="[$style.pt, { [$style.quiet]: readout }]">
-        <title>{{ fmt(d.chaos) }} · {{ new Date(d.ts).toLocaleString() }}</title>
-      </circle>
+      <circle v-for="(d, i) in shownDots" :key="i" :cx="d.x" :cy="d.y" :r="i === shownDots.length - 1 ? 3.2 : 2.2" :class="[$style.pt, $style.quiet]" />
       <text v-if="lastLine && dayLabel" :x="dayLabel.x" :y="dayLabel.y" :text-anchor="dayLabel.anchor" :class="$style.dayLab" data-league-day>day {{ lastLeague!.day }}</text>
     </svg>
     <div v-else class="w-faint text-xs" :class="$style.empty">{{ emptyText }}</div>
@@ -41,7 +39,8 @@ import WNinjaMark from './NinjaMark.vue'
 import { dayLabelAt, leagueDayOf, sameDayExtend, sameDayPath, sameDayPoint, sameDayTicks } from './same-day-line'
 import type { SameDayLine } from './last-league'
 import { formatChaos } from '../ui/format'
-import { chartGeometry, HistoryPoint, HistoryRange, openingRange, orderRanges, pathPoints, placeLabels, RANGE_LABEL, timeX } from './history'
+import { exaltChaos } from '../ui/small-unit'
+import { chartGeometry, HistoryPoint, HistoryRange, openingRange, orderRanges, pathPoints, placeLabels, pointReadout, RANGE_LABEL, timeX } from './history'
 import { usePatchMarks } from '../shared/use-patch-marks'
 import { hideHelp, showHelp } from '../ui/help-tip'
 
@@ -197,6 +196,7 @@ function onHover (e: MouseEvent) {
   const g = geo.value
   const ll = props.lastLeague
   const svg = svgEl.value
+  if (!readout.value && g && svg && points.value.length) { pointHover(e, g, svg); return }
   if (!readout.value || !g || !ll || !svg || !points.value.length) { if (hover.value) offHover(); return }
   if ((e.target as Element | null)?.closest?.('[data-patch-mark]')) { offHover(); return }
   const box = svg.getBoundingClientRect()
@@ -238,6 +238,30 @@ function onHover (e: MouseEvent) {
     lastY: wasY != null && wasY >= top - 0.5 && wasY <= bottom + 0.5 ? wasY : null
   }
   showHelp(tipOwner, svg as unknown as HTMLElement, `League day ${day}\n\n${rows.join('\n')}`)
+}
+// Every other view: the guide and a dot on the nearest point, and a card with
+// its time and price in each unit (div, ex in PoE 2, chaos).
+function pointHover (e: MouseEvent, g: NonNullable<typeof geo.value>, svg: SVGSVGElement) {
+  if ((e.target as Element | null)?.closest?.('[data-patch-mark]')) { offHover(); return }
+  const box = svg.getBoundingClientRect()
+  const { left, right, t0, t1 } = g.plot
+  if (!box.width || !(t1 >= t0)) return
+  const x = Math.min(right, Math.max(left, (e.clientX - box.left) / box.width * W))
+  const ts = t1 > t0 ? t0 + (x - left) / (right - left) * (t1 - t0) : t0
+  const p = nearest(points.value, ts)
+  if (!p) return
+  const key = `p|${p.ts}`
+  if (hover.value && hoverKey === key) return
+  hoverKey = key
+  const dot = g.dots.find(d => d.ts === p.ts)
+  hover.value = {
+    x: dot?.x ?? (t1 > t0 ? left + (p.ts - t0) / (t1 - t0) * (right - left) : x),
+    y: dot?.y ?? yAt(p.chaos),
+    lastX: 0,
+    lastY: null
+  }
+  const r = pointReadout(p, range.value, props.divine, exaltChaos.value)
+  showHelp(tipOwner, svg as unknown as HTMLElement, `${r.when}\n\n**${r.prices[0]}**${r.prices.length > 1 ? ' · ' + r.prices.slice(1).join(' · ') : ''}`)
 }
 let hoverKey = ''
 function offHover () {
