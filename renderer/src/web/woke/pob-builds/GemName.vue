@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<{
   level?: number | null
   quality?: number | null
   note?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md'
   off?: boolean
   struck?: boolean
   // The row has its own level/quality column, which shows yours.

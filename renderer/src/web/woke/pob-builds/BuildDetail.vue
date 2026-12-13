@@ -50,7 +50,7 @@
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
           :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
         <!-- Two views of the build's gems: its skills with their supports, or the list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). -->
-        <WSegmented v-if="hasGemList" v-model="gemView" :options="gemViewOptions" :class="$style.gemSwitch" data-goto-spot="gem-view" />
+        <WSegmented v-if="hasGemList" :model-value="gemView" :options="gemViewOptions" @update:model-value="pickGemView" :class="$style.gemSwitch" data-goto-spot="gem-view" />
         <template v-if="gemView === 'skills' || !hasGemList">
         <div :class="$style.heading" class="flex items-center">
           <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
@@ -69,7 +69,7 @@
           </div>
           <!-- The skill(s), then its supports under it, each with its icon. -->
           <div :class="$style.skills">
-            <GemName v-for="(x, j) in chain(g).skills" :key="j" :class="$style.skillName" :name="x.name" :level="x.level" :quality="x.quality" />
+            <GemName v-for="(x, j) in chain(g).skills" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
           </div>
           <div v-if="chain(g).supports.length" :class="$style.supports">
             <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" size="sm" />
@@ -501,11 +501,12 @@ const uncutList = computed(() => props.details && poe2 && poe2Gems.value
 // pick is kept for every build. What's new's Show me opens the list without
 // keeping it.
 const gemView = shallowRef<string>(props.config.levelingView === 'gems' ? 'gems' : 'skills')
-watch(gemView, (v, was) => {
-  if (v === was || props.config.levelingView === v || (v === 'skills' && props.config.levelingView == null)) return
+// Only the switch keeps the pick.
+function pickGemView (v: string) {
+  gemView.value = v
   props.config.levelingView = v === 'gems' ? 'gems' : 'skills'
   saveConfig()
-})
+}
 const hasGemList = computed(() => poe2 ? uncutList.value.length > 0 : gemGroups.value.length > 0)
 const gemViewOptions = computed(() => [
   { value: 'skills', label: poe2 ? 'Skills' : 'Links', title: poe2 ? 'Each skill with its supports' : 'Each link with its gems' },
