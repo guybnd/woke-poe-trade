@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -25,6 +25,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-13T09:59:50.278Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-13T10:16:36.177Z'
+    comment: >-
+      Hunt done: 17 sure bugs (fixing, branch bug-hunt-1213), 8 picks
+      https://claude.ai/artifact/4vz5BeKb1HhyZw726Up6Hr, list
+      E:\Git\woke\scratch\hunt-1213\bug-list.md
+    id: a-2026-12-13t10-16-36-177z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
