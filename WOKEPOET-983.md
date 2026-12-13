@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-983
 title: 'Bug hunt 13 Dec: whole app, weight on today''s PoE 2 PRs'
-status: In Progress
+status: Todo
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -33,10 +33,16 @@ history:
       https://claude.ai/artifact/4vz5BeKb1HhyZw726Up6Hr, list
       E:\Git\woke\scratch\hunt-1213\bug-list.md
     id: a-2026-12-13t10-16-36-177z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-13T10:29:51.879Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-13t10-29-51-879z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-13T10:29:51.922Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-13T09:59:50.278Z'
-  expiresAt: '2026-12-13T10:29:50.278Z'
 ---
 Guy asked for a bug hunt (13 Dec). Six hunters: price check, parser/uniques, builds/gems/leveling, PoE 2 tree, loot filter, rest of app. Sure bugs in one batch PR (branch bug-hunt-1213), design questions on one pick page, then a release.
