@@ -1,7 +1,8 @@
 <template>
   <!-- Where a PoE 2 gem comes from, in the header's corner (Guy, 13 Dec: a
        chip under the name was too intrusive): the uncut gem's art with the
-       lowest level that cuts it as a roman numeral, as the game numbers gem
+       lowest level that cuts it as a roman numeral in its corner, as the game
+       draws uncut gems in the stash (Guy, 13 Dec screenshot), and as it numbers gem
        tiers. The whole sentence is its title and label. -->
   <span v-item-tip="{ name: source.item }" :class="$style.badge" data-tip="gem-source" :title="source.title" :aria-label="source.title" role="img">
     <WIcon :item="source.item" size="lg" title="" fallback="fas fa-gem" />
@@ -29,10 +30,10 @@ defineProps<{ source: TipSource & { item: string, level: number } }>()
 }
 .tier {
   position: absolute;
-  right: -3px;
-  bottom: -4px;
+  right: -2px;
+  bottom: -3px;
   font-family: var(--w-head);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1;
   color: #fff;
   text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000;
