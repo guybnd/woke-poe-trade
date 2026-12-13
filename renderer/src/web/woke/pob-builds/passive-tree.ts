@@ -208,12 +208,13 @@ export function drawnRadius (n: TreeNode): number {
 }
 
 // The node nearest a point on the canvas, within reach: never less than `reach`
-// pixels, since small passives are tiny when zoomed out.
-export function nodeAt (nodes: Iterable<TreeNode>, x: number, y: number, view: View, reach: number): TreeNode | null {
+// pixels, since small passives are tiny when zoomed out. `radiusOf`: the size
+// each node is drawn at, when a tree draws its own (PoE 2's game art).
+export function nodeAt (nodes: Iterable<TreeNode>, x: number, y: number, view: View, reach: number, radiusOf: (n: TreeNode) => number = drawnRadius): TreeNode | null {
   let best: TreeNode | null = null
   let bestDist = Infinity
   for (const n of nodes) {
-    const r = drawnRadius(n)
+    const r = radiusOf(n)
     if (!r) continue
     const limit = Math.max(reach, r * view.zoom)
     const dx = n.x * view.zoom + view.ox - x

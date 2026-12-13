@@ -1,0 +1,1 @@
+- PoE 2 passive tree: no more freezes. The tree is drawn once and moved as you pan, hovering doesn't redraw it, and the hover spot covers each passive's whole frame. The middle shows your ascendancy's picture (or your class's) from the game, class starts are the game's round sockets, and the medallion is sharper.

@@ -3,7 +3,7 @@
     <WEmpty v-if="problem" icon="fas fa-exclamation-triangle">{{ problem }}</WEmpty>
     <WEmpty v-else-if="!details" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
 
-    <BuildTree v-else-if="piece === 'tree'" bare :specs="details.trees" :start="treeStart" :from="loadout?.tree?.title" />
+    <BuildTree v-else-if="piece === 'tree'" bare :specs="details.trees" :start="treeStart" :from="loadout?.tree?.title" :class-name="isPoe2 ? details.className : undefined" />
 
     <template v-else-if="piece === 'slot'">
       <template v-if="row">
@@ -56,6 +56,8 @@ import type { Pin } from './pins'
 const BuildTree = defineAsyncComponent(() => activeGame.value === 'poe2' ? import('../pob-builds/poe2/BuildTreePoe2.vue') : import('../pob-builds/BuildTree.vue'))
 
 const props = defineProps<{ pin: Pin }>()
+// PoE 2's tree shows the build's class picture in its middle.
+const isPoe2 = computed(() => activeGame.value === 'poe2')
 
 const piece = computed(() => props.pin.kind.slice('pob-'.length))
 const relPath = computed(() => props.pin.data.relPath ?? '')

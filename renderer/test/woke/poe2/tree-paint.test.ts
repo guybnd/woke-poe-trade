@@ -1,0 +1,151 @@
+// PoE 2's tree drawing (pob-builds/poe2/tree-paint.ts) stays cheap: the
+// overlay draws without the graphics card by default, and a tree that redrew
+// every node's art on each mouse move froze it (13 Dec). Zoomed out, specks
+// are dots in one path per colour; panning inside the cache draws nothing new;
+// the mouse finds a node anywhere on its art. Real PoE 2 tree data and art.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import * as Data from '@/assets/data'
+import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
+import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
+import type { TreeNode } from '@/web/woke/pob-builds/passive-tree'
+import { nodeAt } from '@/web/woke/pob-builds/passive-tree'
+import { middleKey } from '@/web/woke/pob-builds/poe2/tree-art'
+import type { Poe2TreeArt, Poe2TreeArtFile } from '@/web/woke/pob-builds/poe2/tree-art'
+import { artRadius, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, MIDDLE_RADIUS, PAD, paintTree, startRadius } from '@/web/woke/pob-builds/poe2/tree-paint'
+import { ascendancyScale, HOLE, placedNodes } from '@/web/woke/pob-builds/poe2/tree-view'
+import { MIDDLE } from '../../../scripts/build-poe2-tree-art.mjs'
+import { encodeJpeg } from '../../../scripts/jpeg-encode.mjs'
+
+const PUBLIC = path.join(__dirname, '../../../public')
+const file = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'images/poe2-tree/art.json'), 'utf8')) as Poe2TreeArtFile
+const art: Poe2TreeArt = { file, icons: {} as CanvasImageSource, iconsOff: {} as CanvasImageSource, frames: {} as CanvasImageSource, background: {} as CanvasImageSource }
+
+// A 2D context that counts what's drawn; every other call does nothing.
+function context () {
+  const counts = { drawImage: 0, strokes: 0, fills: 0 }
+  const props: Record<string, unknown> = {
+    drawImage: () => { counts.drawImage++ },
+    stroke: () => { counts.strokes++ },
+    fill: () => { counts.fills++ }
+  }
+  const g = new Proxy(props, {
+    get: (t, k: string) => k in t ? t[k] : () => {},
+    set: (t, k: string, v) => { t[k] = v; return true }
+  }) as unknown as CanvasRenderingContext2D
+  return { g, counts }
+}
+
+let data: Poe2PassiveTree
+let tree: Map<number, TreeNode>
+beforeAll(async () => {
+  (globalThis as { Path2D?: unknown }).Path2D ??= class { moveTo () {} lineTo () {} arc () {} closePath () {} }
+  Data.useGameData('poe2')
+  data = await loadPoe2PassiveTree()
+  tree = placedNodes(data, 'Witch3')
+})
+
+afterAll(() => { Data.useGameData('poe1') })
+
+function paint (zoom: number, width = 1500, height = 1150) {
+  const { g, counts } = context()
+  const taken = new Set([...tree.values()].filter(n => n.kind === 'start').slice(0, 1).map(n => n.id))
+  paintTree({
+    g,
+    view: { zoom, ox: width / 2, oy: height / 2 },
+    width,
+    height,
+    px: 1.5,
+    tree,
+    data,
+    art,
+    middle: null,
+    ascendancy: true,
+    ascScale: ascendancyScale(data, 'Witch3'),
+    colour: id => taken.has(id) ? COLOUR.nodeOn : null,
+    comparing: false,
+    setOf: () => undefined,
+    idle: () => false,
+    setColour: () => '#fff'
+  })
+  return counts
+}
+
+describe('PoE 2 tree drawing cost', () => {
+  it('zoomed out, the whole tree is dots in a few paths: no art drawn per node, links in a few strokes', () => {
+    const c = paint(0.02)
+    // The medallion only (and nothing per node).
+    expect(c.drawImage).toBeLessThan(5)
+    expect(c.strokes).toBeLessThan(6)
+    expect(c.fills).toBeLessThan(6)
+  })
+
+  it('zoomed in, art is drawn only for the nodes on screen', () => {
+    const c = paint(0.3)
+    expect(c.drawImage).toBeGreaterThan(5)
+    // An icon and a frame for each node on screen: far from all 4,000+.
+    expect(c.drawImage).toBeLessThan(600)
+  })
+
+  it('panning inside the cache keeps it; past its padding, zooming or resizing draws it again', () => {
+    const v = { zoom: 0.05, ox: 100, oy: 200 }
+    const box = cacheBoxFor(v, 800, 600)
+    expect(cacheCovers(box, v, 800, 600)).toBe(true)
+    expect(cacheCovers(box, { ...v, ox: v.ox + PAD - 1 }, 800, 600)).toBe(true)
+    expect(cacheCovers(box, { ...v, ox: v.ox + PAD + 1 }, 800, 600)).toBe(false)
+    expect(cacheCovers(box, { ...v, zoom: 0.06 }, 800, 600)).toBe(false)
+    expect(cacheCovers(box, v, 900, 600)).toBe(false)
+    expect(cacheCovers(null, v, 800, 600)).toBe(false)
+  })
+})
+
+describe('PoE 2 tree hover and art sizes', () => {
+  it('the mouse finds a keystone on the edge of its frame, not only near its middle', () => {
+    const key = [...tree.values()].find(n => n.kind === 'key')!
+    const raw = data.node(key.id)!
+    const r = artRadius(art, raw, key, false, 1)
+    expect(r).toBeGreaterThan(100)
+    const view = { zoom: 0.3, ox: -key.x * 0.3, oy: -key.y * 0.3 }
+    const k = ascendancyScale(data, 'Witch3')
+    const edge = (r - 4) * 0.3
+    expect(nodeAt([key], edge, 0, view, 2, n => hoverRadius(art, data.node(n.id), n, k))?.id).toBe(key.id)
+    // The old size (by kind) missed it there.
+    expect(nodeAt([key], edge, 0, view, 2)).toBeNull()
+  })
+
+  it('a class start is the small round socket, a placed ascendancy node shrinks with its ascendancy', () => {
+    const start = [...tree.values()].find(n => n.kind === 'start')!
+    expect(artRadius(art, data.node(start.id)!, start, true, 1)).toBe(startRadius(art))
+    const placed = [...tree.values()].find(n => n.placed && n.kind === 'asc')!
+    const k = ascendancyScale(data, 'Witch3')
+    expect(k).toBeLessThan(1)
+    const raw = data.node(placed.id)!
+    expect(artRadius(art, raw, placed, true, k)).toBeCloseTo(artRadius(art, raw, { ...placed, placed: undefined }, true, 1) * k)
+  })
+})
+
+describe('PoE 2 tree middle pictures', () => {
+  it('every ascendancy in the game and every class has its picture, shipped', () => {
+    for (const c of data.file.classes) {
+      expect(file.middle?.[middleKey(null, c.name)], c.name).toBeDefined()
+      for (const a of c.ascendancies.filter(x => x.name)) expect(file.middle?.[middleKey(a.id, c.name)], a.id).toBeDefined()
+    }
+    for (const url of Object.values(file.middle ?? {})) expect(fs.existsSync(path.join(PUBLIC, url)), url).toBe(true)
+  })
+
+  it('fits inside the medallion ring and around the ascendancy', () => {
+    expect(MIDDLE_RADIUS).toBeLessThan(HOLE)
+    expect(MIDDLE.units).toBe(2 * MIDDLE_RADIUS)
+  })
+
+  it('the JPEG encoder writes a baseline JPEG of the right size', () => {
+    const img = { width: 20, height: 12, data: new Uint8Array(20 * 12 * 4).fill(200) }
+    const jpg = encodeJpeg(img, 80)
+    expect([...jpg.subarray(0, 2)]).toEqual([0xff, 0xd8])
+    expect([...jpg.subarray(-2)]).toEqual([0xff, 0xd9])
+    const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]))
+    expect(jpg.readUInt16BE(sof + 5)).toBe(12)
+    expect(jpg.readUInt16BE(sof + 7)).toBe(20)
+  })
+})

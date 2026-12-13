@@ -70,6 +70,7 @@ export class FakeApp {
   readonly shellCalls = shellCalls
   clientLogPath: string
   logWatcher: GameLogWatcher | null = null
+  overlayWindow: OverlayWindow | null = null
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
@@ -165,6 +166,12 @@ export class FakeApp {
   registeredHotkeys (): string[] {
     const rescue = RESCUE_HOTKEY.split(' + ').map(k => (KeyToElectron as Record<string, string>)[k]).join('+')
     return [...registeredShortcuts.keys()].filter(accel => accel !== rescue)
+  }
+
+  // Whether the overlay takes the clicks (the rescue hotkey gives them back).
+  overlayTakesClicks (): boolean {
+    const w = this.overlayWindow
+    return !!w && (w.isInteractable || w.isMouseTaken)
   }
 
   // The game window gains / loses focus (alt-tab, clicking the overlay...).
@@ -306,6 +313,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('game', async () => ({ game: activeGame(), choice: 'auto' }))
 
   const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
+  app.overlayWindow = overlay
   initWokeOverlay(eventPipe, overlay)
   const shortcuts = await Shortcuts.create(logger, overlay, poeWindow, gameConfig, eventPipe)
   eventPipe.onEventAnyClient('CLIENT->MAIN::update-host-config', (cfg) => {

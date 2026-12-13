@@ -17,6 +17,8 @@ export interface TreeCanvasOptions {
   ready: () => boolean
   // Nodes the mouse can land on.
   hoverNodes: () => Iterable<TreeNode> | null
+  // The size each node is drawn at, in tree units (default: drawnRadius).
+  hoverRadius?: (n: TreeNode) => number
   // Nodes Fit frames.
   fitNodes: () => TreeNode[]
   // Draws on the next frame.
@@ -102,7 +104,7 @@ export function useTreeCanvas (o: TreeCanvasOptions) {
     const nodes = o.hoverNodes()
     if (!nodes || panFrom) return
     const p = canvasPoint(e)
-    setHovered(nodeAt(nodes, p.x, p.y, view.value, 14 * pxRatio()))
+    setHovered(nodeAt(nodes, p.x, p.y, view.value, 14 * pxRatio(), o.hoverRadius))
   }
 
   function zoom (e: WheelEvent) {

@@ -17,6 +17,9 @@ export interface Poe2TreeArtFile {
   frames: Record<string, [number, number]>
   // Tree units an icon covers, by size.
   icons: Record<IconSize, number>
+  // The picture in the middle of the tree, by ascendancy id ("Monk1") or
+  // "class:" + class name ("class:Monk"): the game's round illustrations.
+  middle?: Record<string, string>
 }
 
 export type IconSize = 'small' | 'notable' | 'keystone'
@@ -71,6 +74,24 @@ function dimmed (img: HTMLImageElement): CanvasImageSource {
   g.filter = 'grayscale(0.7) brightness(0.55)'
   g.drawImage(img, 0, 0)
   return c
+}
+
+// The middle picture's key for a build: its ascendancy's, else its class's.
+export function middleKey (asc: string | null | undefined, className: string | null | undefined): string {
+  return asc || `class:${className ?? ''}`
+}
+
+const middles = new Map<string, Promise<HTMLImageElement>>()
+
+// One middle picture, loaded when a build that shows it opens.
+export function loadMiddleArt (url: string): Promise<HTMLImageElement> {
+  let p = middles.get(url)
+  if (!p) {
+    p = image(import.meta.env.BASE_URL + url)
+    p.catch(() => { middles.delete(url) })
+    middles.set(url, p)
+  }
+  return p
 }
 
 let loading: Promise<Poe2TreeArt> | null = null

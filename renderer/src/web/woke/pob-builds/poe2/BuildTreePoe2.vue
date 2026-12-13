@@ -4,6 +4,7 @@
     <WEmpty v-if="error" icon="fas fa-exclamation-triangle">{{ error }}</WEmpty>
     <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
     <div v-else ref="box" :class="$style.map">
+      <canvas ref="base" :class="$style.layer" aria-hidden="true" />
       <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
         :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
         @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
@@ -44,8 +45,9 @@
     <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
     <div v-else :class="$style.wrap">
       <div ref="box" :class="$style.map">
+        <canvas ref="base" :class="$style.layer" aria-hidden="true" />
         <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
-          :data-art="art ? 'ready' : 'none'"
+          :data-art="art ? 'ready' : 'none'" :data-draw-ms="drawMs" :data-draws="draws"
           :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
           @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
       </div>
@@ -73,7 +75,7 @@
 // (WOKEPOET-801) the way PoE 1's build tree reads: the build's points lit,
 // what it adds over the tree before it, Totals, pan and zoom, a tooltip per
 // passive. The build's ascendancy sits in the middle, as in game.
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WPanel } from '../../ui'
 import { hideTip, showTipAt, tip } from '../../ui/tooltip/tooltip'
 import { realSets } from '../build-model'
@@ -86,13 +88,16 @@ import PinButton from '../../pins/PinButton.vue'
 import type { Pin } from '../../pins/pins'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
-import { ascendancyIn, ascendancyScale, HOLE, nodeRadius, placedNodes, withAttributes } from './tree-view'
-import { frameOf, iconSizeOf, loadPoe2TreeArt } from './tree-art'
+import { ascendancyIn, ascendancyScale, nodeRadius, placedNodes, withAttributes } from './tree-view'
+import { loadMiddleArt, loadPoe2TreeArt, middleKey } from './tree-art'
 import type { Poe2TreeArt } from './tree-art'
+import { blitCache, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, paintTree } from './tree-paint'
+import type { CacheBox } from './tree-paint'
 import { oldTreeNote } from './old-tree'
 import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetText as setText, weaponSetsIn } from './weapon-sets'
 
-const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
+// `className`: the build's class (PoB's), for its picture in the middle.
+const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, className?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const trees = computed(() => realSets(props.specs))
@@ -158,33 +163,34 @@ const searching = computed(() => query.value.trim().length >= 2)
 const lit = computed(() => new Set(rowIds.value ?? (searching.value && tree.value ? matchingNodes(tree.value.values(), query.value) : [])))
 
 // ---- drawing ----
+// Two layers: the tree, drawn from a cache (tree-paint.ts), and the hover
+// and search rings on top, so hovering never draws the tree again.
 const box = shallowRef<HTMLElement | null>(null)
+const base = shallowRef<HTMLCanvasElement | null>(null)
 const canvas = shallowRef<HTMLCanvasElement | null>(null)
+const radiusOf = (n: TreeNode) => hoverRadius(art.value, data.value?.node(n.id), n, ascScale.value)
 const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, setHovered } = useTreeCanvas({
   box,
-  layers: () => [canvas.value],
+  layers: () => [base.value, canvas.value],
   zoom: { start: 0.02, min: 0.005, max: 0.5 },
   ready: () => tree.value != null,
   hoverNodes: () => tree.value ? [...tree.value.values()].filter(n => nodeRadius(n) > 0) : null,
+  hoverRadius: radiusOf,
   fitNodes: () => {
     const t = tree.value
     return t ? [...toIds.value, ...fromIds.value].map(id => t.get(id)).filter((n): n is TreeNode => n != null && nodeRadius(n) > 0) : []
   },
-  draw: () => draw(),
-  hovered: n => showNodeTip(n)
+  draw: () => { draw(); drawRings() },
+  hovered: n => { drawRings(); showNodeTip(n) }
 })
 
-const COLOUR = {
-  link: 'rgba(120, 110, 95, 0.35)',
-  linkOn: '#c8a050',
-  add: '#5ec26a',
-  remove: '#e05a4a',
-  node: 'rgba(90, 84, 74, 0.9)',
-  nodeOn: '#d9b25f',
-  lit: '#7fd4ff'
-}
-// The weapon set you don't hold, on the tree.
-const FADED = 0.3
+// The picture in the middle: the build's ascendancy, else its class.
+const middle = shallowRef<HTMLImageElement | null>(null)
+watch([art, ascendancy, () => props.className], ([a, asc, cls]) => {
+  const url = a ? a.file.middle?.[middleKey(asc, cls)] : undefined
+  middle.value = null
+  if (url) loadMiddleArt(url).then(img => { if (a.file.middle?.[middleKey(ascendancy.value, props.className)] === url) middle.value = img }, () => {})
+}, { immediate: true })
 
 function stateColour (id: number): string | null {
   const s = nodeState(id, fromSet.value, toSet.value)
@@ -192,15 +198,26 @@ function stateColour (id: number): string | null {
   return s === 'add' ? COLOUR.add : s === 'remove' ? COLOUR.remove : s === 'keep' ? COLOUR.nodeOn : null
 }
 
+// The tree drawn a little past the panel's edges; panning moves it.
+let cache: HTMLCanvasElement | null = null
+let cacheBox: CacheBox | null = null
+let cacheFresh = false
+let redraw = 0
+// Something the tree shows changed: draw it again.
+function invalidate () { cacheFresh = false; schedule() }
+// How long the last full draw took (ms) and how many there were, for the
+// fake-game check that hovering and panning don't draw the tree again.
+const drawMs = shallowRef(0)
+const draws = shallowRef(0)
+
 function draw () {
-  const c = canvas.value
+  const c = base.value
   const t = tree.value
   const d = data.value
   if (!c || !t || !d) return
   const g = c.getContext('2d')
   if (!g) return
   const v = view.value
-  const px = pxRatio()
   const a = art.value
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.clearRect(0, 0, c.width, c.height)
@@ -209,133 +226,80 @@ function draw () {
     const pattern = g.createPattern(a.background, 'repeat')
     if (pattern) { g.fillStyle = pattern; g.fillRect(0, 0, c.width, c.height) }
   }
-  g.setTransform(v.zoom, 0, 0, v.zoom, v.ox, v.oy)
-  if (a) {
-    // The medallion the class starts sit on, and under the build's
-    // ascendancy (drawn in its middle) a dark face so its passives read.
-    const m = a.file.sheets.frames.coords.centre
-    const [mw, mh] = a.file.frames.centre ?? [0, 0]
-    if (m) g.drawImage(a.frames, m[0], m[1], m[2], m[3], -mw / 2, -mh / 2, mw, mh)
-    if (ascendancy.value) {
-      g.fillStyle = 'rgba(10, 9, 8, 0.82)'
-      g.beginPath()
-      g.arc(0, 0, HOLE + 60, 0, 2 * Math.PI)
-      g.fill()
-    }
+  if (cacheFresh && cache && cacheCovers(cacheBox, v, c.width, c.height)) {
+    blitCache(g, cache, cacheBox!, v)
+    return
   }
-  // Links: grey, or lit when both ends are taken.
-  g.lineCap = 'round'
-  for (const link of d.file.links) {
-    const a = t.get(link[0])
-    const b = t.get(link[1])
-    if (!a || !b || a.kind === 'mastery' || b.kind === 'mastery' || a.option || b.option) continue
-    // Only links on one side of the tree: main tree, or this ascendancy
-    // (the others aren't drawn, nor their links).
-    if ((a.asc != null) !== (b.asc != null)) continue
-    if ((a.asc != null && !a.placed) || (b.asc != null && !b.placed)) continue
-    if (d.node(link[0])?.hideLinks || d.node(link[1])?.hideLinks) continue
-    const ca = stateColour(a.id)
-    const cb = stateColour(b.id)
-    const on = ca && cb ? (ca === COLOUR.remove || cb === COLOUR.remove ? COLOUR.remove : ca === COLOUR.add || cb === COLOUR.add ? COLOUR.add : COLOUR.linkOn) : null
-    g.strokeStyle = on ?? COLOUR.link
-    g.globalAlpha = on && (idle(a.id) || idle(b.id)) ? FADED : 1
-    // In screen pixels, so the build reads at any zoom.
-    g.lineWidth = Math.max(on ? 14 : 6, (on ? 3 : 1.2) * px / v.zoom)
+  // Zooming: the old picture scaled until the wheel rests, then drawn sharp.
+  if (cacheFresh && cache && cacheBox && cacheBox.zoom !== v.zoom) {
+    blitCache(g, cache, cacheBox, v)
+    clearTimeout(redraw)
+    redraw = window.setTimeout(() => { cacheFresh = false; schedule() }, 150)
+    return
+  }
+  const boxNow = cacheBoxFor(v, c.width, c.height)
+  if (!cache) cache = document.createElement('canvas')
+  if (cache.width !== boxNow.w || cache.height !== boxNow.h) { cache.width = boxNow.w; cache.height = boxNow.h }
+  const cg = cache.getContext('2d')
+  if (!cg) return
+  const started = performance.now()
+  cg.setTransform(1, 0, 0, 1, 0, 0)
+  cg.clearRect(0, 0, cache.width, cache.height)
+  paintTree({
+    g: cg,
+    view: { zoom: v.zoom, ox: boxNow.ox, oy: boxNow.oy },
+    width: boxNow.w,
+    height: boxNow.h,
+    px: pxRatio(),
+    tree: t,
+    data: d,
+    art: a,
+    middle: middle.value,
+    ascendancy: ascendancy.value != null,
+    ascScale: ascScale.value,
+    colour: stateColour,
+    comparing: previous.value != null,
+    setOf,
+    idle,
+    setColour: set => WEAPON_SET_COLOUR[set] ?? COLOUR.lit
+  })
+  drawMs.value = Math.round(performance.now() - started)
+  draws.value++
+  cacheBox = boxNow
+  cacheFresh = true
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  blitCache(g, cache, cacheBox, v)
+}
+
+// The hovered node and what a search lights, on the top layer.
+function drawRings () {
+  const c = canvas.value
+  const g = c?.getContext('2d')
+  if (!c || !g) return
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.clearRect(0, 0, c.width, c.height)
+  const v = view.value
+  const px = pxRatio()
+  const circle = (n: TreeNode, colour: string, grow: number, width: number) => {
+    const r = radiusOf(n)
+    if (!r) return
     g.beginPath()
-    if (link.length === 4 && a.asc == null) {
-      // An arc around its group's centre, the short way.
-      const [, , cx, cy] = link
-      const r = Math.hypot(a.x - cx, a.y - cy)
-      const s = Math.atan2(a.y - cy, a.x - cx)
-      let e = Math.atan2(b.y - cy, b.x - cx)
-      let sweep = e - s
-      while (sweep > Math.PI) sweep -= 2 * Math.PI
-      while (sweep < -Math.PI) sweep += 2 * Math.PI
-      e = s + sweep
-      g.arc(cx, cy, r, s, e, sweep < 0)
-    } else {
-      g.moveTo(a.x, a.y)
-      g.lineTo(b.x, b.y)
-    }
+    g.arc(n.x * v.zoom + v.ox, n.y * v.zoom + v.oy, Math.max(r * v.zoom, 3 * px) + grow * px, 0, 2 * Math.PI)
+    g.strokeStyle = colour
+    g.lineWidth = width * px
     g.stroke()
   }
-  g.globalAlpha = 1
-  // Nodes: the game's art, as PoE 1's tree draws. Zoomed out, where the art
-  // is a speck, a taken node also gets a dot that never gets smaller than a
-  // few pixels, so the build stands out.
-  // Screen pixels: the biggest frame, or the dots and rings zoomed out.
-  const margin = Math.max(300 * v.zoom, 12 * px)
-  for (const n of t.values()) {
-    const col = stateColour(n.id)
-    const base = nodeRadius(n)
-    if (!base) continue
-    const sx = n.x * v.zoom + v.ox
-    const sy = n.y * v.zoom + v.oy
-    if (sx < -margin || sy < -margin || sx > c.width + margin || sy > c.height + margin) continue
-    const set = setOf(n.id)
-    g.globalAlpha = set && idle(n.id) ? FADED : 1
-    const drawn = a ? drawArt(g, a, n, col === COLOUR.nodeOn || col === COLOUR.add) : 0
-    const speck = drawn * v.zoom < SPECK * px
-    const r = drawn && !(speck && col) ? drawn : Math.max(base, (col ? 3.5 : 1.5) * px / v.zoom)
-    g.beginPath()
-    if (drawn && !(speck && col)) {
-      g.arc(n.x, n.y, r, 0, 2 * Math.PI)
-      // New and lost points stand out from what you have.
-      if (previous.value && (col === COLOUR.add || col === COLOUR.remove)) {
-        g.strokeStyle = col
-        g.lineWidth = Math.max(r * 0.12, 2 * px / v.zoom)
-        g.stroke()
-      }
-    } else {
-      g.fillStyle = col ?? COLOUR.node
-      if (n.kind === 'key') {
-        g.moveTo(n.x, n.y - r); g.lineTo(n.x + r, n.y); g.lineTo(n.x, n.y + r); g.lineTo(n.x - r, n.y); g.closePath()
-      } else {
-        g.arc(n.x, n.y, r, 0, 2 * Math.PI)
-      }
-      g.fill()
-    }
-    // A weapon set passive: a ring in its set's colour (PoB 2's colours).
-    if (set) {
-      g.strokeStyle = WEAPON_SET_COLOUR[set] ?? COLOUR.lit
-      g.lineWidth = Math.max(r * 0.35, 2 * px / v.zoom)
-      g.stroke()
-    }
-    g.globalAlpha = 1
-    if (lit.value.has(n.id) || n === hovered.value) {
-      g.strokeStyle = n === hovered.value ? '#fff' : COLOUR.lit
-      g.lineWidth = Math.max(r * 0.3, 2 / v.zoom)
-      g.stroke()
-    }
+  for (const id of lit.value) {
+    const n = tree.value?.get(id)
+    if (n) circle(n, COLOUR.lit, 2, 2.5)
   }
+  if (hovered.value) circle(hovered.value, '#fff', 2, 2)
 }
 
 watch([() => shown.value?.title, tree], () => { nextTick(fit) })
-watch([fromSet, toSet, lit, hovered, held, art], schedule)
-
-// Art smaller than this many screen pixels across a radius is a speck.
-const SPECK = 3
-
-// Draws a node's icon and frame from the game's art, on or off; returns the
-// radius it covers in tree units (0: nothing to draw it with).
-function drawArt (g: CanvasRenderingContext2D, a: Poe2TreeArt, n: TreeNode, on: boolean): number {
-  const raw = data.value?.node(n.id)
-  if (!raw) return 0
-  const frame = frameOf(raw, on)
-  const fc = frame ? a.file.sheets.frames.coords[frame] : undefined
-  const fu = frame ? a.file.frames[frame] : undefined
-  const size = iconSizeOf({ kind: raw.kind, icon: n.icon || raw.icon })
-  const coords = a.file.sheets.icons.coords
-  const ic = size ? coords[`${size}:${n.icon}`] ?? coords[`${size}:${raw.icon}`] : undefined
-  if (!fc && !ic) return 0
-  const k = n.placed ? ascScale.value : 1
-  if (ic && size) {
-    const u = a.file.icons[size] * k
-    g.drawImage(on ? a.icons : a.iconsOff, ic[0], ic[1], ic[2], ic[3], n.x - u / 2, n.y - u / 2, u, u)
-  }
-  if (fc && fu) g.drawImage(a.frames, fc[0], fc[1], fc[2], fc[3], n.x - fu[0] * k / 2, n.y - fu[1] * k / 2, fu[0] * k, fu[1] * k)
-  return (fu ? fu[0] / 2 : (size ? a.file.icons[size] / 2 : 0)) * k
-}
+watch([fromSet, toSet, held, art, middle, tree, ascScale], invalidate)
+watch(lit, drawRings)
+onBeforeUnmount(() => { clearTimeout(redraw); cache = null })
 
 watch(tip, (t) => { if (!t && hovered.value) hovered.value = null })
 

@@ -15,11 +15,17 @@
 // icons the sizes the game draws them at. Sheets hold half a pixel a tree
 // unit, about as sharp as PoE 1's tree art. Icons are square in the game
 // files; the game draws them round inside their frame, so they're cut round.
+//
+// The middle of the tree shows the build's ascendancy picture, else its
+// class's: the game's round illustrations (Ascendancy and Characters tables,
+// PassiveTreeImage), saved as JPEGs in public/images/poe2-tree/middle and
+// loaded only when a build shows one.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decodeBcDds } from './dds-bc.mjs'
 import { encodePng, resize } from './build-poe2-game-art.mjs'
+import { encodeJpeg } from './jpeg-encode.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const TREE = path.join(HERE, '../public/data/poe2/passive-tree.json')
@@ -57,7 +63,11 @@ export const FRAMES = {
 }
 // The medallion the class starts sit on, in the middle of the tree: 4000 units
 // across (class starts sit about 1470 from the middle, on its patterned band).
-const CENTRE = { picture: 'PassiveSkillScreenStartNodeBackgroundInactive', units: 4000, px: 512 }
+// Kept at the game's own size (710 px), as sharp as it comes.
+const CENTRE = { picture: 'PassiveSkillScreenStartNodeBackgroundInactive', units: 4000 }
+// The middle pictures: tree units across (the medallion's inner ring, 2 x
+// tree-paint.ts's MIDDLE_RADIUS) and pixels saved, about 0.3 a unit.
+export const MIDDLE = { units: 2580, px: 768, quality: 80 }
 const BACKGROUND = { picture: 'Art/2DArt/UIImages/Common/4K/Background2', px: 128 }
 
 /** Which icon size a node draws at; null: none (masteries, jewel sockets, nameless). */
@@ -191,12 +201,34 @@ async function main () {
     frameItems.push({ key, img: resize(img, Math.round(uw * SCALE), Math.round(uh * SCALE)) })
   }
   const centreImg = await uiPicture(UI + CENTRE.picture)
-  frameItems.push({ key: 'centre', img: resize(centreImg, CENTRE.px, CENTRE.px) })
+  frameItems.push({ key: 'centre', img: centreImg })
   frameUnits.centre = [CENTRE.units, CENTRE.units]
   const frameSheet = pack(frameItems)
 
   const bgImg = await uiPicture(BACKGROUND.picture)
   const bg = resize(bgImg, BACKGROUND.px, BACKGROUND.px)
+
+  // The middle pictures, by ascendancy id and by "class:" + class name.
+  const middleFiles = new Map()
+  const middle = {}
+  const addMiddle = (key, file) => {
+    if (!file) return
+    const name = path.basename(file).replace(/\.dds$/i, '.jpg')
+    middleFiles.set(name, file)
+    middle[key] = `${ART_URL}middle/${name}`
+  }
+  const known = new Set(tree.classes.flatMap(c => c.ascendancies.filter(a => a.name).map(a => a.id)))
+  for (const r of await game.table('Ascendancy', ['Id', 'PassiveTreeImage'])) if (known.has(r.Id)) addMiddle(r.Id, r.PassiveTreeImage)
+  const classNames = new Set(tree.classes.map(c => c.name))
+  for (const r of await game.table('Characters', ['Name', 'PassiveTreeImage'])) if (classNames.has(r.Name)) addMiddle(`class:${r.Name}`, r.PassiveTreeImage)
+  const middleOut = []
+  for (const [name, file] of middleFiles) {
+    try {
+      middleOut.push([name, encodeJpeg(resize(await picture(file), MIDDLE.px, MIDDLE.px), MIDDLE.quality)])
+    } catch (e) {
+      failed.push(`${file}: ${e.message}`)
+    }
+  }
 
   const art = {
     source: `game files ${game.version} (${game.source})`,
@@ -208,9 +240,10 @@ async function main () {
     },
     // Tree units each frame covers, [width, height].
     frames: frameUnits,
-    icons: ICON_SIZE
+    icons: ICON_SIZE,
+    middle
   }
-  console.log(`game: ${game.version} (${game.source}); ${iconItems.length}/${icons.length} icons (${iconSheet.width}x${iconSheet.height}), ${frameItems.length} frames (${frameSheet.width}x${frameSheet.height})`)
+  console.log(`game: ${game.version} (${game.source}); ${iconItems.length}/${icons.length} icons (${iconSheet.width}x${iconSheet.height}), ${frameItems.length} frames (${frameSheet.width}x${frameSheet.height}), ${middleOut.length} middle pictures for ${Object.keys(middle).length} classes and ascendancies`)
   if (failed.length) {
     console.log(`icons that failed (${failed.length}): ${failed.join(' | ')}`)
     process.exitCode = 1
@@ -220,6 +253,11 @@ async function main () {
   fs.writeFileSync(path.join(OUT_DIR, 'icons.png'), encodePng(iconSheet))
   fs.writeFileSync(path.join(OUT_DIR, 'frames.png'), encodePng(frameSheet))
   fs.writeFileSync(path.join(OUT_DIR, 'background.png'), encodePng(bg))
+  const middleDir = path.join(OUT_DIR, 'middle')
+  fs.rmSync(middleDir, { recursive: true, force: true })
+  fs.mkdirSync(middleDir, { recursive: true })
+  for (const [name, jpg] of middleOut) fs.writeFileSync(path.join(middleDir, name), jpg)
+  console.log(`middle pictures: ${middleOut.reduce((s, [, j]) => s + j.length, 0)} bytes`)
   fs.writeFileSync(path.join(OUT_DIR, 'art.json'), JSON.stringify(art) + '\n')
   for (const f of ['icons.png', 'frames.png', 'background.png', 'art.json']) console.log(`${f}: ${fs.statSync(path.join(OUT_DIR, f)).size} bytes`)
 }
