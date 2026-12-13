@@ -19,7 +19,6 @@ import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
-import { statName, statUnit } from './gem-stat-names'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -268,8 +267,9 @@ export interface Poe2GemLevels {
 
 // A gem's numbers by level, as poedb lays them out: a row per level, a
 // column per number that changes (what it needs, costs, deals). A changing
-// line's column is named for what it is ("Limit # Fissures" is Max
-// fissures, the whole line on hover; gem-stat-names.ts). A column that holds
+// line's column is headed by the game's own wording ("Limit # Fissures"),
+// wrapped; lines sharing a column list the rest on hover (Guy, 13 Dec, pick
+// B). A column that holds
 // still for some levels and then steps up (Entangle's fissure limit: 4, 4,
 // 4, 4, 5) is lit only where it steps, and its header lists the levels it
 // steps at; a column that changes every level isn't lit (Guy, 13 Dec, pick
@@ -339,7 +339,7 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
       else acc.push({ ...c })
       return acc
     }, [])
-  lineCols.forEach(c => cols.push({ head: statName(c.shape), title: c.shape, cell: c.cell }))
+  lineCols.forEach(c => cols.push({ head: c.shape.split(' · ')[0], title: c.shape, cell: c.cell }))
   if (!cols.length) return []
   const text = cols.map(c => levels.map(([l, r]) => c.cell(l, r)))
   // A column steps when it holds still for at least half the levels up to 20:
@@ -368,6 +368,18 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   const fold = rows.findIndex(r => r.level > NATURAL)
   const folded = fold > 0 ? { fold, foldLabel: `Levels ${NATURAL + 1} to ${levels[levels.length - 1][0]}` } : {}
   return [{ label: 'By level', table: { head, rows, numeric: true, ...folded } }]
+}
+
+// The unit a gem line's number takes in the level table, from its wording
+// (numbers as "#"): "Curse radius is # metres" gives 1.5 m, "#% to Chaos
+// Resistance" -35%, "duration is # seconds" 8 s.
+function statUnit (shape: string): '%' | ' m' | ' s' | '' {
+  const first = shape.match(/#(%| metres?\b| seconds?\b| second\b)?/)
+  const u = first?.[1] ?? ''
+  if (u === '%') return '%'
+  if (/^ metre/.test(u)) return ' m'
+  if (/^ second/.test(u)) return ' s'
+  return ''
 }
 
 // "36% reduced" -> "-36% increased".

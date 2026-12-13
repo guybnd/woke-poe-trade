@@ -10,7 +10,7 @@ import { treeAhead, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { toTreeNodes } from '@/web/woke/pob-builds/poe2/tree-nodes'
 import { poe2GemTip, poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
-import { GEMLING_TAG, GEMLING_TAG_TITLE } from '@/web/woke/ui/tooltip/poe2/gem-tip'
+import { GEMLING_LABEL, GEMLING_ONLY_LABEL } from '@/web/woke/ui/tooltip/poe2/gem-tip'
 import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '@/web/woke/search/poe2/cards'
 
@@ -152,24 +152,25 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Blade Vortex'].quality).toBe('+2 Hits before disintegrating')
     const all = lines(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'], variant: '5' }))
     const q = all.indexOf('Additional Effects From 20% Quality:')
-    // One line with a small Gemling tag, not a long heading (Guy, 13 Dec, pick A).
-    expect(all.slice(q, q + 3)).toEqual([
+    // A short dim heading, the line in the game's mod blue (Guy, 13 Dec, pick B).
+    expect(all.slice(q, q + 4)).toEqual([
       'Additional Effects From 20% Quality:',
       '+15% increased Ignite duration for each Fragment in a single hit',
-      `${GEMLING_TAG} Fires +4 fragments per shot`
+      GEMLING_LABEL,
+      'Fires +4 fragments per shot'
     ])
-    const tagged = poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).sections.flat().find(l => l[0]?.tone === 'tag')!
-    expect(tagged[0]).toEqual({ text: GEMLING_TAG, tone: 'tag', title: GEMLING_TAG_TITLE })
-    expect(all.join('\n')).not.toMatch(/With Advanced Thaumaturgy/)
+    const tipLines = poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).sections.flat()
+    expect(tipLines.find(l => l[0]?.text === GEMLING_LABEL)![0].tone).toBe('dim')
+    expect(tipLines.find(l => l[0]?.text === 'Fires +4 fragments per shot')![0].tone).toBe('mod')
     // Most skills have one; a gem without (a support with none) shows no heading.
     expect(Object.values(gems).filter(g => g.altQuality).length).toBeGreaterThan(250)
     const none = Object.entries(gems).find(([n, g]) => !g.altQuality && text.gem(n))!
-    expect(lines(poe2GemTip(none[0], text.gem(none[0])!, { levels: none[1] })).some(l => l.startsWith(GEMLING_TAG))).toBe(false)
-    // With no normal quality line, the tagged line sits under the same heading.
+    expect(lines(poe2GemTip(none[0], text.gem(none[0])!, { levels: none[1] }))).not.toContain(GEMLING_LABEL)
+    // With no normal quality line above it, the heading says it's quality.
     const only = Object.entries(gems).find(([n, g]) => g.altQuality && !g.quality && text.gem(n))!
     const onlyLines = lines(poe2GemTip(only[0], text.gem(only[0])!, { levels: only[1] }))
-    const h = onlyLines.indexOf('Additional Effects From 20% Quality:')
-    expect(onlyLines[h + 1]).toBe(`${GEMLING_TAG} ${only[1].altQuality}`)
+    expect(onlyLines).toContain(GEMLING_ONLY_LABEL)
+    expect(onlyLines).not.toContain(GEMLING_LABEL)
   })
 
   it('joins a wrapped stat into one labelled line, and a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {

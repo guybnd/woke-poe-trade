@@ -100,7 +100,7 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
   // Level 20's numbers in the table (1.0's game files), the column named for
   // what it is (Guy, 13 Dec); 21 to 40 behind a fold until opened.
   await expect(panel.getByText('266–399', { exact: true }).first()).toBeVisible()
-  await expect(panel.locator('th[title^="Deals # to # Fire Damage"]').first()).toHaveText('Fire damage')
+  await expect(panel.locator('th[title^="Deals # to # Fire Damage"]').first()).toHaveText('Deals # to # Fire Damage')
   await expect(panel.getByText('3561–5342', { exact: true })).toHaveCount(0)
   await panel.getByRole('button', { name: /Levels 21 to 40/ }).click()
   await expect(panel.getByText('3561–5342', { exact: true }).first()).toBeAttached()
@@ -118,17 +118,17 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
 })
 
 // Guy (13 Dec): Entangle's fissure limit steps 4, 4, 4, 4, 5: lit only where
-// it steps, its header naming the levels; the Gemling quality is one tagged line.
-test("a gem's level table names its columns and lights the levels a stat steps at", async ({ overlay }) => {
+// it steps, its header naming the levels; the Gemling quality heading is short.
+test("a gem's level table heads its columns with the game's words and lights the levels a stat steps at", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'entangle', 'Entangle')
   await panel.getByText('Entangle', { exact: true }).first().click()
   await expect(panel.getByText('By level').first()).toBeVisible({ timeout: 10_000 })
   const head = panel.locator('th[title="Limit # Fissures"]').first()
-  await expect(head).toContainText('Max fissures')
+  await expect(head).toContainText('Limit # Fissures')
   await expect(head).toContainText('steps at 5 9 13 17')
-  await expect(panel.locator('th', { hasText: /^#/ })).toHaveCount(0)
-  await expect(panel.locator('[data-tip-tag]', { hasText: 'Gemling' }).first()).toBeVisible()
+  await expect(panel.locator('th', { hasText: /^#\d*$/ })).toHaveCount(0)
+  await expect(panel.getByText('Gemling (Advanced Thaumaturgy):', { exact: true }).first()).toBeVisible()
   await expect(panel.getByText('With Advanced Thaumaturgy', { exact: false })).toHaveCount(0)
   await test.info().attach('poe2 entangle card', { body: await panel.screenshot(), contentType: 'image/png' })
   const table = panel.locator('table').filter({ has: head }).first()

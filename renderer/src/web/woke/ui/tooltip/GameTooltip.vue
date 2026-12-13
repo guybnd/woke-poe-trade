@@ -663,8 +663,6 @@ onUnmounted(() => {
 .t-rare { color: var(--w-r-rare); }
 .t-currency { color: var(--w-r-currency); }
 .t-card { color: var(--w-r-divination); }
-/* Our own small mark inside the game look: the Gemling quality line. */
-.t-tag { display: inline-block; margin-right: 2px; padding: 0 5px; border: 1px solid rgba(207, 162, 255, 0.5); border-radius: 3px; color: #cfa2ff; font-family: var(--w-num); font-size: var(--w-fs-sm); line-height: 1.3; vertical-align: 1px; cursor: help; }
 
 /* What a base in a unique tier can drop as, most valuable first. */
 .uniques {

@@ -12,11 +12,11 @@ import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
-// The Gemling quality line: one line under the quality heading, marked with
-// a small Gemling tag (Guy, 13 Dec, pick A); the tag's hover says why.
-export const GEMLING_TAG = 'Gemling'
-export const GEMLING_TAG_TITLE = 'Advanced Thaumaturgy (Gemling Legionnaire) turns on this quality effect'
-const QUALITY_HEAD = 'Additional Effects From 20% Quality:'
+// The Gemling quality heading: short and dim, so it reads as extra and not
+// as the game's own heading; its line keeps the game's mod blue (Guy, 13 Dec,
+// pick B). Without a normal quality line it says it's quality.
+export const GEMLING_LABEL = 'Gemling (Advanced Thaumaturgy):'
+export const GEMLING_ONLY_LABEL = 'Gemling (Advanced Thaumaturgy), 20% Quality:'
 
 const GEM_FRAME: Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'gem-r', dexterity: 'gem-g', intelligence: 'gem-b' }
 
@@ -71,16 +71,10 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       g.text ? [line(g.text, 'gem')] : [],
       lines.map(t => line(t, 'mod')),
       between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],
-      // What quality adds, then what it also adds for a Gemling Legionnaire
-      // with Advanced Thaumaturgy (the game files' second quality stats), on
-      // one tagged line; under the same heading when there's no normal line.
-      L?.quality || L?.altQuality
-        ? [
-            line(QUALITY_HEAD, 'label'),
-            ...(L.quality ? [line(L.quality, 'mod')] : []),
-            ...(L.altQuality ? [[{ text: GEMLING_TAG, tone: 'tag', title: GEMLING_TAG_TITLE }, { text: ' ', tone: 'mod' }, { text: L.altQuality, tone: 'mod' }] satisfies TipLine] : [])
-          ]
-        : [],
+      L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
+      // What quality also adds for a Gemling Legionnaire with Advanced
+      // Thaumaturgy (the game files' second quality stats).
+      L?.altQuality ? [line(L.quality ? GEMLING_LABEL : GEMLING_ONLY_LABEL, 'dim'), line(L.altQuality, 'mod')] : [],
       // Where it comes from, in words: the hover tooltip ignores the mouse, so
       // the badge's own title can't be read there (Guy, 13 Dec, pick A). With
       // no uncut gem (lineage, granted), this line is all there is.

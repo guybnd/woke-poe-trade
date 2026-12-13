@@ -161,8 +161,8 @@ describe('PoE 2 item search', () => {
     const i = card.sections.findIndex(s => s.label === 'By level')
     const table = card.sections[i].table!
     expect(table.numeric).toBe(true)
-    // A line's column is named for what it is, the whole line on hover (Guy, 13 Dec).
-    expect(table.head).toEqual(['Level', 'Char level', 'Mana', { text: 'Fire damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
+    // A line's column is headed by the game's own wording, the lines sharing it on hover (Guy, 13 Dec, pick B).
+    expect(table.head).toEqual(['Level', 'Char level', 'Mana', { text: 'Deals # to # Fire Damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
     // From its uncut tier (Fireball: 3) to level 40 (Guy, 12 Dec).
     expect(table.rows.map(r => r.cells[0])).toEqual(Array.from({ length: 38 }, (_, n) => String(n + 3)))
     const texts = (lvl: number) => table.rows[lvl - 3].cells.map(c => typeof c === 'string' ? c : c.text)
@@ -189,11 +189,11 @@ describe('PoE 2 item search', () => {
     // Disengage's "a Frenzy Charge" is 1 of "# Frenzy Charges".
     const dis = gemLevelSections({ levels: { 1: { lines: ['Grants a Frenzy Charge on Parried Consumption'] }, 2: { lines: ['Grants 2 Frenzy Charges on Parried Consumption'] } } })
     expect(dis[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1'], ['2', '2']])
-    expect(dis[0].table!.head[1]).toEqual({ text: 'Frenzy charges', title: 'Grants # Frenzy Charges on Parried Consumption' })
+    expect(dis[0].table!.head[1]).toEqual({ text: 'Grants # Frenzy Charges on Parried Consumption', title: 'Grants # Frenzy Charges on Parried Consumption' })
     // A steady "a" stays a word (review): Arctic Armour's "a Stage" isn't a 1 column.
     const steady = gemLevelSections({ levels: { 1: { lines: ['Gains a Stage every 1.25 seconds'] }, 2: { lines: ['Gains a Stage every 1 seconds'] } } })
     expect(steady[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1.25 s'], ['2', '1 s']])
-    expect(steady[0].table!.head[1]).toMatchObject({ text: 'Stage every' })
+    expect(steady[0].table!.head[1]).toMatchObject({ text: 'Gains a Stage every # seconds' })
     // "36% reduced" then "4% increased" reads -36 then 4.
     const flip = gemLevelSections({ levels: { 1: { lines: ['36% reduced Skill Effect Duration'] }, 2: { lines: ['4% increased Skill Effect Duration'] } } })
     expect(flip[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '-36%'], ['2', '4%']])
@@ -218,13 +218,13 @@ describe('PoE 2 item search', () => {
     // Breakpoints (Guy, 13 Dec): Entangle's fissure limit is 4, 4, 4, 4, then 5
     // at 5, 6 at 9: lit only where it steps, its header naming those levels.
     const ent = gemLevelSections({ ...file.gems.Entangle, requires: file.gems.Entangle.requires ?? file.requires })[0].table!
-    const col = ent.head.findIndex(h => typeof h !== 'string' && h.text === 'Max fissures')
-    expect(ent.head[col]).toEqual({ text: 'Max fissures', title: 'Limit # Fissures', sub: 'steps at 5 9 13 17' })
+    const col = ent.head.findIndex(h => typeof h !== 'string' && h.title === 'Limit # Fissures')
+    expect(ent.head[col]).toEqual({ text: 'Limit # Fissures', title: 'Limit # Fissures', sub: 'steps at 5 9 13 17' })
     const cellAt = (lvl: number, k: number) => ent.rows.find(r => r.level === lvl)!.cells[k] as { text: string, hi?: boolean }
     expect([1, 2, 3, 4, 5, 6, 9].map(l => cellAt(l, col).text)).toEqual(['4', '4', '4', '4', '5', '5', '6'])
     expect(ent.rows.filter(r => r.level! <= 20 && (r.cells[col] as { hi?: boolean }).hi).map(r => r.level)).toEqual([5, 9, 13, 17])
     // "1 to 1" reads 1; level 1 needs level 1, not "–".
-    const vines = ent.head.findIndex(h => typeof h !== 'string' && h.text === 'Vines physical damage')
+    const vines = ent.head.findIndex(h => typeof h !== 'string' && h.text === 'Vines: Deals # to # Physical Damage')
     expect([cellAt(1, vines).text, cellAt(2, vines).text, cellAt(3, vines).text]).toEqual(['1', '1–2', '2'])
     expect(cellAt(1, 1).text).toBe('1')
     // Units from the wording: Despair's 1.5 metres, -35% chaos res, 8 seconds.
@@ -240,13 +240,13 @@ describe('PoE 2 item search', () => {
     const stage = arctic.head.findIndex(h => typeof h !== 'string' && /Stage/.test(h.title ?? ''))
     expect(arctic.head.filter(h => typeof h !== 'string' && /Stage/.test(h.title ?? ''))).toHaveLength(1)
     expect((arctic.rows.find(r => r.level === 9)!.cells[stage] as { text: string }).text).toBe('1 s / 3')
-    // Every skill: every column has a real name, none is a "#".
+    // Every skill: every column is headed by words, none is a bare "#".
     for (const [n, g] of Object.entries(file.gems)) {
       const t = gemLevelSections({ ...g, requires: g.requires ?? file.requires })[0]?.table
       for (const h of t?.head ?? []) {
         const text = typeof h === 'string' ? h : h.text
-        expect(text, n).toMatch(/^[A-Z+][\w .,'/+-]*$/)
-        expect(text, n).not.toMatch(/#/)
+        expect(text, n).toMatch(/[A-Za-z]{3}/)
+        expect(text, n).not.toMatch(/^#\d*$/)
       }
     }
     // Without the file: the card as before.

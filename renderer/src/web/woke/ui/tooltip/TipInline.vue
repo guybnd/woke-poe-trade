@@ -12,7 +12,7 @@
     <TipLevelBar v-if="shown.level" :level="shown.level" />
     <section v-for="(lines, s) in shown.sections" :key="s" :class="$style.block">
       <div v-for="(line, l) in lines" :key="l">
-        <span v-for="(p, i) in line" :key="i" v-item-tip="p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]" :title="p.title" :data-tip-tag="p.tone === 'tag' ? '' : undefined">{{ p.text }}</span>
+        <span v-for="(p, i) in line" :key="i" v-item-tip="p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
       </div>
     </section>
   </div>
@@ -100,6 +100,4 @@ function onWheel (e: WheelEvent) {
 .t-rare { color: var(--w-r-rare); }
 .t-currency { color: var(--w-r-currency); }
 .t-card { color: var(--w-r-divination); }
-/* Our own small mark inside the game look: the Gemling quality line. */
-.t-tag { display: inline-block; margin-right: 2px; padding: 0 5px; border: 1px solid rgba(207, 162, 255, 0.5); border-radius: 3px; color: #cfa2ff; font-family: var(--w-num); font-size: var(--w-fs-sm); line-height: 1.3; vertical-align: 1px; cursor: help; }
 </style>
