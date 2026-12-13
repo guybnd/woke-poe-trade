@@ -113,7 +113,8 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
 async function sparkOnlyWhenShut (panel: Locator) {
   const chip = panel.getByTestId('price-ninja-chip')
   await expect(chip).toBeVisible()
-  await expect(chip).toHaveText('n')
+  await expect(chip).toHaveText('')
+  await expect(chip.locator('[data-ninja-face]')).toBeVisible()
   await expect(chip).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.+, (up|down) \d+% in 7 days\n/)
   // It sits on the name's line.
   const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }

@@ -95,8 +95,9 @@ for (const style of ['standard', 'poe'] as const) {
     await expect(l2).toContainText('Not Catalysed')
     const mark = l1.getByTestId('price-ninja-chip')
     await expect(mark).toBeVisible()
-    // Icon only: the mark's letter, nothing else; the price is in the hover.
-    await expect(mark).toHaveText('n')
+    // Icon only: poe.ninja's face, nothing else; the price is in the hover.
+    await expect(mark).toHaveText('')
+    await expect(mark.locator('[data-ninja-face]')).toBeVisible()
     await expect(mark).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.*(div|ex)/)
     await noPriceRow(panel)
     await mark.click()
