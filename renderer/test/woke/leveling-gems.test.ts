@@ -7,6 +7,7 @@ import fs from 'fs'
 import path from 'path'
 import { parseBuild } from '../../../main/src/woke/pob-parse'
 import { allLinkGroups, skillChain } from '@/web/woke/pob-builds/build-model'
+import type { PobSkillGroup } from '@/web/woke/pob-builds/widget'
 
 const FIX = path.join(__dirname, '../../../testing/fixtures')
 const build = (rel: string) => parseBuild(fs.readFileSync(path.join(FIX, rel), 'utf8'))
@@ -33,7 +34,7 @@ describe('Leveling Skills view', () => {
     expect(names(meta.skills)).toEqual(['Cast on Elemental Ailment', 'Contagion', 'Despair'])
     expect(names(meta.supports)).toEqual(['Magnified Area II', 'Efficiency II', 'Fluke'])
     // A disabled gem stays out.
-    const off = { label: '', slot: '', enabled: true, gems: [{ name: 'Fireball', level: 1, quality: 0, enabled: true, support: false }, { name: 'Fluke', level: 1, quality: 0, enabled: false, support: true }] }
+    const off: PobSkillGroup = { label: '', slot: '', enabled: true, isMain: false, gems: [{ name: 'Fireball', level: 1, quality: 0, enabled: true, support: false }, { name: 'Fluke', level: 1, quality: 0, enabled: false, support: true }] }
     expect(names(skillChain(off).supports)).toEqual([])
   })
 
