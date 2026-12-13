@@ -696,6 +696,13 @@ useGoto(props.config, 'woke-pob-builds', {
       if (pick) selected.value = pick
       nextTick(() => detailEl.value?.showLeveling()).catch(() => {})
     },
+    // The Leveling tab's Skills / gem list switch, on the build in use.
+    'gem-view': () => {
+      const rel = props.config.activeBuild
+      const pick = rel && builds.value.some(b => b.relPath === rel) ? rel : builds.value[0]?.relPath
+      if (pick) selected.value = pick
+      nextTick(() => detailEl.value?.showLeveling(false)).catch(() => {})
+    },
     // PoE 2's weapon set chips sit in the tree window: open it on the build.
     'weapon-sets': () => {
       const rel = props.config.activeBuild

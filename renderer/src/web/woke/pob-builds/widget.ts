@@ -28,6 +28,9 @@ export interface PobBuildsWidget extends Widget {
   loadouts: Record<string, LoadoutPick>
   // The build panel's Next section folded to one line.
   nextFolded?: boolean
+  // The Leveling tab's gem view: 'gems' is the list you tick off (PoE 2 by
+  // uncut gem, PoE 1 in campaign order). Missing = Skills.
+  levelingView?: 'skills' | 'gems'
   // Builds whose gem and gear sets are picked apart (linked by default).
   unlinkedSets?: string[]
   // Build file -> its Trade searches folder, for the build panel's Trades tab.

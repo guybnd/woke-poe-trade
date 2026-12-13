@@ -352,6 +352,7 @@
     "[].matchers: array",
     "[].matchers[].advanced: string",
     "[].matchers[].negate: boolean",
+    "[].matchers[].noExplicit: boolean",
     "[].matchers[].oils: string",
     "[].matchers[].string: string",
     "[].matchers[].value: number",

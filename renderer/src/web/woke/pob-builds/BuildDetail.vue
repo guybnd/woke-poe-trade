@@ -49,6 +49,9 @@
         <div v-if="!isActive" class="pt-1 text-xs" style="color: var(--w-warn);">Other windows use your active build. Press Use build to use this loadout there.</div>
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
           :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
+        <!-- Two views of the build's gems: its skills with their supports, or the list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). -->
+        <WSegmented v-if="hasGemList" :model-value="gemView" :options="gemViewOptions" @update:model-value="pickGemView" :class="$style.gemSwitch" data-goto-spot="gem-view" />
+        <template v-if="gemView === 'skills' || !hasGemList">
         <div :class="$style.heading" class="flex items-center">
           <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
           <button v-if="personalOn && character" type="button" class="w-chip ml-auto normal-case tracking-normal w-focusable" :class="[$style.mineToggle, { on: config.characterGemMarks === true }]"
@@ -56,7 +59,8 @@
             @click="toggleGemMarks">● Mine</button>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
-          <div :class="$style.link">
+          <!-- PoE 2 with no item named: no row of its own, the pin sits on the skill line. -->
+          <div v-if="!poe2 || g.label || g.slot" :class="$style.link">
             <!-- PoE 2 has no linked sockets: supports sit in the skill gem. -->
             <SocketDots v-if="!poe2" :colours="linkColours(g)" />
             <span v-if="linkItem(g)" :class="$style.linkItem" class="ml-auto text-xs whitespace-nowrap"
@@ -64,11 +68,18 @@
             <span v-else-if="g.label || g.slot" class="ml-auto w-faint text-xs whitespace-nowrap">{{ g.label || slotLabel(g.slot) }}</span>
             <PinButton :class="$style.rowPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
-          <div :class="$style.names">
-            <GemName v-for="(x, j) in orderedGems(g)" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
+          <!-- The skill(s), then its supports under it, each with its icon. -->
+          <div :class="$style.skills">
+            <GemName v-for="(x, j) in chain(g).skills" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
+            <PinButton v-if="poe2 && !g.label && !g.slot" :class="$style.rowPin" class="ml-auto" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
+          </div>
+          <div v-if="chain(g).supports.length" :class="$style.supports">
+            <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
           </div>
         </div>
         <WEmpty v-if="!shownLinks.length" icon="fas fa-gem">No gem groups in this skill set.</WEmpty>
+        </template>
+        <template v-else>
 
         <div v-if="!poe2" :class="$style.heading" class="flex">
           <span>Gems by campaign order</span>
@@ -103,6 +114,7 @@
               <span v-if="g.note" class="ml-auto w-dim text-xs w-trunc" :class="$style.src">{{ g.note }}</span>
             </button>
           </template>
+        </template>
         </template>
       </template>
 
@@ -224,7 +236,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, onBeforeUnmount, provide, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { WPanel, WButton, WEmpty, WTabs, WChip, WKbd, openMenu } from '../ui'
+import { WPanel, WButton, WEmpty, WTabs, WChip, WKbd, WSegmented, openMenu } from '../ui'
 import { openMegalo } from '../megalo/open'
 import { openForbidden } from '../forbidden/open'
 import { buildRegexFolder } from '../regex-library/folder-names'
@@ -257,7 +269,7 @@ import { gemsPin, groupKey, nextPin, slotPin } from './build-pins'
 import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } from './gems'
 import type { NextGem } from './gems'
 import {
-  allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, orderedGems,
+  allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
   buildDps, gearChange, gemChange, nextSet, realSets, relevantGems, shortNumber, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
@@ -290,7 +302,7 @@ watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.v
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
 // What's new Show me for the uncut gem list: it sits on Leveling.
-defineExpose({ showLeveling: () => { tab.value = 'leveling' } })
+defineExpose({ showLeveling: (list = true) => { tab.value = 'leveling'; if (list) gemView.value = 'gems' } })
 onBeforeUnmount(hideTip)
 const tabOptions = computed(() => [
   { value: 'leveling', label: 'Leveling' },
@@ -486,6 +498,24 @@ if (poe2) usePoe2Gems()
 const uncutList = computed(() => props.details && poe2 && poe2Gems.value
   ? uncutGroups(relevantGems(props.details, level.value, act.value, pick.value), poe2Gems.value)
   : [])
+
+// Skills (each skill with its supports) or the gem list you tick off: the
+// pick is kept for every build. What's new's Show me opens the list without
+// keeping it.
+const gemView = shallowRef<string>(props.config.levelingView === 'gems' ? 'gems' : 'skills')
+// Only the switch keeps the pick.
+function pickGemView (v: string) {
+  gemView.value = v
+  props.config.levelingView = v === 'gems' ? 'gems' : 'skills'
+  saveConfig()
+}
+const hasGemList = computed(() => poe2 ? uncutList.value.length > 0 : gemGroups.value.length > 0)
+const gemViewOptions = computed(() => [
+  { value: 'skills', label: poe2 ? 'Skills' : 'Links', title: poe2 ? 'Each skill with its supports' : 'Each link with its gems' },
+  { value: 'gems', label: poe2 ? 'Uncut gems' : 'Campaign order', title: poe2 ? 'Every gem by the uncut gem that cuts it: click one once you have it' : 'Every gem where the campaign hands it out: click one once you have it' }
+])
+// A group's active skill(s) and its supports, for the Skills view.
+const chain = skillChain
 
 const campaign = computed(() => AppConfig<CampaignWidget>(CAMPAIGN_TYPE))
 // This game's campaign state: PoE 2 keeps its own (campaign-game.ts). The
@@ -729,12 +759,6 @@ function run (p: Promise<unknown>) {
   border-bottom: 1px solid var(--w-line-soft);
 }
 .linkGroup .link { padding: 0 0 3px; }
-.names {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  min-width: 0;
-}
 .gemRow {
   display: flex;
   align-items: center;
@@ -763,6 +787,10 @@ function run (p: Promise<unknown>) {
   color: var(--w-accent);
 }
 .gemName { flex: none; max-width: 62%; }
+.gemSwitch { align-self: flex-start; margin-top: 6px; }
+/* Skills view: the skill, its supports under it at the same size. */
+.skills { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; font-size: var(--w-fs-lg); }
+.supports { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; padding: 2px 0 0 14px; font-size: var(--w-fs-lg); }
 .src { min-width: 0; }
 button.next:hover { border-color: var(--w-line-strong); }
 .rowWrap {

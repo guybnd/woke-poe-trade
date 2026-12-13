@@ -1,0 +1,1 @@
+- Price check: every PoE 2 1.0 unique's lines now read and search (The Wanderer's Wayfarer, movement penalty, rarity and experience lines, and about 90 more the trade site added after launch), plus Vis Mortis's Unholy Might line in PoE 1. A unique line the trade site has no filter for shows as a plain "no trade filter" line instead of an orange warning.

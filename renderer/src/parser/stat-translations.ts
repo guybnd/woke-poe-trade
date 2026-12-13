@@ -32,7 +32,12 @@ interface StatString {
   unscalable: boolean
 }
 
-export function * linesToStatStrings (lines: string[]): Generator<StatString, string[], boolean> {
+// woke: longest = try the longest run of lines first, so a stat worded
+// over two lines wins over its first line's own stat: Andvarius's "#% increased
+// Rarity of Items found\nYour other Modifiers to Rarity of Items found do not
+// apply" is not the plain rarity stat. A mod's lines (Parser.ts) only; callers
+// that read just the first yield keep the old order.
+export function * linesToStatStrings (lines: string[], longest = false): Generator<StatString, string[], boolean> {
   const notParsedLines: string[] = []
 
   let reminderString = false
@@ -50,18 +55,30 @@ export function * linesToStatStrings (lines: string[]): Generator<StatString, st
       continue
     }
 
-    for (let end = start; end < lines.length; end += 1) {
-      let str = lines.slice(start, end + 1).join('\n')
+    const last = lines.length - 1
+    const ends: number[] = []
+    if (longest) for (let end = last; end >= start; end -= 1) ends.push(end)
+    else for (let end = start; end <= last; end += 1) ends.push(end)
+    for (const end of ends) {
+      const raw = lines.slice(start, end + 1).join('\n')
+      // woke: the game breaks some long unique lines after a space ("Added
+      // Physical \nDamage per 10 Blood Loss"), which the stat data doesn't have;
+      // other data keeps one ("Allocates Shuriken "). The copy as it is first.
+      // A wording broken after a space (Greentusk's "\n Hits do not...") is
+      // matched without it, whichever side of the break the copy keeps it on.
+      const trimmed = lines.slice(start, end + 1).map((line, i) => i ? line.trim() : line.trimEnd()).join('\n')
+      for (const text of (trimmed === raw ? [raw] : [raw, trimmed])) {
+        let str = text
+        const unscalable = str.endsWith(_$.UNSCALABLE_VALUE)
+        if (unscalable) {
+          str = str.slice(0, -_$.UNSCALABLE_VALUE.length)
+        }
 
-      const unscalable = str.endsWith(_$.UNSCALABLE_VALUE)
-      if (unscalable) {
-        str = str.slice(0, -_$.UNSCALABLE_VALUE.length)
-      }
-
-      const isParsed: boolean = yield { string: str, unscalable }
-      if (isParsed) {
-        start += (end - start)
-        continue outer
+        const isParsed: boolean = yield { string: str, unscalable }
+        if (isParsed) {
+          start += (end - start)
+          continue outer
+        }
       }
     }
     notParsedLines.push(lines[start])
@@ -76,10 +93,11 @@ const PLACEHOLDER_MAP = [
   [[0], []],
   // 2 # -> max 2 #
   [[0, 1], [0], [1], []],
-  // 3 # -> max 2 #
-  [[0, 1, 2], [1, 2], [0, 2], [0, 1], [2], [1], [0]],
-  // 4 # -> max 2 #
-  [[0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2], [2, 3], [1, 3], [1, 2], [0, 3], [0, 2], [0, 1]]
+  // 3 # -> max 3 #
+  // woke: all three as # last ("Lose #% of current Runic Ward ... #% ... for # seconds")
+  [[0, 1, 2], [1, 2], [0, 2], [0, 1], [2], [1], [0], []],
+  // 4 # -> max 2 #, then all four (Facebreaker's "Has # to # Physical damage, # to # per Boss's Face Broken")
+  [[0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2], [2, 3], [1, 3], [1, 2], [0, 3], [0, 2], [0, 1], []]
 ]
 
 function * _statPlaceholderGenerator (stat: string) {

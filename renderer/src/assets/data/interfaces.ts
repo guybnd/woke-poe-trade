@@ -5,6 +5,8 @@ export interface StatMatcher {
   advanced?: string
   negate?: true
   value?: number
+  /** woke: an "Allocates #" option the trade site lists only as an anoint, never explicit (Megalomaniac can't search it). */
+  noExplicit?: true
 }
 
 export enum StatBetter {

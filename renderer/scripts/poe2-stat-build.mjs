@@ -197,6 +197,9 @@ export function describe (entry) {
       .replace(/%\d+%/g, '#')
       .replace(/\\n/g, '\n')
       .replace(/ \n/g, '\n')
+      // woke: some unique wordings break onto a new line with a space after the
+      // break (Greentusk); the copy shows each part as its own line.
+      .replace(/\n +/g, '\n')
       .trim()
     // A '+' before a number is part of the number when the reader reads a copy
     // ("have +30% Surpassing chance" reads as "have #% ..."), so a matcher with
@@ -339,7 +342,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
 
   // No description: the trade text is the wording (a pseudo's with a trailing space).
   const fill = new Map()
-  for (const r of rows) fill.set(r.ref, [{ string: r.type === 'pseudo' ? r.text + ' ' : r.text }])
+  for (const r of rows) fill.set(r.ref, [{ string: r.type === 'pseudo' ? r.text + ' ' : r.text.replace(/\n +/g, '\n') }])
   for (const s of stats) if (!s.matchers.length && fill.has(s.ref)) s.matchers = fill.get(s.ref)
 
   for (const { name, id } of opts.grantedSkills ?? []) {
@@ -421,10 +424,14 @@ function optionStats (rows, opts) {
     const ids = {}
     const matchers = []
     const seen = new Set()
+    // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
+    // some only as an anoint (enchant) option, which an explicit search never finds.
+    const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       const m = { string: r.text, value: r.value }
       if (hash === H.ALLOCATES_NOTABLE && opts.oils?.has(r.value)) m.oils = opts.oils.get(r.value)
+      if (hash === H.ALLOCATES_NOTABLE && !explicitValues.has(r.value)) m.noExplicit = true
       if (hash === H.UNIQUE_JEWEL_PLUS_LEVEL) m.string = m.string.replace(/\+/g, '')
       const k = JSON.stringify(m)
       if (!seen.has(k)) { seen.add(k); matchers.push(m) }
@@ -466,6 +473,9 @@ function indexOptionStats (rows, byDesc) {
     const ids = {}
     const matchers = []
     const seen = new Set()
+    // Notables the site lists as an explicit option (Megalomaniac's); 1.0 lists
+    // some only as an anoint (enchant) option, which an explicit search never finds.
+    const explicitValues = new Set(list.filter(r => r.type === 'explicit').map(r => r.value))
     for (const r of list) {
       ;(ids[r.type === 'augment' ? 'rune' : r.type] ??= new Set()).add(r.base)
       if (seen.has(r.value)) continue

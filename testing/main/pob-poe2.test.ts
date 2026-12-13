@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
-import { POE2_LINK_RULES, decodePobCode } from '../../main/src/woke/pob-builds'
+import { POE2_LINK_RULES, SOLVED_EXILE_CODE_HOW, SOLVED_EXILE_HOW, decodePobCode, importBuild } from '../../main/src/woke/pob-builds'
 import { withBuildMode } from '../../main/src/woke/pob-launch'
 import { parseBuild } from '../../main/src/woke/pob-parse'
 import { pobFlavour, rootTagRe } from '../../main/src/woke/pob-game'
@@ -43,6 +43,39 @@ describe('PoE 2 PoB', () => {
     const xml = fs.readFileSync(path.join(FIXTURES, 'Flameblast Gemling.xml'), 'utf8')
     expect(() => decodePobCode(encode(xml), 'poe1')).toThrow("That's a PoE 2 build: switch to PoE 2")
     expect(decodePobCode(encode(xml), 'poe2')).toContain('<PathOfBuilding2>')
+  })
+
+  it('takes a Solved Exile build from its Share menu: code or file text, in its own game only', () => {
+    // The real export of https://app.solvedexile.com/b/qnw24vx (Share › Copy build code).
+    const xml = fs.readFileSync(path.join(FIXTURES, 'Forge Hammer Titan.xml'), 'utf8')
+    expect(decodePobCode(encode(xml), 'poe2')).toBe(xml)
+    // "Copy file contents" pastes the .xml itself.
+    expect(decodePobCode('﻿' + xml + '\n', 'poe2')).toBe(xml.trim())
+    expect(() => decodePobCode(xml, 'poe1')).toThrow("That's a PoE 2 build")
+    expect(() => decodePobCode('<html><body>nope</body></html>', 'poe2')).toThrow('not a Path of Building build')
+    // PoB's own Settings.xml isn't a build.
+    expect(() => decodePobCode('<PathOfBuilding2><Mode mode="LIST"/></PathOfBuilding2>', 'poe2')).toThrow('not a Path of Building build')
+    // A PoE 1 build's .xml goes into PoE 1.
+    const poe1 = '<?xml version="1.0"?>\n<PathOfBuilding><Build level="90" className="Witch"/></PathOfBuilding>'
+    expect(decodePobCode(poe1, 'poe1')).toBe(poe1)
+    expect(() => decodePobCode(poe1, 'poe2')).toThrow('Path of Exile 1 build')
+    const d = parseBuild(xml)
+    expect(d.className).toBe('Warrior')
+    expect(d.ascendClassName).toBe('Titan')
+    expect(d.skills.some(s => s.gems.some(g => /Forge Hammer/.test(g.name)))).toBe(true)
+  })
+
+  it('explains Solved Exile links and SEB1 codes instead of failing on them', async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      setActiveGame(game)
+      for (const link of ['https://app.solvedexile.com/b/qnw24vx', 'solvedexile.com/b/qnw24vx', 'https://solvedexile.com']) {
+        await expect(importBuild({ input: link })).rejects.toThrow(SOLVED_EXILE_HOW)
+      }
+      // Look-alike hosts aren't Solved Exile.
+      await expect(importBuild({ input: 'https://solvedexile.com.evil.com/b/x' })).rejects.toThrow("isn't one PoB imports from")
+      expect(() => decodePobCode('SEB1:U0VCMQECBQAAAAEA0D_FV1tsHNUZ', game)).toThrow(SOLVED_EXILE_CODE_HOW)
+      expect(() => decodePobCode('U0VCMQECBQAAAAEA0D_FV1tsHNUZ', game)).toThrow(SOLVED_EXILE_CODE_HOW)
+    }
   })
 
   it("points PoE 2's Settings.xml at a build, keeping its own root and the rest", () => {

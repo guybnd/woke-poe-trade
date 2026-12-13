@@ -13,6 +13,7 @@ import WIcon from '../ui/WIcon.vue'
 import { GEM_CLASS, gemData, gemWhere, poe2Gems, uncutLine, usePoe2Gems } from './gems'
 import { activeGame } from '../game'
 import { gemArt } from './item-art'
+import { gameIcon } from '../ui/game-icons'
 import { CHARACTER_GEMS_ON, character, gemHave } from './character'
 import { vItemTip } from '../ui/tooltip/item-tip'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
@@ -29,11 +30,12 @@ const props = withDefaults(defineProps<{
   column?: boolean
 }>(), { level: undefined, quality: undefined, note: undefined, size: 'md', off: false, struck: false, column: false })
 
-// PoE 2: its own gem data, and no art (PoE 1's icons would be wrong).
+// PoE 2: its own gem data, and its own art (PoE 2's item data, by the gem's
+// name as PoB 2 spells it).
 const poe2 = activeGame.value === 'poe2'
 if (poe2) usePoe2Gems()
 const colour = computed(() => poe2 ? poe2Gems.value?.get(props.name)?.colour ?? 'w' : gemData(props.name)?.colour ?? 'w')
-const art = computed(() => poe2 ? null : gemArt(props.name))
+const art = computed(() => poe2 ? gameIcon(props.name, 'GEM') : gemArt(props.name))
 // Inside a build panel: where that build's class gets the gem. PoE 2 has no
 // vendors or classes for gems: the uncut gem that cuts it, everywhere.
 const cls = inject(GEM_CLASS, null)
