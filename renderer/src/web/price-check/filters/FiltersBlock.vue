@@ -66,7 +66,7 @@
           class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
-            :stat="stat" />
+            :stat="stat" :plain="item.rarity === ItemRarity.Unique" />
         </template>
         <!-- woke: mods the item doesn't have, to search for on top of its own. -->
         <!-- woke: on a map the strip's mod list holds this (MapModStrip.vue). -->
@@ -321,6 +321,7 @@ export default defineComponent({
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
       presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),
       showUnknownMods,
+      ItemRarity,
       canAddMods,
       isMap,
       hasStats: computed(() =>

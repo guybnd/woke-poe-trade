@@ -51,7 +51,9 @@ export function * linesToStatStrings (lines: string[]): Generator<StatString, st
     }
 
     for (let end = start; end < lines.length; end += 1) {
-      let str = lines.slice(start, end + 1).join('\n')
+      // woke: the game breaks some long unique lines after a space ("Added
+      // Physical \nDamage per 10 Blood Loss"); the stat data has no trailing space.
+      let str = lines.slice(start, end + 1).map(line => line.trimEnd()).join('\n')
 
       const unscalable = str.endsWith(_$.UNSCALABLE_VALUE)
       if (unscalable) {
@@ -76,10 +78,11 @@ const PLACEHOLDER_MAP = [
   [[0], []],
   // 2 # -> max 2 #
   [[0, 1], [0], [1], []],
-  // 3 # -> max 2 #
-  [[0, 1, 2], [1, 2], [0, 2], [0, 1], [2], [1], [0]],
-  // 4 # -> max 2 #
-  [[0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2], [2, 3], [1, 3], [1, 2], [0, 3], [0, 2], [0, 1]]
+  // 3 # -> max 3 #
+  // woke: all three as # last ("Lose #% of current Runic Ward ... #% ... for # seconds")
+  [[0, 1, 2], [1, 2], [0, 2], [0, 1], [2], [1], [0], []],
+  // 4 # -> max 2 #, then all four (Facebreaker's "Has # to # Physical damage, # to # per Boss's Face Broken")
+  [[0, 1, 2, 3], [1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2], [2, 3], [1, 3], [1, 2], [0, 3], [0, 2], [0, 1], []]
 ]
 
 function * _statPlaceholderGenerator (stat: string) {
