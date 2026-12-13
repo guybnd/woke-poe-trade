@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-983
 title: 'Bug hunt 13 Dec: whole app, weight on today''s PoE 2 PRs'
-status: Todo
+status: Done
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -43,6 +43,33 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-13T10:29:51.922Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-13T10:41:03.003Z'
+    comment: Updated implementation link.
+    id: a-2026-12-13t10-41-03-003z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1530 merged: 17 bug fixes (price check, builds, loot filter, map check,
+      sales, PoE 2 tree), each with a test failing on master. 8 design picks on
+      https://claude.ai/artifact/4vz5BeKb1HhyZw726Up6Hr, built in a follow-up
+      once chosen.
+    date: '2026-12-13T10:41:04.840Z'
+    completionComment: true
+    id: c-2026-12-13t10-41-04-840z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-13T10:41:04.840Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-13T10:41:07.478Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1530'
+reviewState: null
 ---
 Guy asked for a bug hunt (13 Dec). Six hunters: price check, parser/uniques, builds/gems/leveling, PoE 2 tree, loot filter, rest of app. Sure bugs in one batch PR (branch bug-hunt-1213), design questions on one pick page, then a release.
