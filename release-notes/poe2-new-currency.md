@@ -1,1 +1,0 @@
-- PoE 2: the price check's related list groups 1.0's Forgemarks and Bloodmarks (Crimson Leather, Scarlet Hide, Bloodvials and the rest) together.

@@ -1,1 +1,0 @@
-- PoB builds (PoE 2): the passive tree now draws the game's own node art, like PoE 1's: icons, notable, keystone, jewel and ascendancy frames, the medallion in the middle and the background, taken from the PoE 2 game files.

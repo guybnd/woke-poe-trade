@@ -1,1 +1,0 @@
-- PoE 2 loot filter: soul cores and runes show at least Normal while levelling, like the crafting orbs. A soul core worth just under an Exalted Orb showed Small next to a Regal Orb.

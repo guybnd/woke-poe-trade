@@ -1,1 +1,0 @@
-- PoE 2 gem tooltips (hover and Ctrl+Space) now also show what 20% quality adds for a Gemling Legionnaire with Advanced Thaumaturgy, read from the game files, under the normal quality line.

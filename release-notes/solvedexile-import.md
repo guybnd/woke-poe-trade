@@ -1,1 +1,0 @@
-- Builds: pasting a Solved Exile build link now says how to get its PoB code (Share, then Copy build code), and a build's .xml text can be pasted in as well as a PoB code.
