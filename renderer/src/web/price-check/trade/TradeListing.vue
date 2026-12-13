@@ -207,7 +207,7 @@
                   @mouseenter="enterSeller(row.lead)"
                   @mouseleave="leaveSeller($event, row)">
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
-                  <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} listings here`">×{{ sellerRows.get(row.lead.accountName) }}</span>
+                  <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} rows here. Point at one to light up the rest.`">×{{ sellerRows.get(row.lead.accountName) }}</span>
                   <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
                 </span>
               </td>
@@ -340,6 +340,7 @@ const WIDTH_SOCKET_DOTS = 40
 const WIDTH_RUNE_CELL = 16
 const WIDTH_RUNE = 18
 const WIDTH_SELLER = 90
+const WIDTH_SELLER_COUNT = 22 // a repeat seller's ×N by the Listed time
 const WIDTH_TAG = 60
 // "Twice Corrupted" is longer than the other tags.
 const WIDTH_TAG_TWICE = 40
@@ -788,6 +789,10 @@ export default defineComponent({
       if (listings.some(r => r.corrupted || insight.value.dropped.has(r.id))) width += WIDTH_TAG
       if (listings.some(r => r.corrupted && r.twiceCorrupted)) width += WIDTH_TAG_TWICE
       if (anyIcon.value) width += WIDTH_STASH_ICON
+      // A seller with two or more rows gets ×N by the time. Rows depend on this width, so count
+      // listings instead: it may leave room for a ×N that merged rows never show, never too little.
+      const seen = new Set<string>()
+      if (listings.some(r => { if (!r.accountName || r.isMine) return false; if (seen.has(r.accountName)) return true; seen.add(r.accountName); return false })) width += WIDTH_SELLER_COUNT
       if (anyTravel.value) width += countSlot.value ? WIDTH_TRAVEL_LABEL_BY_COUNT : WIDTH_TRAVEL_LABEL
       return width
     })
@@ -1045,6 +1050,8 @@ export default defineComponent({
       if (sellerHover.value && !list.some(r => r.lead.accountName === sellerHover.value)) sellerHover.value = null
       if (rowHover.value && !list.some(r => r.key === rowHover.value!.key)) rowHover.value = null
     })
+    // A seller who drops to one row stops lighting up.
+    watch(() => rowHover.value && sellerRows.value.get(rowHover.value.account), (n) => { if (rowHover.value && (n ?? 0) < 2) rowHover.value = null })
     // woke: sellers with two or more rows, so their rows show it without any pointing.
     const sellerRows = computed(() => {
       const n = new Map<string, number>()

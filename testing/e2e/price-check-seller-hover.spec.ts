@@ -62,10 +62,16 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
   await overlay.page.waitForTimeout(400)
   await expect(lit).toHaveCount(2)
 
-  // Off the time, onto the price: the names go and the item tooltip returns.
+  // Off the time, onto the price: the row hover keeps the seller lit, named only on
+  // their other row, and the item tooltip returns.
   await rows.nth(0).locator('td').first().hover()
-  await expect(lit).toHaveCount(0)
+  await expect(lit).toHaveCount(2)
+  await expect(rows.nth(0).locator('.w-pc-seller-over')).toHaveCount(0)
+  await expect(rows.nth(2).locator('.w-pc-seller-over')).toHaveText('Dust_Kicker')
   await expect(overlay.page.getByRole('tooltip')).toBeVisible()
+  // Off the table: nothing lit.
+  await panel.locator('.w-pc-foot').hover()
+  await expect(lit).toHaveCount(0)
 })
 
 // A seller with several rows shows it without any pointing: a colour edge and
