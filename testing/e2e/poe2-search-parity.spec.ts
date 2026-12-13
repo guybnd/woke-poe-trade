@@ -133,9 +133,9 @@ test("a gem's level table heads its columns with the game's words and lights the
   // The widget's own box has no height (its window is placed inside it), so
   // the card shot is the screen and the table shot is the table.
   await test.info().attach('poe2 entangle card', { body: await overlay.page.screenshot(), contentType: 'image/png' })
-  const table = head.locator('xpath=ancestor::table[1]')
-  await table.scrollIntoViewIfNeeded()
-  await test.info().attach('poe2 entangle level table', { body: await table.screenshot(), contentType: 'image/png' })
+  // The table with its header row in view, as the screen shows it.
+  await head.evaluate(el => el.scrollIntoView({ block: 'start' }))
+  await test.info().attach('poe2 entangle level table', { body: await overlay.page.screenshot(), contentType: 'image/png' })
 })
 
 // Guy (13 Dec): the uncut gem a gem is cut from was a grey line at the tooltip's foot.
