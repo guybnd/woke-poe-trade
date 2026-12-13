@@ -212,8 +212,14 @@ export function withOtherWordings (ratings: Record<string, ModRating>, mods: Arr
   const out = { ...ratings }
   for (const { matcher, wordings } of mods) {
     if (out[matcher]) continue
-    const other = wordings?.find(w => ratings[w])
-    if (other) out[matcher] = ratings[other]
+    // The worst one wins: a two-line mod whose lines are rated apart (one good,
+    // one deadly) must not hide the deadly line behind the first one found.
+    let worst: ModRating | undefined
+    for (const w of wordings ?? []) {
+      const r = ratings[w]
+      if (r && (worst == null || RATING_ORDER[r] < RATING_ORDER[worst])) worst = r
+    }
+    if (worst) out[matcher] = worst
   }
   return out
 }

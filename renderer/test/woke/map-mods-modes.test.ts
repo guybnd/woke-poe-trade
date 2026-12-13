@@ -5,7 +5,7 @@ import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 import { allAreaMods, chartMods, heistMods, modsForMode, rateSavedMods, sameSenseWordings, tier17Mods } from '@/web/woke/map-mods/data'
 import { profileRegex } from '@/web/woke/map-mods/search'
 import { MAX_SEARCH_LENGTH } from '@/web/woke/map-mods/regex'
-import { DEFAULT_JUICE_WEIGHTS, defaultProfile, modListRows, setSearchOption, withModRating } from '@/web/woke/map-mods/rules'
+import { DEFAULT_JUICE_WEIGHTS, defaultProfile, modListRows, setSearchOption, withModRating, withOtherWordings } from '@/web/woke/map-mods/rules'
 import type { MapModProfile } from '@/web/woke/map-mods/rules'
 import { checkMap, isMapLike } from '@/web/woke/map-mods/check'
 import { importAptOnce } from '@/web/woke/map-mods/widget'
@@ -453,5 +453,18 @@ Travel to this Map by using it in a personal Map Device. Maps can only be used o
 
   it('a saved map (death recap) counts a rating on a line', () => {
     expect(rateSavedMods([{ matcher: `${ACT}\n${MOV}` }], profile({ [ACT]: 'deadly' }))[0].rating).toBe('deadly')
+  })
+})
+
+describe('a two-line mod whose lines are rated apart', () => {
+  it('takes the worst line rating, not the first one found', () => {
+    const two = 'Line one\nLine two'
+    const out = withOtherWordings({ 'Line one': 'good', 'Line two': 'deadly' }, [{ matcher: two, wordings: ['Line one', 'Line two'] }])
+    expect(out[two]).toBe('deadly')
+  })
+  it('keeps a rating on the mod itself', () => {
+    const two = 'Line one\nLine two'
+    const out = withOtherWordings({ [two]: 'good', 'Line two': 'deadly' }, [{ matcher: two, wordings: ['Line one', 'Line two'] }])
+    expect(out[two]).toBe('good')
   })
 })
