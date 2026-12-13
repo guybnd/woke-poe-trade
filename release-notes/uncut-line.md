@@ -1,0 +1,1 @@
+- PoE 2: gem tooltips also say in words which uncut gem a gem is cut from ("Cut from an Uncut Support Gem of level 3 or higher"), under the corner badge's icon, since the hover tooltip can't show the badge's own hover text.

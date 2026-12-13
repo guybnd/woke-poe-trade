@@ -120,8 +120,8 @@ test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner"
   await expect(chip).toHaveText('I', { timeout: 10_000 })
   await expect(chip).toHaveAttribute('title', 'Cut from an Uncut Support Gem of level 1 or higher')
   await expect(chip.locator('img.w-game-icon')).toBeVisible()
-  // The chip, not the old foot line.
-  await expect(panel.getByText(/^Cut from an Uncut/)).toHaveCount(0)
+  // And the same sentence as a dim line in the tooltip body (Guy, 13 Dec, pick A).
+  await expect(panel.getByText('Cut from an Uncut Support Gem of level 1 or higher', { exact: true }).first()).toBeVisible()
   // Inline on the result rows too (Guy, 13 Dec): Magnified Area I is cut from level I, II from III.
   const rows = panel.locator('button:has([data-tip="gem-source-inline"])')
   await expect(rows.filter({ hasText: 'Magnified Area I' }).first().locator('[data-tip="gem-source-inline"]')).toHaveText('I')

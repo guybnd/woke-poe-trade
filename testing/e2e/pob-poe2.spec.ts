@@ -78,6 +78,8 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(source).toHaveText('XIII')
   await expect(source).toHaveAttribute('title', 'Cut from an Uncut Skill Gem of level 13 or higher')
   await expect(source.locator('img.w-game-icon')).toBeVisible()
+  // Readable in words too: the hover tooltip ignores the mouse, so the badge's title never shows (Guy, 13 Dec, pick A).
+  await expect(gemTip).toContainText('Cut from an Uncut Skill Gem of level 13 or higher')
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 gem tooltip')
   await overlay.page.mouse.move(5, 5)

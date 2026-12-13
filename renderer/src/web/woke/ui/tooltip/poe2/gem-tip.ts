@@ -3,7 +3,7 @@
 // requirement, description, what it does at this level, what quality adds,
 // and the uncut gem that makes it. Kept apart from tip.ts (which loads the
 // wiki pack and the base data) so Ctrl+Space's gem cards draw it too.
-import { hasBadge, parseGemVariant } from '../tip-content'
+import { parseGemVariant } from '../tip-content'
 import type { TipLine, TipModel, TipTone, TipFrame, TipSource } from '../tip-content'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
@@ -73,8 +73,10 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       // What quality also adds for a Gemling Legionnaire with Advanced
       // Thaumaturgy (the game files' second quality stats).
       L?.altQuality ? [line(L.quality ? GEMLING_QUALITY_LABEL : GEMLING_ONLY_LABEL, 'label'), line(L.altQuality, 'mod')] : [],
-      // No uncut gem makes it (lineage, granted): no badge, so a line saying why.
-      hasBadge(source) ? [] : [line(source.title, 'dim')]
+      // Where it comes from, in words: the hover tooltip ignores the mouse, so
+      // the badge's own title can't be read there (Guy, 13 Dec, pick A). With
+      // no uncut gem (lineage, granted), this line is all there is.
+      [line(source.title, 'dim')]
     ])
   }
 }
