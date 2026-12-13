@@ -22,7 +22,7 @@
         <button v-if="row.action" class="w-icon-btn" :class="$style.rowAct" :title="row.action.label" :aria-label="row.action.label" @click="$emit('act', row.action)"><i :class="'trade' in row.action ? 'fas fa-search' : 'fas fa-arrow-right'" /></button>
       </div>
       <div v-if="section.table" :class="section.table.numeric ? (section.table.fold ? $style.wide : $style.scroll) : undefined"><table :class="[$style.table, { [$style.numeric]: section.table.numeric }]">
-        <thead><tr><th v-for="(h, n) in section.table.head" :key="n" :title="typeof h === 'string' ? undefined : h.title" :class="[n === section.table.priceAt ? $style.num : undefined, typeof h !== 'string' && h.title ? $style.worded : undefined]">{{ typeof h === 'string' ? h : h.text }}<span v-if="typeof h !== 'string' && h.sub" :class="$style.hsub">{{ h.sub }}</span></th></tr></thead>
+        <thead><tr><th v-for="(h, n) in section.table.head" :key="n" :title="typeof h === 'string' ? undefined : h.title" :class="[n === section.table.priceAt ? $style.num : undefined, typeof h !== 'string' && h.title ? $style.worded : undefined]"><span v-if="typeof h !== 'string' && h.pre" :class="$style.hpre">{{ h.pre }}</span>{{ typeof h === 'string' ? h : h.text }}<span v-if="typeof h !== 'string' && h.sub" :class="$style.hsub">{{ h.sub }}</span></th></tr></thead>
         <tbody>
           <template v-for="(row, j) in tableRows(section, i)" :key="j">
           <tr :class="[row.ladder ? $style.opens : undefined, row.level != null && row.level === shownLevel ? $style.atLevel : undefined]" :data-at-level="row.level != null && row.level === shownLevel ? '' : undefined" :tabindex="row.ladder ? 0 : undefined" :aria-expanded="row.ladder ? isOpen(i, j) : undefined"
@@ -155,8 +155,9 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .numeric th { vertical-align: bottom; line-height: 1.2; }
 .worded { cursor: help; }
 /* A gem line's own wording as its column head, wrapped (Guy, 13 Dec). */
-.numeric th.worded { white-space: normal; min-width: 5.5em; max-width: 9em; }
-.hsub { display: block; font-family: var(--w-num); font-size: var(--w-fs-sm); font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--w-gold); white-space: normal; max-width: 6em; margin-left: auto; }
+.numeric th.worded { white-space: normal; min-width: 5.5em; max-width: 11em; }
+.hpre { display: block; font-size: var(--w-fs-sm); opacity: 0.7; }
+.hsub { display: block; font-family: var(--w-num); font-size: var(--w-fs-sm); font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--w-gold); white-space: nowrap; }
 .atLevel td { background: var(--w-accent-soft); }
 .fold { display: flex; align-items: center; gap: 4px; margin-top: var(--w-s1); padding: 2px 0; background: none; border: 0; color: var(--w-gold); font: inherit; font-size: var(--w-fs-sm); cursor: pointer; }
 .fold:hover { color: var(--w-gold-hi); }

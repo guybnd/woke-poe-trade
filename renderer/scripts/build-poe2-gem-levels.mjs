@@ -232,6 +232,8 @@ export function readGems (gems, skills, known) {
     // gets one ([] or zeros: none), so after hoistRequires a gem with none is
     // known to use the shared table.
     if (g.required_levels) entry.requires = g.required_levels
+    // Its Str, Dex, Int split in % (none: needs no attributes).
+    if (g.attributes?.some(Boolean)) entry.attributes = g.attributes
     if (Object.keys(entry).length) out[name] = entry
   }
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))

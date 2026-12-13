@@ -128,6 +128,10 @@ test("a gem's level table heads its columns with the game's words and lights the
   await expect(head).toContainText('Limit # Fissures')
   await expect(head).toContainText('steps at 5 9 13 17')
   await expect(panel.locator('th', { hasText: /^#\d*$/ })).toHaveCount(0)
+  // Str and Int by level (half each), and the part a line is about over its wording.
+  await expect(panel.locator('th', { hasText: /^Str$/ })).toHaveCount(1)
+  await expect(panel.locator('th', { hasText: /^Int$/ })).toHaveCount(1)
+  await expect(panel.locator('th[title^="Vines: Deals"]').first()).toContainText('Vines')
   await expect(panel.getByText('Gemling (Advanced Thaumaturgy):', { exact: true }).first()).toBeVisible()
   await expect(panel.getByText('With Advanced Thaumaturgy', { exact: false })).toHaveCount(0)
   // The widget's own box has no height (its window is placed inside it), so

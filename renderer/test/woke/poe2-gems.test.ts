@@ -17,7 +17,8 @@ const desc = (...lines: string[]) => ['description', ...lines, ''].join('\n')
 const STATS = ['conv_%', 'radius', 'duration', 'knock_flag', 'min_fire', 'max_fire', 'only_main', 'steady_more_%', 'bolts', 'support_speed_+%']
 const TABLES: Record<string, unknown[]> = {
   Stats: rows(STATS.map(Id => ({ Id }))),
-  SkillGems: rows([{ BaseItemType: 0, GemEffects: [0], ItemExperienceType: 0 }, { BaseItemType: 1, GemEffects: [1], ItemExperienceType: 1 }]),
+  // Spark Bolt's requirement is all Int; Faster I needs none.
+  SkillGems: rows([{ BaseItemType: 0, GemEffects: [0], ItemExperienceType: 0, StrengthRequirementPercent: 0, DexterityRequirementPercent: 0, IntelligenceRequirementPercent: 100 }, { BaseItemType: 1, GemEffects: [1], ItemExperienceType: 1 }]),
   // Spark Bolt's levels need character levels 0, 3, 6; Faster I has one level.
   ItemExperiencePerLevel: rows([
     { ItemExperienceType: 0, ItemCurrentLevel: 1, Level: 0 }, { ItemExperienceType: 0, ItemCurrentLevel: 2, Level: 3 },
@@ -86,7 +87,8 @@ describe('poe2Gems', async () => {
       base_item: { id: 'Metadata/Items/Gem/SkillGemSpark', display_name: 'Spark Bolt', release_state: 'released' },
       grants_skills: ['SparkPlayer'],
       recommended_supports: ['Metadata/Items/Gem/SupportGemFaster'],
-      required_levels: [0, 0, 3, 6]
+      required_levels: [0, 0, 3, 6],
+      attributes: [0, 0, 100]
     })
   })
 
@@ -156,6 +158,9 @@ describe('poe2Gems', async () => {
     expect(out['Spark Bolt'].requires).toEqual([0, 0, 3, 6])
     // A one-level support needs none.
     expect(out['Faster I'].requires).toEqual([0, 0])
+    // Its Str/Dex/Int split; a gem with none keeps no attributes.
+    expect(out['Spark Bolt'].attributes).toEqual([0, 0, 100])
+    expect(out['Faster I'].attributes).toBeUndefined()
     const hoisted = build.hoistRequires({ a: { requires: [0, 0, 3] }, b: { requires: [0, 0, 3], cast: 1 }, c: { requires: [0, 5] } })
     expect(hoisted).toEqual({ requires: [0, 0, 3], gems: { a: {}, b: { cast: 1 }, c: { requires: [0, 5] } } })
   })

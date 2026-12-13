@@ -19,6 +19,7 @@ import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
+import { ATTRIBUTE_NAMES, attributeAt } from '../../ui/tooltip/poe2/gem-attributes'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
 export interface Poe2Augment {
@@ -262,6 +263,8 @@ export interface Poe2GemLevels {
   // The character level each gem level needs (index = gem level, 0: none); a
   // gem without its own takes the file's shared table (see the tooltip loader).
   requires?: number[]
+  // How its attribute requirement splits: Str, Dex, Int in % (gem-attributes.ts).
+  attributes?: number[]
   levels?: Record<string, Poe2GemLevel>
 }
 
@@ -283,13 +286,17 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   // From the lowest level the gem can be (its uncut tier).
   const levels = Object.entries(g.levels ?? {}).map(([l, r]) => [Number(l), r] as const).filter(([l]) => l >= from).sort((a, b) => a[0] - b[0])
   if (levels.length < 2) return []
-  const cols: Array<{ head: string, title?: string, cell: LevelCell }> = []
+  const cols: Array<{ head: string, pre?: string, title?: string, cell: LevelCell }> = []
   const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
   const add = (head: string, cell: LevelCell, title?: string) => { if (varies(cell)) cols.push({ head, cell, ...(title ? { title } : {}) }) }
   // The character level it needs ("Requires" read as "requires what", Guy).
   // The game's table stops at 20: past it, 20's. Level 1 needs nothing,
   // which is level 1.
-  add('Char level', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return g.requires ? String(v || 1) : '' })
+  const charLevel = (l: number) => g.requires?.[Math.min(l, g.requires.length - 1)] ?? 0
+  add('Char level', l => g.requires ? String(charLevel(l) || 1) : '')
+  // What it needs of each attribute at that character level (Guy, 13 Dec:
+  // "what about stat requirement?").
+  ;(g.attributes ?? []).forEach((p, k) => { if (p) add(ATTRIBUTE_NAMES[k], l => String(attributeAt(charLevel(l), p) || '')) })
   // "5 Mana": the number under a "Mana" heading when every cost is mana.
   const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
   add(mana ? 'Mana' : 'Cost', (_, r) => mana ? (r.cost ?? '').replace(/ Mana$/, '') : r.cost ?? '')
@@ -339,7 +346,13 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
       else acc.push({ ...c })
       return acc
     }, [])
-  lineCols.forEach(c => cols.push({ head: c.shape.split(' · ')[0], title: c.shape, cell: c.cell }))
+  // "Vines: Deals # to # Physical Damage": the part ("Vines") on a small line
+  // over the wording, so the header wraps less (Guy, 13 Dec, Delivered page).
+  lineCols.forEach(c => {
+    const first = c.shape.split(' · ')[0]
+    const part = first.match(/^([^:]{1,30}): (.+)$/)
+    cols.push({ head: part ? part[2] : first, ...(part ? { pre: part[1] } : {}), title: c.shape, cell: c.cell })
+  })
   if (!cols.length) return []
   const text = cols.map(c => levels.map(([l, r]) => c.cell(l, r)))
   // A column steps when it holds still for at least half the levels up to 20:
@@ -354,7 +367,7 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
     if (!steps[k] && !c.title) return c.head
     const at = levels.filter(([l], i) => i && l <= NATURAL && text[k][i] !== text[k][i - 1]).map(([l]) => l)
     const sub = steps[k] && at.length ? `steps at ${at.slice(0, 6).join(' ')}${at.length > 6 ? ' …' : ''}` : undefined
-    return { text: c.head, ...(c.title ? { title: c.title } : {}), ...(sub ? { sub } : {}) }
+    return { text: c.head, ...(c.pre ? { pre: c.pre } : {}), ...(c.title ? { title: c.title } : {}), ...(sub ? { sub } : {}) }
   })]
   const rows = levels.map(([l], i) => ({
     level: l,

@@ -150,7 +150,7 @@ describe('PoE 2 item search', () => {
     expect(Object.keys(file.gems).filter(n => !gems.has(n))).toEqual([])
     expect(Object.values(file.gems).flatMap(g => g.supports ?? []).filter(n => !gems.has(n))).toEqual([])
     // No game markup or unread numbers left.
-    expect(JSON.stringify(file.gems, (k, v) => k === 'requires' ? undefined : v)).not.toMatch(/\[\w|\{\w/)
+    expect(JSON.stringify(file.gems, (k, v) => k === 'requires' || k === 'attributes' ? undefined : v)).not.toMatch(/\[\w|\{\w/)
     const fireball = file.gems.Fireball
     // 1.0's numbers (0.5: 224 to 336 for all three; the 1.0 table layout reads the same for all three).
     expect(fireball.levels!['20']).toEqual({ cost: '104 Mana', lines: ['Deals 266 to 399 Fire Damage', 'Explosion: Deals 266 to 399 Fire Damage', 'Firebolts: Deals 266 to 399 Fire Damage'] })
@@ -162,12 +162,15 @@ describe('PoE 2 item search', () => {
     const table = card.sections[i].table!
     expect(table.numeric).toBe(true)
     // A line's column is headed by the game's own wording, the lines sharing it on hover (Guy, 13 Dec, pick B).
-    expect(table.head).toEqual(['Level', 'Char level', 'Mana', { text: 'Deals # to # Fire Damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
+    expect(table.head).toEqual(['Level', 'Char level', 'Int', 'Mana', { text: 'Deals # to # Fire Damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
     // From its uncut tier (Fireball: 3) to level 40 (Guy, 12 Dec).
     expect(table.rows.map(r => r.cells[0])).toEqual(Array.from({ length: 38 }, (_, n) => String(n + 3)))
     const texts = (lvl: number) => table.rows[lvl - 3].cells.map(c => typeof c === 'string' ? c : c.text)
-    expect(texts(20)).toEqual(['20', '90', '104', '266–399'])
-    expect(texts(40)).toEqual(['40', '90', '629', '3561–5342'])
+    expect(texts(20)).toEqual(['20', '90', '157', '104', '266–399'])
+    expect(texts(40)).toEqual(['40', '90', '157', '629', '3561–5342'])
+    // Int by character level, as the game shows it (Guy, 13 Dec: "what about
+    // stat requirement?"): Fireball needs 14 Int at 3, 65 at 10.
+    expect([3, 10].map(l => texts(l)[2])).toEqual(['14', '65'])
     // A number that changes every level isn't lit: only a stepping one is.
     expect(table.rows[1].cells[2]).not.toHaveProperty('hi')
     // Levels past 20 fold away behind one button; no legend under the table.
@@ -224,7 +227,10 @@ describe('PoE 2 item search', () => {
     expect([1, 2, 3, 4, 5, 6, 9].map(l => cellAt(l, col).text)).toEqual(['4', '4', '4', '4', '5', '5', '6'])
     expect(ent.rows.filter(r => r.level! <= 20 && (r.cells[col] as { hi?: boolean }).hi).map(r => r.level)).toEqual([5, 9, 13, 17])
     // "1 to 1" reads 1; level 1 needs level 1, not "–".
-    const vines = ent.head.findIndex(h => typeof h !== 'string' && h.text === 'Vines: Deals # to # Physical Damage')
+    // The part a line is about sits on a small line over its wording.
+    const vines = ent.head.findIndex(h => typeof h !== 'string' && h.pre === 'Vines' && h.text === 'Deals # to # Physical Damage')
+    // A Str/Int gem: half of each, 86 and 86 at 20.
+    expect(['Str', 'Int'].map(a => (ent.rows.find(r => r.level === 20)!.cells[ent.head.indexOf(a)] as { text: string }).text)).toEqual(['86', '86'])
     expect([cellAt(1, vines).text, cellAt(2, vines).text, cellAt(3, vines).text]).toEqual(['1', '1–2', '2'])
     expect(cellAt(1, 1).text).toBe('1')
     // Units from the wording: Despair's 1.5 metres, -35% chaos res, 8 seconds.

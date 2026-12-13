@@ -6,7 +6,8 @@
 //   const { gems, skills } = await poe2Gems(await openGame('poe2'), [1, 5, 10, 15, 20])
 //   gems['Metadata/Items/Gem/SkillGemFireball'] -> { base_item: { id, display_name: 'Fireball',
 //     release_state: 'released' }, grants_skills: ['FireballPlayer'], recommended_supports: [...],
-//     required_levels: [0, 0, 3, 6, ..., 90] (character level by gem level) }
+//     required_levels: [0, 0, 3, 6, ..., 90] (character level by gem level),
+//     attributes: [0, 0, 100] (its Str, Dex, Int split, % ) }
 //   skills.FireballPlayer -> { is_support, cast_time: 1200, per_level: { 1: { costs: { Mana: 10 } } },
 //     stat_sets: [{ id, label: ['Projectile'], static: { crit_chance, quality_stats, stat_text },
 //       per_level: { 1: { stat_text: { '<ids>': 'Deals 8 to 12 [Fire] Damage' } } } }] }
@@ -33,7 +34,7 @@ export const wrapsOnto = (prev, next) => /^(?:[a-z]|Converted\b)/.test(plain(nex
 export async function poe2Gems (game, levels) {
   if (game.game !== 'poe2') throw new Error('poe2Gems: PoE 2 only')
   const [skillGems, gemEffects, effects, perLevel, sets, setLevels, quality, labels, active, costTypes, supports, bases, stats, experience] = await Promise.all([
-    game.table('SkillGems', ['BaseItemType', 'GemEffects', 'ItemExperienceType']),
+    game.table('SkillGems', ['BaseItemType', 'GemEffects', 'ItemExperienceType', 'StrengthRequirementPercent', 'DexterityRequirementPercent', 'IntelligenceRequirementPercent']),
     game.table('GemEffects', ['Id', 'GrantedEffect', 'AdditionalGrantedEffects']),
     game.table('GrantedEffects', ['Id', 'IsSupport', 'CastTime', 'ActiveSkill', 'StatSet', 'AdditionalStatSets', 'CostTypes']),
     game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts', 'AttackSpeedMultiplier']),
@@ -254,7 +255,10 @@ export async function poe2Gems (game, levels) {
       base_item: { id: base.Id, display_name: base.Name, release_state: /^\[/.test(base.Name) ? 'unreleased' : 'released' },
       grants_skills: grants,
       recommended_supports: supportsOf.get(g._index) ?? [],
-      required_levels: Array.from(requires.get(g.ItemExperienceType) ?? [], v => v ?? 0)
+      required_levels: Array.from(requires.get(g.ItemExperienceType) ?? [], v => v ?? 0),
+      // How its attribute requirement splits (renderer's gem-attributes.ts
+      // turns it into Str/Dex/Int by character level).
+      attributes: [g.StrengthRequirementPercent ?? 0, g.DexterityRequirementPercent ?? 0, g.IntelligenceRequirementPercent ?? 0]
     }
   }
   return { gems, skills }

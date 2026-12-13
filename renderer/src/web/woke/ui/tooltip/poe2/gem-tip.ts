@@ -8,6 +8,7 @@ import type { TipLine, TipModel, TipTone, TipFrame, TipSource } from '../tip-con
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
+import { gemAttributes } from './gem-attributes'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -67,7 +68,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     source,
     sections: present([
       figures,
-      req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }]] : [],
+      // "Requires Level 31, 57 Int", as the game words it.
+      req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, L?.attributes).flatMap(a => [{ text: ', ', tone: 'label' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'label' as const }])]] : [],
       g.text ? [line(g.text, 'gem')] : [],
       lines.map(t => line(t, 'mod')),
       between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],

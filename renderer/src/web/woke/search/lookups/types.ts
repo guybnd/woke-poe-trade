@@ -42,7 +42,8 @@ export interface LookupTableRow {
 
 // A column heading: its text, the whole wording on hover (`title`) and a
 // small line under it (`sub`: the levels a gem's number steps up at).
-export type LookupTableHead = string | { text: string, title?: string, sub?: string }
+// `pre`: a small line over the text (the part of a skill a gem line is about).
+export type LookupTableHead = string | { text: string, pre?: string, title?: string, sub?: string }
 
 export interface LookupCellItem {
   name: string

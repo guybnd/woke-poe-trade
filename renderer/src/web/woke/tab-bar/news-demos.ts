@@ -233,6 +233,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-things-to-try-poe2': { search: '?' },
   // Entangle's level table: named columns, the fissure limit lit where it steps.
   'search-gem-level-names-poe2': { search: 'entangle' },
+  'search-gem-attributes-poe2': { search: 'entangle' },
   // A base with no saved price: its Price check button leads.
   // A rare: the roll strip's Base step prices it as its base.
   'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
