@@ -112,13 +112,13 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
 })
 
 // Guy (13 Dec): the uncut gem a gem is cut from was a grey line at the tooltip's foot.
-test("a gem's tooltip shows the uncut gem that cuts it as a chip under the name", async ({ overlay }) => {
+test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'magnified', 'Magnified Area I')
   await panel.getByText('Magnified Area I', { exact: true }).first().click()
-  const chip = panel.locator('[data-tip="gem-source"]').first()
-  await expect(chip).toContainText('Uncut Support Gem', { timeout: 10_000 })
-  await expect(chip).toContainText('level 1+')
+  const chip = panel.locator('header [data-tip="gem-source"]').first()
+  await expect(chip).toHaveText('I', { timeout: 10_000 })
+  await expect(chip).toHaveAttribute('title', 'Cut from an Uncut Support Gem of level 1 or higher')
   await expect(chip.locator('img.w-game-icon')).toBeVisible()
   // The chip, not the old foot line.
   await expect(panel.getByText(/^Cut from an Uncut/)).toHaveCount(0)

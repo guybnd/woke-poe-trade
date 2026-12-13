@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import * as script from '../../scripts/build-gem-tips.mjs'
 import * as parser from '../../../scripts/game-data/stat-descriptions.mjs'
 import * as text from '../../../scripts/game-data/stat-text.mjs'
-import { gemTip, type TipGem, type TipLine } from '@/web/woke/ui/tooltip/tip-content'
+import { gemTip, roman, type TipGem, type TipLine } from '@/web/woke/ui/tooltip/tip-content'
 
 const { gemTips, popupFiles, attribute, levelStats } = script as any
 const { parseStatDescriptions } = parser as any
@@ -161,8 +161,9 @@ describe('tips/gems.json from the game', () => {
 
   it('shows Arc at level 20 as the game does', () => {
     const arc = gemTip('Arc', gems.Arc, '20/20')
-    // PoE 1 gems come from vendors: no PoE 2 uncut gem chip.
+    // PoE 1 gems come from vendors: no PoE 2 uncut gem badge.
     expect(arc.source).toBeUndefined()
+    expect([1, 4, 9, 13, 14, 20].map(roman)).toEqual(['I', 'IV', 'IX', 'XIII', 'XIV', 'XX'])
     const lines = flat(arc.sections)
     expect(lines).toEqual(expect.arrayContaining(['Level: 20', 'Cost: 29 Mana', 'Cast Time: 0.60 sec', 'Requires Level 70, 155 Int', 'Deals 198 to 1122 Lightning Damage', 'Chains +7 Times']))
   })

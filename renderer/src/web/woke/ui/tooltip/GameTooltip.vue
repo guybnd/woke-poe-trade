@@ -4,6 +4,7 @@
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <div v-for="(l, i) in lines" :key="i">{{ l }}</div>
+        <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
 
       <SwapCard v-if="swap" :swap="swap" />
@@ -140,7 +141,6 @@
       </template>
 
       <template v-else-if="lookup">
-        <TipSourceChip v-if="lookup.model.source" :source="lookup.model.source" />
         <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
         <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block">
           <div v-for="(line, l) in lines" :key="l">
@@ -233,7 +233,8 @@ import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
 import TipLevelBar from './TipLevelBar.vue'
-import TipSourceChip from './TipSourceChip.vue'
+import TipSourceBadge from './TipSourceBadge.vue'
+import { hasBadge } from './tip-content'
 import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'

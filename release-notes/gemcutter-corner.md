@@ -1,0 +1,1 @@
+- PoE 2: the uncut gem a gem is cut from now shows as a small badge in the gem tooltip's top corner (the uncut gem's icon with its level as a roman numeral, the full line on hover) instead of a chip under the name.

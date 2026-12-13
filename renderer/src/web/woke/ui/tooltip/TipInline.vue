@@ -7,8 +7,8 @@
     <header :class="$style.head">
       <div>{{ shown.name }}</div>
       <div v-if="shown.base">{{ shown.base }}</div>
+      <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
     </header>
-    <TipSourceChip v-if="shown.source" :source="shown.source" />
     <TipLevelBar v-if="shown.level" :level="shown.level" />
     <section v-for="(lines, s) in shown.sections" :key="s" :class="$style.block">
       <div v-for="(line, l) in lines" :key="l">
@@ -22,7 +22,8 @@
 import { computed, ref, watch } from 'vue'
 import type { TipModel } from './tip-content'
 import TipLevelBar from './TipLevelBar.vue'
-import TipSourceChip from './TipSourceChip.vue'
+import TipSourceBadge from './TipSourceBadge.vue'
+import { hasBadge } from './tip-content'
 import { vItemTip } from './item-tip'
 import { levelWheel } from './level-wheel'
 import type { LevelWheel } from './level-wheel'
@@ -74,6 +75,7 @@ function onWheel (e: WheelEvent) {
 .gem-b { --tip: var(--w-gem-b); --tip-rgb: 127, 168, 242; }
 .gem-w { --tip: var(--w-gem-w); --tip-rgb: 230, 226, 216; }
 .head {
+  position: relative;
   padding: 5px 34px;
   color: var(--tip);
   font-size: var(--w-fs-xl);

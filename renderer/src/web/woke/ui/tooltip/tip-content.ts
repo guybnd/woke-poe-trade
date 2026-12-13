@@ -19,13 +19,26 @@ export interface TipModel {
   // A gem whose numbers change by level: the level shown, and the range the
   // mouse wheel moves it through (TipLevelBar.vue).
   level?: { at: number, min: number, max: number }
-  // A PoE 2 gem: the uncut gem that cuts it, as a chip under the name (TipSourceChip.vue).
+  // A PoE 2 gem: the uncut gem that cuts it, in the header's corner (TipSourceBadge.vue).
   source?: TipSource
 }
 
 // `item`: the uncut gem, for its art and tooltip; `level`: the lowest level
 // that cuts the gem; `title`: the whole sentence, on hover.
 export interface TipSource { text: string, item?: string, level?: number, title: string }
+
+// 1-39 as the game numbers gem tiers: I, II, ... XIV.
+export function roman (n: number): string {
+  let out = ''
+  for (const [v, s] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']] as const) {
+    while (n >= v) { out += s; n -= v }
+  }
+  return out
+}
+// The source as a corner badge: only an uncut gem with a level has one.
+export function hasBadge (s: TipSource | undefined): s is TipSource & { item: string, level: number } {
+  return !!s?.item && s.level != null
+}
 
 type Range = [number, number]
 

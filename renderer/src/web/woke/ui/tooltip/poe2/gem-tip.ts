@@ -3,7 +3,7 @@
 // requirement, description, what it does at this level, what quality adds,
 // and the uncut gem that makes it. Kept apart from tip.ts (which loads the
 // wiki pack and the base data) so Ctrl+Space's gem cards draw it too.
-import { parseGemVariant } from '../tip-content'
+import { hasBadge, parseGemVariant } from '../tip-content'
 import type { TipLine, TipModel, TipTone, TipFrame, TipSource } from '../tip-content'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
@@ -54,14 +54,15 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   if (quality) figures.push(pair('Quality', `+${quality}%`))
   const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]
   // Past the game data's last level: the last level's numbers, and say so.
+  const source = poe2GemSource(g)
   const between = at != null && shownLevel != null && (row?.lines?.length || row?.cost) && at !== shownLevel
   return {
     name,
     base: g.tags?.length ? g.tags.join(', ') : undefined,
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
     ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
-    // PoE 2 has no gem vendors: the uncut gem that makes it, as a chip under the name.
-    source: poe2GemSource(g),
+    // PoE 2 has no gem vendors: the uncut gem that makes it, as a badge in the header's corner.
+    source,
     sections: present([
       figures,
       req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }]] : [],
@@ -71,7 +72,9 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
       // What quality also adds for a Gemling Legionnaire with Advanced
       // Thaumaturgy (the game files' second quality stats).
-      L?.altQuality ? [line(L.quality ? GEMLING_QUALITY_LABEL : GEMLING_ONLY_LABEL, 'label'), line(L.altQuality, 'mod')] : []
+      L?.altQuality ? [line(L.quality ? GEMLING_QUALITY_LABEL : GEMLING_ONLY_LABEL, 'label'), line(L.altQuality, 'mod')] : [],
+      // No uncut gem makes it (lineage, granted): no badge, so a line saying why.
+      hasBadge(source) ? [] : [line(source.title, 'dim')]
     ])
   }
 }
@@ -87,14 +90,14 @@ export function poe2GemRange (g: Poe2Gem, L: Poe2GemLevels | undefined): { min: 
   return { min, max }
 }
 
-// The uncut gem chip: the uncut gem by name (its art and tooltip) and the
-// lowest level that cuts it; a lineage support or granted skill in words.
+// The uncut gem badge: the uncut gem by name (its art and tooltip) and the
+// lowest level that cuts it. A lineage support or granted skill has no
+// badge: its title shows as a line instead.
 export function poe2GemSource (g: Poe2Gem): TipSource {
   const u = uncutOf(g)
   const title = uncutLine(u)!
   if ('level' in u) return { text: UNCUT_NAME[u.kind], item: UNCUT_NAME[u.kind], level: u.level, title }
-  // The hover tooltip takes no mouse, so the chip's words say it all.
-  return { text: u.kind === 'lineage' ? 'Lineage support: drops from bosses, or trade' : 'No uncut gem: an item, ascendancy or passive grants it', title }
+  return { text: u.kind === 'lineage' ? 'Lineage support' : 'Granted', title }
 }
 
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
