@@ -195,10 +195,9 @@
                 <span v-if="row.lead.isMine" class="w-pc-you">{{ t('You') }}</span>
                 <span v-else class="w-pc-age" style="text-align: left;">{{ showSeller === 'ign' ? row.lead.ign : row.lead.accountName }}</span>
               </td>
-              <!-- woke: hovering the time names the seller on each of their rows, over the time so no column moves. -->
+              <!-- woke: hovering the time names the seller on each of their rows, beside the time so no column moves. -->
               <!-- woke: a seller with several rows gets a colour edge and their row count, always on. -->
-              <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead), 'w-pc-named': namedRow(row) }]">
-                <span v-if="namedRow(row)" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
+              <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead), }]">
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
                 <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
                   :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
@@ -206,6 +205,8 @@
                 <span v-else class="w-pc-age-inner" data-seller-hover
                   @mouseenter="enterSeller(row.lead)"
                   @mouseleave="leaveSeller($event, row)">
+                  <!-- woke: a lit seller's name sits left of the time, so the time stays readable (Guy, Dec 13). -->
+                  <span v-if="namedRow(row)" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
                   <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} rows here. Point at one to light up the rest.`">×{{ sellerRows.get(row.lead.accountName) }}</span>
                   <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
@@ -1082,11 +1083,8 @@ export default defineComponent({
       litSeller,
       sellerRows,
       sellerColour: (lead: PricingResult) => sellerTone.value.get(lead.accountName),
-      // Names show on every lit row from the time hover, and on the other rows from a row hover.
-      namedRow: (row: ListingRow<PricingResult & { listedTimes: number }>) => {
-        if (sellerHover.value) return row.lead.accountName === sellerHover.value
-        return !!rowHover.value && row.lead.accountName === rowHover.value.account && row.key !== rowHover.value.key
-      },
+      // Every lit row shows the seller's name beside its time.
+      namedRow: (row: ListingRow<PricingResult & { listedTimes: number }>) => !!litSeller.value && row.lead.accountName === litSeller.value,
       enterRow (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
         showRowTip(e, row)
         const name = row.lead.accountName

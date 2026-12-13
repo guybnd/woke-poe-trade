@@ -52,7 +52,7 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
   await expect(lit).toHaveCount(2)
   await expect(lit.locator('.w-pc-seller-over')).toHaveText(['Dust_Kicker', 'Dust_Kicker'])
   await expect(rows.nth(1)).not.toHaveClass(/w-pc-same-seller/)
-  // The name sits over the time: nothing in the row moves.
+  // The name sits beside the time: nothing in the row moves.
   expect(await priceX()).toBe(before)
   // The item tooltip steps aside while the seller is shown.
   await expect(overlay.page.getByRole('tooltip')).toBeHidden()
@@ -62,12 +62,11 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
   await overlay.page.waitForTimeout(400)
   await expect(lit).toHaveCount(2)
 
-  // Off the time, onto the price: the row hover keeps the seller lit, named only on
-  // their other row, and the item tooltip returns.
+  // Off the time, onto the price: the row hover keeps the seller lit and named,
+  // and the item tooltip returns.
   await rows.nth(0).locator('td').first().hover()
   await expect(lit).toHaveCount(2)
-  await expect(rows.nth(0).locator('.w-pc-seller-over')).toHaveCount(0)
-  await expect(rows.nth(2).locator('.w-pc-seller-over')).toHaveText('Dust_Kicker')
+  await expect(lit.locator('.w-pc-seller-over')).toHaveText(['Dust_Kicker', 'Dust_Kicker'])
   await expect(overlay.page.getByRole('tooltip')).toBeVisible()
   // Off the table: nothing lit.
   await panel.locator('.w-pc-foot').hover()
@@ -75,8 +74,8 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
 })
 
 // A seller with several rows shows it without any pointing: a colour edge and
-// their row count by the time. Pointing anywhere on one of their rows lights the
-// others and names them there; the row under the pointer keeps its time.
+// their row count by the time. Pointing anywhere on one of their rows lights them
+// all and names them beside the time, which stays readable.
 async function checkRepeatSeller (rows: Locator, repeat: number[], single: number, name: string) {
   for (const i of repeat) {
     await expect(rows.nth(i).locator('td.w-pc-seller-mark')).toHaveCount(1)
@@ -88,9 +87,14 @@ async function checkRepeatSeller (rows: Locator, repeat: number[], single: numbe
   await rows.nth(repeat[0]).locator('td').first().hover()
   for (const i of repeat) await expect(rows.nth(i)).toHaveClass(/w-pc-same-seller/)
   await expect(rows.nth(single)).not.toHaveClass(/w-pc-same-seller/)
-  // Named on the other rows, not the hovered one (its time stays readable).
-  await expect(rows.nth(repeat[0]).locator('.w-pc-seller-over')).toHaveCount(0)
-  for (const i of repeat.slice(1)) await expect(rows.nth(i).locator('.w-pc-seller-over')).toHaveText(name)
+  // Named beside the time on each of their rows; the time stays visible.
+  for (const i of repeat) {
+    await expect(rows.nth(i).locator('.w-pc-seller-over')).toHaveText(name)
+    await expect(rows.nth(i).locator('.w-pc-age-inner > span:last-child')).toBeVisible()
+    const nameBox = (await rows.nth(i).locator('.w-pc-seller-over').boundingBox())!
+    const timeBox = (await rows.nth(i).locator('.w-pc-age-inner > span:last-child').boundingBox())!
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(timeBox.x)
+  }
 
   // A one-listing seller's row lights nothing.
   await rows.nth(single).locator('td').first().hover()
