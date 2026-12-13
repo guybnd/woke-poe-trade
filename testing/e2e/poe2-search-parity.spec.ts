@@ -122,6 +122,16 @@ test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner"
   await expect(chip.locator('img.w-game-icon')).toBeVisible()
   // The chip, not the old foot line.
   await expect(panel.getByText(/^Cut from an Uncut/)).toHaveCount(0)
+  // Inline on the result rows too (Guy, 13 Dec): Magnified Area I is cut from level I, II from III.
+  const rows = panel.locator('button[data-selected], button').filter({ has: panel.locator('[data-tip="gem-source-inline"]') })
+  await expect(rows.filter({ hasText: 'Magnified Area I' }).first().locator('[data-tip="gem-source-inline"]')).toHaveText('I')
+  await expect(rows.filter({ hasText: 'Magnified Area II' }).first().locator('[data-tip="gem-source-inline"]')).toHaveText('III')
+  // The selected row draws its tooltip beside the list, so hovering it opens no second copy.
+  const sel = panel.locator('button[data-selected]').first()
+  await expect(sel).toHaveAttribute('data-no-item-tip', /drawn beside/)
+  await sel.hover()
+  await overlay.page.waitForTimeout(600)
+  await expect(overlay.page.getByRole('tooltip')).toHaveCount(0)
   await overlay.snap('poe2 gem uncut chip magnified')
 })
 

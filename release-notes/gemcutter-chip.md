@@ -1,1 +1,1 @@
-- PoE 2: the uncut gem a gem is cut from shows in every gem tooltip as a small badge in the top corner: the uncut gem's icon with its lowest level as a roman numeral, the full line on hover.
+- PoE 2: the uncut gem a gem is cut from shows in every gem tooltip as a small badge in the top corner: the uncut gem's icon with its lowest level as a roman numeral, the full line on hover. Ctrl+Space shows the same badge on each gem result, and the selected result no longer opens a second copy of its tooltip on hover.

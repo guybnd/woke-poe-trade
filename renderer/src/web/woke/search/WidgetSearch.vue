@@ -76,7 +76,7 @@
                 <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span class="w-dim ml-1">{{ section.more ? `${e.sub} · show` : e.sub }}</span>
               </button>
               <span v-else :class="$style.line" class="w-line">
-              <button v-item-tip="tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
+              <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
                 :data-selected="e === selected || undefined" @click="e.kind === 'again' ? runAgain(e) : selected = e" @dblclick="onDouble(e)">
                 <WIcon v-if="e.kind === 'price'" :src="ninjaIcon(e.group.type, e.group.name) ?? ninjaArt(e.group.type, e.group.name)" size="md" />
                 <WIcon v-else-if="e.kind === 'item'" :src="e.info.icon" size="md" />
@@ -88,6 +88,8 @@
                   <span v-if="e.mod" class="w-trunc" :class="[$style.small, $style.modSub, { [$style.modVest]: e.mod.kind === 'vestigial', [$style.modFoul]: e.mod.kind === 'foulborn' }]" :title="e.sub" data-search-mod-hit><span v-if="e.mod.kind === 'vestigial'" :class="$style.modTag">Vestigial</span><span v-if="e.mod.pool" :class="$style.modTag" title="A jewel that can roll this mod, not one that always has it">Can roll</span><template v-for="(p, i) in e.mod.parts" :key="i"><mark v-if="p.lit" :class="$style.modLit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
                   <span v-else class="w-dim w-trunc" :class="$style.small">{{ e.sub }}</span>
                 </span>
+                <!-- A PoE 2 gem: the uncut gem that cuts it, as its tooltip's corner shows it. -->
+                <TipSourceBadge v-if="e.kind === 'lookup' && rowSource(e)" :source="rowSource(e)!" inline />
                 <span v-if="e.kind === 'price'" :class="$style.range"><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
                 <WKbd v-else-if="e.kind === 'command' && e.keys" :keys="e.keys" />
               </button>
@@ -341,7 +343,8 @@ import type { CardInfo } from './lookups/cards'
 import { loadTipBases, loadTipDrops, loadTipItems, loadTipUniques, loadTipVestigial } from '../ui/tooltip/item-tip'
 import { onSharedDataChange } from '../app/live-data'
 import { openDiscord, openReportDialog } from '../app/report'
-import { dropOf } from '../ui/tooltip/tip-content'
+import { dropOf, hasBadge } from '../ui/tooltip/tip-content'
+import TipSourceBadge from '../ui/tooltip/TipSourceBadge.vue'
 import type { TipItem, TipPack } from '../ui/tooltip/tip-content'
 import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine, searchLists, searchListsRead } from './widget'
 import { NO_LEAGUE_PRICES, loadedSnapshot, namesInPriceList, poe2ItemSub, poe2Prices, snapshotPrice } from './game-snapshot'
@@ -443,6 +446,17 @@ function gameItems (): BaseType[] {
 }
 
 // poe.ninja's names and refName are English, as the tooltip's data is.
+// The selected card that draws its item's tooltip beside the list (a PoE 2
+// gem): its row opens no second copy on hover (Guy, 13 Dec).
+function tipDrawnBeside (entry: Entry): boolean {
+  return entry === selected.value && entry.kind === 'lookup' && entry.card.sections.some(s => s.tip)
+}
+// A PoE 2 gem card's uncut gem, from its tooltip, for the row's badge.
+function rowSource (entry: LookupEntry) {
+  const source = entry.card.sections.find(s => s.tip)?.tip?.source
+  return hasBadge(source) ? source : null
+}
+
 function tipOf (entry: Entry) {
   if (entry.kind === 'price') return groupTip(entry.group)
   if (entry.kind === 'item') return { name: entry.info.refName }
