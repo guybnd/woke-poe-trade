@@ -201,6 +201,12 @@ const STEPS = [
     }
   },
   {
+    // The tree's node icons and frames from the game files (needs the game: Steam install, or --cdn).
+    id: 'tree-art',
+    files: ['renderer/public/images/poe2-tree/art.json'],
+    run: () => node('scripts/build-poe2-tree-art.mjs', [...(process.env.GAME_DATA_SOURCE === 'steam' ? [] : ['--cdn']), ...(flag('--dry-run') ? ['--check'] : [])])
+  },
+  {
     id: 'wiki',
     files: [`${P2}/uniques.json`, `${P2}/bosses.json`, ...(flag('--wiki-item-text') ? [`${P2}/item-text.json`] : [])],
     run: () => node('scripts/build-poe2-wiki-data.mjs', [...(flag('--cached') ? [] : ['--fresh']), ...(flag('--wiki-item-text') ? ['--item-text'] : [])])

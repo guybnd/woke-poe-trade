@@ -9,7 +9,7 @@ import { toTreeNodes } from './tree-nodes'
 
 // The main tree's hole is about 1440 across from the middle (class starts
 // sit on its edge); an ascendancy spans up to about 1400 from its own middle.
-const HOLE = 1300
+export const HOLE = 1300
 
 // The build's ascendancy id ("Monk1"): from PoB's ascendancyInternalId, else
 // from its taken nodes. null: none taken.
