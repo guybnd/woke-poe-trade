@@ -152,6 +152,30 @@ export function vaalUniqueBlocks (): FilterBlock[] {
   return blocks
 }
 
+// Over-socketed gear (Guy's pick, 13 Dec, pick page "oversock2" A): one more
+// socket than the class can roll (a corruption adds one) is rare at any
+// rarity. Gear that rolls two sockets (two-handed weapons, body armours,
+// talismans and, from the reference filter's 1.0.0a, traps) counts from 3;
+// every other socketed class rolls one, so it counts from 2. Above the Loot
+// tab's gear rows (compose.ts), so a rare's weights can't hide one.
+export const OVERSOCKET_3 = ['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces', 'Two Hand Swords', 'Traps']
+export const OVERSOCKET_2 = ['Boots', 'Bucklers', 'Crest Shields', 'Daggers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Targes', 'Tower Shields', 'Wands']
+export function oversocketBlocks2 (): FilterBlock[] {
+  const look = ['\tSetFontSize 42', '\tSetTextColor 240 0 0 255', '\tSetBorderColor 240 0 0 255', '\tSetBackgroundColor 70 0 20 255', '\tPlayAlertSound 3 300', '\tPlayEffect Orange', '\tMinimapIcon 0 Orange Pentagon', '']
+  const blocks = parseFilter([
+    ...([[3, OVERSOCKET_3], [2, OVERSOCKET_2]] as Array<[number, string[]]>).flatMap(([n, cls]) => [
+      `Show # $type->${OWN_REST_TYPE} $tier->oversocket${n}`,
+      '\tCorrupted False',
+      `\tSockets >= ${n}`,
+      '\tRarity Normal Magic Rare',
+      `\tClass == ${quoted(cls)}`,
+      ...look
+    ])
+  ].join('\n')).blocks
+  for (const b of blocks) { b.dirty = true; b.added = true }
+  return blocks
+}
+
 export function ownBaseText2 (strictness: string | null, cap: number | null = null, waystonesFrom = 1): string {
   const level = cap == null ? levelIn(strictness) : Math.min(cap, levelIn(strictness))
   const t = tuning()

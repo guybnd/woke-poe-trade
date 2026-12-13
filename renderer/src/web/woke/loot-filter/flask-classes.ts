@@ -47,6 +47,8 @@ export interface FlaskRow {
   // Shows at least this step whatever the line or steps turned off, until
   // you set a step or price (over-quality: Guy 2026-11-28).
   floor?: 1 | 2 | 3 | 4 | 5
+  // Off (hidden) from Regular up whatever its price, until you set a step or price.
+  off?: true
   conds: FilterCondition[]
 }
 
@@ -62,8 +64,12 @@ const LIFE_CLS = 'Life Flasks|Mana Flasks|Hybrid Flasks'
 // 0.1 hides. A quality row uses its guess when poe.ninja has no line.
 // White rows: the cheap end of trade's asks for item level 83-84
 // (2026-12-01), never poe.ninja (see the top).
+// White ones are Off in maps by default (Guy's pick, 13 Dec, pick page
+// "flasks" B: a white one sells for little and drops often, as the reference
+// filter hides them); Soft, or a step or price of your own, shows them. Below
+// area level 68 the levelling rules still show them.
 const white = (name: string, bases: string[], guess: number): FlaskRow =>
-  ({ cat: 'flasklife', name, cls: LIFE_CLS, bts: bases, tip: bases[0], guess, conds: [...WHITE, q('<=', 20), ilvl('>=', 82)] })
+  ({ cat: 'flasklife', name, cls: LIFE_CLS, bts: bases, tip: bases[0], guess, off: true, conds: [...WHITE, q('<=', 20), ilvl('>=', 82)] })
 export const FLASK_ROWS: FlaskRow[] = [
   { cat: 'flasklife', name: 'Top life or mana flask, quality 30%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 5, ninja: { bases: TOP_LIFE_MANA, max: true }, conds: [...PLAIN, q('>=', 30), ilvl('>=', 82)] },
   { cat: 'flasklife', name: 'Top life or mana flask, quality 21-29%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 1.5, ninja: { bases: TOP_LIFE_MANA }, conds: [...PLAIN, q('>=', 21), q('<=', 29), ilvl('>=', 82)] },

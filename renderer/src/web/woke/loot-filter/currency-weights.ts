@@ -208,6 +208,10 @@ export interface CurrencyItem {
   free?: boolean
   // Hides from this strictness level up until you set a step or price.
   offFrom?: number
+  // Off by default whatever its price from Regular up (Soft still shows it),
+  // until you set a step, price, supply or Collecting, or its section is
+  // Always (white top flasks: Guy's pick, 2026-12-13).
+  off?: true
   // No price now or last league: `chaos` is only a placeholder, shown as
   // "no price" (Guy's price audit, 2026-11-28).
   none?: true
@@ -779,6 +783,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       ...(own == null && price != null && quality ? { why: r.ninja?.max && price === r.guess ? 'A guess: its base sells for less on poe.ninja, and poe.ninja doesn\'t count quality' : 'Its cheapest base on poe.ninja; quality not counted' } : {}),
       ...(own != null ? { own: true } : {}),
       ...(r.floor ? { floor: r.floor } : {}),
+      ...(r.off ? { off: true as const } : {}),
       full: 1,
       bt: r.tip,
       bts: r.bts,
@@ -1116,6 +1121,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // Always; Always shows every pile at least Small.
   const mode = itemMode(c, it)
   if (mode === 'off' && e?.supply !== 1 && !e?.min) return [null, null, null, null, null]
+  if (it.off && (c.level ?? 1) > 0 && mode !== 'always' && e?.price == null && !e?.priced && e?.supply == null && !e?.min) return [null, null, null, null, null]
   const fx = fixedOf(it, e, mode)
   // A set-step row that hides from a strictness level (rare jewels from Uber),
   // unless you set it (a step, price, supply or Collecting).

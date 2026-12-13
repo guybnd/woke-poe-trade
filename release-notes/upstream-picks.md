@@ -1,0 +1,1 @@
+- Loot filter: in PoE 2, over-socketed gear now stands out by class (a helmet, glove, boot, one-handed weapon or shield with 2 sockets, a body armour, two-handed weapon, talisman or trap with 3). In PoE 1, plain white Divine, Eternal and Hallowed life and mana flasks are hidden in maps from Regular up; Soft, or a step or price of your own on the Loot tab, shows them again.

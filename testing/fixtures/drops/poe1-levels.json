@@ -5020,7 +5020,7 @@
 {"item":{"src":"maps area 83","name":"","typeLine":"Gold","baseType":"Gold","frame":5,"stack":600},"area":83,"stack":600,"group":"gold-big","show":3,"ns":6,"std":6},
 {"item":{"src":"maps area 83","name":"","typeLine":"Gold","baseType":"Gold","frame":5,"stack":3000},"area":83,"stack":3000,"group":"gold-big","show":6,"ns":6,"std":6},
 {"item":{"src":"maps area 83","name":"","typeLine":"Gold","baseType":"Gold","frame":5,"stack":12000},"area":83,"stack":12000,"group":"gold-big","show":6,"ns":6,"std":6},
-{"item":{"src":"maps area 83","name":"","typeLine":"Eternal Life Flask","baseType":"Eternal Life Flask","frame":0,"ilvl":83,"quality":20,"size":[1,2]},"area":83,"group":"flask-quality","show":5,"ns":3,"std":5},
+{"item":{"src":"maps area 83","name":"","typeLine":"Eternal Life Flask","baseType":"Eternal Life Flask","frame":0,"ilvl":83,"quality":20,"size":[1,2]},"area":83,"group":"flask-quality","show":0,"ns":3,"std":0},
 {"item":{"src":"maps area 83","name":"","typeLine":"Eternal Life Flask","baseType":"Eternal Life Flask","frame":1,"ilvl":83,"quality":20,"size":[1,2]},"area":83,"group":"flask-quality","show":6,"ns":3,"std":6},
 {"item":{"src":"maps area 83","name":"","typeLine":"Quicksilver Flask","baseType":"Quicksilver Flask","frame":0,"ilvl":83,"quality":20,"size":[1,2]},"area":83,"group":"flask-quality","show":4,"ns":4,"std":4},
 {"item":{"src":"maps area 83","name":"","typeLine":"Quicksilver Flask","baseType":"Quicksilver Flask","frame":1,"ilvl":83,"quality":20,"size":[1,2]},"area":83,"group":"flask-quality","show":4,"ns":4,"std":4},

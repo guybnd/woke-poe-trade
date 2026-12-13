@@ -284,6 +284,30 @@ describe('endgame rules in PoE 2', () => {
   })
 })
 
+describe('over-socketed gear in PoE 2 (pick oversock2 A, 13 Dec)', () => {
+  const socketed = (cls: string, rarity: string, name: string, sockets: number, corrupted = false) => [
+    `Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Song'] : []), name, '--------',
+    `Sockets: ${Array(sockets).fill('S').join(' ')}`, '--------', 'Item Level: 80', ...(corrupted ? ['--------', 'Corrupted'] : [])]
+  it('one-slot classes show from 2 sockets, two-slot classes and traps from 3, above the gear rows', () => {
+    const doc = poe2Filter('5-UBER-STRICT')
+    // A white Covert Hood with 2 sockets in a waystone (the pick page's example).
+    expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 2), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket2' })
+    expect(verdict(doc, socketed('Body Armours', 'Rare', 'Soldier Cuirass', 3), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket3' })
+    // Normal socket counts are left to the other rules.
+    expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 1), 80).tier ?? '').not.toMatch(/oversocket/)
+    expect(verdict(doc, socketed('Body Armours', 'Normal', 'Soldier Cuirass', 2), 80).tier ?? '').not.toMatch(/oversocket/)
+    // Corrupted ones are already spent: no highlight.
+    expect(verdict(doc, socketed('Helmets', 'Magic', 'Covert Hood', 2, true), 80).tier ?? '').not.toMatch(/oversocket/)
+  })
+  it('names only classes PoE 2 knows, and every gear class is on one list', async () => {
+    const { OVERSOCKET_2, OVERSOCKET_3, oversocketBlocks2, GEAR_CLASSES_2 } = await import('@/web/woke/loot-filter/own-base2')
+    for (const c of [...OVERSOCKET_2, ...OVERSOCKET_3]) expect(GEAR_CLASSES_2).toContain(c)
+    expect(OVERSOCKET_3).toContain('Traps')
+    expect(OVERSOCKET_2.filter(c => OVERSOCKET_3.includes(c))).toEqual([])
+    for (const b of oversocketBlocks2()) for (const c of b.conditions) expect(poe2ConditionOk(c)).toBe(true)
+  })
+})
+
 describe('the safety net in PoE 2', () => {
   it("lists what our own skeleton hides that poe.ninja prices over the line, never the Loot tab's priced hides", () => {
     const doc = poe2Filter('5-UBER-STRICT')
