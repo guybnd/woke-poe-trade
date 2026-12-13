@@ -29,8 +29,8 @@ const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseL
 
 interface Req { query: { stats: Array<{ filters: Array<{ id: string, value?: { min?: number }, disabled?: boolean }> }>, filters?: Record<string, { filters: Record<string, { option?: string, min?: number }> }> } }
 
-function rowsOf (file: string) {
-  const item = parseItem(fixture(`poe2/${file}`))
+function rowsOf (file: string, text = fixture(`poe2/${file}`)) {
+  const item = parseItem(text)
   const out = createPresets(item, OPTS)
   const preset = out.presets.find(p => p.id === out.active)!
   return { item, out, preset, stats: preset.stats as StatFilter[] }
@@ -70,18 +70,35 @@ describe('PoE 2 price check picks', () => {
   })
 
   // P5
-  it('Spirit is a row, ticked on a sceptre, searched on equipment filters', () => {
+  it('Spirit is a row, ticked on a sceptre its mods raised, searched on equipment filters', () => {
     const { stats } = rowsOf('SpectreIncSpirit.txt')
-    // 152 with 52% increased: a base of 100, times 1.52, times 1.2 at 20% quality (as trade2 counts it).
+    // 152 with 52% increased, as the item shows it: quality doesn't raise Spirit in PoE 2.
     const spirit = row(stats, 'item.spirit')!
-    expect(spirit).toMatchObject({ text: 'Spirit: #', disabled: false, roll: { value: 182 } })
+    expect(spirit).toMatchObject({ text: 'Spirit: #', disabled: false, roll: { value: 152 } })
     // The usual search range, not the exact number.
-    expect(spirit.roll!.min).toBeLessThan(182)
+    expect(spirit.roll!.min).toBeLessThan(152)
     // The increased Spirit mod it counts starts unticked: no narrowing twice.
     expect(stats.find(s => s.statRef === '#% increased Spirit')?.disabled).toBe(true)
     const req = requestOf('SpectreIncSpirit.txt')
     expect(req.query.filters!.equipment_filters.filters.spirit).toMatchObject({ min: expect.any(Number) })
     expect(statIds(req).some(f => f.id.startsWith('item.'))).toBe(false)
+  })
+
+  // Guy, 13 Dec: a magic Omen Sceptre with Spirit 100 and no Spirit mod read
+  // 120 (20% quality added) and its row was ticked as if raised.
+  it("an unmodded sceptre's Spirit is as shown and unticked, with or without quality", () => {
+    const spirit = row(rowsOf('MagicOmenSceptre.txt').stats, 'item.spirit')!
+    expect([spirit.roll!.value, spirit.disabled]).toEqual([100, true])
+    const q = fixture('poe2/MagicOmenSceptre.txt').replace('Spirit: 100\n', 'Quality: +20% (augmented)\nSpirit: 100\n')
+    const withQ = row(rowsOf('', q).stats, 'item.spirit')!
+    expect([withQ.roll!.value, withQ.disabled]).toEqual([100, true])
+  })
+
+  it('a flat Spirit mod ticks the row at the shown Spirit', () => {
+    const text = fixture('poe2/MagicOmenSceptre.txt')
+      .replace('Spirit: 100\n', 'Spirit: 130 (augmented)\n')
+      .replace('{ Suffix Modifier "of Excitement" (Tier: 6) — Mana }\n10(10-19)% increased Mana Regeneration Rate', '{ Prefix Modifier "Lord\'s" (Tier: 5) }\n+30(30-33) to Spirit')
+    expect(row(rowsOf('', text).stats, 'item.spirit')).toMatchObject({ disabled: false, roll: { value: 130 } })
   })
 
   it('the base item preset has no Spirit or rune rows', () => {

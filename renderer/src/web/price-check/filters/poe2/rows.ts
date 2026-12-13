@@ -17,7 +17,7 @@ import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import { tryParseTranslation } from '@/parser/stat-translations'
-import { propAt20Quality } from '@/parser/calc-q20'
+import { calcPropBounds } from '@/parser/calc-q20'
 import { TRIAL_ITEMS } from '@/parser/poe2/steps'
 import { calculatedStatToFilter, createExactStatFilters, type FiltersCreationContext } from '../create-stat-filters'
 import { createFilters } from '../create-item-filters'
@@ -32,7 +32,7 @@ const RUNE = 'rune' as ModifierType
 
 export const TIPS = {
   skill: (name: string, level: number) => `The skill this base grants: ${name}, level ${level}. Searched at this level or higher.`,
-  spirit: 'Spirit, as the trade site counts it: the base, its local mods and 20% quality.',
+  spirit: "Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it.",
   runeSockets: 'Augmentable sockets, for runes and soul cores.',
   gemSockets: 'Support gem sockets on this skill gem.',
   rune: 'From a socketed rune or soul core. Searched as an augment.',
@@ -93,10 +93,14 @@ export function runeRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
 // The mods behind Spirit (PoE 2's refs, so no stat() check in PoE 1's data).
 const SPIRIT_STATS = { flat: ['# to Spirit'], incr: ['#% increased Spirit'] }
 
-// Spirit at 20% quality, as trade2 counts it, with the usual search range.
+// Spirit as the item shows it, with the usual search range. Quality doesn't
+// raise Spirit in PoE 2, so there's no 20% quality step as armour has (Guy's
+// Omen Sceptre read Spirit 100 and the row said 120). Every sceptre base has
+// the same Spirit, so the row starts ticked only when Spirit mods raised it.
 function spiritRow (item: ParsedItem, ctx: FiltersCreationContext): StatFilter {
-  const q20 = propAt20Quality(item.spirit!, SPIRIT_STATS, undefined, item)
-  const f = propToFilter({ ref: 'Spirit: #', tradeId: 'item.spirit', roll: q20.roll, sources: q20.sources, disabled: item.category !== ItemCategory.Sceptre }, ctx)
+  const { roll, sources } = calcPropBounds(item.spirit!, SPIRIT_STATS, item)
+  const raised = sources.length > 0
+  const f = propToFilter({ ref: 'Spirit: #', tradeId: 'item.spirit', roll, sources, disabled: item.category !== ItemCategory.Sceptre || !raised }, ctx)
   f.tip = TIPS.spirit
   return f
 }

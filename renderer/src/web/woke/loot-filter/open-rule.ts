@@ -2,7 +2,9 @@
 // price check's filter chip ("Go to rule"). The loot filter widget registers
 // the opener while it is mounted.
 
-export interface RuleRef { type: string, tier: string }
+// itemClass: the checked item's class, for a levelling gear rule's page
+// (levelling-spot.ts): it lands on that class's tile in Your build.
+export interface RuleRef { type: string, tier: string, itemClass?: string }
 
 type Opener = (at: RuleRef) => void
 

@@ -90,7 +90,10 @@ const verdict = computed<Verdict | null>(() => {
   const base = facts.baseType
   const unique = props.item.rarity === ItemRarity.Unique
   const canOwn = Boolean(base && b?.type && b.tier && !b.type.startsWith('woke->'))
-  const rule = p ? { type: CURRENCY_TYPE, tier: `cat:${p.cat}:${p.name}` } : b?.type && b.tier && !b.tier.startsWith('#') ? { type: b.type, tier: b.tier } : undefined
+  // A levelling gear rule carries the item's class, so Go to rule lands on its
+  // tile in Your build, not the top of Loot › Levelling (levelling-spot.ts).
+  const levelling = b?.type === 'woke->levelling' || b?.type === 'woke->build'
+  const rule: RuleRef | undefined = p ? { type: CURRENCY_TYPE, tier: `cat:${p.cat}:${p.name}` } : b?.type && b.tier && !b.tier.startsWith('#') ? { type: b.type, tier: b.tier, ...(levelling && facts.itemClass ? { itemClass: facts.itemClass } : {}) } : undefined
   const own = (visibility: 'Show' | 'Hide', patch: StylePatch, text: string) => () => {
     const undo = store.editWithUndo({ kind: 'item', type: b!.type!, tier: b!.tier!, base: base!, visibility, patch, anchor: conditionSignature(b!), pin: visibility === 'Show' })
     store.save()

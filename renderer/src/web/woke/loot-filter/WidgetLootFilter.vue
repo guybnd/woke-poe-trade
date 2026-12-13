@@ -154,7 +154,7 @@ onUnmounted(() => { beforeQuitSave.delete(store.flushHistory) })
 const mode = ref<'card' | 'editor'>('editor')
 const sample = shallowRef<ItemFacts | null>(null)
 const samplePosition = shallowRef({ x: 1, y: 1 })
-const focus = shallowRef<{ type: string, tier: string } | null>(null)
+const focus = shallowRef<{ type: string, tier: string, itemClass?: string } | null>(null)
 const openTab = shallowRef<{ tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' | 'preview' } | null>(null)
 const areaOverride = ref<number | null>(null)
 
@@ -320,7 +320,7 @@ onUnmounted(setRuleOpener((at) => {
 
 function openEditorFromCard (at?: { type: string, tier: string }) {
   const b = match.value?.final?.block
-  focus.value = at ?? (b?.type && b.tier ? { type: b.type, tier: b.tier } : null)
+  focus.value = at ?? (b?.type && b.tier ? { type: b.type, tier: b.tier, ...(match.value?.facts?.itemClass ? { itemClass: match.value.facts.itemClass } : {}) } : null)
   mode.value = 'editor'
 }
 

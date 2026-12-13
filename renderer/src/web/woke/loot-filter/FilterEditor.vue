@@ -472,12 +472,13 @@ import type { AddResult } from './groups'
 import { alsoShownBy, buildTree, byPrice, groupName, pickBases } from './groups'
 import type { GroupNode, TierNode } from './groups'
 import { hostRequest } from '../shared/host'
+import { flashLevellingSpot } from './levelling-spot'
 
 const props = defineProps<{
   store: LootFilterStore
   config: LootFilterWidget
   // Group/tier to show first (from the sample card).
-  focus?: { type: string, tier: string } | null
+  focus?: { type: string, tier: string, itemClass?: string } | null
   // A tab to show (from the dock card). A new object each time.
   openTab?: { tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' | 'preview' } | null
 }>()
@@ -1050,7 +1051,7 @@ function discard () {
 
 // A jump to a rule can carry the item and the block that caught it, so a Loot
 // step rule (one rule for many sections) opens the item's own row.
-interface RuleJump { type: string, tier: string | null, base?: string, facts?: ItemFacts | null, block?: FilterBlock | null, levelling?: boolean }
+interface RuleJump { type: string, tier: string | null, base?: string, facts?: ItemFacts | null, block?: FilterBlock | null, levelling?: boolean, itemClass?: string }
 
 function openRule (rule: RuleJump) {
   if (ours.value) { openOwn(rule, true).catch(() => {}); return }
@@ -1083,7 +1084,7 @@ watch(() => props.focus, (f) => {
   if (f.type === GEAR_TYPE && !ours.value) { tab.value = 'gear'; return }
   if (openOnTab(f)) return
   // Our own filter has no Rules page: Alt+F's other rules land where they live.
-  if (ours.value) { openOwn({ type: f.type, tier: f.tier }).catch(() => {}); return }
+  if (ours.value) { openOwn({ type: f.type, tier: f.tier, itemClass: f.itemClass }).catch(() => {}); return }
   goTo(f.type, f.tier)
 }, { immediate: true })
 
@@ -1119,7 +1120,8 @@ async function openOwn (r: RuleJump, remember = false) {
   // the rule it was made from.
   const made = type === OWN_RULE_TYPE && block?.editId != null ? props.config.edits.find((e): e is Extract<FilterEdit, { kind: 'item' }> => e.id === block!.editId && e.kind === 'item') : undefined
   if (made) { type = made.type; tier = made.tier; block = block && { ...block, type, tier } }
-  if (r.levelling || type === 'woke->levelling' || type === 'woke->build') { type = CURRENCY_TYPE; tier = 'levelling' } else if (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? '') && r.facts && block) {
+  const toLevelling = r.levelling || type === 'woke->levelling' || type === 'woke->build'
+  if (toLevelling) { type = CURRENCY_TYPE; tier = 'levelling' } else if (type === CURRENCY_TYPE && /^s[0-5]$/.test(tier ?? '') && r.facts && block) {
     const { lootPlaceOf } = await import('./loot-place')
     if (seq !== jumpSeq) return
     const p = lootPlaceOf(props.store, r.facts, block)
@@ -1132,7 +1134,13 @@ async function openOwn (r: RuleJump, remember = false) {
   // step itself, so mouse back has no dead press (reviewer 2026-11-30).
   if (lands) { if (remember && !(type === CURRENCY_TYPE && tab.value === 'currency')) rememberPlace(); search.value = '' }
   if (type === LOOK_RULE_TYPE) { tab.value = 'style'; return }
-  if (openOnTab({ type, tier })) return
+  if (openOnTab({ type, tier })) {
+    // The page opens at its top; the reason a levelling gear rule hides an
+    // item is its class's tile in Your build (Guy 13 Dec: "generic filter window").
+    const cls = r.itemClass ?? r.facts?.itemClass
+    if (toLevelling && cls) flashLevellingSpot(cls)
+    return
+  }
   toast(`${ruleLabel(r.type, r.tier)} has no page of its own`, { anchor: panel.value?.el })
 }
 

@@ -26,7 +26,7 @@
         <div v-for="g in weaponGroups" :key="g.key" :class="$style.box" :data-weapon-group="g.key">
           <span :class="$style.glab">{{ g.label }}</span>
           <div :class="$style.tiles">
-            <button v-for="k in g.classes" :key="k" type="button" :class="[$style.tile, !weaponArt(k).flat && $style.tilt, kept.includes(k) && $style.on]" :aria-pressed="kept.includes(k)" :aria-label="k" :title="k" @click="toggleWeapon(k)">
+            <button v-for="k in g.classes" :key="k" type="button" :class="[$style.tile, !weaponArt(k).flat && $style.tilt, kept.includes(k) && $style.on]" :aria-pressed="kept.includes(k)" :aria-label="k" :title="k" :data-levelling-weapon="k" @click="toggleWeapon(k)">
               <WIcon :item="weaponArt(k).art" :title="k" size="lg" aria-hidden="true" /><span>{{ weaponArt(k).short }}</span>
             </button>
           </div>
