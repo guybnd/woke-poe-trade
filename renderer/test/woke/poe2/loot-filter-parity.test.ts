@@ -102,13 +102,14 @@ describe('waystones in PoE 2', () => {
 })
 
 describe('levelling in PoE 2', () => {
-  // Guy 2026-12-12: a soul core worth just under an Exalted showed Small while
-  // levelling, under the crafting orbs the levelling list lifts to Normal.
-  it('soul cores and runes show at least Normal below maps, even at Uber strict, and follow their price in maps', () => {
+  // Guy 2026-12-12: a soul core showed quieter than the crafting orbs the
+  // levelling list lifts. Guy 2026-12-14: that floor is Small in PoE 2 ("under
+  // ex stuff should be small"); a pricier one keeps its own louder step.
+  it('soul cores and runes show at least Small below maps, even at Uber strict, and follow their price in maps', () => {
     const aug = (n: string) => ['Item Class: Augment', 'Rarity: Currency', n, '--------', 'Stack Size: 1/10']
     const uber = poe2Filter('5-UBER-STRICT')
     for (const n of ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']) {
-      expect(verdict(uber, aug(n), 30)).toMatchObject({ visibility: 'Show', tier: 's2', note: 'normal: levelling: ' + (/Rune/.test(n) ? 'runes2' : 'cores2') })
+      expect(verdict(uber, aug(n), 30)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: ' + (/Rune/.test(n) ? 'runes2' : 'cores2') })
       expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
     }
     // A pricier one keeps its own louder step.
@@ -150,7 +151,9 @@ describe('levelling in PoE 2', () => {
   it('levelling currency is PoE 2\'s, and a Scroll of Wisdom goes by its price', () => {
     for (const c of LV_CURRENCY2) expect(NAMES.bases.has(c.name), c.name).toBe(true)
     const doc = poe2Filter('3-STRICT')
-    expect(verdict(doc, stack('Orb of Augmentation'), 10).note).toMatch(/levelling/)
+    // Small by its price at Strict; at Uber strict the levelling floor keeps it Small.
+    expect(verdict(doc, stack('Orb of Augmentation'), 10)).toMatchObject({ visibility: 'Show', tier: 's1' })
+    expect(verdict(poe2Filter('5-UBER-STRICT'), stack('Orb of Augmentation'), 10)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: orbs2' })
     const wis = verdict(doc, stack('Scroll of Wisdom'), 10)
     expect(wis.note).not.toMatch(/levelling/)
     expect(wis.tier).toBe('s1')
