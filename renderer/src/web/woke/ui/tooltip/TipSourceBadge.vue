@@ -33,7 +33,7 @@ defineProps<{ source: TipSource & { item: string, level: number } }>()
   right: -2px;
   bottom: -3px;
   font-family: var(--w-head);
-  font-size: 13px;
+  font-size: var(--w-fs-md);
   line-height: 1;
   color: #fff;
   text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000;
