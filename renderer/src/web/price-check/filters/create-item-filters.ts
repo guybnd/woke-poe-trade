@@ -337,10 +337,12 @@ export function createFilters (
       value: 'magic',
       disabled: false
     }
-  } else if (item.rarity === ItemRarity.Magic && hasRarityChip(item)) {
+  } else if (!opts.exact && !item.isFractured && item.rarity === ItemRarity.Magic && hasRarityChip(item)) {
     // woke: magic gear is priced against magic gear. Rares with the same two
     // mods ask far more, and magic bases sell for crafting in both games.
-    // The rarity chip steps on to Rare and Any.
+    // The rarity chip steps on to Rare and Any. Base searches (exact: Base
+    // item, unidentified) and fractured bases keep Any: there the rarity
+    // doesn't set the price.
     filters.rarity = {
       value: 'magic',
       disabled: false

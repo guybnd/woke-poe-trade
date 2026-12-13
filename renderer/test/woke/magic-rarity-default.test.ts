@@ -13,6 +13,7 @@ vi.mock('@/web/Config', () => ({
 /* eslint-disable import-x/first */
 import { useGameReader } from '@/parser/Parser'
 import { createFilters } from '@/web/price-check/filters/create-item-filters'
+import { createPresets } from '@/web/price-check/filters/create-presets'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
@@ -28,14 +29,48 @@ function rarityOf (path: string, exact = false) {
   return { filters, req, option: req.query.filters.type_filters?.filters.rarity?.option }
 }
 
+// What the price check opens on (the active preset), and the Base item preset.
+function opened (text: string) {
+  const { presets, active } = createPresets(parseItem(text), OPTS)
+  const option = (id: string) => {
+    const p = presets.find(p => p.id === id)
+    return p && createTradeRequest(p.filters, p.stats).query.filters.type_filters?.filters.rarity?.option
+  }
+  return { active: option(active), base: option('filters.preset_base_item') }
+}
+
+const FRACTURED_CIRCLET = `Item Class: Helmets
+Rarity: Magic
+Unassailable Lich's Circlet of Ephij
+--------
+Energy Shield: 248 (augmented)
+--------
+Requirements:
+Level: 84
+Int: 224
+--------
+Item Level: 85
+--------
+{ Fractured Prefix Modifier "Unassailable" (Tier: 1) — Defences, Energy Shield }
+97(92-100)% increased Energy Shield
+{ Suffix Modifier "of Ephij" (Tier: 1) — Elemental, Lightning, Resistance }
++48(46-48)% to Lightning Resistance
+--------
+Fractured Item`
+
 describe('Magic items search magic (PoE 1)', () => {
-  it('a magic ring defaults to Magic, in normal and exact mode', async () => {
+  it('a magic ring opens on Magic; its Base item search stays Any', async () => {
     Data.useGameData('poe1')
     await Data.init('en')
     const { filters, option } = rarityOf('items/magic-ring.txt')
     expect(rarityStep(filters.rarity!)).toBe('magic')
     expect(option).toBe('magic')
-    expect(rarityOf('items/magic-ring.txt', true).option).toBe('magic')
+    expect(opened(fixture('items/magic-ring.txt'))).toEqual({ active: 'magic', base: 'nonunique' })
+    expect(rarityOf('items/magic-ring.txt', true).option).toBe('nonunique')
+  })
+
+  it('a fractured magic base searches any rarity with its fractured mod', () => {
+    expect(opened(FRACTURED_CIRCLET).active).toBe('nonunique')
   })
 
   it('rares stay Any; magic flasks (no rarity chip) are unchanged', () => {
@@ -58,6 +93,14 @@ describe('Magic items search magic (PoE 2)', () => {
 
   it('a magic two-hand mace too; a rare ring stays Any', () => {
     expect(rarityOf('poe2/MagicItem.txt').option).toBe('magic')
+    expect(opened(fixture('poe2/MagicItem.txt')).active).toBe('magic')
     expect(rarityOf('poe2/RareRingResLife.txt').option).toBe('nonunique')
+  })
+
+  it('base searches keep Any: overquality and unidentified magic gear', () => {
+    const overquality = fixture('poe2/MagicItem.txt').replace('Physical Damage:', 'Quality: +28% (augmented)\nPhysical Damage:')
+    expect(parseItem(overquality).quality).toBe(28)
+    expect(opened(overquality).active).toBe('nonunique')
+    expect(opened(fixture('poe2/UnidentifiedTier.txt')).active).toBe('nonunique')
   })
 })

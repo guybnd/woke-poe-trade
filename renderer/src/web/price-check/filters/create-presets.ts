@@ -161,6 +161,8 @@ function baseWithQuality (preset: FilterPreset) {
   if (filters.searchRelaxed) filters.searchRelaxed.disabled = true
   if (filters.quality) filters.quality.disabled = false
   if (filters.itemLevel) filters.itemLevel.disabled = false
+  // woke: a base priced by its quality: any rarity sells it.
+  if (filters.rarity?.value === 'magic' && !filters.rarity.disabled) filters.rarity.value = 'nonunique'
   for (const row of preset.stats) {
     if (row.group) {
       row.meta.disabled = true
