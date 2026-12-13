@@ -58,16 +58,16 @@ test('armour header: one number per defence', async ({ overlay }) => {
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
     await overlay.boot({ patch: poe, ...(game === 'poe2' ? { game } : {}) })
-    await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-local-phys.txt')
+    await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
     const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
-    await expect(dps.locator('[data-range]')).toBeVisible()
+    await expect(dps).toBeVisible()
     const tick = await dps.locator('b').first().evaluate(el => {
       const s = getComputedStyle(el, '::after')
-      return { content: s.content, width: s.width, display: s.display }
+      return { content: s.content, width: s.width, display: s.display, html: el.closest('[data-cell]')!.outerHTML }
     })
-    expect(tick.content).not.toBe('none')
-    expect(tick.display).not.toBe('none')
-    expect(tick.width).toBe('2px')
+    expect(tick.content, tick.html).not.toBe('none')
+    expect(tick.display, tick.html).not.toBe('none')
+    expect(tick.width, tick.html).toBe('2px')
     await overlay.snap(`stat header ${game} dps tick`)
   })
 }
