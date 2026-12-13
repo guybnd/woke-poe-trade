@@ -1176,6 +1176,216 @@
    }
   ]
  },
+ "items/magic-ring.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Two-Stone Ring",
+   "refName": "Two-Stone Ring",
+   "tradeTag": null
+  },
+  "category": "Ring",
+  "rarity": "Magic",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+#% to Fire and Cold Resistances",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2915988346"
+     ],
+     "implicit": [
+      "implicit.stat_2915988346"
+     ],
+     "fractured": [
+      "fractured.stat_2915988346"
+     ],
+     "crafted": [
+      "crafted.stat_2915988346"
+     ]
+    },
+    "values": [
+     14
+    ]
+   },
+   {
+    "ref": "+# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     64
+    ]
+   },
+   {
+    "ref": "+#% to Lightning Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1671376347"
+     ],
+     "implicit": [
+      "implicit.stat_1671376347"
+     ],
+     "fractured": [
+      "fractured.stat_1671376347"
+     ],
+     "crafted": [
+      "crafted.stat_1671376347"
+     ]
+    },
+    "values": [
+     46
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 70
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_lightning_resistance",
+         "value": {
+          "min": 46
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_life",
+         "value": {
+          "min": 60
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "magic"
+        },
+        "category": {
+         "option": "accessory.ring"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_2915988346",
+         "value": {
+          "min": 13
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3299347043",
+         "value": {
+          "min": 62
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1671376347",
+         "value": {
+          "min": 46
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "split": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        },
+        "ilvl": {
+         "min": 84
+        }
+       }
+      }
+     },
+     "type": "Two-Stone Ring"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/map-citadel.txt": {
   "item": {
    "namespace": "ITEM",

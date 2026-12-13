@@ -3240,7 +3240,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "magic"
         },
         "category": {
          "option": "weapon.twomace"
@@ -3360,6 +3360,183 @@
         },
         "category": {
          "option": "sanctum.relic"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "MagicRingLifeCast.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Topaz Ring",
+   "refName": "Topaz Ring",
+   "tradeTag": null
+  },
+  "category": "Ring",
+  "rarity": "Magic",
+  "itemLevel": 52,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% to Lightning Resistance",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1671376347"
+     ],
+     "implicit": [
+      "implicit.stat_1671376347"
+     ],
+     "fractured": [
+      "fractured.stat_1671376347"
+     ],
+     "enchant": [
+      "enchant.stat_1671376347"
+     ],
+     "rune": [
+      "rune.stat_1671376347"
+     ],
+     "desecrated": [
+      "desecrated.stat_1671376347"
+     ],
+     "crafted": [
+      "crafted.stat_1671376347"
+     ]
+    },
+    "values": [
+     21
+    ]
+   },
+   {
+    "ref": "# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "enchant": [
+      "enchant.stat_3299347043"
+     ],
+     "rune": [
+      "rune.stat_3299347043"
+     ],
+     "desecrated": [
+      "desecrated.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     96
+    ]
+   },
+   {
+    "ref": "#% increased Cast Speed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2891184298"
+     ],
+     "implicit": [
+      "implicit.stat_2891184298"
+     ],
+     "fractured": [
+      "fractured.stat_2891184298"
+     ],
+     "enchant": [
+      "enchant.stat_2891184298"
+     ],
+     "rune": [
+      "rune.stat_2891184298"
+     ],
+     "desecrated": [
+      "desecrated.stat_2891184298"
+     ],
+     "crafted": [
+      "crafted.stat_2891184298"
+     ]
+    },
+    "values": [
+     16
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 20
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_lightning_resistance",
+         "value": {
+          "min": 20
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_life",
+         "value": {
+          "min": 86
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2891184298",
+         "value": {
+          "min": 15
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "magic"
+        },
+        "category": {
+         "option": "accessory.ring"
         }
        }
       },
