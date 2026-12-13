@@ -3321,6 +3321,133 @@
    }
   ]
  },
+ "MagicOmenSceptre.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Omen Sceptre",
+   "refName": "Omen Sceptre",
+   "tradeTag": null
+  },
+  "category": "Sceptre",
+  "rarity": "Magic",
+  "itemLevel": 33,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "# to Level of all Minion Skills",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2162097452"
+     ],
+     "fractured": [
+      "fractured.stat_2162097452"
+     ],
+     "enchant": [
+      "enchant.stat_2162097452"
+     ],
+     "desecrated": [
+      "desecrated.stat_2162097452"
+     ],
+     "crafted": [
+      "crafted.stat_2162097452"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "#% increased Mana Regeneration Rate",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_789117908"
+     ],
+     "implicit": [
+      "implicit.stat_789117908"
+     ],
+     "fractured": [
+      "fractured.stat_789117908"
+     ],
+     "enchant": [
+      "enchant.stat_789117908"
+     ],
+     "rune": [
+      "rune.stat_789117908"
+     ],
+     "desecrated": [
+      "desecrated.stat_789117908"
+     ],
+     "crafted": [
+      "crafted.stat_789117908"
+     ]
+    },
+    "values": [
+     10
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_2162097452",
+         "value": {
+          "min": 2
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_789117908",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "magic"
+        },
+        "category": {
+         "option": "weapon.sceptre"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "MagicRelic.txt": {
   "item": {
    "namespace": "ITEM",
