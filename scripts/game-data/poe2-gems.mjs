@@ -196,8 +196,14 @@ export async function poe2Gems (game, levels) {
           if (!Object.keys(qs).length) return null
           const at20 = Object.fromEntries(Object.entries(qs).map(([id, v]) => [id, v * 20 / 1000]))
           let stat = ''
-          for (const t of targets?.length ? targets : [0]) {
-            const qw = t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w
+          // The sets it names (none: set 0), then, when those word nothing, the
+          // skill's other sets (Blade Vortex's AltStats are only in set 2's file)
+          // and gem_stat_descriptions (Shield Wall's, Wolf Pack's).
+          const setCount = 1 + (e.AdditionalStatSets?.length ?? 0)
+          const tries = [...new Set([...(targets?.length ? targets : [0]), ...Array.from({ length: setCount }, (_, i) => i)])]
+          const sources = [...tries.map(t => async () => t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w), () => wordingsOf(null, true)]
+          for (const source of sources) {
+            const qw = await source()
             // One line per sentence: a stat's wrapped lines ("... +5% of\nOverkill
             // damage ...") join with a space, so the builder's "; " only goes
             // between two sentences (Plague Bearer's "... up to 65" / "Deals ...").

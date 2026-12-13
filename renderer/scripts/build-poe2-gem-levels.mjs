@@ -11,6 +11,8 @@
 //   node scripts/build-poe2-gem-levels.mjs [--repoe]
 //
 // RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
+// RePoE's export has no Gemling quality lines (alt_quality_stats): a --repoe
+// build leaves every altQuality out.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

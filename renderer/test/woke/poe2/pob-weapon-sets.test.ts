@@ -10,7 +10,7 @@ import { treeAhead, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { toTreeNodes } from '@/web/woke/pob-builds/poe2/tree-nodes'
 import { poe2GemTip, poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
-import { GEMLING_QUALITY_LABEL } from '@/web/woke/ui/tooltip/poe2/gem-tip'
+import { GEMLING_ONLY_LABEL, GEMLING_QUALITY_LABEL } from '@/web/woke/ui/tooltip/poe2/gem-tip'
 import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '@/web/woke/search/poe2/cards'
 
@@ -144,6 +144,11 @@ describe("PoE 2's full gem tooltip", () => {
     // The game files' second quality stats (GrantedEffectQualityStats.AltStats).
     expect(gems['Incendiary Shot'].altQuality).toBe('Fires +4 fragments per shot')
     expect(gems.Fireball.altQuality).toBe('+10% chance to fire 8 additional Projectiles in a circle')
+    // Worded by another set's file (Blade Vortex: set 2) or by gem_stat_descriptions (Shield Wall).
+    expect(gems['Blade Vortex'].altQuality).toBe('Blades deal 30% more damage for each additional Impale Extracted to create them')
+    expect(gems['Shield Wall'].altQuality).toBe('Gains +20% of Physical damage as Fire damage')
+    // The same fallback finds Blade Vortex's normal quality line, which was missing.
+    expect(gems['Blade Vortex'].quality).toBe('+2 Hits before disintegrating')
     const all = lines(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'], variant: '5' }))
     const q = all.indexOf('Additional Effects From 20% Quality:')
     expect(all.slice(q, q + 4)).toEqual([
@@ -156,6 +161,11 @@ describe("PoE 2's full gem tooltip", () => {
     expect(Object.values(gems).filter(g => g.altQuality).length).toBeGreaterThan(250)
     const none = Object.entries(gems).find(([n, g]) => !g.altQuality && text.gem(n))!
     expect(lines(poe2GemTip(none[0], text.gem(none[0])!, { levels: none[1] }))).not.toContain(GEMLING_QUALITY_LABEL)
+    // With no normal quality line above it, the heading drops "also".
+    const only = Object.entries(gems).find(([n, g]) => g.altQuality && !g.quality && text.gem(n))!
+    const onlyLines = lines(poe2GemTip(only[0], text.gem(only[0])!, { levels: only[1] }))
+    expect(onlyLines).toContain(GEMLING_ONLY_LABEL)
+    expect(onlyLines).not.toContain(GEMLING_QUALITY_LABEL)
   })
 
   it('joins a wrapped stat into one labelled line, and a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {
