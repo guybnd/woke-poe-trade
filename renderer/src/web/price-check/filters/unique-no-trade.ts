@@ -39,7 +39,7 @@ export function isKnownNoTrade (item: Pick<ParsedItem, 'rarity'>, stat: Unknown,
 
 const lists = { poe1: shallowRef<ReadonlySet<string> | null>(null), poe2: shallowRef<ReadonlySet<string> | null>(null) }
 const loading: Partial<Record<keyof typeof lists, Promise<void>>> = {}
-onSharedDataChange(() => { delete loading.poe1; delete loading.poe2 })
+onSharedDataChange(() => { loading.poe1 = undefined; loading.poe2 = undefined })
 
 // The list for the game in use, reactive: null until fetched (lines show
 // orange meanwhile). A failed fetch is tried again on the next call.
@@ -52,7 +52,7 @@ export function noTradeList (): ReadonlySet<string> | null {
         return r.json() as Promise<NoTradeFile>
       })
       .then(file => { lists[game].value = new Set(file.lines) })
-      .catch(() => { delete loading[game] })
+      .catch(() => { loading[game] = undefined })
   }
   return lists[game].value
 }

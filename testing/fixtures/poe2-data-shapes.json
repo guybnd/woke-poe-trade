@@ -637,5 +637,11 @@
     "groups[]: object",
     "made: string",
     "source: string"
+  ],
+  "renderer/public/data/poe2/unique-no-trade.json": [
+    ".: object",
+    "built: string",
+    "lines: array",
+    "lines[]: string"
   ]
 }
