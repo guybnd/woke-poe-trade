@@ -203,11 +203,17 @@ const LINK_SITES = {
 // build (<PathOfBuilding>), nor PoE 1's a PoE 2 one (<PathOfBuilding2>), whose
 // tree and gem ids PoE 1's data doesn't know.
 export function decodePobCode (code: string, game = activeGame()): string {
-  const clean = code.trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
+  const text = code.trim().replace(/^﻿/, '')
   const notABuild = 'That code is not a Path of Building build'
+  if (SEB1_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
   let xml: string
-  // zlib's own message ("incorrect header check") means nothing to a player.
-  try { xml = zlib.inflateSync(Buffer.from(clean, 'base64')).toString('utf8') } catch { throw new Error(notABuild) }
+  // A build file's own text (PoB's .xml, or a site's "Copy file contents").
+  if (text.startsWith('<')) xml = text
+  else {
+    const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/')
+    // zlib's own message ("incorrect header check") means nothing to a player.
+    try { xml = zlib.inflateSync(Buffer.from(clean, 'base64')).toString('utf8') } catch { throw new Error(notABuild) }
+  }
   if (!/<PathOfBuilding/.test(xml)) throw new Error(notABuild)
   const isPoe2 = rootTagRe(pobFlavour('poe2')).test(xml)
   if (game === 'poe2' && !isPoe2) throw new Error("That's a Path of Exile 1 build: PoE 2's Path of Building can't open it")
@@ -215,8 +221,16 @@ export function decodePobCode (code: string, game = activeGame()): string {
   return xml
 }
 
+// Solved Exile keeps builds in its own format ("SEB1:", inside the page), and
+// only its in-browser PoB turns one into a PoB build, so there's no PoB code to
+// download behind its links. Its Share menu copies a real one.
+const SOLVED_EXILE_RE = /^https?:\/\/(?:[\w-]+\.)*solvedexile\.com\//i
+const SEB1_RE = /^(?:SEB1:|U0VCM[Q-Za-f])/
+export const SOLVED_EXILE_HOW = "Solved Exile links don't carry a PoB code. On the build's page press Share, then Copy build code, and paste that here"
+
 async function fetchCode (input: string): Promise<string> {
   const text = input.trim()
+  if (SOLVED_EXILE_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
   for (const rule of linkRules()) {
     const m = rule.re.exec(text)
     if (!m) continue

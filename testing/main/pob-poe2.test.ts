@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
-import { POE2_LINK_RULES, decodePobCode } from '../../main/src/woke/pob-builds'
+import { POE2_LINK_RULES, SOLVED_EXILE_HOW, decodePobCode, importBuild } from '../../main/src/woke/pob-builds'
 import { withBuildMode } from '../../main/src/woke/pob-launch'
 import { parseBuild } from '../../main/src/woke/pob-parse'
 import { pobFlavour, rootTagRe } from '../../main/src/woke/pob-game'
@@ -43,6 +43,29 @@ describe('PoE 2 PoB', () => {
     const xml = fs.readFileSync(path.join(FIXTURES, 'Flameblast Gemling.xml'), 'utf8')
     expect(() => decodePobCode(encode(xml), 'poe1')).toThrow("That's a PoE 2 build: switch to PoE 2")
     expect(decodePobCode(encode(xml), 'poe2')).toContain('<PathOfBuilding2>')
+  })
+
+  it('takes a Solved Exile build from its Share menu: code or file text, in its own game only', () => {
+    // The real export of https://app.solvedexile.com/b/qnw24vx (Share › Copy build code).
+    const xml = fs.readFileSync(path.join(FIXTURES, 'Forge Hammer Titan.xml'), 'utf8')
+    expect(decodePobCode(encode(xml), 'poe2')).toBe(xml)
+    // "Copy file contents" pastes the .xml itself.
+    expect(decodePobCode('﻿' + xml + '\n', 'poe2')).toBe(xml.trim())
+    expect(() => decodePobCode(xml, 'poe1')).toThrow("That's a PoE 2 build")
+    expect(() => decodePobCode('<html><body>nope</body></html>', 'poe2')).toThrow('not a Path of Building build')
+    const d = parseBuild(xml)
+    expect(d.className).toBe('Warrior')
+    expect(d.ascendClassName).toBe('Titan')
+    expect(d.skills.some(s => s.gems.some(g => /Forge Hammer/.test(g.name)))).toBe(true)
+  })
+
+  it('explains Solved Exile links and SEB1 codes instead of failing on them', async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      setActiveGame(game)
+      await expect(importBuild({ input: 'https://app.solvedexile.com/b/qnw24vx' })).rejects.toThrow(SOLVED_EXILE_HOW)
+      expect(() => decodePobCode('SEB1:U0VCMQECBQAAAAEA0D_FV1tsHNUZ', game)).toThrow(SOLVED_EXILE_HOW)
+      expect(() => decodePobCode('U0VCMQECBQAAAAEA0D_FV1tsHNUZ', game)).toThrow(SOLVED_EXILE_HOW)
+    }
   })
 
   it("points PoE 2's Settings.xml at a build, keeping its own root and the rest", () => {

@@ -1,0 +1,276 @@
+<PathOfBuilding2>
+	<Build level="61" className="Warrior" ascendClassName="Titan" characterLevelAutoMode="true" mainSocketGroup="4" targetVersion="0_1" viewMode="TREE"/>
+	<Tree activeSpec="6">
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="3936,5710,16725,19011,26092,27373,30123,32534,33556,34210,43164,45363,46325,47175,52392,55473,58528,64284,64939" masteryEffects="" title="Act1">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="27373" dexNodes="16725" intNodes=""/>
+			</Overrides>
+			<Notes/>
+		</Spec>
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="1087,3936,5710,6529,6923,7721,9638,16168,16725,19011,26092,26798,27373,27726,30123,32416,32534,33556,34210,35453,39083,42275,43164,45363,46325,47175,48006,52392,53405,54232,55473,55478,58528,64284,64939" masteryEffects="" title="Act2">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="16168,27373,53405" dexNodes="16725" intNodes="54232"/>
+			</Overrides>
+		</Spec>
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="1087,2645,3762,3936,5710,6529,6923,7721,9638,9908,12276,13937,13980,14693,16090,16168,16725,16845,19011,21387,26092,26725,26798,27373,27726,30123,32416,32534,33556,34210,35453,38014,39083,42275,43164,45363,46325,47175,48006,50302,52392,52829,53405,53719,54232,54811,55473,55478,57703,58528,59777,63114,63470,64284,64939" masteryEffects="" title="Act3">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="16168,16845,21387,27373,53405,53719,54811,57703,59777,63114" dexNodes="16725" intNodes="54232"/>
+			</Overrides>
+		</Spec>
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="1087,2645,3446,3762,3936,5710,6529,6923,7716,7721,9638,9908,11786,12276,13937,13980,14693,16090,16168,16725,16845,18157,19011,21387,25482,26092,26725,26798,27082,27373,27726,29372,29447,30123,32416,32534,33556,34210,35453,36389,38014,39083,42275,43164,45363,46325,47175,48006,50302,52392,52829,53405,53719,53989,54232,54485,54811,55473,55478,57703,58528,59777,61472,62498,63114,63470,64284,64939" masteryEffects="" title="Act4">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="3446,16168,16845,21387,27082,27373,53405,53719,54811,57703,59777,62498,63114" dexNodes="16725" intNodes="54232"/>
+			</Overrides>
+		</Spec>
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="675,1087,1155,2645,3446,3762,3936,5710,6529,6923,7716,7721,8987,9638,9908,11786,12276,13489,13937,13980,14693,16090,16168,16725,16845,17029,18157,19011,21291,21387,21426,25482,26092,26725,26798,27082,27296,27373,27726,29372,29447,29646,30118,30123,32416,32534,32836,33556,34210,35453,36389,38014,39083,42275,43164,45363,45992,46325,47175,48006,50302,52392,52829,53405,53719,53989,54232,54485,54811,55473,55478,57703,58528,59777,59785,60620,61472,62498,63114,63470,64284,64939" masteryEffects="" title="Act5">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="3446,16168,16845,21387,27082,27296,27373,53405,53719,54811,57703,59777,59785,62498,63114" dexNodes="16725" intNodes="54232"/>
+			</Overrides>
+		</Spec>
+		<Spec treeVersion="1_0" classInternalId="6" ascendancyInternalId="Warrior1" ascendClassId="1" secondaryAscendClassId="0" nodes="675,1087,1155,2645,3446,3762,3936,3949,5710,6529,6923,7716,7721,8987,9638,9908,11786,12276,13489,13937,13980,14693,15247,16090,16168,16725,16845,17029,18157,19011,21291,21387,21426,25482,26092,26725,26798,27082,27296,27373,27726,28613,29372,29447,29646,30118,30123,32416,32534,32836,33556,34210,35453,36389,38014,39083,39598,42275,43164,45363,45992,46325,47175,48006,50302,52392,52829,53405,53719,53989,54232,54485,54811,55473,55478,57703,58528,59777,59785,60620,61472,62498,63114,63470,64284,64939" masteryEffects="" title="Act6">
+			<Sockets/>
+			<Overrides>
+				<AttributeOverride strNodes="3446,16168,16845,21387,27082,27296,27373,53405,53719,54811,57703,59777,59785,62498,63114" dexNodes="16725" intNodes="54232"/>
+			</Overrides>
+		</Spec>
+	</Tree>
+	<Items activeItemSet="1">
+		<Item id="2">
+			Rarity: RARE
+Crafted Temple Maul
+Temple Maul
+Crafted: true
+Item Level: 84
+Quality: 20
+LevelReq: 28
+Implicits: 0
+{tags:physical_damage,damage,physical,attack}{prefix}Adds 11 to 21 Physical Damage
+{tags:physical_damage,damage,physical,attack}{prefix}84% increased Physical Damage
+{tags:attack}{suffix}+2 to Level of all Melee Skills
+		</Item>
+		<Item id="1">
+			Rarity: RARE
+Crafted Felled Greatclub
+Felled Greatclub
+Crafted: true
+Item Level: 1
+Implicits: 0
+{tags:physical_damage,damage,physical,attack}{prefix}Adds 3 to 7 Physical Damage
+{tags:physical_damage,damage,physical,attack}{prefix}49% increased Physical Damage
+		</Item>
+		<ItemSet id="2" title="A1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1" active="false"/>
+			<Slot name="Weapon 2" itemId="0" active="false"/>
+			<Slot name="Helmet" itemId="0" active="false"/>
+			<Slot name="Body Armour" itemId="0" active="false"/>
+			<Slot name="Gloves" itemId="0" active="false"/>
+			<Slot name="Boots" itemId="0" active="false"/>
+			<Slot name="Amulet" itemId="0" active="false"/>
+			<Slot name="Ring 1" itemId="0" active="false"/>
+			<Slot name="Ring 2" itemId="0" active="false"/>
+			<Slot name="Ring 3" itemId="0" active="false"/>
+			<Slot name="Belt" itemId="0" active="false"/>
+			<Slot name="Charm 1" itemId="0" active="false"/>
+			<Slot name="Charm 2" itemId="0" active="false"/>
+			<Slot name="Charm 3" itemId="0" active="false"/>
+			<Slot name="Flask 1" itemId="0" active="false"/>
+			<Slot name="Flask 2" itemId="0" active="false"/>
+			<Slot name="Arm 1" itemId="0" active="false"/>
+			<Slot name="Arm 2" itemId="0" active="false"/>
+			<Slot name="Leg 1" itemId="0" active="false"/>
+			<Slot name="Leg 2" itemId="0" active="false"/>
+			<Slot name="Weapon 1 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 2 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 3" itemId="0" active="false"/>
+			<Slot name="Weapon 3 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 1 Set 3" itemId="0" active="false"/>
+			<Slot name="Weapon 2 Set 3" itemId="0" active="false"/>
+			<Slot name="Charm 4" itemId="0" active="false"/>
+			<Slot name="Charm 5" itemId="0" active="false"/>
+			<Slot name="Charm 6" itemId="0" active="false"/>
+			<Slot name="Coin 1" itemId="0" active="false"/>
+			<Slot name="Coin 2" itemId="0" active="false"/>
+			<RuneSlot slotName="Helmet Rune #1"/>
+			<RuneSlot slotName="Body Armour Rune #1"/>
+			<RuneSlot slotName="Body Armour Rune #2"/>
+			<RuneSlot slotName="Gloves Rune #1"/>
+			<RuneSlot slotName="Boots Rune #1"/>
+		</ItemSet>
+		<ItemSet id="1" title="A2 and keep upgrading weapon" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="2" active="false"/>
+			<Slot name="Weapon 2" itemId="0" active="false"/>
+			<Slot name="Helmet" itemId="0" active="false"/>
+			<Slot name="Body Armour" itemId="0" active="false"/>
+			<Slot name="Gloves" itemId="0" active="false"/>
+			<Slot name="Boots" itemId="0" active="false"/>
+			<Slot name="Amulet" itemId="0" active="false"/>
+			<Slot name="Ring 1" itemId="0" active="false"/>
+			<Slot name="Ring 2" itemId="0" active="false"/>
+			<Slot name="Ring 3" itemId="0" active="false"/>
+			<Slot name="Belt" itemId="0" active="false"/>
+			<Slot name="Charm 1" itemId="0" active="false"/>
+			<Slot name="Charm 2" itemId="0" active="false"/>
+			<Slot name="Charm 3" itemId="0" active="false"/>
+			<Slot name="Flask 1" itemId="0" active="false"/>
+			<Slot name="Flask 2" itemId="0" active="false"/>
+			<Slot name="Arm 1" itemId="0" active="false"/>
+			<Slot name="Arm 2" itemId="0" active="false"/>
+			<Slot name="Leg 1" itemId="0" active="false"/>
+			<Slot name="Leg 2" itemId="0" active="false"/>
+			<Slot name="Weapon 1 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 2 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 3" itemId="0" active="false"/>
+			<Slot name="Weapon 3 Swap" itemId="0" active="false"/>
+			<Slot name="Weapon 1 Set 3" itemId="0" active="false"/>
+			<Slot name="Weapon 2 Set 3" itemId="0" active="false"/>
+			<Slot name="Charm 4" itemId="0" active="false"/>
+			<Slot name="Charm 5" itemId="0" active="false"/>
+			<Slot name="Charm 6" itemId="0" active="false"/>
+			<Slot name="Coin 1" itemId="0" active="false"/>
+			<Slot name="Coin 2" itemId="0" active="false"/>
+			<RuneSlot slotName="Helmet Rune #1"/>
+			<RuneSlot slotName="Body Armour Rune #1"/>
+			<RuneSlot slotName="Body Armour Rune #2"/>
+			<RuneSlot slotName="Gloves Rune #1"/>
+			<RuneSlot slotName="Boots Rune #1"/>
+		</ItemSet>
+	</Items>
+	<Skills activeSkillSet="2">
+		<SkillSet id="1" title="Lvl 1 - 31">
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="false" slot="Weapon 1" source="Default Attack" e4Id="13">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemPlayerDefault2HMace" level="14" quality="0" skillId="Melee2HMacePlayer" variantId="PlayerDefault2HMace" nameSpec="Mace Strike">
+					<StatSetIndex grantedEffect="Melee2HMacePlayer" index="1"/>
+				</Gem>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" source="Player" e4Id="1">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" level="1" quality="0" skillId="DodgeRollPlayer" nameSpec="Dodge Roll">
+					<StatSetIndex grantedEffect="DodgeRollPlayer" index="1"/>
+				</Gem>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="14">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemBoneshatter" level="20" quality="0" skillId="BoneshatterPlayer" variantId="Boneshatter" nameSpec="Boneshatter">
+					<StatSetIndex grantedEffect="BoneshatterPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SupportGemArmourExplosion" level="1" quality="0" skillId="SupportArmourExplosionPlayer" variantId="ArmourExplosionSupport" nameSpec="Armour Explosion">
+					<StatSetIndex grantedEffect="TriggeredArmourExplosionPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemBrutality" level="1" quality="0" skillId="SupportBrutalityPlayer" variantId="BrutalitySupport" nameSpec="Brutality I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="15">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemRollingSlam" level="20" quality="0" skillId="RollingSlamPlayer" variantId="RollingSlam" nameSpec="Rolling Slam">
+					<StatSetIndex grantedEffect="RollingSlamPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SupportGemBrink" level="1" quality="0" skillId="SupportBrinkPlayer" variantId="BrinkSupport" nameSpec="Brink I"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemBrutality" level="1" quality="0" skillId="SupportBrutalityPlayer" variantId="BrutalitySupport" nameSpec="Brutality I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="16">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemInfernalCry" level="20" quality="0" skillId="InfernalCryPlayer" variantId="InfernallCry" nameSpec="Infernal Cry">
+					<StatSetIndex grantedEffect="InfernalCryCorpseExplosionPlayer" index="1"/>
+					<StatSetIndex grantedEffect="InfernalCryPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SupportGemTireless" level="1" quality="0" skillId="SupportTirelessPlayer" variantId="TirelessSupport" nameSpec="Tireless"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPersistence" level="1" quality="0" skillId="ProlongedDurationSupportPlayer" variantId="ProlongedDurationSupport" nameSpec="Prolonged Duration I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="17">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemWarBanner" level="20" quality="0" skillId="WarBannerReservationPlayer" variantId="WarBanner" nameSpec="War Banner">
+					<StatSetIndex grantedEffect="WarBannerPlayer" index="1"/>
+					<StatSetIndex grantedEffect="WarBannerReservationPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPersistence" level="1" quality="0" skillId="ProlongedDurationSupportPlayer" variantId="ProlongedDurationSupport" nameSpec="Prolonged Duration I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="18">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemWolfPounce" level="20" quality="0" skillId="WolfPouncePlayer" variantId="WolfPounce" nameSpec="Pounce">
+					<StatSetIndex grantedEffect="WolfPounceMarkPlayer" index="1"/>
+					<StatSetIndex grantedEffect="WolfPouncePlayer" index="1"/>
+					<StatSetIndex grantedEffect="WolfPounceSummonWolfPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemMartialTempo" level="1" quality="0" skillId="SupportRapidAttacksPlayer" variantId="RapidAttacksSupport" nameSpec="Rapid Attacks I"/>
+			</Skill>
+		</SkillSet>
+		<SkillSet id="2" title="After lvl 31">
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" source="Player" e4Id="1">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" level="1" quality="0" skillId="DodgeRollPlayer" nameSpec="Dodge Roll">
+					<StatSetIndex grantedEffect="DodgeRollPlayer" index="1"/>
+				</Gem>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="6">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemWolfPounce" level="20" quality="0" skillId="WolfPouncePlayer" variantId="WolfPounce" nameSpec="Pounce">
+					<StatSetIndex grantedEffect="WolfPounceMarkPlayer" index="1"/>
+					<StatSetIndex grantedEffect="WolfPouncePlayer" index="1"/>
+					<StatSetIndex grantedEffect="WolfPounceSummonWolfPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemMartialTempo" level="1" quality="0" skillId="SupportRapidAttacksPlayer" variantId="RapidAttacksSupport" nameSpec="Rapid Attacks I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="7">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemWarBanner" level="20" quality="0" skillId="WarBannerReservationPlayer" variantId="WarBanner" nameSpec="War Banner">
+					<StatSetIndex grantedEffect="WarBannerPlayer" index="1"/>
+					<StatSetIndex grantedEffect="WarBannerReservationPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPersistence" level="1" quality="0" skillId="ProlongedDurationSupportPlayer" variantId="ProlongedDurationSupport" nameSpec="Prolonged Duration I"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="8">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemForgeHammer" level="20" quality="0" skillId="ForgeHammerPlayer" variantId="ForgeHammer" nameSpec="Forge Hammer">
+					<StatSetIndex grantedEffect="ForgeHammerPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemFireInfusion" level="1" quality="0" skillId="SupportAddedFireDamagePlayer" variantId="AddedFireDamageSupport" nameSpec="Fire Attunement"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPrimalArmamentTwo" level="1" quality="0" skillId="SupportElementalArmamentPlayerTwo" variantId="ElementalArmamentSupportTwo" nameSpec="Elemental Armament II"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemElementalPenetration" level="1" quality="0" skillId="SupportElementalPenetrationPlayer" variantId="ElementalPenetrationSupport" nameSpec="Elemental Penetration"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="9">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemSunder" level="20" quality="0" skillId="SunderPlayer" variantId="Sunder" nameSpec="Sunder">
+					<StatSetIndex grantedEffect="SunderPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemHeavySwing" level="1" quality="0" skillId="SupportMeleePhysicalDamagePlayer" variantId="MeleePhysicalDamageSupport" nameSpec="Heavy Swing"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemAftershockTwo" level="1" quality="0" skillId="SupportAftershockChancePlayerTwo" variantId="AftershockChanceSupportTwo" nameSpec="Aftershock II"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemBrutalityTwo" level="1" quality="0" skillId="SupportBrutalityPlayerTwo" variantId="BrutalitySupportTwo" nameSpec="Brutality II"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemMagnifiedEffectTwo" level="1" quality="0" skillId="SupportMagnifiedAreaPlayerTwo" variantId="MagnifiedAreaSupportTwo" nameSpec="Magnified Area II"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="10">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemFerociousRoar" level="20" quality="0" skillId="FerociousRoarMetaPlayer" variantId="FerociousRoar" nameSpec="Ferocious Roar">
+					<StatSetIndex grantedEffect="FerociousRoarMetaPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SupportGemTireless" level="1" quality="0" skillId="SupportTirelessPlayer" variantId="TirelessSupport" nameSpec="Tireless"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SupportGemRagingCry" level="1" quality="0" skillId="SupportRagingCryPlayer" variantId="RagingCrySupport" nameSpec="Raging Cry"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="11">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemWarBanner" level="20" quality="0" skillId="WarBannerReservationPlayer" variantId="WarBanner" nameSpec="War Banner">
+					<StatSetIndex grantedEffect="WarBannerPlayer" index="1"/>
+					<StatSetIndex grantedEffect="WarBannerReservationPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPersistenceTwo" level="1" quality="0" skillId="ProlongedDurationSupportPlayerTwo" variantId="ProlongedDurationSupportTwo" nameSpec="Prolonged Duration II"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" e4Id="12">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/UniqueSkillGemHeraldOfAsh" level="20" quality="0" skillId="UniqueHeraldOfAshPlayer" variantId="UniqueHeraldOfAsh" nameSpec="Herald of Ash">
+					<StatSetIndex grantedEffect="UniqueHeraldOfAshPlayer" index="1"/>
+				</Gem>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemPrimalArmamentTwo" level="1" quality="0" skillId="SupportElementalArmamentPlayerTwo" variantId="ElementalArmamentSupportTwo" nameSpec="Elemental Armament II"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemSearingFlameThree" level="1" quality="0" skillId="SupportDeadlyIgnitesPlayerThree" variantId="DeadlyIgnitesSupportThree" nameSpec="Searing Flame III"/>
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemMagnifiedEffectTwo" level="1" quality="0" skillId="SupportMagnifiedAreaPlayerTwo" variantId="MagnifiedAreaSupportTwo" nameSpec="Magnified Area II"/>
+			</Skill>
+			<Skill enabled="true" includeInFullDPS="false" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="false" slot="Weapon 1" source="Default Attack" e4Id="19">
+				<Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gem/SkillGemPlayerDefault2HMace" level="14" quality="0" skillId="Melee2HMacePlayer" variantId="PlayerDefault2HMace" nameSpec="Mace Strike">
+					<StatSetIndex grantedEffect="Melee2HMacePlayer" index="1"/>
+				</Gem>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Config activeConfigSet="2">
+		<ConfigSet id="1" title="Default">
+			<CustomModifierBlock title="Default" enabled="true">
+				
+			</CustomModifierBlock>
+		</ConfigSet>
+		<ConfigSet id="2" title="Copy of Act5">
+			<CustomModifierBlock title="Default" enabled="true">
+				
+			</CustomModifierBlock>
+		</ConfigSet>
+	</Config>
+	<Import exportParty="false"/>
+<SeMainSkillGroups>2:1,1:1</SeMainSkillGroups>
+</PathOfBuilding2>
