@@ -553,6 +553,13 @@
        "option": "true"
       }
      }
+    },
+    "map_filters": {
+     "filters": {
+      "area_level": {
+       "min": 80
+      }
+     }
     }
    },
    "type": "Chronicle of Atzoatl"
@@ -646,6 +653,13 @@
       },
       "collapse": {
        "option": "true"
+      }
+     }
+    },
+    "map_filters": {
+     "filters": {
+      "area_level": {
+       "min": 80
       }
      }
     }

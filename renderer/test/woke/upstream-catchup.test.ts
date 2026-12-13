@@ -95,6 +95,20 @@ describe('PoE 2: 1.0 items, uniques and stats from the trade site', () => {
     }
   })
 
+  it('reads a 1.0 unique on its new Runeforged base (variants sit together in the data)', () => {
+    const item = parseItem(`Item Class: Two Hand Swords
+Rarity: Unique
+Shiversting
+Runeforged Bastard Sword
+--------
+Item Level: 80
+`)
+    expect(item.info.refName).toBe('Shiversting')
+    expect(item.info.unique?.base).toBe('Runeforged Bastard Sword')
+    const variants = Data.ITEM_BY_REF('UNIQUE', 'Zerphi\'s Serape')!.map(i => i.unique?.base)
+    expect(variants).toContain('Reckoner Jacket')
+  })
+
   it('reads a Runeforged rare and a new 1.0 stat', () => {
     const item = parseItem(`Item Class: Body Armours
 Rarity: Rare
