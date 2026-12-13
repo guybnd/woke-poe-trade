@@ -206,6 +206,8 @@ describe('PoE 2 price check picks', () => {
       ['Warding Rune of Courage', 'Warding runes', 'Warding Rune of Heart', 'Rune of Vitality'],
       ['Verisium', 'Verisium', 'Exceptional Verisium', null],
       ['Breach Splinter', 'Breach', 'Breachstone', null],
+      ['Crimson Leather', 'Forgemarks & Bloodmarks', 'Bloodvial of Sevira', 'Crimson Amulet'],
+      ['Scarlet Hide', 'Forgemarks & Bloodmarks', 'Crimson Iron', null],
       ['Refined Esh\'s Catalyst', 'Refined catalysts', "Refined Tul's Catalyst", "Esh's Catalyst"]
     ])('%s: %s', (ref, label, member, not) => {
       expect(fam(ref)?.label).toBe(label)

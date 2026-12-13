@@ -1,0 +1,9 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Crimson Leather
+--------
+Stack Size: 1/20
+--------
+Apply an Upgrading Forgemark to a modifier of your choice on an Armour or Belt, allowing you to upgrade the tier of the modifier at the Reforging Bench
+--------
+Right click this item then left click an armour or belt to apply it.
