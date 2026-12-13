@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 76,
+  "version": 77,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -49,7 +49,7 @@
     "poe2/corruption.json": "ed94f309809aaedcc95387f15f4eb035f78acad7884e7f5183d3e3df1b88a967",
     "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
     "poe2/filter-names.json": "91cd6247bc3a2af001bb7e43cc15908cf18fd046990bc494414fa75d455b8cb3",
-    "poe2/gem-levels.json": "a71384bc05f13f2a6129960ea9818a4676b8b1a4ee088f4a0c267583275d15f4",
+    "poe2/gem-levels.json": "2735e58cc8657e86641468b91e6cd0280185d38830e989fe3840949a8b487885",
     "poe2/item-text.json": "0018954e6d40fe0995344cd971b46c77100e06063c80e300b9d4409b0acdb878",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
     "poe2/mod-tiers.json": "b037fe778725362a3188530a597c828e9811f5a5ed0c8e24e93c026bd82ff9f1",

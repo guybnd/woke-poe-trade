@@ -581,6 +581,8 @@
     ".: object",
     "built: string",
     "gems.*.altQuality: string",
+    "gems.*.attributes: array",
+    "gems.*.attributes[]: number",
     "gems.*.cast: number",
     "gems.*.crit: number",
     "gems.*.levels.*.cooldown: number",
