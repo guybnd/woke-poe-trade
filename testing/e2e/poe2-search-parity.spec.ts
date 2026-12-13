@@ -133,7 +133,7 @@ test("a gem's level table heads its columns with the game's words and lights the
   // The widget's own box has no height (its window is placed inside it), so
   // the card shot is the screen and the table shot is the table.
   await test.info().attach('poe2 entangle card', { body: await overlay.page.screenshot(), contentType: 'image/png' })
-  const table = panel.locator('table').filter({ has: head }).first()
+  const table = head.locator('xpath=ancestor::table[1]')
   await table.scrollIntoViewIfNeeded()
   await test.info().attach('poe2 entangle level table', { body: await table.screenshot(), contentType: 'image/png' })
 })
