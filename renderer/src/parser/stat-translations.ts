@@ -64,7 +64,9 @@ export function * linesToStatStrings (lines: string[], longest = false): Generat
       // woke: the game breaks some long unique lines after a space ("Added
       // Physical \nDamage per 10 Blood Loss"), which the stat data doesn't have;
       // other data keeps one ("Allocates Shuriken "). The copy as it is first.
-      const trimmed = lines.slice(start, end + 1).map(line => line.trimEnd()).join('\n')
+      // A wording broken after a space (Greentusk's "\n Hits do not...") is
+      // matched without it, whichever side of the break the copy keeps it on.
+      const trimmed = lines.slice(start, end + 1).map((line, i) => i ? line.trim() : line.trimEnd()).join('\n')
       for (const text of (trimmed === raw ? [raw] : [raw, trimmed])) {
         let str = text
         const unscalable = str.endsWith(_$.UNSCALABLE_VALUE)

@@ -43,6 +43,7 @@ async function build (gameId) {
     game.table('Stats', ['Id']),
     statText(game, 'stat_descriptions')
   ])
+  const poe1Ids = poe2 ? new Set((await (await openGame('poe1')).table('Mods', ['Id'])).map(m => m.Id)) : null
   const domains = new Set()
   for (const id of DOMAIN_OF[gameId]) {
     const m = mods.find(m => m.Id === id)
@@ -54,9 +55,11 @@ async function build (gameId) {
   let unworded = 0
   for (const m of mods) {
     if (m.GenerationType !== UNIQUE || !domains.has(m.Domain) || UNUSED.test(m.Id)) continue
-    // PoE 2 names every unique mod Unique...; PoE 1 has Unique anywhere in the name,
-    // and its other unique-type rows are monster and league mods.
-    if (poe2 ? !m.Id.startsWith('Unique') : !m.Id.includes('Unique')) continue
+    // PoE 1 has Unique anywhere in the name, and its other unique-type rows are
+    // monster and league mods. PoE 2 names its unique mods Unique..., with a few
+    // new ones ...Unique (Greentusk's GreentuskUnique); its ...Unique rows that
+    // PoE 1 also has are leftovers no 1.0 unique carries.
+    if (poe2 ? !(m.Id.startsWith('Unique') || (/Unique\d*$/.test(m.Id) && !poe1Ids.has(m.Id))) : !m.Id.includes('Unique')) continue
     const values = {}
     for (let k = 1; k <= 8; k++) {
       const key = poe2 ? m[`Stat${k}`] : m[`StatsKey${k}`]
@@ -67,7 +70,9 @@ async function build (gameId) {
     let lines
     // A wording that names a thing by its number (a Conqueror's jewel's
     // Affinity, Headhunter's monster mod) has no handler: the game shows a name.
-    try { lines = text.lines(values, { fileOrder: true }).map(unmark) } catch { unworded++; continue }
+    // A wording with a break in it ("...Off-hand\n Hits do not...") shows as
+    // separate lines in the copy.
+    try { lines = text.lines(values, { fileOrder: true }).map(unmark).flatMap(l => l.split('\n').map(p => p.trim())) } catch { unworded++; continue }
     // A line that is only a number is an option stat's value with no words.
     lines = lines.filter(l => !/^[\d.()+-]+$/.test(l))
     if (!lines.length) continue

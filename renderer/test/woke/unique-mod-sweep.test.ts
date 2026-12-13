@@ -177,6 +177,22 @@ Your other Modifiers to Rarity of Items found do not apply
 { Unique Modifier }
 -25(-30--20)% to all Elemental Resistances`
 
+// Guy's screenshot (Dec 13): Greentusk's Parried lines read as "Not recognized
+// modifier". The game's wording breaks onto new lines with a space after each
+// break, which the stat data kept; the guard also skipped its mod, named
+// GreentuskUnique rather than Unique... . Read with and without that space.
+const greentusk = (indent: string) => `Item Class: One Hand Swords
+Rarity: Unique
+Greentusk
+Sanctuary Sword
+--------
+Item Level: 80
+--------
+{ Unique Modifier }
+Engage applies Parried on Hit while in Off-hand
+${indent}Hits do not remove the Parried Debuff while in your Main Hand
+${indent}All Hits count as Consuming the Parried Debuff while in your Main Hand`
+
 describe('real copies', () => {
   afterAll(() => { Data.useGameData('poe1') })
 
@@ -203,6 +219,15 @@ describe('real copies', () => {
     const ids = res.value.statsByType.flatMap(s => s.stat.trade.ids.explicit ?? [])
     expect(ids).toContain('explicit.stat_2261942307')
     expect(ids).not.toContain('explicit.stat_3917489142')
+  })
+
+  it.each([['as shown', ''], ['with the break\'s space', ' ']])('PoE 2: Greentusk reads its three Parried lines as one stat (%s)', async (_, indent) => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    const res = parseClipboard(greentusk(indent))
+    if (res.isErr()) throw new Error(res.error)
+    expect(res.value.unknownModifiers).toEqual([])
+    expect(res.value.statsByType.flatMap(s => s.stat.trade.ids.explicit ?? [])).toContain('explicit.stat_1811098987')
   })
 
   it('PoE 1: Vis Mortis reads its Unholy Might line', async () => {
