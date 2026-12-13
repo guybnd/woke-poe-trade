@@ -670,10 +670,10 @@
         }
        }
       },
-      "misc_filters": {
+      "map_filters": {
        "filters": {
-        "ilvl": {
-         "min": 83
+        "area_level": {
+         "min": 80
         }
        }
       }
@@ -3001,6 +3001,9 @@
     "trade": {
      "explicit": [
       "explicit.stat_2436559047"
+     ],
+     "fractured": [
+      "fractured.stat_2436559047"
      ],
      "enchant": [
       "enchant.stat_2436559047"

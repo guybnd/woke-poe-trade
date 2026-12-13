@@ -118,7 +118,7 @@ export function createFilters (
     item.category === ItemCategory.Currency ||
     item.info.refName === 'Charged Compass' ||
     // woke: a Chronicle has no category in the data, so its area level
-    // brackets below were never reached (trade searched every level).
+    // brackets below were never reached (it searched by item level instead).
     item.info.refName === 'Chronicle of Atzoatl'
   ) {
     filters.searchExact = {
