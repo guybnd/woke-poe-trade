@@ -39,7 +39,7 @@ export async function poe2Gems (game, levels) {
     game.table('GrantedEffectsPerLevel', ['GrantedEffect', 'Level', 'Cooldown', 'Reservation', 'CostAmounts', 'AttackSpeedMultiplier']),
     game.table('GrantedEffectStatSets', ['Id', 'Label', 'ImplicitStats', 'ConstantStats', 'ConstantStatsValues', 'IgnoredStats']),
     game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues', 'AdditionalFlags', 'BaseMultiplier']),
-    game.table('GrantedEffectQualityStats', ['GrantedEffect', 'Stats', 'StatsValuesPermille', 'ApplyToStatSets']),
+    game.table('GrantedEffectQualityStats', ['GrantedEffect', 'Stats', 'StatsValuesPermille', 'ApplyToStatSets', 'AltStats', 'AltStatValuesPermille', 'AltApplyToStatSets']),
     game.table('GrantedEffectLabels', ['Id']),
     game.table('ActiveSkills', ['StatDescription']),
     game.table('CostTypes', ['Id']),
@@ -187,19 +187,29 @@ export async function poe2Gems (game, levels) {
       // The quality line: its stats per 1% quality, in thousandths, and the
       // wording with each number's handlers ("{stat/negate}"), as RePoE writes it.
       // It sits on the skill's first set, worded by the file of the set it improves.
+      // The row's second stats (AltStats) are what quality also adds for a
+      // Gemling Legionnaire with Advanced Thaumaturgy (that passive's stat is
+      // ascendancy_gemling_enable_thaumaturgy_quality_stats): alt_quality_stats.
       if (q && n === 0) {
-        const qs = Object.fromEntries((q.Stats ?? []).map((s, j) => [statId(s), q.StatsValuesPermille[j]]))
-        const at20 = Object.fromEntries(Object.entries(qs).map(([id, v]) => [id, v * 20 / 1000]))
-        let stat = ''
-        for (const t of q.ApplyToStatSets?.length ? q.ApplyToStatSets : [0]) {
-          const qw = t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w
-          // One line per sentence: a stat's wrapped lines ("... +5% of\nOverkill
-          // damage ...") join with a space, so the builder's "; " only goes
-          // between two sentences (Plague Bearer's "... up to 65" / "Deals ...").
-          stat = qw.lines(at20, { template: true, quality: true }).map(l => l.split(/\s*\n\s*/).reduce((a, b) => a + (wrapsOnto(a.slice(a.lastIndexOf('\n') + 1), b) ? ' ' : '\n') + b)).join('\n')
-          if (stat) break
+        const worded = async (ids, values, targets) => {
+          const qs = Object.fromEntries((ids ?? []).map((s, j) => [statId(s), values?.[j]]))
+          if (!Object.keys(qs).length) return null
+          const at20 = Object.fromEntries(Object.entries(qs).map(([id, v]) => [id, v * 20 / 1000]))
+          let stat = ''
+          for (const t of targets?.length ? targets : [0]) {
+            const qw = t ? await wordingsOf(desc ? await sibling(desc, t) : desc, e.IsSupport) : w
+            // One line per sentence: a stat's wrapped lines ("... +5% of\nOverkill
+            // damage ...") join with a space, so the builder's "; " only goes
+            // between two sentences (Plague Bearer's "... up to 65" / "Deals ...").
+            stat = qw.lines(at20, { template: true, quality: true }).map(l => l.split(/\s*\n\s*/).reduce((a, b) => a + (wrapsOnto(a.slice(a.lastIndexOf('\n') + 1), b) ? ' ' : '\n') + b)).join('\n')
+            if (stat) break
+          }
+          return stat ? { stat, stats: qs } : null
         }
-        if (stat) out.static.quality_stats = [{ stat, stats: qs }]
+        const main = await worded(q.Stats, q.StatsValuesPermille, q.ApplyToStatSets)
+        if (main) out.static.quality_stats = [main]
+        const alt = await worded(q.AltStats, q.AltStatValuesPermille, q.AltApplyToStatSets)
+        if (alt) out.static.alt_quality_stats = [alt]
       }
       // "Attack Damage: 60% of base": the set's BaseMultiplier, in hundredths of
       // a percent off 100% (-4000).

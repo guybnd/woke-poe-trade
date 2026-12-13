@@ -256,6 +256,8 @@ export interface Poe2GemLevels {
   // Percent.
   crit?: number
   quality?: string
+  // What quality also adds with the Gemling Legionnaire's Advanced Thaumaturgy.
+  altQuality?: string
   static?: string[]
   // The character level each gem level needs (index = gem level, 0: none); a
   // gem without its own takes the file's shared table (see the tooltip loader).

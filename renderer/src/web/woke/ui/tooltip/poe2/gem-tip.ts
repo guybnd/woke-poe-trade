@@ -12,7 +12,9 @@ import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
-const GEM_FRAME: Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'gem-r', dexterity: 'gem-g', intelligence: 'gem-b' }
+export const GEMLING_QUALITY_LABEL = 'With Advanced Thaumaturgy (Gemling), 20% Quality also grants:'
+
+const GEM_FRAME:Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'gem-r', dexterity: 'gem-g', intelligence: 'gem-b' }
 
 // The in-game gem tooltip: tags, level, cost or reservation, cast time,
 // crit, cooldown, requirement, description, then what it does at this level
@@ -63,6 +65,9 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       lines.map(t => line(t, 'mod')),
       between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],
       L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
+      // What quality also adds for a Gemling Legionnaire with Advanced
+      // Thaumaturgy (the game files' second quality stats).
+      L?.altQuality ? [line(GEMLING_QUALITY_LABEL, 'label'), line(L.altQuality, 'mod')] : [],
       // PoE 2 has no gem vendors: the uncut gem that makes it.
       [uncutTipLine(g)]
     ])

@@ -579,6 +579,7 @@
   "renderer/public/data/poe2/gem-levels.json": [
     ".: object",
     "built: string",
+    "gems.*.altQuality: string",
     "gems.*.cast: number",
     "gems.*.crit: number",
     "gems.*.levels.*.cooldown: number",

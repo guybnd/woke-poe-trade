@@ -44,7 +44,8 @@ const TABLES: Record<string, unknown[]> = {
     { StatSet: 0, GemLevel: 2, SpellCritChance: 700, AttackCritChance: 0, FloatStats: [], BaseResolvedValues: [], AdditionalStats: [4, 5, 7], AdditionalStatsValues: [8, 40, 30] },
     { StatSet: 0, GemLevel: 20, SpellCritChance: 700, AttackCritChance: 0, FloatStats: [], BaseResolvedValues: [], AdditionalStats: [4, 5, 7], AdditionalStatsValues: [60, 100, 30] }
   ]),
-  GrantedEffectQualityStats: rows([{ GrantedEffect: 0, Stats: [8], StatsValuesPermille: [50], ApplyToStatSets: [1] }]),
+  // AltStats: what quality also adds with the Gemling's Advanced Thaumaturgy.
+  GrantedEffectQualityStats: rows([{ GrantedEffect: 0, Stats: [8], StatsValuesPermille: [50], ApplyToStatSets: [1], AltStats: [2], AltStatValuesPermille: [100], AltApplyToStatSets: [] }]),
   GrantedEffectLabels: rows([{ Id: 'Projectile' }, { Id: 'Explosion' }]),
   ActiveSkills: rows([{ StatDescription: 'Data/StatDescriptions/specific_skill_stat_descriptions/spark/statset_0.csd' }]),
   CostTypes: rows([{ Id: 'Mana' }, { Id: 'RagePerMinute' }]),
@@ -54,6 +55,7 @@ const TABLES: Record<string, unknown[]> = {
 const SKILL = [
   desc('\t1 conv_%', '\t1', '\t\t# "Converts {0}% of Physical damage to Fire damage"'),
   desc('\t1 radius', '\t1', '\t\t# "Radius is {0}"'),
+  desc('\t1 duration', '\t1', '\t\t# "{0:+d}% increased Duration"'),
   desc('\t1 knock_flag', '\t1', '\t\t# "Knocks Back Enemies"'),
   desc('\t1 only_main', '\t1', '\t\t# "Main only {0}"'),
   desc('\t2 min_fire max_fire', '\t1', '\t\t# # "Deals {0} to {1} Fire Damage"'),
@@ -123,6 +125,16 @@ describe('poe2Gems', async () => {
   it("puts the quality line on the first set, worded by the improved set's own file", () => {
     expect(main.static.quality_stats).toEqual([{ stat: 'Fires +{bolts} bolt', stats: { bolts: 50 } }])
     expect(explode.static.quality_stats).toBeUndefined()
+  })
+
+  it("reads the Gemling's extra quality stats (AltStats) as alt_quality_stats, and the builder words them at 20%", () => {
+    expect(main.static.alt_quality_stats).toEqual([{ stat: '+{duration}% increased Duration', stats: { duration: 100 } }])
+    expect(explode.static.alt_quality_stats).toBeUndefined()
+    const out = readGems(gems, skills, new Set(['Spark Bolt', 'Faster I']))
+    expect(out['Spark Bolt'].quality).toBe('Fires +1 bolt')
+    expect(out['Spark Bolt'].altQuality).toBe('+2% increased Duration')
+    // A skill without AltStats gets none.
+    expect(out['Faster I'].altQuality).toBeUndefined()
   })
 
   it("words a support with gem_stat_descriptions, never the table's short form, and gives it no cast time", () => {

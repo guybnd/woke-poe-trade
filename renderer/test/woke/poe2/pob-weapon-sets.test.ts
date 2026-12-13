@@ -10,6 +10,7 @@ import { treeAhead, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { toTreeNodes } from '@/web/woke/pob-builds/poe2/tree-nodes'
 import { poe2GemTip, poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
+import { GEMLING_QUALITY_LABEL } from '@/web/woke/ui/tooltip/poe2/gem-tip'
 import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '@/web/woke/search/poe2/cards'
 
@@ -137,6 +138,24 @@ describe("PoE 2's full gem tooltip", () => {
     // GGG's recommended supports are left out (Guy: redundant).
     expect(all.join('\n')).not.toMatch(/Recommended supports/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
+  })
+
+  it("shows what quality also adds for a Gemling with Advanced Thaumaturgy, under the normal quality line (Guy: Incendiary Shot)", () => {
+    // The game files' second quality stats (GrantedEffectQualityStats.AltStats).
+    expect(gems['Incendiary Shot'].altQuality).toBe('Fires +4 fragments per shot')
+    expect(gems.Fireball.altQuality).toBe('+10% chance to fire 8 additional Projectiles in a circle')
+    const all = lines(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'], variant: '5' }))
+    const q = all.indexOf('Additional Effects From 20% Quality:')
+    expect(all.slice(q, q + 4)).toEqual([
+      'Additional Effects From 20% Quality:',
+      '+15% increased Ignite duration for each Fragment in a single hit',
+      GEMLING_QUALITY_LABEL,
+      'Fires +4 fragments per shot'
+    ])
+    // Most skills have one; a gem without (a support with none) shows no heading.
+    expect(Object.values(gems).filter(g => g.altQuality).length).toBeGreaterThan(250)
+    const none = Object.entries(gems).find(([n, g]) => !g.altQuality && text.gem(n))!
+    expect(lines(poe2GemTip(none[0], text.gem(none[0])!, { levels: none[1] }))).not.toContain(GEMLING_QUALITY_LABEL)
   })
 
   it('joins a wrapped stat into one labelled line, and a wrapped quality sentence with a space (bug hunt POB-4, POB-5)', () => {
