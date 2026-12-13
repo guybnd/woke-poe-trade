@@ -47,13 +47,29 @@ export function placedNodes (tree: Poe2PassiveTree, asc: string | null): Map<num
     out.set(id, { ...n, name: n.kind === 'asc' && n.name === '' ? '' : read.name, stats: read.stats, icon: read.icon })
   }
   const mine = [...out.values()].filter(n => n.asc === drawn)
-  if (!mine.length) return out
+  const fit = fitAscendancy(mine)
+  if (!fit) return out
+  const { cx, cy, k } = fit
+  for (const n of mine) out.set(n.id, { ...n, x: (n.x - cx) * k, y: (n.y - cy) * k, placed: true })
+  return out
+}
+
+// Where an ascendancy's nodes sit and how much they shrink to fit the hole.
+function fitAscendancy (mine: Array<{ x: number, y: number }>): { cx: number, cy: number, k: number } | null {
+  if (!mine.length) return null
   const cx = mine.reduce((s, n) => s + n.x, 0) / mine.length
   const cy = mine.reduce((s, n) => s + n.y, 0) / mine.length
   const span = Math.max(1, ...mine.map(n => Math.hypot(n.x - cx, n.y - cy)))
-  const k = Math.min(1, HOLE / span)
-  for (const n of mine) out.set(n.id, { ...n, x: (n.x - cx) * k, y: (n.y - cy) * k, placed: true })
-  return out
+  return { cx, cy, k: Math.min(1, HOLE / span) }
+}
+
+// How much the build's ascendancy shrinks in the middle (1: not at all), so
+// its art shrinks with it and frames don't overlap.
+export function ascendancyScale (tree: Poe2PassiveTree, asc: string | null): number {
+  const found = asc ? tree.ascendancy(asc) : undefined
+  if (!found) return 1
+  const drawn = found.asc.variantOf ?? found.asc.id
+  return fitAscendancy(tree.file.nodes.filter(n => n.asc === drawn))?.k ?? 1
 }
 
 // Drawn size in tree units; 0: not drawn (other ascendancies, masteries).

@@ -70,14 +70,30 @@ export function iconSizeOf (node) {
 
 export const iconKey = (size, icon) => `${size}:${icon}`
 
-/** Every icon the tree draws, as { key, icon, size }, in a stable order. */
-export function iconsOf (nodes) {
+/**
+ * Every icon the tree draws, as { key, icon, size }, in a stable order: the
+ * nodes' own, and the icons a class or ascendancy reads some nodes with
+ * (Witch's over Sorceress's, Abyssal Lich's over Lich's), at that node's size.
+ */
+export function iconsOf (tree) {
   const out = new Map()
-  for (const n of nodes) {
+  const add = (size, icon) => {
+    const key = iconKey(size, icon)
+    if (!out.has(key)) out.set(key, { key, icon, size })
+  }
+  const byId = new Map(tree.nodes.map(n => [n.id, n]))
+  for (const n of tree.nodes) {
     const size = iconSizeOf(n)
-    if (!size) continue
-    const key = iconKey(size, n.icon)
-    if (!out.has(key)) out.set(key, { key, icon: n.icon, size })
+    if (size) add(size, n.icon)
+  }
+  const swaps = (tree.classes ?? []).flatMap(c => [c.overrides ?? {}, ...(c.ascendancies ?? []).map(a => a.overrides ?? {})])
+  for (const map of swaps) {
+    for (const [id, overrideId] of Object.entries(map)) {
+      const n = byId.get(Number(id))
+      const icon = tree.overrides?.[overrideId]?.icon
+      const size = n && icon ? iconSizeOf({ ...n, icon }) : null
+      if (size) add(size, icon)
+    }
   }
   return [...out.values()].sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
 }
@@ -151,7 +167,7 @@ async function main () {
   }
 
   // Icons.
-  const icons = iconsOf(tree.nodes)
+  const icons = iconsOf(tree)
   const iconItems = []
   const failed = []
   for (const it of icons) {

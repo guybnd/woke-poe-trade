@@ -16,9 +16,22 @@ const art = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'images/poe2-tree/art.j
 
 describe('PoE 2 tree art', () => {
   it('has an icon for every node the tree draws with one (rerun build-poe2-tree-art.mjs after a tree update)', () => {
-    const missing = iconsOf(tree.nodes).filter(i => !art.sheets.icons.coords[i.key]).map(i => i.key)
+    const missing = iconsOf(tree).filter(i => !art.sheets.icons.coords[i.key]).map(i => i.key)
     expect(missing).toEqual([])
     expect(Object.keys(art.sheets.icons.coords).length).toBeGreaterThan(700)
+  })
+
+  it('has the icons classes and ascendancies swap in (Abyssal Lich, Witch over Sorceress)', () => {
+    const lich = tree.classes.flatMap(c => c.ascendancies).find(a => a.variantOf && a.overrides)!
+    const [id, overrideId] = Object.entries(lich.overrides!)[0]
+    const node = tree.nodes.find(n => n.id === Number(id))!
+    const icon = tree.overrides[overrideId].icon
+    expect(art.sheets.icons.coords[`${iconSizeOf({ ...node, icon })}:${icon}`]).toBeDefined()
+  })
+
+  it('draws the Lich phylactery as a jewel socket, not an ascendancy frame', () => {
+    const socket = tree.nodes.find(n => n.asc && n.kind === 'jewel')!
+    expect(frameOf(socket, false)).toBe('jewelOff')
   })
 
   it('has every frame the drawing asks for, on and off', () => {

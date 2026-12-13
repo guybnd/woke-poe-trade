@@ -42,6 +42,7 @@ export function iconSizeOf (n: Pick<Poe2TreeNode, 'kind' | 'icon'>): IconSize | 
 export function frameOf (n: Pick<Poe2TreeNode, 'kind' | 'asc' | 'anyAttribute' | 'attributes'>, on: boolean): string | null {
   const s = on ? 'On' : 'Off'
   if (n.kind === 'ascstart') return 'ascStart'
+  if (n.kind === 'jewel') return `jewel${s}`
   if (n.asc) return n.kind === 'small' ? `ascSmall${s}` : `ascLarge${s}`
   switch (n.kind) {
     case 'small': return n.anyAttribute ? `plus${s}` : `small${s}`

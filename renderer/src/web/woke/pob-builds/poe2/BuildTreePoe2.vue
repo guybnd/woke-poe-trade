@@ -85,7 +85,7 @@ import PinButton from '../../pins/PinButton.vue'
 import type { Pin } from '../../pins/pins'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
-import { ascendancyIn, HOLE, nodeRadius, placedNodes, withAttributes } from './tree-view'
+import { ascendancyIn, ascendancyScale, HOLE, nodeRadius, placedNodes, withAttributes } from './tree-view'
 import { frameOf, iconSizeOf, loadPoe2TreeArt } from './tree-art'
 import type { Poe2TreeArt } from './tree-art'
 import { oldTreeNote } from './old-tree'
@@ -120,6 +120,8 @@ loadPoe2TreeArt().then(a => { art.value = a }, () => {})
 // the middle of the tree (where the game shows it) and the rest left out.
 const ascendancy = computed(() => data.value && shown.value ? ascendancyIn(data.value, shown.value) : null)
 const tree = computed<Map<number, TreeNode> | null>(() => data.value ? placedNodes(data.value, ascendancy.value) : null)
+// The ascendancy's art shrinks as its layout does.
+const ascScale = computed(() => data.value ? ascendancyScale(data.value, ascendancy.value) : 1)
 const nodeOf = computed(() => {
   const t = tree.value
   return withAttributes(id => t?.get(id), shown.value?.attributes)
@@ -260,7 +262,8 @@ function draw () {
   // Nodes: the game's art, as PoE 1's tree draws. Zoomed out, where the art
   // is a speck, a taken node also gets a dot that never gets smaller than a
   // few pixels, so the build stands out.
-  const margin = 300 * v.zoom
+  // Screen pixels: the biggest frame, or the dots and rings zoomed out.
+  const margin = Math.max(300 * v.zoom, 12 * px)
   for (const n of t.values()) {
     const col = stateColour(n.id)
     const base = nodeRadius(n)
@@ -324,12 +327,13 @@ function drawArt (g: CanvasRenderingContext2D, a: Poe2TreeArt, n: TreeNode, on: 
   const coords = a.file.sheets.icons.coords
   const ic = size ? coords[`${size}:${n.icon}`] ?? coords[`${size}:${raw.icon}`] : undefined
   if (!fc && !ic) return 0
+  const k = n.placed ? ascScale.value : 1
   if (ic && size) {
-    const u = a.file.icons[size]
+    const u = a.file.icons[size] * k
     g.drawImage(on ? a.icons : a.iconsOff, ic[0], ic[1], ic[2], ic[3], n.x - u / 2, n.y - u / 2, u, u)
   }
-  if (fc && fu) g.drawImage(a.frames, fc[0], fc[1], fc[2], fc[3], n.x - fu[0] / 2, n.y - fu[1] / 2, fu[0], fu[1])
-  return fu ? fu[0] / 2 : (size ? a.file.icons[size] / 2 : 0)
+  if (fc && fu) g.drawImage(a.frames, fc[0], fc[1], fc[2], fc[3], n.x - fu[0] * k / 2, n.y - fu[1] * k / 2, fu[0] * k, fu[1] * k)
+  return (fu ? fu[0] / 2 : (size ? a.file.icons[size] / 2 : 0)) * k
 }
 
 watch(tip, (t) => { if (!t && hovered.value) hovered.value = null })
