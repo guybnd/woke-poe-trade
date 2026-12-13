@@ -140,6 +140,7 @@
       </template>
 
       <template v-else-if="lookup">
+        <TipSourceChip v-if="lookup.model.source" :source="lookup.model.source" />
         <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
         <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block">
           <div v-for="(line, l) in lines" :key="l">
@@ -232,6 +233,7 @@ import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
 import TipLevelBar from './TipLevelBar.vue'
+import TipSourceChip from './TipSourceChip.vue'
 import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'

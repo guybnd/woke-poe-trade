@@ -4,7 +4,7 @@
 // and the uncut gem that makes it. Kept apart from tip.ts (which loads the
 // wiki pack and the base data) so Ctrl+Space's gem cards draw it too.
 import { parseGemVariant } from '../tip-content'
-import type { TipLine, TipModel, TipTone, TipFrame } from '../tip-content'
+import type { TipLine, TipModel, TipTone, TipFrame, TipSource } from '../tip-content'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
@@ -60,6 +60,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     base: g.tags?.length ? g.tags.join(', ') : undefined,
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
     ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
+    // PoE 2 has no gem vendors: the uncut gem that makes it, as a chip under the name.
+    source: poe2GemSource(g),
     sections: present([
       figures,
       req && req > 1 ? [[{ text: 'Requires ', tone: 'label' }, { text: `Level ${req}`, tone: 'value' }]] : [],
@@ -69,9 +71,7 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
       L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
       // What quality also adds for a Gemling Legionnaire with Advanced
       // Thaumaturgy (the game files' second quality stats).
-      L?.altQuality ? [line(L.quality ? GEMLING_QUALITY_LABEL : GEMLING_ONLY_LABEL, 'label'), line(L.altQuality, 'mod')] : [],
-      // PoE 2 has no gem vendors: the uncut gem that makes it.
-      [uncutTipLine(g)]
+      L?.altQuality ? [line(L.quality ? GEMLING_QUALITY_LABEL : GEMLING_ONLY_LABEL, 'label'), line(L.altQuality, 'mod')] : []
     ])
   }
 }
@@ -87,10 +87,13 @@ export function poe2GemRange (g: Poe2Gem, L: Poe2GemLevels | undefined): { min: 
   return { min, max }
 }
 
-// The uncut gem line, naming the uncut gem so it can show that gem's tooltip.
-function uncutTipLine (g: Poe2Gem): TipLine {
+// The uncut gem chip: the uncut gem by name (its art and tooltip) and the
+// lowest level that cuts it; a lineage support or granted skill in words.
+export function poe2GemSource (g: Poe2Gem): TipSource {
   const u = uncutOf(g)
-  return [{ text: uncutLine(u)!, tone: 'dim', ...('level' in u ? { item: UNCUT_NAME[u.kind] } : {}) }]
+  const title = uncutLine(u)!
+  if ('level' in u) return { text: UNCUT_NAME[u.kind], item: UNCUT_NAME[u.kind], level: u.level, title }
+  return { text: u.kind === 'lineage' ? 'Lineage: drops from bosses, or trade' : 'Not cut from an uncut gem', title }
 }
 
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]

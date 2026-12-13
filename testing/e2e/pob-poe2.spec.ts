@@ -72,7 +72,11 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(gemTip).toContainText('Cast Time: 0.25 sec')
   await expect(gemTip).toContainText('Critical Hit Chance: 8%')
   await expect(gemTip).toContainText(/Deals \d+ to \d+ Fire Damage/)
-  await expect(gemTip).toContainText('Cut from an Uncut Skill Gem of level 13 or higher')
+  // The uncut gem that cuts it, as a chip under the name.
+  const source = gemTip.locator('[data-tip="gem-source"]')
+  await expect(source).toContainText('Uncut Skill Gem')
+  await expect(source).toContainText('level 13+')
+  await expect(source.locator('img.w-game-icon')).toBeVisible()
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 gem tooltip')
   await overlay.page.mouse.move(5, 5)

@@ -19,7 +19,13 @@ export interface TipModel {
   // A gem whose numbers change by level: the level shown, and the range the
   // mouse wheel moves it through (TipLevelBar.vue).
   level?: { at: number, min: number, max: number }
+  // A PoE 2 gem: the uncut gem that cuts it, as a chip under the name (TipSourceChip.vue).
+  source?: TipSource
 }
+
+// `item`: the uncut gem, for its art and tooltip; `level`: the lowest level
+// that cuts the gem; `title`: the whole sentence, on hover.
+export interface TipSource { text: string, item?: string, level?: number, title: string }
 
 type Range = [number, number]
 

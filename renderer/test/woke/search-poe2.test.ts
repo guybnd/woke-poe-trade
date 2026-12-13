@@ -260,7 +260,7 @@ describe('PoE 2 cards with the wiki text', () => {
     // No level line: the level is the wheel's level bar, once its numbers are in.
     expect(lines.some(l => l.startsWith('Level:'))).toBe(false)
     expect(lines.some(l => l.startsWith('Launch a spray'))).toBe(true)
-    expect(lines.some(l => /^Cut from an Uncut Skill Gem/.test(l))).toBe(true)
+    expect(tip.source).toMatchObject({ text: 'Uncut Skill Gem', item: 'Uncut Skill Gem' })
     // No Tags, Attribute, Gem tier or Requires level rows: they're in the tooltip.
     expect(card.sections[0].rows!.map(r => r.label)).toEqual(['poe.ninja'])
   })

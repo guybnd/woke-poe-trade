@@ -160,7 +160,10 @@ describe('tips/gems.json from the game', () => {
   })
 
   it('shows Arc at level 20 as the game does', () => {
-    const lines = flat(gemTip('Arc', gems.Arc, '20/20').sections)
+    const arc = gemTip('Arc', gems.Arc, '20/20')
+    // PoE 1 gems come from vendors: no PoE 2 uncut gem chip.
+    expect(arc.source).toBeUndefined()
+    const lines = flat(arc.sections)
     expect(lines).toEqual(expect.arrayContaining(['Level: 20', 'Cost: 29 Mana', 'Cast Time: 0.60 sec', 'Requires Level 70, 155 Int', 'Deals 198 to 1122 Lightning Damage', 'Chains +7 Times']))
   })
 

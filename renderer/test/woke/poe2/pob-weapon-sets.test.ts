@@ -133,8 +133,9 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all).toContain('Deals 120 to 181 Fire Damage')
     expect(all).toContain('10 maximum Stages')
     expect(all).toContain('20% more Cast Speed')
-    // Every PoE 2 gem tooltip names the uncut gem that makes it.
-    expect(all).toContain('Cut from an Uncut Skill Gem of level 13 or higher')
+    // Every PoE 2 gem tooltip names the uncut gem that makes it, as a chip under the name (not a foot line).
+    expect(tip.source).toEqual({ text: 'Uncut Skill Gem', item: 'Uncut Skill Gem', level: 13, title: 'Cut from an Uncut Skill Gem of level 13 or higher' })
+    expect(all.some(l => l.startsWith('Cut from'))).toBe(false)
     // GGG's recommended supports are left out (Guy: redundant).
     expect(all.join('\n')).not.toMatch(/Recommended supports/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
@@ -260,8 +261,14 @@ describe("PoE 2's full gem tooltip", () => {
     const daze = poe2GemTip('Daze', text.gem('Daze')!, { levels: gems.Daze, variant: '1' })
     expect(daze.level).toBeUndefined()
     expect(lines(daze).some(l => l.startsWith('Level:'))).toBe(false)
-    // The uncut gem line shows that gem's tooltip where it can be hovered.
-    expect(tip.sections.flat().flat().find(p => p.text.startsWith('Cut from'))?.item).toBe('Uncut Skill Gem')
+    // The uncut gem chip names that gem, for its art and tooltip.
+    expect(tip.source?.item).toBe('Uncut Skill Gem')
+    // A support: the Uncut Support Gem at its tier (Guy's example, Magnified Area I and II).
+    expect(poe2GemTip('Magnified Area I', text.gem('Magnified Area I')!).source).toMatchObject({ text: 'Uncut Support Gem', item: 'Uncut Support Gem', level: 1 })
+    expect(poe2GemTip('Magnified Area II', text.gem('Magnified Area II')!).source?.level).toBe(3)
+    // A skill no uncut gem makes in 1.0: words, no uncut gem art.
+    expect(daze.source).toMatchObject({ text: 'Not cut from an uncut gem' })
+    expect(daze.source?.item).toBeUndefined()
   })
 
   it("shows a Spirit gem's reservation and cooldown", () => {
