@@ -37,6 +37,13 @@ history:
     to: Done
     user: Agent
     date: '2026-12-13T03:18:23.851Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-13T03:38:27.930Z'
+    comment: >-
+      Follow-up PR 1518 merged: picked header numbers (DPS always) keep their
+      bar and range; PR 1484 had hidden them.
+    id: a-2026-12-13t03-38-27-930z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1515'
 needsAction: null
 reviewState: null
