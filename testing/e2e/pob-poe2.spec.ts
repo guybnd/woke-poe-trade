@@ -53,6 +53,8 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(detail).not.toContainText('Gems by uncut gem')
   await expect(detail.locator('[class*="skills"]').filter({ hasText: 'Flameblast' }).locator('img.w-game-icon').first()).toBeVisible()
   await expect(detail.locator('[class*="supports"]').filter({ hasText: 'Controlled Destruction' }).locator('img.w-game-icon').first()).toBeVisible()
+  // No item named: the pin sits on the skill line, no empty row above it.
+  await expect(detail.locator('[class*="skills"]').filter({ hasText: 'Flameblast' }).first().locator('button[aria-pressed]')).toHaveCount(1)
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 leveling skills')
   // PoE 2 has no gem vendors: the switch's other view lists the build's gems by the uncut gem that cuts them.

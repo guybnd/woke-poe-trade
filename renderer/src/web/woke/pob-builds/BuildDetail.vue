@@ -59,7 +59,8 @@
             @click="toggleGemMarks">● Mine</button>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
-          <div :class="$style.link">
+          <!-- PoE 2 with no item named: no row of its own, the pin sits on the skill line. -->
+          <div v-if="!poe2 || g.label || g.slot" :class="$style.link">
             <!-- PoE 2 has no linked sockets: supports sit in the skill gem. -->
             <SocketDots v-if="!poe2" :colours="linkColours(g)" />
             <span v-if="linkItem(g)" :class="$style.linkItem" class="ml-auto text-xs whitespace-nowrap"
@@ -70,9 +71,10 @@
           <!-- The skill(s), then its supports under it, each with its icon. -->
           <div :class="$style.skills">
             <GemName v-for="(x, j) in chain(g).skills" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
+            <PinButton v-if="poe2 && !g.label && !g.slot" :class="$style.rowPin" class="ml-auto" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
           <div v-if="chain(g).supports.length" :class="$style.supports">
-            <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" size="sm" />
+            <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
           </div>
         </div>
         <WEmpty v-if="!shownLinks.length" icon="fas fa-gem">No gem groups in this skill set.</WEmpty>
@@ -786,9 +788,9 @@ function run (p: Promise<unknown>) {
 }
 .gemName { flex: none; max-width: 62%; }
 .gemSwitch { align-self: flex-start; margin-top: 6px; }
-/* Skills view: the skill a size up, its supports under it. */
-.skills { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; font-size: var(--w-fs-lg); }
-.supports { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; padding: 2px 0 0 14px; font-size: var(--w-fs-md); }
+/* Skills view: the skill, its supports under it at the same size. */
+.skills { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; font-size: var(--w-fs-lg); }
+.supports { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; padding: 2px 0 0 14px; font-size: var(--w-fs-lg); }
 .src { min-width: 0; }
 button.next:hover { border-color: var(--w-line-strong); }
 .rowWrap {
