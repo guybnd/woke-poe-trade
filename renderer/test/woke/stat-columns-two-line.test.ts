@@ -51,7 +51,7 @@ Your other Modifiers to Rarity of Items found do not apply
 { Unique Modifier }
 -25(-30--20)% to all Elemental Resistances`)._unsafeUnwrap()
     const stats = initUiModFilters(item, { searchStatRange: 10 } as Parameters<typeof initUiModFilters>[1])
-    const rarity = stats.find(s => s.statRef.includes('Your other Modifiers'))!
+    const rarity = stats.find((s): s is StatFilter => !s.group && s.statRef.includes('Your other Modifiers'))!
     expect(rarity).toBeDefined()
     const [column] = pickStatColumns([{ ...rarity, disabled: false }])
     expect(column).toBeDefined()
