@@ -267,7 +267,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(poe2GemTip('Magnified Area I', text.gem('Magnified Area I')!).source).toMatchObject({ text: 'Uncut Support Gem', item: 'Uncut Support Gem', level: 1 })
     expect(poe2GemTip('Magnified Area II', text.gem('Magnified Area II')!).source?.level).toBe(3)
     // A skill no uncut gem makes in 1.0: words, no uncut gem art.
-    expect(daze.source).toMatchObject({ text: 'Not cut from an uncut gem' })
+    expect(daze.source).toMatchObject({ text: 'No uncut gem: an item, ascendancy or passive grants it' })
     expect(daze.source?.item).toBeUndefined()
   })
 

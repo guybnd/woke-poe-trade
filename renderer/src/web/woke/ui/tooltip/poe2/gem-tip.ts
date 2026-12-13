@@ -93,7 +93,8 @@ export function poe2GemSource (g: Poe2Gem): TipSource {
   const u = uncutOf(g)
   const title = uncutLine(u)!
   if ('level' in u) return { text: UNCUT_NAME[u.kind], item: UNCUT_NAME[u.kind], level: u.level, title }
-  return { text: u.kind === 'lineage' ? 'Lineage: drops from bosses, or trade' : 'Not cut from an uncut gem', title }
+  // The hover tooltip takes no mouse, so the chip's words say it all.
+  return { text: u.kind === 'lineage' ? 'Lineage support: drops from bosses, or trade' : 'No uncut gem: an item, ascendancy or passive grants it', title }
 }
 
 const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]

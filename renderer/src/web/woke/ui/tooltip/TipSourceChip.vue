@@ -6,7 +6,7 @@
     <span v-item-tip="source.item ? { name: source.item } : null" :class="$style.chip" :title="source.title">
       <WIcon v-if="source.item" :item="source.item" size="lg" title="" fallback="fas fa-gem" />
       <span>{{ source.text }}</span>
-      <span v-if="source.level != null" :class="$style.level">level {{ source.level }}+</span>
+      <span v-if="source.level != null" :class="$style.level" style="white-space: nowrap">level {{ source.level }}+</span>
     </span>
   </div>
 </template>
@@ -31,7 +31,7 @@ defineProps<{ source: TipSource }>()
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.55);
   color: var(--w-r-normal, #c8c8c8);
-  white-space: nowrap;
+  text-align: left;
 }
 .level { color: #fff; }
 </style>
