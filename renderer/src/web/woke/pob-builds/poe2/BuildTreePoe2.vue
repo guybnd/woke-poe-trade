@@ -214,13 +214,15 @@ let cacheFresh = false
 let redraw = 0
 // The view changed by the mouse wheel: the old picture scaled may stand in.
 let wheeling = false
+// The view the last wheel notch left: a pan (drag, keys) moves it and ends the wheel.
+let wheelView: { ox: number, oy: number, zoom: number } | null = null
 // Something the tree shows changed: draw it again.
 function invalidate () { cacheFresh = false; clearTimeout(redraw); schedule() }
 // A notch at max or min zoom changes nothing and doesn't count.
 function wheel (e: WheelEvent) {
   const was = view.value.zoom
   zoom(e)
-  if (view.value.zoom !== was) wheeling = true
+  if (view.value.zoom !== was) { wheeling = true; wheelView = { ox: view.value.ox, oy: view.value.oy, zoom: view.value.zoom } }
 }
 
 function draw () {
@@ -240,6 +242,8 @@ function draw () {
     if (pattern) { g.fillStyle = pattern; g.fillRect(0, 0, c.width, c.height) }
   }
   const px = pxRatio()
+  // Panning after a notch would drag the stretched picture's gaps along: paint.
+  if (wheeling && (!wheelView || v.ox !== wheelView.ox || v.oy !== wheelView.oy || v.zoom !== wheelView.zoom)) wheeling = false
   // Zooming with the wheel: the old picture scaled until the wheel rests,
   // then drawn sharp, even when zooming out leaves it short of the edges:
   // the panel was cleared to the background above, so they show plain
