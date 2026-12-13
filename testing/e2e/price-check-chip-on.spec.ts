@@ -20,8 +20,10 @@ async function fakeTrade (page: Page) {
   }))
 }
 
-// What a glance sees: the chip's background and text colour.
+// What a glance sees: the chip's background and text colour, with the mouse
+// off it (a hovered chip brightens either way).
 async function look (chip: Locator) {
+  await chip.page().mouse.move(0, 0)
   return await chip.evaluate((el) => {
     const s = getComputedStyle(el)
     return `${s.backgroundColor} ${s.color}`
@@ -73,16 +75,21 @@ async function checkChips (overlay: Overlay, label: string) {
   await overlay.snap(`${label} chips flipped`)
 }
 
-test('PoE 1 magic ring: chips are lit while they apply, dim while they don\'t', async ({ overlay }) => {
-  await fakeTrade(overlay.page)
-  await overlay.boot()
-  await overlay.copyItem('items/magic-ring.txt')
-  await checkChips(overlay, 'poe1')
-})
+// Hybrid (the game look) is the default theme; Modern is the plain look.
+for (const theme of ['hybrid', 'modern']) {
+  test(`PoE 1 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+    await fakeTrade(overlay.page)
+    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.boot()
+    await overlay.copyItem('items/magic-ring.txt')
+    await checkChips(overlay, `poe1 ${theme}`)
+  })
 
-test('PoE 2 magic ring: chips are lit while they apply, dim while they don\'t', async ({ overlay }) => {
-  await fakeTrade(overlay.page)
-  await overlay.boot({ game: 'poe2' })
-  await overlay.copyItem('poe2/MagicRingLifeCast.txt')
-  await checkChips(overlay, 'poe2')
-})
+  test(`PoE 2 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+    await fakeTrade(overlay.page)
+    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.boot({ game: 'poe2' })
+    await overlay.copyItem('poe2/MagicRingLifeCast.txt')
+    await checkChips(overlay, `poe2 ${theme}`)
+  })
+}

@@ -56,12 +56,13 @@
           :filter="filters.veiled" :text="t('item.veiled')" />
         <filter-btn-logical v-if="filters.foil"
           :filter="filters.foil" :text="t('item.foil_unique')" />
-        <filter-btn-logical v-if="filters.mirrored && !filters.mirrored.hidden" active
+        <!-- Lit only on "Not mirrored": a plain "Mirrored" sends nothing (pathofexile-trade.ts). -->
+        <filter-btn-logical v-if="filters.mirrored && !filters.mirrored.hidden" :active="filters.mirrored.disabled"
           :filter="filters.mirrored" :text="t(filters.mirrored.disabled ? 'item.not_mirrored' : 'item.mirrored')" />
         <filter-btn-logical v-if="filters.notCatalysed" data-not-catalysed
           title="Only items without catalyst quality."
           :filter="filters.notCatalysed" :text="t('item.not_catalysed')" />
-        <filter-btn-logical v-if="filters.split && !filters.split.hidden" active
+        <filter-btn-logical v-if="filters.split && !filters.split.hidden" :active="filters.split.disabled"
           :filter="filters.split" :text="t(filters.split.disabled ? 'item.not_split' : 'item.split')" />
       </div>
       <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a

@@ -127,7 +127,7 @@ button.w-chip:hover { color: var(--w-fg); }
   border-color: var(--w-chip-line);
   background: transparent;
 }
-:root[data-woke-look="game"] #price-window .filter-name-chips > :is(.w-skin-chip, .filter-name-corrupted):not(.on):hover { color: var(--w-gold-hi); border-color: var(--w-frame-hi); }
+:root[data-woke-look="game"] #price-window .filter-name-chips > :is(.w-skin-chip, .filter-name-corrupted):not(.on):hover { color: var(--w-gold); border-color: var(--w-chip-line); }
 :root[data-woke-look="game"] #price-window .filter-name-chips > :is(.w-skin-chip, .filter-name-corrupted).on {
   color: var(--w-gold-hi);
   border-color: var(--w-frame-hi);
