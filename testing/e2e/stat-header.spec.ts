@@ -2,6 +2,7 @@
 // the filter well; clicking one picks its filter and opens its row under the header,
 // clicking it again unpicks it. Neither spends a search.
 import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 const poe = (config: any) => {
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
@@ -51,3 +52,26 @@ test('armour header: one number per defence', async ({ overlay }) => {
   await expect(overlay.page.locator('#price-window .w-poe-row', { hasText: 'Evasion Rating' })).toBeVisible()
   await overlay.snap('stat header armour')
 })
+
+// Bug report (2026-12-13): a 288 DPS weapon (278-347) looked like it had no bar: a
+// low roll left a few pixels of fill. The big numbers' bars mark the value with a lit
+// tick at the fill's end, in both games.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(game === 'poe2'
+      ? { game, patch: (config: any) => { poe(config); poe2League(config) } }
+      : { patch: poe })
+    await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
+    const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
+    await expect(dps).toBeVisible()
+    const tick = await dps.locator('b').first().evaluate(el => {
+      const s = getComputedStyle(el, '::after')
+      return { content: s.content, width: s.width, display: s.display, html: el.closest('[data-cell]')!.outerHTML }
+    })
+    expect(tick.content, tick.html).not.toBe('none')
+    expect(tick.display, tick.html).not.toBe('none')
+    expect(tick.width, tick.html).toBe('2px')
+    await overlay.snap(`stat header ${game} dps tick`)
+  })
+}

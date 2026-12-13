@@ -166,7 +166,21 @@ function onClick (e: MouseEvent) {
   background: linear-gradient(90deg, #6b5636, var(--w-gold-hi));
 }
 .big .track { height: 4px; }
+/* Where the value sits in its range, so a low roll (288 of 278-347) doesn't read as
+ * an empty bar: a lit tick at the fill's end, on the big numbers only. */
+.big .track > b::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  right: -1px;
+  width: 2px;
+  border-radius: 1px;
+  background: #f4ead2;
+  box-shadow: 0 0 3px rgba(0, 0, 0, .9);
+}
 .track.off > b { background: var(--w-faint) !important; opacity: .45; }
+.track.off > b::after { display: none; }
 /* PoE 1 / PoE 2 art: a sunken track and the stat's colour dyed down, with a lit
  * top edge, like the tooltip's roll bars. */
 :global(:root[data-woke-art]) .track {
