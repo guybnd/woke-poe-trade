@@ -8,7 +8,8 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { CURRENCY_TYPE, applyCurrency, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
-import { gateConds, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvGate, lvOn, setLvCurrency, setLvGate, setLvOn } from '@/web/woke/loot-filter/levelling'
+import { gateConds, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvGate, lvOn, setLvCurrency, setLvEssences, setLvGate, setLvOn } from '@/web/woke/loot-filter/levelling'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
@@ -83,8 +84,37 @@ describe('levelling', () => {
     // Back to the list's own choice: the key goes.
     setLvCurrency(c, 'Scroll of Wisdom', true)
     expect(Object.keys(c.catMode)).toEqual(['lv:Orb of Scouring'])
-    expect(isLvDefault('Portal Scroll')).toBe(true)
+    expect(isLvDefault('Portal Scroll', c)).toBe(true)
   })
+
+  // Bug hunt 13 Dec (L4): with the low essences switched off, adding one by
+  // hand took the "list's own choice" path and wrote nothing, so it stayed off.
+  for (const [game, essence] of [['poe1', 'Weeping Essence of Greed'], ['poe2', 'Lesser Essence of Battle']] as const) {
+    it(`${game}: a low essence added by hand stays on when the essences switch is off`, () => {
+      lootGame.value = game
+      try {
+        const c = defaultCurrency()
+        setLvEssences(c, false)
+        expect(lvCurrencyOf(c, essence)).toBeNull()
+        setLvCurrency(c, essence, true)
+        expect(c.catMode).toMatchObject({ [`lv:${essence}`]: 1 })
+        expect(lvCurrencyOf(c, essence)).toMatchObject({ step: 2 })
+        expect(lvAdded(c)).toEqual([essence])
+        // Taken off again: back to the switch's choice, the key goes.
+        setLvCurrency(c, essence, false)
+        expect(Object.keys(c.catMode).filter(k => k.startsWith('lv:'))).toEqual([])
+        // Switch on: the list has it, so on writes nothing and off writes 0.
+        setLvEssences(c, true)
+        setLvCurrency(c, essence, true)
+        expect(Object.keys(c.catMode).filter(k => k.startsWith('lv:'))).toEqual([])
+        setLvCurrency(c, essence, false)
+        expect(c.catMode).toMatchObject({ [`lv:${essence}`]: 0 })
+        expect(lvCurrencyOf(c, essence)).toBeNull()
+      } finally {
+        lootGame.value = 'poe1'
+      }
+    })
+  }
 
   it('keeps a leveller\'s supplies visible below maps, the hideout too, and hides them by price in maps', () => {
     const doc = parseFilter(SEMI)

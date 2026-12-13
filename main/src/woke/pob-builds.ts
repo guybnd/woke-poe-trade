@@ -193,7 +193,6 @@ export const POE2_LINK_RULES: Array<{ re: RegExp, raw: (id: string) => string }>
   { re: /^https?:\/\/(?:www\.)?rentry\.co\/(\w+)\/?$/i, raw: id => `https://rentry.co/paste/${id}/raw` }
 ]
 
-const linkRules = () => activeGame() === 'poe2' ? POE2_LINK_RULES : LINK_RULES
 const LINK_SITES = {
   poe1: 'pobb.in, poe.ninja, maxroll, pob.codes, pastebin, rentry, poedb',
   poe2: 'pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin, rentry'
@@ -232,17 +231,35 @@ const SEB1_RE = /^(?:SEB1:|U0VCM[Q-Za-f])/
 export const SOLVED_EXILE_HOW = "Solved Exile links don't carry a PoB code. On the build's page press Share, then Copy build code, and paste that here"
 export const SOLVED_EXILE_CODE_HOW = "That's Solved Exile's own code, not a PoB code. On the build's page press Share, then Copy build code, and paste that here"
 
+// A link as players paste it: often without https:// ("pobb.in/abc"), or with
+// a ?query or #part on the end, which the sites' own links carry. A PoB code
+// never has a dot, so it can't look like host.tld/path.
+export function normalizeLink (input: string): string {
+  let text = input.trim()
+  if (/^(?:www\.)?[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/\S*$/i.test(text)) text = `https://${text}`
+  return /^https?:\/\//i.test(text) ? text.replace(/[?#].*$/, '') : text
+}
+
+// The address to download a pasted link's build from, or null when no rule takes it.
+export function buildLinkRaw (input: string, game = activeGame()): string | null {
+  const text = normalizeLink(input)
+  for (const rule of game === 'poe2' ? POE2_LINK_RULES : LINK_RULES) {
+    const m = rule.re.exec(text)
+    if (m) return rule.raw(m[1])
+  }
+  return null
+}
+
 async function fetchCode (input: string): Promise<string> {
   const text = input.trim()
   if (SOLVED_EXILE_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
-  for (const rule of linkRules()) {
-    const m = rule.re.exec(text)
-    if (!m) continue
-    const res = await fetch(rule.raw(m[1]), { headers: { 'User-Agent': 'woke-poe-trade' } })
+  const raw = buildLinkRaw(text)
+  if (raw) {
+    const res = await fetch(raw, { headers: { 'User-Agent': 'woke-poe-trade' } })
     if (!res.ok) throw new Error(`Couldn't download the build (${res.status})`)
     return await res.text()
   }
-  if (/^https?:\/\//i.test(text)) throw new Error(`That site isn't one PoB imports from (${LINK_SITES[activeGame()]}); paste the code instead`)
+  if (/^https?:\/\//i.test(normalizeLink(text))) throw new Error(`That site isn't one PoB imports from (${LINK_SITES[activeGame()]}); paste the code instead`)
   return text
 }
 

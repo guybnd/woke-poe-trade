@@ -216,7 +216,7 @@ const MOD_TYPES: Record<string, ModifierType> = {
 
 function parseStatLines (text: string, domain: string, category: ItemCategory | undefined, out: ListingStat[]) {
   const type = MOD_TYPES[domain] ?? ModifierType.Explicit
-  const lines = linesToStatStrings(text.split('\n'))
+  const lines = linesToStatStrings(text.split('\n'), true)
   let line = lines.next()
   while (!line.done) {
     const found = tryParseTranslation(line.value, type, category) ??

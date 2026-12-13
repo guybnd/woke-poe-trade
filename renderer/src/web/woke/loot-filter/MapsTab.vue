@@ -42,7 +42,7 @@ const poe2 = isPoe2Loot()
 const note = computed(() => {
   const from = drag.value ?? c.value.mapFrom
   if (poe2) {
-    if (!c.value.on) return 'Off: every waystone shows by its tier.'
+    if (!c.value.on) return 'Off: waystones show by their tier. At Uber strict and up, Strictness still hides normal and magic ones far under your map.'
     if (from <= 1) return 'Every waystone shows.'
     if (from > 16) return 'Plain waystones hide. Corrupted 7-mod and enchanted ones still show.'
     return `Waystones under tier ${from} hide. Corrupted 7-mod and enchanted ones still show.`

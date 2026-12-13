@@ -32,8 +32,14 @@ const CLASS_OF: Record<string, string> = {
 // Uncut gems' class depends on the name. Charms and flasks get no rows:
 // as rows the loot rules' catch-all would hide every one in the campaign;
 // the filter's own rules show them by quality and area (own-base2.ts).
+// The craft data files Baryas and the Inscribed Ultimatum under Misc Map
+// Items, but each is a class of its own in the game's class list (and on a
+// real copy's Item Class line: "Trial Coins", "Inscribed Ultimatums", which
+// item-facts.ts reads as the list's "Inscribed Ultimatum").
 function classOf2 (cat: string, name: string): string | undefined {
   if (cat === 'UncutSkillGem') return /Support/.test(name) ? 'Uncut Support Gems' : /Spirit/.test(name) ? 'Uncut Spirit Gems' : 'Uncut Skill Gems'
+  if (cat === 'MiscMapItem' && / Barya$/.test(name)) return 'Trial Coins'
+  if (cat === 'MiscMapItem' && /Inscribed Ultimatum$/.test(name)) return 'Inscribed Ultimatum'
   return CLASS_OF[cat]
 }
 

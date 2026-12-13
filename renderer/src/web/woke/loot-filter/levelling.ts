@@ -145,13 +145,16 @@ export function setLvEssences (c: Mode, on: boolean) {
   else next.lvess = 0
   c.catMode = next as CurrencySettings['catMode']
 }
-export function isLvDefault (name: string): boolean {
-  return byName().has(name) || lvEssenceTest(name) || lvSocketTest(name)
+// Whether the list has an item on with no `lv:` key of its own. The low
+// essences only while their switch is on: with it off, adding one by hand
+// must write `lv:<name>` 1 (lvCurrencyOf reads the same).
+export function isLvDefault (name: string, c: Mode): boolean {
+  return byName().has(name) || (lvEssenceTest(name) && lvEssences(c)) || lvSocketTest(name)
 }
 export function setLvCurrency (c: Mode, name: string, on: boolean) {
   const key = `lv:${name}`
   const next = Object.fromEntries(Object.entries(mode(c)).filter(([k]) => k !== key))
-  if (on !== isLvDefault(name)) next[key] = on ? 1 : 0
+  if (on !== isLvDefault(name, c)) next[key] = on ? 1 : 0
   c.catMode = next as CurrencySettings['catMode']
 }
 // Items added by hand that the list doesn't name.

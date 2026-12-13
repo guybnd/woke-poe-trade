@@ -47,3 +47,23 @@ describe('wornCompare across rings and flasks', () => {
     expect(wornCompare('Ring 1', ring('A'))?.result.summary).toBe('Already on your character.')
   })
 })
+
+describe('wornCompare off hand next to a two-handed weapon (PoE 1)', () => {
+  it('a two-handed sword holds both hands; a one-handed one leaves the off hand empty', () => {
+    personalOn.value = true
+    const wear = (base: string) => {
+      characterStatus.value = {
+        snapshot: { version: 1, account: 'a', readAt: 0, character: { name: 'whekq', league: 'Covens', class: 'Gladiator', level: 81 }, gear: [{ slot: 'Weapon 1', item: { rarity: 'RARE', name: 'Doom Edge', base, sockets: '', implicits: [], mods: [] } }], gems: [], tree: { nodes: [], clusterNodes: [], masteries: {}, jewels: [] } },
+        error: null,
+        pending: false,
+        auto: false,
+        nextAutoAt: 0
+      }
+    }
+    const shield: PobItem = { rarity: 'RARE', name: 'Kraken Bastion', base: 'Pinnacle Tower Shield', sockets: '', implicits: [], mods: [] }
+    wear('Reaver Sword')
+    expect(wornCompare('Weapon 2', shield)?.title).toBe('You hold Doom Edge in both hands')
+    wear('Jewelled Foil')
+    expect(wornCompare('Weapon 2', shield)?.title).toMatch(/slot is empty$/)
+  })
+})

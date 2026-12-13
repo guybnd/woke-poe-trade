@@ -100,6 +100,13 @@ function num (text: string | undefined): number | undefined {
   return m ? Number(m[0].replace(/,/g, '')) : undefined
 }
 
+// Item Class lines a copy spells otherwise than the game's own class list,
+// which is what a filter's Class names (data/poe2/filter-names.json, from the
+// game's ItemClasses): PoE 2's Inscribed Ultimatum copies as "Inscribed
+// Ultimatums". The filter can't name the copy's spelling (the game refuses an
+// unknown class), so the copy is read as the list's name.
+const COPY_CLASS: Record<string, string> = { 'Inscribed Ultimatums': 'Inscribed Ultimatum' }
+
 // Reads the facts straight from the clipboard text, using APT's parsed item
 // for the base type when it has one (it knows magic item affixes and unique bases).
 export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFacts {
@@ -108,7 +115,8 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
   const all = secs.flat()
   const line = (prefix: string) => all.find(l => l.startsWith(prefix))?.slice(prefix.length).trim()
 
-  const itemClass = head.find(l => l.startsWith('Item Class:'))?.slice('Item Class:'.length).trim()
+  const copyClass = head.find(l => l.startsWith('Item Class:'))?.slice('Item Class:'.length).trim()
+  const itemClass = copyClass != null ? COPY_CLASS[copyClass] ?? copyClass : undefined
   const rarityText = head.find(l => l.startsWith('Rarity:'))?.slice('Rarity:'.length).trim()
   const nameLines = head.filter(l => !l.startsWith('Item Class:') && !l.startsWith('Rarity:'))
 

@@ -120,6 +120,7 @@ import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
 import { ParsedItem, ItemCategory, ItemRarity } from '@/parser'
 import { priceCheckRequest } from '@/web/woke/ui/tooltip/item-price-check'
 import { sideRow, type SideRow } from './side-row'
+import { uniqueChaos } from './unique-chaos'
 import { familiesOf, familyRows, type Family } from '@/web/woke/related-family/family'
 import { isRelatedGroup, cardsFor, rewardOf, isFragmentSet, realDrops, recipeBook, recipesOf, recipeSum, recipeTitle, resolveParts } from '@/web/woke/related-family/recipe'
 import { loadTipDrops, loadTipDropTiers, loadTipItems, loadTipUniques, loadTipVestigial, loadUniqueMods, vItemTip } from '@/web/woke/ui/tooltip/item-tip'
@@ -206,13 +207,15 @@ function chaosOf (info: BaseType): number | null {
   const ns = info.namespace
   if (ns === 'UNIQUE') {
     // A unique on several bases (Precursor's Emblem) takes its cheapest, not the first base's.
-    const oneBase = (ITEM_BY_REF('UNIQUE', info.refName)?.length ?? 1) <= 1
-    const byBase = info.unique && oneBase ? findPriceByQuery({ ns, name: info.refName, variant: info.unique.base }) : null
-    if (byBase) return byBase.chaos
-    const rows = findPricesByName(ns, info.refName)
-    const plain = rows.filter(r => !/\b\dL\b/.test(r.variant ?? ''))
-    const pick = (plain.length ? plain : rows).map(r => r.chaos)
-    if (pick.length) return Math.min(...pick)
+    // PoE 2: its own base, never a Runemastered copy's row (unique-chaos.ts).
+    const chaos = uniqueChaos({
+      base: info.unique?.base,
+      oneBase: (ITEM_BY_REF('UNIQUE', info.refName)?.length ?? 1) <= 1,
+      poe2: isPoe2Data(),
+      byBase: base => findPriceByQuery({ ns, name: info.refName, variant: base }),
+      rows: findPricesByName(ns, info.refName)
+    })
+    if (chaos != null) return chaos
   }
   return findPriceByQuery({ ns, name: info.refName, variant: undefined })?.chaos ?? null
 }

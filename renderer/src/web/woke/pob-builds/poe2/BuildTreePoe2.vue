@@ -91,7 +91,7 @@ import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, ascendancyScale, nodeRadius, placedNodes, withAttributes } from './tree-view'
 import { loadMiddleArt, loadPoe2TreeArt, middleKey } from './tree-art'
 import type { Poe2TreeArt } from './tree-art'
-import { blitCache, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, paintTree, scaledCovers } from './tree-paint'
+import { blitCache, cacheBoxFor, COLOUR, drawPlan, hoverRadius, paintTree } from './tree-paint'
 import type { CacheBox } from './tree-paint'
 import { oldTreeNote } from './old-tree'
 import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetText as setText, weaponSetsIn } from './weapon-sets'
@@ -216,7 +216,12 @@ let redraw = 0
 let wheeling = false
 // Something the tree shows changed: draw it again.
 function invalidate () { cacheFresh = false; clearTimeout(redraw); schedule() }
-function wheel (e: WheelEvent) { wheeling = true; zoom(e) }
+// A notch at max or min zoom changes nothing and doesn't count.
+function wheel (e: WheelEvent) {
+  const was = view.value.zoom
+  zoom(e)
+  if (view.value.zoom !== was) wheeling = true
+}
 
 function draw () {
   const c = base.value
@@ -234,21 +239,23 @@ function draw () {
     const pattern = g.createPattern(a.background, 'repeat')
     if (pattern) { g.fillStyle = pattern; g.fillRect(0, 0, c.width, c.height) }
   }
-  if (cacheFresh && cache && cacheCovers(cacheBox, v, c.width, c.height)) {
-    blitCache(g, cache, cacheBox!, v)
-    return
-  }
+  const px = pxRatio()
   // Zooming with the wheel: the old picture scaled until the wheel rests,
   // then drawn sharp; at once if the scaled picture would leave a gap.
-  if (wheeling && cacheFresh && cache && cacheBox && cacheBox.zoom !== v.zoom && scaledCovers(cacheBox, v, c.width, c.height)) {
-    blitCache(g, cache, cacheBox, v)
+  const { plan, wheeling: still } = drawPlan({ box: cache ? cacheBox : null, fresh: cacheFresh, wheeling, view: v, width: c.width, height: c.height, px })
+  wheeling = still
+  if (plan === 'blit') {
+    blitCache(g, cache!, cacheBox!, v)
+    return
+  }
+  if (plan === 'scaled') {
+    blitCache(g, cache!, cacheBox!, v)
     clearTimeout(redraw)
     redraw = window.setTimeout(() => { wheeling = false; cacheFresh = false; schedule() }, 150)
     return
   }
-  wheeling = false
   clearTimeout(redraw)
-  const boxNow = cacheBoxFor(v, c.width, c.height)
+  const boxNow = cacheBoxFor(v, c.width, c.height, px)
   if (!cache) cache = document.createElement('canvas')
   if (cache.width !== boxNow.w || cache.height !== boxNow.h) { cache.width = boxNow.w; cache.height = boxNow.h }
   const cg = cache.getContext('2d')
@@ -261,7 +268,7 @@ function draw () {
     view: { zoom: v.zoom, ox: boxNow.ox, oy: boxNow.oy },
     width: boxNow.w,
     height: boxNow.h,
-    px: pxRatio(),
+    px,
     tree: t,
     data: d,
     art: a,

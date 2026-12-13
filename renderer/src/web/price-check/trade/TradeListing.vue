@@ -1051,6 +1051,9 @@ export default defineComponent({
       if (sellerHover.value && !list.some(r => r.lead.accountName === sellerHover.value)) sellerHover.value = null
       if (rowHover.value && !list.some(r => r.key === rowHover.value!.key)) rowHover.value = null
     })
+    // A new price check reuses this component, and no mouseleave fires when the
+    // window hid under the pointer: the last check's seller mustn't stay lit.
+    watch(() => props.item, () => { sellerHover.value = null; rowHover.value = null })
     // A seller who drops to one row stops lighting up.
     watch(() => rowHover.value && sellerRows.value.get(rowHover.value.account), (n) => { if (rowHover.value && (n ?? 0) < 2) rowHover.value = null })
     // woke: sellers with two or more rows, so their rows show it without any pointing.

@@ -28,7 +28,7 @@ import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filt
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import { gearClassOf } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
-import { fixture } from '../../helpers/game-data'
+import { fixture, fixtureFiles } from '../../helpers/game-data'
 
 const DATA = path.join(__dirname, '../../../public/data/poe2')
 const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
@@ -176,6 +176,55 @@ describe('PoE 2 filter from the Loot tab', () => {
     expect(plain.visibility).toBe('Hide')
     const rare = matchItem(doc, facts(fixture('poe2/RareItem.txt')))
     expect([rare.final?.block.tier, rare.visibility]).toEqual(['rares', 'Show'])
+  })
+})
+
+// Bug hunt 13 Dec (L1-L3): real PoE 2 copies the filter's classes missed.
+// Baryas copy as "Trial Coins" and the Inscribed Ultimatum as "Inscribed
+// Ultimatums" (the game's list: "Inscribed Ultimatum"), but their Loot rows
+// said "Misc Map Items"; the skeleton left out "Coin" (Prospero's Coin).
+const REAL2 = { barya: fixture('poe2/DjinnBarya.txt'), ultimatum: fixture('poe2/InscribedUltimatum.txt') }
+// Prospero's Coin: no real copy yet, so its class as the game's list names it.
+const COIN2 = copy(['Item Class: Coin', 'Rarity: Normal', "Prospero's Coin"])
+const isPink2 = (b: { type: string | null, tier: string | null } | undefined) => !b || (b.type === OWN_REST_TYPE && b.tier === 'unknown')
+
+describe('PoE 2 item classes from real copies', () => {
+  it('each Loot row\'s Class covers its real copy\'s Item Class', () => {
+    for (const [what, text] of Object.entries(REAL2)) {
+      const f = facts(text)
+      const row = own.lists.find(r => r[0] === f.baseType)
+      expect(row?.[1], what).toBe(f.itemClass)
+      expect(NAMES.classes.has(row![1]), what).toBe(true)
+      // The copy reaches its Loot row in the written filter, not the skeleton.
+      expect(matchItem(compose().doc, f).final?.block.type, what).toBe(CURRENCY_TYPE)
+    }
+  })
+
+  it('writes the game\'s own class names on their rows: Trial Coins, Inscribed Ultimatum', () => {
+    const doc = compose().doc
+    const classesOf = (name: string) => doc.blocks.filter(b => !b.disabled && b.type === CURRENCY_TYPE && b.conditions.some(c => c.key === 'BaseType' && c.values.includes(name)))
+      .flatMap(b => b.conditions.filter(c => c.key === 'Class').flatMap(c => c.values))
+    expect(classesOf('Djinn Barya')).toContain('Trial Coins')
+    expect(classesOf('Inscribed Ultimatum')).toContain('Inscribed Ultimatum')
+    expect(facts(REAL2.ultimatum).itemClass).toBe('Inscribed Ultimatum')
+  })
+
+  it('the skeleton gives the Inscribed Ultimatum and Prospero\'s Coin a rule of ours, not the pink catch-all', () => {
+    for (const level of ['0-SOFT', '2-SEMI-STRICT', '6-UBER-PLUS-STRICT']) {
+      const doc = parseFilter(ownBaseText2(level))
+      expect(matchItem(doc, facts(REAL2.ultimatum)).final?.block.tier, level).toBe('currency')
+      expect(matchItem(doc, facts(COIN2)).final?.block.tier, level).toBe('other')
+    }
+  })
+
+  it('no real PoE 2 copy falls to the skeleton\'s pink catch-all', () => {
+    const doc = parseFilter(ownBaseText2('2-SEMI-STRICT'))
+    const files = fixtureFiles('poe2', '.txt')
+    expect(files.length).toBeGreaterThan(40)
+    // A copy with no Item Class line (MetaSkillGem.txt) can't be told.
+    const pink = files.map(n => fixture(`poe2/${n}`)).filter(t => t.startsWith('Item Class:'))
+      .map(t => facts(t)).filter(f => isPink2(matchItem(doc, f).final?.block)).map(f => `${f.baseType} (${f.itemClass})`)
+    expect(pink).toEqual([])
   })
 })
 

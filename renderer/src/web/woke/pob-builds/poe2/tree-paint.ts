@@ -38,9 +38,10 @@ export function startRadius (a: Poe2TreeArt): number {
   return u ? u[0] * 0.8 : 40
 }
 
-// The node's radius for the mouse: its art when the art is drawn, else its dot.
+// The node's radius for the mouse: its art when the art is drawn, else its
+// dot. A placed ascendancy node's dot shrinks with its ascendancy (k), as drawn.
 export function hoverRadius (a: Poe2TreeArt | null, raw: Poe2TreeNode | undefined, n: TreeNode, k: number): number {
-  const base = nodeRadius(n)
+  const base = nodeRadius(n) * (n.placed ? k : 1)
   if (!base) return 0
   if (!a || !raw) return base
   return Math.max(base, artRadius(a, raw, n, true, k))
@@ -51,29 +52,56 @@ export function artShows (radius: number, zoom: number, px: number): boolean {
   return radius * zoom >= SPECK * px
 }
 
-// The part of the tree the cache covers, in canvas pixels of the panel.
-export interface CacheBox { zoom: number, ox: number, oy: number, w: number, h: number }
+// The part of the tree the cache covers, in canvas pixels of the panel, and
+// the pixel ratio it was drawn at (line widths and dot sizes follow it).
+export interface CacheBox { zoom: number, ox: number, oy: number, w: number, h: number, px: number }
 
 // Where a cache for this view sits: the panel plus PAD on each side.
-export function cacheBoxFor (v: View, width: number, height: number, pad = PAD): CacheBox {
-  return { zoom: v.zoom, ox: v.ox + pad, oy: v.oy + pad, w: width + 2 * pad, h: height + 2 * pad }
+export function cacheBoxFor (v: View, width: number, height: number, px: number, pad = PAD): CacheBox {
+  return { zoom: v.zoom, ox: v.ox + pad, oy: v.oy + pad, w: width + 2 * pad, h: height + 2 * pad, px }
 }
 
 // Whether a cache drawn at `box` still covers the panel at view `v`: same
-// zoom, and panned less than its padding.
-export function cacheCovers (box: CacheBox | null, v: View, width: number, height: number, pad = PAD): boolean {
-  if (!box || box.zoom !== v.zoom) return false
+// zoom and pixel ratio, and panned less than its padding.
+export function cacheCovers (box: CacheBox | null, v: View, width: number, height: number, px: number, pad = PAD): boolean {
+  if (!box || box.zoom !== v.zoom || box.px !== px) return false
   const dx = box.ox - pad - v.ox
   const dy = box.oy - pad - v.oy
   return Math.abs(dx) <= pad && Math.abs(dy) <= pad && box.w >= width + 2 * pad && box.h >= height + 2 * pad
 }
 
-// Whether the cache, scaled to view `v`, still fills the whole panel.
-export function scaledCovers (box: CacheBox, v: View, width: number, height: number): boolean {
+// Whether the cache, scaled to view `v`, still fills the whole panel (and
+// was drawn at this pixel ratio).
+export function scaledCovers (box: CacheBox, v: View, width: number, height: number, px: number): boolean {
+  if (box.px !== px) return false
   const s = v.zoom / box.zoom
   const x = v.ox - box.ox * s
   const y = v.oy - box.oy * s
   return x <= 0 && y <= 0 && x + box.w * s >= width && y + box.h * s >= height
+}
+
+export interface DrawState {
+  box: CacheBox | null
+  // The cache shows what the tree shows now.
+  fresh: boolean
+  // The view was last changed by the mouse wheel.
+  wheeling: boolean
+  view: View
+  width: number
+  height: number
+  px: number
+}
+
+// What a frame does with the cache: 'blit' it as it is, show it 'scaled'
+// while the wheel turns (drawn sharp once it rests), or 'paint' the tree
+// again. `wheeling`: whether the wheel's stand-in is still showing after it.
+// A frame the cache covers ends the wheel, so a notch that changed nothing
+// (at max or min zoom) doesn't leave a later Fit blurred.
+export function drawPlan (s: DrawState): { plan: 'blit' | 'scaled' | 'paint', wheeling: boolean } {
+  const { box, view: v, width, height, px } = s
+  if (s.fresh && cacheCovers(box, v, width, height, px)) return { plan: 'blit', wheeling: false }
+  if (s.wheeling && s.fresh && box && box.zoom !== v.zoom && scaledCovers(box, v, width, height, px)) return { plan: 'scaled', wheeling: true }
+  return { plan: 'paint', wheeling: false }
 }
 
 // Draws the cache onto the panel at view `v`, scaled when the zoom has moved
@@ -233,7 +261,7 @@ export function paintTree (d: PaintInput) {
         p.arc(n.x, n.y, dr, 0, 2 * Math.PI)
       }
     }
-    const rr = drawn || Math.max(base, (col ? 3.5 : 1.5) * px / v.zoom)
+    const rr = drawn || Math.max(base * (n.placed ? d.ascScale : 1), (col ? 3.5 : 1.5) * px / v.zoom)
     // New and lost points stand out from what you have.
     if (drawn && d.comparing && (col === COLOUR.add || col === COLOUR.remove)) {
       rings.push(() => ring(g, n, rr, col, Math.max(rr * 0.12, 2 * px / v.zoom), 1))

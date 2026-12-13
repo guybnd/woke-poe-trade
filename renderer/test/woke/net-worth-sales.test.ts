@@ -64,6 +64,22 @@ describe('saleType', () => {
   })
 })
 
+// PoE 2 sales (trade2 history): waystones are its maps, Precursor Tablets go
+// with PoE 1's Mirrored Tablet. Typelines as trade2 sends them.
+describe('saleType in PoE 2', () => {
+  it('counts a waystone as a map, with or without its tier read', () => {
+    expect(saleType(sale({ frameType: 2, name: 'Blood Hollow', typeLine: 'Waystone (Tier 15)' }))).toBe('maps')
+    expect(saleType(sale({ frameType: 1, typeLine: 'Abundant Waystone (Tier 16) of Penetration' }))).toBe('maps')
+    expect(saleType(sale({ frameType: 0, typeLine: 'Waystone (Tier 10)', mapTier: 10 }))).toBe('maps')
+    expect(saleFact(sale({ frameType: 2, typeLine: 'Waystone (Tier 15)', mapTier: 15, ilvl: 82 }))).toBe('T15')
+  })
+  it('puts a Precursor Tablet with fragments, as PoE 1 does a Mirrored Tablet', () => {
+    expect(saleType(sale({ frameType: 1, typeLine: 'Fortuitous Breach Precursor Tablet of Abundance' }))).toBe('fragments')
+    expect(saleType(sale({ frameType: 0, typeLine: 'Precursor Tablet' }))).toBe('fragments')
+    expect(saleType(sale({ frameType: 0, typeLine: 'Mirrored Tablet' }))).toBe('fragments')
+  })
+})
+
 describe('prices and totals', () => {
   it('values chaos and divine prices, and counts what it cannot price', () => {
     expect(saleChaos(sale({ price: { amount: 2, currency: 'divine' } }), RATES)).toBe(400)

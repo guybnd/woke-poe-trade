@@ -122,7 +122,7 @@ const rows = computed<Row[]>(() => {
   const cfg = c.value
   const listed: Row[] = lvCurrencyList().map(x => ({ name: x.name, art: x.name, tip: true, stack: x.stack, on: !!lvCurrencyOf(cfg, x.name) }))
   const ess: Row = { name: ESSENCE, art: poe2 ? 'Lesser Essence of Battle' : 'Wailing Essence of Greed', tip: false, on: lvEssences(cfg), essence: true }
-  const added: Row[] = lvAdded(cfg).filter(n => !isLvDefault(n)).map(n => ({ name: n, art: n, tip: true, on: true }))
+  const added: Row[] = lvAdded(cfg).filter(n => !isLvDefault(n, cfg)).map(n => ({ name: n, art: n, tip: true, on: true }))
   return [...listed, ess, ...added]
 })
 function toggle (r: Row, on: boolean) {

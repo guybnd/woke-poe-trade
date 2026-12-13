@@ -6,7 +6,7 @@ import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import { prepareMapStat } from '@/web/map-check/prepare-map-stats'
-import { heistRowOf, sameSenseOf } from './data'
+import { heistRowOf, mapModWordings } from './data'
 import { juiceScore, modRatings, rateMods, withOtherWordings } from './rules'
 import type { JuiceResult, MapVerdict, ModMode } from './rules'
 import { MAP_MODS_TYPE, activeProfile, importAptOnce, initMapModsWidget } from './widget'
@@ -94,7 +94,8 @@ export function checkMap (item: ParsedItem, config: MapModsWidget): MapCheckResu
   const stats = calcs.map(calc => {
     const stat = prepareMapStat(calc)
     // Only wordings that say the same thing: a rating on "increased" isn't one on "reduced".
-    return { ...stat, wordings: sameSenseOf(calc.stat.matchers, stat.matcher) }
+    // A two-line mod also takes its lines' wordings: ratings may name a line alone.
+    return { ...stat, wordings: mapModWordings(calc.stat.matchers, stat.matcher) }
   })
   const mode = modeOfItem(item)
   // A rating may sit on another wording of the stat than the one the map has.

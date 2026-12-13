@@ -102,6 +102,7 @@ const queued = writeQueue()
 type Raw = Record<string, unknown>
 const str = (v: unknown) => typeof v === 'string' ? v : ''
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined
+const tierInName = (s: string) => { const m = /\(Tier (\d+)\)/.exec(s); return m ? Number(m[1]) : undefined }
 // The game marks some names with <<set:MS>> style tags.
 const tagless = (s: string) => s.replace(/<<[^>]*>>/g, '').trim()
 
@@ -191,7 +192,9 @@ export function itemFields (item: Raw): ItemFields {
   if (sale.frameType === 4 && level) sale.gemLevel = level
   const quality = property(item, 'Quality')
   if (quality) sale.quality = quality
-  const tier = property(item, 'Map Tier')
+  // PoE 2 names it "Waystone Tier"; failing both, the base says "Waystone (Tier 15)".
+  const tier = property(item, 'Map Tier') ?? property(item, 'Waystone Tier') ??
+    tierInName(`${sale.typeLine} ${sale.baseType}`)
   if (tier) sale.mapTier = tier
   const links = biggestLinks(item.sockets)
   if (links >= 5) sale.links = links

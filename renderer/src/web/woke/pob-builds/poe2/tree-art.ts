@@ -81,16 +81,23 @@ export function middleKey (asc: string | null | undefined, className: string | n
   return asc || `class:${className ?? ''}`
 }
 
+// Middle pictures are about 2.4 MB each once decoded: only the last few
+// stay loaded (most recently used last in the map).
+export const MIDDLES_KEPT = 3
 const middles = new Map<string, Promise<HTMLImageElement>>()
 
 // One middle picture, loaded when a build that shows it opens.
 export function loadMiddleArt (url: string): Promise<HTMLImageElement> {
   let p = middles.get(url)
-  if (!p) {
+  if (p) {
+    middles.delete(url)
+  } else {
     p = image(import.meta.env.BASE_URL + url)
-    p.catch(() => { middles.delete(url) })
-    middles.set(url, p)
+    const mine = p
+    p.catch(() => { if (middles.get(url) === mine) middles.delete(url) })
   }
+  middles.set(url, p)
+  while (middles.size > MIDDLES_KEPT) middles.delete(middles.keys().next().value!)
   return p
 }
 

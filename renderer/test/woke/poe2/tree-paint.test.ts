@@ -13,7 +13,7 @@ import type { TreeNode } from '@/web/woke/pob-builds/passive-tree'
 import { nodeAt } from '@/web/woke/pob-builds/passive-tree'
 import { middleKey } from '@/web/woke/pob-builds/poe2/tree-art'
 import type { Poe2TreeArt, Poe2TreeArtFile } from '@/web/woke/pob-builds/poe2/tree-art'
-import { artRadius, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, MIDDLE_RADIUS, PAD, paintTree, scaledCovers, startRadius } from '@/web/woke/pob-builds/poe2/tree-paint'
+import { artRadius, cacheBoxFor, cacheCovers, COLOUR, drawPlan, hoverRadius, MIDDLE_RADIUS, PAD, paintTree, scaledCovers, startRadius } from '@/web/woke/pob-builds/poe2/tree-paint'
 import { ascendancyScale, HOLE, placedNodes } from '@/web/woke/pob-builds/poe2/tree-view'
 import { MIDDLE } from '../../../scripts/build-poe2-tree-art.mjs'
 import { encodeJpeg } from '../../../scripts/jpeg-encode.mjs'
@@ -90,24 +90,24 @@ describe('PoE 2 tree drawing cost', () => {
 
   it('panning inside the cache keeps it; past its padding, zooming or resizing draws it again', () => {
     const v = { zoom: 0.05, ox: 100, oy: 200 }
-    const box = cacheBoxFor(v, 800, 600)
-    expect(cacheCovers(box, v, 800, 600)).toBe(true)
-    expect(cacheCovers(box, { ...v, ox: v.ox + PAD - 1 }, 800, 600)).toBe(true)
-    expect(cacheCovers(box, { ...v, ox: v.ox + PAD + 1 }, 800, 600)).toBe(false)
-    expect(cacheCovers(box, { ...v, zoom: 0.06 }, 800, 600)).toBe(false)
-    expect(cacheCovers(box, v, 900, 600)).toBe(false)
-    expect(cacheCovers(null, v, 800, 600)).toBe(false)
+    const box = cacheBoxFor(v, 800, 600, 1)
+    expect(cacheCovers(box, v, 800, 600, 1)).toBe(true)
+    expect(cacheCovers(box, { ...v, ox: v.ox + PAD - 1 }, 800, 600, 1)).toBe(true)
+    expect(cacheCovers(box, { ...v, ox: v.ox + PAD + 1 }, 800, 600, 1)).toBe(false)
+    expect(cacheCovers(box, { ...v, zoom: 0.06 }, 800, 600, 1)).toBe(false)
+    expect(cacheCovers(box, v, 900, 600, 1)).toBe(false)
+    expect(cacheCovers(null, v, 800, 600, 1)).toBe(false)
   })
 
   it('a wheel step in keeps the scaled picture standing in; a step out that would leave a gap draws at once', () => {
     const v = { zoom: 0.05, ox: 400, oy: 300 }
-    const box = cacheBoxFor(v, 800, 600)
+    const box = cacheBoxFor(v, 800, 600, 1)
     // In, around the panel's middle.
     const k = 1.2
-    expect(scaledCovers(box, { zoom: v.zoom * k, ox: 400 - (400 - v.ox) * k, oy: 300 - (300 - v.oy) * k }, 800, 600)).toBe(true)
+    expect(scaledCovers(box, { zoom: v.zoom * k, ox: 400 - (400 - v.ox) * k, oy: 300 - (300 - v.oy) * k }, 800, 600, 1)).toBe(true)
     // Out, around the left edge: the scaled picture no longer reaches the right edge.
     const out = 1 / 1.2
-    expect(scaledCovers(cacheBoxFor(v, 2000, 600), { zoom: v.zoom * out, ox: v.ox * out, oy: v.oy }, 2000, 600)).toBe(false)
+    expect(scaledCovers(cacheBoxFor(v, 2000, 600, 1), { zoom: v.zoom * out, ox: v.ox * out, oy: v.oy }, 2000, 600, 1)).toBe(false)
   })
 })
 
@@ -158,5 +158,83 @@ describe('PoE 2 tree middle pictures', () => {
     const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]))
     expect(jpg.readUInt16BE(sof + 5)).toBe(12)
     expect(jpg.readUInt16BE(sof + 7)).toBe(20)
+  })
+})
+
+describe('PoE 2 tree cache and ascendancy sizes (bug hunt 13 Dec)', () => {
+  it('a cache drawn at another pixel ratio (UI size, monitor DPI) is drawn again: line widths and dots follow px', () => {
+    const v = { zoom: 0.05, ox: 100, oy: 200 }
+    const box = cacheBoxFor(v, 800, 600, 1.5)
+    expect(cacheCovers(box, v, 800, 600, 1.5)).toBe(true)
+    expect(cacheCovers(box, v, 800, 600, 1)).toBe(false)
+    expect(cacheCovers(box, v, 800, 600, 2)).toBe(false)
+    // Nor does the old picture stand in scaled while the wheel turns.
+    const k = 1.2
+    const zoomed = { zoom: v.zoom * k, ox: 400 - (400 - v.ox) * k, oy: 300 - (300 - v.oy) * k }
+    expect(scaledCovers(box, zoomed, 800, 600, 1.5)).toBe(true)
+    expect(scaledCovers(box, zoomed, 800, 600, 1)).toBe(false)
+  })
+
+  it('a placed ascendancy node is reached and ringed at its shrunk size, art loaded or not', () => {
+    const k = ascendancyScale(data, 'Witch3')
+    expect(k).toBeLessThan(1)
+    const placed = [...tree.values()].filter(n => n.placed && n.kind === 'asc')
+    expect(placed.length).toBeGreaterThan(3)
+    for (const n of placed) {
+      const flat = n.name ? 60 : 40
+      // Before the art loads: the dot, shrunk as it's drawn.
+      expect(hoverRadius(null, data.node(n.id), n, k)).toBeCloseTo(flat * k)
+      // With art: the art, shrunk; the flat 40/60 no longer wins.
+      expect(hoverRadius(art, data.node(n.id), n, k)).toBeCloseTo(Math.max(flat * k, artRadius(art, data.node(n.id)!, n, true, k)))
+    }
+    // A main tree node is unchanged.
+    const small = [...tree.values()].find(n => n.kind === 'small' && !n.placed)!
+    expect(hoverRadius(null, data.node(small.id), small, k)).toBe(hoverRadius(null, data.node(small.id), small, 1))
+  })
+
+  it('a weapon set ring on a placed ascendancy dot is the dot\'s shrunk size', () => {
+    const k = ascendancyScale(data, 'Witch3')
+    const n = [...tree.values()].find(m => m.placed && m.kind === 'asc' && !m.name)!
+    const arcs: number[] = []
+    const g = new Proxy({ arc: (_x: number, _y: number, r: number) => { arcs.push(r) } } as Record<string, unknown>, {
+      get: (t, key: string) => key in t ? t[key] : () => {},
+      set: (t, key: string, val) => { t[key] = val; return true }
+    }) as unknown as CanvasRenderingContext2D
+    const zoom = 2
+    paintTree({
+      g,
+      view: { zoom, ox: -n.x * zoom + 400, oy: -n.y * zoom + 300 },
+      width: 800,
+      height: 600,
+      px: 1,
+      tree: new Map([[n.id, n]]),
+      data,
+      art: null,
+      middle: null,
+      ascendancy: false,
+      ascScale: k,
+      colour: () => COLOUR.nodeOn,
+      comparing: false,
+      setOf: () => 1,
+      idle: () => false,
+      setColour: () => '#fff'
+    })
+    expect(arcs).toHaveLength(1)
+    expect(arcs[0]).toBeCloseTo(40 * k)
+  })
+
+  it('a wheel notch that changes nothing (at max or min zoom) leaves no wheel state behind', () => {
+    const v = { zoom: 2, ox: 100, oy: 200 }
+    const box = cacheBoxFor(v, 800, 600, 1)
+    // Clamped notch: same view, the cache covers it. Blitted, and the wheel is over.
+    expect(drawPlan({ box, fresh: true, wheeling: true, view: v, width: 800, height: 600, px: 1 })).toEqual({ plan: 'blit', wheeling: false })
+    // So a later Fit (zoom changes, not the wheel) draws sharp at once, never the blurred stand-in.
+    const fit = { zoom: 1.5, ox: 300, oy: 250 }
+    expect(drawPlan({ box, fresh: true, wheeling: false, view: fit, width: 800, height: 600, px: 1 }).plan).toBe('paint')
+    // A real notch in still scales the old picture until the wheel rests.
+    const lo = cacheBoxFor({ zoom: 1, ox: 100, oy: 200 }, 800, 600, 1)
+    expect(drawPlan({ box: lo, fresh: true, wheeling: true, view: { zoom: 1.2, ox: 400 - 300 * 1.2, oy: 300 - 100 * 1.2 }, width: 800, height: 600, px: 1 })).toEqual({ plan: 'scaled', wheeling: true })
+    // A stale cache always paints.
+    expect(drawPlan({ box, fresh: false, wheeling: true, view: v, width: 800, height: 600, px: 1 })).toEqual({ plan: 'paint', wheeling: false })
   })
 })

@@ -215,4 +215,17 @@ describe('PoE 2', () => {
     expect(calls).toEqual(['https://www.pathofexile.com/api/trade2/history/Runes%20of%20Aldur'])
     expect(r.sales.map(s => s.id)).toEqual(['a', 'b', 'c'])
   })
+
+  it("reads a waystone's tier, from its property or else its name; a PoE 1 map's as before", () => {
+    const [named, prop, poe1] = parseHistory(JSON.stringify({
+      result: [
+        entry('w1', '2026-12-13T10:00:00+00:00', { name: 'Blood Hollow', typeLine: 'Waystone (Tier 15)', baseType: 'Waystone (Tier 15)', frameType: 2, ilvl: 82, properties: [{ name: 'Revives Available', values: [['3', 0]] }] }),
+        entry('w2', '2026-12-13T09:00:00+00:00', { name: '', typeLine: 'Abundant Waystone (Tier 16) of Penetration', baseType: 'Waystone (Tier 16)', frameType: 1, ilvl: 83, properties: [{ name: 'Waystone Tier', values: [['16', 0]] }] }),
+        entry('m1', '2026-12-13T08:00:00+00:00', { name: 'Whispering Carving', typeLine: 'Map (Tier 16)', baseType: 'Map (Tier 16)', frameType: 2, ilvl: 86, properties: [{ name: 'Map Tier', values: [['16', 0]] }] })
+      ]
+    }))!
+    expect(named.mapTier).toBe(15)
+    expect(prop.mapTier).toBe(16)
+    expect(poe1.mapTier).toBe(16)
+  })
 })

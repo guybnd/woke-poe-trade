@@ -4,7 +4,8 @@
 // Alt+F card and the Loot tab read it the same way; only PoE 2's item classes
 // and conditions (WaystoneTier, no links, no blight) differ. PoE 2 refuses a
 // whole filter that names a class it doesn't know: every class here is one
-// of data/poe2/filter-names.json's (own-base2.test.ts checks).
+// of data/poe2/filter-names.json's (test/woke/poe2/loot-filter-port.test.ts
+// checks).
 import { tuning } from './tuning'
 import { OWN_REST_TYPE } from './own-base'
 import { parseFilter } from './parse'
@@ -19,7 +20,8 @@ export const GEAR_CLASSES_2 = [
 ]
 const FLASK_CLASSES = ['Life Flasks', 'Mana Flasks']
 const CURRENCY_LIKE = ['Stackable Currency', 'Omen', 'Map Fragments', 'Misc Map Items', 'Breachstones', 'Pinnacle Keys', 'Vault Keys', 'Expedition Logbooks', 'Tablet', 'Augment', 'Wombgifts', 'Delve Stackable Socketable Currency', 'Shards', 'Trial Coins', 'Inscribed Ultimatum']
-const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Relics', 'Large Relics', 'Sanctified Relics', 'Quest Items', 'Pieces', 'Atlas Upgrade Items', 'Incursion Items', 'Instance Local Items']
+// Coin: Prospero's Coin (1.0's assassin coins).
+const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Relics', 'Large Relics', 'Sanctified Relics', 'Quest Items', 'Pieces', 'Atlas Upgrade Items', 'Incursion Items', 'Instance Local Items', 'Coin']
 const GEM_CLASSES = ['Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems', 'Skill Gems', 'Support Gems']
 // Waystone tiers in bands, as the map floor's PoE 1 bands (map-floor.ts).
 const WAYSTONE_BANDS = [

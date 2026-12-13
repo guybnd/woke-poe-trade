@@ -50,7 +50,8 @@ export const SALE_TYPES: Array<{ id: SaleType, label: string }> = [
   { id: 'other', label: 'Other' }
 ]
 
-const FRAGMENT = /\b(Scarab|Fragment|Splinter|Emblem|Writ|Invitation|Offering|Crest|Breachstone|Reliquary Key|Sacrifice at|Mortal|Key to|Timeless|Simulacrum|Inscribed Ultimatum|Chronicle of Atzoatl|Mirrored Tablet)\b/
+// PoE 2's Precursor Tablets go on the atlas as PoE 1's Mirrored Tablet does.
+const FRAGMENT = /\b(Scarab|Fragment|Splinter|Emblem|Writ|Invitation|Offering|Crest|Breachstone|Reliquary Key|Sacrifice at|Mortal|Key to|Timeless|Simulacrum|Inscribed Ultimatum|Chronicle of Atzoatl|Mirrored Tablet|Precursor Tablet)\b/
 
 export function saleType (s: Pick<Sale, 'frameType' | 'typeLine' | 'mapTier'>): SaleType {
   const f = s.frameType
@@ -58,7 +59,8 @@ export function saleType (s: Pick<Sale, 'frameType' | 'typeLine' | 'mapTier'>): 
   if (f === 4) return 'gems'
   if (f === 6) return 'cards'
   if (FRAGMENT.test(s.typeLine)) return 'fragments'
-  if (s.mapTier || /\bMap\b/.test(s.typeLine)) return 'maps'
+  // PoE 2's maps are waystones ("Waystone (Tier 15)", a magic one's affixes around it).
+  if (s.mapTier || /\b(Map|Waystone)\b/.test(s.typeLine)) return 'maps'
   // Heist blueprints and contracts come as normal and magic items.
   if (/\b(Blueprint|Contract):|^(Blueprint|Contract)\b/.test(s.typeLine)) return 'other'
   if (f === 5) return 'currency'

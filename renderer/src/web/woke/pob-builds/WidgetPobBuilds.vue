@@ -17,7 +17,7 @@
         </template>
         <template #toolbar>
           <div v-if="importOpen" class="flex gap-1 w-full" data-goto-spot="import">
-            <WField v-model="importText" icon="fas fa-link" placeholder="Build link (pobb.in, poe.ninja, maxroll…) or PoB code" class="grow" @keydown.enter="doImport" />
+            <WField v-model="importText" icon="fas fa-link" placeholder="Build link (pobb.in, poe.ninja, maxroll…) or PoB code" class="grow" @keydown.enter="doImport" @paste="onImportPaste" />
             <WButton size="sm" variant="primary" :disabled="importing || !importText.trim()" @click="doImport">{{ importing ? '…' : 'Import' }}</WButton>
           </div>
           <WSearchField v-else v-model="filter" things="builds" placeholder="Filter by name, class, skill, folder…" class="grow" />
@@ -103,6 +103,7 @@ import BuildDetail from './BuildDetail.vue'
 import BuildHoverCard from './BuildHoverCard.vue'
 import { CHARACTER_TREE, characterStatus, characterTreeNodes, characterTreeSpec, poe2CharacterTree, startCharacterSync } from './character'
 import { liveBuildXml } from './live-pob'
+import { pastedBuildFile } from './import-paste'
 import { useGoto } from '../tab-bar/goto'
 import { passiveTreeJewelSlots } from './passive-tree'
 import { personalOn } from '../personal'
@@ -174,6 +175,11 @@ const details = shallowRef<PobDetails | null>(null)
 const detailsError = shallowRef('')
 const importOpen = shallowRef(false)
 const importText = shallowRef('')
+// A pasted build .xml keeps its line breaks (import-paste.ts).
+function onImportPaste (e: ClipboardEvent) {
+  const xml = pastedBuildFile(e)
+  if (xml != null) importText.value = xml
+}
 const importing = shallowRef(false)
 const importMsg = shallowRef('')
 const importOk = shallowRef(false)

@@ -183,10 +183,29 @@ function areaStatOf (matcher: string) {
   return stats.find(s => s.fromAreaMods) ?? stats[0]
 }
 
+// A mod worded over several lines ("Monsters' Action Speed cannot be ...\n
+// Monsters' Movement Speed cannot be ...") reads as one stat, but each of its
+// lines is a mod of its own too, and ratings, the T17 list and the chart list
+// may name only the lines. So a rating on a line (or another same-sense wording
+// of it) counts for the whole mod.
+export function lineWordings (matcher: string): string[] {
+  if (!matcher.includes('\n')) return []
+  return matcher.split('\n').flatMap(line => {
+    const same = statWordings(line)
+    return same.length ? same : [line]
+  })
+}
+
+// The wordings whose rating counts for a map's mod: its stat's same-sense
+// wordings, then those of each of its lines.
+export function mapModWordings (matchers: ReadonlyArray<{ string: string, negate?: boolean }>, own: string): string[] {
+  return [...new Set([...sameSenseOf(matchers, own), ...lineWordings(own)])]
+}
+
 // A map's saved mods rated by the profile's Maps ratings, as the map card
 // rates them: a rating on another wording of a mod's stat counts.
 export function rateSavedMods (mods: Array<{ matcher: string, roll?: number }>, profile: MapModProfile): CheckedMod[] {
-  const withWordings = mods.map(m => ({ ...m, wordings: statWordings(m.matcher) }))
+  const withWordings = mods.map(m => ({ ...m, wordings: [...new Set([...statWordings(m.matcher), ...lineWordings(m.matcher)])] }))
   return rateMods(withWordings, { ...profile, ratings: withOtherWordings(modRatings(profile, 'maps'), withWordings) }).mods
 }
 

@@ -1,11 +1,11 @@
 // PoE 2 passive tree art from the game files (scripts/build-poe2-tree-art.mjs):
 // every node the tree draws has its picture, the frames the drawing asks for
 // exist, and the texture decoder reads the game's BC1 and BC7 blocks.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Poe2TreeFile } from '@/assets/data/poe2/passive-tree'
-import { frameOf, iconSizeOf } from '@/web/woke/pob-builds/poe2/tree-art'
+import { frameOf, iconSizeOf, loadMiddleArt, MIDDLES_KEPT } from '@/web/woke/pob-builds/poe2/tree-art'
 import type { Poe2TreeArtFile } from '@/web/woke/pob-builds/poe2/tree-art'
 import { FRAMES, cutRound, iconSizeOf as scriptIconSize, iconsOf, pack, readUiImages } from '../../../scripts/build-poe2-tree-art.mjs'
 import { bcFormat, decodeBcDds } from '../../../scripts/dds-bc.mjs'
@@ -151,5 +151,25 @@ describe('BC texture decoder', () => {
   it('refuses formats it does not decode', () => {
     expect(bcFormat(dds(28, Buffer.alloc(64)))).toBeNull()
     expect(() => decodeBcDds(dds(28, Buffer.alloc(64)))).toThrow()
+  })
+})
+
+describe('middle pictures kept in memory', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('keeps only the last few middle pictures (2.4 MB each decoded), most recently used first', async () => {
+    // A stand-in Image that loads as soon as it's given a source.
+    vi.stubGlobal('Image', class { onload: (() => void) | null = null; onerror: (() => void) | null = null; set src (_: string) { queueMicrotask(() => this.onload?.()) } })
+    const url = (i: number) => `images/poe2-tree/middle/lru-test-${i}.jpg`
+    const first = loadMiddleArt(url(0))
+    const kept = [first, loadMiddleArt(url(1)), loadMiddleArt(url(2))]
+    await Promise.all(kept)
+    // Seen again: the same picture, and now the newest.
+    expect(loadMiddleArt(url(0))).toBe(first)
+    // A fourth pushes out the oldest unused one (1), not the one just seen (0).
+    await loadMiddleArt(url(3))
+    expect(loadMiddleArt(url(0))).toBe(first)
+    expect(loadMiddleArt(url(1))).not.toBe(kept[1])
+    expect(MIDDLES_KEPT).toBe(3)
   })
 })
