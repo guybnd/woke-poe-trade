@@ -180,6 +180,11 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await defences.getByRole('button', { name: 'Armour' }).click()
   await expect(defences.getByRole('button', { name: 'Armour', pressed: true })).toBeVisible()
   await expect(page.locator('[data-levelling-weapons]').getByRole('button', { name: 'Bows', pressed: true })).toBeVisible()
+  // Weapons by hands, each chip with its base's art (PoE 1 classes).
+  await expect(page.locator('[data-weapon-group="ranged"]').getByRole('button', { name: 'Bows' })).toBeVisible()
+  await expect(page.locator('[data-weapon-group="one"]').getByRole('button', { name: 'Thrusting One Hand Swords' })).toContainText('Thrusting')
+  await expect(page.locator('[data-weapon-group="two"] img.w-game-icon').first()).toBeVisible()
+  await expect(defences.locator('img.w-game-icon')).toHaveCount(3)
   await overlay.snap('loot tab, levelling build')
   await page.locator('[data-levelling-build-type]').click()
   await page.getByRole('menuitemcheckbox', { name: 'Auto (PoB)' }).click()

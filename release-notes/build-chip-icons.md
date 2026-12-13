@@ -1,0 +1,1 @@
+- Loot filter, Levelling: the Your build chips show each weapon, off-hand and armour type's art, and weapons are grouped into One hand, Two hand and Ranged.

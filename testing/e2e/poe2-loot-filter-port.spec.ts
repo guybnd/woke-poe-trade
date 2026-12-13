@@ -42,6 +42,11 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await expect(weapons).toContainText('Crossbows')
   await expect(weapons).toContainText('Quarterstaves')
   await expect(weapons).not.toContainText('Claws')
+  // Grouped by hands with PoE 2's own art: crossbows and traps under Ranged.
+  await expect(weapons.locator('[data-weapon-group="ranged"]')).toContainText('Crossbows')
+  await expect(weapons.locator('[data-weapon-group="ranged"]')).toContainText('Traps')
+  await expect(weapons.locator('[data-weapon-group="two"]').getByRole('button', { name: 'Quarterstaves' })).toBeVisible()
+  await expect(weapons.locator('[data-weapon-group="one"] img.w-game-icon').first()).toBeVisible()
   // Off-hands: PoE 2's four kinds, following the weapons (every type kept: all on).
   const off = page.locator('[data-levelling-offhands]')
   await expect(off).toContainText('Foci')

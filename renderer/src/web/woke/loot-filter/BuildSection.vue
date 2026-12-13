@@ -8,22 +8,27 @@
       <WDropChip :model-value="w.archetype" :options="ARCH" title="Build type" data-levelling-build-type @update:model-value="setArchetype" />
       <span :class="$style.lab" style="min-width: 0;">Armour</span>
       <div :class="$style.chips" style="flex: 0 1 auto;" data-levelling-defences>
-        <WChip v-for="d in DEFENCE_CHIPS" :key="d.bit" clickable :active="(defs & d.bit) !== 0" :aria-pressed="(defs & d.bit) !== 0" @click="toggleDef(d.bit)">{{ d.label }}</WChip>
+        <WChip v-for="d in DEFENCE_CHIPS" :key="d.bit" clickable :class="$style.art" :active="(defs & d.bit) !== 0" :aria-pressed="(defs & d.bit) !== 0" @click="toggleDef(d.bit)"><WIcon :item="defenceArt(d.label)" :title="d.label" size="md" aria-hidden="true" />{{ d.label }}</WChip>
       </div>
       <WInfo text="The gear that shows while levelling.
 - Other builds' white and blue gear hides; their rares show Small.
 - Auto (PoB) reads your active PoB build." />
     </div>
-    <div :class="$style.row">
+    <div :class="[$style.row, $style.top]">
       <span :class="$style.lab">Weapons</span>
-      <div :class="$style.chips" data-levelling-weapons>
-        <WChip v-for="k in weaponClasses" :key="k" clickable :active="kept.includes(k)" :aria-pressed="kept.includes(k)" @click="toggleWeapon(k)">{{ k }}</WChip>
+      <div :class="$style.groups" data-levelling-weapons>
+        <div v-for="g in weaponGroups" :key="g.key" :class="$style.group" :data-weapon-group="g.key">
+          <span :class="$style.glab">{{ g.label }}</span>
+          <div :class="$style.chips">
+            <WChip v-for="k in g.classes" :key="k" clickable :class="[$style.art, !weaponArt(k).flat && $style.tilt]" :active="kept.includes(k)" :aria-pressed="kept.includes(k)" :aria-label="k" :title="k" @click="toggleWeapon(k)"><WIcon :item="weaponArt(k).art" :title="k" size="md" aria-hidden="true" />{{ weaponArt(k).short }}</WChip>
+          </div>
+        </div>
       </div>
     </div>
     <div :class="$style.row">
       <span :class="$style.lab">Off-hand</span>
       <div :class="$style.chips" style="flex: 0 1 auto;" data-levelling-offhands>
-        <WChip v-for="k in offKinds" :key="k.key" clickable :active="tpl.offHands.includes(k.key)" :aria-pressed="tpl.offHands.includes(k.key)" :data-offhand="k.key" @click="toggleOff(k.key)">{{ k.label }}</WChip>
+        <WChip v-for="k in offKinds" :key="k.key" clickable :active="tpl.offHands.includes(k.key)" :aria-pressed="tpl.offHands.includes(k.key)" :data-offhand="k.key" :class="$style.art" @click="toggleOff(k.key)"><WIcon :item="offHandArt(k.key).art" :title="k.label" size="md" aria-hidden="true" />{{ k.label }}</WChip>
       </div>
       <WButton v-if="tpl.offHandsPicked" size="sm" data-levelling-offhands-follow @click="p.weapons = followOffHands(w)">Follow my weapons</WButton>
       <span v-else class="text-xs w-faint">follows your weapons</span>
@@ -57,7 +62,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WButton, WChip, WDropChip, WInfo } from '../ui'
+import { WButton, WChip, WDropChip, WIcon, WInfo } from '../ui'
+import { defenceArt, groupWeapons, offHandArt, weaponArt } from './build-chip-art'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterWidget } from './widget'
 import type { LootFilterStore } from './store'
@@ -81,6 +87,7 @@ const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key
 // This game's weapon classes and levelling end (build-rules.ts).
 const game = gameBuildRules()
 const weaponClasses = game.weaponClasses
+const weaponGroups = groupWeapons(weaponClasses)
 const kept = computed(() => archetypeClasses(p.value, input.value?.weaponClasses ?? null) ?? weaponClasses)
 const defs = computed(() => lvDefences(c.value, w.value, input.value?.rareBases ?? []))
 function setArchetype (v: string) {
@@ -129,6 +136,19 @@ const buildRows = computed(() => {
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 var(--w-pad); }
 .lab { font-size: var(--w-fs-sm); color: var(--w-dim); min-width: 6em; }
 .chips { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.top { align-items: flex-start; }
+.top > .lab { padding-top: 6px; }
+.groups { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.group { display: flex; align-items: center; gap: 8px; }
+.glab { font-size: var(--w-fs-xs); color: var(--w-faint); min-width: 5.5em; }
+.art { gap: 5px; padding-left: 3px; }
+.art :global(.w-game-icon) { object-fit: contain; }
+/* Unpicked chips grey their art so the picked ones stand out. */
+.art:not(:global(.on)) :global(.w-game-icon) { opacity: 0.55; filter: grayscale(0.6); }
+/* Long weapons: the game draws them nearly upright in a 1x3 or 2x4 box,
+   a thin line at chip size; tilted and scaled they fill the icon. */
+.tilt { padding-left: 5px; gap: 7px; }
+.tilt :global(.w-game-icon) { transform: rotate(30deg) scale(1.35); }
 .intro { padding: 8px var(--w-pad) 2px; max-width: 60rem; }
 .ruleRow { display: flex; align-items: center; gap: 10px; padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line-soft); }
 </style>
