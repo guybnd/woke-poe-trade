@@ -286,9 +286,10 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   const cols: Array<{ head: string, title?: string, cell: LevelCell }> = []
   const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
   const add = (head: string, cell: LevelCell, title?: string) => { if (varies(cell)) cols.push({ head, cell, ...(title ? { title } : {}) }) }
+  // The character level it needs ("Requires" read as "requires what", Guy).
   // The game's table stops at 20: past it, 20's. Level 1 needs nothing,
   // which is level 1.
-  add('Requires', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return g.requires ? String(v || 1) : '' })
+  add('Char level', l => { const v = g.requires?.[Math.min(l, g.requires.length - 1)]; return g.requires ? String(v || 1) : '' })
   // "5 Mana": the number under a "Mana" heading when every cost is mana.
   const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
   add(mana ? 'Mana' : 'Cost', (_, r) => mana ? (r.cost ?? '').replace(/ Mana$/, '') : r.cost ?? '')

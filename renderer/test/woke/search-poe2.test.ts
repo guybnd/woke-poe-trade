@@ -162,7 +162,7 @@ describe('PoE 2 item search', () => {
     const table = card.sections[i].table!
     expect(table.numeric).toBe(true)
     // A line's column is named for what it is, the whole line on hover (Guy, 13 Dec).
-    expect(table.head).toEqual(['Level', 'Requires', 'Mana', { text: 'Fire damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
+    expect(table.head).toEqual(['Level', 'Char level', 'Mana', { text: 'Fire damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
     // From its uncut tier (Fireball: 3) to level 40 (Guy, 12 Dec).
     expect(table.rows.map(r => r.cells[0])).toEqual(Array.from({ length: 38 }, (_, n) => String(n + 3)))
     const texts = (lvl: number) => table.rows[lvl - 3].cells.map(c => typeof c === 'string' ? c : c.text)
