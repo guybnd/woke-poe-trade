@@ -1,1 +1,1 @@
-- PoE 2: every gem tooltip (hover, Ctrl+Space, Builds window) now shows the uncut gem that cuts it as a chip under the gem's name, with the uncut gem's icon and the lowest level that cuts it, in place of the grey line at the bottom.
+- PoE 2: the uncut gem a gem is cut from shows in every gem tooltip as a small badge in the top corner: the uncut gem's icon with its lowest level as a roman numeral, the full line on hover.
