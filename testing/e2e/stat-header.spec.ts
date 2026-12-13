@@ -2,6 +2,7 @@
 // the filter well; clicking one picks its filter and opens its row under the header,
 // clicking it again unpicks it. Neither spends a search.
 import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 const poe = (config: any) => {
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
@@ -57,7 +58,10 @@ test('armour header: one number per defence', async ({ overlay }) => {
 // tick at the fill's end, in both games.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
-    await overlay.boot({ patch: poe, ...(game === 'poe2' ? { game } : {}) })
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(game === 'poe2'
+      ? { game, patch: (config: any) => { poe(config); poe2League(config) } }
+      : { patch: poe })
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
     const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
     await expect(dps).toBeVisible()
