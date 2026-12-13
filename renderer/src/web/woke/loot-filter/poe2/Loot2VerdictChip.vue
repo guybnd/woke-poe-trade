@@ -180,6 +180,7 @@ async function runFix (store: Loot2Store, fix: Loot2Fix) {
 }
 .fix:hover { background: var(--w-accent); color: var(--w-accent-fg); }
 .quiet {
+  white-space: nowrap;
   margin-left: 0.5rem;
   padding: 0 4px;
   border-radius: var(--w-r-pill);

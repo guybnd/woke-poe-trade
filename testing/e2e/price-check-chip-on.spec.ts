@@ -118,6 +118,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     if (await all.getAttribute('aria-checked') !== 'false') await all.click()
     const hint = panel.locator('[data-pick-hint]')
     await expect(hint).toHaveText('click a mod to search for it')
+    await expect(panel.locator('[data-affix-cap] input')).toHaveCount(2)
     for (const cap of await panel.locator('[data-affix-cap] input').all()) {
       await expect(cap).toHaveAttribute('placeholder', 'any')
     }

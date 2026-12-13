@@ -83,7 +83,8 @@ function step (side: Side) {
 }
 #price-window .w-affix-caps .w-affix-cap.on { color: var(--w-fg); }
 #price-window .w-affix-caps .w-affix-cap input {
-  width: 1.6ch;
+  /* Room for "any" when empty, so typing a number doesn't move the bar. */
+  width: 3ch;
   min-width: 0;
   padding: 0;
   text-align: center;

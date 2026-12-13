@@ -189,6 +189,7 @@ function openFixMenu (e: MouseEvent) {
 }
 .fix:hover { background: var(--w-accent); color: var(--w-accent-fg); }
 .quiet {
+  white-space: nowrap;
   margin-left: 0.5rem;
   padding: 0 4px;
   border-radius: var(--w-r-pill);

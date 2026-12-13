@@ -420,6 +420,9 @@ export default defineComponent({
       if (!pos || isBrowserShown.value) return null
       return floatingLayout(pos, screenSize(), windowWidth())
     })
+    // While the edges are dragged the window shows its full saved height, so the
+    // edge follows the mouse and the size saved is the one you see.
+    const resizing = shallowRef(false)
     const windowStyle = computed(() => {
       if (isBrowserShown.value) return { width: `${windowWidth()}px` }
       const f = floating.value
@@ -427,7 +430,7 @@ export default defineComponent({
       // results yet hugs its filters instead of a tall empty frame (Guy, 14 Dec).
       return {
         width: `${f ? f.width : windowWidth()}px`,
-        height: 'auto',
+        height: (resizing.value && f?.height) ? `${f.height}px` : 'auto',
         maxHeight: f?.height ? `min(${f.height}px, 100%)` : '100%',
         alignSelf: 'flex-start'
       }
@@ -479,13 +482,19 @@ export default defineComponent({
       const el = windowEl.value
       if (!el || e.button !== 0) return
       e.preventDefault()
-      const rect = el.getBoundingClientRect()
+      const drawn = el.getBoundingClientRect()
+      // A window hugging a short check is drawn below its saved height: size from
+      // the saved height, or a sideways drag would save the short one.
+      const savedH = floating.value?.height
+      const height = Math.max(drawn.height, savedH ?? 0)
+      const rect = { left: drawn.left, top: drawn.top, width: drawn.width, height, right: drawn.right, bottom: drawn.top + height }
       const startPos = props.config.wokeWindow
+      resizing.value = true
       trackMouse((ev) => {
         const dw = x ? snapEdge('x', rect.right + ev.clientX - e.clientX, el, ev.altKey) - rect.right : null
         const dh = y ? snapEdge('y', rect.bottom + ev.clientY - e.clientY, el, ev.altKey) - rect.bottom : null
         props.config.wokeWindow = resizedPosition(startPos, rect, dw, dh, screenSize())
-      }, swallowNextClick)
+      }, () => { resizing.value = false; swallowNextClick() })
     }
 
     function dock () {
