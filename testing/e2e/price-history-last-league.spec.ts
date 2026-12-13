@@ -239,7 +239,7 @@ test('PoE 2 unique: no last-league line and nothing asked of poe.ninja for it', 
   const panel = overlay.widget('price-check')
   await expect(panel).toContainText('Mageblood', { timeout: 20_000 })
   // Its chart is drawn (poe.ninja's week for a PoE 2 unique): hovering it shows
-  // no last-league card, no guide, and breaks nothing.
+  // no last-league card, only the point's own card, its price in exalts too.
   await panel.getByTestId('price-ninja-chip').click({ timeout: 10_000 })
   const chart = panel.locator('svg[aria-label^="Price history"]')
   await expect(chart).toBeVisible()
@@ -249,8 +249,10 @@ test('PoE 2 unique: no last-league line and nothing asked of poe.ninja for it', 
     await overlay.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await overlay.page.waitForTimeout(700)
     await expect(overlay.page.locator('[role="tooltip"]', { hasText: /last league/i })).toHaveCount(0)
-    await expect(panel.locator('[data-chart-guide]')).toHaveCount(0)
+    await expect(panel.locator('[data-chart-guide]')).toHaveCount(1)
+    await expect(overlay.page.locator('[role="tooltip"][data-w-popup]')).toContainText(/\d ex/)
     await overlay.page.mouse.move(0, 0)
+    await expect(panel.locator('[data-chart-guide]')).toHaveCount(0)
   }
   await hoverChart()
   // The League range too, when PoE 2 offers it: still no last league.

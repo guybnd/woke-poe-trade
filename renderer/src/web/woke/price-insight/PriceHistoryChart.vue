@@ -175,8 +175,8 @@ watch(() => shownMarks.value.some(m => m.showLabel), (on) => { if (on) measureLa
 // League range with last league drawn (WOKEPOET-912 follow-up, Guy Dec 3: the
 // hover says what each line is, no legend): hovering the chart puts a guide at
 // the nearest day, a dot on each line, and the app's card beside the chart
-// naming each line's league, its date and its price on that league day. Other ranges and the Market's chart keep
-// their dot titles. Patch marks keep their own hover.
+// naming each line's league, its date and its price on that league day. Other ranges and the Market's chart
+// read the nearest point instead (pointHover). Patch marks keep their own hover.
 const DAY = 86_400_000
 const tipOwner = {}
 const readout = computed(() => range.value === 'league' && Boolean(lastLine.value && props.lastLeague))
@@ -270,7 +270,9 @@ function offHover () {
   hideHelp(tipOwner)
 }
 // Closed when the range, the item or last league's line changes.
-watch([range, points, () => props.lastLeague], offHover)
+// (By the points' span, not the array: the 3 days series is rebuilt every minute.)
+watch(() => `${range.value}|${points.value.length}|${points.value[0]?.ts}|${points.value.at(-1)?.chaos}`, offHover)
+watch(() => props.lastLeague, offHover)
 onBeforeUnmount(offHover)
 
 const emptyText = computed(() => {

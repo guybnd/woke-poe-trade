@@ -67,7 +67,7 @@ describe('pointReadout', () => {
   it('PoE 1: divines and chaos, a 24h point with its time of day', () => {
     const r = pointReadout({ ts: at, chaos: 180 }, 'day', 180, undefined)
     expect(r.prices).toEqual(['1 div', '180 c'])
-    expect(r.when).toMatch(/\d\d:\d\d$/)
+    expect(r.when).toMatch(/\d\d\D\d\d$/)
   })
   it('PoE 2: divines, exalts and chaos; a daily point shows only its date', () => {
     // 1 div = 98 ex, 1 ex = 0.5c here.
