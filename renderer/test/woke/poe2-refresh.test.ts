@@ -4,7 +4,7 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
-import { diffData, finishSources, KNOWN_STRATS, lineKey, lostStats, lostTradeItems, rebuiltItems, setSource } from '../../scripts/refresh-poe2-data.mjs'
+import { addNewItems, diffData, finishSources, KNOWN_STRATS, lineKey, lostStats, lostTradeItems, rebuiltItems, setSource } from '../../scripts/refresh-poe2-data.mjs'
 import { buildStats, describe as describeStat, statHash } from '../../scripts/poe2-stat-build.mjs'
 import { buildItems } from '../../scripts/poe2-item-build.mjs'
 import { readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
@@ -140,5 +140,18 @@ describe('PoE 2 rebuild loses nothing', () => {
     const stat = (ref: string, id: string) => ({ ref, matchers: [{ string: ref }], trade: { ids: { explicit: [id] } } })
     const before = [stat('Kept', 'explicit.stat_1'), stat('Listed', 'explicit.stat_2|3'), stat('Gone from the site', 'explicit.stat_9')]
     expect(lostStats(before, [before[0]], [['explicit.stat_1', 'Kept'], ['explicit.stat_2|3', 'Listed']])).toEqual(['Listed'])
+    // A patch rewords a stat but keeps its id: not lost.
+    expect(lostStats([stat('Old wording', 'explicit.stat_1')], [stat('New wording', 'explicit.stat_1')], [['explicit.stat_1', 'New wording']])).toEqual([])
+  })
+
+  it('takes the built line over the shipped one, and keeps a unique the build has on one base only', () => {
+    const line = (name: string, base?: string, tags: string[] = []) => ({ namespace: base ? 'UNIQUE' : 'ITEM', name, refName: name, ...(base ? { unique: { base } } : {}), tags })
+    const old = [line('Reverie', 'Shaman Mantle', ['old']), line('Reverie', 'Runemastered Shaman Mantle'), line('Cap', undefined, ['old'])]
+    const made = [line('Reverie', 'Shaman Mantle', ['new']), line('Cap', undefined, ['new'])]
+    expect(addNewItems(made, old)).toEqual([made[1], made[0], old[1]])
+    // In the real rebuild: every line the build made is the one written.
+    const byKey = new Map(items.map(i => [lineKey(i), i]))
+    const changed = built.filter(b => { const i = byKey.get(lineKey(b)); return JSON.stringify({ ...i, gone: undefined }) !== JSON.stringify({ ...b, gone: undefined }) })
+    expect(changed.map(lineKey).slice(0, 5)).toEqual([])
   })
 })

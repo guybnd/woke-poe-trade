@@ -175,9 +175,11 @@ export const lineKey = o => `${o.namespace}|${o.refName ?? o.name}|${o.unique?.b
  */
 export function addNewItems (old, built) {
   const have = new Set(old.map(lineKey))
-  const order = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
-  return [...old, ...built.filter(i => !have.has(lineKey(i)))].sort(order)
+  return [...old, ...built.filter(i => !have.has(lineKey(i)))].sort(itemOrder)
 }
+
+/** The build's item order: namespace, then name. Lines of one name sit together (the reader's index reads one run). */
+export const itemOrder = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
 
 /**
  * The items file a rebuild writes: the built lines, plus every shipped line
@@ -215,14 +217,18 @@ export function lostTradeItems (items, tradeItems) {
 /**
  * Shipped stat lines the rebuild lost while the trade site still lists one of
  * their ids (a stat whose ids the site dropped may go). Option stats the
- * site splits per value ("explicit.stat_1|3") count by their base id too.
+ * site splits per value ("explicit.stat_1|3") count by their base id too. A
+ * line reworded by a patch isn't lost: another line carries its live ids.
  * @param {Array<[string, string]>} tradeStats
  */
 export function lostStats (before, after, tradeStats) {
   const live = new Set(tradeStats.flatMap(([id]) => [id, id.split('|')[0]]))
   const have = new Set(after.flatMap(statKeys))
+  const idsOf = s => ('stats' in s ? s.stats : [s]).flatMap(st => Object.values(st.trade?.ids ?? {}).flat())
+  const afterIds = new Set(after.flatMap(idsOf))
+  const isLive = id => live.has(id) || live.has(id.split('|')[0])
   return before.filter(s => !statKeys(s).some(k => have.has(k)))
-    .filter(s => ('stats' in s ? s.stats : [s]).some(st => Object.values(st.trade?.ids ?? {}).flat().some(id => live.has(id) || live.has(id.split('|')[0]))))
+    .filter(s => idsOf(s).some(id => isLive(id) && !afterIds.has(id)))
     .map(s => statKeys(s).join(' / '))
 }
 
@@ -402,6 +408,8 @@ async function main () {
     const report = { ...sync.compare(trade, stats, items), ...sync.compareStatic(trade.static ?? [], items) }
     sync.apply(report, stats, items)
     sync.applyStatic(report, items)
+    // The sync appends its uniques: back into order, next to their name's other lines.
+    items.sort(itemOrder)
   }
 
   // Build everything before writing anything, so a failure leaves the files as they were.
@@ -423,7 +431,8 @@ async function main () {
   if (!itemsOnly && described(after.stats) < described(before.stats) * 0.9) shrunk = true
   // Nothing the trade site lists may go: an item it lists with no line, or a
   // stat line lost while the site still lists its id.
-  const lostItems = lostTradeItems(items, tradeListed)
+  // --stats-only writes no items, and the sync only adds uniques: a new base there waits for a full run.
+  const lostItems = statsOnly ? [] : lostTradeItems(items, tradeListed)
   const lost = itemsOnly ? [] : lostStats(readLines(before.stats), stats, trade.stats)
   list('LOST items the trade site lists', lostItems)
   list('LOST stats the trade site lists', lost)
@@ -433,7 +442,8 @@ async function main () {
   // build-poe2-item-art.mjs takes poe.ninja's too, and a rerun keeps them).
   list('items with no art', items.filter(i => i.icon === '%NOT_FOUND%').map(i => `${i.namespace}:${i.name}`))
   const sheet = buildSheet(fs.readFileSync(path.join(DATA, 'en/client_strings.js'), 'utf8'), fs.readFileSync(path.join(OUT, 'client_strings.js'), 'utf8'))
-  if (check) return
+  // A guard that would refuse a run fails --check too, for scripts.
+  if (check) { if (shrunk) process.exitCode = 1; return }
   if (shrunk) throw new Error('a list lost more than a tenth of its lines or game wordings, or lost lines the trade site lists: not writing (read the lines above)')
 
   if (!statsOnly) fs.writeFileSync(path.join(OUT, 'items.ndjson'), after.items)
