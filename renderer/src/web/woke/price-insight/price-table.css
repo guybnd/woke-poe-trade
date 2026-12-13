@@ -132,13 +132,16 @@
  * over the time, right-aligned within its cell, so no column moves. Repeated
  * classes outrank the row hover tint, so the hovered row is blue too. */
 .w-pc-table tbody td.w-pc-age-seller { position: relative; }
-:root .w-pc-table tbody tr.w-pc-same-seller.w-pc-same-seller.w-pc-same-seller > td { background: color-mix(in srgb, var(--w-info) 14%, transparent); }
-.w-pc-table tbody tr.w-pc-same-seller > td.w-pc-age > :not(.w-pc-seller-over) { opacity: 0; } /* not visibility: a hidden time stops getting the pointer */
+:root .w-pc-table tbody tr.w-pc-same-seller.w-pc-same-seller.w-pc-same-seller > td { background: color-mix(in srgb, var(--w-seller, var(--w-info)) 14%, transparent); }
+.w-pc-table tbody tr > td.w-pc-age.w-pc-named > :not(.w-pc-seller-over) { opacity: 0; } /* not visibility: a hidden time stops getting the pointer */
+/* A seller with several rows: a thin edge on the right and their row count, in their colour. */
+.w-pc-table tbody td.w-pc-seller-mark { box-shadow: inset -3px 0 0 var(--w-seller); }
+.w-pc-seller-n { color: var(--w-seller); font-size: .85em; font-variant-numeric: tabular-nums; }
 .w-pc-seller-over {
   position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
   max-width: calc(100% - 1rem); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; pointer-events: none;
-  color: var(--w-info);
+  color: var(--w-seller, var(--w-info));
 }
 
 /* Rows the verdict's fair range is built from get a gold edge. */

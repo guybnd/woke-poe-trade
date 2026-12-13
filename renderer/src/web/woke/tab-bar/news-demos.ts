@@ -167,6 +167,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
+  'price-check-seller-marks': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // The same: poe.ninja's mark on the name line, which opens the chart.
   'price-check-one-row-chart': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'price-chart' },
   // A divination card: its full set's reward on the quick price card.

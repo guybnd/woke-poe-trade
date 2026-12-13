@@ -100,7 +100,7 @@
             <th v-if="showSeller" class="w-full" :class="$style.tableHeading">
               <div class="px-2">{{ t(':seller') }}</div>
             </th>
-            <th :class="[$style.tableHeading, 'text-right', { 'w-full': !showSeller }]" title="Point at a time to see who listed it, and their other listings" data-goto-spot="seller-hover">
+            <th :class="[$style.tableHeading, 'text-right', { 'w-full': !showSeller }]" title="Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count." data-goto-spot="seller-hover">
               <div class="px-2">{{ t(':listed') }}</div>
             </th>
           </tr>
@@ -132,12 +132,13 @@
                 'w-pc-ignored': improved && row.dropped,
                 'w-pc-in-range': improved && inRange(row),
                 'w-pc-stale': improved && row.band === 'stale' && !row.dropped && !allStale,
-                'w-pc-same-seller': !!sellerHover && row.lead.accountName === sellerHover
+                'w-pc-same-seller': !!litSeller && row.lead.accountName === litSeller
               }"
+              :style="sellerColour(row.lead) ? { '--w-seller': sellerColour(row.lead) } : undefined"
               :title="improved && !row.lead.tipItem ? rowTitle(row) : undefined"
               :data-item-tip="row.lead.tipItem ? '' : undefined"
-              @mouseenter="showRowTip($event, row)"
-              @mouseleave="hideTip"
+              @mouseenter="enterRow($event, row)"
+              @mouseleave="leaveRow(row)"
               @contextmenu="row.lead.tipItem && openItemMenu($event, pobMenuRef(row.lead.tipItem))">
               <td class="px-2 whitespace-nowrap text-right">
                 <span class="w-pc-price">
@@ -195,8 +196,9 @@
                 <span v-else class="w-pc-age" style="text-align: left;">{{ showSeller === 'ign' ? row.lead.ign : row.lead.accountName }}</span>
               </td>
               <!-- woke: hovering the time names the seller on each of their rows, over the time so no column moves. -->
-              <td class="px-2 w-pc-age w-pc-age-seller" :class="row.tone && `w-pc-age-${row.tone}`">
-                <span v-if="sellerHover && row.lead.accountName === sellerHover" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
+              <!-- woke: a seller with several rows gets a colour edge and their row count, always on. -->
+              <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead), 'w-pc-named': namedRow(row) }]">
+                <span v-if="namedRow(row)" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
                 <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
                   :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
@@ -205,6 +207,7 @@
                   @mouseenter="enterSeller(row.lead)"
                   @mouseleave="leaveSeller($event, row)">
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
+                  <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} listings here`">×{{ sellerRows.get(row.lead.accountName) }}</span>
                   <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
                 </span>
               </td>
@@ -322,6 +325,8 @@ const SKELETON_ROWS = 8
 const SHORT_LIST = 5
 const COINS: Record<string, CoinUnit> = { chaos: 'chaos', divine: 'div', exalted: 'ex' }
 const COIN_WORD: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
+// woke: a seller with several rows gets one of these, so their rows match at a glance.
+const SELLER_TONES = ['var(--w-info)', 'var(--w-mod-vestigial)', 'var(--w-mod-pseudo)', 'var(--w-mod-foulborn)']
 const API_FETCH_LIMIT = 100
 const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
@@ -1033,8 +1038,33 @@ export default defineComponent({
 
     // woke: the account whose Listed time is hovered; their rows show the name over the time.
     const sellerHover = shallowRef<string | null>(null)
+    // The row under the pointer: anywhere on a repeat seller's row lights their other rows.
+    const rowHover = shallowRef<{ key: string, account: string } | null>(null)
     // Rows recompute each minute and on loads: keep the names while that seller is still listed.
-    watch(rows, (list) => { if (sellerHover.value && !list.some(r => r.lead.accountName === sellerHover.value)) sellerHover.value = null })
+    watch(rows, (list) => {
+      if (sellerHover.value && !list.some(r => r.lead.accountName === sellerHover.value)) sellerHover.value = null
+      if (rowHover.value && !list.some(r => r.key === rowHover.value!.key)) rowHover.value = null
+    })
+    // woke: sellers with two or more rows, so their rows show it without any pointing.
+    const sellerRows = computed(() => {
+      const n = new Map<string, number>()
+      for (const r of rows.value) {
+        if (!r.lead.accountName || r.lead.isMine) continue
+        n.set(r.lead.accountName, (n.get(r.lead.accountName) ?? 0) + 1)
+      }
+      return n
+    })
+    // Each repeat seller gets one of four colours, in the order they first appear.
+    const sellerTone = computed(() => {
+      const tone = new Map<string, string>()
+      for (const r of rows.value) {
+        const name = r.lead.accountName
+        if (!name || r.lead.isMine || tone.has(name) || (sellerRows.value.get(name) ?? 0) < 2) continue
+        tone.set(name, SELLER_TONES[tone.size % SELLER_TONES.length])
+      }
+      return tone
+    })
+    const litSeller = computed(() => sellerHover.value ?? rowHover.value?.account ?? null)
     const showRowTip = (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) => {
       if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
     }
@@ -1042,6 +1072,23 @@ export default defineComponent({
     return {
       t,
       sellerHover,
+      litSeller,
+      sellerRows,
+      sellerColour: (lead: PricingResult) => sellerTone.value.get(lead.accountName),
+      // Names show on every lit row from the time hover, and on the other rows from a row hover.
+      namedRow: (row: ListingRow<PricingResult & { listedTimes: number }>) => {
+        if (sellerHover.value) return row.lead.accountName === sellerHover.value
+        return !!rowHover.value && row.lead.accountName === rowHover.value.account && row.key !== rowHover.value.key
+      },
+      enterRow (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
+        showRowTip(e, row)
+        const name = row.lead.accountName
+        rowHover.value = name && !row.lead.isMine && (sellerRows.value.get(name) ?? 0) > 1 ? { key: row.key, account: name } : null
+      },
+      leaveRow (row: ListingRow<PricingResult & { listedTimes: number }>) {
+        hideTip()
+        if (rowHover.value?.key === row.key) rowHover.value = null
+      },
       enterSeller (lead: PricingResult) {
         if (!lead.accountName || lead.isMine) return
         sellerHover.value = lead.accountName
