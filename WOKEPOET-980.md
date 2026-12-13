@@ -48,6 +48,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-13T06:44:27.488Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up: Guy found the chip too intrusive. PR
+      https://github.com/guybnd/woke-poe-trade/pull/1527 (merged) moves it into
+      the tooltip header's corner as the uncut gem icon with a roman numeral.
+      Delivered page updated: https://claude.ai/artifact/WsuHPrTk7BLPrurbEyZxRV
+    date: '2026-12-13T07:38:39.512Z'
+    selfAttested: true
+    id: c-2026-12-13t07-38-39-512z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1526'
 needsAction: null
 reviewState: null
