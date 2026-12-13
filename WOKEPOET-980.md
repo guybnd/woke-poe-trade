@@ -68,6 +68,16 @@ history:
     date: '2026-12-13T10:23:38.507Z'
     selfAttested: true
     id: c-2026-12-13t10-23-38-507z
+  - type: comment
+    user: Agent
+    comment: >-
+      Bug hunt pick A (uncut-line) shipped: PR
+      https://github.com/guybnd/woke-poe-trade/pull/1531 merged. PoE 2 gem
+      tooltips now show the "Cut from an Uncut ... of level N or higher"
+      sentence as a dim line beside the badge.
+    date: '2026-12-13T11:47:29.235Z'
+    selfAttested: true
+    id: c-2026-12-13t11-47-29-235z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1526'
 needsAction: null
 reviewState: null
