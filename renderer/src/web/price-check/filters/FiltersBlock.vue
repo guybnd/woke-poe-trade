@@ -22,9 +22,6 @@
           : t('filters.selected_none') }}</span>
         <i class="pl-1 text-xs" :class="statsVisibility.disabled ? 'fas fa-chevron-down' : 'fas fa-chevron-up'" />
       </button>
-      <!-- woke: PoE mode shows unticked mods as plain game lines; with none ticked, say they're clickable. -->
-      <span v-if="poeMode && !statsVisibility.disabled && countedRows && !totalSelectedMods" data-pick-hint
-        :class="$style.pickHint">click a mod to search for it</span>
       <!-- woke: up here, not under the list, so it stays in reach however long the details make it. -->
       <ui-toggle v-if="!statsVisibility.disabled && hasAnySources" data-mods-toggle title="Under each total, show the mods it adds up: prefix or suffix, name, tier and what each adds. Doesn't change the search."
         v-model="showFilterSources" :class="$style.headToggle">{{ t('filters.mods_toggle') }}</ui-toggle>
@@ -373,17 +370,6 @@ export default defineComponent({
 .statBtn:hover i { color: var(--w-fg); }
 .allBox { align-items: center; gap: 5px; }
 .allWord { font-size: .85em; }
-/* Takes the row's spare room and trims itself, so it never wraps the row. */
-.pickHint {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: .85em;
-  font-style: italic;
-  color: var(--w-faint);
-}
 .hiddenBtn {
   margin-left: auto;
   font-size: .85em;

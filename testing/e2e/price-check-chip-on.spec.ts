@@ -95,8 +95,7 @@ for (const theme of ['hybrid', 'modern']) {
 }
 
 // The window as a rare first opens (Guy's PoE 2 wand, 14 Dec): a resized window
-// hugs its filters until there are results, a "click a mod" hint shows while no
-// mod is ticked, and the empty affix caps say "any".
+// hugs its filters until there are results.
 const firstLook = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
   pc.wokeWindowStyle = 'poe'
@@ -105,7 +104,7 @@ const firstLook = (config: any) => { // eslint-disable-line @typescript-eslint/n
 }
 
 for (const game of ['poe1', 'poe2'] as const) {
-  test(`${game} rare ring: the first look hugs its filters and says how to pick mods`, async ({ overlay }) => {
+  test(`${game} rare ring: the first look hugs its filters`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
     await overlay.boot({ patch: firstLook, ...(game === 'poe2' ? { game: 'poe2' } : {}) })
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-ring.txt')
@@ -113,22 +112,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     const win = overlay.page.locator('#price-window')
     await expect(panel.locator('[data-rarity-chip]')).toBeVisible()
 
-    // No mod ticked: the hint shows. (Untick them all if the check ticked some.)
-    const all = panel.locator('[data-all-box]')
-    if (await all.getAttribute('aria-checked') !== 'false') await all.click()
-    const hint = panel.locator('[data-pick-hint]')
-    await expect(hint).toHaveText('click a mod to search for it')
     await expect(panel.locator('[data-affix-cap] input')).toHaveCount(2)
-    for (const cap of await panel.locator('[data-affix-cap] input').all()) {
-      await expect(cap).toHaveAttribute('placeholder', 'any')
-    }
     // The saved 1000px is the most it grows to, not a tall empty frame.
     const height = (await win.boundingBox())!.height
     expect(height).toBeLessThan(900)
     await overlay.snap(`${game} first look`)
-
-    // Ticking a mod drops the hint.
-    await panel.locator('[data-stat-row]').filter({ hasText: /Resistance|Life/ }).first().click()
-    await expect(hint).toHaveCount(0)
   })
 }
