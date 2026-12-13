@@ -210,12 +210,12 @@ async function main () {
 
   // The middle pictures, by ascendancy id and by "class:" + class name.
   const middleFiles = new Map()
-  const middle = {}
+  const middleKeys = []
   const addMiddle = (key, file) => {
     if (!file) return
     const name = path.basename(file).replace(/\.dds$/i, '.jpg')
     middleFiles.set(name, file)
-    middle[key] = `${ART_URL}middle/${name}`
+    middleKeys.push([key, name])
   }
   const known = new Set(tree.classes.flatMap(c => c.ascendancies.filter(a => a.name).map(a => a.id)))
   for (const r of await game.table('Ascendancy', ['Id', 'PassiveTreeImage'])) if (known.has(r.Id)) addMiddle(r.Id, r.PassiveTreeImage)
@@ -229,6 +229,9 @@ async function main () {
       failed.push(`${file}: ${e.message}`)
     }
   }
+  // Only pictures that were written.
+  const written = new Set(middleOut.map(([name]) => name))
+  const middle = Object.fromEntries(middleKeys.filter(([, name]) => written.has(name)).map(([key, name]) => [key, `${ART_URL}middle/${name}`]))
 
   const art = {
     source: `game files ${game.version} (${game.source})`,

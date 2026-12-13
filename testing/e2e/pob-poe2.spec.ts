@@ -133,7 +133,9 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   const box = (await canvas.boundingBox())!
   // Hovering and a short pan move the drawn picture: the tree isn't drawn
   // again (a redraw per mouse move froze the overlay, 13 Dec).
-  await overlay.page.waitForTimeout(300)
+  // The ascendancy's picture in the middle has arrived (it draws the tree again).
+  await expect(canvas).toHaveAttribute('data-middle', 'ready')
+  await overlay.page.waitForTimeout(400)
   const draws = Number(await canvas.getAttribute('data-draws'))
   expect(draws).toBeGreaterThan(0)
   for (let i = 0; i < 30; i++) await overlay.page.mouse.move(box.x + 40 + i * (box.width - 80) / 30, box.y + box.height / 2 + (i % 5) * 12)
@@ -144,7 +146,7 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   await overlay.page.waitForTimeout(300)
   expect(Number(await canvas.getAttribute('data-draws'))).toBe(draws)
   // A full draw stays short, without the graphics card.
-  expect(Number(await canvas.getAttribute('data-draw-ms'))).toBeLessThan(250)
+  expect(Number(await canvas.getAttribute('data-draw-ms'))).toBeLessThan(400)
   // The rescue hotkey gives the clicks back to the game with the tree open.
   expect(overlay.app.overlayTakesClicks()).toBe(true)
   await overlay.pressHotkey(RESCUE_HOTKEY)

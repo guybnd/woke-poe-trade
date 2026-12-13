@@ -7,7 +7,7 @@
       <canvas ref="base" :class="$style.layer" aria-hidden="true" />
       <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
         :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
-        @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
+        @wheel.prevent="wheel" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
     </div>
   </div>
   <WPanel v-else title="Passive tree" size-key="tree" width="60rem" max-height="85vh">
@@ -47,9 +47,9 @@
       <div ref="box" :class="$style.map">
         <canvas ref="base" :class="$style.layer" aria-hidden="true" />
         <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
-          :data-art="art ? 'ready' : 'none'" :data-draw-ms="drawMs" :data-draws="draws"
+          :data-art="art ? 'ready' : 'none'" :data-middle="middleState"
           :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
-          @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
+          @wheel.prevent="wheel" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
       </div>
       <div v-if="sideOpen" :class="$style.side">
         <WField v-model="query" icon="fas fa-search" placeholder="Find a stat or passive" />
@@ -91,7 +91,7 @@ import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, ascendancyScale, nodeRadius, placedNodes, withAttributes } from './tree-view'
 import { loadMiddleArt, loadPoe2TreeArt, middleKey } from './tree-art'
 import type { Poe2TreeArt } from './tree-art'
-import { blitCache, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, paintTree } from './tree-paint'
+import { blitCache, cacheBoxFor, cacheCovers, COLOUR, hoverRadius, paintTree, scaledCovers } from './tree-paint'
 import type { CacheBox } from './tree-paint'
 import { oldTreeNote } from './old-tree'
 import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetText as setText, weaponSetsIn } from './weapon-sets'
@@ -186,10 +186,19 @@ const { view, hovered, panning, pxRatio, schedule, fit, zoom, startPan, hover, s
 
 // The picture in the middle: the build's ascendancy, else its class.
 const middle = shallowRef<HTMLImageElement | null>(null)
+// For the fake-game check: whether it's still on its way.
+const middleState = shallowRef<'loading' | 'ready' | 'none'>('none')
 watch([art, ascendancy, () => props.className], ([a, asc, cls]) => {
-  const url = a ? a.file.middle?.[middleKey(asc, cls)] : undefined
   middle.value = null
-  if (url) loadMiddleArt(url).then(img => { if (a.file.middle?.[middleKey(ascendancy.value, props.className)] === url) middle.value = img }, () => {})
+  const url = a?.file.middle?.[middleKey(asc, cls)]
+  if (!a || !url) { middleState.value = a ? 'none' : 'loading'; return }
+  middleState.value = 'loading'
+  const still = () => art.value?.file.middle?.[middleKey(ascendancy.value, props.className)] === url
+  loadMiddleArt(url).then(img => {
+    if (!still()) return
+    middle.value = img
+    middleState.value = 'ready'
+  }, () => { if (still()) middleState.value = 'none' })
 }, { immediate: true })
 
 function stateColour (id: number): string | null {
@@ -203,12 +212,11 @@ let cache: HTMLCanvasElement | null = null
 let cacheBox: CacheBox | null = null
 let cacheFresh = false
 let redraw = 0
+// The view changed by the mouse wheel: the old picture scaled may stand in.
+let wheeling = false
 // Something the tree shows changed: draw it again.
-function invalidate () { cacheFresh = false; schedule() }
-// How long the last full draw took (ms) and how many there were, for the
-// fake-game check that hovering and panning don't draw the tree again.
-const drawMs = shallowRef(0)
-const draws = shallowRef(0)
+function invalidate () { cacheFresh = false; clearTimeout(redraw); schedule() }
+function wheel (e: WheelEvent) { wheeling = true; zoom(e) }
 
 function draw () {
   const c = base.value
@@ -230,13 +238,16 @@ function draw () {
     blitCache(g, cache, cacheBox!, v)
     return
   }
-  // Zooming: the old picture scaled until the wheel rests, then drawn sharp.
-  if (cacheFresh && cache && cacheBox && cacheBox.zoom !== v.zoom) {
+  // Zooming with the wheel: the old picture scaled until the wheel rests,
+  // then drawn sharp; at once if the scaled picture would leave a gap.
+  if (wheeling && cacheFresh && cache && cacheBox && cacheBox.zoom !== v.zoom && scaledCovers(cacheBox, v, c.width, c.height)) {
     blitCache(g, cache, cacheBox, v)
     clearTimeout(redraw)
-    redraw = window.setTimeout(() => { cacheFresh = false; schedule() }, 150)
+    redraw = window.setTimeout(() => { wheeling = false; cacheFresh = false; schedule() }, 150)
     return
   }
+  wheeling = false
+  clearTimeout(redraw)
   const boxNow = cacheBoxFor(v, c.width, c.height)
   if (!cache) cache = document.createElement('canvas')
   if (cache.width !== boxNow.w || cache.height !== boxNow.h) { cache.width = boxNow.w; cache.height = boxNow.h }
@@ -263,8 +274,12 @@ function draw () {
     idle,
     setColour: set => WEAPON_SET_COLOUR[set] ?? COLOUR.lit
   })
-  drawMs.value = Math.round(performance.now() - started)
-  draws.value++
+  // How long it took and how many there were, for the fake-game check that
+  // hovering and panning don't draw the tree again (no re-render for it).
+  if (canvas.value) {
+    canvas.value.dataset.drawMs = String(Math.round(performance.now() - started))
+    canvas.value.dataset.draws = String(Number(canvas.value.dataset.draws ?? 0) + 1)
+  }
   cacheBox = boxNow
   cacheFresh = true
   g.setTransform(1, 0, 0, 1, 0, 0)
