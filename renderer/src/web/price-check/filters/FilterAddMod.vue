@@ -49,8 +49,8 @@
             :value="mod.max" @input="setNum(mod, 'max', $event)">
           <button type="button" class="w-add-x" title="Remove" aria-label="Remove" @click="remove(mod)">✕</button>
         </div>
-        <div v-if="isWeighted(g.type) && signedIn === false" class="w-add-ghint" data-weight-signin>
-          Weighted sums need you signed in to pathofexile.com (Net worth settings, Stash reader).
+        <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
+          Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
         <AddModSearch v-if="gi > 0" :map="map"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
@@ -172,7 +172,8 @@ function setNum<T extends object> (target: T, side: keyof T & string, e: Event) 
 
 // Weighted sums need a signed-in search (both trade sites refuse them logged out:
 // "Query is too complex"). Asked again each time a weighted group shows, so a
-// sign-in since is seen. Not verified online: that waits on pathofexile.com.
+// sign-in since is seen. Unknown (the stash reader is off, so the op is missing)
+// shows the hint too. Not verified online: that waits on pathofexile.com.
 const signedIn = ref<boolean | null>(null)
 const weightedCount = computed(() => groups.value.filter(g => isWeighted(g.type)).length)
 watch(weightedCount, async (n, was) => {
