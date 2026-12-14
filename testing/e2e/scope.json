@@ -581,6 +581,9 @@
   ],
   "price-review.spec.ts": [
    "main/src/woke/loot-filter.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/background/poe2/ninja.ts",
    "testing/fixtures/poe2-ninja/"
