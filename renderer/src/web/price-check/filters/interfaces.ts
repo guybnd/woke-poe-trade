@@ -113,6 +113,8 @@ export interface ItemFilters {
   }
   // woke: mods the item doesn't have, added from the search line under the stats.
   addedMods?: AddedMod[]
+  // woke: the trade site's stat groups the added mods sit in. Missing is one And group (id 0).
+  addedGroups?: AddedGroup[]
   templateNot?: TemplateNotMod[]
   trade: {
     offline: boolean
@@ -136,8 +138,23 @@ export interface TemplateNotMod {
   tradeId: string[]
 }
 
+// The trade site's stat group types (trade and trade2 take all six, checked live 2026-12-14).
+export type AddedGroupType = 'and' | 'not' | 'if' | 'count' | 'weight' | 'weight2'
+
+export interface AddedGroup {
+  id: number
+  type: AddedGroupType
+  // Count: how many must match. Weighted: the sum's range. Unused by the others.
+  min: number | '' // NOTE: mutable in UI
+  max: number | '' // NOTE: mutable in UI
+}
+
 export interface AddedMod {
   statRef: string
+  // The AddedGroup it sits in; missing is the first group (id 0).
+  group?: number
+  // A weighted group's multiplier; '' or missing is 1.
+  weight?: number | '' // NOTE: mutable in UI
   kind: AddedModKind
   tradeId: string[]
   // The trade site stores this stat the other way round (stats.ndjson `inverted`).

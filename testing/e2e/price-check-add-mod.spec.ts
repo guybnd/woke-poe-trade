@@ -89,3 +89,78 @@ test('a new item drops the added mods', async ({ overlay }) => {
   await expect(panel.getByRole('combobox', { name: 'Add a mod to search for' })).toBeVisible()
   await expect(panel.locator('[data-added-mod]')).toHaveCount(0)
 })
+
+// Groups like the trade site's (Guy's picks B/T1/W1, 2026-12-14): the first group is
+// And, "+ group" adds one with its type menu open, each extra group has its own add line.
+const GAMES = {
+  poe1: { item: 'items/rare-ring.txt', api: '/api/trade/search/', boot: { patch: LAYOUTS.poe } },
+  poe2: { item: 'poe2/RareRingResLife.txt', api: '/api/trade2/search/', boot: { game: 'poe2' as const } }
+}
+
+for (const [game, g] of Object.entries(GAMES)) {
+test(`${game}: added mods search as Count and Weighted sum v2 groups`, async ({ overlay }) => {
+  const page = overlay.page
+  const searches: any[] = []
+  page.on('request', (req) => { if (req.url().includes(g.api)) searches.push(req.postDataJSON()) })
+  await page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
+  await page.route(`**${g.api}**`, (route) => route.fulfill({
+    contentType: 'application/json', headers: LIMITS, body: JSON.stringify({ id: 'q', total: 0, result: [] })
+  }))
+  await overlay.boot(g.boot)
+  await overlay.copyItem(g.item)
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
+
+  const main = panel.getByRole('combobox', { name: 'Add a mod to search for' })
+  await main.click()
+  await main.fill('total to strength')
+  await main.press('Enter')
+  await expect(panel.locator('[data-added-mod]')).toHaveCount(1)
+
+  // A second group, made a Count from its menu.
+  await panel.locator('[data-add-group]').click()
+  const second = panel.locator('[data-added-group]').nth(1)
+  await second.locator('[data-type-option="count"]').click()
+  await expect(second).toHaveAttribute('data-added-group', 'count')
+  const inGroup = second.getByRole('combobox', { name: 'Add a mod to this group' })
+  await inGroup.click()
+  await inGroup.fill('total to dexterity')
+  await inGroup.press('Enter')
+  await inGroup.click()
+  await inGroup.fill('total to intelligence')
+  await inGroup.press('Enter')
+  await expect(second.locator('[data-added-mod]')).toHaveCount(2)
+  await second.locator('[data-group-min]').fill('2')
+  await overlay.snap(`${game} count group`)
+
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect.poll(() => searches.length).toBeGreaterThan(0)
+  let q = searches[searches.length - 1].query.stats
+  expect(q[0].filters).toContainEqual(expect.objectContaining({ id: 'pseudo.pseudo_total_strength' }))
+  const count = q.find((s: any) => s.type === 'count' && s.filters.some((f: any) => f.id === 'pseudo.pseudo_total_dexterity'))
+  expect(count.value).toEqual({ min: 2 })
+  expect(count.filters.map((f: any) => f.id)).toEqual(['pseudo.pseudo_total_dexterity', 'pseudo.pseudo_total_intelligence'])
+
+  // Weighted sum v2: a × box per row and a total; signed out, it says it needs a sign-in.
+  await second.locator('[data-group-type]').click()
+  await second.locator('[data-type-option="weight2"]').click()
+  await expect(second.locator('[data-weight]')).toHaveCount(2)
+  await expect(second.locator('[data-weight-signin]')).toBeVisible()
+  await second.locator('[data-group-min]').fill('60')
+  await second.locator('[data-weight]').first().fill('2')
+  await overlay.snap(`${game} weighted group`)
+  const before = searches.length
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect.poll(() => searches.length).toBe(before + 1)
+  q = searches[before].query.stats
+  const w = q.find((s: any) => s.type === 'weight2')
+  expect(w.value).toEqual({ min: 60 })
+  expect(w.filters[0]).toMatchObject({ id: 'pseudo.pseudo_total_dexterity', value: { weight: 2 } })
+  expect(w.filters[1]).toMatchObject({ id: 'pseudo.pseudo_total_intelligence', value: { weight: 1 } })
+
+  // ✕ on the group drops it and its mods; the first group stays.
+  await second.getByRole('button', { name: 'Remove group' }).click()
+  await expect(panel.locator('[data-added-group]')).toHaveCount(1)
+  await expect(panel.locator('[data-added-mod]')).toHaveCount(1)
+})
+}

@@ -1,0 +1,108 @@
+<template>
+  <!-- woke: the "Add a mod to search for" line and its drop list. Picking emits add. -->
+  <div class="w-add-search">
+    <div class="w-add-line" :class="{ 'w-add-focus': open }">
+      <i class="fas fa-plus w-add-ic" />
+      <input ref="box" v-model="query" class="w-add-input" type="text" spellcheck="false"
+        :placeholder="placeholder" :aria-label="placeholder.replace('…', '')"
+        role="combobox" :aria-expanded="open && results.length > 0"
+        @focus="focused = true" @blur="focused = false"
+        @keydown="onKey">
+    </div>
+    <div v-if="open" class="w-add-drop" role="listbox" @mousedown.prevent>
+      <div class="w-add-chips">
+        <button v-for="k in CHIPS" :key="k.kind" type="button" tabindex="-1"
+          :class="{ on: k.kind === kind, none: !counts[k.kind] }" :title="k.title"
+          :data-add-kind="k.kind"
+          @click="pickKind(k.kind)">{{ k.label }}</button>
+      </div>
+      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref" role="option" :aria-selected="i === sel"
+        class="w-add-opt" :class="[`w-poe-k-${h.kind}`, { sel: i === sel }]"
+        @mouseenter="sel = i" @click="pick(h)"><span class="w-add-opt-text">{{ h.entry.ref }}</span><span
+          class="w-add-opt-kind">{{ kindOf(h.kind).label.toLowerCase() }}</span></div>
+      <div v-if="!results.length" class="w-add-none">No {{ kind === 'all' ? '' : kindOf(kind).label.toLowerCase() + ' ' }}mod matches</div>
+      <div class="w-add-foot"><span>Tab kind</span><span>↑↓ pick</span><span>Enter add</span></div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, shallowRef, watch } from 'vue'
+import { STATS_ITERATOR } from '@/assets/data'
+import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
+
+// All first and by default (Guy's call): every match, its kind on the line.
+const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string }>(), {
+  placeholder: 'Add a mod to search for…'
+})
+const emit = defineEmits<{ add: [hit: AddHit] }>()
+
+// A map offers only map mods, so only the kinds a map has.
+const CHIPS = computed<ReadonlyArray<{ kind: AddFilter, label: string, title: string }>>(() => [
+  { kind: 'all', label: 'All', title: 'Every kind, each on its own line' },
+  ...(props.map ? ADD_KINDS.filter(k => MAP_ADD_KINDS.includes(k.kind)) : ADD_KINDS)
+])
+
+// Built on the first keystroke, shared by every window, rebuilt when the data reloads.
+const getIndex = () => sharedAddIndex(STATS_ITERATOR, props.map ? 'map' : 'item')
+
+const query = ref('')
+const focused = ref(false)
+// The chip picked; when its kind has no match, All is shown.
+const wanted = ref<AddFilter>('all')
+const sel = ref(0)
+const box = shallowRef<HTMLInputElement>()
+
+const open = computed(() => focused.value && query.value.trim() !== '')
+const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value))
+const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
+const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value) : [])
+watch([query, kind], () => { sel.value = 0 })
+
+function kindOf (k: AddFilter) {
+  return CHIPS.value.find(x => x.kind === k)!
+}
+
+function pickKind (k: AddFilter) {
+  wanted.value = k
+}
+
+// Tab steps through the kinds that have a match.
+function stepKind (by: 1 | -1) {
+  const live = CHIPS.value.filter(k => counts.value[k.kind]).map(k => k.kind)
+  if (!live.length) return
+  const at = live.indexOf(kind.value)
+  wanted.value = live[(at + by + live.length) % live.length]
+}
+
+function onKey (e: KeyboardEvent) {
+  if (e.isComposing) return
+  if (e.key === 'Enter') {
+    // Never the form's search, nor PoE mode's Enter-to-search.
+    e.preventDefault()
+    const hit = results.value[sel.value]
+    if (open.value && hit) pick(hit)
+  } else if (open.value) {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      stepKind(e.shiftKey ? -1 : 1)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      sel.value = Math.max(0, Math.min(sel.value + 1, results.value.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      sel.value = Math.max(sel.value - 1, 0)
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      query.value = ''
+    }
+  }
+}
+
+function pick (hit: AddHit) {
+  query.value = ''
+  emit('add', hit)
+}
+
+defineExpose({ focus: () => box.value?.focus() })
+</script>

@@ -743,8 +743,10 @@ export default defineComponent({
       selectPreset (id: string) {
         // woke: each preset has its own filters; the added mods go along.
         const added = itemFilters.value.addedMods
+        const groups = itemFilters.value.addedGroups
         presets.value.active = id
         if (added) itemFilters.value.addedMods = added
+        if (groups) itemFilters.value.addedGroups = groups
       },
       makeTradeLink () {
         return `https://${getTradeEndpoint()}${tradeSitePath('search', itemFilters.value.trade.league)}?q=${JSON.stringify(forActiveGame(createTradeRequest(itemFilters.value, itemStats.value)))}`

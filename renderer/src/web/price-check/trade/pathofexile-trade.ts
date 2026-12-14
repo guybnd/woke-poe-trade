@@ -2,6 +2,7 @@ import { ItemInfluence, ItemCategory } from '@/parser'
 import { tagHeader, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import type { VisceraSlot } from '@/parser/ParsedItem'
 import { ItemFilters, StatFilter, FilterOrGroup, INTERNAL_TRADE_IDS, InternalTradeId, FilterTag, AddedMod } from '../filters/interfaces'
+import { addedGroupsOf, modsInGroup, isWeighted, weightOf, groupRange } from '../filters/added-groups'
 import { setProperty as propSet } from 'dot-prop'
 import { DateTime } from 'luxon'
 import { Host } from '@/web/background/IPC'
@@ -115,7 +116,7 @@ export interface TradeRequest {
     name?: string | { discriminator: string, option: string }
     type?: string | { discriminator: string, option: string }
     stats: Array<{
-      type: 'and' | 'if' | 'count' | 'not' | 'mercenary'
+      type: 'and' | 'if' | 'count' | 'not' | 'mercenary' | 'weight' | 'weight2'
       value?: FilterRange
       filters: Array<{
         id: string
@@ -123,6 +124,7 @@ export interface TradeRequest {
           min?: number
           max?: number
           option?: number | string
+          weight?: number
         }
         disabled?: boolean
       }>
@@ -859,9 +861,27 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
     }
   }
 
-  // woke: mods the item doesn't have, added from the search line under the stats.
-  for (const mod of filters.addedMods ?? []) {
-    appendAndFilter(addedModToFilter(mod), qAnd, query.stats)
+  // woke: mods the item doesn't have, added from the search line under the stats,
+  // in the trade site's stat groups (filters/added-groups.ts).
+  for (const group of addedGroupsOf(filters)) {
+    const mods = modsInGroup(filters, group)
+    if (!mods.length) continue
+    if (group.type === 'and') {
+      for (const mod of mods) appendAndFilter(addedModToFilter(mod), qAnd, query.stats)
+    } else if (group.type === 'not') {
+      for (const mod of mods) qNot.filters.push(...everyTradeIdToQuery(addedModToFilter(mod)))
+    } else {
+      const weighted = isWeighted(group.type)
+      query.stats.push({
+        type: group.type,
+        value: groupRange(group),
+        disabled: mods.every(mod => mod.disabled),
+        filters: mods.flatMap(mod => everyTradeIdToQuery(addedModToFilter(mod)).map(q => weighted
+          // A stat the site stores the other way round counts against the sum, so its weight flips too.
+          ? { ...q, value: { ...q.value, weight: weightOf(mod) * (mod.tradeInvert ? -1 : 1) } }
+          : q))
+      })
+    }
   }
 
   // woke: a farming template's Not mods this map hasn't got ("Exclude my bad mods").
