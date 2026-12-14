@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { findQuestItem, questCard, questItemLookup, questItemName, questTable } from '@/web/woke/quest-items/quest-items'
 import type { QuestItemsFile } from '@/web/woke/quest-items/quest-items'
-// @ts-expect-error a build script, plain JS
 import { actFromId, buildQuestItems, gameText, wikiText } from '../../scripts/build-quest-items.mjs'
 
 const publicFile = (p: string) => fileURLToPath(new URL(`../../public/${p}`, import.meta.url))
