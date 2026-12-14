@@ -10,7 +10,9 @@ import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 
-// Prices far under (rises) and far over (drops) what poe.ninja says.
+// Prices far under (rises) and far over (drops) what poe.ninja says. The
+// filter boots on Review all: on Automatic, the first build would take
+// today's prices for these big jumps at once.
 function seed (userData: string, collection: string, league: string, cat: string, names: string[]) {
   const p: Record<string, number> = {}
   names.forEach((n, i) => { p[`${cat}|${n}`] = i % 2 ? 1e6 : 0.001 })
@@ -52,7 +54,7 @@ test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
   seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', ['Divine Orb', 'Exalted Orb', 'Orb of Annulment', 'Chaos Orb', 'Orb of Fusing', 'Vaal Orb', 'Orb of Scouring', "Gemcutter's Prism", 'Orb of Regret', 'Regal Orb'])
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, review: true } } }] })
   await openEditor(overlay, fakeApp)
   await reviewMoves(overlay, 'poe1')
 })
@@ -61,7 +63,7 @@ test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
   seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', ['Divine Orb', 'Orb of Annulment', 'Chaos Orb', 'Regal Orb', 'Orb of Alchemy', 'Mirror of Kalandra', 'Perfect Chaos Orb', 'Greater Exalted Orb', "Gemcutter's Prism", 'Perfect Exalted Orb'])
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', presets: { currency: { on: true, review: true } } }] })
   await openEditor(overlay, fakeApp)
   await expect(overlay.page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   await reviewMoves(overlay, 'poe2')
