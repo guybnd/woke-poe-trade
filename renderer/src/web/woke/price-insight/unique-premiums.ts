@@ -399,6 +399,7 @@ export function applyVariant (p: Pick<Premium, 'key' | 's'>, filters: ItemFilter
   if (filters.vestigial?.value) filters.vestigial = { value: false }
   if (filters.fractured?.value) filters.fractured = { value: false }
   if (filters.addedMods?.length) filters.addedMods = []
+  if (filters.addedGroups?.length) filters.addedGroups = undefined
   if (filters.mirrored) filters.mirrored.disabled = true
   for (const r of stats) {
     if (r.group) {

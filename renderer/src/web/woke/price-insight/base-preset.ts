@@ -36,7 +36,7 @@ export interface BaseSnapshot {
 }
 
 const TOUCHED = ['searchRelaxed', 'itemLevel', 'influences', 'quality', 'rarity', 'linkedSockets',
-  'whiteSockets', 'socketColours', 'addedMods'] as const
+  'whiteSockets', 'socketColours', 'addedMods', 'addedGroups'] as const
 
 export function rows (stats: FilterOrGroup[]): StatFilter[] {
   return stats.flatMap(s => s.group ? [s.meta, ...s.stats] : [s])

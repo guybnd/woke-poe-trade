@@ -162,6 +162,7 @@
 </template>
 
 <script setup lang="ts">
+import { addedGroupsOf, groupOfMod } from '@/web/price-check/filters/added-groups'
 import { computed, h, inject, nextTick, onBeforeUnmount, shallowRef, watch, watchEffect } from 'vue'
 import type { ShallowRef } from 'vue'
 import { WIcon, WInfo, toast } from '../ui'
@@ -755,9 +756,13 @@ const picked = computed(() => {
   // The influence is what the map is, not a pick.
   const has = baseMods.value.filter(f => stateOf(f) === 'has').length
   // The template's Not mods this map hasn't got ("Exclude my bad mods") count too.
-  const not = baseMods.value.filter(f => stateOf(f) === 'not').length + (props.filters?.templateNot?.length ?? 0)
-  // Mods added from the line below count too, so a folded section still says what it searches.
-  const added = (props.filters?.addedMods ?? []).filter(m => !m.disabled).length
+  // Mods added from the line below count too, so a folded section still says what it searches;
+  // those in a Not group are nots.
+  const addedOn = (props.filters?.addedMods ?? []).filter(m => !m.disabled)
+  const groups = props.filters ? addedGroupsOf(props.filters) : []
+  const addedNot = addedOn.filter(m => groups.find(g => g.id === groupOfMod(m, groups))?.type === 'not').length
+  const not = baseMods.value.filter(f => stateOf(f) === 'not').length + (props.filters?.templateNot?.length ?? 0) + addedNot
+  const added = addedOn.length - addedNot
   return [has ? `has ${has}` : '', not ? `not ${not}` : '', added ? `+${added} added` : ''].filter(Boolean).join(' · ')
 })
 

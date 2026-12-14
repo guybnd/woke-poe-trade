@@ -3,7 +3,7 @@
   <div class="w-add-search">
     <div class="w-add-line" :class="{ 'w-add-focus': open }">
       <i class="fas fa-plus w-add-ic" />
-      <input ref="box" v-model="query" class="w-add-input" type="text" spellcheck="false"
+      <input v-model="query" class="w-add-input" type="text" spellcheck="false"
         :placeholder="placeholder" :aria-label="placeholder.replace('…', '')"
         role="combobox" :aria-expanded="open && results.length > 0"
         @focus="focused = true" @blur="focused = false"
@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { STATS_ITERATOR } from '@/assets/data'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
 
@@ -51,7 +51,6 @@ const focused = ref(false)
 // The chip picked; when its kind has no match, All is shown.
 const wanted = ref<AddFilter>('all')
 const sel = ref(0)
-const box = shallowRef<HTMLInputElement>()
 
 const open = computed(() => focused.value && query.value.trim() !== '')
 const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value))
@@ -103,6 +102,4 @@ function pick (hit: AddHit) {
   query.value = ''
   emit('add', hit)
 }
-
-defineExpose({ focus: () => box.value?.focus() })
 </script>

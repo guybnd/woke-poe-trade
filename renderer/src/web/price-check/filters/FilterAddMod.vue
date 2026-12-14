@@ -52,13 +52,13 @@
         <div v-if="isWeighted(g.type) && signedIn === false" class="w-add-ghint" data-weight-signin>
           Weighted sums need you signed in to pathofexile.com (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="gi > 0" :ref="el => setSearchRef(g.id, el)" :map="map"
+        <AddModSearch v-if="gi > 0" :map="map"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
     <div class="w-add-main">
       <AddModSearch class="w-add-main-search" :map="map" @add="add($event, groups[0])" />
-      <button v-if="mods.length" type="button" class="w-add-newgroup" data-add-group
+      <button type="button" class="w-add-newgroup" data-add-group
         title="Another group, like the trade site's: Not, Count, Weighted sum…"
         @click="newGroup">+ group</button>
     </div>
@@ -107,21 +107,20 @@ function rangeLabel (g: AddedGroup) {
 function setType (g: AddedGroup, type: AddedGroupType) {
   const groupsList = ensureGroups(props.filters)
   const real = groupsList.find(x => x.id === g.id)!
-  if (real.type !== type && hasGroupRange(real.type) !== hasGroupRange(type)) { real.min = ''; real.max = '' }
+  // A count and a total mean different numbers: either way the range starts blank.
+  if (rangeKind(real.type) !== rangeKind(type)) { real.min = ''; real.max = '' }
   real.type = type
   menuFor.value = null
+}
+
+function rangeKind (type: AddedGroupType) {
+  return type === 'count' ? 'count' : isWeighted(type) ? 'sum' : 'none'
 }
 
 function onMenuFocusOut (e: FocusEvent, id: number) {
   if (menuFor.value !== id) return
   const to = e.relatedTarget as Node | null
   if (!to || !(e.currentTarget as HTMLElement).contains(to)) menuFor.value = null
-}
-
-const searchRefs = new Map<number, { focus: () => void }>()
-function setSearchRef (id: number, el: unknown) {
-  if (el) searchRefs.set(id, el as { focus: () => void })
-  else searchRefs.delete(id)
 }
 
 function newGroup () {
@@ -172,13 +171,14 @@ function setNum<T extends object> (target: T, side: keyof T & string, e: Event) 
 }
 
 // Weighted sums need a signed-in search (both trade sites refuse them logged out:
-// "Query is too complex"). Asked once, when a weighted group first shows.
+// "Query is too complex"). Asked again each time a weighted group shows, so a
+// sign-in since (or a login that ran out) is seen.
 const signedIn = ref<boolean | null>(null)
-const anyWeighted = computed(() => groups.value.some(g => isWeighted(g.type)))
-watch(anyWeighted, async (on) => {
-  if (!on || signedIn.value != null) return
+const weightedCount = computed(() => groups.value.filter(g => isWeighted(g.type)).length)
+watch(weightedCount, async (n, was) => {
+  if (!n || (was ?? 0) >= n) return
   try {
-    const auth = await hostRequest('stash-auth-status', {})
+    const auth = await hostRequest('stash-auth-status', { verify: true })
     signedIn.value = auth.signedIn
   } catch { /* unknown: no hint */ }
 }, { immediate: true })
