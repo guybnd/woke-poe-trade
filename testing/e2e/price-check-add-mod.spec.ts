@@ -180,6 +180,8 @@ test(`${game}: + group with nothing added opens the first group's menu, no empty
   await panel.locator('[data-add-group]').click()
   await expect(panel.locator('[data-added-group]')).toHaveCount(2)
   await panel.locator('[data-added-group]').nth(1).locator('[data-type-option="not"]').click()
+  await expect(panel.locator('[data-added-group]').nth(0)).toHaveAttribute('data-added-group', 'count')
+  await expect(panel.locator('[data-added-group]').nth(1)).toHaveAttribute('data-added-group', 'not')
   await overlay.snap(`${game} first group menu`)
 })
 }

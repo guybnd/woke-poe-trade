@@ -87,6 +87,13 @@ const menuFor = ref<number | null>(null)
 const firstShown = ref(false)
 // An empty And first group says nothing once other groups exist: hidden
 // (the main add line still adds to it, and it shows again then).
+// Another item or preset: start closed.
+watch(() => props.filters, () => { firstShown.value = false; menuFor.value = null })
+// The menu closed with the lone first group still an empty And: nothing to show.
+watch(menuFor, (id) => {
+  const first = groups.value[0]
+  if (id == null && groups.value.length === 1 && first.type === 'and' && !inGroup(first).length) firstShown.value = false
+})
 const shownGroups = computed(() => groups.value.filter((g, i) =>
   !(i === 0 && groups.value.length > 1 && g.type === 'and' && !inGroup(g).length && menuFor.value !== g.id)))
 
@@ -132,7 +139,7 @@ function onMenuFocusOut (e: FocusEvent, id: number) {
 
 function newGroup () {
   const first = groups.value[0]
-  const g = (groups.value.length === 1 && !inGroup(first).length)
+  const g = (groups.value.length === 1 && first.type === 'and' && !inGroup(first).length)
     ? (firstShown.value = true, ensureGroups(props.filters)[0])
     : addGroup(props.filters)
   // Its type menu opens at once: a new group is mostly for another type.
