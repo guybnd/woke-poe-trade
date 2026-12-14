@@ -5,7 +5,7 @@
   <div ref="root" class="w-add" data-add-mod data-goto-spot="add-mod">
     <template v-if="mods.length || groups.length > 1 || firstShown">
       <div class="w-add-sec">Added</div>
-      <div v-for="g in shownGroups" :key="g.id" class="w-add-group" :class="`w-add-g-${g.type}`"
+      <div v-for="g in groups" :key="g.id" class="w-add-group" :class="`w-add-g-${g.type}`"
         :data-added-group="g.type" @focusout="onMenuFocusOut($event, g.id)">
         <div class="w-add-ghead">
           <button type="button" class="w-add-type" :title="groupTypeInfo(g.type).title"
@@ -52,12 +52,13 @@
         <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
           Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="g.id !== groups[0].id" :map="map"
+        <AddModSearch v-if="groups.length > 1" :map="map"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
     <div class="w-add-main">
-      <AddModSearch class="w-add-main-search" :map="map" @add="add($event, groups[0])" />
+      <!-- With several groups each has its own add line (the first too), so this one goes. -->
+      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" @add="add($event, groups[0])" />
       <button type="button" class="w-add-newgroup" data-add-group
         title="Another group, like the trade site's: Not, Count, Weighted sum…"
         @click="newGroup">+ group</button>
@@ -85,8 +86,6 @@ const menuFor = ref<number | null>(null)
 // "+ group" with nothing added yet opens the first group's menu instead of
 // adding a second group under an empty And one.
 const firstShown = ref(false)
-// An empty And first group says nothing once other groups exist: hidden
-// (the main add line still adds to it, and it shows again then).
 // Another item or preset: start closed.
 watch(() => props.filters, () => { firstShown.value = false; menuFor.value = null })
 // The menu closed with the lone first group still an empty And: nothing to show.
@@ -94,8 +93,6 @@ watch(menuFor, (id) => {
   const first = groups.value[0]
   if (id == null && groups.value.length === 1 && first.type === 'and' && !inGroup(first).length) firstShown.value = false
 })
-const shownGroups = computed(() => groups.value.filter((g, i) =>
-  !(i === 0 && groups.value.length > 1 && g.type === 'and' && !inGroup(g).length && menuFor.value !== g.id)))
 
 function inGroup (g: AddedGroup): AddedMod[] {
   return mods.value.filter(m => groupOfMod(m, groups.value) === g.id)
@@ -260,7 +257,7 @@ watch(weightedCount, async (n, was) => {
 .w-add-x { flex: none; color: var(--w-dim); padding: 0 2px; }
 .w-add-x:hover { color: var(--w-fg); }
 .w-add-ghint { padding: 2px 8px 3px; color: var(--w-dim); font-size: max(var(--w-fs-xs), .75em); font-style: italic; }
-.w-add-main { display: flex; align-items: flex-start; gap: 6px; }
+.w-add-main { display: flex; align-items: flex-start; justify-content: flex-end; gap: 6px; }
 .w-add-main-search { flex: 1; min-width: 0; }
 .w-add-newgroup {
   flex: none; margin-top: 4px; padding: 0 8px;

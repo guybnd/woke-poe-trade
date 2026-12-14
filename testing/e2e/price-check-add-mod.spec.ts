@@ -182,6 +182,13 @@ test(`${game}: + group with nothing added opens the first group's menu, no empty
   await panel.locator('[data-added-group]').nth(1).locator('[data-type-option="not"]').click()
   await expect(panel.locator('[data-added-group]').nth(0)).toHaveAttribute('data-added-group', 'count')
   await expect(panel.locator('[data-added-group]').nth(1)).toHaveAttribute('data-added-group', 'not')
+  // Each group has its own add line now, the first one too; the main line goes.
+  await expect(panel.getByRole('combobox', { name: 'Add a mod to search for' })).toHaveCount(0)
+  const firstLine = panel.locator('[data-added-group]').nth(0).getByRole('combobox', { name: 'Add a mod to this group' })
+  await firstLine.click()
+  await firstLine.fill('total to strength')
+  await firstLine.press('Enter')
+  await expect(panel.locator('[data-added-group]').nth(0).locator('[data-added-mod]')).toHaveCount(1)
   await overlay.snap(`${game} first group menu`)
 })
 }
