@@ -163,4 +163,30 @@ test(`${game}: added mods search as Count and Weighted sum v2 groups`, async ({ 
   await expect(panel.locator('[data-added-group]')).toHaveCount(1)
   await expect(panel.locator('[data-added-mod]')).toHaveCount(1)
 })
+
+test(`${game}: + group with nothing added opens the first group's menu, no empty And above it`, async ({ overlay }) => {
+  await routeTrade(overlay, g)
+  await overlay.boot(g.boot)
+  await overlay.copyItem(g.item)
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
+
+  await panel.locator('[data-add-group]').click()
+  await expect(panel.locator('[data-added-group]')).toHaveCount(1)
+  await panel.locator('[data-type-option="count"]').click()
+  await expect(panel.locator('[data-added-group]')).toHaveAttribute('data-added-group', 'count')
+
+  // A second group now: the first (Count, empty) stays, it isn't an empty And.
+  await panel.locator('[data-add-group]').click()
+  await expect(panel.locator('[data-added-group]')).toHaveCount(2)
+  await panel.locator('[data-added-group]').nth(1).locator('[data-type-option="not"]').click()
+  await overlay.snap(`${game} first group menu`)
+})
+}
+
+async function routeTrade (overlay: any, g: { api: string }) {
+  await overlay.page.route('**/api/trade2/data/leagues', (route: any) => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
+  await overlay.page.route(`**${g.api}**`, (route: any) => route.fulfill({
+    contentType: 'application/json', headers: LIMITS, body: JSON.stringify({ id: 'q', total: 0, result: [] })
+  }))
 }

@@ -3,9 +3,9 @@
        They sit in the trade site's stat groups (And, Not, If, Count, Weighted sum; pick B
        on the stat groups page). Adding, ticking or typing a number never searches: it waits for Search. -->
   <div ref="root" class="w-add" data-add-mod data-goto-spot="add-mod">
-    <template v-if="mods.length || groups.length > 1">
+    <template v-if="mods.length || groups.length > 1 || firstShown">
       <div class="w-add-sec">Added</div>
-      <div v-for="(g, gi) in groups" :key="g.id" class="w-add-group" :class="`w-add-g-${g.type}`"
+      <div v-for="g in shownGroups" :key="g.id" class="w-add-group" :class="`w-add-g-${g.type}`"
         :data-added-group="g.type" @focusout="onMenuFocusOut($event, g.id)">
         <div class="w-add-ghead">
           <button type="button" class="w-add-type" :title="groupTypeInfo(g.type).title"
@@ -18,7 +18,7 @@
             <input class="w-roll-input w-add-num" type="number" placeholder="max" :aria-label="`${groupTypeInfo(g.type).label} max`"
               data-group-max :value="g.max" @input="setNum(g, 'max', $event)">
           </template>
-          <button v-if="gi > 0" type="button" class="w-add-x" title="Remove this group and its mods" aria-label="Remove group"
+          <button v-if="g.id !== groups[0].id" type="button" class="w-add-x" title="Remove this group and its mods" aria-label="Remove group"
             @click="dropGroup(g.id)">✕</button>
         </div>
         <div v-if="menuFor === g.id" class="w-add-menu" role="listbox">
@@ -52,7 +52,7 @@
         <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
           Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="gi > 0" :map="map"
+        <AddModSearch v-if="g.id !== groups[0].id" :map="map"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
@@ -82,6 +82,13 @@ const root = shallowRef<HTMLElement>()
 const mods = computed(() => props.filters.addedMods ?? [])
 const groups = computed(() => addedGroupsOf(props.filters))
 const menuFor = ref<number | null>(null)
+// "+ group" with nothing added yet opens the first group's menu instead of
+// adding a second group under an empty And one.
+const firstShown = ref(false)
+// An empty And first group says nothing once other groups exist: hidden
+// (the main add line still adds to it, and it shows again then).
+const shownGroups = computed(() => groups.value.filter((g, i) =>
+  !(i === 0 && groups.value.length > 1 && g.type === 'and' && !inGroup(g).length && menuFor.value !== g.id)))
 
 function inGroup (g: AddedGroup): AddedMod[] {
   return mods.value.filter(m => groupOfMod(m, groups.value) === g.id)
@@ -124,7 +131,10 @@ function onMenuFocusOut (e: FocusEvent, id: number) {
 }
 
 function newGroup () {
-  const g = addGroup(props.filters)
+  const first = groups.value[0]
+  const g = (groups.value.length === 1 && !inGroup(first).length)
+    ? (firstShown.value = true, ensureGroups(props.filters)[0])
+    : addGroup(props.filters)
   // Its type menu opens at once: a new group is mostly for another type.
   menuFor.value = g.id
   nextTick(() => {
