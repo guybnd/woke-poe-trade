@@ -113,6 +113,35 @@ describe('day-one rows in the PoE 2 price download', () => {
     expect(Object.keys(store.saved.get(LEAGUE)!.prices).some(k => k.includes('Greater Rune of Leadership'))).toBe(false)
   })
 
+  it('a unique poe.ninja lists on any base, however thin, gets no stand-in on another (Alpha\'s Howl, Redblade Banner, 15 Dec)', async () => {
+    const t: Day1Table2 = {
+      ...table,
+      items: [...table.items,
+        ['UniqueArmour', 'Alpha\'s Howl', 'Armoured Cap', 5.61, 0],
+        ['UniqueArmour', 'Alpha\'s Howl', 'Runemastered Armoured Cap', 12, 0],
+        ['UniqueArmour', 'Redblade Banner', 'Runemastered Heraldric Tower Shield', 0.11, 0],
+        ['UniqueArmour', 'Kingsguard', 'Full Plate', 0.5, 0]]
+    }
+    // 1.0's live replies: Alpha's Howl only on its new base, Redblade Banner from two listings.
+    const armour = {
+      core: { rates: { exalted: 145, chaos: 23 }, primary: 'divine' },
+      lines: [
+        { name: 'Alpha\'s Howl', baseType: 'Plumed Cap', primaryValue: 2, listingCount: 40 },
+        { name: 'Redblade Banner', baseType: 'Runemastered Heraldric Tower Shield', primaryValue: 10.5, listingCount: 2 }
+      ]
+    }
+    const get = async (url: string) => new URL(`https://${url}`).searchParams.get('type') === 'UniqueArmours'
+      ? new Response(JSON.stringify(armour))
+      : await server({ Currency: 'Currency' })(url)
+    const blob = await loadPoe2Overviews(LEAGUE, get, memoryStore(), START + DAY, async () => t)
+    expect(find(blob, 'Alpha\'s Howl', 'Plumed Cap')!.est).toBeUndefined()
+    expect(find(blob, 'Alpha\'s Howl', 'Armoured Cap')).toBeNull()
+    expect(find(blob, 'Alpha\'s Howl', 'Runemastered Armoured Cap')).toBeNull()
+    expect(find(blob, 'Redblade Banner', 'Runemastered Heraldric Tower Shield')).toBeNull()
+    // A unique poe.ninja doesn't list yet keeps its stand-in.
+    expect(find(blob, 'Kingsguard', 'Full Plate')!.est).toBe('day1')
+  })
+
   it('outside the first week, nothing changes: no table read, nothing loads still throws', async () => {
     const blob = await loadPoe2Overviews('Standard', server({ Currency: 'Currency' }), memoryStore(), START + DAY)
     expect(blob).not.toContain('"est"')

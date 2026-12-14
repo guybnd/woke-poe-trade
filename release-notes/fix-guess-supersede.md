@@ -1,0 +1,1 @@
+- PoE 2: launch-week guesses for a unique now stop as soon as poe.ninja lists that unique on any base, so a stale guess for one base no longer undercuts or replaces its live price in Ctrl+Space, the price check and Net worth.
