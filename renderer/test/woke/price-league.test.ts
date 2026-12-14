@@ -1,6 +1,8 @@
 // poe.ninja holds one league's prices. Searching another league must not use
 // them, and listings that can't be converted must be called out.
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ref, shallowRef } from 'vue'
 
 const selectedId = shallowRef<string | undefined>('Mirage')
@@ -88,5 +90,50 @@ describe('isOwnAccount', () => {
     expect(isOwnAccount('Guy#1234', 'Guy#9999')).toBe(false)
     expect(isOwnAccount('Guyver#1234', 'Guy')).toBe(false)
     expect(isOwnAccount('Guy#1234', '')).toBe(false)
+  })
+})
+
+// A friend's PoE 2 sceptre (14 Dec): all four listings in divines, no divine
+// rate, every row greyed out though there was nothing to convert.
+describe('every listing in one currency with no rate', () => {
+  const opts = { divine: undefined, now: NOW }
+  const sceptre = [row('a', 10, 'divine'), row('b', 15, 'divine'), row('c', 20, 'divine'), row('d', 800, 'divine')]
+
+  it('shows them as they are: none left out', () => {
+    const insight = buildInsight(sceptre, opts)
+    expect([...insight.dropped.keys()]).toEqual([])
+    expect(insight.range).toBeNull()
+    const note = insight.signals.find(s => s.kind === 'norate')!.text
+    expect(note).toContain('No price estimate yet')
+    expect(note).not.toContain('left out')
+  })
+
+  it('still leaves out the odd ones when currencies mix', () => {
+    const insight = buildInsight([...sceptre, row('e', 40)], opts)
+    expect(insight.dropped.get('a')).toBe('currency')
+    expect(insight.signals.find(s => s.kind === 'norate')!.text).toContain('4 listings in divines left out')
+  })
+
+  it('your own listing in another currency does not split them', () => {
+    expect([...buildInsight([...sceptre, row('m', 3, 'chaos', { isMine: true })], opts).dropped.values()]).toEqual(['mine'])
+  })
+})
+
+// PoE 2's real trade2 listings (testing/fixtures/poe2-trade2/fetch-gold-rings.json):
+// asks in Orbs of Transmutation, Augmentation and Regal Orbs.
+describe('PoE 2 listings with no rates', () => {
+  const raw = JSON.parse(readFileSync(join(__dirname, '../../../testing/fixtures/poe2-trade2/fetch-gold-rings.json'), 'utf8')) as { result: Array<{ id: string, listing: { price: { amount: number, currency: string } } }> }
+  const listings = raw.result.map(r => row(r.id, r.listing.price.amount, r.listing.price.currency))
+  const opts = { divine: undefined, otherRates: {}, now: NOW }
+
+  it('mixed currencies stay left out, as before', () => {
+    const insight = buildInsight(listings, opts)
+    expect(insight.dropped.size).toBe(listings.length)
+  })
+
+  it('only the Regal Orb ones: shown as they are', () => {
+    const regals = listings.filter(l => l.priceCurrency === 'regal')
+    expect(regals.length).toBe(7)
+    expect(buildInsight(regals, opts).dropped.size).toBe(0)
   })
 })

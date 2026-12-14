@@ -137,6 +137,21 @@ describe('loading every PoE 2 category', () => {
     await expect(loadPoe2Overviews('Standard', async () => new Response('', { status: 500 }), memoryStore(), T0)).rejects.toThrow()
   })
 
+  // The divine rate came only from the Currency reply: when that one failed
+  // and the rest answered, every listing in divines lost its price (14 Dec).
+  it('the Divine and Exalted Orb come from another reply\'s rates when Currency fails', async () => {
+    const blob = await loadPoe2Overviews('NoCurrency', server({ Runes: 'Runes' }), memoryStore(), T0)
+    expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Runes', 'Currency'])
+    // Runes.json: 14.05 chaos and 404.3 exalts per divine.
+    expect(row(blob, 'Divine Orb')!.chaos).toBe(14.05)
+    expect(row(blob, 'Exalted Orb')!.chaos).toBeCloseTo(14.05 / 404.3, 6)
+  })
+
+  it('the Currency reply\'s own Divine Orb row wins', async () => {
+    const blob = await loadPoe2Overviews('WithCurrency', server({ Currency: 'Currency', Runes: 'Runes' }), memoryStore(), T0)
+    expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Currency', 'Runes'])
+  })
+
   it('a category that fails keeps its last good prices', async () => {
     const store = memoryStore()
     await loadPoe2Overviews('Keep', server({ Currency: 'Currency' }), store, T0)

@@ -10,7 +10,7 @@ import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-d
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
-import { chaosPerOrb, chaosPerPrimary, divinesPerOrb } from '../ninja-units'
+import { chaosPerOrb, chaosPerPrimary, divinesPerOrb, type NinjaCore } from '../ninja-units'
 import { BUNDLED_EXCHANGE_GROUPS, loadExchangeGroups, type ExchangeGroup } from './exchange-groups'
 
 // The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
@@ -257,11 +257,16 @@ export async function loadPoe2Overviews (
   // A newer groups file (live data) brings a category this build doesn't know.
   const newer = await groups().catch(() => null)
   if (newer) addPoe2ExchangeGroups(newer)
+  // Every reply's own rates, exchange ones first: the divine rate when the
+  // Currency category itself didn't answer.
+  const cores: Array<{ exchange: boolean, core: NinjaCore }> = []
   const loaded = await Promise.all(sources(league).map(async ({ type, kind, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
     try {
       const res = await get(url)
       const reply: unknown = res.ok ? await res.json() : null
+      const core = (reply as { core?: NinjaCore } | null)?.core
+      if (core) cores.push({ exchange: kind === 'exchange', core })
       const rows = reply ? read(reply) : null
       if (reply) { try { learnNinjaArt(kind, reply) } catch {} }
       if (rows) {
@@ -273,6 +278,9 @@ export async function loadPoe2Overviews (
     return old ? { type, rows: old, fresh: false } : null
   }))
   const kept = loaded.filter((c): c is Category & { fresh: boolean } => c != null)
+  // Recorded as today's only beside other fresh rows (else Prices.ts retries soon).
+  const orbs = orbsFromRates(kept, cores)
+  if (orbs) kept.push({ ...orbs, fresh: kept.some(c => c.fresh) })
   // A new league's first week: the last league's day-one prices stand in
   // for what poe.ninja doesn't price yet, even when it prices nothing.
   const table = await day1(league, now).catch(() => null)
@@ -291,6 +299,24 @@ export async function loadPoe2Overviews (
   // soon, and doesn't call them fresh.
   const live = kept.some(c => c.fresh)
   return `{${live ? '' : POE2_NOT_LIVE}"overviews":[${blocks.join(',')}]}`
+}
+
+// The Divine and Exalted Orb from any category's rates, when no Currency rows
+// came (its reply failed or timed out while others answered): every reply
+// carries the rates, and without a Divine Orb row there's no divine rate, so
+// every listing in divines was left out of the price check.
+export function orbsFromRates (kept: Category[], cores: Array<{ exchange: boolean, core: NinjaCore }>): Category | null {
+  if (kept.some(c => c.type === 'Currency' && c.rows.some(r => r.name === 'Divine Orb'))) return null
+  const ordered = [...cores.filter(c => c.exchange), ...cores.filter(c => !c.exchange)]
+  for (const { core } of ordered) {
+    const divine = chaosPerOrb(core, 'divine')
+    if (!divine) continue
+    const exalted = chaosPerOrb(core, 'exalted')
+    const rows: Row[] = [{ name: 'Divine Orb', chaos: Number(divine.toPrecision(6)) }]
+    if (exalted) rows.push({ name: 'Exalted Orb', chaos: Number(exalted.toPrecision(6)) })
+    return { type: 'Currency', rows }
+  }
+  return null
 }
 
 // The day-one stand-ins as blocks of their own, priced at poe.ninja's divine

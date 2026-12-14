@@ -117,6 +117,19 @@ export function toChaos (amount: number, currency: string, opts: InsightOptions)
   return rate ? amount * rate : null
 }
 
+// The one currency every priced listing (but your own) asks in, when none of
+// them can be valued; null when they mix currencies or any can be valued.
+export function oneUnvaluedCurrency (listings: readonly InsightListing[], opts: InsightOptions): string | null {
+  let currency: string | null = null
+  for (const l of listings) {
+    if (l.isMine || !(l.priceAmount > 0)) continue
+    if (toChaos(l.priceAmount, l.priceCurrency, opts) != null) return null
+    if (currency != null && currency !== l.priceCurrency) return null
+    currency = l.priceCurrency
+  }
+  return currency
+}
+
 // How much a listing says about what the item really sells for: sellers who
 // are online and listed recently are the ones actually trading.
 const STATUS_WEIGHT: Record<InsightListing['accountStatus'], number> = { online: 1, afk: 0.7, offline: 0.4 }
@@ -154,10 +167,15 @@ export function buildInsight (listings: InsightListing[], opts: InsightOptions):
   const prices = new Map<string, number>()
   let kept: KeptRow[] = []
 
+  // Every listing asking in one currency we can't value (divines with no
+  // divine rate) is still one market: nothing to compare across, so the rows
+  // show as they are, only the estimate is missing.
+  const oneUnvalued = oneUnvaluedCurrency(listings, opts)
+
   for (const l of listings) {
     if (l.isMine) { dropped.set(l.id, 'mine'); continue }
     const chaos = toChaos(l.priceAmount, l.priceCurrency, opts)
-    if (chaos == null) { dropped.set(l.id, 'currency'); continue }
+    if (chaos == null) { if (!oneUnvalued) dropped.set(l.id, 'currency'); continue }
     prices.set(l.id, chaos)
     const age = l.indexedAt ? now - Date.parse(l.indexedAt) : null
     if (l.accountStatus === 'offline' && !l.hasFee && age != null && age > STALE_MS) {
@@ -210,7 +228,9 @@ export function buildInsight (listings: InsightListing[], opts: InsightOptions):
 
   // Leaving these out could hide the real price, so say so.
   const noRate = opts.divine ? 0 : listings.filter(l => !l.isMine && l.priceCurrency === 'divine' && l.priceAmount > 0).length
-  if (noRate) {
+  if (noRate && oneUnvalued) {
+    signals.push({ kind: 'norate', text: 'No price estimate yet: poe.ninja\'s divine rate for this league hasn\'t loaded' })
+  } else if (noRate) {
     signals.push({ kind: 'norate', text: `${noRate} ${noRate === 1 ? 'listing' : 'listings'} in divines left out: there's no divine rate for this league` })
   }
 
