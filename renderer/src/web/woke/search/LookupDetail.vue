@@ -133,7 +133,8 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .label { font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .text { margin: 4px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s3); min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
-.value { text-align: right; min-width: 0; }
+/* A long text value (a quest item's use or drop line) wraps before it squeezes the label to "U.". */
+.value { text-align: right; min-width: 0; max-width: 72%; }
 .note { flex: none; margin-left: auto; font-size: var(--w-fs-sm); }
 .rowAct { flex: none; }
 .name { flex: 1 1 auto; display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }

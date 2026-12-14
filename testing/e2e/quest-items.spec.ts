@@ -38,6 +38,11 @@ test('PoE 2 price check: Sacrificial Heart says what it gives and where it drops
   await expect(card).toContainText('Act 3')
   await expect(card).toContainText('two Weapon Set Passive Skill Points')
   await expect(overlay.widget('price-check').getByText('Unknown item')).toHaveCount(0)
+  // The long Use and drop lines wrap; their labels show whole, not "U." / "Where fr...".
+  for (const label of ['Use', 'Where from']) {
+    const el = card.getByText(label, { exact: true })
+    expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  }
   await overlay.snap('poe2 quest item sacrificial heart')
   expect(overlay.errors).toEqual([])
 })
