@@ -602,6 +602,17 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-check-travel-sign-in.spec.ts": [
+   "main/src/woke/personal/",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/hideout-travel/",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/personal.ts",
+   "renderer/src/web/woke/price-insight/",
+   "testing/fake-host/"
+  ],
   "price-check-travel.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

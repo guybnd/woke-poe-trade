@@ -62,20 +62,24 @@ async function readerOn (overlay: Overlay) {
 const signInAsks = (overlay: Overlay) =>
   overlay.app.received.filter(e => e.name === 'CLIENT->MAIN::woke-request' && e.payload?.op === 'stash-sign-in').length
 
-test('PoE 1: signed out, merchant rows get a sign-in door only with the Stash reader on', async ({ overlay, fakeApp }) => {
-  fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account' ? { status: 401, body: '' } : null
+// First in the file: the reader is still off in this worker.
+test('PoE 1: reader off, signed out: no door at all, as before', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot()
   const panel = overlay.widget('price-check')
-  const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
-
-  // Reader off: no door at all, as before.
   await overlay.copyItem('items/rare-body-armour-es.txt')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(rows).toHaveCount(4)
+  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(4)
   await expect(panel.locator('.w-pc-travel')).toHaveCount(0)
+})
 
+test('PoE 1: reader on, signed out: merchant rows get a sign-in door', async ({ overlay, fakeApp }) => {
+  fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account' ? { status: 401, body: '' } : null
+  await fakeTrade(overlay.page)
+  await overlay.boot({ overlayActive: true })
   await readerOn(overlay)
+  const panel = overlay.widget('price-check')
+  const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await overlay.copyItem('items/rare-body-armour-es.txt')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(rows).toHaveCount(4)
@@ -84,7 +88,8 @@ test('PoE 1: signed out, merchant rows get a sign-in door only with the Stash re
   const stashRow = rows.filter({ has: overlay.page.locator('img[src="/images/stash.png"]') })
   await expect(stashRow.locator('.w-pc-travel')).toHaveCount(0)
   await expect(doors.first()).toHaveAttribute('title', /sign-in/)
-  // Hovering the row reads "Sign in"; a click asks the app to sign in.
+  // Hovering the row reads "Sign in"; a click asks the app whether it is
+  // signed in, then opens sign-in.
   const first = rows.filter({ has: doors.first() }).first()
   await first.locator('.w-pc-price').hover()
   await expect(first.locator('.w-pc-travel-label')).toHaveText('Sign in')
@@ -104,7 +109,7 @@ test('PoE 2: signed out, merchant rows get the sign-in door', async ({ overlay, 
       { amount: 5, currency: 'exalted', seller: 'C' }
     ]
   })
-  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
   await readerOn(overlay)
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
@@ -123,7 +128,7 @@ test('PoE 2: signed in (a pass on the rows), no sign-in door', async ({ overlay 
       { amount: 4, currency: 'exalted', seller: 'B', fee: 1, pass: false }
     ]
   })
-  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
   await readerOn(overlay)
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
