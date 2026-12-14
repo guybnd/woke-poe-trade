@@ -229,18 +229,6 @@ export const localDaysStore: DaysStore = {
 
 // The last good rows of each category, by league, for a category that fails.
 const lastGood = new Map<string, Row[]>()
-// The same for the uniques poe.ninja lists at all (uniqueNames).
-const lastListed = new Map<string, string[]>()
-
-// Every unique an item reply lists, on any base and however few listings:
-// itemRows leaves thin and variant rows out as prices, but a unique poe.ninja
-// lists this league is no longer one to guess (estBlocks). Without this a
-// guess for one base, from the last league, stood beside a live price for
-// another and Ctrl+Space and Net worth took the cheaper (15 Dec: 134 such
-// uniques, and 74 more where poe.ninja had only one or two listings).
-export function uniqueNames (reply: ItemReply): string[] {
-  return [...new Set((reply.lines ?? []).map(l => l.name).filter((n): n is string => Boolean(n)))]
-}
 
 interface Source { type: string, kind: 'exchange' | 'item', url: string, read: (reply: unknown) => Row[] | null }
 
@@ -272,7 +260,6 @@ export async function loadPoe2Overviews (
   // Every reply's own rates, exchange ones first: the divine rate when the
   // Currency category itself didn't answer.
   const cores: Array<{ exchange: boolean, core: NinjaCore }> = []
-  const listed = new Set<string>()
   const loaded = await Promise.all(sources(league).map(async ({ type, kind, url, read }): Promise<(Category & { fresh: boolean }) | null> => {
     const key = `${league}|${type}`
     try {
@@ -282,10 +269,6 @@ export async function loadPoe2Overviews (
       if (core) cores.push({ exchange: kind === 'exchange', core })
       const rows = reply ? read(reply) : null
       if (reply) { try { learnNinjaArt(kind, reply) } catch {} }
-      if (reply && kind === 'item') {
-        const names = uniqueNames(reply as ItemReply)
-        if (names.length) lastListed.set(key, names)
-      }
       if (rows) {
         lastGood.set(key, rows)
         return { type, rows, fresh: true }
@@ -294,9 +277,6 @@ export async function loadPoe2Overviews (
     const old = lastGood.get(key)
     return old ? { type, rows: old, fresh: false } : null
   }))
-  for (const { type, kind } of sources(league)) {
-    if (kind === 'item') for (const n of lastListed.get(`${league}|${type}`) ?? []) listed.add(n)
-  }
   const kept = loaded.filter((c): c is Category & { fresh: boolean } => c != null)
   // Recorded as today's only beside other fresh rows (else Prices.ts retries soon).
   const orbs = orbsFromRates(kept, cores)
@@ -314,7 +294,7 @@ export async function loadPoe2Overviews (
   const days = recordDay(store.load(league) ?? emptyDays(), now, today)
   store.save(league, days)
   const blocks = kept.map(c => denseBlock(c.type, c.rows, r => graphOf(days, rowKey(c.type, r), r.chaos, now)))
-  if (table) blocks.push(...estBlocks(table, kept, listed))
+  if (table) blocks.push(...estBlocks(table, kept))
   // Stand-ins alone aren't a price download: Prices.ts keeps retrying poe.ninja
   // soon, and doesn't call them fresh.
   const live = kept.some(c => c.fresh)
@@ -342,14 +322,21 @@ export function orbsFromRates (kept: Category[], cores: Array<{ exchange: boolea
 // The day-one stand-ins as blocks of their own, priced at poe.ninja's divine
 // when it has one, else at the last league's first days' divine.
 // No line: a stand-in has no week of prices, and an empty one reads as thin.
-// A unique poe.ninja lists at all (`listed`) gets no stand-in on any base.
-function estBlocks (table: Day1Table2, live: Category[], listed: ReadonlySet<string> = new Set()): string[] {
+// A unique poe.ninja prices on any base gets no stand-in on any base: 1.0
+// moved uniques to new bases and runic copies, and a lookup by name takes the
+// cheapest base, so last league's guess for one base undercut the live price
+// of another (15 Dec: 134 uniques, Alpha's Howl's Armoured Cap beside its
+// Plumed Cap). A unique with only thin rows (under MIN_LISTINGS) keeps its
+// stand-in: in a league's first hours that's most of them.
+function estBlocks (table: Day1Table2, live: Category[]): string[] {
+  const listed = new Set<string>()
   const priced = new Set<string>()
   let divine: number | undefined
   for (const c of live) {
     for (const r of c.rows) {
       priced.add(`${r.name}
 ${r.variant ?? ''}`)
+      if (c.type.startsWith('Unique')) listed.add(r.name)
       if (c.type === 'Currency' && r.name === 'Divine Orb') divine = r.chaos
     }
   }

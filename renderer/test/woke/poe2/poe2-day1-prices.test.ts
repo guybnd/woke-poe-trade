@@ -113,7 +113,7 @@ describe('day-one rows in the PoE 2 price download', () => {
     expect(Object.keys(store.saved.get(LEAGUE)!.prices).some(k => k.includes('Greater Rune of Leadership'))).toBe(false)
   })
 
-  it('a unique poe.ninja lists on any base, however thin, gets no stand-in on another (Alpha\'s Howl, Redblade Banner, 15 Dec)', async () => {
+  it('a unique poe.ninja prices on any base gets no stand-in on another; a thin one keeps it (Alpha\'s Howl, Redblade Banner, 15 Dec)', async () => {
     const t: Day1Table2 = {
       ...table,
       items: [...table.items,
@@ -137,7 +137,8 @@ describe('day-one rows in the PoE 2 price download', () => {
     expect(find(blob, 'Alpha\'s Howl', 'Plumed Cap')!.est).toBeUndefined()
     expect(find(blob, 'Alpha\'s Howl', 'Armoured Cap')).toBeNull()
     expect(find(blob, 'Alpha\'s Howl', 'Runemastered Armoured Cap')).toBeNull()
-    expect(find(blob, 'Redblade Banner', 'Runemastered Heraldric Tower Shield')).toBeNull()
+    // One or two listings aren't a price (MIN_LISTINGS): the stand-in stays, marked.
+    expect(find(blob, 'Redblade Banner', 'Runemastered Heraldric Tower Shield')!.est).toBe('day1')
     // A unique poe.ninja doesn't list yet keeps its stand-in.
     expect(find(blob, 'Kingsguard', 'Full Plate')!.est).toBe('day1')
   })

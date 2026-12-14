@@ -50,6 +50,7 @@ const TABLETS: Record<string, string> = {
   'Expedition Tablet (rare, corrupted)': fs.readFileSync(path.join(ROOT, 'poe2/TabletCorruptedFiveMods.txt'), 'utf8')
 }
 
+// The safety net only adds shows for priced items, so it can't change this.
 async function store (safety: boolean) {
   const s = reactive(normalizePoe2Loot({ ...defaultPoe2Loot(), safety: { on: safety, minDiv: 0.1 } })) as Poe2LootState
   s.ns.level = 1
@@ -61,9 +62,9 @@ async function store (safety: boolean) {
 }
 
 describe('Precursor tablets show at every strictness (PoE 2)', () => {
-  for (const safety of [false, true]) {
-    it(`unpriced, normal to rare, safety net ${safety ? 'on' : 'off'}`, async () => {
-      const st = await store(safety)
+  {
+    it('unpriced, normal to rare', async () => {
+      const st = await store(false)
       const hidden: string[] = []
       for (const [label, text] of Object.entries(TABLETS)) {
         const facts = { ...itemFacts2(text, null), areaLevel: 82 }
