@@ -10973,5 +10973,104 @@
     }
    }
   ]
+ },
+ "WaystoneMagic10.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Waystone (Tier 2)",
+   "refName": "Waystone (Tier 2)",
+   "tradeTag": null
+  },
+  "category": "Map",
+  "rarity": "Magic",
+  "itemLevel": 69,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Monsters have #% chance to Poison on Hit",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_95221307"
+     ],
+     "fractured": [
+      "fractured.stat_95221307"
+     ],
+     "desecrated": [
+      "desecrated.stat_95221307"
+     ]
+    },
+    "values": [
+     22
+    ]
+   },
+   {
+    "ref": "Monsters have #% increased Critical Hit Chance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2753083623"
+     ],
+     "fractured": [
+      "fractured.stat_2753083623"
+     ],
+     "desecrated": [
+      "desecrated.stat_2753083623"
+     ]
+    },
+    "values": [
+     22
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "collapse": {
+         "option": "true"
+        }
+       }
+      },
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Waystone (Tier 2)"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
  }
 }

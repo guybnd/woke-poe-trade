@@ -10,7 +10,6 @@ Item Level: 69
 --------
 { Prefix Modifier "Puncturing" (Tier: 1) }
 Monsters have 22% chance to Poison on Hit
---
 { Suffix Modifier "of Smothering" (Tier: 1) }
 Monsters have 22% increased Critical Hit Chance
 --------
