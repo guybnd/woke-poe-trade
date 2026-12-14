@@ -325,6 +325,7 @@ import { lineOutKey } from '../net-worth/line-out-store'
 import type { LineOutDoc } from '../net-worth/line-out-store'
 import type { Glance } from '../net-worth/glance'
 import { visceraLookup } from './lookups/viscera'
+import { loadQuestItems, questItemLookup, questTables } from '../quest-items/quest-items'
 import { flipsLookup } from './lookups/flips'
 import { SCARAB_FLIP_TYPE } from '../scarab-flip/widget'
 import type { ScarabFlipWidget } from '../scarab-flip/widget'
@@ -914,6 +915,10 @@ function loadVisceraTable () {
   if (visceraTable.value || !isModuleOn(AppConfig(), 'wickerman')) return
   loadViscera().then(t => { visceraTable.value = t }).catch(() => {})
 }
+// Quest items: what each does and where it drops (quest-items.ts), read on open.
+function loadQuestTable () {
+  if (!questTables.poe1.value) loadQuestItems('poe1').catch(() => {})
+}
 // Templar Vaults: rewards from a data file, read on open.
 const vaultTable = shallowRef<VaultTable | null>(null)
 function loadVaultTable () {
@@ -1125,7 +1130,7 @@ const netWorthWidget = () => AppConfig().widgets.find(w => w.wmType === NET_WORT
 // woke: PoE 2 answers what works there (WOKEPOET-732): sums, currency, saved
 // lines, hotkeys and every PoE 2 provider (poe2/registry.ts, WOKEPOET-803). The rest
 // read PoE 1's bosses, cards, tree and tools.
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), keysLookup(setKeys), webLookup])
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {
@@ -2074,6 +2079,7 @@ function start (text: string) {
   whenIdle(loadTree)
   whenIdle(loadVisceraTable)
   whenIdle(loadVaultTable)
+  whenIdle(loadQuestTable)
   whenIdle(loadNetWorthGlance)
   whenIdle(loadSales)
   whenIdle(loadNights)

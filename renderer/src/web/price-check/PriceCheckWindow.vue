@@ -54,7 +54,9 @@
         <check-position-circle v-if="showCheckPos"
           :position="checkPosition" style="z-index: -1;" />
         <!-- woke: an item the data doesn't have yet is searched by name. -->
-        <new-item-search v-if="newItem && leagues.selectedId.value"
+        <!-- woke: a quest item: what it does and where it's from, not a price. -->
+        <quest-item-check v-if="questName" :name="questName" :game="questGame" />
+        <new-item-search v-else-if="newItem && leagues.selectedId.value"
           :query="newItem" :league="leagues.selectedId.value" />
         <template v-else-if="item?.isErr()">
           <ui-error-box class="m-4">
@@ -126,6 +128,8 @@ import RateLimiterState from './trade/RateLimiterState.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
 import { newItemQuery } from '@/web/woke/new-item/query'
+import { questItemName } from '@/web/woke/quest-items/quest-name'
+import { isPoe2Data } from '@/assets/data'
 import AppTitleBar from '@/web/ui/AppTitlebar.vue'
 import { shortLeagueName } from '@/web/background/league-name'
 import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
@@ -205,6 +209,8 @@ export default defineComponent({
     UiErrorBox,
     // Only for items the game data doesn't know yet: loaded on first use.
     NewItemSearch: defineAsyncComponent(() => import('@/web/woke/new-item/NewItemSearch.vue')),
+    // A quest item's card: loaded on the first one checked.
+    QuestItemCheck: defineAsyncComponent(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
     InstantNinjaCard: defineAsyncComponent(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
     // A captured beast's Blood Altar recipes (WOKEPOET-485).
     BeastAltar: defineAsyncComponent(() => import('@/web/woke/price-insight/BeastAltar.vue')),
@@ -231,6 +237,9 @@ export default defineComponent({
     })
 
     const item = shallowRef<null | Result<ParsedItem, ParseError>>(null)
+    // woke: the checked item is a quest item (English item text): its card shows instead.
+    const questName = shallowRef<string | null>(null)
+    const questGame = computed(() => isPoe2Data() ? 'poe2' as const : 'poe1' as const)
     const advancedCheck = shallowRef(false)
     const liveCheck = shallowRef(false)
     const checkPosition = shallowRef({ x: 1, y: 1 })
@@ -243,6 +252,7 @@ export default defineComponent({
       closeBrowser()
       // woke: an exchange item poe.ninja prices gets the small card by the item (instant check).
       const parsed = (e.item ? ok(e.item as ParsedItem) : parseClipboard(e.clipboard))
+      questName.value = AppConfig().language === 'en' ? questItemName(e.clipboard) : null
       // For both price check hotkeys (quick and locked). A check started in the overlay
       // (a menu, Ctrl+Space, a pasted item) comes with `live` and opens the window.
       // The hotkey again on the item the card shows: live offers, without moving to the card.
@@ -612,6 +622,8 @@ export default defineComponent({
       isLeagueSelected,
       openLeagueSelection,
       newItem,
+      questName,
+      questGame,
       leagues
     }
   }

@@ -15,6 +15,7 @@
         <span v-for="(p, i) in line" :key="i" v-item-tip="p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
       </div>
     </section>
+    <img v-if="shown.art" :src="shown.art" alt="" :class="$style.art">
   </div>
 </template>
 
@@ -73,6 +74,8 @@ function onWheel (e: WheelEvent) {
 .unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
 .currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; }
 .card { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
+.quest { --tip: var(--w-r-quest); --tip-rgb: 74, 230, 58; }
+.art { display: block; margin: 0 auto var(--w-s2); max-height: 96px; }
 .gem-r { --tip: var(--w-gem-r); --tip-rgb: 234, 111, 95; }
 .gem-g { --tip: var(--w-gem-g); --tip-rgb: 114, 207, 100; }
 .gem-b { --tip: var(--w-gem-b); --tip-rgb: 127, 168, 242; }

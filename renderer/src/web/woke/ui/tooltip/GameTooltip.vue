@@ -147,6 +147,7 @@
             <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
           </div>
         </section>
+        <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
           <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
           <div class="w-faint" data-uniques-head>Uniques that drop on this base</div>
@@ -581,6 +582,8 @@ onUnmounted(() => {
 .unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; --sep: url(/images/item-frame/separator-unique.png); --sep-line: 0; }
 .currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; --sep: url(/images/item-frame/separator-currency.png); --sep-line: 0; }
 .card { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
+.quest { --tip: var(--w-r-quest); --tip-rgb: 74, 230, 58; }
+.lookupArt { display: block; margin: 0 auto var(--w-s2); max-height: 96px; }
 .gem-r { --tip: var(--w-gem-r); --tip-rgb: 234, 111, 95; }
 .gem-g { --tip: var(--w-gem-g); --tip-rgb: 114, 207, 100; }
 .gem-b { --tip: var(--w-gem-b); --tip-rgb: 127, 168, 242; }

@@ -9,7 +9,7 @@ export type TipTone = 'label' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'flav
 // (TipInline.vue).
 export interface TipPart { text: string, tone: TipTone, item?: string }
 export type TipLine = TipPart[]
-export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
+export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'quest' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 
 export interface TipModel {
   name: string
@@ -21,6 +21,8 @@ export interface TipModel {
   level?: { at: number, min: number, max: number }
   // A PoE 2 gem: the uncut gem that cuts it, in the header's corner (TipSourceBadge.vue).
   source?: TipSource
+  // The item's picture under the text, as the game draws a quest item (quest-items.ts).
+  art?: string
 }
 
 // `item`: the uncut gem, for its art and tooltip; `level`: the lowest level

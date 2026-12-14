@@ -1,0 +1,7 @@
+Item Class: Quest Items
+Rarity: Quest
+Baleful Gem
+--------
+The withering glare of corruption, made
+corporeal and pellucid in crystal.
+--------

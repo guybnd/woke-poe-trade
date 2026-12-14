@@ -208,6 +208,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-unique-mods': { search: 'item rarity' },
   // PoE 2: every Trial of Chaos modifier with its danger.
   'search-trials-poe2': { search: 'trial of chaos' },
+  // Quest items, both games (quest-items.ts): "quest" lists them.
+  'search-quest-items': { search: 'quest book' },
   // PoE 2: a base whose tooltip shows its evasion, drop level, best tiers and Elevore.
   'search-base-tips-poe2': { search: 'hunter hood' },
   // A kind word filters: the heading says Vestigial.

@@ -1,0 +1,7 @@
+Item Class: Quest Items
+Rarity: Quest
+Sacrificial Heart
+--------
+A soul still clings to fading shreds of life.
+--------
+Sacrifice this Heart at the proper ritual site to gain two Weapon Set Passive Skill Points.
