@@ -238,13 +238,25 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
   return facts
 }
 
+// A PoE 2 waystone's tier. 0.x copies had a "Waystone Tier:" line; 1.0's
+// don't, and name it only in the base, "Waystone (Tier 14)": its own line on
+// a rare, inside the name on a magic one ("Puncturing Waystone (Tier 2) of
+// Smothering"; Guy 2026-12-15: Alt+F couldn't tell its tier).
+export function waystoneTierOf (lines: readonly string[], itemClass: string | undefined): number | undefined {
+  const line = lines.find(l => l.startsWith('Waystone Tier:'))
+  if (line) return num(line.slice('Waystone Tier:'.length))
+  const own = lines.find(l => /^Waystone \(Tier \d+\)$/.test(l))
+  if (own) return num(own)
+  if (itemClass !== 'Waystones') return undefined
+  const named = lines.map(l => /\bWaystone \(Tier (\d+)\)/.exec(l)).find(m => m)
+  return named ? Number(named[1]) : undefined
+}
+
 // What PoE 2's copy says that PoE 1's doesn't (and PoE 1's facts that mean
 // nothing there).
 export function poe2Facts (facts: ItemFacts, lines: readonly string[]): void {
   const line = (prefix: string) => lines.find(l => l.startsWith(prefix))?.slice(prefix.length).trim()
-  // The copy names the tier in its base line, "Waystone (Tier 14)"; some
-  // copies add a "Waystone Tier:" line too.
-  const tier = num(line('Waystone Tier:')) ?? num(/^Waystone \(Tier (\d+)\)$/.exec(lines.find(l => /^Waystone \(Tier \d+\)$/.test(l)) ?? '')?.[1])
+  const tier = waystoneTierOf(lines, facts.itemClass)
   if (tier != null) facts.waystoneTier = tier
   if (facts.itemClass === 'Waystones' && tier != null) facts.baseType = `Waystone (Tier ${tier})`
   // "Uncut Skill Gem (Level 19)": filters name the base "Uncut Skill Gem" and

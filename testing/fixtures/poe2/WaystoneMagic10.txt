@@ -1,0 +1,17 @@
+Item Class: Waystones
+Rarity: Magic
+Puncturing Waystone (Tier 2) of Smothering
+--------
+Revives Available: 4
+Monster Damage: +22% (augmented)
+Waystone Drop Chance: +31% (augmented)
+--------
+Item Level: 69
+--------
+{ Prefix Modifier "Puncturing" (Tier: 1) }
+Monsters have 22% chance to Poison on Hit
+--
+{ Suffix Modifier "of Smothering" (Tier: 1) }
+Monsters have 22% increased Critical Hit Chance
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.

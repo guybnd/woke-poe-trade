@@ -96,6 +96,11 @@ const WHOLE_TIERS: Record<string, string> = {
   'exhide': 'Hidden extras',
   'hideable': 'Can be hidden',
   'restex': 'The rest',
+  // Our own PoE 2 filter's waystone rules (own-base2.ts).
+  'mapscorrupt7': 'Corrupted, 7+ mods',
+  'mapsenchanted': 'Enchanted',
+  'mapsbelow': 'Under your lowest tier',
+  'mapsunder': 'Well under this map',
   // NeverSink 8.21's Fated rares (3.30).
   'fatedgear': 'Fated gear',
   'fatedoverride': 'Fated, any base',
@@ -237,6 +242,10 @@ export function tierLabel (tier: string): string {
   if (m) return `Tier ${m[1]}, item level ${m[2]}`
   m = /^n(\d+)_i(\d+)_t(\d+)$/.exec(tier)
   if (m) return `${m[1]} nodes, item level ${m[2]}, tier ${m[3]}`
+  m = /^mapsup(\d+)$/.exec(tier)
+  if (m) return `Tier ${m[1]}, above this map`
+  m = /^maps(\d+)$/.exec(tier)
+  if (m) return `Tier ${m[1]}+`
   m = /^maps_([a-d])_t(\d+)$/.exec(tier)
   if (m) return `Map tier ${m[2]}${m[2] === '16' ? '+' : ''}, ${mapColour(Number(m[2]))}`
   // NeverSink 8.21's tiered gear: item tier and base rank (t5r1), and its

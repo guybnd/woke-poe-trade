@@ -130,3 +130,25 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   const again = page.locator('[data-w-panel]').filter({ has: next }).first()
   await expect.poll(async () => Math.abs((await again.boundingBox())!.x - moved.x)).toBeLessThan(4)
 })
+
+// Guy 2026-12-15: Alt+F on a 1.0 magic waystone ("Puncturing Waystone (Tier
+// 2) of Smothering") fell to the catch-all, "can't tell WaystoneTier from the
+// copy", and Go to rule did little. 1.0's copy names the tier only in the name.
+test('Alt+F on a PoE 2 magic waystone reads its tier and Go to rule opens Waystones', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  const page = overlay.page
+  await overlay.copyItem('poe2/WaystoneMagic10.txt', 'Alt + F')
+  const goTo = page.getByRole('button', { name: 'Go to rule ›' })
+  await expect(goTo).toBeVisible({ timeout: 30_000 })
+  const panel = page.locator('[data-w-panel]').filter({ has: goTo }).first()
+  await expect(panel).not.toContainText("can't tell")
+  await expect(panel).not.toContainText('Unknown')
+  await expect(panel).not.toContainText('Woke ›')
+  await overlay.snap('poe2 alt f magic waystone')
+  await goTo.click()
+  await expect(page.locator('[data-loot-class="maps"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await overlay.snap('poe2 alt f waystone go to rule')
+})

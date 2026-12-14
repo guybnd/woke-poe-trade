@@ -202,7 +202,10 @@ export const EDITOR_GROUPS: Record<string, string> = {
   'woke->rule': 'Rules you made',
   'woke->preset': 'Presets',
   'woke->weights': 'Rare weights',
-  'woke->currency': 'Currency weights'
+  'woke->currency': 'Currency weights',
+  // Our own filter's skeleton (own-base.ts OWN_REST_TYPE): read "Woke › The
+  // rest" on Alt+F, the code's name (Guy 2026-12-15).
+  'woke->rest': 'Everything else'
 }
 
 // A group and tier the way a person reads them; a rule with no tags has no

@@ -263,9 +263,14 @@ const cardUniques = ref(false)
 // The card below has the item's Loot row: it says where it lands and why.
 const cardRow = ref(false)
 const lootStep = (r: { type: string | null, tier: string | null }) => r.type === CURRENCY_TYPE && lootPlace.value ? /^s([0-5])$/.exec(r.tier ?? '') : null
+// A normal map's or waystone's tier band rule is its Loot row's: named by
+// the row, as Go to rule opens it ("Loot › Waystones, Waystone (Tier 2)").
+const mapBand = (r: { type: string | null, tier: string | null }) => r.type === OWN_REST_TYPE && /^maps(up)?\d+$/.test(r.tier ?? '') && lootPlace.value
 const placeOf = (r: { type: string | null, tier: string | null }) => {
   const m = lootStep(r)
-  return m ? `Loot › ${lootPlace.value!.catName}, ${CSTEP_NAMES[Number(m[1])]}` : ruleLabel(r.type, r.tier)
+  if (m) return `Loot › ${lootPlace.value!.catName}, ${CSTEP_NAMES[Number(m[1])]}`
+  if (mapBand(r)) return `Loot › ${lootPlace.value!.catName}, ${lootPlace.value!.name}`
+  return ruleLabel(r.type, r.tier)
 }
 
 // When the safety net is what shows the item, the panel still works on the
@@ -285,7 +290,7 @@ const isOwn = computed(() => final.value.type === OWN_RULE_TYPE)
 const plainMap = computed(() => {
   const b = props.match.final?.block
   if (!b || !props.config.presets.currency.on) return false
-  return (b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? '')) || (b.type === 'maps' && /^maps_[a-z]_t\d+$/.test(b.tier ?? ''))
+  return (b.type === OWN_REST_TYPE && /^maps(up)?\d+$/.test(b.tier ?? '')) || (b.type === 'maps' && /^maps_[a-z]_t\d+$/.test(b.tier ?? ''))
 })
 const isCurrency = computed(() => props.match.final?.block.type === CURRENCY_TYPE || plainMap.value)
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))

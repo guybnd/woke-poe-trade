@@ -1,0 +1,1 @@
+- Alt+F on a PoE 2 magic waystone reads its tier again (1.0 names it only in the item's name), so it lands on its tier and Go to rule opens Waystones. Rule names read "Everything else" instead of "Woke › The rest".
