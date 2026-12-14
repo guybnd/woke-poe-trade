@@ -302,12 +302,15 @@ describe('levelling flasks', () => {
   })
 
   // Guy 2026-12-14: the gear's white hexagon on a flask was loud and read as
-  // gear; flasks keep their own small pink raindrop.
-  it('a loud levelling flask gets the small pink raindrop, never the gear hexagon', () => {
+  // gear; flasks get a small grey raindrop and no sound (picks B, B).
+  it('a loud levelling flask gets the small grey raindrop and no sound, never the gear hexagon', () => {
+    const sound = (f: ItemFacts) => matchItem(doc, f).final?.block.actions.some(x => x.key === 'PlayAlertSound')
+    expect(sound(flask('Life Flasks', 'Grand Life Flask', 20))).toBe(false)
+    expect(sound(flask('Utility Flasks', 'Quicksilver Flask', 30))).toBe(false)
     const icon = (f: ItemFacts) => matchItem(doc, f).final?.block.actions.find(x => x.key === 'MinimapIcon')?.args
-    expect(icon(flask('Life Flasks', 'Grand Life Flask', 20))).toEqual(['2', 'Pink', 'Raindrop'])
-    expect(icon(flask('Mana Flasks', 'Eternal Mana Flask', 66))).toEqual(['2', 'Pink', 'Raindrop'])
-    expect(icon(flask('Utility Flasks', 'Quicksilver Flask', 30))).toEqual(['2', 'Pink', 'Raindrop'])
+    expect(icon(flask('Life Flasks', 'Grand Life Flask', 20))).toEqual(['2', 'Grey', 'Raindrop'])
+    expect(icon(flask('Mana Flasks', 'Eternal Mana Flask', 66))).toEqual(['2', 'Grey', 'Raindrop'])
+    expect(icon(flask('Utility Flasks', 'Quicksilver Flask', 30))).toEqual(['2', 'Grey', 'Raindrop'])
     const flaskIcons = doc.blocks.filter(b => b.kind === 'block' && b.type === LV_GEAR_TYPE && b.conditions.some(c => c.key === 'Class' && c.values.some(v => /Flasks|Tinctures/.test(v))))
       .flatMap(b => b.kind === 'block' ? b.actions.filter(x => x.key === 'MinimapIcon').map(x => x.args[2]) : [])
     expect(flaskIcons.length).toBeGreaterThan(0)

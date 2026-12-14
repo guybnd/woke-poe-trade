@@ -234,12 +234,12 @@ export const LV_FLASK_SIZES2: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<
 // two newest that drop in the area, the newest louder with a sound in the
 // levels it is new; older sizes without quality hide. Every utility flask
 // until maps, Quicksilver louder.
-// A levelling flask's map icon is the flasks' own small pink raindrop (Guy
-// 2026-12-14: the gear's white hexagon was loud and read as gear), the one
-// the Gear tab's flasks and the Loot tab's flask rows use on Classic.
-export const LV_FLASK_ICON = ['2', 'Pink', 'Raindrop']
+// A levelling flask's map icon is a small grey raindrop, the flasks' shape
+// kept quiet, and no drop sound (Guy's picks B and B, 2026-12-14: the gear's
+// white hexagon was loud and read as gear).
+export const LV_FLASK_ICON = ['2', 'Grey', 'Raindrop']
 export function flaskLvActions (step: CStep, rgb: readonly number[]): FilterAction[] {
-  return gearActions(step, rgb).map(x => x.key === 'MinimapIcon' ? { ...x, args: [...LV_FLASK_ICON] } : x)
+  return gearActions(step, rgb).filter(x => x.key !== 'PlayAlertSound').map(x => x.key === 'MinimapIcon' ? { ...x, args: [...LV_FLASK_ICON] } : x)
 }
 
 function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => void, from: (lo: number, hi?: number) => FilterCondition[] | null) {

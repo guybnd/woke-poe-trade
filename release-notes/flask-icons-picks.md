@@ -1,0 +1,1 @@
+- Loot filter: levelling flasks now show a small grey raindrop on the minimap and play no drop sound, instead of the white gear hexagon. PoE 1 and PoE 2.
