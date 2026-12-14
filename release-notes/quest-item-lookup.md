@@ -1,1 +1,0 @@
-- Quest items: price check one, or type its name in Ctrl+Space, to see what it does, where it drops, and its quest and act (PoE 1 and PoE 2).

@@ -1,1 +1,0 @@
-- Price check: mods you add under Added can go in the trade site's stat groups. "+ group" adds a Not, If, Count, Weighted sum or Weighted sum v2 group, with a count or total on the group line and a weight on each row (PoE 1 and PoE 2). Weighted sums need you signed in to pathofexile.com.

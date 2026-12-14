@@ -1,1 +1,0 @@
-- Price check: signed out of pathofexile.com, instant buyout rows now show a dim door that opens sign-in, instead of losing the travel to hideout button without a word (PoE 1 and PoE 2). The trade site only sends the travel pass to signed-in searches.
