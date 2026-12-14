@@ -1,0 +1,191 @@
+<title>REPLACE: topic name</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Page chrome: plain neutral grey and Inter (style B). Mocks: the real look of where they show, inside tagged screens. */
+:root {
+  --p-bg: #16171a; --p-card: #1e2024; --p-line: #33363d; --p-fg: #e6e7ea; --p-dim: #9a9ea8;
+  --p-cost: #d9a77a; --p-ok: #7fc08a; --p-bad: #e0786a; --p-pick: #6fa8ff;
+  --sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--p-bg); color: var(--p-fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 24px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
+h1 { font-size: 1.5rem; margin: 0; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0; font-weight: 600; }
+p { margin: 0; }
+.intro { display: grid; gap: 10px; max-width: 74ch; }
+.sec { display: grid; gap: 14px; }
+.what { max-width: 78ch; }
+.small { font-size: 13.5px; color: var(--p-dim); max-width: 78ch; }
+.small b { color: var(--p-fg); font-weight: 500; }
+.opts { display: grid; gap: 16px; }
+.opts.three { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.opt { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 8px; padding: 14px; display: grid; gap: 12px; cursor: pointer; min-width: 0; align-content: start; }
+.opt:hover { border-color: #4a4e57; }
+.opt:focus-visible { outline: 2px solid var(--p-pick); outline-offset: 2px; }
+.opt.picked { border-color: var(--p-pick); box-shadow: 0 0 0 1px var(--p-pick); }
+.ohead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.letter { font-weight: 600; font-size: 1.1rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 50%; background: #2b2e35; flex: none; }
+.opt.picked .letter { background: var(--p-pick); color: #0b1424; }
+.otitle { font-weight: 600; }
+.rec { font-size: 12px; color: var(--p-ok); border: 1px solid var(--p-ok); border-radius: 99px; padding: 0 8px; }
+.body { font-size: 14px; display: grid; gap: 6px; }
+.does, .costs { font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.costs { color: var(--p-cost); }
+.does svg, .costs svg { flex: none; position: relative; top: 2px; }
+.pickhint { font-size: 12.5px; color: var(--p-dim); }
+.opt.picked .pickhint { color: var(--p-pick); }
+.status { font-size: 12.5px; color: var(--p-dim); min-height: 1em; }
+.status.ok { color: var(--p-ok); } .status.bad { color: var(--p-bad); }
+textarea { width: 100%; background: #121316; color: var(--p-fg); border: 1px solid var(--p-line); border-radius: 6px; font: inherit; font-size: 14px; padding: 8px; min-height: 3.4em; resize: vertical; }
+textarea:focus { outline: 2px solid var(--p-pick); outline-offset: 0; }
+
+/* Tagged screen box */
+.screen { border: 1px solid #454c58; border-radius: 6px; overflow: hidden; background: #050404; min-width: 0; }
+.screen-tag { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: #2e343e; color: #b9c2cf; font-size: 11.5px; font-weight: 500; }
+.screens { display: grid; gap: 8px; }
+
+.pin { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #2f7dff; color: #fff; font: 600 11px/1 var(--sans); flex: none; vertical-align: middle; margin-left: 6px; }
+.notes { display: grid; gap: 4px; font-size: 13px; color: var(--p-dim); }
+.notes div { display: flex; gap: 8px; align-items: baseline; }
+.notes .pin { margin: 0; position: relative; top: 3px; }
+
+/* ===== Product look: REPLACE from the project's look file (fonts, tokens, component styles). Used only inside .screen-body. ===== */
+.screen-body { padding: 12px; background: var(--m-ground); color: var(--m-fg); font-family: var(--m-font); }
+:root { --m-ground: #050404; --m-fg: #e6e7ea; --m-font: system-ui, sans-serif; }
+.done-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.done-btn { font: inherit; font-weight: 600; background: var(--p-pick); color: #0b1424; border: 0; border-radius: 6px; padding: 8px 18px; cursor: pointer; }
+.done-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+</style>
+<template id="mock"></template>
+<div class="wrap">
+  <header class="intro">
+    <h1>REPLACE: what this page decides</h1>
+    <p>REPLACE: what this is about, in plain words, readable without the thread.</p>
+    <p class="small"><b>Live now:</b> REPLACE: what the product does today.</p>
+  </header>
+
+  <section class="sec" data-sec="q1">
+    <h2>1. REPLACE: the question</h2>
+    <p class="what">REPLACE: context, the problem in one or two sentences.</p>
+    <p class="small"><b>Real example:</b> REPLACE. <b>Live now:</b> REPLACE (a real screenshot here when it is easy to take).</p>
+    <div class="opts three">
+      <div class="opt" data-q="q1" data-opt="A" tabindex="0" role="button">
+        <div class="ohead"><span class="letter">A</span><span class="otitle">REPLACE: option name</span><span class="rec">Recommended</span></div>
+        <div class="screen">
+          <div class="screen-tag">REPLACE: where it shows · which screen</div>
+          <div class="screen-body">REPLACE: the mock, in the product's real look<span class="pin">1</span></div>
+        </div>
+        <div class="notes"><div><span class="pin">1</span><span>REPLACE: what pin 1 points at (busy mocks only).</span></div></div>
+        <p class="does"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg><span>REPLACE: what it does.</span></p>
+        <p class="costs"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v6M8 12v1"/></svg><span>REPLACE: what it costs.</span></p>
+        <p class="pickhint">Click to pick A</p>
+      </div>
+      <div class="opt" data-q="q1" data-opt="B" tabindex="0" role="button">
+        <div class="ohead"><span class="letter">B</span><span class="otitle">REPLACE: option name</span></div>
+        <p class="does"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg><span>REPLACE: what it does.</span></p>
+        <p class="costs"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v6M8 12v1"/></svg><span>REPLACE: what it costs.</span></p>
+        <p class="pickhint">Click to pick B</p>
+      </div>
+    </div>
+    <div class="status" data-status></div>
+    <textarea data-note="q1" placeholder="Anything to change? (saves as you type)"></textarea>
+  </section>
+
+  <section class="sec" data-sec="general">
+    <h2>Anything else</h2>
+    <p class="small">REPLACE: what happens once every question is picked.</p>
+    <div class="status" data-status></div>
+    <textarea data-note="general" placeholder="Any other comment (saves as you type)"></textarea>
+  </section>
+  <section class="sec" data-sec="done">
+    <h2>Done?</h2>
+    <p class="small">Picks already save on click. Done sends them to Claude so the build starts now.</p>
+    <div class="done-row"><button class="done-btn" data-q="done" data-opt="done" type="button">Done, send my picks</button></div>
+    <div class="status" data-status></div>
+    <div class="status" data-send></div>
+  </section>
+</div>
+<script>
+(async () => {
+  const tpl = document.getElementById('mock')
+  document.querySelectorAll('[data-mock]').forEach(slot => slot.appendChild(tpl.content.cloneNode(true)))
+  const secs = [...document.querySelectorAll('.sec')]
+  const state = {}
+  const queue = {}
+  const secOf = q => document.querySelector(`.sec[data-sec="${q}"]`)
+  function show (q, cls, text) { const sec = secOf(q); if (!sec) return; const s = sec.querySelector('[data-status]'); s.className = 'status ' + cls; s.textContent = text }
+  function paint (q) {
+    const sec = secOf(q); if (!sec) return
+    const d = state[q] || {}
+    sec.querySelectorAll('.opt').forEach(o => {
+      const on = o.dataset.opt === d.pick
+      o.classList.toggle('picked', on)
+      const h = o.querySelector('.pickhint'); if (h) h.textContent = on ? 'Your pick' : 'Click to pick ' + o.querySelector('.letter').textContent
+    })
+    const ta = sec.querySelector('[data-note]')
+    if (ta && document.activeElement !== ta && d.note != null) ta.value = d.note
+  }
+  let db = null
+  try { db = await claude.use('db') } catch (e) { db = null }
+  if (!db) secs.forEach(s => show(s.dataset.sec, 'bad', 'Not saved: the page has no store here'))
+  function save (q, change) {
+    state[q] = { pick: null, note: '', ...state[q], ...change }
+    paint(q)
+    if (!db) return
+    const run = async () => {
+      show(q, '', 'Saving...')
+      const data = { pick: state[q].pick ?? null, note: state[q].note ?? '' }
+      try {
+        await Promise.race([db.doc('choice/' + q).set(data), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), 10000))])
+        show(q, 'ok', 'Saved')
+      } catch (e) { show(q, 'bad', 'Not saved: ' + (e && e.message ? e.message : e)) }
+    }
+    queue[q] = (queue[q] || Promise.resolve()).then(run)
+  }
+  let comments = null
+  try { comments = await claude.use('comments') } catch (e) { comments = null }
+  function picksLine () {
+    const parts = Object.entries(state).filter(([k, v]) => k !== 'done' && v && (v.pick || v.note)).map(([k, v]) => k + '=' + (v.pick || '-') + (v.note ? ' (' + v.note + ')' : ''))
+    return ('Done. Picks: ' + (parts.join('; ') || 'none')).slice(0, 3900)
+  }
+  async function sendDone (el) {
+    const s = document.querySelector('[data-send]')
+    const say = (cls, text) => { if (s) { s.className = 'status ' + cls; s.textContent = text } }
+    if (!comments || !comments.sendToClaude) { say('bad', 'Saved. This view cannot message Claude, so say "done" in the thread.'); return }
+    try {
+      const can = await comments.canSendToClaude()
+      if (can !== 'available') { say('bad', 'Saved. Not sent to Claude (' + can + '), so say "done" in the thread.'); return }
+      const anchor = await comments.anchorFor(el)
+      await comments.sendToClaude({ anchor, text: picksLine() })
+      say('ok', 'Saved and sent to Claude')
+    } catch (e) { say('bad', 'Saved. Not sent to Claude: ' + (e && (e.code || e.message) ? (e.code || e.message) : e)) }
+  }
+  document.querySelectorAll('[data-q]').forEach(o => {
+    const pick = () => { save(o.dataset.q, { pick: o.dataset.opt }); if (o.dataset.q === 'done') sendDone(o) }
+    o.addEventListener('click', pick)
+    if (o.tagName !== 'BUTTON') o.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } })
+  })
+  document.querySelectorAll('textarea[data-note]').forEach(ta => {
+    let t = null
+    const q = ta.dataset.note
+    const go = () => { clearTimeout(t); save(q, { note: ta.value }) }
+    ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(go, 700) })
+    ta.addEventListener('change', go)
+  })
+  if (db) {
+    const timer = setTimeout(() => secs.forEach(s => show(s.dataset.sec, 'bad', 'Not loaded: picks did not arrive')), 10000)
+    db.collection('choice').onSnapshot(snap => {
+      clearTimeout(timer)
+      const docs = snap.docs || []
+      for (const d of docs) {
+        const id = (d.id || '').split('/').pop()
+        const data = typeof d.data === 'function' ? d.data() : d.data
+        if (!queue[id]) { state[id] = data || {}; paint(id) }
+      }
+    }, err => secs.forEach(s => show(s.dataset.sec, 'bad', 'Not loaded: ' + (err && err.message ? err.message : err))))
+  }
+})()
+</script>

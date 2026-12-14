@@ -1,3 +1,14 @@
+# Start here
+
+This repo carries how Guy wants the project run. Read these before your first change:
+
+- [handbook/ways-of-working.md](handbook/ways-of-working.md): tickets, pick pages, the PR flow (review, proof, self-merge), both games, Delivered pages, naming bans, perf budgets, how to report.
+- [handbook/decisions.md](handbook/decisions.md): standing product decisions: app defaults, data policy, look rules, loot filter glossary and Strictness ladder.
+- [handbook/guys-setup.md](handbook/guys-setup.md): folders, worktrees, the ticket board and the dev build on Guy's PC. Adapt the paths on another machine.
+- Skills in [.claude/skills](.claude/skills): `woke-ship-pr` (ship a PR end to end), `pick-page` + `poetools-pick-page` (mockup and decision pages), `woke-bug-hunt` (bug hunts and audits), `guy-review` (self-check before delivering). Pick page look: [.claude/pick-look.md](.claude/pick-look.md).
+
+When something looks wrong and isn't settled, flag it as open until Guy confirms. Every change works in PoE 1 and PoE 2.
+
 # Checks and tests: don't stutter the game
 
 Guy plays Path of Exile on the same PC while threads work. Heavy local checks make the game stutter, so:

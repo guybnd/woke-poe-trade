@@ -1,0 +1,99 @@
+# Product decisions
+
+Standing product rules Guy has decided. Change them only with his say. Process rules are in [ways-of-working.md](ways-of-working.md).
+
+## The app
+
+- **An app for every user.** Audits, designs, mocks and picks are about the app's defaults on a fresh profile, never Guy's own filter or settings.
+- **Both games.** Every feature works in PoE 1 and PoE 2. One app with a game switch (the overlay attaches to one game, so switching restarts the app). PoE 1 paths that would run in PoE 2 are tested there or hidden there.
+- **Ctrl+Space is the hub.** Almost every feature feeds its info into Ctrl+Space, and PoE 2 Ctrl+Space keeps full parity with PoE 1.
+- **Game first.** Nothing stays on screen during play. Situational info lives behind a hover icon; only one-off popups tied to an action (price check, map check) show by themselves.
+- **English only** for now. Other languages come later, built from game files.
+- **A release is a clean slate.** No backwards compatibility and no migration of old settings.
+- **Fewer, better tools.** Weak features are retired through `RETIRED_MODULES` in `renderer/src/web/woke/modules.ts`, never by deleting code or saved data.
+- **Features stay free.**
+
+## Data
+
+- As little third-party dependency as possible. Game files come first, in both games (`scripts/game-data`). Third parties only fill gaps on release day and the days after.
+- Outside data that stays is credited: every new outside source gets an entry in `main/build/notices/sources.mjs` (which writes `THIRD_PARTY_NOTICES.txt`) and a row in Credits (`renderer/src/web/woke/settings/credits.ts`).
+- Never drop data on spawn-weight evidence alone. Zero spawn weight isn't "can't roll" (Delve, fossils, other routes): check live trade listings first.
+- Game sounds and art ship as extracted copies. No runtime DLL decoding in the repo.
+
+## Licence
+
+MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyright line added beside the original. Keep `THIRD_PARTY_NOTICES`. Upstream code is replaced gradually as areas get reworked.
+
+## Look and UI
+
+- **Speak PoE.** Game words, game art, game-look panels (Fontin, bronze frames, the tokens in `renderer/src/web/woke/ui/theme.css` and `game-look.css`). Check tooltips against the real game. Check 1080p and 4K.
+- **Iconography** wherever it fits, ideally real PoE art, with detail behind hover.
+- **Every line item has a hover tooltip** (gated by tests, see CLAUDE.md).
+- **Every element earns its place.** Remove anything that repeats another control or shows the same data twice. Extra detail (drill-downs, comparisons) is opt-in and starts off.
+- **Labels only.** No hint lines or captions under controls, no uppercase eyebrow labels, no emoji in chrome, no em dashes.
+- **Direct controls.** Actions on the bar where the eye is, plus a right-click menu. Every window moves, resizes from any edge, closes with ×, and never ends up off screen. Resizing a window gives the content room; only the size sliders scale.
+- **UI size** is the master scale over panel zoom, price check and pins. Never scale with the root font on top of panel zoom.
+- App-wide choice rows use the T1 bronze track. Charts read at a glance and are labelled.
+- **Announce features in the product** (What's new with a working Show me), not only in release notes.
+- Native feel: themed dialogs, no OS alerts.
+
+## Price check
+
+- One line per mod on the main screen; extra forms fold under the pseudo row.
+- No extra trade searches unless the player clicks for one. poe.ninja's price shows first.
+- A magic item's search defaults rarity to Magic; base searches (base preset, unidentified, fractured, overquality) stay Any.
+
+## Net worth
+
+- PoE 1, plus an opt-in experimental PoE 2 stash sync.
+- Inflation is measured against divines.
+- Suspicious poe.ninja prices (thin listings) are held, not trusted at once.
+
+## Maps
+
+- No named maps: generic T1 to T16. Special maps are their own thing, on their own tinted card.
+- PoE search regex uses `.` for `+`.
+
+## Loot filter
+
+Our own filter in both games. An upstream reference filter is reviewed for ideas on each release, never applied automatically, and never named in commits, PR titles, branches, release notes or What's new lines. Variant names never borrow another filter tool's or the reference filter's name.
+
+### Words
+
+| Say | Not |
+| --- | --- |
+| Strictness | |
+| Min price | |
+| Price bias | cost bias |
+| Step (Small, Normal, Decent, Big, Tink) | bucket |
+| Lowest step | |
+| Custom | Own |
+| step prices | ruler |
+
+### Strictness
+
+Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict, 6 Uber plus.
+
+- Soft hides almost nothing in the campaign and early maps: it's a theming and teaching layer.
+- Players pick up almost all currency and fragments until Strict. Early levels mainly hide useless white and magic items; stricter levels mainly show fewer rares. Real currency is only removed from Very strict on.
+- Soft to Strict covers the campaign into yellow maps, Very strict red maps, Uber strict the high end. At Strict on T16, cards under 2c and uniques under 5c hide.
+- Strictness sets a min price per inventory slot (big items need more value to show) and the lowest step per category. Step prices themselves stay fixed so loudness keeps its meaning.
+- Unpriced or guessed items count as 1c.
+- Gear ladder (Small / Normal / Big / Beam): Soft 22/38/54/80, Regular 30/44/58/80, Semi-strict 34/47/60/80, Strict 38/50/62/80, Very strict hidden/55/64/80, Uber hidden/60/68/80, Uber plus hidden/65/72/80.
+- Two tunings: **Standard** (the default for new players, close to the reference filter level by level) and **Woke tuned** (Guy's own adjustments), one switch beside Strictness.
+- **League start mode** (PoE 1): for the first 3 days of a league, all currency and fragments show and Strictness is capped, until prices settle.
+- **Sticky steps:** a priced item's step holds until its price moves 20% up or 50% down for 24 hours, so steps don't flicker.
+
+### Sections and looks
+
+- Every class and section has a forced-show option (Off / Weighted / Always), switchable per item from Alt+F.
+- League items that drop once from an encounter the player chose default to Always (Chronicles, Viscera, Reliquary keys, Inscribed Ultimatums, Mercenary warrants, Expedition logbooks).
+- The **Classic** palette is the default: classic in-game ladders per class. The top step keeps the iconic red text and red border on white.
+- Label text colour always shows item rarity, the same way in every section.
+- One minimap icon shape per class: Square maps, Circle currency, Cross gold, UpsideDownHouse fragments, Moon cards, Hexagon gear, Raindrop flasks and tinctures.
+- Price moves apply automatically by default, with an optional Review mode (Apply / Keep) on the Prices tab.
+- PoE caches its filter file list: a new filter file needs a refresh in Options > Game before it shows up.
+
+## Releases
+
+Guy approves each release. The recipe: branch `release-<ver>` from green master, `node scripts/release-notes.mjs --fold`, `npm version <ver> --no-git-tag-version` in `main/`, push the branch and tag `v<ver>`; the Release workflow builds a draft. Write a curated body (copy the previous release's layout), publish it as latest, then merge the version PR. No naming-ban words in notes.
