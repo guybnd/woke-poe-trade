@@ -3,8 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const proxy = vi.fn()
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: (...a: unknown[]) => proxy(...a) } }))
 vi.mock('@/web/price-check/trade/common', () => ({ getTradeEndpoint: () => 'www.pathofexile.com' }))
+const hostRequest = vi.fn()
+vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (...a: unknown[]) => hostRequest(...a) }))
 
-const { tokenExpiry, tokenExpired, readReply, travelToHideout, travelStates, travelState } = await import('@/web/woke/hideout-travel/travel')
+const { tokenExpiry, tokenExpired, readReply, travelToHideout, travelStates, travelState, travelNeedsSignIn, travelSignIn, signInForTravel } = await import('@/web/woke/hideout-travel/travel')
 
 // A same-shape stand-in for the site's JWT: only the payload is read.
 function fakeToken (payload: object): string {
@@ -121,5 +123,47 @@ describe('travelToHideout', () => {
     const token2 = fakeToken({ exp: Math.floor(Date.now() / 1000) + 200 })
     await travelToHideout(token2)
     expect(travelStates.get(token2)).toEqual({ kind: 'failed', reason: 'Trade site answered 403' })
+  })
+})
+
+// Signed out, the trade site leaves the pass off every listing, PoE 1 and PoE 2
+// alike (seen live on 14 Dec: trade and trade2 fetches with `fee` and no token).
+describe('sign-in door', () => {
+  const merchant = (token?: string, isMine = false) => ({ hasFee: true, hideoutToken: token, isMine })
+  const stash = { hasFee: false, isMine: false }
+
+  it('is wanted when no merchant row has a pass', () => {
+    expect(travelNeedsSignIn([merchant(), merchant(), stash])).toBe(true)
+  })
+  it('is not wanted once any row has a pass (signed in)', () => {
+    expect(travelNeedsSignIn([merchant(), merchant('tok'), merchant()])).toBe(false)
+  })
+  it('is not wanted with only stash listings or your own', () => {
+    expect(travelNeedsSignIn([stash, stash])).toBe(false)
+    expect(travelNeedsSignIn([merchant(undefined, true)])).toBe(false)
+    expect(travelNeedsSignIn([])).toBe(false)
+  })
+
+  it('opens the app sign-in once and says whether it worked', async () => {
+    hostRequest.mockReset()
+    let done!: (v: unknown) => void
+    hostRequest.mockReturnValueOnce(new Promise((resolve) => { done = resolve }))
+    const first = signInForTravel()
+    expect(travelSignIn.value).toBe('waiting')
+    // A second click while the window is open sends nothing more.
+    expect(await signInForTravel()).toBe(false)
+    expect(hostRequest).toHaveBeenCalledTimes(1)
+    expect(hostRequest.mock.calls[0][0]).toBe('stash-sign-in')
+    done({ signedIn: true, account: 'me#1' })
+    expect(await first).toBe(true)
+    expect(travelSignIn.value).toBe('idle')
+  })
+  it('is false when the window closes signed out or the reader is off', async () => {
+    hostRequest.mockReset()
+    hostRequest.mockResolvedValueOnce({ signedIn: false, account: null })
+    expect(await signInForTravel()).toBe(false)
+    hostRequest.mockRejectedValueOnce(new Error('No handler'))
+    expect(await signInForTravel()).toBe(false)
+    expect(travelSignIn.value).toBe('idle')
   })
 })

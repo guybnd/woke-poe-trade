@@ -365,6 +365,8 @@
 .w-pc-travel:focus-visible .w-pc-travel-label { display: inline; }
 .w-pc-table tbody .w-pc-travel:hover .w-pc-travel-face { background-image: linear-gradient(var(--w-accent-soft), var(--w-accent-soft)), linear-gradient(var(--w-accent-soft), var(--w-accent-soft)); }
 .w-pc-travel:disabled { cursor: progress; }
+/* Signed out: the door is there but dim, until the row is hovered and it reads "Sign in". */
+.w-pc-table tbody tr:not(:hover) .w-pc-travel-signin:not(.w-pc-travel-on) { opacity: .45; }
 .w-pc-travel-gap { display: inline-block; flex: none; width: 1.25rem; }
 .w-pc-travel:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .w-pc-travel-note { display: inline-block; max-width: 11em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--w-accent); }

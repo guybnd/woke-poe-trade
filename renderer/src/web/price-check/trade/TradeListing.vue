@@ -164,6 +164,11 @@
                     :disabled="travelState(row.lead.hideoutToken)?.kind === 'sending'"
                     title="Travel to the seller's hideout" aria-label="Travel to the seller's hideout"
                     @click.stop="travel(row.lead)"><span class="w-pc-travel-face"><i class="fas fa-door-open" /><span class="w-pc-travel-label">Travel</span></span></button>
+                  <!-- woke: signed out, the site sends no travel pass: a dim door that opens sign-in, then searches again. -->
+                  <button v-else-if="needsSignIn && !row.lead.isMine" type="button" class="w-pc-travel w-pc-travel-signin"
+                    :class="{ 'w-pc-travel-on': signingIn }" :disabled="signingIn" data-travel-sign-in
+                    :title="SIGN_IN_TITLE" :aria-label="SIGN_IN_TITLE"
+                    @click.stop="signInToTravel"><span class="w-pc-travel-face"><i class="fas fa-door-closed" /><span class="w-pc-travel-label">Sign in</span></span></button>
                   <span v-else-if="anyIcon" class="w-pc-travel-gap" aria-hidden="true" />
                   <span v-if="showCountBar" class="w-pc-count-bar" :class="{ invisible: row.count < 2 }"><span :style="{ width: Math.round(row.count / maxCount * 100) + '%' }" /></span>
                   <!-- woke: the count keeps its slot on every row, so the tags after it line up. -->
@@ -312,7 +317,8 @@ import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
-import { travelState, travelToHideout, travelNote } from '@/web/woke/hideout-travel/travel'
+import { travelState, travelToHideout, travelNote, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
+import { personalOn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
@@ -352,6 +358,8 @@ const WIDTH_STASH_ICON = 24
 // with no count beside it, less where the count already takes some.
 const WIDTH_TRAVEL_LABEL = 44
 const WIDTH_TRAVEL_LABEL_BY_COUNT = 12
+// The dim door on merchant rows when signed out (no travel pass).
+const SIGN_IN_TITLE = 'Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches. Click to sign in.'
 
 // sameStats: a seller's listings only count as one when their stat columns match.
 function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean, tagOf: () => TradeCallTag) {
@@ -770,11 +778,15 @@ export default defineComponent({
     const { width: tableWidth } = useElementSize(scrollEl)
 
     // A row without a stash or hideout icon keeps its room, so the counts line up.
-    const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (r.hideoutToken && !r.isMine)))
+    // Signed out: merchant rows get a dim door that opens sign-in. Only with the
+    // Stash reader on: that's where the app signs in, and players without it
+    // shouldn't get a dead door on every merchant row.
+    const needsSignIn = computed(() => personalOn.value && travelNeedsSignIn(groupedResults.value))
+    const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (!r.isMine && (r.hideoutToken || needsSignIn.value))))
     // A row with a door: hovering anywhere on it slides the door out to read
     // "Travel", over the count beside it. The cell keeps room for that, so it
     // never spills into the next column.
-    const anyTravel = computed(() => groupedResults.value.some(r => r.hasFee && r.hideoutToken && !r.isMine))
+    const anyTravel = computed(() => needsSignIn.value || groupedResults.value.some(r => r.hasFee && r.hideoutToken && !r.isMine))
     // A tag or stash icon in the count column leaves less room, so check every listing.
     const otherColumnsWidth = computed(() => {
       const listings = groupedResults.value
@@ -1080,6 +1092,31 @@ export default defineComponent({
       if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
     }
 
+    function refresh () {
+      // Check first: results on screen shouldn't turn into a rate limit error.
+      try {
+        preventQueueCreation([
+          { count: 1, limiters: RATE_LIMIT_RULES.SEARCH },
+          { count: 1, limiters: RATE_LIMIT_RULES.FETCH }
+        ])
+      } catch (err) {
+        refreshNote.value = (err as Error).message
+        setTimeout(() => { refreshNote.value = '' }, 3000)
+        return
+      }
+      refreshNote.value = ''
+      clearTradeCache()
+      clearDriverCaches()
+      measuredDrivers.value = null
+      bulkNext = bulk.value
+      holdVerdictHeight()
+      search(props.filters, props.stats)
+    }
+    // The sign-in door: once signed in, search again so the rows get their travel pass.
+    async function signInToTravel () {
+      if (await signInForTravel()) refresh()
+    }
+
     return {
       t,
       sellerHover,
@@ -1230,26 +1267,11 @@ export default defineComponent({
         holdVerdictHeight()
         search(props.filters, props.stats)
       },
-      refresh: () => {
-        // Check first: results on screen shouldn't turn into a rate limit error.
-        try {
-          preventQueueCreation([
-            { count: 1, limiters: RATE_LIMIT_RULES.SEARCH },
-            { count: 1, limiters: RATE_LIMIT_RULES.FETCH }
-          ])
-        } catch (err) {
-          refreshNote.value = (err as Error).message
-          setTimeout(() => { refreshNote.value = '' }, 3000)
-          return
-        }
-        refreshNote.value = ''
-        clearTradeCache()
-        clearDriverCaches()
-        measuredDrivers.value = null
-        bulkNext = bulk.value
-        holdVerdictHeight()
-        search(props.filters, props.stats)
-      },
+      refresh,
+      needsSignIn,
+      signingIn: computed(() => travelSignIn.value === 'waiting'),
+      SIGN_IN_TITLE,
+      signInToTravel,
       refreshNote,
       fetching,
       error,
