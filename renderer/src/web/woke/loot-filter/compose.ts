@@ -41,7 +41,7 @@ import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
 import type { CurrencyItem, CurrencySettings } from './currency-weights'
 import { holdSteps } from './step-hold'
-import type { PriceReview, StepHold } from './step-hold'
+import type { PriceReview, ReviewMode, StepHold } from './step-hold'
 import type { BaseRow } from './weights'
 import { keepPoe2Conditions } from './game-conditions'
 
@@ -94,7 +94,7 @@ export interface ComposeInput {
   // Sticky steps (step-hold.ts): the prices items counted at last time, for
   // this league. Absent: prices step as they are (tests, before it's read).
   // review: Review price moves is on (step-hold.ts).
-  stepHold?: { hold: StepHold | null, league: string, now: number, review?: boolean } | null
+  stepHold?: { hold: StepHold | null, league: string, now: number, review?: ReviewMode } | null
   // Work out lootSig (only the written filter needs it).
   lootSig?: boolean
   // League start mode's cap (league-start.ts), or null when it's off.
@@ -197,7 +197,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   let priceReview: PriceReview[] = []
   const sh = cfg.stepHold
   const adjust = sh ? (items: CurrencyItem[], eff: CurrencySettings) => {
-    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review === true)
+    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review ?? false)
     stepHold = r.next
     priceReview = r.review
     return r.items

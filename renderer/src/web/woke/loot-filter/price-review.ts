@@ -1,0 +1,105 @@
+// The Prices tab's review list (Guy's picks, 2026-12-15): what each waiting
+// price move says about the market, and how the tab groups and orders them.
+// The moves themselves come from step-hold.ts.
+import type { PriceReview } from './step-hold'
+import { graphChaos, ninjaDoubt } from '../shared/price-trust'
+import type { NinjaDoubt } from '../shared/price-trust'
+
+// More moves waiting than this: a catch-up card offers the rises at once.
+export const CATCH_UP_AT = 50
+
+// poe.ninja's row for an item: its 7-day line (% change, today last), and in
+// PoE 2 the divines traded.
+export interface NinjaRow {
+  chaos: number
+  graph?: Array<number | null>
+  vol?: number
+  est?: 'day1' | 'tier'
+}
+export type NinjaFind = (ns: string, name: string) => NinjaRow | null | undefined
+
+export function isUp (m: Pick<PriceReview, 'from' | 'to'>): boolean {
+  return m.to > m.from
+}
+
+// How far the price moved, in %: +190, -64.
+export function movePct (m: Pick<PriceReview, 'ref' | 'live'>): number {
+  return m.ref > 0 ? Math.round((m.live / m.ref - 1) * 100) : 0
+}
+
+// Biggest first: today's price, so what matters most sits on top.
+export function byWorth (a: Pick<PriceReview, 'live' | 'name'>, b: Pick<PriceReview, 'live' | 'name'>): number {
+  return b.live - a.live || a.name.localeCompare(b.name)
+}
+
+// The poe.ninja row the move's price came from. A unique base reads its top
+// unique; a gem band or an average of uniques has no one row.
+export function ninjaRowOf (m: PriceReview, find: NinjaFind): NinjaRow | null {
+  const it = m.item
+  if (it?.bt || it?.avg) return null
+  if (it?.top) return find('UNIQUE', it.top) ?? null
+  for (const ns of ['ITEM', 'DIVINATION_CARD', 'UNIQUE']) {
+    const row = find(ns, m.name)
+    if (row) return row
+  }
+  return null
+}
+
+export interface MoveTrust {
+  // The week's prices (chaos each, today last), when poe.ninja has a line.
+  week: number[]
+  // Why the new price may not be real (thin market, a one-day spike).
+  doubt: NinjaDoubt | null
+}
+
+export function moveTrust (m: PriceReview, find: NinjaFind): MoveTrust {
+  const row = ninjaRowOf(m, find)
+  if (!row) return { week: [], doubt: null }
+  const week = graphChaos(m.live, row.graph).filter((v): v is number => v != null && v > 0)
+  return { week: week.length >= 2 ? week : [], doubt: ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est }) }
+}
+
+// A short word for a doubt, on the row's warning chip.
+export function doubtLabel (d: NinjaDoubt): string {
+  if (d.kind === 'thin') return 'thin market'
+  if (d.kind === 'spike') return 'sudden spike'
+  if (d.kind === 'one-day') return 'one day only'
+  if (d.kind === 'estimate') return 'estimate'
+  return 'doubtful'
+}
+
+export function doubtTitle (d: NinjaDoubt): string {
+  if (d.kind === 'thin') return d.vol != null ? 'Thin market: little traded on poe.ninja, so one listing can set this price.' : `Thin market: poe.ninja had no price on ${d.gaps} of the last 7 days, so one listing can set this price.`
+  if (d.kind === 'spike') return 'A sudden step from its usual price that hasn\'t held 3 days yet: often a few fake listings.'
+  if (d.kind === 'one-day') return 'poe.ninja priced it today and on none of the days before.'
+  if (d.kind === 'estimate') return 'Not a poe.ninja price yet: a stand-in for a new league\'s first days.'
+  return 'This price may not be real.'
+}
+
+// A 64x18 line through the week's prices, as SVG points.
+export function sparkPoints (week: readonly number[], w = 64, h = 18): string {
+  if (week.length < 2) return ''
+  const lo = Math.min(...week)
+  const hi = Math.max(...week)
+  return week.map((v, i) => `${((i / (week.length - 1)) * (w - 2) + 1).toFixed(1)},${(h - 2 - ((v - lo) / (hi - lo || 1)) * (h - 4)).toFixed(1)}`).join(' ')
+}
+
+export const DAY_MS = 24 * 3_600_000
+
+// A kept item the market has left behind: kept a day or more, and today's
+// price at least twice or at most half the price it counts at.
+export function keptDrift (m: Pick<PriceReview, 'ref' | 'live' | 'keptAt'>, now = Date.now()): number | null {
+  if (!(m.ref > 0) || !(m.live > 0)) return null
+  if (m.keptAt == null || now - m.keptAt < DAY_MS) return null
+  const r = m.ref / m.live
+  return r >= 2 || r <= 0.5 ? r : null
+}
+
+export function driftText (ratio: number): string {
+  return ratio >= 1 ? `${Number(ratio.toPrecision(2))}x the market` : `${Math.round(ratio * 100)}% of the market`
+}
+
+export function daysAgo (at: number, now = Date.now()): string {
+  const d = Math.floor((now - at) / DAY_MS)
+  return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
+}

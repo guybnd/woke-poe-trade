@@ -185,7 +185,7 @@ function currencyChanges (b: Partial<CurrencySettings>, a: Partial<CurrencySetti
     for (const n of removed) out.push({ tab: L, key: `cur.bossIn.${n}`, where: n, what: 'a boss drop left out of its base’s average again', item: n })
   }
   if (!same(b.review, a.review)) {
-    const r = (v?: boolean) => v ? 'Review first' : 'Automatic'
+    const r = (v?: boolean | 'drops') => v === 'drops' ? 'Review drops only' : v ? 'Review first' : 'Automatic'
     out.push({ tab: 'prices', key: 'cur.review', where: 'Prices', what: 'price moves', from: r(b.review), to: r(a.review) })
   }
   const known = new Set(['on', 'line', 'from', 'mult', 'bias', 'catMode', 'rulers', 'offBy', 'items', 'steps', 'cats', 'faint', 'mapFrom', 'gold', 'chaseLook', 'mapLook', 'palette', 'notAvg', 'bossIn', 'sizeCut', 'sizeOn', 'slotV', 'estLine', 'level', 'review'])

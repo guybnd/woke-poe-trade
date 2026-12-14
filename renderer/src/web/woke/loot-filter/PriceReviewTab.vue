@@ -1,82 +1,257 @@
 <template>
-  <div :class="$style.wrap" class="w-scroll" data-price-review>
+  <div :class="$style.wrap" class="w-scroll" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
     <div :class="$style.head">
-      <WToggle :model-value="on" data-price-review-toggle data-goto-spot="price-review" @update:model-value="setOn">Review price moves before they apply</WToggle>
+      <span class="text-sm">Price moves</span>
+      <WSegmented :model-value="mode" :options="MODES" data-goto-spot="price-review" @update:model-value="setMode" />
+      <span class="grow" />
       <span class="w-dim text-xs w-num">
         <template v-if="updatedAt">prices from {{ agoPhrase(updatedAt) }}</template>
         <template v-else>waiting for prices</template>
       </span>
     </div>
 
-    <div v-if="!on" :class="$style.note" class="text-sm w-dim">
-      Off: when poe.ninja's price moves an item to another step on the Loot tab, it moves by itself once the price has held past the step's line for a day.
-      Turn this on to see each move here first and Apply or Keep it.
+    <div v-if="mode === 'off'" :class="$style.note" class="text-sm w-dim">
+      Automatic: when poe.ninja's price moves an item to another step on the Loot tab, it moves by itself once the price has held past the step's line for a day.
+      Review shows each move here first, to Apply, Keep or ask about tomorrow. Review drops only lets rises move by themselves.
     </div>
 
     <template v-else>
       <div :class="$style.bar">
-        <span><b>{{ waiting.length ? `${waiting.length} item${waiting.length > 1 ? 's' : ''}` : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}</span>
+        <input type="checkbox" :class="$style.check" :checked="picks.all.value" :indeterminate="picks.some.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" @change="picks.allOrNone">
+        <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
+        <span v-if="shown.length" class="text-xs w-dim" :class="$style.quick">
+          Tick
+          <button type="button" :class="$style.link" class="w-focusable" @click="picks.where(() => true)">all</button>
+          <button type="button" :class="$style.link" class="w-focusable" @click="picks.where(() => false)">none</button>
+          <button v-if="upCount" type="button" :class="$style.link" class="w-focusable" title="Only items moving to a bigger step" data-price-review-up-only @click="picks.where(isUp)">up only · {{ upCount }}</button>
+          <button v-if="downCount" type="button" :class="$style.link" class="w-focusable" title="Only items moving to a smaller step" @click="picks.where(m => !isUp(m))">down only · {{ downCount }}</button>
+          <WInfo text="[[Shift + Click]] a box to tick or untick every row between it and the last one you clicked. Rows with a doubtful price start unticked." />
+        </span>
         <span class="grow" />
-        <WButton v-if="waiting.length" size="sm" variant="ghost" data-price-review-keep-all @click="answer(waiting, 'keep')">Keep all where they are</WButton>
-        <WButton v-if="waiting.length" size="sm" variant="primary" data-price-review-apply-all @click="answer(waiting, 'apply')">Apply all</WButton>
-      </div>
-      <div v-if="!waiting.length" :class="$style.note" class="text-sm w-dim">
-        No price moves are waiting. A price that would put an item on another step shows up here, and the item stays where it is until you answer.
-      </div>
-      <div v-for="m in waiting" :key="m.key" :class="$style.row" data-price-review-row>
-        <span v-item-tip="itemRefFromName(m.name)" :class="$style.name" class="w-trunc">{{ m.name }}</span>
-        <span class="w-faint text-xs w-trunc" :class="$style.cat">{{ catName(m.cat) }}</span>
-        <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">→</span> <span :class="m.live > m.ref ? $style.up : $style.down">{{ priceText(m.live) }}</span></span>
-        <span class="text-sm" :class="$style.steps">{{ stepName(m.from) }} <span class="w-faint">→</span> <b :class="m.to > m.from ? $style.up : $style.down">{{ stepName(m.to) }}</b></span>
-        <WButton size="sm" variant="ghost" icon="fas fa-lock" :title="`Keep ${m.name} at ${stepName(m.from)}. It asks again if the price moves it to other steps.`" data-price-review-keep @click="answer([m], 'keep')">Keep</WButton>
-        <WButton size="sm" variant="ghost" icon="fas fa-check" :title="`Move ${m.name} to ${stepName(m.to)}`" data-price-review-apply @click="answer([m], 'apply')">Apply</WButton>
+        <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" title="Undo your last answer (Ctrl + Z)" data-price-review-undo @click="undo">Undo</WButton>
+        <template v-if="shown.length">
+          <WButton size="sm" variant="ghost" icon="fas fa-clock" :disabled="!picks.picked.value.length" title="Ask about the ticked moves again tomorrow, with the newer price. They stay where they are until then." data-price-review-later-picked @click="answer(picks.picked.value, 'snooze')">Tomorrow</WButton>
+          <WButton size="sm" variant="ghost" icon="fas fa-lock" :disabled="!picks.picked.value.length" title="Keep the ticked items where they are. They ask again if the price moves them to yet another step." data-price-review-keep-picked @click="answer(picks.picked.value, 'keep')">Keep {{ picks.picked.value.length || '' }}</WButton>
+          <WButton size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
+        </template>
       </div>
 
-      <template v-if="kept.length">
-        <div class="w-group-label" :class="$style.label">Kept by you</div>
-        <div v-for="m in kept" :key="m.key" :class="$style.row" data-price-review-kept>
-          <span v-item-tip="itemRefFromName(m.name)" :class="$style.name" class="w-trunc">{{ m.name }}</span>
-          <span class="w-faint text-xs w-trunc" :class="$style.cat">{{ catName(m.cat) }}</span>
-          <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">· now</span> {{ priceText(m.live) }}</span>
-          <span class="text-sm" :class="$style.steps">stays {{ stepName(m.from) }}</span>
-          <WButton size="sm" variant="ghost" icon="fas fa-unlock" :title="`Ask about ${m.name} again`" @click="answer([m], 'unkeep')">Let it move</WButton>
+      <div v-if="waiting.length > CATCH_UP_AT" :class="$style.catch" data-price-review-catch-up>
+        <div class="text-sm"><b>Your filter is behind the market</b></div>
+        <div class="text-xs w-dim">
+          {{ waiting.length }} prices moved since it last followed them: {{ allUp.length }} went up, {{ waiting.length - allUp.length }} went down.
+          Rises only make items show bigger, so they're safe to take<template v-if="allUp.length > safeUp.length">; the {{ allUp.length - safeUp.length }} with a doubtful price stay here for you</template>. Drops can hide things: go through those below.
         </div>
+        <div><WButton v-if="safeUp.length" size="sm" variant="primary" data-price-review-catch-up-apply @click="answer(safeUp, 'apply')">Catch up: apply {{ countOf(safeUp.length, 'rise') }}</WButton></div>
+      </div>
+
+      <div v-if="cats.length > 1" :class="$style.chips">
+        <WChip clickable :active="cat == null" @click="cat = null">All {{ waiting.length }}</WChip>
+        <WChip v-for="c in cats" :key="c.id" clickable :active="cat === c.id" :data-price-review-cat="c.id" @click="cat = cat === c.id ? null : c.id">{{ c.name }} {{ c.n }}</WChip>
+      </div>
+
+      <div v-if="!waiting.length" :class="$style.note" class="text-sm w-dim">
+        No price moves are waiting. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer.
+      </div>
+
+      <template v-for="g in groups" :key="g.id">
+        <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen(g.id)" :data-price-review-fold="g.id" @click="toggle(g.id)" @keydown.enter.prevent="toggle(g.id)" @keydown.space.prevent="toggle(g.id)">
+          <i class="fas text-xs w-dim" :class="isOpen(g.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
+          <span>{{ g.label }}</span>
+          <span class="text-xs w-dim">{{ g.rows.length }} · {{ g.hint }}</span>
+          <span class="grow" />
+          <button v-if="g.id === 'up'" type="button" :class="$style.link" class="w-focusable text-xs" title="Move every item in this list to today's price" @click.stop="answer(g.rows, 'apply')">Apply these</button>
+          <button v-else type="button" :class="$style.link" class="w-focusable text-xs" title="Keep every item in this list where it is" @click.stop="answer(g.rows, 'keep')">Keep these</button>
+        </div>
+        <template v-if="isOpen(g.id)">
+          <div v-for="m in g.rows" :key="m.key" :class="[$style.row, { [$style.sel]: picks.isPicked(m) }]" data-price-review-row @contextmenu.prevent="menu($event, m)">
+            <input type="checkbox" :class="$style.check" :checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))">
+            <WItemRow :item="tip(m)" :class="$style.item">
+              <span :class="$style.nameCol">
+                <span class="text-sm w-trunc">{{ m.name }}</span>
+                <span class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span>
+              </span>
+            </WItemRow>
+            <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">→</span> <span :class="m.live > m.ref ? $style.up : $style.down">{{ priceText(m.live) }}</span></span>
+            <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]">{{ pctText(m) }}</span>
+            <span :class="$style.trend">
+              <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`"><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="m.live > m.ref ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
+              <span v-if="trust(m).doubt" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
+            </span>
+            <span v-item-tip="tip(m)" :class="$style.looks">
+              <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+              <span class="w-faint">→</span>
+              <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+            </span>
+            <span :class="$style.acts">
+              <button type="button" class="w-icon-btn" :title="`Ask about ${m.name} again tomorrow, with the newer price`" :aria-label="`Ask about ${m.name} tomorrow`" data-price-review-later @click="answer([m], 'snooze')"><i class="fas fa-clock" /></button>
+              <button type="button" class="w-icon-btn" :title="`Keep ${m.name} at ${stepName(m.from)}. It asks again if the price moves it to yet another step.`" :aria-label="`Keep ${m.name}`" data-price-review-keep @click="answer([m], 'keep')"><i class="fas fa-lock" /></button>
+              <button type="button" class="w-icon-btn" :class="$style.apply" :title="`Move ${m.name} to ${stepName(m.to)}`" :aria-label="`Apply ${m.name}`" data-price-review-apply @click="answer([m], 'apply')"><i class="fas fa-check" /></button>
+            </span>
+          </div>
+        </template>
+      </template>
+
+      <template v-if="snoozed.length">
+        <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('later')" data-price-review-fold="later" @click="toggle('later')" @keydown.enter.prevent="toggle('later')" @keydown.space.prevent="toggle('later')">
+          <i class="fas text-xs w-dim" :class="isOpen('later') ? 'fa-chevron-down' : 'fa-chevron-right'" />
+          <span>Asking again later</span>
+          <span class="text-xs w-dim">{{ snoozed.length }}</span>
+        </div>
+        <template v-if="isOpen('later')">
+          <div v-for="m in snoozed" :key="m.key" :class="$style.row" data-price-review-snoozed>
+            <span :class="$style.check" />
+            <WItemRow :item="tip(m)" :class="$style.item"><span :class="$style.nameCol"><span class="text-sm w-trunc">{{ m.name }}</span><span class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span></span></WItemRow>
+            <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">· now</span> {{ priceText(m.live) }}</span>
+            <span class="text-xs w-dim">asks again {{ untilText(m.snoozed!) }}</span>
+            <span class="grow" />
+            <WButton size="sm" variant="ghost" :title="`Ask about ${m.name} now`" @click="answer([m], 'unkeep')">Ask now</WButton>
+          </div>
+        </template>
+      </template>
+
+      <template v-if="kept.length">
+        <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('kept')" data-price-review-fold="kept" @click="toggle('kept')" @keydown.enter.prevent="toggle('kept')" @keydown.space.prevent="toggle('kept')">
+          <i class="fas text-xs w-dim" :class="isOpen('kept') ? 'fa-chevron-down' : 'fa-chevron-right'" />
+          <span>Kept by you</span>
+          <span class="text-xs w-dim">{{ kept.length }}<template v-if="driftCount"> · {{ driftCount }} far from the market</template></span>
+        </div>
+        <template v-if="isOpen('kept')">
+          <div v-for="m in kept" :key="m.key" :class="$style.row" data-price-review-kept>
+            <span :class="$style.check" />
+            <WItemRow :item="tip(m)" :class="$style.item">
+              <span :class="$style.nameCol">
+                <span class="text-sm w-trunc">{{ m.name }}</span>
+                <span class="text-xs w-faint w-trunc">kept<template v-if="m.keptAt != null"> {{ daysAgo(m.keptAt) }}</template> at {{ priceText(m.ref) }} · market now {{ priceText(m.live) }}</span>
+              </span>
+            </WItemRow>
+            <span v-item-tip="tip(m)" :class="$style.looks"><StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
+            <span v-if="keptDrift(m) != null" :class="$style.doubt" class="text-xs" :title="`Still shows as ${stepName(m.from)}, priced at ${driftText(keptDrift(m)!)}. Let it move to follow the market.`" data-price-review-drift>{{ stepName(m.from) }} at {{ driftText(keptDrift(m)!) }}</span>
+            <span class="grow" />
+            <WButton size="sm" variant="ghost" icon="fas fa-unlock" :title="`Ask about ${m.name} again`" @click="answer([m], 'unkeep')">Let it move</WButton>
+          </div>
+        </template>
       </template>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { WButton, WToggle, agoPhrase, vItemTip, itemRefFromName } from '../ui'
+import { computed, h, reactive, ref } from 'vue'
+import type { FunctionalComponent } from 'vue'
+import { WButton, WChip, WInfo, WItemRow, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
+import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import type { PriceReview } from './step-hold'
-import { ALL_CATEGORIES } from './currency-weights'
+import type { PriceReview, ReviewAnswer } from './step-hold'
+import { ALL_CATEGORIES, currencyFullLook } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
+import type { CStep, CurrencySettings } from './currency-settings'
+import type { FilterCondition } from './parse'
 import { lootPriceText } from './loot-game'
+import { lootTipRef } from './base-tip'
+import { usePicks } from './picks'
+import LabelPreview from './LabelPreview.vue'
+import { CATCH_UP_AT, byWorth, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, sparkPoints } from './price-review'
+import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
 
-const on = computed(() => props.config.presets.currency.review === true)
-function setOn (v: boolean) {
-  if (v) props.config.presets.currency.review = true
+const MODES = [
+  { value: 'off', label: 'Automatic', title: 'Prices move items by themselves (sticky steps)', attrs: { 'data-price-review-mode': 'off' } },
+  { value: 'drops', label: 'Review drops', title: 'Rises move by themselves; drops wait here for you', attrs: { 'data-price-review-mode': 'drops' } },
+  { value: 'all', label: 'Review all', title: 'Every move waits here for Apply, Keep or Tomorrow', attrs: { 'data-price-review-mode': 'all' } }
+]
+const mode = computed(() => props.config.presets.currency.review === 'drops' ? 'drops' : props.config.presets.currency.review === true ? 'all' : 'off')
+function setMode (v: string) {
+  if (v === 'all') props.config.presets.currency.review = true
+  else if (v === 'drops') props.config.presets.currency.review = 'drops'
   else delete props.config.presets.currency.review
 }
 const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 
-// Biggest price change first: what the market did most.
-const swing = (m: PriceReview) => Math.abs(Math.log(m.live / m.ref))
-const waiting = computed(() => props.store.priceReview.value.filter(m => !m.kept).sort((a, b) => swing(b) - swing(a)))
-const kept = computed(() => props.store.priceReview.value.filter(m => m.kept))
-
-function answer (list: readonly PriceReview[], how: 'apply' | 'keep' | 'unkeep') {
-  props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), how)
+// What poe.ninja says about each move: its week, and whether to doubt it.
+const ninja = usePoeninja()
+const find: NinjaFind = (ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } }
+// A fresh cache whenever the moves or poe.ninja's prices change.
+const trustCache = computed(() => { const deps = [props.store.priceReview.value, ninja.updatedAt.value]; return deps && new Map<string, MoveTrust>() })
+function trust (m: PriceReview): MoveTrust {
+  const cache = trustCache.value
+  let t = cache.get(m.key)
+  if (!t) { t = moveTrust(m, find); cache.set(m.key, t) }
+  return t
 }
 
+const waiting = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed == null))
+const kept = computed(() => props.store.priceReview.value.filter(m => m.kept).sort(byWorth))
+const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed != null).sort(byWorth))
+const allUp = computed(() => waiting.value.filter(isUp))
+const safeUp = computed(() => allUp.value.filter(m => !trust(m).doubt))
+const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
+
+// Section chips: narrow the list to one section.
+const cat = ref<string | null>(null)
+const cats = computed(() => {
+  const n = new Map<string, number>()
+  for (const m of waiting.value) n.set(m.cat, (n.get(m.cat) ?? 0) + 1)
+  return [...n].map(([id, count]) => ({ id, name: catName(id), n: count })).sort((a, b) => b.n - a.n)
+})
+const inCat = computed(() => cat.value == null || !cats.value.some(c => c.id === cat.value) ? waiting.value : waiting.value.filter(m => m.cat === cat.value))
+
+// Going up, then Going down (a drop can hide an item: the one to read), each
+// biggest first.
+const groups = computed(() => {
+  const up = inCat.value.filter(isUp).sort(byWorth)
+  const down = inCat.value.filter(m => !isUp(m)).sort(byWorth)
+  return [
+    ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest first', rows: up }] : []),
+    ...(down.length ? [{ id: 'down', label: 'Going down', hint: 'read these: a drop can hide an item', rows: down }] : [])
+  ]
+})
+const folds = reactive<Record<string, boolean>>({ up: true, down: true, later: false, kept: true })
+const isOpen = (id: string) => folds[id] !== false
+const toggle = (id: string) => { folds[id] = !isOpen(id) }
+// The rows on screen, in order: what ticks and Shift + Click count over.
+const shown = computed(() => groups.value.flatMap(g => isOpen(g.id) ? g.rows : []))
+const upCount = computed(() => shown.value.filter(isUp).length)
+const downCount = computed(() => shown.value.length - upCount.value)
+const picks = usePicks(() => shown.value, m => m.key, m => !trust(m).doubt)
+
+function answer (list: readonly PriceReview[], how: ReviewAnswer) {
+  if (!list.length) return
+  picks.forget([...list])
+  props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), how)
+}
+const canUndo = computed(() => props.store.priceUndo.value.length > 0)
+function undo () { props.store.undoPrices() }
+
+function menu (e: MouseEvent, m: PriceReview) {
+  openMenu(e, [
+    { label: `Apply: ${stepName(m.to)} at ${priceText(m.live)}`, icon: 'fas fa-check', action: () => { answer([m], 'apply') } },
+    { label: `Keep it at ${stepName(m.from)}`, icon: 'fas fa-lock', action: () => { answer([m], 'keep') } },
+    { label: 'Ask me tomorrow', icon: 'fas fa-clock', action: () => { answer([m], 'snooze') } }
+  ])
+}
+
+const tip = (m: PriceReview) => m.item ? lootTipRef(m.item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.name }
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 const priceText = lootPriceText
+const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+' : ''}${p}%` }
+function weekTitle (m: PriceReview) {
+  const w = trust(m).week
+  return `poe.ninja, last 7 days: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
+}
+function untilText (at: number) {
+  return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+}
+
+// The drop label of a step, the way the filter draws it (Hidden: a plain word).
+const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) =>
+  p.step > 0
+    ? h(LabelPreview, { text: p.name, actions: [], styleOverride: currencyFullLook(p.step as CStep, p.cat, p.c, { conds: p.conds }), visibility: 'Show', extras: false, scale: 0.7 })
+    : h('span', { class: 'text-xs w-dim', title: 'Hidden at this step' }, 'Hidden')
 </script>
 
 <style module>
@@ -87,6 +262,7 @@ const priceText = lootPriceText
   padding: 6px 0 10px;
   display: flex;
   flex-direction: column;
+  outline: none;
 }
 .head {
   display: flex;
@@ -98,28 +274,120 @@ const priceText = lootPriceText
 .bar {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 6px var(--w-pad);
+  background: var(--w-panel-3);
+  border-bottom: 1px solid var(--w-line-strong);
+}
+.quick {
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--w-accent);
+  cursor: pointer;
+  text-align: left;
+}
+.link:hover { text-decoration: underline; }
+.catch {
+  display: grid;
+  gap: 4px;
+  margin: 8px var(--w-pad) 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--w-accent);
+  background: var(--w-panel-2);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   padding: 6px var(--w-pad);
-  background: var(--w-panel);
   border-bottom: 1px solid var(--w-line-soft);
 }
 .note { padding: 8px var(--w-pad); }
-.label { padding: 10px var(--w-pad) 4px; }
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px var(--w-pad);
+  background: var(--w-panel-2);
+  border-bottom: 1px solid var(--w-line-soft);
+  cursor: pointer;
+  user-select: none;
+}
 .row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px var(--w-pad);
+  padding: 3px var(--w-pad);
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
-.name { flex: 1 1 10rem; min-width: 0; }
-.cat { flex: 0 1 9rem; min-width: 0; }
-.price { flex: 0 0 auto; }
-.steps { flex: 0 0 9rem; }
+.sel { background: color-mix(in srgb, var(--w-accent) 8%, transparent); }
+.check {
+  width: 14px;
+  flex: none;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.nameCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.price { flex: 0 0 auto; white-space: nowrap; }
+.pct {
+  flex: 0 0 3.4rem;
+  text-align: center;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+.pctUp { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 12%, transparent); }
+.pctDown { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
+.trend {
+  flex: 0 0 9.5rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.spark { width: 64px; height: 18px; flex: none; }
+.doubt {
+  white-space: nowrap;
+  color: var(--w-warn, #e8b46e);
+  border: 1px solid color-mix(in srgb, var(--w-warn, #e8b46e) 45%, transparent);
+  padding: 0 5px;
+  border-radius: 2px;
+}
+.looks {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.acts {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.apply { color: var(--w-accent); }
 .up { color: var(--w-up); }
 .down { color: var(--w-down); }
 </style>

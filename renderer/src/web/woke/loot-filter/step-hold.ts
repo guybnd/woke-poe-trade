@@ -19,10 +19,14 @@
 // Guesses (est.) and rows with no price aren't held.
 //
 // Review price moves (Guy 2026-12-15, optional, off by default): a price
-// that would put an item on other steps never moves it by itself, whatever
-// the buffer, the day or a 3x jump say. It waits on the Prices tab until you
-// Apply it (the item takes today's price) or Keep it (it stays put until
-// the price moves it to yet other steps).
+// that would change the step one of an item shows at never moves it by
+// itself, whatever the buffer, the day or a 3x jump say. It waits on the
+// Prices tab until you Apply it (the item takes today's price), Keep it (it
+// stays put until the price moves it to yet another step) or ask for it again
+// tomorrow. A move that only changes stacks (one still shows at the same
+// step) follows the sticky steps as when review is off. "Review drops only"
+// (Guy's pick, 2026-12-15) lets rises follow them too: a rise only makes an
+// item show bigger.
 import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
@@ -56,7 +60,13 @@ export interface StepHold {
   // before your bias) you kept them at. A move to other steps than that
   // price's asks again.
   k?: Record<string, number>
+  // When you kept each (ms), for how long it has been held.
+  kt?: Record<string, number>
+  // Review mode: moves you asked about again later, until when (ms).
+  z?: Record<string, number>
 }
+
+export type ReviewMode = boolean | 'drops'
 
 // One price move the Prices tab lists in review mode (or one you kept).
 export interface PriceReview {
@@ -70,7 +80,16 @@ export interface PriceReview {
   from: number
   to: number
   kept?: true
+  // When you kept it (ms), on a kept row.
+  keptAt?: number
+  // Asked about again at this time (ms): not waiting until then.
+  snoozed?: number
+  // The Loot tab's row, for its art, tooltip and look.
+  item?: CurrencyItem
 }
+
+// How long "Ask me later" waits.
+export const SNOOZE_MS = 24 * 3_600_000
 
 // What the Loot tab shows on a held item.
 export interface HeldInfo {
@@ -108,10 +127,16 @@ const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.m
 // (or another league), so every item starts at today's price. Entries for
 // items not priced in this build (a price gone thin for a while, a list not
 // loaded yet) are carried over untouched, so they keep their hold.
-export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review = false): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
+export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
   const prev = hold && hold.league === league ? hold : null
   // Your Keeps stay while review is off, for when it's back on.
-  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {}, ...(review ? { r: {}, k: {} } : prev?.k ? { k: { ...prev.k } } : {}) }
+  const next: StepHold = {
+    league,
+    p: { ...prev?.p },
+    s: {},
+    h: {},
+    ...(review ? { r: {}, k: {}, kt: {}, z: {} } : { ...(prev?.k ? { k: { ...prev.k } } : {}), ...(prev?.kt ? { kt: { ...prev.kt } } : {}) })
+  }
   const seen = new Set<string>()
   const listed: PriceReview[] = []
   const out = items.map(it => {
@@ -125,23 +150,33 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
     if (review) {
-      const stacks = (chaos: number) => stacksFor({ ...it, chaos: chaos * mult }, cfg)
-      const oldS = stacks(was)
-      const newS = stacks(live)
-      // Same steps: as below, today's price shows and nothing asks.
-      if (JSON.stringify(newS) === JSON.stringify(oldS)) return take(live > was * (1 + HOLD_UP) || live * (1 + HOLD_DOWN) < was ? live : was)
-      next.p[key] = was
-      next.h![key] = 1
-      const kept = prev?.k?.[key]
-      const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from: oneStep(oldS), to: oneStep(newS) }
-      if (kept != null && JSON.stringify(stacks(kept)) === JSON.stringify(newS)) {
-        next.k![key] = kept
-        listed.push({ ...row, kept: true })
-        return { ...it, chaos: was * mult, held: { live, kept: true as const } }
+      const one = (chaos: number) => oneStep(stacksFor({ ...it, chaos: chaos * mult }, cfg))
+      const from = one(was)
+      const to = one(live)
+      // One of it still shows at the same step (only stacks move), or a rise
+      // under "Review drops only": the sticky steps below decide.
+      if (from !== to && !(review === 'drops' && to > from)) {
+        next.p[key] = was
+        next.h![key] = 1
+        const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from, to, item: it }
+        const kept = prev?.k?.[key]
+        if (kept != null && one(kept) === to) {
+          next.k![key] = kept
+          const at = prev?.kt?.[key]
+          if (at != null) next.kt![key] = at
+          listed.push({ ...row, kept: true, ...(at != null ? { keptAt: at } : {}) })
+          return { ...it, chaos: was * mult, held: { live, kept: true as const } }
+        }
+        const until = prev?.z?.[key]
+        if (until != null && until > now) {
+          next.z![key] = until
+          listed.push({ ...row, snoozed: until })
+          return { ...it, chaos: was * mult, held: { live, review: true as const } }
+        }
+        next.r![key] = 1
+        listed.push(row)
+        return { ...it, chaos: was * mult, held: { live, review: true as const } }
       }
-      next.r![key] = 1
-      listed.push(row)
-      return { ...it, chaos: was * mult, held: { live, review: true as const } }
     }
     if (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
@@ -165,29 +200,46 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     return now - since >= HOLD_MS ? take(live) : held(since)
   })
   for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
-  if (review) for (const [key, at] of Object.entries(prev?.k ?? {})) if (!seen.has(key)) next.k![key] = at
+  if (review) {
+    const carry = (from: Record<string, number> | undefined, to: Record<string, number>) => { for (const [key, v] of Object.entries(from ?? {})) if (!seen.has(key)) to[key] = v }
+    carry(prev?.k, next.k!)
+    carry(prev?.kt, next.kt!)
+    carry(prev?.z, next.z!)
+  }
   return { items: out, next, review: listed }
 }
 
+export type ReviewAnswer = 'apply' | 'keep' | 'unkeep' | 'snooze'
+
 // Your answer on the Prices tab: Apply moves the items to today's price (the
-// steps it gives), Keep holds them where they are, Let it move asks again.
-export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: 'apply' | 'keep' | 'unkeep'): StepHold {
-  const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k } }
+// steps it gives), Keep holds them where they are, Let it move (or Ask now)
+// asks again, and Ask me later asks again in a day.
+export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer, now = Date.now()): StepHold {
+  const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k }, kt: { ...hold.kt }, z: { ...hold.z } }
   const drop = new Set<string>()
   for (const m of moves) {
     drop.add(m.key)
     if (how === 'apply') next.p[m.key] = m.live
-    else if (how === 'keep') next.k![m.key] = m.live
   }
   const without = <T>(rec: Record<string, T>, keep: (key: string) => boolean): Record<string, T> =>
     Object.fromEntries(Object.entries(rec).filter(([key]) => keep(key)))
   const gone = (key: string) => !drop.has(key)
   next.r = without(next.r!, gone)
+  next.z = without(next.z!, gone)
+  if (how !== 'keep') {
+    next.k = without(next.k!, gone)
+    next.kt = without(next.kt!, gone)
+  }
   if (how === 'apply') {
     next.h = without(next.h!, gone)
     next.s = without(next.s, gone)
-    next.k = without(next.k!, gone)
-  } else if (how === 'unkeep') next.k = without(next.k!, gone)
+  }
+  for (const m of moves) {
+    if (how === 'keep') {
+      next.k![m.key] = m.live
+      next.kt![m.key] = now
+    } else if (how === 'snooze') next.z![m.key] = now + SNOOZE_MS
+  }
   return next
 }
 
@@ -225,7 +277,9 @@ export function normalizeHold (x: unknown): StepHold | null {
     s: nums(h.s, v => v !== 0),
     h: nums(h.h, v => v === 1) as Record<string, 1>,
     ...(h.r ? { r: nums(h.r, v => v === 1) as Record<string, 1> } : {}),
-    ...(h.k ? { k: nums(h.k, v => v > 0) } : {})
+    ...(h.k ? { k: nums(h.k, v => v > 0) } : {}),
+    ...(h.kt ? { kt: nums(h.kt, v => v > 0) } : {}),
+    ...(h.z ? { z: nums(h.z, v => v > 0) } : {})
   }
 }
 

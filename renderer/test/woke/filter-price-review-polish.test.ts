@@ -1,0 +1,161 @@
+// Prices tab polish (Guy's picks, 2026-12-15): Ask me later, Review drops
+// only, kept drift, rows that only change stacks, and what the tab reads off
+// poe.ninja (the week's line, thin markets). Run with a PoE 1 card and a
+// PoE 2 omen.
+import { describe, it, expect, afterAll } from 'vitest'
+import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { SNOOZE_MS, answerReview, holdKey, holdSteps, normalizeHold, oneStep } from '@/web/woke/loot-filter/step-hold'
+import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
+import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
+import { stepChanges } from '@/web/woke/loot-filter/history-words'
+import { DAY_MS, byWorth, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints } from '@/web/woke/loot-filter/price-review'
+import type { NinjaRow } from '@/web/woke/loot-filter/price-review'
+
+afterAll(() => { lootGame.value = 'poe1' })
+
+const T0 = Date.UTC(2026, 11, 15, 10)
+const H = 3_600_000
+
+const GAMES: Array<{ game: 'poe1' | 'poe2', item: (chaos: number) => CurrencyItem }> = [
+  { game: 'poe1', item: chaos => ({ name: 'The Apothecary', cls: 'Divination Cards', type: 'divination', tier: null, cat: 'cards', chaos, est: false, full: 1 }) },
+  { game: 'poe2', item: chaos => ({ name: 'Omen of Light', cls: 'Omen', type: 'currency', tier: null, cat: 'omens2', chaos, est: false, full: 1 }) }
+]
+
+for (const { game, item } of GAMES) {
+  describe(`prices tab polish (${game})`, () => {
+    const setup = () => {
+      lootGame.value = game
+      const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
+      const line = stepStarts(cfg, item(1).cat)[2]
+      const stepAt = (it: CurrencyItem) => stepOfPile(stacksFor(it, cfg), 1)
+      const run = (chaos: number, hold: StepHold | null, now: number, review: ReviewMode = true) => holdSteps([item(chaos)], cfg, stacksFor, hold, 'League', now, review)
+      return { cfg, line, stepAt, run, key: holdKey(item(1)) }
+    }
+
+    it('Ask me later holds it off the list for a day, then asks again', () => {
+      const { line, stepAt, run, key } = setup()
+      const first = run(line * 0.9, null, T0)
+      const low = stepAt(first.items[0])
+      const asked = run(line * 4, first.next, T0 + H)
+      const later = answerReview(asked.next, asked.review, 'snooze', T0 + H)
+      expect(later.z?.[key]).toBe(T0 + H + SNOOZE_MS)
+      expect(later.r?.[key]).toBeUndefined()
+      const quiet = run(line * 4, later, T0 + 2 * H)
+      expect(quiet.review).toHaveLength(1)
+      expect(quiet.review[0].snoozed).toBe(T0 + H + SNOOZE_MS)
+      expect(stepAt(quiet.items[0])).toBe(low)
+      // Saved and read back, the snooze survives.
+      const back = normalizeHold(JSON.parse(JSON.stringify(quiet.next)))
+      expect(back?.z?.[key]).toBe(T0 + H + SNOOZE_MS)
+      const again = run(line * 4, back, T0 + H + SNOOZE_MS + 1)
+      expect(again.review[0].snoozed).toBeUndefined()
+      expect(again.next.r?.[key]).toBe(1)
+      // Ask now clears it at once.
+      const now = answerReview(quiet.next, quiet.review, 'unkeep', T0 + 3 * H)
+      expect(now.z?.[key]).toBeUndefined()
+      expect(run(line * 4, now, T0 + 3 * H).review[0].snoozed).toBeUndefined()
+    })
+
+    it('Review drops only: a rise follows the sticky steps, a drop waits', () => {
+      const { line, stepAt, run } = setup()
+      const first = run(line * 0.9, null, T0, 'drops')
+      const up = run(line * 4, first.next, T0 + H, 'drops')
+      expect(up.review).toEqual([])
+      expect(stepAt(up.items[0])).toBeGreaterThan(stepAt(first.items[0]))
+      const down = run(line * 0.5, up.next, T0 + 2 * H, 'drops')
+      expect(down.review).toHaveLength(1)
+      expect(isUp(down.review[0])).toBe(false)
+      expect(stepAt(down.items[0])).toBe(stepAt(up.items[0]))
+      expect(normalizeCurrency({ ...defaultCurrency(), review: 'drops' }).review).toBe('drops')
+      expect(normalizeCurrency({ ...defaultCurrency(), review: 'sometimes' as never }).review).toBeUndefined()
+    })
+
+    it('Keep records when, and kept drift flags it once the market leaves it a day', () => {
+      const { line, run, key } = setup()
+      const first = run(line * 4, null, T0)
+      const asked = run(line * 0.9, first.next, T0 + H)
+      const kept = answerReview(asked.next, asked.review, 'keep', T0 + H)
+      expect(kept.kt?.[key]).toBe(T0 + H)
+      const day = run(line * 0.9, kept, T0 + 2 * H)
+      const row = day.review[0]
+      expect(row).toMatchObject({ kept: true, keptAt: T0 + H })
+      expect(keptDrift(row, T0 + 2 * H)).toBeNull()
+      expect(keptDrift(row, T0 + H + DAY_MS + 1)).toBeCloseTo(4 / 0.9)
+      expect(driftText(4 / 0.9)).toBe('4.4x the market')
+      // Apply clears the keep and its time.
+      const applied = answerReview(day.next, day.review, 'apply', T0 + 3 * H)
+      expect(applied.k?.[key]).toBeUndefined()
+      expect(applied.kt?.[key]).toBeUndefined()
+    })
+
+    it('History names the three modes', () => {
+      setup()
+      const cfg = (v?: true | 'drops') => ({ presets: { currency: { ...defaultCurrency(), on: true, ...(v ? { review: v } : {}) } } })
+      const words = (from?: true | 'drops', to?: true | 'drops') => stepChanges(cfg(from) as never, cfg(to) as never).find(c => c.key === 'cur.review')
+      expect(words(undefined, 'drops')).toMatchObject({ from: 'Automatic', to: 'Review drops only' })
+      expect(words('drops', true)).toMatchObject({ from: 'Review drops only', to: 'Review first' })
+    })
+  })
+}
+
+// Guy's screenshot, 2026-12-15: Potent Liquid Melancholy "51 ex → 18 ex,
+// Big → Big" was listed though one still drops as Big; only stacks moved.
+const STACKED: Array<{ game: 'poe1' | 'poe2', item: (chaos: number) => CurrencyItem }> = [
+  { game: 'poe1', item: chaos => ({ name: 'Orb of Annulment', cls: 'Stackable Currency', type: 'currency', tier: null, cat: 'orbs', chaos, est: false, full: 20 }) },
+  { game: 'poe2', item: chaos => ({ name: 'Potent Liquid Melancholy', cls: 'Stackable Currency', type: 'currency', tier: null, cat: 'emotions2', chaos, est: false, full: 10 }) }
+]
+for (const { game, item } of STACKED) {
+  it(`${game}: a price that only changes stacks follows the sticky steps, never asks`, () => {
+    lootGame.value = game
+    const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
+    const line = stepStarts(cfg, item(1).cat)[2]
+    const one = (c: number) => oneStep(stacksFor(item(c), cfg))
+    const all = (c: number) => JSON.stringify(stacksFor(item(c), cfg))
+    let pair: [number, number] | null = null
+    for (let a = line * 0.05; a < line * 400 && !pair; a *= 1.07) {
+      for (let b = a * 1.07; b < a * 4; b *= 1.07) if (one(a) === one(b) && one(a) > 0 && all(a) !== all(b)) { pair = [a, b]; break }
+    }
+    expect(pair, 'a price pair that only moves stacks').not.toBeNull()
+    const first = holdSteps([item(pair![1])], cfg, stacksFor, null, 'League', T0, true)
+    const later = holdSteps([item(pair![0])], cfg, stacksFor, first.next, 'League', T0 + H, true)
+    expect(later.review).toEqual([])
+  })
+}
+
+describe('what the Prices tab reads off poe.ninja', () => {
+  const move = (over: Partial<PriceReview> = {}): PriceReview => ({ key: 'k', name: 'Breachstone', cat: 'splinters2', ref: 57, live: 155, from: 4, to: 5, ...over })
+
+  it('the move in %, and biggest first', () => {
+    expect(movePct(move())).toBe(172)
+    expect(movePct(move({ ref: 70, live: 25 }))).toBe(-64)
+    const rows = [move({ name: 'a', live: 5 }), move({ name: 'b', live: 155 }), move({ name: 'c', live: 21 })]
+    expect(rows.sort(byWorth).map(r => r.name)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('a unique base reads its top unique; gem bands and averages have no row', () => {
+    const asked: string[] = []
+    const find = (ns: string, name: string): NinjaRow | null => { asked.push(`${ns}:${name}`); return ns === 'UNIQUE' && name === 'Sacred Focus' ? { chaos: 65 } : null }
+    const base = move({ name: 'Antique Rod', item: { name: 'Antique Rod', cls: 'Wands', type: 'uniques', tier: null, cat: 'uniques', chaos: 65, est: false, full: 1, top: 'Sacred Focus' } })
+    expect(ninjaRowOf(base, find)).toEqual({ chaos: 65 })
+    expect(asked).toEqual(['UNIQUE:Sacred Focus'])
+    expect(ninjaRowOf(move({ item: { ...base.item!, top: undefined, avg: true } }), find)).toBeNull()
+    asked.length = 0
+    expect(ninjaRowOf(move(), find)).toBeNull()
+    expect(asked).toEqual(['ITEM:Breachstone', 'DIVINATION_CARD:Breachstone', 'UNIQUE:Breachstone'])
+  })
+
+  it('PoE 1: the week from the 7-day line, and a gappy line is a thin market', () => {
+    lootGame.value = 'poe1'
+    // % change from the first day, today last: 57 ex a week ago, 155 now.
+    const graph = [0, 4, 10, 40, 90, 130, 172]
+    const t = moveTrust(move(), () => ({ chaos: 155, graph }))
+    expect(t.week).toHaveLength(7)
+    expect(t.week[0]).toBeCloseTo(57, 0)
+    expect(t.week[6]).toBeCloseTo(155, 0)
+    expect(sparkPoints(t.week).split(' ')).toHaveLength(7)
+    const thin = moveTrust(move(), () => ({ chaos: 155, graph: [null, null, null, 0, null, 10, 172] }))
+    expect(thin.doubt?.kind).toBe('thin')
+  })
+})

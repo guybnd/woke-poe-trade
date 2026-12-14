@@ -50,7 +50,7 @@ import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
 import { answerReview, normalizeHold, sameHold, STEP_HOLD_DOC } from './step-hold'
-import type { PriceReview, StepHold } from './step-hold'
+import type { PriceReview, ReviewAnswer, StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
@@ -401,12 +401,22 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Review price moves (step-hold.ts): what waits on the Prices tab, and
   // what you kept, as the last build of the written filter found them.
   const priceReview = shallowRef<PriceReview[]>([])
-  const reviewCount = computed(() => cfg().presets.currency.review ? priceReview.value.filter(m => !m.kept).length : 0)
-  // Apply, Keep or Let it move. The filter then follows like any price change:
-  // written by itself when nothing of yours is unsaved.
-  function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: 'apply' | 'keep' | 'unkeep') {
+  const reviewCount = computed(() => cfg().presets.currency.review ? priceReview.value.filter(m => !m.kept && m.snoozed == null).length : 0)
+  // Your answers, newest last, for Undo on the Prices tab.
+  const priceUndo = shallowRef<StepHold[]>([])
+  // Apply, Keep, Let it move or Ask me later. The filter then follows like
+  // any price change: written by itself when nothing of yours is unsaved.
+  function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer) {
     if (!stepHold.value || !moves.length) return
+    priceUndo.value = [...priceUndo.value.slice(-19), stepHold.value]
     saveStepHold(answerReview(stepHold.value, moves, how))
+    if (baseText.value != null) rebuild()
+  }
+  function undoPrices () {
+    const last = priceUndo.value.at(-1)
+    if (!last) return
+    priceUndo.value = priceUndo.value.slice(0, -1)
+    saveStepHold(last)
     if (baseText.value != null) rebuild()
   }
   function saveStepHold (next: StepHold | null) {
@@ -455,7 +465,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
-      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review === true } : null,
+      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review ?? false } : null,
       lootSig: opts.save === true
     })
     if (opts.save) {
@@ -1586,6 +1596,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     priceReview,
     reviewCount,
     answerPrices,
+    priceUndo,
+    undoPrices,
     lockItem,
     unmovePrice,
     goToStep,

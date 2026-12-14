@@ -465,10 +465,10 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   // Review price moves: off by default; on, the list of moves to answer.
   await page.getByRole('tab', { name: /^Prices/ }).click()
   await expect(page.locator('[data-price-review]')).toContainText('moves by itself')
-  await page.locator('[data-price-review-toggle]').click()
+  await page.locator('[data-price-review-mode="all"]').click()
   await expect(page.locator('[data-price-review]')).toContainText('No price moves are waiting')
   await overlay.snap('prices tab, review price moves')
-  await page.locator('[data-price-review-toggle]').click()
+  await page.locator('[data-price-review-mode="off"]').click()
   await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
