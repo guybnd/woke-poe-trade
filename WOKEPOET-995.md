@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-995
 title: 'Alt+F: PoE 2 1.0 magic waystones fall to the catch-all (tier not read)'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -15,6 +15,36 @@ history:
     user: Agent
     date: '2026-12-14T16:03:42.783Z'
     comment: Created ticket.
+    id: a-2026-12-14t16-03-42-783z
+  - type: activity
+    user: Agent
+    date: '2026-12-14T16:34:41.340Z'
+    comment: Updated implementation link.
+    id: a-2026-12-14t16-34-41-340z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1561. Alt+F now reads a PoE 2 1.0 waystone's tier from its
+      name, so a magic waystone lands on its tier band. Go to rule on any of our
+      own map or waystone rules opens the Waystones page. The rules are named
+      "Everything else" instead of "Woke › The rest". All 62 PoE 2 item fixtures
+      were checked against Guy's real filter, and none falls to the catch-all.
+    date: '2026-12-14T16:34:43.234Z'
+    completionComment: true
+    id: c-2026-12-14t16-34-43-234z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-14T16:34:43.234Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-14T16:34:43.649Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1561'
+needsAction: null
+reviewState: null
 ---
 Guy 2026-12-15: Alt+F on "Puncturing Waystone (Tier 2) of Smothering" (area 83) showed "Woke › The rest › Unknown", "can't tell WaystoneTier from the copy", Raise/Lower disabled, Go to rule did little.
 
