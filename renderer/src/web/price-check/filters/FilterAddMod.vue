@@ -172,13 +172,13 @@ function setNum<T extends object> (target: T, side: keyof T & string, e: Event) 
 
 // Weighted sums need a signed-in search (both trade sites refuse them logged out:
 // "Query is too complex"). Asked again each time a weighted group shows, so a
-// sign-in since (or a login that ran out) is seen.
+// sign-in since is seen. Not verified online: that waits on pathofexile.com.
 const signedIn = ref<boolean | null>(null)
 const weightedCount = computed(() => groups.value.filter(g => isWeighted(g.type)).length)
 watch(weightedCount, async (n, was) => {
   if (!n || (was ?? 0) >= n) return
   try {
-    const auth = await hostRequest('stash-auth-status', { verify: true })
+    const auth = await hostRequest('stash-auth-status', {})
     signedIn.value = auth.signedIn
   } catch { /* unknown: no hint */ }
 }, { immediate: true })
