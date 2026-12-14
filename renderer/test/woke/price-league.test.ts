@@ -104,7 +104,7 @@ describe('every listing in one currency with no rate', () => {
     expect([...insight.dropped.keys()]).toEqual([])
     expect(insight.range).toBeNull()
     const note = insight.signals.find(s => s.kind === 'norate')!.text
-    expect(note).toContain('No price estimate yet')
+    expect(note).toContain('No price estimate')
     expect(note).not.toContain('left out')
   })
 
@@ -134,6 +134,8 @@ describe('PoE 2 listings with no rates', () => {
   it('only the Regal Orb ones: shown as they are', () => {
     const regals = listings.filter(l => l.priceCurrency === 'regal')
     expect(regals.length).toBe(7)
-    expect(buildInsight(regals, opts).dropped.size).toBe(0)
+    const insight = buildInsight(regals, opts)
+    expect(insight.dropped.size).toBe(0)
+    expect(insight.signals.find(s => s.kind === 'norate')!.text).toBe('No price estimate: there\'s no rate for regal in this league')
   })
 })

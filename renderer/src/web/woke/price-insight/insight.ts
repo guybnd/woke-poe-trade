@@ -228,8 +228,9 @@ export function buildInsight (listings: InsightListing[], opts: InsightOptions):
 
   // Leaving these out could hide the real price, so say so.
   const noRate = opts.divine ? 0 : listings.filter(l => !l.isMine && l.priceCurrency === 'divine' && l.priceAmount > 0).length
-  if (noRate && oneUnvalued) {
-    signals.push({ kind: 'norate', text: 'No price estimate yet: poe.ninja\'s divine rate for this league hasn\'t loaded' })
+  // Not "yet": another league's search or a private league never gets a rate.
+  if (oneUnvalued) {
+    signals.push({ kind: 'norate', text: oneUnvalued === 'divine' ? 'No price estimate: there\'s no divine rate for this league' : `No price estimate: there's no rate for ${oneUnvalued} in this league` })
   } else if (noRate) {
     signals.push({ kind: 'norate', text: `${noRate} ${noRate === 1 ? 'listing' : 'listings'} in divines left out: there's no divine rate for this league` })
   }
