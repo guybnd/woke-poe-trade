@@ -95,7 +95,7 @@ test('PoE 1: signed out, merchant rows get a sign-in door only with the Stash re
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 2: signed out, merchant rows get the sign-in door; with a pass they travel', async ({ overlay, fakeApp }) => {
+test('PoE 2: signed out, merchant rows get the sign-in door', async ({ overlay, fakeApp }) => {
   fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account' ? { status: 401, body: '' } : null
   await routePoe2(overlay, {
     listings: [

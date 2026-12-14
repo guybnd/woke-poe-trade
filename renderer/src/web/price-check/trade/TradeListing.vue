@@ -781,7 +781,9 @@ export default defineComponent({
     // Signed out: merchant rows get a dim door that opens sign-in. Only with the
     // Stash reader on: that's where the app signs in, and players without it
     // shouldn't get a dead door on every merchant row.
-    const needsSignIn = computed(() => personalOn.value && travelNeedsSignIn(groupedResults.value))
+    // Set once the app turned out to be signed in: the door then stays away for this item.
+    const signedInAnyway = shallowRef(false)
+    const needsSignIn = computed(() => personalOn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
     const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (!r.isMine && (r.hideoutToken || needsSignIn.value))))
     // A row with a door: hovering anywhere on it slides the door out to read
     // "Travel", over the count beside it. The cell keeps room for that, so it
@@ -1113,8 +1115,16 @@ export default defineComponent({
       search(props.filters, props.stats)
     }
     // The sign-in door: once signed in, search again so the rows get their travel pass.
+    // The window can stay open for minutes: a check of another item since then
+    // (this listing unmounted) must not get a search for this one.
+    let gone = false
+    onUnmounted(() => { gone = true })
     async function signInToTravel () {
-      if (await signInForTravel()) refresh()
+      const item = props.item
+      const r = await signInForTravel()
+      if (gone || props.item !== item || r === 'no') return
+      if (r === 'already') signedInAnyway.value = true
+      refresh()
     }
 
     return {

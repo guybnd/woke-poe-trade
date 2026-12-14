@@ -120,16 +120,20 @@ export function travelNeedsSignIn (rows: ReadonlyArray<{ hasFee: boolean, hideou
 // The sign-in the door opens, shared by every price check window.
 export const travelSignIn = shallowRef<'idle' | 'waiting'>('idle')
 
-// Opens the app's pathofexile.com sign-in window. True once signed in.
-export async function signInForTravel (): Promise<boolean> {
-  if (travelSignIn.value === 'waiting') return false
+// Opens the app's pathofexile.com sign-in window. 'already' when the app was
+// signed in all along (the rows lacked a pass for another reason, or the
+// search ran before signing in elsewhere): no window then.
+export async function signInForTravel (): Promise<'signed-in' | 'already' | 'no'> {
+  if (travelSignIn.value === 'waiting') return 'no'
   travelSignIn.value = 'waiting'
   try {
+    const now = await hostRequest('stash-auth-status', { verify: true })
+    if (now.signedIn) return 'already'
     // Waits until the sign-in window closes.
     const auth = await hostRequest('stash-sign-in', null, 30 * 60_000)
-    return auth.signedIn
+    return auth.signedIn ? 'signed-in' : 'no'
   } catch {
-    return false
+    return 'no'
   } finally {
     travelSignIn.value = 'idle'
   }

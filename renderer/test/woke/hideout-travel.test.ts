@@ -147,23 +147,31 @@ describe('sign-in door', () => {
   it('opens the app sign-in once and says whether it worked', async () => {
     hostRequest.mockReset()
     let done!: (v: unknown) => void
+    hostRequest.mockResolvedValueOnce({ signedIn: false, account: null })
     hostRequest.mockReturnValueOnce(new Promise((resolve) => { done = resolve }))
     const first = signInForTravel()
     expect(travelSignIn.value).toBe('waiting')
     // A second click while the window is open sends nothing more.
-    expect(await signInForTravel()).toBe(false)
-    expect(hostRequest).toHaveBeenCalledTimes(1)
-    expect(hostRequest.mock.calls[0][0]).toBe('stash-sign-in')
+    expect(await signInForTravel()).toBe('no')
+    await vi.waitFor(() => expect(hostRequest).toHaveBeenCalledTimes(2))
+    expect(hostRequest.mock.calls.map(c => c[0])).toEqual(['stash-auth-status', 'stash-sign-in'])
     done({ signedIn: true, account: 'me#1' })
-    expect(await first).toBe(true)
+    expect(await first).toBe('signed-in')
     expect(travelSignIn.value).toBe('idle')
   })
-  it('is false when the window closes signed out or the reader is off', async () => {
+  it('opens no window when the app is signed in already', async () => {
+    hostRequest.mockReset()
+    hostRequest.mockResolvedValueOnce({ signedIn: true, account: 'me#1' })
+    expect(await signInForTravel()).toBe('already')
+    expect(hostRequest).toHaveBeenCalledTimes(1)
+  })
+  it('is no when the window closes signed out or the reader is off', async () => {
     hostRequest.mockReset()
     hostRequest.mockResolvedValueOnce({ signedIn: false, account: null })
-    expect(await signInForTravel()).toBe(false)
+    hostRequest.mockResolvedValueOnce({ signedIn: false, account: null })
+    expect(await signInForTravel()).toBe('no')
     hostRequest.mockRejectedValueOnce(new Error('No handler'))
-    expect(await signInForTravel()).toBe(false)
+    expect(await signInForTravel()).toBe('no')
     expect(travelSignIn.value).toBe('idle')
   })
 })
