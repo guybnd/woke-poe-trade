@@ -1,1 +1,1 @@
-- Loot filter: the newest flask size while levelling (and Quicksilver Flasks in PoE 1) now shows a small pink raindrop on the minimap, the flasks' own icon, instead of the white gear hexagon. PoE 1 and PoE 2.
+- Loot filter: the newest flask size while levelling (and Quicksilver Flasks in PoE 1) now shows a small grey raindrop on the minimap and plays no drop sound, instead of the white gear hexagon. PoE 1 and PoE 2.
