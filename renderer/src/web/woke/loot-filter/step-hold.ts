@@ -102,6 +102,8 @@ export interface HeldInfo {
   // Review mode: waiting on the Prices tab, or kept there by you.
   review?: true
   kept?: true
+  // Ask me later: when it asks again.
+  snoozed?: number
 }
 
 export function holdKey (it: Pick<CurrencyItem, 'type' | 'name' | 'cat' | 'uniques'>): string {
@@ -155,6 +157,13 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
       const to = one(live)
       // One of it still shows at the same step (only stacks move), or a rise
       // under "Review drops only": the sticky steps below decide.
+      // A rise under "Review drops only" keeps your Keep and Ask me later
+      // for when you review rises again.
+      if (review === 'drops' && to > from) {
+        if (prev?.k?.[key] != null) next.k![key] = prev.k[key]
+        if (prev?.kt?.[key] != null) next.kt![key] = prev.kt[key]
+        if (prev?.z?.[key] != null) next.z![key] = prev.z[key]
+      }
       if (from !== to && !(review === 'drops' && to > from)) {
         next.p[key] = was
         next.h![key] = 1
@@ -171,7 +180,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
         if (until != null && until > now) {
           next.z![key] = until
           listed.push({ ...row, snoozed: until })
-          return { ...it, chaos: was * mult, held: { live, review: true as const } }
+          return { ...it, chaos: was * mult, held: { live, snoozed: until } }
         }
         next.r![key] = 1
         listed.push(row)
@@ -243,6 +252,31 @@ export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceRev
   return next
 }
 
+// Undo for your answers on the Prices tab: what the answered items had
+// before, put back over the hold as it is now, so prices that came in
+// since stay. Another league's answer can't be undone.
+export interface ReviewUndo { league: string, keys: string[], was: Partial<Record<HoldField, Record<string, number>>> }
+type HoldField = 'p' | 's' | 'h' | 'r' | 'k' | 'kt' | 'z'
+const FIELDS: HoldField[] = ['p', 's', 'h', 'r', 'k', 'kt', 'z']
+export function reviewUndo (hold: StepHold, keys: string[]): ReviewUndo {
+  const was: ReviewUndo['was'] = {}
+  for (const f of FIELDS) {
+    const rec = hold[f] as Record<string, number> | undefined
+    was[f] = Object.fromEntries(keys.filter(k => rec?.[k] != null).map(k => [k, rec![k]]))
+  }
+  return { league: hold.league, keys, was }
+}
+export function undoReview (hold: StepHold, undo: ReviewUndo): StepHold | null {
+  if (hold.league !== undo.league) return null
+  const drop = new Set(undo.keys)
+  const next = { ...hold } as StepHold & Record<HoldField, Record<string, number> | undefined>
+  for (const f of FIELDS) {
+    const kept = Object.entries((hold[f] ?? {}) as Record<string, number>).filter(([k]) => !drop.has(k))
+    next[f] = { ...Object.fromEntries(kept), ...undo.was[f] }
+  }
+  return next
+}
+
 // The Loot tab's rows: the prices the filter counts them at (holdSteps ran
 // in the last build). Rows come without your bias; it goes on after.
 export function withHold (items: CurrencyItem[], hold: StepHold | null): CurrencyItem[] {
@@ -253,7 +287,8 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null): Currenc
     const was = hold.p[key]
     if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
-    const mark = hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : {}
+    const until = hold.z?.[key]
+    const mark = hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : until != null ? { snoozed: until } : {}
     return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}), ...mark } }
   })
 }
@@ -288,6 +323,11 @@ export function heldTitle (h: HeldInfo, at = new Date()): string {
   // In the Loot tab's unit (exalts in PoE 2).
   const c = (n: number) => lootPriceText(n)
   if (h.review) return `Waiting for you: poe.ninja says ${c(h.live)} now. Apply or Keep it on the Prices tab.`
+  if (h.snoozed != null) {
+    const when = new Date(h.snoozed)
+    const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    return `You said ask me later: poe.ninja says ${c(h.live)} now. It asks again on the Prices tab ${when.getDate() === at.getDate() ? 'at' : 'tomorrow at'} ${time}.`
+  }
   if (h.kept) return `You kept it here: poe.ninja says ${c(h.live)} now. A price that moves it to other steps asks again.`
   const lead = `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
   if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for a day.`

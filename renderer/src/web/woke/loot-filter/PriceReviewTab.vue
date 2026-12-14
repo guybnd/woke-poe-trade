@@ -36,7 +36,7 @@
         </template>
       </div>
 
-      <div v-if="waiting.length > CATCH_UP_AT" :class="$style.catch" data-price-review-catch-up>
+      <div v-if="mode === 'all' && waiting.length > CATCH_UP_AT" :class="$style.catch" data-price-review-catch-up>
         <div class="text-sm"><b>Your filter is behind the market</b></div>
         <div class="text-xs w-dim">
           {{ waiting.length }} prices moved since it last followed them: {{ allUp.length }} went up, {{ waiting.length - allUp.length }} went down.
@@ -173,12 +173,14 @@ const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 // What poe.ninja says about each move: its week, and whether to doubt it.
 const ninja = usePoeninja()
 const find: NinjaFind = (ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } }
-// A fresh cache whenever the moves or poe.ninja's prices change.
-const trustCache = computed(() => { const deps = [props.store.priceReview.value, ninja.updatedAt.value]; return deps && new Map<string, MoveTrust>() })
+// Read once per item and price; reading updatedAt starts a fresh cache
+// whenever poe.ninja's prices change.
+const trustCache = computed(() => ninja.updatedAt.value != null ? new Map<string, MoveTrust>() : new Map<string, MoveTrust>())
 function trust (m: PriceReview): MoveTrust {
   const cache = trustCache.value
-  let t = cache.get(m.key)
-  if (!t) { t = moveTrust(m, find); cache.set(m.key, t) }
+  const id = `${m.key}|${m.live}`
+  let t = cache.get(id)
+  if (!t) { t = moveTrust(m, find); cache.set(id, t) }
   return t
 }
 
@@ -233,7 +235,13 @@ function menu (e: MouseEvent, m: PriceReview) {
   ])
 }
 
-const tip = (m: PriceReview) => m.item ? lootTipRef(m.item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.name }
+// One tooltip per row, made once per build rather than on every tick.
+const tips = computed(() => {
+  const breakdown = props.store.prices.breakdown.value
+  const min = props.config.safetyNet.minChaos
+  return new Map(props.store.priceReview.value.map(m => [m.key, m.item ? lootTipRef(m.item, breakdown, min) : { name: m.name }]))
+})
+const tip = (m: PriceReview) => tips.value.get(m.key) ?? { name: m.name }
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 const priceText = lootPriceText

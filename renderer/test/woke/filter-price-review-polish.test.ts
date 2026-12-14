@@ -5,7 +5,7 @@
 import { describe, it, expect, afterAll } from 'vitest'
 import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
-import { SNOOZE_MS, answerReview, holdKey, holdSteps, normalizeHold, oneStep } from '@/web/woke/loot-filter/step-hold'
+import { SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -88,6 +88,53 @@ for (const { game, item } of GAMES) {
       const applied = answerReview(day.next, day.review, 'apply', T0 + 3 * H)
       expect(applied.k?.[key]).toBeUndefined()
       expect(applied.kt?.[key]).toBeUndefined()
+    })
+
+    it('Review drops only keeps your Keep and Ask me later on a held rise, for Review all', () => {
+      const { line, run, key } = setup()
+      // Just over the line: the sticky steps hold it under Review drops.
+      const first = run(line * 0.9, null, T0)
+      const asked = run(line * 1.1, first.next, T0 + H)
+      expect(asked.review).toHaveLength(1)
+      const later = answerReview(asked.next, asked.review, 'snooze', T0 + H)
+      const drops = run(line * 1.1, later, T0 + 2 * H, 'drops')
+      expect(drops.review).toEqual([])
+      expect(drops.next.z?.[key]).toBe(T0 + H + SNOOZE_MS)
+      expect(run(line * 1.1, drops.next, T0 + 3 * H).review[0].snoozed).toBe(T0 + H + SNOOZE_MS)
+      const kept = answerReview(asked.next, asked.review, 'keep', T0 + H)
+      const drops2 = run(line * 1.1, kept, T0 + 2 * H, 'drops')
+      expect(drops2.next.k?.[key]).toBe(line * 1.1)
+      expect(drops2.next.kt?.[key]).toBe(T0 + H)
+      expect(run(line * 1.1, drops2.next, T0 + 3 * H).review[0].kept).toBe(true)
+    })
+
+    it('the Loot tab says when a snoozed item asks again', () => {
+      const { line, run } = setup()
+      const first = run(line * 0.9, null, T0)
+      const asked = run(line * 4, first.next, T0 + H)
+      const later = answerReview(asked.next, asked.review, 'snooze', T0 + H)
+      const quiet = run(line * 4, later, T0 + 2 * H)
+      expect(quiet.items[0].held?.snoozed).toBe(T0 + H + SNOOZE_MS)
+      const row = withHold([item(line * 4)], quiet.next)[0]
+      expect(row.held?.snoozed).toBe(T0 + H + SNOOZE_MS)
+      expect(heldTitle(row.held!, new Date(T0 + 2 * H))).toContain('asks again on the Prices tab')
+    })
+
+    it('Undo puts back only the answered items, and never across leagues', () => {
+      const { line, run, key } = setup()
+      const first = run(line * 0.9, null, T0)
+      const asked = run(line * 4, first.next, T0 + H)
+      const undo = reviewUndo(asked.next, [key])
+      const applied = answerReview(asked.next, asked.review, 'apply', T0 + H)
+      // A price that came in since for another item stays.
+      const since: typeof applied = { ...applied, p: { ...applied.p, 'other|Thing': 7 } }
+      const back = undoReview(since, undo)!
+      expect(back.p[key]).toBe(asked.next.p[key])
+      expect(back.r?.[key]).toBe(1)
+      expect(back.h?.[key]).toBe(1)
+      expect(back.p['other|Thing']).toBe(7)
+      expect(run(line * 4, back, T0 + 2 * H).review).toHaveLength(1)
+      expect(undoReview({ ...since, league: 'Other' }, undo)).toBeNull()
     })
 
     it('History names the three modes', () => {
