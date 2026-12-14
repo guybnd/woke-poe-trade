@@ -1,6 +1,6 @@
 // Prices for the loot filter: the latest poe.ninja snapshot of the selected
 // league as a PriceLookup, plus which uniques use which base.
-import { computed, shallowRef, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, shallowRef, watch } from 'vue'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePriceIndex } from '../market/price-index'
@@ -96,6 +96,9 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
 // PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts, and the safety
 // net's input (poe2/safety2.ts). No price moves yet (those read PoE 1's
 // poe.ninja pages).
+// Under Prices.ts's 20 min interest span, so the 31 min refresh still runs.
+export const PRICES_KEEPALIVE_MS = 10 * 60 * 1000
+
 function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const ninja = usePoeninja()
   const leagues = useLeagues()
@@ -160,6 +163,11 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
+  // PoE 1's filter reads the price history, which the Market collector keeps
+  // fresh. PoE 2 has none: poe.ninja only downloads while something asks
+  // (Prices.ts, 20 min of interest), so the filter keeps asking while it's up.
+  const keepalive = setInterval(wantPrices, PRICES_KEEPALIVE_MS)
+  if (getCurrentScope()) onScopeDispose(() => { clearInterval(keepalive) })
   return {
     lookup,
     lootLookup,

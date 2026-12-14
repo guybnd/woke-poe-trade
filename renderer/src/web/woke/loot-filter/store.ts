@@ -264,7 +264,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // The source filter is not what the last save was made from.
   const sourceChanged = ref(false)
   // No prices to judge by: the net is on its last list, or empty.
-  const netWithoutPrices = computed(() => cfg().safetyNet.on && !prices.safety.value && doc.value != null)
+  // PoE 1's net reads `safety`, PoE 2's `net2` (prices.ts): either is prices.
+  const netPrices = () => prices.safety.value != null || prices.net2?.value != null
+  const netWithoutPrices = computed(() => cfg().safetyNet.on && !netPrices() && doc.value != null)
   const lastSaved = ref<number | null>(null)
   // Version of the base file when it was loaded, to flag NeverSink updates.
   const baseVersion = ref<string | null>(null)
@@ -1435,7 +1437,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // or the game keeps judging by old prices. Only when nothing of yours is
   // unsaved; the reload still waits for town.
   watch(() => [safetyList.value, activeMoves().length, prices.currentLeague.value], () => {
-    if (!cfg().safetyNet.on || !prices.safety.value || baseText.value == null) return
+    if (!cfg().safetyNet.on || !netPrices() || baseText.value == null) return
     if (!outputSaved.value || !dirty.value || !mayAutoSave()) return
     // Nobody pressed anything, so nothing gets typed into chat for this.
     save({ noReload: true }).catch(() => {})
