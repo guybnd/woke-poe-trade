@@ -95,6 +95,8 @@ export interface ComposeInput {
   // this league. Absent: prices step as they are (tests, before it's read).
   // review: Review price moves is on (step-hold.ts).
   stepHold?: { hold: StepHold | null, league: string, now: number, review?: boolean } | null
+  // Work out lootSig (only the written filter needs it).
+  lootSig?: boolean
   // League start mode's cap (league-start.ts), or null when it's off.
   startCap?: number | null
   // Which game the filter is for: PoE 2 writes onto its own skeleton
@@ -333,7 +335,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
-  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: currency?.blocks.length ? JSON.stringify(currency.blocks.map(b => [b.type, b.tier, b.disabled, b.conditions])) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
+  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: cfg.lootSig && currency?.blocks.length ? JSON.stringify(currency.blocks.map(b => [b.type, b.tier, b.disabled, b.conditions])) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
 }
 
 // Each special row's step from its points on the Gear line at this level.

@@ -1158,7 +1158,9 @@ watch(() => props.openTab, (t) => {
     emit('tab-opened')
     return
   }
-  if (t.tab === 'prices' && ours.value) {
+  // Our own filter's Prices tab is Review price moves: the other price
+  // notices (safety net, old prices) are about the Loot tab.
+  if (t.tab === 'prices' && ours.value && props.config.presets.currency.review !== true) {
     tab.value = 'currency'
     emit('tab-opened')
     return

@@ -141,6 +141,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const clusterSig = ref('')
   // The Loot tab's rules, hashed (compose.ts lootSig): prices step these.
   const lootSig = ref('')
+  // The last build had everything the Loot tab's steps need (compose).
+  const lootReady = ref(false)
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
@@ -453,11 +455,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
-      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review === true } : null
+      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review === true } : null,
+      lootSig: opts.save === true
     })
     if (opts.save) {
       saveStepHold(c.stepHold)
       priceReview.value = c.priceReview
+      // Built with sticky steps (and review) and our own lists in: a file the
+      // Loot tab may write by itself. Before that, startup or a league switch.
+      lootReady.value = holdOn && (cfg().ownBase !== true || ownTables.value != null)
     }
     return c
   }
@@ -1275,6 +1281,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!doc.value || baseText.value == null) return false
     // Queued behind other saves: look again now it's this one's turn.
     if (opts.noReload && ((!dirty.value && !sourceChanged.value && !opts.follow) || !mayAutoSave())) return false
+    // A follow-up write another one already made (the Loot tab, cluster
+    // prices and the net can all ask in one go).
+    if (opts.follow && !dirty.value && !sourceChanged.value && lootSig.value === (cfg().savedLootSig ?? '') && clusterSig.value === (cfg().savedClusterSig ?? '')) return false
     problems.value = validateFilter(doc.value)
     if (problems.value.length) {
       error.value = `Not saved, the game would reject it: ${describeProblem(problems.value[0])}${problems.value.length > 1 ? ` (and ${problems.value.length - 1} more)` : ''}`
@@ -1470,10 +1479,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // The Loot tab's steps the same way: a price that moves an item (after its
   // day, or your Apply in review mode) reaches the file by itself. Never
   // "unsaved": it follows prices, as the net does.
-  watch(lootSig, (sig) => {
+  // Also when your unsaved changes go (Discard): a move held back by them.
+  watch(() => [lootSig.value, dirty.value, lootReady.value] as const, ([sig]) => {
     if (!sig || sig === cfg().savedLootSig || baseText.value == null) return
-    // Only on live prices: before they load, the Loot tab runs on guesses.
-    if (!cfg().presets.currency.on || prices.lootLookup?.value == null || pricesTooOld.value) return
+    // Only on live prices with sticky steps in: before that the Loot tab runs
+    // on guesses, or on today's prices with no hold (or review) applied.
+    if (!cfg().presets.currency.on || !lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
     save({ noReload: true, follow: true }).catch(() => {})
   }, { flush: 'post' })

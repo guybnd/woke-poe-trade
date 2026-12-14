@@ -110,7 +110,8 @@ const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.m
 // loaded yet) are carried over untouched, so they keep their hold.
 export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review = false): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
   const prev = hold && hold.league === league ? hold : null
-  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {}, ...(review ? { r: {}, k: {} } : {}) }
+  // Your Keeps stay while review is off, for when it's back on.
+  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {}, ...(review ? { r: {}, k: {} } : prev?.k ? { k: { ...prev.k } } : {}) }
   const seen = new Set<string>()
   const listed: PriceReview[] = []
   const out = items.map(it => {

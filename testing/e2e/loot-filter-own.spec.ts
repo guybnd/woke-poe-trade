@@ -459,8 +459,17 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.locator('[data-loot-strictness]')).toBeVisible()
   await expect(page.locator('[data-loot-strict-maps]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /^NeverSink/ })).toHaveCount(0)
-  // Our own filter's window: Loot, Gear, Style, Preview and History, no file tabs.
-  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Preview/, /^Legend/, /^History/])
+  // Our own filter's window: Loot, Gear, Style, Prices (Review price moves),
+  // Preview, Legend and History, no file tabs.
+  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Prices/, /^Preview/, /^Legend/, /^History/])
+  // Review price moves: off by default; on, the list of moves to answer.
+  await page.getByRole('tab', { name: /^Prices/ }).click()
+  await expect(page.locator('[data-price-review]')).toContainText('moves by itself')
+  await page.locator('[data-price-review-toggle]').click()
+  await expect(page.locator('[data-price-review]')).toContainText('No price moves are waiting')
+  await overlay.snap('prices tab, review price moves')
+  await page.locator('[data-price-review-toggle]').click()
+  await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-loot-class="own"]')).toBeVisible()
   await overlay.snap('our own filter window')
   // All loot opens as its full ruler and folds when its name is pressed; the

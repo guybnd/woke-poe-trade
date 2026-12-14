@@ -105,6 +105,18 @@ for (const { game, item } of GAMES) {
       expect(again.items[0].held?.review).toBe(true)
     })
 
+    it('turning review off and on again keeps your Keeps', () => {
+      const { line, run, key } = setup()
+      const first = run(line * 0.9, null, T0)
+      // Over the line, but no 3x jump: off, sticky steps hold it for a day.
+      const asked = run(line * 2, first.next, T0 + 3_600_000)
+      const kept = answerReview(asked.next, asked.review, 'keep')
+      const off = run(line * 2, kept, T0 + 7_200_000, false)
+      expect(off.next.k?.[key]).toBe(line * 2)
+      const back = run(line * 2, off.next, T0 + 10_800_000)
+      expect(back.review).toEqual([expect.objectContaining({ key, kept: true })])
+    })
+
     it('a price gone for a while keeps your keep', () => {
       const { line, run, key } = setup()
       const first = run(line * 0.9, null, T0)
