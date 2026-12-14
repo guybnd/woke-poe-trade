@@ -57,6 +57,9 @@ async function readerOn (overlay: Overlay) {
   }
   await expect(sw).toHaveAttribute('aria-checked', 'true')
   await settings.getByTitle('Close').first().click()
+  // Back to playing, where the price check key works.
+  overlay.app.focusGame(true)
+  await overlay.page.waitForTimeout(300)
 }
 
 const signInAsks = (overlay: Overlay) =>
