@@ -269,12 +269,12 @@ export function reviewUndo (hold: StepHold, keys: string[]): ReviewUndo {
 export function undoReview (hold: StepHold, undo: ReviewUndo): StepHold | null {
   if (hold.league !== undo.league) return null
   const drop = new Set(undo.keys)
-  const next = { ...hold } as StepHold & Record<HoldField, Record<string, number> | undefined>
+  const fields: Partial<Record<HoldField, Record<string, number>>> = {}
   for (const f of FIELDS) {
     const kept = Object.entries((hold[f] ?? {}) as Record<string, number>).filter(([k]) => !drop.has(k))
-    next[f] = { ...Object.fromEntries(kept), ...undo.was[f] }
+    fields[f] = { ...Object.fromEntries(kept), ...undo.was[f] }
   }
-  return next
+  return { ...hold, ...fields } as StepHold
 }
 
 // The Loot tab's rows: the prices the filter counts them at (holdSteps ran

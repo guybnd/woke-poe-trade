@@ -255,11 +255,15 @@ function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
-// The drop label of a step, the way the filter draws it (Hidden: a plain word).
-const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) =>
-  p.step > 0
-    ? h(LabelPreview, { text: p.name, actions: [], styleOverride: currencyFullLook(p.step as CStep, p.cat, p.c, { conds: p.conds }), visibility: 'Show', extras: false, scale: 0.7 })
-    : h('span', { class: 'text-xs w-dim', title: 'Hidden at this step' }, 'Hidden')
+// The drop label of a step, the way the filter draws it (Hidden: a plain
+// word). Drawn at 70%, but never under the app's smallest text (11px, the
+// game's 18 at full size: LabelPreview's sizing).
+const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) => {
+  if (!(p.step > 0)) return h('span', { class: 'text-xs w-dim', title: 'Hidden at this step' }, 'Hidden')
+  const look = currencyFullLook(p.step as CStep, p.cat, p.c, { conds: p.conds })
+  const px = 11 + ((look.fontSize ?? 32) - 18) * 0.28
+  return h(LabelPreview, { text: p.name, actions: [], styleOverride: look, visibility: 'Show', extras: false, scale: Math.max(0.7, 11.05 / px) })
+}
 </script>
 
 <style module>
