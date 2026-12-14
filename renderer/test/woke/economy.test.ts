@@ -108,10 +108,15 @@ describe('price insight (trade listings)', () => {
     expect(insight.kept.at(-1)?.chaos).toBe(180)
   })
 
-  it('no divine price: divine listings are dropped, not guessed', () => {
-    const insight = buildInsight([listing('d', 2, { priceCurrency: 'divine' })], { divine: undefined, now: NOW })
-    expect(insight.dropped.get('d')).toBe('currency')
-    expect(insight.confidence).toBe('none')
+  it('no divine price: divine listings are not guessed', () => {
+    // Alone in divines: shown as they are (not greyed), still no estimate.
+    const alone = buildInsight([listing('d', 2, { priceCurrency: 'divine' })], { divine: undefined, now: NOW })
+    expect(alone.dropped.has('d')).toBe(false)
+    expect(alone.range).toBeNull()
+    expect(alone.confidence).toBe('none')
+    // Beside chaos listings: left out.
+    const mixed = buildInsight([listing('d', 2, { priceCurrency: 'divine' }), listing('c', 40)], { divine: undefined, now: NOW })
+    expect(mixed.dropped.get('d')).toBe('currency')
   })
 })
 
