@@ -3,7 +3,6 @@
 // item", and Ctrl+Space finds quest items by name.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
-import { poe2Item } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -21,9 +20,9 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
 
 test('PoE 1 price check: Baleful Gem shows its quest and quest log', async ({ overlay }) => {
   await overlay.boot()
-  await overlay.copyItem('items/quest-baleful-gem.txt')
+  await overlay.copyItem('quest-items/baleful-gem.txt')
   const card = overlay.widget('price-check').locator('[data-quest-item-check]')
-  await expect(card).toContainText('The Root of the Problem · Act 2', { timeout: 20_000 })
+  await expect(card).toContainText('Act 2 · The Root of the Problem', { timeout: 20_000 })
   await expect(card).toContainText('Get the Baleful Gem from the Chamber of Sins')
   await expect(overlay.widget('price-check').getByText('Unknown item')).toHaveCount(0)
   await expect.poll(() => card.locator('img[src*="quest-art/poe1/baleful-gem"]').first().evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
@@ -33,7 +32,7 @@ test('PoE 1 price check: Baleful Gem shows its quest and quest log', async ({ ov
 
 test('PoE 2 price check: Sacrificial Heart says what it gives and where it drops', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2' })
-  await overlay.copyItem(poe2Item('QuestSacrificialHeart'))
+  await overlay.copyItem('quest-items/poe2-sacrificial-heart.txt')
   const card = overlay.widget('price-check').locator('[data-quest-item-check]')
   await expect(card).toContainText('Drops randomly from Vaal Goliaths in Utzaal and Aggorat.', { timeout: 20_000 })
   await expect(card).toContainText('Act 3')

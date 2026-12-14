@@ -224,6 +224,7 @@ const STEPS = [
   { id: 'filter-names', files: [`${P2}/filter-names.json`, 'renderer/scripts/poe2-base-ids.json'], run: () => node('scripts/build-poe2-filter-names.mjs') },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
+  { id: 'quest-items', files: [`${P2}/quest-items.json`], run: () => node('scripts/build-quest-items.mjs', ['poe2', ...(process.env.GAME_DATA_SOURCE === 'steam' ? ['--steam'] : []), ...(flag('--cached') ? [] : ['--fresh'])]) },
   { id: 'ninja', files: [], run: (notes, problems) => ninjaCheck(notes, problems) },
   {
     id: 'tests',

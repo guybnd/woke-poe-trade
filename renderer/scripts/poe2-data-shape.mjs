@@ -124,6 +124,8 @@ export const FILES = {
   [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
   // Unique lines the trade site has no filter for (test/woke/unique-mod-sweep.test.ts).
   [`${P2}/unique-no-trade.json`]: { maps: [], ids: j => ({ 'unique lines with no trade filter': idList(j.lines.map(l => [l, true])) }) },
+  // Quest items (scripts/build-quest-items.mjs).
+  [`${P2}/quest-items.json`]: { maps: [], ids: j => ({ 'quest items': byField(j.items, o => o.name) }), version: j => j.patch },
   [`${P2}/trials.json`]: { maps: [], ids: j => ({ 'trial of chaos mods': byField(j.chaos, o => `${o.name} (tier ${o.tier})`), 'sekhemas afflictions': byField(j.afflictions, o => o.name) }) },
   [`${P2}/expedition-mods.json`]: { maps: [], ids: j => ({ 'remnant mods': byField(j.remnant, o => o.id), 'logbook island mods': byField(j.island, joinLines) }) },
   [`${P2}/en/items.ndjson`]: { read: ndjson, maps: [], ids: r => ({ items: byField(r, o => `${o.namespace}:${o.name}${o.unique?.base ? ` (${o.unique.base})` : ''}`) }) },

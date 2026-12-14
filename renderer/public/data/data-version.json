@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 77,
+  "version": 78,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -59,7 +59,8 @@
     "poe2/waystone-mods.json": "723ab5d180b208aefcb890ded9ea8e06a1ab0fef2819ee2ee0b720024578b050",
     "poe2/day1-prices.json": "4933aeeae682831552319c7132d53016c8f3856df1d3cbb60de64d712f046e14",
     "poe2/exchange-groups.json": "4ab62c2a121062cb91e941892cb166a2f17b55b287923001d06f926aaef7db36",
-    "poe2/unique-no-trade.json": "7315092376bf02d7c796cf94960e4cc2b4367b088313b20b58979598dc444352"
+    "poe2/unique-no-trade.json": "7315092376bf02d7c796cf94960e4cc2b4367b088313b20b58979598dc444352",
+    "poe2/quest-items.json": "e4004321fdd741d1f886cb8e42616fc05aa535d6977f2e660d7261b3ec4a4774"
   },
   "formats": {
     "poe2": 1

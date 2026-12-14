@@ -645,5 +645,25 @@
     "built: string",
     "lines: array",
     "lines[]: string"
+  ],
+  "renderer/public/data/poe2/quest-items.json": [
+    ".: object",
+    "items: array",
+    "items[].art: string",
+    "items[].does: string",
+    "items[].flavour: string",
+    "items[].h: number",
+    "items[].name: string",
+    "items[].use: string",
+    "items[].w: number",
+    "items[].ways: array",
+    "items[].ways[].act: string",
+    "items[].ways[].from: string",
+    "items[].ways[].log: array",
+    "items[].ways[].log[]: string",
+    "items[].ways[].quest: string",
+    "items[].ways[]: object",
+    "items[]: object",
+    "patch: string"
   ]
 }
