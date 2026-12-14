@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-985
 title: 'Added mods: stat group types (And, Not, If, Count, Weighted sum)'
-status: In Progress
+status: Done
 priority: None
 effort: M
 assignee: unassigned
@@ -21,6 +21,38 @@ history:
     date: '2026-12-14T04:27:13.982Z'
     selfAttested: true
     id: c-2026-12-14t04-27-13-982z
+  - type: activity
+    user: Agent
+    date: '2026-12-14T05:03:06.286Z'
+    comment: Updated implementation link.
+    id: a-2026-12-14t05-03-06-286z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1553 merged: added mods in trade stat groups (And/Not/If/Count/Weighted
+      sum/v2), picks B/T1/W1, PoE 1 + PoE 2 tested.
+    date: '2026-12-14T05:03:07.429Z'
+    completionComment: true
+    id: c-2026-12-14t05-03-07-429z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-14T05:03:07.429Z'
+  - type: comment
+    user: Agent
+    comment: Merged as 7d9d2aed9a.
+    date: '2026-12-14T05:03:08.104Z'
+    completionComment: true
+    id: c-2026-12-14t05-03-08-104z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-14T05:03:08.104Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1553'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Mods added under "Added" in the price check sit in trade-site stat groups: And, Not, If, Count, Weighted sum, Weighted sum v2. Works on trade (PoE 1) and trade2 (PoE 2); weighted sums need a signed-in search.
 
