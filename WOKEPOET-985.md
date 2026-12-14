@@ -50,6 +50,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T05:03:08.104Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-14T05:43:21.943Z'
+    comment: >-
+      Follow-up PR 1555 merged: + group no longer adds a second And under an
+      empty first group; every group has its own add line once there are
+      several.
+    id: a-2026-12-14t05-43-21-943z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1553'
 needsAction: null
 reviewState: null
