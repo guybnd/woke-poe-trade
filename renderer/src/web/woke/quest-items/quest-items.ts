@@ -112,6 +112,9 @@ export function questSections (q: QuestItem): LookupSection[] {
     if (w.act || w.quest) rows.push({ label: w.quest ? 'Quest' : 'Act', value: wayHead(w) })
     if (rows.length) out.push({ rows })
     if (w.log?.length) out.push({ label: 'Quest log', text: w.log })
+  } else if (ways.length > 1 && ways.every(w => !w.quest && !w.from && !w.log)) {
+    // Only acts (Book of Skill: one per act): one row that lists them.
+    out.push({ rows: [{ label: 'Acts', value: ways.map(w => w.act?.replace(/^Act /, '') ?? '?').join(', ') }] })
   } else if (ways.length > 1) {
     // Several of one name (twelve Books of Specialisation): one row each.
     out.push({ label: 'Where from', rows: ways.map(w => ({ label: wayHead(w) || 'Elsewhere', value: w.from ?? w.log?.[0] ?? '' })) })

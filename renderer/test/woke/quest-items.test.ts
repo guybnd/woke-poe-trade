@@ -53,6 +53,26 @@ describe('quest item data', () => {
   })
 })
 
+describe('quest item acts', () => {
+  // The game's Quest.Act numbers endgame quests too (Act 12 in PoE 1, Act 10 in PoE 2).
+  it('no act past the game\'s last one: endgame quests say Endgame', () => {
+    const acts = (t: typeof poe1, last: number) => [...new Set(t!.items.flatMap(i => (i.ways ?? []).map(w => w.act)))]
+      .filter(a => a?.startsWith('Act ') && Number(a.slice(4)) > last)
+    expect(acts(poe1, 10)).toEqual([])
+    expect(acts(poe2, 6)).toEqual([])
+    expect(findQuestItem(poe1, 'Incandescent Invitation')?.ways?.[0].act).toBe('Endgame')
+    expect(findQuestItem(poe2, 'Breachstone')?.ways?.[0].act).toBe('Endgame')
+  })
+
+  it('PoE 1: an item found in several acts and nothing more gets one Acts row', () => {
+    const card = questCard(findQuestItem(poe1, 'Book of Skill')!)
+    const rows = (card.sections ?? []).flatMap(sec => sec.rows ?? [])
+    const acts = rows.find(r => r.label === 'Acts')
+    expect(acts?.value).toMatch(/^\d+(, \d+)+$/)
+    expect(rows.some(r => r.value === '')).toBe(false)
+  })
+})
+
 describe('quest item card and lookups', () => {
   it('reads the name of a copied quest item in both games', () => {
     expect(questItemName(COPY('Sacrificial Heart', 'A soul still clings to fading shreds of life.'))).toBe('Sacrificial Heart')

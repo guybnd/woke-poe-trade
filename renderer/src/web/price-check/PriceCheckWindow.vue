@@ -239,7 +239,8 @@ export default defineComponent({
     const item = shallowRef<null | Result<ParsedItem, ParseError>>(null)
     // woke: the checked item is a quest item (English item text): its card shows instead.
     const questName = shallowRef<string | null>(null)
-    const questGame = computed(() => isPoe2Data() ? 'poe2' as const : 'poe1' as const)
+    // The game is set before the window starts: a plain value.
+    const questGame = isPoe2Data() ? 'poe2' as const : 'poe1' as const
     const advancedCheck = shallowRef(false)
     const liveCheck = shallowRef(false)
     const checkPosition = shallowRef({ x: 1, y: 1 })
@@ -252,7 +253,9 @@ export default defineComponent({
       closeBrowser()
       // woke: an exchange item poe.ninja prices gets the small card by the item (instant check).
       const parsed = (e.item ? ok(e.item as ParsedItem) : parseClipboard(e.clipboard))
-      questName.value = AppConfig().language === 'en' ? questItemName(e.clipboard) : null
+      // A quest item the parser doesn't know gets its quest card. One it knows (PoE 1 invitations,
+      // PoE 2 Breachstones) is traded: it keeps its price check.
+      questName.value = AppConfig().language === 'en' && !parsed.isOk() ? questItemName(e.clipboard) : null
       // For both price check hotkeys (quick and locked). A check started in the overlay
       // (a menu, Ctrl+Space, a pasted item) comes with `live` and opens the window.
       // The hotkey again on the item the card shows: live offers, without moving to the card.

@@ -1022,6 +1022,16 @@
   "flips-sell-for.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
    "testing/fixtures/ninja-exchange/"
+  ],
+  "quest-items.spec.ts": [
+   "renderer/public/data/quest-items.json",
+   "renderer/public/data/poe2/quest-items.json",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/quest-items/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/tooltip/"
   ]
  }
 }

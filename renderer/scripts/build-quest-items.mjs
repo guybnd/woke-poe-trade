@@ -75,6 +75,9 @@ export function wikiText (s) {
 // ---- building -------------------------------------------------------------
 
 /** "Act 3" or "Interlude" from a PoE 2 quest item's folder (Gallows/Act3/...). */
+/** Each game's last campaign act: the Quest table's higher acts are endgame quests. */
+const LAST_ACT = { poe1: 10, poe2: 6 }
+
 export function actFromId (id) {
   const m = /\/Act(\d+)\//.exec(id)
   if (m) return `Act ${Number(m[1])}`
@@ -90,7 +93,7 @@ const UNUSED = /DNT|^\[|Fill Me In/i
  * ({ base, desc, help }); `states`: QuestStates rows ({ item?, text, quest, act });
  * `wiki`: Map metadata id -> { from?, inGame } ; `keep(base)`: whether the item is this game's.
  */
-export function buildQuestItems ({ bases, questItems, states, wiki, keep }) {
+export function buildQuestItems ({ bases, questItems, states, wiki, keep, lastAct = 10 }) {
   const qiOf = new Map(questItems.map(q => [q.base, q]))
   const byName = new Map()
   const seen = new Set()
@@ -113,7 +116,11 @@ export function buildQuestItems ({ bases, questItems, states, wiki, keep }) {
     const steps = byKey.length || shared.has(name) ? byKey : states.filter(s => s.text && nameRe.test(s.text))
     const log = [...new Set(steps.map(s => gameText(s.text).replace(/^Quest Complete\s*-\s*/i, '')).filter(Boolean))].slice(0, 4)
     const quest = steps.find(s => s.quest)
-    const act = quest?.act != null && quest.act > 0 ? `Act ${quest.act}` : actFromId(b.Id)
+    // The Act column numbers endgame quests too (Act 12 in PoE 1, Act 10 in PoE 2): past the
+    // game's last act it's the endgame.
+    const act = quest?.act != null && quest.act > 0
+      ? (quest.act > lastAct ? 'Endgame' : `Act ${quest.act}`)
+      : actFromId(b.Id)
     const way = clean({ act, quest: quest?.quest, from: w?.from, log: log.length ? log : undefined })
     let e = byName.get(name)
     if (!e) {
@@ -221,7 +228,7 @@ async function build (game, { steam, fresh }) {
     if (!b.art || b.h === 1) delete b.h
   }
 
-  const items = buildQuestItems({ bases, questItems, states, wiki, keep })
+  const items = buildQuestItems({ bases, questItems, states, wiki, keep, lastAct: LAST_ACT[game] })
   // Art no item kept points at goes.
   const used = new Set(items.map(i => i.art).filter(Boolean))
   for (const url of artOf.values()) if (!used.has(url)) fs.rmSync(path.join(RENDERER, 'public', url), { force: true })

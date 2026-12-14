@@ -8,7 +8,7 @@ import type { Poe2SearchProvider } from './registry'
 
 let askedAt = 0
 function load () {
-  if (questTables.poe2.value || Date.now() - askedAt < 60_000) return
+  if (questTables.poe2.value || AppConfig().language !== 'en' || Date.now() - askedAt < 60_000) return
   askedAt = Date.now()
   loadQuestItems('poe2').catch(e => { console.warn('[search] PoE 2 quest items', e) })
 }

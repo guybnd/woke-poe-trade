@@ -917,7 +917,8 @@ function loadVisceraTable () {
 }
 // Quest items: what each does and where it drops (quest-items.ts), read on open.
 function loadQuestTable () {
-  if (!questTables.poe1.value) loadQuestItems('poe1').catch(() => {})
+  // PoE 1's own file, English only (the names are English).
+  if (!questTables.poe1.value && !isPoe2Data() && AppConfig().language === 'en') loadQuestItems('poe1').catch(() => {})
 }
 // Templar Vaults: rewards from a data file, read on open.
 const vaultTable = shallowRef<VaultTable | null>(null)
