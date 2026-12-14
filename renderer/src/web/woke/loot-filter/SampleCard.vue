@@ -290,7 +290,7 @@ const isOwn = computed(() => final.value.type === OWN_RULE_TYPE)
 const plainMap = computed(() => {
   const b = props.match.final?.block
   if (!b || !props.config.presets.currency.on) return false
-  return (b.type === OWN_REST_TYPE && /^maps(up)?\d+$/.test(b.tier ?? '')) || (b.type === 'maps' && /^maps_[a-z]_t\d+$/.test(b.tier ?? ''))
+  return (b.type === OWN_REST_TYPE && /^maps\d+$/.test(b.tier ?? '')) || (b.type === 'maps' && /^maps_[a-z]_t\d+$/.test(b.tier ?? ''))
 })
 const isCurrency = computed(() => props.match.final?.block.type === CURRENCY_TYPE || plainMap.value)
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
@@ -647,6 +647,9 @@ function goToRule () {
   if (!b?.type || !b.tier || b.tier.startsWith('#')) { emit('open-editor'); return }
   // A step rule, or a normal map's tier rule, opens the item's own row on the Loot tab.
   if (lootStep(b) || ((plainMap.value || /^map(\d+|floor)$/.test(b.tier ?? '')) && lootPlace.value)) { emit('open-editor', { type: CURRENCY_TYPE, tier: `cat:${lootPlace.value!.cat}:${lootPlace.value!.name}` }); return }
+  // PoE 2's waystones have no Loot rows: any of our own map or waystone
+  // rules opens the Waystones page (Guy 2026-12-15: Go to rule did little).
+  if (b.type === OWN_REST_TYPE && /^maps/.test(b.tier)) { emit('open-editor', { type: CURRENCY_TYPE, tier: 'mapfloor' }); return }
   emit('open-editor', { type: b.type, tier: b.tier })
 }
 

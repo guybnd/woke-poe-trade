@@ -245,7 +245,7 @@ export function tierLabel (tier: string): string {
   m = /^mapsup(\d+)$/.exec(tier)
   if (m) return `Tier ${m[1]}, above this map`
   m = /^maps(\d+)$/.exec(tier)
-  if (m) return `Tier ${m[1]}+`
+  if (m) return `Tier band from ${m[1]}`
   m = /^maps_([a-d])_t(\d+)$/.exec(tier)
   if (m) return `Map tier ${m[2]}${m[2] === '16' ? '+' : ''}, ${mapColour(Number(m[2]))}`
   // NeverSink 8.21's tiered gear: item tier and base rank (t5r1), and its

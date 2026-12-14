@@ -51,7 +51,7 @@ describe('Alt+F lands a 1.0 magic waystone on its tier band', () => {
 
   it('names the rule in words, not the code\'s "Woke › The rest"', async () => {
     const { ruleLabel } = await import('@/web/woke/loot-filter/parse')
-    expect(ruleLabel('woke->rest', 'maps1')).toBe('Everything else › Tier 1+')
+    expect(ruleLabel('woke->rest', 'maps1')).toBe('Everything else › Tier band from 1')
     expect(ruleLabel('woke->rest', 'mapsup2')).toBe('Everything else › Tier 2, above this map')
     expect(ruleLabel('woke->rest', 'mapsunder')).toBe('Everything else › Well under this map')
   })
