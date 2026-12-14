@@ -93,7 +93,7 @@ test('PoE 1: reader on, signed out: merchant rows get a sign-in door', async ({ 
   await expect(doors.first()).toHaveAttribute('title', /sign-in/)
   // Hovering the row reads "Sign in"; a click asks the app whether it is
   // signed in, then opens sign-in.
-  const first = rows.filter({ has: doors.first() }).first()
+  const first = rows.filter({ has: overlay.page.locator('[data-travel-sign-in]') }).first()
   await first.locator('.w-pc-price').hover()
   await expect(first.locator('.w-pc-travel-label')).toHaveText('Sign in')
   await overlay.snap('price check sign-in door')
