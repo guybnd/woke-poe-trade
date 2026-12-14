@@ -137,11 +137,11 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
       if (kept != null && JSON.stringify(stacks(kept)) === JSON.stringify(newS)) {
         next.k![key] = kept
         listed.push({ ...row, kept: true })
-        return { ...it, chaos: was * mult, held: { live, kept: true } }
+        return { ...it, chaos: was * mult, held: { live, kept: true as const } }
       }
       next.r![key] = 1
       listed.push(row)
-      return { ...it, chaos: was * mult, held: { live, review: true } }
+      return { ...it, chaos: was * mult, held: { live, review: true as const } }
     }
     if (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
@@ -173,16 +173,21 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
 // steps it gives), Keep holds them where they are, Let it move asks again.
 export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: 'apply' | 'keep' | 'unkeep'): StepHold {
   const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k } }
+  const drop = new Set<string>()
   for (const m of moves) {
-    if (how === 'apply') {
-      next.p[m.key] = m.live
-      delete next.h![m.key]
-      delete next.s[m.key]
-      delete next.k![m.key]
-    } else if (how === 'keep') next.k![m.key] = m.live
-    else delete next.k![m.key]
-    delete next.r![m.key]
+    drop.add(m.key)
+    if (how === 'apply') next.p[m.key] = m.live
+    else if (how === 'keep') next.k![m.key] = m.live
   }
+  const without = <T>(rec: Record<string, T>, keep: (key: string) => boolean): Record<string, T> =>
+    Object.fromEntries(Object.entries(rec).filter(([key]) => keep(key)))
+  const gone = (key: string) => !drop.has(key)
+  next.r = without(next.r!, gone)
+  if (how === 'apply') {
+    next.h = without(next.h!, gone)
+    next.s = without(next.s, gone)
+    next.k = without(next.k!, gone)
+  } else if (how === 'unkeep') next.k = without(next.k!, gone)
   return next
 }
 
