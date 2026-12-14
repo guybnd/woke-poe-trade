@@ -189,6 +189,16 @@ describe('the generator script', () => {
     expect(est.get('New')).toEqual({ type: 'Currency', divines: 2 })
     expect(est.has('Lonely')).toBe(false)
   })
+
+  it('no tier estimate for a Precursor tablet: graded by rarity, not a stackable (Abyss Tablet read 129 ex)', async () => {
+    const { neverSinkTiers } = await import(/* @vite-ignore */ SCRIPT)
+    const tiered = (text: string) => [...(neverSinkTiers(text) as Map<string, Set<string>>).values()].flatMap(s => [...s])
+    const real = tiered(zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink2/2-SEMI-STRICT.filter.gz'))).toString('utf8'))
+    expect(real.filter(n => / Tablet$/.test(n))).toEqual([])
+    // The reference filter files them with the fragments, beside real stackables.
+    const block = 'Show # $type->fragments->generic $tier->a !fragments_a\n\tBaseType == "Abyss Tablet" "Breach Tablet" "Breachstone" "Idol of Estazunti"\n'
+    expect(tiered(block)).toEqual(['Breachstone', 'Idol of Estazunti'])
+  })
 })
 
 describe('the committed table (0.5\'s first days on poe.ninja)', () => {
@@ -202,5 +212,9 @@ describe('the committed table (0.5\'s first days on poe.ninja)', () => {
     expect(t.items.some(r => r[0] === 'Runes')).toBe(true)
     expect(t.items.some(r => r[0].startsWith('Unique') && r[2])).toBe(true)
     expect(t.items.filter(r => r[4] === 0).length).toBeGreaterThan(300)
+  })
+  it('has no Precursor tablet base: only unique tablets, by their own name', () => {
+    expect(t.items.filter(r => !r[0].startsWith('Unique') && / Tablet$/.test(r[1]))).toEqual([])
+    expect(t.items.some(r => r[0] === 'UniqueTablet' && r[2] === 'Abyss Tablet')).toBe(true)
   })
 })

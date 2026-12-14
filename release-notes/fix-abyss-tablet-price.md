@@ -1,0 +1,1 @@
+- PoE 2: a plain Precursor tablet (Abyss Tablet, Breach Tablet) no longer shows a guessed price of nearly a divine in Ctrl+Space. Unique tablets keep their poe.ninja price.

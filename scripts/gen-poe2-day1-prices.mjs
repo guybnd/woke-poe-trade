@@ -165,6 +165,10 @@ const round = v => v >= 100 ? Math.round(v) : Number(v.toPrecision(3))
 const TIER_TYPES = /^(currency|fragments|sockets|gems->lineage|verisium|miscmapitemsextra)/
 // NeverSink's hide tiers lump many real tiers together: no estimate from them.
 const SKIP_TIERS = /leveling|suppl|hide/
+// Precursor tablets sit in NeverSink's fragment tiers, but they aren't
+// stackables: each is graded by rarity and mods, and poe.ninja prices none by
+// name. A tier's price on the plain base read as 129 exalts for an Abyss Tablet.
+const NOT_STACKABLE = / Tablet$/
 export function neverSinkTiers (text) {
   const groups = new Map()
   let key = null
@@ -177,7 +181,7 @@ export function neverSinkTiers (text) {
     if (!bt) continue
     const names = [...bt[1].matchAll(/"([^"]+)"/g)].map(m => m[1])
     if (!groups.has(key)) groups.set(key, new Set())
-    for (const n of names) groups.get(key).add(n)
+    for (const n of names) if (!NOT_STACKABLE.test(n)) groups.get(key).add(n)
   }
   return groups
 }
