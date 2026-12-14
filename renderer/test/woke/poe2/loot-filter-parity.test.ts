@@ -128,6 +128,10 @@ describe('levelling in PoE 2', () => {
     // Area 20: two newer sizes (Greater, Grand) drop: Medium hides.
     expect(at('Medium Mana Flask', 20)).toMatchObject({ visibility: 'Hide', type: 'woke->levelling' })
     expect(at('Grand Mana Flask', 20)).toMatchObject({ visibility: 'Show', tier: 's3' })
+    // Its map icon is the flasks' small pink raindrop, not the gear hexagon
+    // (Guy 2026-12-14).
+    expect(at('Grand Mana Flask', 20).block?.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['2', 'Pink', 'Raindrop'])
+    expect(verdict(doc, gear('Life Flasks', 'Magic', 'Lesser Life Flask'), 2).block?.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['2', 'Pink', 'Raindrop'])
   })
   it('boots with movement speed show louder', () => {
     const doc = poe2Filter('3-STRICT')

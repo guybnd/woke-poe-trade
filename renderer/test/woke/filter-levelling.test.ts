@@ -301,6 +301,19 @@ describe('levelling flasks', () => {
     expect(lvStep(flask('Life Flasks', 'Grand Life Flask', 70))).toBeNull()
   })
 
+  // Guy 2026-12-14: the gear's white hexagon on a flask was loud and read as
+  // gear; flasks keep their own small pink raindrop.
+  it('a loud levelling flask gets the small pink raindrop, never the gear hexagon', () => {
+    const icon = (f: ItemFacts) => matchItem(doc, f).final?.block.actions.find(x => x.key === 'MinimapIcon')?.args
+    expect(icon(flask('Life Flasks', 'Grand Life Flask', 20))).toEqual(['2', 'Pink', 'Raindrop'])
+    expect(icon(flask('Mana Flasks', 'Eternal Mana Flask', 66))).toEqual(['2', 'Pink', 'Raindrop'])
+    expect(icon(flask('Utility Flasks', 'Quicksilver Flask', 30))).toEqual(['2', 'Pink', 'Raindrop'])
+    const flaskIcons = doc.blocks.filter(b => b.kind === 'block' && b.type === LV_GEAR_TYPE && b.conditions.some(c => c.key === 'Class' && c.values.some(v => /Flasks|Tinctures/.test(v))))
+      .flatMap(b => b.kind === 'block' ? b.actions.filter(x => x.key === 'MinimapIcon').map(x => x.args[2]) : [])
+    expect(flaskIcons.length).toBeGreaterThan(0)
+    expect(new Set(flaskIcons)).toEqual(new Set(['Raindrop']))
+  })
+
   it('utility flasks until maps, Quicksilver louder', () => {
     expect(lvStep(flask('Utility Flasks', 'Quicksilver Flask', 30))).toBe(3)
     expect(lvStep(flask('Utility Flasks', 'Ruby Flask', 30))).toBe(2)

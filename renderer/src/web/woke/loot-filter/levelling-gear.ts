@@ -234,7 +234,15 @@ export const LV_FLASK_SIZES2: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<
 // two newest that drop in the area, the newest louder with a sound in the
 // levels it is new; older sizes without quality hide. Every utility flask
 // until maps, Quicksilver louder.
-function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[]) => void, from: (lo: number, hi?: number) => FilterCondition[] | null) {
+// A levelling flask's map icon is the flasks' own small pink raindrop (Guy
+// 2026-12-14: the gear's white hexagon was loud and read as gear), the one
+// the Gear tab's flasks and the Loot tab's flask rows use on Classic.
+export const LV_FLASK_ICON = ['2', 'Pink', 'Raindrop']
+export function flaskLvActions (step: CStep, rgb: readonly number[]): FilterAction[] {
+  return gearActions(step, rgb).map(x => x.key === 'MinimapIcon' ? { ...x, args: [...LV_FLASK_ICON] } : x)
+}
+
+function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => void, from: (lo: number, hi?: number) => FilterCondition[] | null) {
   const plain = cond('Rarity', '', ['Normal', 'Magic'])
   const rgbOf = (r: string) => RARITY_RGB[r]
   // The last levelling area: 67 in PoE 1, 64 in PoE 2 (waystones from 65).
@@ -247,7 +255,7 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
       for (const r of ['Normal', 'Magic']) {
         const one = [cond('Rarity', '', [r]), cond('Class', '==', [cls]), cond('BaseType', '==', [base])]
         const isNew = from(drop, Math.min(last, next - 1))
-        push(isNew && [...isNew, ...one], 3, `${base}, the newest size`, rgbOf(r))
+        push(isNew && [...isNew, ...one], 3, `${base}, the newest size`, rgbOf(r), flaskLvActions(3, rgbOf(r)))
         const second = next <= last ? from(next, Math.min(last, after - 1)) : null
         push(second && [...second, ...one], 2, `${base}, one of the two newest sizes`, rgbOf(r))
       }
@@ -258,7 +266,7 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
   // PoE 2 has no utility flasks or tinctures (charms have their own section).
   const lv = poe2 ? null : lvConds(cfg)
   for (const r of ['Normal', 'Magic']) {
-    push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Utility Flasks']), cond('BaseType', '==', ['Quicksilver Flask'])], 3, 'Quicksilver Flasks', rgbOf(r))
+    push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Utility Flasks']), cond('BaseType', '==', ['Quicksilver Flask'])], 3, 'Quicksilver Flasks', rgbOf(r), flaskLvActions(3, rgbOf(r)))
     push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Utility Flasks'])], 2, 'utility flasks', rgbOf(r))
     push(lv && [...lv, cond('Rarity', '', [r]), cond('Class', '==', ['Tinctures'])], 2, 'tinctures', rgbOf(r))
   }
