@@ -12,7 +12,7 @@ export type { FilterProfile }
 // behaviour, notices, the rule list's view) is shared.
 export const PROFILE_KEYS = [
   'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedLootSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
   'priceTiers', 'safetyNet', 'neversink', 'ownBase', 'strictAuto', 'rules', 'presets',
   'healthDismissed', 'netDismissed'
 ] as const satisfies ReadonlyArray<keyof LootFilterWidget>
@@ -100,6 +100,7 @@ export function blankProfileData (w: LootFilterWidget): ProfileData {
   delete data.savedBuildSig
   delete data.savedExtraSig
   delete data.savedClusterSig
+  delete data.savedLootSig
   delete data.savedUserSig
   delete data.savedSourceHash
   delete data.savedSettings
@@ -121,6 +122,7 @@ export function addProfile (w: LootFilterWidget, name: string, from: 'copy' | 'b
   delete data.savedExtraSig
   delete data.savedUserSig
   delete data.savedClusterSig
+  delete data.savedLootSig
   delete data.savedSettings
   delete data.savedStepTs
   delete data.savedLevel

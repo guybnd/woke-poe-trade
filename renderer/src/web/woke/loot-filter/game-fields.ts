@@ -15,7 +15,7 @@ const LOOT_FILTER_TYPE = 'woke-loot-filter'
 
 export const LOOT_GAME_FIELDS = [
   'folder', 'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion', 'fallbackAreaLevel',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedUserSig', 'savedPricesAt', 'savedPricesLeague',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedLootSig', 'savedUserSig', 'savedPricesAt', 'savedPricesLeague',
   'noApp', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'priceTiers', 'safetyNet', 'history',
   'neversink', 'ownBase', 'ownBaseSavePending', 'strictAuto', 'rules', 'presets', 'healthDismissed', 'netDismissed',
   'ruleNav', 'timeline', 'noticesOff', 'noticesSeen', 'profiles', 'activeProfile', 'lastProfileId', 'lootFresh'

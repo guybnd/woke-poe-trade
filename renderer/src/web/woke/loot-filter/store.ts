@@ -49,8 +49,8 @@ import type { BaseVerdict } from './safety'
 import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
-import { normalizeHold, sameHold, STEP_HOLD_DOC } from './step-hold'
-import type { StepHold } from './step-hold'
+import { answerReview, normalizeHold, sameHold, STEP_HOLD_DOC } from './step-hold'
+import type { PriceReview, StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
@@ -139,6 +139,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // NeverSink rules the Gear page's table replaced (0 while it's off).
   const gearReplaced = ref(0)
   const clusterSig = ref('')
+  // The Loot tab's rules, hashed (compose.ts lootSig): prices step these.
+  const lootSig = ref('')
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
@@ -394,6 +396,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     stepHoldRead = true
     if (baseText.value != null && cfg().presets.currency.on) rebuild()
   })
+  // Review price moves (step-hold.ts): what waits on the Prices tab, and
+  // what you kept, as the last build of the written filter found them.
+  const priceReview = shallowRef<PriceReview[]>([])
+  const reviewCount = computed(() => cfg().presets.currency.review ? priceReview.value.filter(m => !m.kept).length : 0)
+  // Apply, Keep or Let it move. The filter then follows like any price change:
+  // written by itself when nothing of yours is unsaved.
+  function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: 'apply' | 'keep' | 'unkeep') {
+    if (!stepHold.value || !moves.length) return
+    saveStepHold(answerReview(stepHold.value, moves, how))
+    if (baseText.value != null) rebuild()
+  }
   function saveStepHold (next: StepHold | null) {
     if (!next || sameHold(stepHold.value, next)) return
     stepHold.value = next
@@ -440,9 +453,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
-      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now() } : null
+      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review === true } : null
     })
-    if (opts.save) saveStepHold(c.stepHold)
+    if (opts.save) {
+      saveStepHold(c.stepHold)
+      priceReview.value = c.priceReview
+    }
     return c
   }
 
@@ -469,6 +485,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     presetChanges.value = c.presetChanges
     gearReplaced.value = c.gearReplaced
     clusterSig.value = c.clusterSig
+    lootSig.value = c.lootSig ? hash(c.lootSig) : ''
     presetList.value = c.presetSig
     statuses.value = cfg().edits.map(e => c.results.get(e.id)!)
     // Our own filter has no NeverSink tiers: a change saved against one never
@@ -1246,16 +1263,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Saves run one at a time: two quick fixes in a row must not race for the
   // same temp file, and the last one writes the latest edits.
   let saveQueue: Promise<unknown> = Promise.resolve()
-  function save (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean } = {}): Promise<boolean> {
+  // follow: a write of rules that follow prices by themselves (the Loot
+  // tab's steps, cluster prices), which never read as unsaved.
+  function save (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean } = {}): Promise<boolean> {
     const run = saveQueue.then(() => saveNow(opts))
     saveQueue = run.catch(() => {})
     return run
   }
 
-  async function saveNow (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean }): Promise<boolean> {
+  async function saveNow (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean }): Promise<boolean> {
     if (!doc.value || baseText.value == null) return false
     // Queued behind other saves: look again now it's this one's turn.
-    if (opts.noReload && ((!dirty.value && !sourceChanged.value) || !mayAutoSave())) return false
+    if (opts.noReload && ((!dirty.value && !sourceChanged.value && !opts.follow) || !mayAutoSave())) return false
     problems.value = validateFilter(doc.value)
     if (problems.value.length) {
       error.value = `Not saved, the game would reject it: ${describeProblem(problems.value[0])}${problems.value.length > 1 ? ` (and ${problems.value.length - 1} more)` : ''}`
@@ -1281,6 +1300,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         extra: extraSig(),
         user: userSig(),
         cluster: clusterSig.value,
+        loot: lootSig.value,
         source: sourceStamp(baseText.value),
         edits: cfg().edits,
         moves: cfg().priceTiers.moves,
@@ -1314,6 +1334,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedBuildSig = written.build
       cfg().savedExtraSig = written.extra
       cfg().savedClusterSig = written.cluster
+      cfg().savedLootSig = written.loot
       cfg().savedUserSig = written.user
       cfg().savedSettings = written.settings
       cfg().savedStepTs = written.stepTs
@@ -1446,10 +1467,21 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Cluster prices from poe.ninja: like the net, they reach the file by
   // themselves when nothing of yours is unsaved. They never make the editor
   // read "unsaved": they live in memory, and come a moment after each start.
+  // The Loot tab's steps the same way: a price that moves an item (after its
+  // day, or your Apply in review mode) reaches the file by itself. Never
+  // "unsaved": it follows prices, as the net does.
+  watch(lootSig, (sig) => {
+    if (!sig || sig === cfg().savedLootSig || baseText.value == null) return
+    // Only on live prices: before they load, the Loot tab runs on guesses.
+    if (!cfg().presets.currency.on || prices.lootLookup?.value == null || pricesTooOld.value) return
+    if (!outputSaved.value || dirty.value || !mayAutoSave()) return
+    save({ noReload: true, follow: true }).catch(() => {})
+  }, { flush: 'post' })
+
   watch(clusterSig, (sig) => {
     if (!sig || sig === (cfg().savedClusterSig ?? '') || baseText.value == null) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
-    save({ noReload: true }).catch(() => {})
+    save({ noReload: true, follow: true }).catch(() => {})
   }, { flush: 'post' })
   // poe.ninja updates hourly; so do these while the editor's filter is loaded.
   const clusterTimer = setInterval(() => { if (baseText.value != null) loadClusterPrices(prices.currentLeague.value) }, 30 * 60 * 1000)
@@ -1540,6 +1572,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     problems,
     applyPrices,
     stepHold,
+    priceReview,
+    reviewCount,
+    answerPrices,
     lockItem,
     unmovePrice,
     goToStep,

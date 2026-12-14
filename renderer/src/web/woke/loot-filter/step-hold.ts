@@ -17,6 +17,12 @@
 // Strictness or a ruler (the steps are worked out again from the held price;
 // a level where both prices share a step shows today's but keeps the hold).
 // Guesses (est.) and rows with no price aren't held.
+//
+// Review price moves (Guy 2026-12-15, optional, off by default): a price
+// that would put an item on other steps never moves it by itself, whatever
+// the buffer, the day or a 3x jump say. It waits on the Prices tab until you
+// Apply it (the item takes today's price) or Keep it (it stays put until
+// the price moves it to yet other steps).
 import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
@@ -44,6 +50,26 @@ export interface StepHold {
   // Items counting at their reference price in the last build instead of
   // today's (what the Loot tab marks "held").
   h?: Record<string, 1>
+  // Review mode: items whose move waits for you.
+  r?: Record<string, 1>
+  // Review mode: items you kept where they are, with the price (chaos each,
+  // before your bias) you kept them at. A move to other steps than that
+  // price's asks again.
+  k?: Record<string, number>
+}
+
+// One price move the Prices tab lists in review mode (or one you kept).
+export interface PriceReview {
+  key: string
+  name: string
+  cat: string
+  // The price it counts at, and poe.ninja's now (chaos each, before your bias).
+  ref: number
+  live: number
+  // The step one of it shows at (0 hidden, 1 Small .. 5 Tink): now, and if moved.
+  from: number
+  to: number
+  kept?: true
 }
 
 // What the Loot tab shows on a held item.
@@ -54,6 +80,9 @@ export interface HeldInfo {
   ref?: number
   // Since when the new price has cleared the line (absent: not by enough yet).
   since?: number
+  // Review mode: waiting on the Prices tab, or kept there by you.
+  review?: true
+  kept?: true
 }
 
 export function holdKey (it: Pick<CurrencyItem, 'type' | 'name' | 'cat' | 'uniques'>): string {
@@ -67,16 +96,23 @@ function holdable (it: CurrencyItem): boolean {
   return !it.est && !it.own && !it.none && !it.free && it.fixed == null && it.type !== 'gold' && it.chaos > 0
 }
 
+// The step one item shows at: the top step a single one reaches.
+export function oneStep (stacks: ReadonlyArray<number | null>): number {
+  for (let i = stacks.length - 1; i >= 0; i--) if (stacks[i] != null && stacks[i]! <= 1) return i + 1
+  return 0
+}
+
 const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.mult ?? 1
 
 // Works out which items keep their old price. `hold` null: nothing saved yet
 // (or another league), so every item starts at today's price. Entries for
 // items not priced in this build (a price gone thin for a while, a list not
 // loaded yet) are carried over untouched, so they keep their hold.
-export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number): { items: CurrencyItem[], next: StepHold } {
+export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review = false): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
   const prev = hold && hold.league === league ? hold : null
-  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {} }
+  const next: StepHold = { league, p: { ...prev?.p }, s: {}, h: {}, ...(review ? { r: {}, k: {} } : {}) }
   const seen = new Set<string>()
+  const listed: PriceReview[] = []
   const out = items.map(it => {
     if (!holdable(it)) return it
     const mult = multOf(cfg.items, it.name)
@@ -87,6 +123,25 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     // Counts at today's price; `ref` stays what steps are judged from.
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
+    if (review) {
+      const stacks = (chaos: number) => stacksFor({ ...it, chaos: chaos * mult }, cfg)
+      const oldS = stacks(was)
+      const newS = stacks(live)
+      // Same steps: as below, today's price shows and nothing asks.
+      if (JSON.stringify(newS) === JSON.stringify(oldS)) return take(live > was * (1 + HOLD_UP) || live * (1 + HOLD_DOWN) < was ? live : was)
+      next.p[key] = was
+      next.h![key] = 1
+      const kept = prev?.k?.[key]
+      const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from: oneStep(oldS), to: oneStep(newS) }
+      if (kept != null && JSON.stringify(stacks(kept)) === JSON.stringify(newS)) {
+        next.k![key] = kept
+        listed.push({ ...row, kept: true })
+        return { ...it, chaos: was * mult, held: { live, kept: true } }
+      }
+      next.r![key] = 1
+      listed.push(row)
+      return { ...it, chaos: was * mult, held: { live, review: true } }
+    }
     if (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
@@ -109,7 +164,25 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     return now - since >= HOLD_MS ? take(live) : held(since)
   })
   for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
-  return { items: out, next }
+  if (review) for (const [key, at] of Object.entries(prev?.k ?? {})) if (!seen.has(key)) next.k![key] = at
+  return { items: out, next, review: listed }
+}
+
+// Your answer on the Prices tab: Apply moves the items to today's price (the
+// steps it gives), Keep holds them where they are, Let it move asks again.
+export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: 'apply' | 'keep' | 'unkeep'): StepHold {
+  const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k } }
+  for (const m of moves) {
+    if (how === 'apply') {
+      next.p[m.key] = m.live
+      delete next.h![m.key]
+      delete next.s[m.key]
+      delete next.k![m.key]
+    } else if (how === 'keep') next.k![m.key] = m.live
+    else delete next.k![m.key]
+    delete next.r![m.key]
+  }
+  return next
 }
 
 // The Loot tab's rows: the prices the filter counts them at (holdSteps ran
@@ -122,7 +195,8 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null): Currenc
     const was = hold.p[key]
     if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
-    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}) } }
+    const mark = hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : {}
+    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}), ...mark } }
   })
 }
 
@@ -139,13 +213,22 @@ export function normalizeHold (x: unknown): StepHold | null {
   const h = x as Partial<StepHold>
   if (typeof h.league !== 'string' || !h.p || typeof h.p !== 'object') return null
   const nums = (o: unknown, ok: (v: number) => boolean) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && ok(v))) as Record<string, number>
-  return { league: h.league, p: nums(h.p, v => v > 0), s: nums(h.s, v => v !== 0), h: nums(h.h, v => v === 1) as Record<string, 1> }
+  return {
+    league: h.league,
+    p: nums(h.p, v => v > 0),
+    s: nums(h.s, v => v !== 0),
+    h: nums(h.h, v => v === 1) as Record<string, 1>,
+    ...(h.r ? { r: nums(h.r, v => v === 1) as Record<string, 1> } : {}),
+    ...(h.k ? { k: nums(h.k, v => v > 0) } : {})
+  }
 }
 
 // The hover on a held price in the Loot tab.
 export function heldTitle (h: HeldInfo, at = new Date()): string {
   // In the Loot tab's unit (exalts in PoE 2).
   const c = (n: number) => lootPriceText(n)
+  if (h.review) return `Waiting for you: poe.ninja says ${c(h.live)} now. Apply or Keep it on the Prices tab.`
+  if (h.kept) return `You kept it here: poe.ninja says ${c(h.live)} now. A price that moves it to other steps asks again.`
   const lead = `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
   if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for a day.`
   const when = new Date(h.since + HOLD_MS)

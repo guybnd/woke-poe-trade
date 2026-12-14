@@ -36,7 +36,7 @@ export const GOTO_SPOTS = {
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
   'woke-pob-builds': { 'import': 'builds', 'uncut-gems': 'builds', 'weapon-sets': 'builds', 'gem-view': 'builds' },
   'woke-regex-library': { generate: 'list' },
-  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'poe2-pages': 'editor', 'poe2-tiers': 'editor', 'poe2-preview': 'editor', 'poe2-charms': 'editor', 'poe2-gear': 'editor', 'poe2-safety': 'editor', 'noapp-copy': 'editor' }
+  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'poe2-pages': 'editor', 'poe2-tiers': 'editor', 'poe2-preview': 'editor', 'poe2-charms': 'editor', 'poe2-gear': 'editor', 'poe2-safety': 'editor', 'noapp-copy': 'editor', 'price-review': 'editor' }
 } as const satisfies { [T in keyof typeof GOTO_TARGETS]?: Record<string, keyof typeof GOTO_TARGETS[T]> }
 
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
@@ -44,6 +44,7 @@ export const GOTO_SPOTS = {
 export const NEWS_SPOTS: Record<string, string> = {
   'regex-library-poe2-list': 'generate',
   'loot-poe2-port': 'poe2-pages',
+  'loot-filter-price-review': 'price-review',
   'loot-poe2-levelling': 'loot-levelling',
   'loot-poe2-gear-tab': 'editor-tabs',
   'loot-offhand-chips': 'loot-levelling',

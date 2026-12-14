@@ -41,7 +41,7 @@ import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
 import type { CurrencyItem, CurrencySettings } from './currency-weights'
 import { holdSteps } from './step-hold'
-import type { StepHold } from './step-hold'
+import type { PriceReview, StepHold } from './step-hold'
 import type { BaseRow } from './weights'
 import { keepPoe2Conditions } from './game-conditions'
 
@@ -93,7 +93,8 @@ export interface ComposeInput {
   ownBase?: boolean
   // Sticky steps (step-hold.ts): the prices items counted at last time, for
   // this league. Absent: prices step as they are (tests, before it's read).
-  stepHold?: { hold: StepHold | null, league: string, now: number } | null
+  // review: Review price moves is on (step-hold.ts).
+  stepHold?: { hold: StepHold | null, league: string, now: number, review?: boolean } | null
   // League start mode's cap (league-start.ts), or null when it's off.
   startCap?: number | null
   // Which game the filter is for: PoE 2 writes onto its own skeleton
@@ -123,6 +124,9 @@ export interface Composed {
   gearReplaced: number
   // What the cluster price rules name after following prices ('' when untouched).
   clusterSig: string
+  // The Loot tab's rules as written (what prices step): the store writes the
+  // file by itself when only these moved (store.ts lootSig).
+  lootSig: string
   // Rules the rare weights wrote (0 when off), and about how many characters.
   weightRules: number
   weightChars: number
@@ -135,6 +139,8 @@ export interface Composed {
   currencyItems: CurrencyItem[]
   // What sticky steps counted each item at in this build (null: not run).
   stepHold: StepHold | null
+  // Review mode: the price moves waiting for you, and the ones you kept.
+  priceReview: PriceReview[]
 }
 
 // One name the game doesn't know in a BaseType list and it refuses the whole
@@ -186,10 +192,12 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   const level = shownLevel(migrated.currency, next.strictness)
   const cur = { ...migrated.currency, items: { ...migrated.currency.items, ...specialCaseEdits(cfg.presets.weights, migrated.currency.items, level) } }
   let stepHold: StepHold | null = null
+  let priceReview: PriceReview[] = []
   const sh = cfg.stepHold
   const adjust = sh ? (items: CurrencyItem[], eff: CurrencySettings) => {
-    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now)
+    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review === true)
     stepHold = r.next
+    priceReview = r.review
     return r.items
   } : undefined
   const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices, adjust)
@@ -325,7 +333,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
-  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold }
+  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: currency?.blocks.length ? JSON.stringify(currency.blocks.map(b => [b.type, b.tier, b.disabled, b.conditions])) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
 }
 
 // Each special row's step from its points on the Gear line at this level.

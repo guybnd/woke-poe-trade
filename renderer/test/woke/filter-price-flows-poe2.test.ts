@@ -42,6 +42,10 @@ const P = {
   safety: shallowRef<PriceLookup | null>(null),
   net2: shallowRef<((doc: FilterDoc) => NetList) | null>(null),
   currentLeague: shallowRef<string | null>('Allflame'),
+  league: shallowRef<string | null>(null),
+  items: shallowRef<never[]>([]),
+  breakdown: shallowRef(null),
+  pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
@@ -68,9 +72,12 @@ const prices = (list: Record<string, number>): PriceLookup => (_, base) => list[
 const VALUABLE = prices({ 'House of Mirrors': 1000, 'The Doctor': 900, 'The Hermit': 50, 'The Lover': 40, 'Rain of Chaos': 300, 'The Carrion Crow': 0.01 })
 
 let host: FakeHost
+import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
+import { ownTables } from '@/web/woke/loot-filter/own-lists'
 beforeAll(loadGameData)
+beforeAll(async () => { await setupPoe2Filter(); ownTables.value = poe2.own })
 beforeAll(() => { lootGame.value = 'poe2'; activeGame.value = 'poe2' })
-afterAll(() => { lootGame.value = 'poe1'; activeGame.value = 'poe1' })
+afterAll(() => { lootGame.value = 'poe1'; activeGame.value = 'poe1'; ownTables.value = null })
 beforeEach(() => {
   host = fakeHost()
   sent.host = host
@@ -79,6 +86,7 @@ beforeEach(() => {
   P.lookup.value = null
   P.safety.value = null
   P.net2.value = null
+  P.league.value = null
   P.currentLeague.value = 'Allflame'
   P.updatedAt.value = null
 })
@@ -114,8 +122,8 @@ const written = () => parseFilter(host.files.get(OUTPUT)!)
 const netBases = () => written().blocks.filter(b => b.type === SAFETY_RULE_TYPE).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)
 const settled = async () => { await nextTick(); await nextTick(); await new Promise(resolve => setTimeout(resolve, 0)) }
 
-// A list as PoE 2's net2 makes it: Rain of Chaos is hidden and worth it.
-const NET: (doc: FilterDoc) => NetList = () => ({ plain: ['Rain of Chaos'], unique: [] })
+// A list as PoE 2's net2 makes it.
+const NET: (doc: FilterDoc) => NetList = () => ({ plain: ['Mirror of Kalandra'], unique: [] })
 
 describe('PoE 2: the net follows prices into the file', () => {
   it('writes a new list by itself when nothing of yours is unsaved', async () => {
@@ -124,7 +132,7 @@ describe('PoE 2: the net follows prices into the file', () => {
     expect(netBases()).toEqual([])
     P.net2.value = NET
     await settled()
-    expect(netBases()).toEqual(['Rain of Chaos'])
+    expect(netBases()).toEqual(['Mirror of Kalandra'])
     expect(store.dirty.value).toBe(false)
   })
 
@@ -149,3 +157,52 @@ describe('PoE 2: the net follows prices into the file', () => {
   })
 })
 
+
+// Review price moves (step-hold.ts): with it on, a price that moves an item
+// to another Loot step waits for Apply, then reaches the file by itself.
+// Each rule that names the item, with its stack size: where it shows.
+const where = (name: string) => written().blocks.filter(b => b.conditions.some(c => c.key === 'BaseType' && c.values.includes(name))).map(b => `${b.tier}${b.conditions.filter(c => c.key === 'StackSize').map(c => c.op + c.values.join()).join()}`).join(',')
+
+describe('PoE 2: review price moves', () => {
+  it('a price move waits, and Apply writes it', async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    config.presets.currency.review = true
+    await settled()
+    await store.save()
+    await settled()
+    const before = where('Orb of Annulment')
+    expect(before).not.toBe('')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    expect(store.priceReview.value).toEqual([expect.objectContaining({ name: 'Orb of Annulment', ref: 1, live: 500 })])
+    expect(store.reviewCount.value).toBe(1)
+    expect(where('Orb of Annulment')).toBe(before)
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    expect(store.reviewCount.value).toBe(0)
+    expect(where('Orb of Annulment')).not.toBe(before)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('without review, the move reaches the file by itself once it applies', async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    await settled()
+    await store.save()
+    await settled()
+    const before = where('Orb of Annulment')
+    // A 3x jump applies at once (no day's wait).
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    await settled()
+    expect(store.priceReview.value).toEqual([])
+    expect(where('Orb of Annulment')).not.toBe(before)
+    expect(store.dirty.value).toBe(false)
+  })
+})

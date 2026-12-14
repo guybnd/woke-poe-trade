@@ -11,6 +11,7 @@ import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, pr
 import type { PriceLookup, PriceMove } from '@/web/woke/loot-filter/economy'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
+import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
 import type { FakeHost } from '../helpers/filter-host'
 
 const sent = vi.hoisted(() => ({ chat: [] as string[], log: null as null | ((lines: unknown[]) => void), host: null as FakeHost | null, toasts: [] as string[] }))
@@ -36,6 +37,10 @@ const P = {
   get lootLookup () { return P.lookup },
   safety: shallowRef<PriceLookup | null>(null),
   currentLeague: shallowRef<string | null>('Allflame'),
+  league: shallowRef<string | null>(null),
+  items: shallowRef<never[]>([]),
+  breakdown: shallowRef(null),
+  pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
@@ -511,5 +516,61 @@ describe('planning moves', () => {
     // Stored from t3, but this version has the item in t2 already.
     expect(applyPriceMoves(d, [{ type: 'divination', base: 'The Hermit', from: 't3', to: 't1', chaos: 500 }])).toBe(0)
     expect(d.blocks.find(b => b.tier === 't2')!.conditions.find(c => c.key === 'BaseType')!.values).toContain('The Hermit')
+  })
+})
+
+// Our own filter's Loot steps follow prices into the file by themselves, and
+// with Review price moves on they wait for Apply (step-hold.ts). PoE 2's side
+// is in filter-price-flows-poe2.test.ts.
+describe('own filter: Loot steps follow prices into the file', () => {
+  // Our own filter's file (no source file in this folder).
+  const ownWritten = () => parseFilter([...host.files.values()][0])
+  const where = (name: string) => ownWritten().blocks.filter(b => b.conditions.some(c => c.key === 'BaseType' && c.values.includes(name))).map(b => `${b.tier}${b.conditions.filter(c => c.key === 'StackSize').map(c => c.op + c.values.join()).join()}`).join(',')
+  async function ownOpened (review: boolean) {
+    await loadOwnTables()
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const config = widget({ ownBase: true })
+    config.presets.currency.on = true
+    if (review) config.presets.currency.review = true
+    const store = make(() => config)
+    await store.load()
+    expect(host.files.size).toBe(0)
+    await settled()
+    await store.save()
+    await settled()
+    expect(host.files.size).toBe(1)
+    return { store, config }
+  }
+  afterEach(() => { P.league.value = null })
+
+  it('a move writes the file by itself, nothing unsaved', async () => {
+    const { store } = await ownOpened(false)
+    const before = where('Orb of Annulment')
+    expect(before).not.toBe('')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    await settled()
+    expect(where('Orb of Annulment')).not.toBe(before)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('with Review price moves on it waits for Apply', async () => {
+    const { store } = await ownOpened(true)
+    const before = where('Orb of Annulment')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    expect(store.reviewCount.value).toBe(1)
+    expect(where('Orb of Annulment')).toBe(before)
+    store.answerPrices(store.priceReview.value, 'keep')
+    await settled()
+    expect(store.reviewCount.value).toBe(0)
+    expect(where('Orb of Annulment')).toBe(before)
+    store.answerPrices(store.priceReview.value, 'unkeep')
+    await settled()
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    expect(where('Orb of Annulment')).not.toBe(before)
   })
 })

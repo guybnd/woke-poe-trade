@@ -136,6 +136,10 @@ export interface CurrencySettings {
   slotV: number
   // The tuning (tuning.ts): Standard (the default, unset) or Woke tuned.
   tuning?: TuningId
+  // Review price moves (step-hold.ts): a price that would move an item to
+  // other steps waits on the Prices tab for Apply or Keep. Off: prices move
+  // items by themselves (sticky steps).
+  review?: true
 }
 
 export type SectionMode = 'off' | 'auto' | 'always'
@@ -257,6 +261,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.goldSound === false ? { goldSound: false as const } : {}),
     ...(typeof c?.startOff === 'string' && c.startOff.length <= 100 ? { startOff: c.startOff } : {}),
     ...(c?.tuning === 'woke' ? { tuning: 'woke' as const } : {}),
+    ...(c?.review === true ? { review: true as const } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
     slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,

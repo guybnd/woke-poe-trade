@@ -295,6 +295,8 @@
     <!-- A filter file that isn't ours: its own rules, presets and price moves. -->
     <PresetsTab v-else-if="tab === 'presets'" :store="store" :config="config" />
     <GearTab v-else-if="tab === 'gear'" :store="store" :config="config" view="table" @open-rule="openRule" />
+    <!-- Our own filter: price moves to review (step-hold.ts review mode). -->
+    <PriceReviewTab v-else-if="tab === 'prices' && ours" :store="store" :config="config" />
     <PricesTab v-else-if="tab === 'prices'" :store="store" :config="config" :anchor="panel?.el" @open-rule="r => jumpTo(r.type, r.tier, r.base)" @open-loot="tab = 'currency'" />
 
     <!-- changes -->
@@ -411,6 +413,7 @@ import EquipmentTab from './EquipmentTab.vue'
 import PresetsTab from './PresetsTab.vue'
 import GearTab from './GearTab.vue'
 import PricesTab from './PricesTab.vue'
+import PriceReviewTab from './PriceReviewTab.vue'
 import LookPage from './LookPage.vue'
 import { CURRENCY_TYPE } from './currency-settings'
 import { TURN_OFF_IDS } from './notices'
@@ -578,7 +581,7 @@ const tabOptions = computed(() => [
   { value: 'weights', label: 'Gear', title: isPoe2Loot() ? 'Rare gear, charms and flasks by a score you tune, and base ranks' : 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' },
   { value: 'style', label: 'Style', title: 'The look and sound of the whole filter' },
   ...(ours.value
-    ? []
+    ? [{ value: 'prices', label: 'Prices', count: props.store.reviewCount.value || undefined, title: 'Review price moves: see what the market moved and Apply or Keep it' }]
     : [
         { value: 'rules', label: 'Rules', title: 'This filter file\'s own rules' },
         { value: 'gear', label: 'Drop tiers', count: props.config.presets.gear.on ? '✓' : undefined, title: 'Which magic and rare gear shows, by rank, rarity and drop tier' },
@@ -592,7 +595,7 @@ const tabOptions = computed(() => [
   { value: 'changes', label: 'History', count: props.config.edits.length + activePriceMoves.value }
 ])
 // Back to Loot when the profile switches to our own filter on a file's tab.
-watch(ours, o => { if (o && (tab.value === 'rules' || tab.value === 'presets' || tab.value === 'gear' || tab.value === 'prices')) tab.value = 'currency' })
+watch(ours, o => { if (o && (tab.value === 'rules' || tab.value === 'presets' || tab.value === 'gear')) tab.value = 'currency' })
 
 // Online filters are keyed "online:<id>" in the picker,
 // our own filter "own".
