@@ -1,1 +1,0 @@
-- Price check: listings that all ask in one currency no longer turn grey when there's no divine rate (they show as they are, with a note that there's no estimate without a rate). PoE 2: the divine rate now also comes from any of poe.ninja's price replies, so one reply failing no longer leaves every listing in divines out.
