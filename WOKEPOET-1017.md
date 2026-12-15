@@ -3,14 +3,14 @@ id: WOKEPOET-1017
 title: >-
   Craft helper: hovered item's tiers, free affixes, what each
   currency/essence/omen can add (PoE 1 + PoE 2)
-status: Todo
+status: Done
 priority: High
 effort: XL
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -37,7 +37,40 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-15T16:58:20.797Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-15T17:38:25.473Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t17-38-25-473z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1600 (merged as 73c8bcc4c0): the new Craft tool. Alt + V on
+      a hovered item shows its tiers, free slots, and what each currency,
+      essence, bone and omen can add, with exact chances, in both PoE 1 and PoE
+      2. PoE 1 data: new craft-mods.json from game files with real weights; PoE
+      2 uses mod-tiers.json. Proof: craft-engine.test.ts 20/20; craft.spec.ts
+      4/4 fake-game specs (PoE 1 body armour and map, PoE 2 ring and waystone)
+      with the tooltip and layout gates; full CI green. Also fixed master's red
+      font-floor test (price check chip captions now 11px). Not covered: the
+      real game, fossils/harvest/bench, influence/veiled mods,
+      maps/waystones/jewels (the window says there's no mod list).
+    date: '2026-12-15T17:38:29.589Z'
+    completionComment: true
+    id: c-2026-12-15t17-38-29-589z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-15T17:38:29.589Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T17:38:31.143Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1600'
+reviewState: null
 ---
 > **TL;DR** A new Craft tool like LazyPoe2 (github.com/andyanthoine/LazyPoe2): hover an item, press a key, see its prefixes/suffixes with tiers, free slots, every mod that can still roll (tier range at the item level, chance from spawn weights), and what each currency, essence and omen would add or remove. Works in PoE 1 and PoE 2. First version takes LazyPoe2's layout; Guy redesigns it later.
 
