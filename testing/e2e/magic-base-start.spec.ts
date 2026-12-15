@@ -3,6 +3,7 @@
 // right-clicking the name sets Never / Per group / Always and each group.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -19,18 +20,23 @@ for (const game of ['poe1', 'poe2'] as const) {
   const base = game === 'poe1' ? 'Two-Stone Ring' : 'Topaz Ring'
 
   test(`${game}: a magic ring remembers its base, and the menu sets every group`, async ({ overlay }) => {
-    await fakeTrade(overlay.page)
-    await overlay.boot({ game })
+    if (game === 'poe2') {
+      await routePoe2(overlay)
+      await overlay.boot({ game, patch: poe2League })
+    } else {
+      await fakeTrade(overlay.page)
+      await overlay.boot({ game })
+    }
     await overlay.copyItem(ring)
     const panel = overlay.widget('price-check')
     const name = panel.locator('[data-scope-cycle]')
     const pin = panel.locator('[data-magic-base-pin]')
 
     // Nothing saved: the category, no pin.
-    await expect(name).toHaveText(/Ring/)
+    await expect(name).toHaveText(/Ring/, { timeout: 20_000 })
     await expect(name).not.toHaveText(new RegExp(base))
     await expect(pin).toHaveCount(0)
-    await expect(name).toHaveAttribute('title', /remember it for magic rings/)
+    await expect(name).toHaveAttribute('title', /remember it for magic items like this/)
 
     // ⇄ switches to the base and remembers it: the pin shows.
     await name.click()

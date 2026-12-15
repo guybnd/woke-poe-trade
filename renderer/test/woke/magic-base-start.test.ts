@@ -15,7 +15,8 @@ vi.mock('@/web/Config', () => ({
 /* eslint-disable import-x/first */
 import { useGameReader } from '@/parser/Parser'
 import { createPresets } from '@/web/price-check/filters/create-presets'
-import { applyMagicBase, magicBasePrefs, setGroupOnBase, setMagicBaseMode } from '@/web/woke/price-insight/magic-base'
+import { applyMagicBase, magicBasePrefs } from '@/web/woke/price-insight/magic-base'
+import { setGroupOnBase, setMagicBaseMode } from '@/web/woke/price-insight/magic-base-menu'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
