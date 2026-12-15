@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-15T06:35:04.040Z'
     comment: Created ticket.
+    id: a-2026-12-15t06-35-04-040z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T06:52:54.876Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t06-52-54-876z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1577'
 ---
 > **TL;DR:** A one-click pin on each Loot tab row keeps that item showing at every stack size (at least Small), with a hint on the bar's striped part that says why stacks are hidden and offers the pin.
 
