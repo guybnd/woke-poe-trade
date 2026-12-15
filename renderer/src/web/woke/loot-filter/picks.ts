@@ -3,6 +3,10 @@
 import { computed, reactive, watch } from 'vue'
 import { runOf } from '../shared/picks'
 
+// A tick box that is an <input> has its own checked state; a role="checkbox"
+// button has none.
+const box = (t: EventTarget | null | undefined) => t != null && typeof (t as { checked?: unknown }).checked === 'boolean' ? t as { checked: boolean } : null
+
 export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t: T) => boolean = () => false) {
   const ticked = reactive(new Map<string, boolean>())
   // The row shift + click counts from; cleared when the list changes under it.
@@ -26,8 +30,8 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   function allOrNone (e?: Event) {
     const on = !all.value
     where(() => on)
-    const el = e?.target
-    if (el instanceof HTMLInputElement) el.checked = on
+    const el = box(e?.target)
+    if (el) el.checked = on
   }
 
   // Shift + click sets every row from the last box clicked to this one to this
@@ -36,8 +40,8 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   function click (e: MouseEvent, n: number) {
     const rows = list()
     if (n >= rows.length) return
-    const el = e.target
-    const on = el instanceof HTMLInputElement ? el.checked : !isPicked(rows[n])
+    const el = box(e.target)
+    const on = el ? el.checked : !isPicked(rows[n])
     const run = e.shiftKey && last != null && last < rows.length ? runOf(rows, rows[last], rows[n]) : null
     for (const t of run ?? [rows[n]]) ticked.set(key(t), on)
     last = n

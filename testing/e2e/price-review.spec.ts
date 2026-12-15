@@ -90,7 +90,7 @@ async function topBar (overlay: Overlay, label: string, count: number) {
   await expect(up.locator('[data-price-review-apply-all]')).toHaveText(/^Apply all \d+$/)
   await expect(up.locator('[data-price-review-count]')).toHaveText(/^\d+$/)
   const stick = () => up.evaluate(el => {
-    const bar = el.closest('[data-price-review]')!.querySelector('[data-price-review-tick-all]')!.parentElement!
+    const bar = el.closest('[data-price-review]')!.querySelector<HTMLElement>('[data-price-review-bar]')!
     const cs = getComputedStyle(el)
     return { position: cs.position, gap: Math.abs(parseFloat(cs.top) - bar.offsetHeight), size: parseFloat(cs.fontSize) }
   })

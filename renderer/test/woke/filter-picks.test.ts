@@ -50,4 +50,20 @@ describe('usePicks', () => {
     await nextTick()
     expect(p.picked.value).toEqual([])
   })
+
+  // The Prices tab's gold tick (Guy's pick tick=A) is a role="checkbox"
+  // button: no checked state of its own, so a click flips the row.
+  it('a tick button with no checked state flips its row, Shift too', () => {
+    const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    const p = usePicks(() => rows, r => r.id)
+    const btn = (shiftKey = false) => ({ target: {}, shiftKey }) as unknown as MouseEvent
+    p.click(btn(), 0)
+    expect(p.picked.value.map(r => r.id)).toEqual(['a'])
+    p.click(btn(true), 2)
+    expect(p.picked.value.map(r => r.id)).toEqual(['a', 'b', 'c'])
+    p.click(btn(), 1)
+    expect(p.picked.value.map(r => r.id)).toEqual(['a', 'c'])
+    p.allOrNone()
+    expect(p.all.value).toBe(true)
+  })
 })

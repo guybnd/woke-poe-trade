@@ -16,8 +16,9 @@
     </div>
 
     <template v-else>
-      <div :ref="barRef" :class="$style.bar">
-        <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" />
+      <div :ref="barRef" :class="$style.bar" data-price-review-bar>
+        <!-- In a box of its own: a 16px box beside 24px buttons isn't a second line of buttons (layout gate). -->
+        <span :class="$style.tickBox"><button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" /></span>
         <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
         <button v-if="shown.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
         <!-- A plain help icon, not another coin next to the tick boxes. -->
@@ -511,6 +512,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   background: transparent center / 80% no-repeat;
   cursor: pointer;
 }
+.tickBox { display: inline-flex; align-items: center; }
 .tick:hover:not(:disabled) { border-color: var(--w-accent); }
 .tick:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .tick:disabled { opacity: 0.45; cursor: default; }
