@@ -46,6 +46,7 @@ import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
 import { isPoe2Loot } from './loot-game'
+import { craftedOnly2 } from './crafted2'
 import { OWN_REST_TYPE, ownBottom, ownUniqueSpecials } from './own-base'
 import type { HeldInfo } from './step-hold'
 
@@ -97,6 +98,7 @@ export const CURRENCY_CATEGORIES: CurrencyCategory[] = [
   { id: 'cores2', name: 'Soul cores', art: 'Soul Core of Tacati' },
   { id: 'idols2', name: 'Idols', art: 'Bear Idol' },
   { id: 'augments2', name: 'Other augments', art: 'Ire of Aldur' },
+  { id: 'legacy2', name: 'Legacy runes (crafted, never drop)', art: 'Legacy of Ashrend' },
   { id: 'catalysts2', name: 'Catalysts', art: 'Flesh Catalyst' },
   { id: 'emotions2', name: 'Liquid emotions', art: 'Diluted Liquid Ire' },
   { id: 'splinters2', name: 'Splinters', art: 'Breach Splinter' },
@@ -358,13 +360,13 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // also world drops, from Uniques or High variance; Early league and
         // Chase uniques keep theirs. NeverSink's boss tier alone used to
         // decide it, and the Loot tab's own unique lists never use that tier.
-        const cat = p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
+        const cat = !p1 && craftedOnly2(name) ? 'uniqcraft2' : p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
         seen.set(name, {
           name,
           cls: UNIQUE_CLS,
           type: 'uniques',
           tier: b.tier,
-          cat: p?.drop?.chase.length && cat !== 'uniqboss' ? 'uniqchase' : cat,
+          cat: p?.drop?.chase.length && cat !== 'uniqboss' && cat !== 'uniqcraft2' ? 'uniqchase' : cat,
           chaos: (own ?? (priced ? p.chaos : thin)) * (edits[name]?.mult ?? 1),
           est: own == null && (!priced || Boolean(p?.day1)),
           ...(own != null ? { own: true } : {}),
@@ -1339,6 +1341,7 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   cores2: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
   idols2: { text: [225, 200, 160], color: 'Brown', shape: 'Circle' },
   augments2: { text: [200, 170, 255], color: 'Purple', shape: 'Circle' },
+  legacy2: { text: [175, 150, 215], color: 'Purple', shape: 'Circle' },
   catalysts2: { text: [120, 220, 230], color: 'Cyan', shape: 'Circle' },
   emotions2: { text: [255, 200, 90], color: 'Orange', shape: 'Circle' },
   splinters2: { text: [180, 220, 255], color: 'Cyan', shape: 'Circle' },

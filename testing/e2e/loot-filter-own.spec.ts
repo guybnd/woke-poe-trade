@@ -68,6 +68,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await expect(page.locator('[data-currency-cat="uniqboss"] [data-loot-section-mode]').getByRole('button', { name: /: Always show/ })).toBeVisible()
   await plain.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   await expect(plain.locator('[data-currency-item]').first()).toBeVisible()
+  // PoE 2's crafted-only sections (WOKEPOET-1005) never show in PoE 1.
+  await expect(page.locator('[data-currency-cat="uniqcraft2"]')).toHaveCount(0)
   await overlay.snap('loot tab, uniques')
   // Gems: a row per poe.ninja band (level, quality, corrupted); Exceptional is Always.
   await page.locator('[data-loot-class="gems"]').click()

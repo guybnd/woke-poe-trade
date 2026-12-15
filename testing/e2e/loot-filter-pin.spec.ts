@@ -12,16 +12,18 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
-// Opens every section on the page and returns the first row whose small
-// stacks hide (it has a striped piece that offers the pin).
+// Opens sections until a row whose small stacks hide shows (it has a striped
+// piece that offers the pin) and returns it. It stops at the first: opening
+// every PoE 2 section one click at a time ran past the test's 45 s limit.
 async function hiddenRow (page: Page) {
   const cats = page.locator('[data-currency-cat]')
   await expect(cats.first()).toBeVisible({ timeout: 20_000 })
-  for (let i = 0; i < await cats.count(); i++) {
+  const seg = page.locator('[data-loot-pin-seg]').filter({ visible: true }).first()
+  const total = await cats.count()
+  for (let i = 0; i < total && !await seg.isVisible(); i++) {
     const fold = cats.nth(i).locator('[aria-expanded="false"]').first()
     if (await fold.count()) await fold.click({ position: { x: 12, y: 10 } })
   }
-  const seg = page.locator('[data-loot-pin-seg]').first()
   await expect(seg).toBeVisible()
   return page.locator('[data-currency-item]').filter({ has: seg }).first()
 }

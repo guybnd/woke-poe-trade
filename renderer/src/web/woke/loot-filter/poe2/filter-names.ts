@@ -10,6 +10,7 @@ import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
+import { setRenamedAway } from '../step-pile'
 
 export interface FilterNamesFile {
   // The game version the names were read from; null before any were.
@@ -98,6 +99,14 @@ function namesNow (key: string, op: string, v: string, names: FilterNames): stri
 export function gameHasName (key: 'BaseType' | 'Class', value: string, names: FilterNames | null = filterNames.value): boolean | null {
   return names ? namesNow(key, '==', value, names).length > 0 : null
 }
+
+// A name a patch replaced (old to new in the list) and the game no longer has:
+// "Rune of Acrobatics", which the trade site still lists beside its new name
+// "Rune of Liberation". False with no list.
+export const renamedAway = (base: string, names: FilterNames | null = filterNames.value): boolean =>
+  !!names && base in names.renamed && !names.bases.has(base)
+
+setRenamedAway(base => renamedAway(base))
 
 // A base's name today, for an edit saved under an older one.
 export const baseNow = (base: string, names: FilterNames | null = filterNames.value): string =>
