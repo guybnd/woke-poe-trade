@@ -4,7 +4,7 @@ import { ModifierType } from '@/parser/modifiers'
 import { linesToStatStrings, tryParseTranslation } from '@/parser/stat-translations'
 import type { ItemCategory } from '@/parser'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
-import { pseudoRuleStats } from '@/web/price-check/filters/pseudo'
+import { pseudoRuleStats, ruleStatMatches } from '@/web/price-check/filters/pseudo'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
 import { roundRoll } from '@/web/price-check/filters/util'
 import { modDomain, modText, stripLinks, ListingItem, ListingMod } from './listing-tip'
@@ -277,7 +277,7 @@ export function listingStatValue (item: ListingItem | undefined, column: StatCol
   }
   const total = source.kind === 'total'
     ? sum(stats.flatMap(stat => {
-        const info = source.stats.find(s => s.ref === stat.ref)
+        const info = source.stats.find(s => ruleStatMatches(s.ref, stat.ref))
         return info ? [stat.value * (info.multiplier ?? 1)] : []
       }))
     : sum(stats
