@@ -1,0 +1,30 @@
+---
+id: WOKEPOET-1008
+title: 'Bug hunt 2026-12-15: 22 bugs in #1557–#1580'
+status: In Progress
+priority: High
+effort: None
+assignee: unassigned
+tags:
+  - bug
+  - loot-filter
+  - epic
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:33:32.313Z'
+    comment: Created ticket.
+    id: a-2026-12-15t07-33-32-313z
+subtasks:
+  - WOKEPOET-1009
+  - WOKEPOET-1010
+  - WOKEPOET-1011
+  - WOKEPOET-1012
+---
+> **TL;DR:** A read-through of today's 23 merged PRs found 22 bugs (10 high). Fixed in four PRs, one per subtask.
+
+Full findings with file:line and scenarios: `E:\Git\woke\scratch\bughunt-1215\findings.md`.
+
+Worst: price doubt checks almost never find poe.ninja's row; PoE 2 Extra socket shows corrupted gear; new PoE 2 players get Rare weights off; switching league wipes the price review and applies waiting drops; Show me for price review lands on the Loot tab.
