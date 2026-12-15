@@ -1,5 +1,5 @@
 // What a gear base's tooltip adds (Guy's pick I7 in the tooltip audit,
-// 2026-11-25): the item level its best tiers of the mods players care about
+// 2026-11-25): the item level the top tiers of the mods players care about
 // need, from public/data/mod-tiers.json. The uniques on the base are listed
 // by item-tip.ts. Pure; loaded on the first base hover.
 import type { TierData } from './mod-tiers'
@@ -36,17 +36,22 @@ const KEY_FAMILIES: Record<string, string> = {
   AllAttributes: 'All Attributes'
 }
 
-/** "Best tiers need item level 86 Movement Speed · 85 Suppression · 84 Resistances",
- *  the three highest levels; null when the data doesn't know the class. */
-export function topTierLine (data: TierData, key: string): TipLine | null {
+/** The item level the top tier of the mods players look at needs, three
+ *  levels at most, highest first:
+ *    Top tier needs
+ *    Movement Speed: item level 86
+ *    Suppression: item level 85
+ *  Each on its own line, the level marked as one: "86 Movement Speed" in a
+ *  row read like a roll (Guy, 15 Dec). Null when the data doesn't know the class. */
+export function topTierLines (data: TierData, key: string): TipLine[] | null {
   const rows = data.classes[key]
   if (!rows) return null
-  return topTierLineOf(rows.map(([, family, , level]) => ({ family, level })), KEY_FAMILIES)
+  return topTierLinesOf(rows.map(([, family, , level]) => ({ family, level })), KEY_FAMILIES)
 }
 
-/** The same line from a kind of gear's mods (PoE 2's mod tiers), with the
+/** The same lines from a kind of gear's mods (PoE 2's mod tiers), with the
  *  families to name. */
-export function topTierLineOf (mods: Iterable<{ family: string, level: number }>, families: Record<string, string>): TipLine | null {
+export function topTierLinesOf (mods: Iterable<{ family: string, level: number }>, families: Record<string, string>): TipLine[] | null {
   const top = new Map<string, number>()
   for (const { family, level } of mods) {
     const name = families[family]
@@ -56,12 +61,10 @@ export function topTierLineOf (mods: Iterable<{ family: string, level: number }>
   for (const [name, level] of top) byLevel.set(level, [...(byLevel.get(level) ?? []), name])
   const levels = [...byLevel.keys()].sort((a, b) => b - a).slice(0, 3)
   if (!levels.length) return null
-  const line: TipLine = [part('Best tiers need item level ', 'label')]
-  levels.forEach((level, i) => {
-    if (i) line.push(part(' · ', 'label'))
-    line.push(part(String(level), 'value'), part(` ${byLevel.get(level)!.slice(0, 3).join(', ')}`, 'label'))
-  })
-  return line
+  return [
+    [part('Top tier needs', 'label')],
+    ...levels.map((level): TipLine => [part(`${byLevel.get(level)!.slice(0, 3).join(', ')}: `, 'label'), part(`item level ${level}`, 'value')])
+  ]
 }
 
 // The game's words for the drop tiers T0..T5 (loot-filter/drop-tier.ts).

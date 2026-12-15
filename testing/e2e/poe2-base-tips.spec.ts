@@ -21,17 +21,18 @@ async function palette (overlay: Overlay) {
   return { panel, box }
 }
 
-test('a PoE 2 base: evasion, drop level, best tiers and the uniques on it', async ({ overlay }) => {
+test('a PoE 2 base: evasion, requirements, top tiers and the uniques on it', async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   const tip = overlay.page.getByRole('tooltip')
   await expect(async () => {
     await box.fill('hunter hood')
     await panel.getByRole('button', { name: /^Hunter Hood/ }).first().hover({ timeout: 1000 })
-    await expect(tip).toContainText('Drops from item level', { timeout: 2000 })
+    await expect(tip).toContainText('Requires Level', { timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(tip).toContainText('Evasion Rating: 158')
-  await expect(tip).toContainText('Drops from item level 33')
-  await expect(tip).toContainText('Best tiers need item level 82 Resistances')
+  await expect(tip).toContainText('Requires Level 33, 48 Dex')
+  await expect(tip).toContainText('Top tier needs')
+  await expect(tip).toContainText('Resistances: item level 82')
   await expect(tip).toContainText('Elevore')
   // Its uniques are item names (v-item-tip), but the tooltip takes no pointer,
   // so it never opens a tooltip over itself.
@@ -49,7 +50,7 @@ test('a PoE 2 trap: the skill it grants, from the game files', async ({ overlay 
     await panel.getByRole('button', { name: /Amphora Trap/ }).first().hover({ timeout: 1000 })
     await expect(tip).toContainText('Grants Skill: Release Toxins', { timeout: 2000 })
   }).toPass({ timeout: 20_000 })
-  await expect(tip).toContainText('Drops from item level 72')
+  await expect(tip).toContainText('Requires Level 72, 79 Dex, 79 Int')
   await overlay.snap('poe2 trap tooltip')
   expect(overlay.errors).toEqual([])
 })
@@ -77,12 +78,29 @@ test("a PoE 2 base listed more than once: each version's defences, the same on i
   await expect(async () => {
     await box.fill('runemastered grasping mail')
     await panel.getByRole('button', { name: /Runemastered Grasping Mail/ }).first().hover({ timeout: 1000 })
-    await expect(tip).toContainText('Drops from item level', { timeout: 2000 })
+    await expect(tip).toContainText('Requires Level', { timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(tip).toContainText('Armour: 421')
   await expect(tip).toContainText('Armour / Evasion Rating / Energy Shield: 136 / 124 / 38')
   await expect(panel.getByText('136 / 124 / 38')).toBeVisible()
   await overlay.snap('poe2 base versions tooltip')
+  expect(overlay.errors).toEqual([])
+})
+
+// Guy (15 Dec): Conjurer Mantle showed no requirements or implicit, and its
+// tiers read like rolls.
+test('a PoE 2 body armour: requirements, its implicit, one top tier a line', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay)
+  const tip = overlay.page.getByRole('tooltip')
+  await expect(async () => {
+    await box.fill('conjurer mantle')
+    await panel.getByRole('button', { name: /^Conjurer Mantle/ }).first().hover({ timeout: 1000 })
+    await expect(tip).toContainText('Requires Level 70, 67 Str, 67 Int', { timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(tip).toContainText('+(20-30) to Spirit')
+  await expect(tip).toContainText('Chaos Res: item level 81')
+  await expect(tip).not.toContainText('Best tiers need')
+  await overlay.snap('poe2 base requirements tooltip')
   expect(overlay.errors).toEqual([])
 })
 

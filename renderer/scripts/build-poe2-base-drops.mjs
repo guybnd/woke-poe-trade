@@ -3,7 +3,9 @@
 // (scripts/game-data/poe2-sources.mjs), or with --repoe from RePoE's PoE 2
 // export of it (https://repoe-fork.github.io/poe2/base_items.min.json, drop_level).
 // Ctrl+Space's base cards (search/poe2/cards.ts) show it, as PoE 1's base
-// tooltips do.
+// tooltips do. Also what a base needs (reqs: [level, str, dex, int]) and its
+// implicit lines (implicits, from the game files only: RePoE's export has no
+// mod text), for the base tooltip (ui/tooltip/poe2/tip.ts).
 //
 //   node scripts/build-poe2-base-drops.mjs [--repoe]
 //
@@ -12,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openPoe2Sources } from '../../scripts/game-data/poe2-sources.mjs'
+import { plain } from '../../scripts/game-data/poe2-item-text.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/base-drops.json')
@@ -34,26 +37,45 @@ async function bases () {
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
-export function readDrops (all, known) {
-  const out = {}
+const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
+
+// mods: the game's mods by id with their text (poe2-sources.mjs); without
+// them no implicits are read.
+export function readBases (all, known, mods) {
+  const drops = {}
+  const reqs = {}
+  const implicits = {}
   for (const b of Object.values(all)) {
     // "[DNT] Aged Axe": placeholders the game never drops. Flasks and charms
     // are their own domain (the levelling flask sizes read their levels).
     if ((b.domain !== 'item' && b.domain !== 'flask') || b.release_state !== 'released' || !b.drop_level || !b.name || /^\[/.test(b.name) || SKIP.has(b.item_class) || !known.has(b.name)) continue
-    // A name on two bases: the lower level.
-    if (out[b.name] == null || b.drop_level < out[b.name]) out[b.name] = b.drop_level
+    // A name on two bases: the lower level, and that base's needs and implicits.
+    if (drops[b.name] != null && b.drop_level >= drops[b.name]) continue
+    drops[b.name] = b.drop_level
+    const r = b.requirements
+    if (r && (r.level > 1 || r.strength || r.dexterity || r.intelligence)) reqs[b.name] = [r.level ?? 0, r.strength ?? 0, r.dexterity ?? 0, r.intelligence ?? 0]
+    else delete reqs[b.name]
+    // Lines a mod with no words (a hidden one) leaves out.
+    const lines = mods ? (b.implicits ?? []).flatMap(id => mods[id]?.text ? mods[id].text.split('\n').map(plain).filter(Boolean) : []) : []
+    if (lines.length) implicits[b.name] = lines
+    else delete implicits[b.name]
   }
-  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)))
+  return { drops: sorted(drops), reqs: sorted(reqs), implicits: sorted(implicits) }
 }
+
+export const readDrops = (all, known) => readBases(all, known).drops
 
 async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
   const repoe = process.argv.includes('--repoe')
-  const drops = readDrops(repoe ? await bases() : (await openPoe2Sources()).baseItems, known)
+  const src = repoe ? null : await openPoe2Sources()
+  const { drops, reqs, implicits } = readBases(repoe ? await bases() : src.baseItems, known, src?.mods)
   const n = Object.keys(drops).length
   if (n < 500) throw new Error(`only ${n} bases read: has the export changed?`)
-  writeFileSync(OUT, `{\n  "source": "${repoe ? `${URL} (drop_level)` : "the game's BaseItemTypes (DropLevel)"}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)}\n}\n`)
-  console.log(`${n} bases -> ${OUT}`)
+  if (Object.keys(reqs).length < n / 2) throw new Error(`only ${Object.keys(reqs).length} of ${n} bases have requirements: has the export changed?`)
+  const source = repoe ? `${URL} (drop_level, requirements)` : "the game's BaseItemTypes (DropLevel, Implicit_Mods) and AttributeRequirements"
+  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)},\n  "reqs": ${JSON.stringify(reqs)},\n  "implicits": ${JSON.stringify(implicits)}\n}\n`)
+  console.log(`${n} bases, ${Object.keys(reqs).length} with requirements, ${Object.keys(implicits).length} with implicits -> ${OUT}`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

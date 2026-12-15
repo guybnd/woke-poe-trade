@@ -7,7 +7,8 @@
 //   const src = await poe2Sources(await openGame('poe2'), STAT_FILES)
 //   src.baseItems['Metadata/Items/Armours/BodyArmours/FourBodyStr1'] ->
 //     { name: 'Rusted Cuirass', item_class: 'Body Armour', tags: [...], inventory_width: 2,
-//       inventory_height: 3, properties: { armour: { min: 45, max: 45 } }, release_state: 'released' }
+//       inventory_height: 3, properties: { armour: { min: 45, max: 45 } }, release_state: 'released',
+//       requirements: { level: 1, strength: 7, dexterity: 0, intelligence: 0 }, implicits: [] }
 //   src.augments['Metadata/Items/SoulCores/AmanamusGaze'].categories['Body Armour'] ->
 //     { stats: [{ id }], stat_text: ['+2 to [Armour] per 1 [Spirit]'] }
 import { parseStatDescriptions } from './stat-descriptions.mjs'
@@ -24,17 +25,18 @@ const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique', 5: 'corrupted' }
  */
 export async function poe2Sources (game, statFiles) {
   if (game.game !== 'poe2') throw new Error('poe2Sources: PoE 2 only')
-  const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats] = await Promise.all([
+  const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats, attrReqs] = await Promise.all([
     game.table('Mods', ['Id', 'Domain', 'GenerationType', 'SpawnWeight_Tags', 'SpawnWeight_Values', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
     game.table('Tags', ['Id']),
-    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'Tags', 'InheritsFrom', 'DropLevel', 'ModDomain']),
+    game.table('BaseItemTypes', ['Id', 'Name', 'ItemClass', 'Width', 'Height', 'Tags', 'InheritsFrom', 'DropLevel', 'ModDomain', 'Implicit_Mods']),
     game.table('ItemClasses', ['Id', 'ItemClassCategory']),
     game.table('ItemClassCategories', ['Id']),
     game.table('ArmourTypes', ['BaseItemType', 'Armour', 'Evasion', 'EnergyShield']),
     game.table('SoulCores', ['BaseItemType']),
     game.table('SoulCoreStats', ['SoulCore', 'StatCategory', 'Stats', 'StatsValues']),
-    game.table('SoulCoreStatCategories', ['Id'])
+    game.table('SoulCoreStatCategories', ['Id']),
+    game.table('AttributeRequirements', ['BaseItemType', 'ReqStr', 'ReqDex', 'ReqInt'])
   ])
 
   const translations = await poe2StatFiles(game, statFiles)
@@ -85,6 +87,7 @@ export async function poe2Sources (game, statFiles) {
     return job
   }
   const armourOf = new Map(armours.map(a => [a.BaseItemType, a]))
+  const attrOf = new Map(attrReqs.map(a => [a.BaseItemType, a]))
   const range = v => ({ min: v, max: v })
   const baseItems = {}
   for (const b of bases) {
@@ -105,7 +108,11 @@ export async function poe2Sources (game, statFiles) {
       drop_level: b.DropLevel,
       domain: DOMAIN[b.ModDomain] ?? `other_${b.ModDomain}`,
       properties,
-      release_state: 'released'
+      release_state: 'released',
+      // As RePoE words them: a base needs the level it drops at (the game's
+      // tooltip on a white base says so), and its attributes from AttributeRequirements.
+      requirements: { level: b.DropLevel, strength: attrOf.get(b._index)?.ReqStr ?? 0, dexterity: attrOf.get(b._index)?.ReqDex ?? 0, intelligence: attrOf.get(b._index)?.ReqInt ?? 0 },
+      implicits: (b.Implicit_Mods ?? []).map(k => mods[k].Id)
     }
   }
 

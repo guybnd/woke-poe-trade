@@ -364,9 +364,9 @@ async function withBaseExtras (model: TipModel, ref: ItemTipRef, market: TipMark
   const key = tierClassKey(category, pack.bases?.[ref.name])
   if (key) {
     try {
-      const [{ topTierLine }, tiers] = await Promise.all([import('./base-tip-extras'), loadModTiers()])
-      const line = tiers ? topTierLine(tiers, key) : null
-      if (line) model = { ...model, sections: [...model.sections, [line]] }
+      const [{ topTierLines }, tiers] = await Promise.all([import('./base-tip-extras'), loadModTiers()])
+      const lines = tiers ? topTierLines(tiers, key) : null
+      if (lines) model = { ...model, sections: [...model.sections, lines] }
     } catch {}
   }
   await Promise.all([loadFile('drops'), loadFile('unique-drop-tiers')])
