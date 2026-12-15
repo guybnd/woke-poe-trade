@@ -31,7 +31,7 @@ const saver = wheelSaver(n => {
   if (n !== props.value && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
   // A hovered box gets no blur to tidy it: show what was kept (the page may
   // round or refuse the number).
-  void nextTick(() => { const box = el.value; if (box && !saver.pending && document.activeElement !== box) box.value = String(props.value) })
+  nextTick(() => { const box = el.value; if (box && !saver.pending && document.activeElement !== box) box.value = String(props.value) }).catch(() => {})
 })
 onBeforeUnmount(() => saver.flush())
 function wheel (e: WheelEvent) {
