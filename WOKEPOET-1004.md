@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1004
 title: 'Loot tab: Always show pin on currency rows'
-status: In Progress
+status: Done
 priority: None
 effort: M
 assignee: unassigned
@@ -20,7 +20,29 @@ history:
     date: '2026-12-15T06:52:54.876Z'
     comment: Updated implementation link.
     id: a-2026-12-15t06-52-54-876z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1577: Always show pin beside each Loot tab row (supply 1,
+      every stack at least Small), clickable striped bar piece with hint, "·
+      always" tag, Always on page wording, What's new line with a spot.
+      Playwright pin spec passes in PoE 1 and PoE 2.
+    date: '2026-12-15T06:57:56.281Z'
+    completionComment: true
+    id: c-2026-12-15t06-57-56-281z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T06:57:56.281Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T06:58:02.095Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1577'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** A one-click pin on each Loot tab row keeps that item showing at every stack size (at least Small), with a hint on the bar's striped part that says why stacks are hidden and offers the pin.
 
