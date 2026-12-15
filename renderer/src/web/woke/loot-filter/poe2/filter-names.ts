@@ -10,6 +10,7 @@ import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
+import { setRenamedAway } from '../step-pile'
 
 export interface FilterNamesFile {
   // The game version the names were read from; null before any were.
@@ -104,6 +105,8 @@ export function gameHasName (key: 'BaseType' | 'Class', value: string, names: Fi
 // "Rune of Liberation". False with no list.
 export const renamedAway = (base: string, names: FilterNames | null = filterNames.value): boolean =>
   !!names && base in names.renamed && !names.bases.has(base)
+
+setRenamedAway(base => renamedAway(base))
 
 // A base's name today, for an edit saved under an older one.
 export const baseNow = (base: string, names: FilterNames | null = filterNames.value): string =>

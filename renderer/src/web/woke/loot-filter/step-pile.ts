@@ -13,11 +13,15 @@ import { baseInfo } from './gear-bases'
 import { isPoe2Loot } from './loot-game'
 import { kindOf } from './currency-weights'
 import { droppable } from './crafted2'
-import { renamedAway } from './poe2/filter-names'
 import type { CStep, CurrencyItem } from './currency-weights'
 import { WEIGHT_TYPE } from './weight-settings'
 import { filterClasses } from './item-search'
 import { seededRandom as rng } from '../shared/numbers'
+
+// PoE 2: whether a name is one the game renamed and no longer has
+// (poe2/filter-names.ts hands it over as it loads, so PoE 1 never loads it).
+let renamedAway: (base: string) => boolean = () => false
+export function setRenamedAway (check: (base: string) => boolean) { renamedAway = check }
 
 // Drops wanted per step, Hidden first.
 export const STEP_QUOTA: readonly number[] = [6, 6, 6, 5, 4, 3]
