@@ -54,6 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T07:06:58.498Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up shipped in https://github.com/guybnd/woke-poe-trade/pull/1583:
+      crafted-only items no longer appear in any drops preview (the Loot tab
+      pile and the Preview tab's Every step and Real piles). step-pile.test.ts
+      has 7 passing tests, 2 of them new, and both new ones fail on master. The
+      PoE 2 fake-game spec checks 4 piles per page. CI is green.
+    date: '2026-12-15T07:29:23.111Z'
+    selfAttested: true
+    id: c-2026-12-15t07-29-23-111z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1580'
 needsAction: null
 reviewState: null
