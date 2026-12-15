@@ -206,3 +206,10 @@ export function weekRunsAgainst (week: readonly number[], m: { ref: number, live
   if (week.length < 2 || m.live === m.ref) return false
   return (week[week.length - 1] >= week[0]) !== (m.live > m.ref)
 }
+
+// Whether a move starts ticked on the Prices tab: not when its price is
+// doubtful, and not when it would hide the item (Guy, 2026-12-15): you look
+// at those before they go. A fold's tick box or Select ticks them in one go.
+export function startsTicked (m: Pick<PriceReview, 'to'>, doubtful: boolean): boolean {
+  return !doubtful && m.to > 0
+}
