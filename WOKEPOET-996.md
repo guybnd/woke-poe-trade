@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-996
 title: 'Prices tab redesign 2: trust, row layout, units (pick page)'
-status: Todo
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -44,6 +44,25 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-12-15t02-21-43-330z
+  - type: comment
+    user: Agent
+    comment: >-
+      All five parts are merged: 997 trust (PR 1563), 998 rows (1566), 999 units
+      and bar (1567), 1002 round 2 (1572), 1003 fixes (1574). Open for Guy:
+      whether the 7-day line may slope against the move.
+    date: '2026-12-15T06:30:44.702Z'
+    completionComment: true
+    id: c-2026-12-15t06-30-44-702z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-15T06:30:44.702Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T06:30:46.287Z'
 subtasks:
   - WOKEPOET-997
   - WOKEPOET-998
@@ -51,6 +70,7 @@ subtasks:
   - WOKEPOET-1002
   - WOKEPOET-1003
 needsAction: null
+reviewState: null
 ---
 > **TL;DR:** The Prices tab still reads rough on real PoE 2 prices. Mocks for 8 fixes are on a pick page; build once Guy picks. Trust (section 1) first.
 
