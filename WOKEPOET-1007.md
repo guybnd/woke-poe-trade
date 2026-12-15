@@ -85,8 +85,19 @@ history:
       that room, so with master merged this PR measures 1645.7 KB against 1645.
       Everything else is green (the e2e marks are first tries that passed on
       retry). Question: raise the startup JS budget to 1650 KB?
+  - type: comment
+    user: Agent
+    comment: 'Guy: raise startup JS budget to 1650.'
+    date: '2026-12-15T08:55:16.962Z'
+    id: c-2026-12-15t08-55-16-962z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-15T08:55:16.962Z'
+    comment: 'Guy: raise startup JS budget to 1650.'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1586'
-swimlane: require-input
+swimlane: null
 needsAction: null
 ---
 > **TL;DR:** Screamcatcher showed no item level or Eternal Screams level filter, and listings hid skill levels. Fix: skill rows read "(Max Level N)", auto-tick at 19+/cap; item level chip on skill-granting uniques; corrupted extra socket ticked; Item / Grants skill / Runes sections fold (start folded, remembered, open when ticked); listing tooltip shows granted skills; Skill + Sockets result columns.
