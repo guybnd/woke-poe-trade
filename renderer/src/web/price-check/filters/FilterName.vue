@@ -394,15 +394,15 @@ export default defineComponent({
 .filter-name-chips:empty { display: none; }
 /* The caption over a chip (data-caption): small, quiet, above its left edge. */
 /* The room goes on the whole line, so the number tiles stay level with the chips. */
-.filter-name-line2:has(> .filter-name-chips > [data-caption]) { padding-top: calc(11px * var(--w-text-scale, 1)); }
-.filter-name-chips:has(> [data-caption]) { row-gap: calc(15px * var(--w-text-scale, 1)); }
+.filter-name-line2:has(> .filter-name-chips > [data-caption]) { padding-top: calc(13px * var(--w-text-scale, 1)); }
+.filter-name-chips:has(> [data-caption]) { row-gap: calc(17px * var(--w-text-scale, 1)); }
 .filter-name-chips > [data-caption] { position: relative; }
 .filter-name-chips > [data-caption]::before {
   content: attr(data-caption);
   position: absolute;
   bottom: calc(100% + 2px);
   left: 1px;
-  font-size: calc(9px * var(--w-text-scale, 1));
+  font-size: calc(11px * var(--w-text-scale, 1));
   line-height: 1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
