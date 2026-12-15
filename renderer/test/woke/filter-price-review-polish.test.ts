@@ -10,7 +10,7 @@ import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/s
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { stepChanges } from '@/web/woke/loot-filter/history-words'
-import { DAY_MS, byWorth, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints } from '@/web/woke/loot-filter/price-review'
+import { DAY_MS, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'
 import type { NinjaRow } from '@/web/woke/loot-filter/price-review'
 
 afterAll(() => { lootGame.value = 'poe1' })
@@ -204,5 +204,47 @@ describe('what the Prices tab reads off poe.ninja', () => {
     expect(sparkPoints(t.week).split(' ')).toHaveLength(7)
     const thin = moveTrust(move(), () => ({ chaos: 155, graph: [null, null, null, 0, null, 10, 172] }))
     expect(thin.doubt?.kind).toBe('thin')
+  })
+
+  // WOKEPOET-998 (Guy's picks change=A, trend=A, 2026-12-15).
+  it('the change chip: ×N from three times up, % below', () => {
+    // Launch week's PoE 2 Runemastered Hunting Shoes: 1.2 ex → 1,586 ex.
+    expect(changeText(move({ ref: 1.2, live: 1586 }))).toBe('×1,300')
+    expect(changeText(move({ ref: 8.4, live: 720 }))).toBe('×86')
+    expect(changeText(move({ ref: 10, live: 34 }))).toBe('×3.4')
+    expect(changeText(move({ ref: 10, live: 30 }))).toBe('×3')
+    // PoE 1: a unique from 50c to 216c, and a drop.
+    expect(changeText(move({ ref: 50, live: 216 }))).toBe('×4.3')
+    expect(changeText(move({ ref: 57, live: 155 }))).toBe('+172%')
+    expect(changeText(move({ ref: 70, live: 25 }))).toBe('\u221264%')
+    expect(changeText(move({ ref: 300, live: 10 }))).toBe('\u221297%')
+    expect(changeText(move({ ref: 0, live: 10 }))).toBe('')
+  })
+
+  it('a unique base priced by its average draws its top unique\'s week, without its doubt', () => {
+    const graph = [0, 4, 10, 40, 90, 130, 172]
+    const uniques = [
+      { name: 'Left Out', chaos: 900, tier: null, counted: false, chase: true, out: true },
+      { name: 'Sacred Focus', chaos: 80, tier: null, counted: true, chase: false, out: false },
+      { name: 'Cheap One', chaos: 3, tier: null, counted: true, chase: false, out: false }
+    ]
+    const base = move({ name: 'Antique Rod', item: { name: 'Antique Rod', cls: 'Wands', type: 'uniques', tier: null, cat: 'uniques', chaos: 30, est: false, full: 1, avg: true, of: 3, uniques } })
+    const find = (ns: string, name: string): NinjaRow | null => ns === 'UNIQUE' && name === 'Sacred Focus' ? { chaos: 80, graph: [null, null, null, 0, null, 10, 172], list: 2 } : null
+    expect(weekRowOf(base, find)?.of).toBe('Sacred Focus')
+    const t = moveTrust(base, (ns, name) => find(ns, name) && { ...find(ns, name)!, graph })
+    expect(t.week).toHaveLength(7)
+    expect(t.week[6]).toBeCloseTo(80, 0)
+    expect(t.weekOf).toBe('Sacred Focus')
+    // The thin line belongs to the top unique, not the average: no doubt.
+    expect(moveTrust(base, find).doubt).toBeNull()
+    // No history at all: no week ("no week" on the row).
+    expect(moveTrust(base, () => null)).toEqual({ week: [], doubt: null })
+    // A PoE 2 base with its own top unique reads that one, as before.
+    lootGame.value = 'poe2'
+    const shoes = move({ name: 'Runemastered Hunting Shoes', cat: 'uniques', item: { name: 'Runemastered Hunting Shoes', cls: 'Boots', type: 'uniques', tier: null, cat: 'uniques', chaos: 1.2, est: false, full: 1, top: 'Briarpatch' } })
+    const own = moveTrust(shoes, (ns, name) => ns === 'UNIQUE' && name === 'Briarpatch' ? { chaos: 1586, graph } : null)
+    expect(own.week).toHaveLength(7)
+    expect(own.weekOf).toBeUndefined()
+    lootGame.value = 'poe1'
   })
 })

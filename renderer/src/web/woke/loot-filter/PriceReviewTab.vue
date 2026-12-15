@@ -64,30 +64,40 @@
           <button v-else type="button" :class="$style.link" class="w-focusable text-xs" title="Keep every item in this list where it is" @click.stop="answer(g.rows, 'keep')">Keep these</button>
         </div>
         <template v-if="isOpen(g.id)">
-          <div v-for="m in g.rows" :key="m.key" :class="[$style.row, { [$style.sel]: picks.isPicked(m) }]" data-price-review-row @contextmenu.prevent="menu($event, m)">
+          <div v-for="m in g.rows" :key="m.key" :class="[$style.move, { [$style.sel]: picks.isPicked(m) }]" data-price-review-row @contextmenu.prevent="menu($event, m)">
             <input type="checkbox" :class="$style.check" :checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))">
-            <WItemRow :item="tip(m)" :class="$style.item">
+            <WItemRow :item="tip(m)" :class="$style.moveItem">
               <span :class="$style.nameCol">
                 <span class="text-sm w-trunc">{{ m.name }}</span>
                 <span v-if="g.id === 'second'" class="text-xs w-trunc" :class="$style.why" data-price-review-why>{{ whyText(m) }}</span>
                 <span v-else class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span>
               </span>
             </WItemRow>
-            <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">→</span> <span :class="m.live > m.ref ? $style.up : $style.down">{{ priceText(m.live) }}</span></span>
-            <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]">{{ pctText(m) }}</span>
-            <span :class="$style.trend">
-              <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`"><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="m.live > m.ref ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
-              <span v-if="trust(m).doubt && g.id !== 'second'" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
-            </span>
-            <span v-item-tip="tip(m)" :class="$style.looks">
-              <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-              <span class="w-faint">→</span>
-              <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-            </span>
             <span :class="$style.acts">
               <button type="button" class="w-icon-btn" :title="`Ask about ${m.name} again tomorrow, with the newer price`" :aria-label="`Ask about ${m.name} tomorrow`" data-price-review-later @click="answer([m], 'snooze')"><i class="fas fa-clock" /></button>
               <button type="button" class="w-icon-btn" :title="`Keep ${m.name} at ${stepName(m.from)}. It asks again if the price moves it to yet another step.`" :aria-label="`Keep ${m.name}`" data-price-review-keep @click="answer([m], 'keep')"><i class="fas fa-lock" /></button>
               <button type="button" class="w-icon-btn" :class="$style.apply" :title="`Move ${m.name} to ${stepName(m.to)}`" :aria-label="`Apply ${m.name}`" data-price-review-apply @click="answer([m], 'apply')"><i class="fas fa-check" /></button>
+            </span>
+            <!-- Line 2 on a fixed grid, so every row's labels, prices, change and week line up (Guy's picks row=B, label=A, change=A, trend=A). -->
+            <span :class="$style.line2">
+              <span :class="$style.steps" data-price-review-steps>
+                <StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+                <span class="w-faint">→</span>
+                <StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+                <!-- Hover: the full drop labels, as they drop in game. -->
+                <span :class="$style.full" data-price-review-full>
+                  <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+                  <span class="w-faint">→</span>
+                  <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+                </span>
+              </span>
+              <span class="w-num text-sm" :class="$style.old" data-price-review-old>{{ priceText(m.ref) }}</span>
+              <span class="w-faint text-xs" :class="$style.arrow">→</span>
+              <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new>{{ priceText(m.live) }}</span>
+              <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
+              <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
+              <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
+              <span v-if="trust(m).doubt && g.id !== 'second'" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
             </span>
           </div>
         </template>
@@ -138,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, reactive, ref } from 'vue'
+import { computed, h, reactive, ref, useCssModule } from 'vue'
 import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WInfo, WItemRow, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
 import { usePoeninja } from '@/web/background/Prices'
@@ -153,7 +163,9 @@ import { lootPriceText } from './loot-game'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
-import { CATCH_UP_AT, byWorth, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
+import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
+import { cssColour } from './label-style'
+import { CATCH_UP_AT, byWorth, changeText, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
 import { bigJump } from './step-hold'
 import type { MoveTrust, NinjaFind } from './price-review'
 
@@ -265,11 +277,28 @@ function whyText (m: PriceReview): string {
 const jumpTimes = (m: PriceReview) => Math.round(m.live >= m.ref ? m.live / m.ref : m.ref / m.live).toLocaleString()
 const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+' : ''}${p}%` }
 function weekTitle (m: PriceReview) {
-  const w = trust(m).week
-  return `poe.ninja, last 7 days: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
+  const t = trust(m)
+  const w = t.week
+  return `poe.ninja, last 7 days${t.weekOf ? ` of ${t.weekOf}, its top unique` : ''}: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
 }
+// The line's colour is the week's own way (a top unique's week can differ).
+const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length - 1] >= w[0] }
 function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+}
+
+// A step as a small label in its real drop look, named by the step (Small,
+// Normal, Decent, Big, Tink), not the item: the same width on every row
+// (Guy's pick label=A, 2026-12-15). Hidden: a plain word in the same box.
+const style = useCssModule()
+const StepTag: FunctionalComponent<{ step: number, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) => {
+  if (!(p.step > 0)) return h('span', { 'class': [style.tag, style.tagHidden], 'data-price-review-step': 'Hidden' }, 'Hidden')
+  const look = currencyFullLook(p.step as CStep, p.cat, p.c, { conds: p.conds })
+  return h('span', {
+    'class': style.tag,
+    'data-price-review-step': stepName(p.step),
+    'style': { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), borderColor: look.border ? cssColour(look.border) : 'transparent' }
+  }, stepName(p.step))
 }
 
 // The drop label of a step, the way the filter draws it (Hidden: a plain
@@ -361,6 +390,81 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
+/* A waiting move: two lines (Guy's pick row=B). Line 1: tick, 30px art,
+   name and section, the row's buttons. Line 2 under the name on fixed
+   columns, so labels, prices, change and week line up row to row. */
+.move {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 30px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 3px;
+  padding: 4px var(--w-pad) 5px;
+  border-bottom: 1px solid var(--w-line-soft);
+  min-width: 0;
+}
+.moveItem {
+  grid-column: 2 / 4;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  /* Art at 30px, full colour (pick trend=A). */
+  --w-icon-sm: 30px;
+}
+.moveItem :global(.w-game-icon) { opacity: 1; filter: none; }
+.line2 {
+  grid-column: 3 / 5;
+  display: grid;
+  grid-template-columns: 122px 72px 14px 72px 64px 64px minmax(0, auto);
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+}
+.steps {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+/* The step's look, named by the step: the same width on every row. */
+.tag {
+  display: inline-block;
+  width: 52px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: none;
+}
+.tagHidden { color: var(--w-dim); border-style: dashed; border-color: var(--w-line-soft); }
+/* Hovering the step labels shows the full drop labels with the name. */
+.full {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  background: var(--w-panel-3);
+  border: 1px solid var(--w-line-strong);
+  box-shadow: 0 4px 14px #000;
+  pointer-events: none;
+}
+.steps:hover .full { display: flex; }
+.old { text-align: right; white-space: nowrap; }
+.arrow { text-align: center; }
+.new { white-space: nowrap; }
+.noWeek { width: 64px; text-align: center; color: var(--w-faint); }
 .sel { background: color-mix(in srgb, var(--w-accent) 8%, transparent); }
 .check {
   width: 14px;
@@ -381,22 +485,17 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 }
 .price { flex: 0 0 auto; white-space: nowrap; }
 .pct {
-  flex: 0 0 3.4rem;
+  justify-self: center;
   text-align: center;
-  padding: 0 4px;
+  padding: 0 6px;
   border-radius: 2px;
+  white-space: nowrap;
 }
 .pctUp { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 12%, transparent); }
 .pctDown { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
-.trend {
-  flex: 0 0 9.5rem;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
 .spark { width: 64px; height: 18px; flex: none; }
 .doubt {
+  justify-self: start;
   white-space: nowrap;
   color: var(--w-warn, #e8b46e);
   border: 1px solid color-mix(in srgb, var(--w-warn, #e8b46e) 45%, transparent);

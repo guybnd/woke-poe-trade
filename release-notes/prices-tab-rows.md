@@ -1,0 +1,1 @@
+- Loot filter Prices tab: each move is now two lines that line up row to row, with small step labels in the drop's own look (hover for the full label), a ×N change past three times the price, a 7-day line or "no week" on every row, and bigger item art.

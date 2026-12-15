@@ -30,6 +30,16 @@ export function movePct (m: Pick<PriceReview, 'ref' | 'live'>): number {
   return m.ref > 0 ? Math.round((m.live / m.ref - 1) * 100) : 0
 }
 
+// The change chip (Guy's pick, 2026-12-15): ×N from three times the old
+// price up ("×85", "×1,300"), a % below that ("+190%", "−64%").
+export function changeText (m: Pick<PriceReview, 'ref' | 'live'>): string {
+  if (!(m.ref > 0)) return ''
+  const r = m.live / m.ref
+  if (r >= 3) return `×${(r < 10 ? Number(r.toFixed(1)) : r < 100 ? Math.round(r) : Number(r.toPrecision(2))).toLocaleString('en-US')}`
+  const p = movePct(m)
+  return p > 0 ? `+${p}%` : p < 0 ? `\u2212${-p}%` : '0%'
+}
+
 // Biggest first: today's price, so what matters most sits on top.
 export function byWorth (a: Pick<PriceReview, 'live' | 'name'>, b: Pick<PriceReview, 'live' | 'name'>): number {
   return b.live - a.live || a.name.localeCompare(b.name)
@@ -76,18 +86,38 @@ export function itemDoubt (find: NinjaFind): (it: CurrencyItem) => boolean {
   }
 }
 
+// The poe.ninja row whose 7-day line the move's row draws (Guy's pick,
+// 2026-12-15: a line on every row). The price's own row, or for a unique
+// base priced by its average, its top unique's: the one that moves it most.
+export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): { row: NinjaRow, of?: string } | null {
+  const row = ninjaRowOf(m, find)
+  if (row) return { row }
+  const us = m.item?.avg ? (m.item.uniques ?? []) : []
+  const pool = us.filter(u => u.counted && !u.out).length ? us.filter(u => u.counted && !u.out) : us
+  const top = [...pool].sort((a, b) => b.chaos - a.chaos)[0]
+  const own = top ? find('UNIQUE', top.name) : null
+  return own ? { row: own, of: top!.name } : null
+}
+
 export interface MoveTrust {
   // The week's prices (chaos each, today last), when poe.ninja has a line.
   week: number[]
+  // The unique the week belongs to, when it isn't the row's own (an average).
+  weekOf?: string
   // Why the new price may not be real (thin market, a one-day spike).
   doubt: NinjaDoubt | null
 }
 
 export function moveTrust (m: PriceReview, find: NinjaFind): MoveTrust {
   const row = ninjaRowOf(m, find)
-  if (!row) return { week: [], doubt: null }
-  const week = graphChaos(m.live, row.graph).filter((v): v is number => v != null && v > 0)
-  return { week: week.length >= 2 ? week : [], doubt: ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est }) }
+  const w = row ? { row } : weekRowOf(m, find)
+  const week = w ? graphChaos(w.of ? w.row.chaos : m.live, w.row.graph).filter((v): v is number => v != null && v > 0) : []
+  return {
+    week: week.length >= 2 ? week : [],
+    ...(w?.of && week.length >= 2 ? { weekOf: w.of } : {}),
+    // An average's top unique only draws the line: it isn't the price.
+    doubt: row ? ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est }) : null
+  }
 }
 
 // A short word for a doubt, on the row's warning chip.

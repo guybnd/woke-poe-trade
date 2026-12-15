@@ -22,6 +22,47 @@ function seed (userData: string, collection: string, league: string, cat: string
   fs.writeFileSync(path.join(dir, 'step-hold.json'), JSON.stringify({ league, p, s: {}, h: {} }))
 }
 
+// WOKEPOET-998 (Guy's picks row=B, label=A, change=A, trend=A): two lines
+// per row, line 2 on fixed columns so every row's labels and prices start at
+// the same spot; step labels named by the step, all one width; ×N or %; a
+// week line or "no week" on every row; 30px art.
+const STEPS = ['Hidden', 'Small', 'Normal', 'Decent', 'Big', 'Tink']
+async function twoLineRows (overlay: Overlay, label: string, count: number) {
+  const page = overlay.page
+  const rows = page.locator('[data-price-review-row]')
+  const tags = page.locator('[data-price-review-row] [data-price-review-step]')
+  await expect(tags).toHaveCount(count * 2)
+  for (const t of await tags.allTextContents()) expect(STEPS).toContain(t)
+  for (const c of await page.locator('[data-price-review-change]').allTextContents()) expect(c).toMatch(/^(×[\d,.]+|[+−]\d+%|0%)$/)
+  await expect(page.locator('[data-price-review-row] :is([data-price-review-week], [data-price-review-no-week])')).toHaveCount(count)
+  const geo = await rows.evaluateAll(els => els.map(r => {
+    const box = (s: string) => r.querySelector(s)!.getBoundingClientRect()
+    const name = box('[data-item-row] .w-trunc')
+    return {
+      steps: box('[data-price-review-steps]').left,
+      oldRight: box('[data-price-review-old]').right,
+      newLeft: box('[data-price-review-new]').left,
+      change: box('[data-price-review-change]').left,
+      tagW: [...r.querySelectorAll('[data-price-review-step]')].map(t => Math.round(t.getBoundingClientRect().width)),
+      art: box('[data-item-row] > :first-child').height,
+      // Line 2 sits under the name.
+      under: box('[data-price-review-steps]').top >= name.bottom - 1
+    }
+  }))
+  const same = (k: 'steps' | 'oldRight' | 'newLeft' | 'change') => expect(new Set(geo.map(g => Math.round(g[k]))).size, `${k} lines up on every row`).toBe(1)
+  same('steps'); same('oldRight'); same('newLeft'); same('change')
+  expect(new Set(geo.flatMap(g => g.tagW)).size, 'every step label is one width').toBe(1)
+  for (const g of geo) { expect(g.under).toBe(true); expect(g.art).toBeGreaterThanOrEqual(24) }
+  // Hovering the step labels shows the full drop labels, with the name.
+  const first = rows.first()
+  await first.locator('[data-price-review-steps]').hover()
+  await expect(first.locator('[data-price-review-full]')).toBeVisible()
+  await expect(first.locator('[data-price-review-full] [data-label-preview]').first()).toBeVisible()
+  await overlay.snap(`${label} prices tab, full labels on hover`)
+  await page.mouse.move(0, 0)
+  await expect(first.locator('[data-price-review-full]')).toBeHidden()
+}
+
 async function reviewMoves (overlay: Overlay, label: string) {
   const page = overlay.page
   await page.getByRole('tab', { name: /^Prices/ }).click()
@@ -39,6 +80,7 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(rows.first().locator('input[type="checkbox"]')).not.toBeChecked()
   await overlay.snap(`${label} prices tab, moves waiting`)
   const count = await rows.count()
+  await twoLineRows(overlay, label, count)
   // Up only ticks the rises; Apply moves them; Undo brings them back.
   await page.locator('[data-price-review-up-only]').click()
   await page.locator('[data-price-review-apply-picked]').click()
