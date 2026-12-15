@@ -1,4 +1,4 @@
-// The mouse wheel over a ClickNum the player clicked into: each notch steps
+// The mouse wheel over a ClickNum (hovered or clicked into): each notch steps
 // the number (as the browser's own number box does), and the steps save
 // together once the wheel rests, through the same `set` as a typed number.
 // Before, the box changed on screen but nothing saved until Enter.

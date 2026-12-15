@@ -1,6 +1,5 @@
-// Equipment › Rare gear: the mouse wheel over a points number the player
-// clicked into saves on its own (Guy, 2026-12-15: it changed on screen but
-// nothing applied until Enter). PoE 1 and PoE 2 (its own item level bands).
+// Equipment › Rare gear: the mouse wheel over a points number saves on its
+// own (Guy, 2026-12-15: it changed on screen but nothing applied until Enter). PoE 1 and PoE 2 (its own item level bands).
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -20,25 +19,20 @@ async function wheelSaves (overlay: Overlay, label: string, game: string) {
   await expect(box).toBeVisible({ timeout: 20_000 })
   const before = Number(await box.inputValue())
 
-  // Not clicked into: the wheel scrolls the page and leaves the number alone.
+  // Hovered, not clicked into (Guy's case): two notches up, then the wheel rests.
   await box.hover()
-  await page.mouse.wheel(0, -100)
-  await page.waitForTimeout(600)
-  await expect(box).toHaveValue(String(before))
-
-  // Clicked into: two notches up, then the wheel rests.
-  await box.click()
   await page.mouse.wheel(0, -100)
   await page.mouse.wheel(0, -100)
   await expect(box).toHaveValue(String(before + 2))
   await page.waitForTimeout(800)
   // Saved: Esc puts back the saved number, which is now the wheeled one
-  // (before the fix it went back to the old number: nothing had saved).
+  // (on master it went back to the old number: nothing had saved).
+  await box.click()
   await box.press('Escape')
   await expect(box).toHaveValue(String(before + 2))
   await overlay.snap(`${game} rare gear, wheel saved the item level points`)
 
-  // Down one notch, and leaving the box at once saves it too.
+  // Clicked into: down one notch, and leaving the box at once saves it too.
   await box.click()
   await page.mouse.wheel(0, 100)
   await page.locator('[data-equip-class="rares"]').click()

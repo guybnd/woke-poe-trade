@@ -1,13 +1,13 @@
 <template>
   <!-- A number to click and type over (Guy 2026-11-30: the app's dotted
        underline, not a box): Enter or leaving saves, Esc puts it back. The
-       wheel over it, once clicked into, steps it and saves on its own. -->
+       wheel over it steps it and saves on its own. -->
   <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="value" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
     @input="typed" @wheel="wheel" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
 import { wheelNext, wheelSaver } from './click-num-wheel'
 
 defineOptions({ inheritAttrs: false })
@@ -29,12 +29,16 @@ let cancelled = false
 // Wheel steps save once the wheel rests (a burst is one change), without Enter.
 const saver = wheelSaver(n => {
   if (n !== props.value && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
+  // A hovered box gets no blur to tidy it: show what was kept (the page may
+  // round or refuse the number).
+  void nextTick(() => { const box = el.value; if (box && !saver.pending && document.activeElement !== box) box.value = String(props.value) })
 })
 onBeforeUnmount(() => saver.flush())
 function wheel (e: WheelEvent) {
   const box = el.value
-  // Only in a box the player clicked into: elsewhere the wheel scrolls the page.
-  if (!box || document.activeElement !== box) return
+  // Hovered or clicked into alike: the browser stepped a hovered number box
+  // too (Guy 2026-12-15), so over a number the wheel never scrolled the page.
+  if (!box) return
   e.preventDefault()
   const next = wheelNext(Number(box.value.trim() || props.value), e.deltaY, { step: props.step, min: props.min, signed: props.signed })
   if (next == null) return

@@ -256,6 +256,10 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-wheel.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "map-history.spec.ts": [
    "renderer/src/web/woke/analytics/",
    "renderer/src/web/woke/session-story/"
