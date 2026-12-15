@@ -143,6 +143,28 @@ describe('day-one rows in the PoE 2 price download', () => {
     expect(find(blob, 'Kingsguard', 'Full Plate')!.est).toBe('day1')
   })
 
+  it('a unique poe.ninja prices only on a Runemastered copy keeps its plain base\'s stand-in', async () => {
+    const t: Day1Table2 = {
+      ...table,
+      items: [...table.items,
+        ['UniqueArmour', 'Constricting Command', 'Viper Cap', 3, 0],
+        ['UniqueArmour', 'Constricting Command', 'Runemastered Viper Cap', 9, 0]]
+    }
+    const armour = {
+      core: { rates: { exalted: 145, chaos: 23 }, primary: 'divine' },
+      lines: [{ name: 'Constricting Command', baseType: 'Runemastered Viper Cap', primaryValue: 1, listingCount: 40 }]
+    }
+    const get = async (url: string) => new URL(`https://${url}`).searchParams.get('type') === 'UniqueArmours'
+      ? new Response(JSON.stringify(armour))
+      : await server({ Currency: 'Currency' })(url)
+    const blob = await loadPoe2Overviews(LEAGUE, get, memoryStore(), START + DAY, async () => t)
+    // The runic copy: poe.ninja's own row, no stand-in beside it.
+    expect(find(blob, 'Constricting Command', 'Runemastered Viper Cap')!.est).toBeUndefined()
+    expect(blob.match(/"name":"Constricting Command","variant":"Runemastered Viper Cap"/g)).toHaveLength(1)
+    // The plain base: last league's guess stays (on master the copy's row dropped it).
+    expect(find(blob, 'Constricting Command', 'Viper Cap')!.est).toBe('day1')
+  })
+
   it('outside the first week, nothing changes: no table read, nothing loads still throws', async () => {
     const blob = await loadPoe2Overviews('Standard', server({ Currency: 'Currency' }), memoryStore(), START + DAY)
     expect(blob).not.toContain('"est"')
