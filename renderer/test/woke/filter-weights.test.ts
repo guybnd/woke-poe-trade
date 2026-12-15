@@ -6,7 +6,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, weightLabel, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, weightLabel, gearRung, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
 import type { WeightItem, WeightSettings, BaseRow, LookChannel, LookKey, RankKey } from '@/web/woke/loot-filter/weights'
 import { WEIGHTS_V } from '@/web/woke/loot-filter/weight-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -418,10 +418,18 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
     expect(one.wn).toBe(1)
     expect(tiers(one, 'mt')).toEqual([1, 1.25, 1.5, 2, 3])
     expect(weightLabel('i68')).toBe('68 to 74')
+    const ladder1 = [0, 1, 2, 3, 4, 5, 6].map(l => gearRung(l))
     lootGame.value = 'poe2'
     try {
       const w = defaultWeights()
       expect(w.mult.wn).toBe(0.5)
+      // Item level 65 to 80 counts 0 in PoE 2's early maps.
+      expect([w.mult.i68, w.mult.i75, normalizeWeights(w).mult.i75]).toEqual([1, 1, 1])
+      // Its ladder starts lower at every level: Small -20, Normal -25, Big -20, Beam -10.
+      for (let l = 0; l <= 6; l++) {
+        const [s1, n1, b1, x1] = ladder1[l]
+        expect(gearRung(l)).toEqual([s1 == null ? null : s1 - 20, n1 - 25, b1 - 20, x1 - 10])
+      }
       expect(tiers(w.mult, 'mt')).toEqual(tiers(w.mult, 't'))
       // A magic drop scores as a rare of the same tier does.
       for (const t of [2, 5]) expect(weightOf(item('Magic', t), w.mult)).toBeCloseTo(weightOf(item('Rare', t), w.mult))

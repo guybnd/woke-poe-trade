@@ -1,0 +1,132 @@
+// Rare and magic gear by stage (Guy 2026-12-15: "a test set of items for just getting
+// into maps, getting into yellow/reds, getting into high end blasting, to
+// see what kinda stuff goes through"; "also magics with tiers"). For each
+// game, tuning and Strictness level: the step Rare weights' defaults give an
+// unidentified rare and a magic item of every base rank and drop tier at each
+// stage's item level, and the share of each hidden (over a rough mix of ranks, drop tiers and sizes, see MIX).
+//
+// testing/fixtures/drops/rare-stages.json holds the result. A change that
+// moves rares on purpose: WOKE_STAGES_ACCEPT=1 rewrites it, and the diff
+// shows which moved. WOKE_STAGES_OUT=<file> writes it elsewhere for review.
+//
+// Scores, not the filter file: filter-weights.test.ts checks the compiled
+// rules give every rare the step stepFor() says.
+import fs from 'fs'
+import path from 'path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { defaultWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
+import type { RankKey, WeightItem } from '@/web/woke/loot-filter/weights'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
+import type { LootGame } from '@/web/woke/loot-filter/loot-game'
+import { setTuning, TUNING_IDS } from '@/web/woke/loot-filter/tuning'
+import type { TuningId } from '@/web/woke/loot-filter/tuning'
+import { points } from '@/web/woke/loot-filter/weight-samples'
+
+const FIXTURE = path.resolve(__dirname, '../../../testing/fixtures/drops/rare-stages.json')
+
+// Item level of a typical drop at each stage.
+const STAGES: Record<LootGame, Array<{ key: string, label: string, itemLevel: number }>> = {
+  poe1: [
+    { key: 'early', label: 'Just into maps (T1-T5)', itemLevel: 70 },
+    { key: 'mid', label: 'Yellow and red maps', itemLevel: 78 },
+    { key: 'high', label: 'High end (T16+)', itemLevel: 84 }
+  ],
+  poe2: [
+    { key: 'early', label: 'Just into maps (tier 1-5)', itemLevel: 68 },
+    { key: 'mid', label: 'Yellow and red maps', itemLevel: 76 },
+    { key: 'high', label: 'High end (tier 15+)', itemLevel: 82 }
+  ]
+}
+const RANKS: RankKey[] = ['x1', 'x2', 'r1', 'r2', 'r3', 'r0']
+const TIERS = [1, 2, 3, 4, 5]
+// A rough mix of what drops, for the share hidden: an estimate, not data.
+const MIX = {
+  rank: { x1: 0.01, x2: 0.03, r1: 0.1, r2: 0.15, r3: 0.2, r0: 0.51 } as Record<string, number>,
+  tier: { 1: 0.4, 2: 0.25, 3: 0.18, 4: 0.11, 5: 0.06 } as Record<number, number>,
+  size: [{ w: 2, h: 2, share: 0.6 }, { w: 2, h: 3, share: 0.4 }]
+}
+
+const RARITIES = ['Rare', 'Magic'] as const
+type Rarity = typeof RARITIES[number]
+
+function rare (rank: RankKey, tier: number, itemLevel: number, w = 2, h = 2, rarity: Rarity = 'Rare'): WeightItem {
+  return { rarity, rank, tier, itemLevel, width: w, height: h, old: false, influenced: false, eldritch: false, quality: 0, fractured: false, synthesised: false, fated: false, mirrored: false, abyssal: false, strands: 0, enchanted: false, crucible: false, links: 0, rgb: false, corruption: 'no' }
+}
+
+interface StageOut { stage: string, label: string, itemLevel: number, levels: Array<{ level: number, hidden: Record<Rarity, number>, steps: Record<Rarity, Record<string, number[]>>, pts: Record<Rarity, Record<string, number[]>> }> }
+
+function stagesFor (game: LootGame, tuning: TuningId): StageOut[] {
+  lootGame.value = game
+  setTuning(tuning)
+  const w = defaultWeights()
+  return STAGES[game].map(s => ({
+    stage: s.key,
+    label: s.label,
+    itemLevel: s.itemLevel,
+    levels: [0, 1, 2, 3, 4, 5, 6].map(level => {
+      const ws = { ...withLine(w, level), level }
+      const steps = {} as Record<Rarity, Record<string, number[]>>
+      const pts = {} as Record<Rarity, Record<string, number[]>>
+      const hidden = {} as Record<Rarity, number>
+      for (const y of RARITIES) {
+        steps[y] = {}
+        pts[y] = {}
+        let h = 0
+        for (const r of RANKS) {
+          steps[y][r] = TIERS.map(t => stepFor(rare(r, t, s.itemLevel, 2, 2, y), ws))
+          pts[y][r] = TIERS.map(t => Math.round(points(weightOf(rare(r, t, s.itemLevel, 2, 2, y), ws.mult))))
+          for (const t of TIERS) {
+            for (const z of MIX.size) {
+              if (stepFor(rare(r, t, s.itemLevel, z.w, z.h, y), ws) === 0) h += MIX.rank[r] * MIX.tier[t] * z.share
+            }
+          }
+        }
+        hidden[y] = Math.round(h * 100)
+      }
+      return { level, hidden, steps, pts }
+    })
+  }))
+}
+
+const now: Record<string, StageOut[]> = {}
+for (const game of ['poe1', 'poe2'] as LootGame[]) {
+  for (const t of TUNING_IDS) now[`${game}/${t}`] = stagesFor(game, t)
+}
+lootGame.value = 'poe1'
+setTuning(null)
+
+afterAll(() => {
+  const out = process.env.WOKE_STAGES_OUT
+  if (out) fs.writeFileSync(out, JSON.stringify(now, null, 1))
+  if (process.env.WOKE_STAGES_ACCEPT === '1') fs.writeFileSync(FIXTURE, JSON.stringify(now, null, 1) + '\n')
+})
+
+describe('rare gear by stage', () => {
+  it.each(Object.keys(now))('%s: every stage and level lands where the fixture holds it', key => {
+    const held = fs.existsSync(FIXTURE) ? JSON.parse(fs.readFileSync(FIXTURE, 'utf8'))[key] : undefined
+    if (process.env.WOKE_STAGES_ACCEPT === '1') return
+    expect(now[key]).toEqual(held)
+  })
+
+  it('a better rank or drop tier never lands lower, and stricter never shows more', () => {
+    for (const stages of Object.values(now)) {
+      for (const s of stages) {
+        for (const y of RARITIES) {
+          for (const l of s.levels) {
+            const st = l.steps[y]
+            for (const r of RANKS) for (let i = 1; i < TIERS.length; i++) expect(st[r][i]).toBeGreaterThanOrEqual(st[r][i - 1])
+            for (let i = 1; i < RANKS.length; i++) for (let t = 0; t < TIERS.length; t++) expect(st[RANKS[i - 1]][t]).toBeGreaterThanOrEqual(st[RANKS[i]][t])
+          }
+          for (let i = 1; i < s.levels.length; i++) expect(s.levels[i].hidden[y]).toBeGreaterThanOrEqual(s.levels[i - 1].hidden[y])
+        }
+      }
+    }
+  })
+
+  it('PoE 2 at Strict, just into maps: a rank 3, tier 2 rare shows (Guy 2026-12-15)', () => {
+    for (const t of TUNING_IDS) {
+      const early = now[`poe2/${t}`].find(s => s.stage === 'early')!.levels[3]
+      expect(early.steps.Rare.r3[1], t).toBeGreaterThan(0)
+    }
+  })
+})
