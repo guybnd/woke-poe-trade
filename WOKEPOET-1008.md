@@ -60,6 +60,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:50:24.792Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-15T09:00:46.543Z'
+    comment: >-
+      Guy chose to show both lines in PoE 2: the loot-filter-price-review and
+      loot-always-show-pin What's new lines now name both games. Merged in
+      https://github.com/guybnd/woke-poe-trade/pull/1593.
+    id: a-2026-12-15t09-00-46-543z
 subtasks:
   - WOKEPOET-1009
   - WOKEPOET-1010
