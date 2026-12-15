@@ -176,7 +176,7 @@ async function read (press: CraftPress) {
     return
   }
   const raw = readCraftItem(game, press.clipboard, parsed, file.value, kindOf)
-  if (!raw.kind && !raw.mods.length && raw.rarity !== 'normal') {
+  if (!raw.kind) {
     item.value = null
     notCraftable.value = `No mod list for ${raw.itemClass || 'that item'} yet.`
     return
