@@ -430,7 +430,7 @@ export default defineComponent({
   gap: 6px;
   width: 100%;
   padding: 3px 2px;
-  font-size: .8em;
+  font-size: var(--w-fs-xs);
   letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--w-dim);

@@ -36,7 +36,7 @@ test('PoE 2 Screamcatcher: sections start folded, open on a click and stay open 
   await expect(panel.locator('[data-fold="mods"]')).toHaveAttribute('aria-expanded', 'true')
   await expect(panel.getByText('Grants Skill: Eternal Screams')).toHaveCount(0)
   // The item level chip, off, beside the other chips.
-  await expect(panel.getByText('Item Level', { exact: false }).first()).toBeVisible()
+  await expect(panel.getByText('iLvl').first()).toBeVisible()
   await overlay.snap('poe2 screamcatcher folded')
   await skill.click()
   await expect(panel.getByText('Grants Skill: Eternal Screams')).toBeVisible()

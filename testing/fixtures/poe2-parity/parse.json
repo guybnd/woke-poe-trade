@@ -10420,6 +10420,267 @@
    }
   ]
  },
+ "UniqueScreamcatcher.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Screamcatcher",
+   "refName": "Screamcatcher",
+   "tradeTag": null
+  },
+  "category": "Staff",
+  "rarity": "Unique",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% more Spell Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2886964002",
+      "explicit.stat_3217704906",
+      "explicit.stat_586295982"
+     ],
+     "fractured": [
+      "fractured.stat_2886964002",
+      "fractured.stat_3217704906",
+      "fractured.stat_586295982"
+     ],
+     "desecrated": [
+      "desecrated.stat_2886964002",
+      "desecrated.stat_3217704906",
+      "desecrated.stat_586295982"
+     ],
+     "crafted": [
+      "crafted.stat_2886964002",
+      "crafted.stat_3217704906",
+      "crafted.stat_586295982"
+     ]
+    },
+    "values": [
+     88
+    ]
+   },
+   {
+    "ref": "# to Intelligence",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_328541901"
+     ],
+     "implicit": [
+      "implicit.stat_328541901"
+     ],
+     "fractured": [
+      "fractured.stat_328541901"
+     ],
+     "enchant": [
+      "enchant.stat_328541901"
+     ],
+     "rune": [
+      "rune.stat_328541901"
+     ],
+     "desecrated": [
+      "desecrated.stat_328541901"
+     ],
+     "crafted": [
+      "crafted.stat_328541901"
+     ]
+    },
+    "values": [
+     30
+    ]
+   },
+   {
+    "ref": "# to Level of all Physical Spell Skills",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1600707273"
+     ],
+     "fractured": [
+      "fractured.stat_1600707273"
+     ],
+     "enchant": [
+      "enchant.stat_1600707273"
+     ],
+     "desecrated": [
+      "desecrated.stat_1600707273"
+     ]
+    },
+    "values": [
+     3
+    ]
+   },
+   {
+    "ref": "Debuffs you inflict have #% increased Slow Magnitude",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3650992555"
+     ],
+     "enchant": [
+      "enchant.stat_3650992555"
+     ]
+    },
+    "values": [
+     27
+    ]
+   },
+   {
+    "ref": "Deal no Elemental Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2998305364"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Enemies Pinned by you are Pacified",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_485544159"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "#% increased Pin Buildup",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3473929743"
+     ],
+     "fractured": [
+      "fractured.stat_3473929743"
+     ],
+     "desecrated": [
+      "desecrated.stat_3473929743"
+     ]
+    },
+    "values": [
+     50
+    ]
+   },
+   {
+    "ref": "Trigger Eternal Screams when you Pin a target",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2127869466"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_328541901",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1600707273",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3650992555",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2998305364",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_485544159",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3473929743",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2127869466",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_2886964002",
+         "value": {
+          "min": 86
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3217704906",
+         "value": {
+          "min": 86
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_586295982",
+         "value": {
+          "min": 86
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Screamcatcher",
+     "type": "Roaring Staff"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "UniqueVariantRing.txt": {
   "item": {
    "namespace": "UNIQUE",
