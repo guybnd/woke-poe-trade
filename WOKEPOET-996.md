@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-996
 title: 'Prices tab redesign 2: trust, row layout, units (pick page)'
-status: Require Input
+status: Todo
 priority: High
 effort: None
 assignee: unassigned
@@ -28,6 +28,27 @@ history:
     date: '2026-12-15T02:18:07.064Z'
     selfAttested: true
     id: c-2026-12-15t02-18-07-064z
+  - type: status_change
+    from: Require Input
+    to: Todo
+    user: Agent
+    date: '2026-12-15T02:21:41.826Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's picks (15 Dec): trust=A, row=B (two lines per row), label=A, unit=A,
+      change=A, group=A, head=A, trend=A. No notes. Split into WOKEPOET-997
+      (trust, first), 998 (rows/labels/change/week+art), 999 (units/sort/top
+      bar).
+    date: '2026-12-15T02:21:43.330Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-15t02-21-43-330z
+subtasks:
+  - WOKEPOET-997
+  - WOKEPOET-998
+  - WOKEPOET-999
+needsAction: null
 ---
 > **TL;DR:** The Prices tab still reads rough on real PoE 2 prices. Mocks for 8 fixes are on a pick page; build once Guy picks. Trust (section 1) first.
 
