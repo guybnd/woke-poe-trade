@@ -25,6 +25,7 @@ import type { FilterDoc } from './parse'
 import type { NetList } from './safety'
 import type { Lists2 } from './poe2/shadow/lists2'
 import { itemDoubt } from './price-review'
+import { lootNinjaFind } from './ninja-find'
 
 export { uniquesOnBase, randomDropsOnBase }
 
@@ -192,5 +193,5 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
 // price, for the sticky steps to hold a move on few listings or a fake-price
 // sign. Read when the filter builds, so a price refresh is seen.
 function doubtOf (ninja: ReturnType<typeof usePoeninja>) {
-  return itemDoubt((ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } })
+  return itemDoubt(lootNinjaFind(ninja))
 }
