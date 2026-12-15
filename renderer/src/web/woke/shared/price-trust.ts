@@ -165,6 +165,13 @@ export function ninjaDoubt (p: TrustInput): NinjaDoubt | null {
   return null
 }
 
+/** APT's lookup namespaces (UNIQUE, GEM, DIVINATION_CARD, ITEM) as categories. */
+export function categoryOfNs (ns: string): Category {
+  if (ns === 'DIVINATION_CARD') return 'cards'
+  if (ns === 'UNIQUE' || ns === 'GEM') return 'gear'
+  return 'other'
+}
+
 /** poe.ninja's market type to Net worth's category, for the rules above. */
 export function categoryOfType (type: string | undefined): Category | undefined {
   if (!type) return undefined
