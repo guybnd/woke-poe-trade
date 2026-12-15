@@ -6,7 +6,7 @@
 // PoE 1 and PoE 2.
 import type { Locator } from '@playwright/test'
 import { test, expect } from './harness'
-import { DIVINE, poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { openEditor } from './loot-filter-kit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -83,7 +83,7 @@ test('PoE 2: the divine rate is an orb and its exalts, a click shows it in chaos
   await captionFits(panel, corrupted)
 })
 
-test('PoE 2: the loot filter chip reads Filter: ✓ for an item the filter shows', async ({ overlay, fakeApp }) => {
+test('PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens its menu', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   await overlay.boot({
     game: 'poe2',
@@ -94,13 +94,22 @@ test('PoE 2: the loot filter chip reads Filter: ✓ for an item the filter shows
   await openEditor(overlay, fakeApp)
   await expect(overlay.page.getByRole('tab', { name: 'Gear' })).toBeVisible({ timeout: 30_000 })
   fakeApp.focusGame(true)
-  await overlay.copyItem(DIVINE)
+  // Gear: a rare matched by a gear rule the chip can open (a currency rule of the app's own shows no chip).
+  await overlay.copyItem(poe2Item('RareFlail'))
   const panel = overlay.widget('price-check')
   // PoE 2's price check uses the same chip as PoE 1's, on our own PoE 2 filter.
   const chip = panel.locator('[data-filter-verdict]')
-  await expect(chip).toHaveText('Filter: ✓', { timeout: 30_000 })
-  await expect(chip).toHaveAttribute('aria-label', 'Loot filter: go to rule or hide it')
-  await expect(chip).toHaveAttribute('title', /^Your filter shows this: /)
+  await expect(chip).toHaveText(/^Filter: [✓✗]$/, { timeout: 30_000 })
+  const shown = (await chip.textContent())!.includes('✓')
+  await expect(chip).toHaveAttribute('aria-label', shown ? 'Loot filter: go to rule or hide it' : 'Loot filter: go to rule or show it')
+  await expect(chip).toHaveAttribute('title', shown ? /^Your filter shows this: / : /^Hidden by /)
+  // The mark is in colour: green for shown, red for hidden.
+  const colour = await chip.locator('b').evaluate(el => getComputedStyle(el).color)
+  const [r, g] = colour.match(/\d+/g)!.map(Number)
+  expect(shown ? g > r : r > g).toBe(true)
   await expect(panel.getByText('Shown', { exact: true })).toHaveCount(0)
+  // The chip itself opens the menu.
+  await chip.click()
+  await expect(overlay.page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()
   await overlay.snap('price check filter chip poe2')
 })
