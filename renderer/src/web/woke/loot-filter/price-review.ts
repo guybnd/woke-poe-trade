@@ -6,7 +6,8 @@ import type { CurrencyItem } from './currency-weights'
 import { graphChaos, ninjaDoubt } from '../shared/price-trust'
 import type { NinjaDoubt } from '../shared/price-trust'
 
-// More moves waiting than this: a catch-up card offers the rises at once.
+// More moves waiting than this: Catch up shows on the bar, to take the safe
+// rises at once.
 export const CATCH_UP_AT = 50
 
 // poe.ninja's row for an item: its 7-day line (% change, today last), and in
@@ -38,6 +39,15 @@ export function changeText (m: Pick<PriceReview, 'ref' | 'live'>): string {
   if (r >= 3) return `×${(r < 10 ? Number(r.toFixed(1)) : r < 100 ? Math.round(r) : Number(r.toPrecision(2))).toLocaleString('en-US')}`
   const p = movePct(m)
   return p > 0 ? `+${p}%` : p < 0 ? `\u2212${-p}%` : '0%'
+}
+
+// The steps a move jumps: Small → Tink is 4, Decent → Big is 1.
+export const stepsJumped = (m: Pick<PriceReview, 'from' | 'to'>): number => Math.abs(m.to - m.from)
+
+// Going up and Going down (Guy's pick group=A, 2026-12-15): the moves that
+// change what you see most on top (most steps jumped), then biggest price.
+export function byJump (a: Pick<PriceReview, 'from' | 'to' | 'live' | 'name'>, b: Pick<PriceReview, 'from' | 'to' | 'live' | 'name'>): number {
+  return stepsJumped(b) - stepsJumped(a) || byWorth(a, b)
 }
 
 // Biggest first: today's price, so what matters most sits on top.

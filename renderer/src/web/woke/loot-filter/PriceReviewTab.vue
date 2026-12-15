@@ -19,30 +19,13 @@
       <div :class="$style.bar">
         <input type="checkbox" :class="$style.check" :checked="picks.all.value" :indeterminate="picks.some.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" @change="picks.allOrNone">
         <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
-        <span v-if="shown.length" class="text-xs w-dim" :class="$style.quick">
-          Tick
-          <button type="button" :class="$style.link" class="w-focusable" @click="picks.where(() => true)">all</button>
-          <button type="button" :class="$style.link" class="w-focusable" @click="picks.where(() => false)">none</button>
-          <button v-if="upCount" type="button" :class="$style.link" class="w-focusable" title="Only items moving to a bigger step" data-price-review-up-only @click="picks.where(isUp)">up only · {{ upCount }}</button>
-          <button v-if="downCount" type="button" :class="$style.link" class="w-focusable" title="Only items moving to a smaller step" @click="picks.where(m => !isUp(m))">down only · {{ downCount }}</button>
-          <WInfo text="[[Shift + Click]] a box to tick or untick every row between it and the last one you clicked. Rows with a doubtful price start unticked." />
-        </span>
+        <button v-if="shown.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
+        <WInfo v-if="shown.length" text="[[Shift + Click]] a box to tick or untick every row between it and the last one you clicked. Rows with a doubtful price start unticked. Right-click a ticked row to keep the ticked ones or ask about them tomorrow." />
         <span class="grow" />
         <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" title="Undo your last answer (Ctrl + Z)" data-price-review-undo @click="undo">Undo</WButton>
-        <template v-if="shown.length">
-          <WButton size="sm" variant="ghost" icon="fas fa-clock" :disabled="!picks.picked.value.length" title="Ask about the ticked moves again tomorrow, with the newer price. They stay where they are until then." data-price-review-later-picked @click="answer(picks.picked.value, 'snooze')">Tomorrow</WButton>
-          <WButton size="sm" variant="ghost" icon="fas fa-lock" :disabled="!picks.picked.value.length" title="Keep the ticked items where they are. They ask again if the price moves them to yet another step." data-price-review-keep-picked @click="answer(picks.picked.value, 'keep')">Keep {{ picks.picked.value.length || '' }}</WButton>
-          <WButton size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
-        </template>
-      </div>
-
-      <div v-if="mode === 'all' && waiting.length > CATCH_UP_AT" :class="$style.catch" data-price-review-catch-up>
-        <div class="text-sm"><b>Your filter is behind the market</b></div>
-        <div class="text-xs w-dim">
-          {{ waiting.length }} prices moved since it last followed them: {{ allUp.length }} went up, {{ waiting.length - allUp.length }} went down.
-          Rises only make items show bigger, so they're safe to take<template v-if="allUp.length > safeUp.length">; the {{ allUp.length - safeUp.length }} with a doubtful price stay here for you</template>. Drops can hide things: go through those below.
-        </div>
-        <div><WButton v-if="safeUp.length" size="sm" variant="primary" data-price-review-catch-up-apply @click="answer(safeUp, 'apply')">Catch up: apply {{ countOf(safeUp.length, 'rise') }}</WButton></div>
+        <WButton v-if="shown.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
+        <!-- More than CATCH_UP_AT waiting: the safe rises in one go, on the bar (the card under it slid beneath the sticky bar). -->
+        <WButton v-if="mode === 'all' && waiting.length > CATCH_UP_AT && safeUp.length" size="sm" variant="primary" :title="catchTitle" data-price-review-catch-up data-price-review-catch-up-apply @click="answer(safeUp, 'apply')">Catch up: {{ safeUp.length }}</WButton>
       </div>
 
       <div v-if="cats.length > 1" :class="$style.chips">
@@ -159,13 +142,14 @@ import { ALL_CATEGORIES, currencyFullLook } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings } from './currency-settings'
 import type { FilterCondition } from './parse'
-import { lootPriceText } from './loot-game'
+import { lootDivine, lootPriceDiv } from './loot-game'
+import { exaltRateRaw } from '../ui/small-unit'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import { cssColour } from './label-style'
-import { CATCH_UP_AT, byWorth, changeText, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
+import { CATCH_UP_AT, byJump, byWorth, changeText, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
 import { bigJump } from './step-hold'
 import type { MoveTrust, NinjaFind } from './price-review'
 
@@ -218,15 +202,16 @@ const cats = computed(() => {
 const inCat = computed(() => cat.value == null || !cats.value.some(c => c.id === cat.value) ? waiting.value : waiting.value.filter(m => m.cat === cat.value))
 
 // Needs a second look first, then Going up, then Going down (a drop can
-// hide an item: the one to read), each biggest first.
+// hide an item: the one to read), each by steps jumped, then price (Guy's
+// pick group=A).
 const groups = computed(() => {
-  const second = inCat.value.filter(isDoubt).sort(byWorth)
+  const second = inCat.value.filter(isDoubt).sort(byJump)
   const sure = inCat.value.filter(m => !isDoubt(m))
-  const up = sure.filter(isUp).sort(byWorth)
-  const down = sure.filter(m => !isUp(m)).sort(byWorth)
+  const up = sure.filter(isUp).sort(byJump)
+  const down = sure.filter(m => !isUp(m)).sort(byJump)
   return [
     ...(second.length ? [{ id: 'second', label: 'Needs a second look', hint: 'few listings or a big jump: never moves by itself', rows: second }] : []),
-    ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest first', rows: up }] : []),
+    ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest step change first', rows: up }] : []),
     ...(down.length ? [{ id: 'down', label: 'Going down', hint: 'read these: a drop can hide an item', rows: down }] : [])
   ]
 })
@@ -235,8 +220,6 @@ const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
 // The rows on screen, in order: what ticks and Shift + Click count over.
 const shown = computed(() => groups.value.flatMap(g => isOpen(g.id) ? g.rows : []))
-const upCount = computed(() => shown.value.filter(isUp).length)
-const downCount = computed(() => shown.value.length - upCount.value)
 const picks = usePicks(() => shown.value, m => m.key, m => !isDoubt(m))
 
 function answer (list: readonly PriceReview[], how: ReviewAnswer) {
@@ -247,13 +230,42 @@ function answer (list: readonly PriceReview[], how: ReviewAnswer) {
 const canUndo = computed(() => props.store.priceUndo.value.length > 0)
 function undo () { props.store.undoPrices() }
 
+// A row's menu: its own answers, and with two or more ticked, the same for
+// every ticked row (bulk Tomorrow and Keep left the bar, pick head=A).
 function menu (e: MouseEvent, m: PriceReview) {
+  const ticked = picks.picked.value
   openMenu(e, [
     { label: `Apply: ${stepName(m.to)} at ${priceText(m.live)}`, icon: 'fas fa-check', action: () => { answer([m], 'apply') } },
     { label: `Keep it at ${stepName(m.from)}`, icon: 'fas fa-lock', action: () => { answer([m], 'keep') } },
-    { label: 'Ask me tomorrow', icon: 'fas fa-clock', action: () => { answer([m], 'snooze') } }
+    { label: 'Ask me tomorrow', icon: 'fas fa-clock', action: () => { answer([m], 'snooze') } },
+    ...(ticked.length > 1
+      ? [
+          { separator: true as const, heading: `${ticked.length} ticked` },
+          { label: `Apply ${ticked.length}`, icon: 'fas fa-check', action: () => { answer(ticked, 'apply') } },
+          { label: `Keep ${ticked.length} where they are`, icon: 'fas fa-lock', action: () => { answer(ticked, 'keep') } },
+          { label: `Ask about ${ticked.length} tomorrow`, icon: 'fas fa-clock', action: () => { answer(ticked, 'snooze') } }
+        ]
+      : [])
   ])
 }
+
+// Select ▾: tick a whole list (pick head=A), counted over the rows on screen.
+function selectMenu (e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  const n = (want: (m: PriceReview) => boolean) => shown.value.filter(want).length
+  const lists: Array<[string, string, (m: PriceReview) => boolean]> = [
+    ['Going up', 'fas fa-arrow-up', m => !isDoubt(m) && isUp(m)],
+    ['Going down', 'fas fa-arrow-down', m => !isDoubt(m) && !isUp(m)],
+    ['Needs a second look', 'fas fa-search', isDoubt]
+  ]
+  openMenu({ x: r.left, y: r.bottom, from: el }, [
+    { label: `All · ${shown.value.length}`, icon: 'fas fa-check-double', action: () => { picks.where(() => true) } },
+    { label: 'None', icon: 'far fa-square', action: () => { picks.where(() => false) } },
+    ...lists.filter(([, , want]) => n(want)).map(([label, icon, want]) => ({ label: `${label} · ${n(want)}`, icon, action: () => { picks.where(want) } }))
+  ])
+}
+const catchTitle = computed(() => `${waiting.value.length} prices moved since your filter last followed them. Rises only make items show bigger, so the ${countOf(safeUp.value.length, 'safe rise')} can go at once${allUp.value.length > safeUp.value.length ? `; the ${allUp.value.length - safeUp.value.length} with a doubtful price stay for you` : ''}. Drops wait for you to read.`)
 
 // One tooltip per row, made once per build rather than on every tick.
 const tips = computed(() => {
@@ -264,7 +276,10 @@ const tips = computed(() => {
 const tip = (m: PriceReview) => tips.value.get(m.key) ?? { name: m.name }
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
-const priceText = lootPriceText
+// Each price in its own unit: divines once it's worth one, with the live rate
+// (Guy's pick unit=A).
+const divine = computed(() => lootDivine(props.store.prices.divine?.value, exaltRateRaw.value))
+const priceText = (v: number) => lootPriceDiv(v, divine.value)
 const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Where a doubtful price came from: "1.2 ex → poe.ninja · 3 listings".
 function whyText (m: PriceReview): string {
@@ -341,12 +356,6 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   background: var(--w-panel-3);
   border-bottom: 1px solid var(--w-line-strong);
 }
-.quick {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
 .link {
   background: none;
   border: 0;
@@ -356,14 +365,19 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   text-align: left;
 }
 .link:hover { text-decoration: underline; }
-.catch {
-  display: grid;
-  gap: 4px;
-  margin: 8px var(--w-pad) 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--w-accent);
-  background: var(--w-panel-2);
+.select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border: 1px solid var(--w-line-strong);
+  border-radius: 2px;
+  background: none;
+  color: var(--w-accent);
+  cursor: pointer;
+  white-space: nowrap;
 }
+.select:hover { border-color: var(--w-accent); }
 .chips {
   display: flex;
   flex-wrap: wrap;

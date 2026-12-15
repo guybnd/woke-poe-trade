@@ -8,9 +8,9 @@ import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/curr
 import { SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { lootGame } from '@/web/woke/loot-filter/loot-game'
+import { lootDivine, lootGame, lootPriceDiv } from '@/web/woke/loot-filter/loot-game'
 import { stepChanges } from '@/web/woke/loot-filter/history-words'
-import { DAY_MS, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'
+import { DAY_MS, byJump, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'
 import type { NinjaRow } from '@/web/woke/loot-filter/price-review'
 
 afterAll(() => { lootGame.value = 'poe1' })
@@ -246,5 +246,44 @@ describe('what the Prices tab reads off poe.ninja', () => {
     expect(own.week).toHaveLength(7)
     expect(own.weekOf).toBeUndefined()
     lootGame.value = 'poe1'
+  })
+
+  // WOKEPOET-999 (Guy's picks unit=A, group=A, 2026-12-15).
+  it('PoE 2: each price in divines once it is worth one, with the live rate in exalts', () => {
+    lootGame.value = 'poe2'
+    // poe.ninja's Divine Orb at 300 of its unit, the Exalted Orb at 1: 300 ex.
+    const div = lootDivine(300, 1)
+    expect(div).toBe(300)
+    expect(lootPriceDiv(1.2, div)).toBe('1.2 ex')
+    expect(lootPriceDiv(1586, div)).toBe('5.3 div')
+    expect(lootPriceDiv(216, div)).toBe('216 ex')
+    expect(lootPriceDiv(330, div)).toBe('1.1 div')
+    expect(lootPriceDiv(300, div)).toBe('1 div')
+    // No exalt rate yet: no divine either, so the exalt price as before.
+    expect(lootDivine(300, undefined)).toBeNull()
+    expect(lootPriceDiv(1586, null)).toBe('1,586 ex')
+    lootGame.value = 'poe1'
+  })
+
+  it('PoE 1: divines in chaos, the exalt rate left out', () => {
+    lootGame.value = 'poe1'
+    const div = lootDivine(200, 7)
+    expect(div).toBe(200)
+    expect(lootPriceDiv(6200, div)).toBe('31 div')
+    expect(lootPriceDiv(10400, div)).toBe('52 div')
+    expect(lootPriceDiv(22, div)).toBe('22c')
+    expect(lootPriceDiv(30000, div)).toBe('150 div')
+    expect(lootPriceDiv(22, lootDivine(0, 7))).toBe('22c')
+  })
+
+  it('Going up / down: most steps jumped first, then biggest price', () => {
+    const rows = [
+      move({ name: 'Small to Normal, pricey', from: 1, to: 2, live: 900 }),
+      move({ name: 'Decent to Tink', from: 3, to: 5, live: 50 }),
+      move({ name: 'Small to Tink', from: 1, to: 5, live: 20 }),
+      move({ name: 'Decent to Big', from: 3, to: 4, live: 60 }),
+      move({ name: 'Big to Small', from: 4, to: 1, live: 2 })
+    ]
+    expect(rows.sort(byJump).map(r => r.name)).toEqual(['Small to Tink', 'Big to Small', 'Decent to Tink', 'Small to Normal, pricey', 'Decent to Big'])
   })
 })

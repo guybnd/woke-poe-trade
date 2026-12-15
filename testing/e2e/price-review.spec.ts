@@ -64,6 +64,35 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
   await expect(first.locator('[data-price-review-full]')).toBeHidden()
 }
 
+// WOKEPOET-999 (Guy's picks unit=A, group=A, head=A): divines past one
+// divine, the bar's Select menu instead of tick links, bulk Keep and
+// Tomorrow on the right-click menu, no Catch up card.
+async function topBar (overlay: Overlay, label: string, count: number) {
+  const page = overlay.page
+  const rows = page.locator('[data-price-review-row]')
+  // The Divine Orb's own new price reads in divines (about one).
+  await expect(page.locator('[data-price-review-new]', { hasText: / div$/ }).first()).toBeVisible()
+  await expect(page.locator('[data-price-review-later-picked], [data-price-review-keep-picked], [data-price-review-catch-up]')).toHaveCount(0)
+  // Select ▾ > Going up ticks the rises; Apply moves them; Undo brings them back.
+  await page.locator('[data-price-review-select]').click()
+  await expect(page.getByRole('menuitem', { name: /^All · \d+/ })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /^Needs a second look · \d+$/ })).toBeVisible()
+  await overlay.snap(`${label} prices tab, Select menu`)
+  await page.getByRole('menuitem', { name: /^Going up · \d+/ }).click()
+  await page.locator('[data-price-review-apply-picked]').click()
+  await expect(rows).not.toHaveCount(count)
+  await page.locator('[data-price-review-undo]').click()
+  await expect(rows).toHaveCount(count)
+  // Select ▾ > All, then right-click a ticked row: Keep every ticked one.
+  await page.locator('[data-price-review-select]').click()
+  await page.getByRole('menuitem', { name: /^All · / }).click()
+  await rows.nth(1).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: `Keep ${count} where they are` }).click()
+  await expect(rows).toHaveCount(0)
+  await page.locator('[data-price-review-undo]').click()
+  await expect(rows).toHaveCount(count)
+}
+
 async function reviewMoves (overlay: Overlay, label: string) {
   const page = overlay.page
   await page.getByRole('tab', { name: /^Prices/ }).click()
@@ -82,12 +111,7 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await overlay.snap(`${label} prices tab, moves waiting`)
   const count = await rows.count()
   await twoLineRows(overlay, label, count)
-  // Up only ticks the rises; Apply moves them; Undo brings them back.
-  await page.locator('[data-price-review-up-only]').click()
-  await page.locator('[data-price-review-apply-picked]').click()
-  await expect(rows).not.toHaveCount(count)
-  await page.locator('[data-price-review-undo]').click()
-  await expect(rows).toHaveCount(count)
+  await topBar(overlay, label, count)
   // Tomorrow takes one off the list into Asking again later (the last row:
   // the first is the doubtful one, checked again under Review drops).
   await rows.last().locator('[data-price-review-later]').click()

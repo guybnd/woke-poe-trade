@@ -23,6 +23,24 @@ export function lootPriceText (v: number): string {
   return `${Number(v.toPrecision(2))}${sep}${u}`
 }
 
+// A Prices tab price (Guy's pick unit=A, 2026-12-15): in divines once it's
+// worth one, the price check's rule ("5.3 div", "31 div"), else as
+// lootPriceText. `divine`: a Divine Orb in this unit (chaos in PoE 1,
+// exalts in PoE 2); none yet, the unit alone.
+export function lootPriceDiv (v: number, divine: number | null | undefined): string {
+  if (!(divine != null && divine > 0) || !(v >= divine)) return lootPriceText(v)
+  const d = v / divine
+  return `${d >= 100 ? Math.round(d).toLocaleString() : d >= 10 ? Math.round(d) : Number(d.toFixed(1))} div`
+}
+
+// The live divine rate in the Loot tab's unit: poe.ninja's Divine Orb (chaos)
+// as is in PoE 1, over the Exalted Orb's in PoE 2.
+export function lootDivine (divineChaos: number | null | undefined, exaltChaos: number | null | undefined): number | null {
+  if (!(divineChaos != null && divineChaos > 0)) return null
+  if (!isPoe2Loot()) return divineChaos
+  return exaltChaos != null && exaltChaos > 0 ? divineChaos / exaltChaos : null
+}
+
 // A Loot tab section shown in this game: PoE 2's own currency and fragment
 // sections end in "2" (own-lists2.ts) and stand in for PoE 1's there; the
 // rest (uniques, gold, maps, rares) are shared.
