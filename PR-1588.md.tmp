@@ -1,0 +1,84 @@
+---
+kind: pr
+title: >-
+  PR #1588: Loot tab: unticking a pinned row unpins it; wheel steps only a
+  clicked-into number; price check Not group; PoE 2 runic stand-ins
+branch: fix/loot-pin-wheel
+prNumber: 1588
+prState: OPEN
+reviewDecision: ''
+isDraft: false
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1588'
+ciStatus: pending
+members: []
+swimlane: null
+status: Ready
+id: PR-1588
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:46:20.672Z'
+    comment: Created ticket.
+    id: a-2026-12-15t07-46-20-672z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:46:20.672Z'
+    comment: Created (engine-managed).
+    id: a-2026-12-15t07-46-20-672z
+updatedBy: Agent
+---
+Group C of the 2026-12-15 bug hunt (PRs #1557–#1580): Loot tab pin, the number wheel, price check groups, PoE 2 runic stand-ins. Ticket WOKEPOET-1012.
+
+## What was wrong and the fix
+
+**7. Unticking a pinned Loot tab row** (`CurrencyTab.vue` `toggleOn`). Unticking kept `supply: 1` and added `step: 0`. The filter checks `step` first, so every stack hid, but the row still read "· always", wasn't greyed out, and the pin button was gone because `pinnable` needed `step == null`. The comment "Pinning a row you'd unticked shows it again" could not happen.
+Fix: new `loot-filter/row-pin.ts`. `tickEdit` drops the pin when it unticks. `pinnable` also offers the pin on an unticked row, and `pinEdit` removes the Off, so pinning a row shows it again and the comment is true. `pinnedOf` treats a saved `supply 1 + step 0` (from before this fix) as unticked.
+
+**8. ClickNum wheel** (`ClickNum.vue`). Any wheel over a number stepped and saved it, focused or not, so scrolling a list changed points and prices. One step per event, so a touchpad swipe made dozens of steps.
+Fix: the wheel only steps a number you have clicked into (#1565's intent). Over any other number the page scrolls. CI showed that Chromium steps a hovered number box on its own: on a hover wheel, 68 to 74 went from -10 to -9, and that step never saved. So ClickNum still stops the wheel there and scrolls the box's scroller for it (`scrollPast`). `wheelNotches()` adds small deltas together until they reach half a notch, and one event is never more than one step. A pause or a change of direction resets the count.
+
+**18. What's new Show me for the pin** (`loot-always-show-pin`). The `loot-pin` spot was on the striped pieces of whichever unpinned row came first, while Show me opened Regal Orb's row. The pin button had no spot.
+Fix: the spot is now on the pin button of the row Show me opens (`r.it.name === focusItem`). A flashed pin shows (`.pin[data-goto-flashed] { opacity: 1 }`). The goto map in WidgetLootFilter.vue is unchanged; it already opens Regal Orb in both games.
+
+**20. Price check: empty Not group lost on preset switch** (`FilterAddMod.vue`). The Added list showed on `mods.length || groups.length > 1 || firstShown`, and `firstShown` resets when filters change. After + group → Not → another preset, the label disappeared and the main add line added into a Not group you couldn't see.
+Fix: `addedShown()` in `added-groups.ts` also shows the list when the first group isn't a plain And.
+
+**21. PoE 2 runic copies dropped the plain base's stand-in** (`poe2/ninja.ts` `estBlocks`). Runemastered or Runeforged rows went into `listed`, so a unique that poe.ninja priced only on a runic copy lost its plain base's launch-week guess.
+Fix: runic variants no longer count toward `listed`. The copy's own stand-in still goes because that exact row is priced.
+
+**22b. Wheel off a price's smallest** (`click-num-wheel.ts`). With min 0.01 and step 'any', 1 wheeled down gave 0.01, then wheeling up gave 1.01, 2.01 and so on.
+Fix: wheeling up from the smallest goes back onto whole steps (0.01 → 1). A number with its own fraction keeps it (0.35 → 1.35, as before).
+
+Bug fixes only: no What's new line. Release note: `release-notes/fix-loot-pin-wheel.md`.
+
+## Proof
+
+**Tests** (unit, run locally on the branch, each file on its own):
+- `renderer/test/woke/row-pin.test.ts`: 6 passed (new). Covers tick and pin edits, the old saved combination, and `stacksFor` with a real row in **PoE 1** (Regal Orb, `orbs`) and **PoE 2** (Regal Orb, `p2->orbs2`). Also checks that CurrencyTab uses row-pin and that `loot-pin` sits on the opened row's pin.
+- `renderer/test/woke/click-num-wheel.test.ts`: 6 passed (3 new or changed). Covers whole steps up from the smallest, notches versus a touchpad swipe, and the focus guard in ClickNum's wheel. ClickNum has no game-specific code.
+- `renderer/test/woke/added-groups.test.ts`: 10 passed (1 new). `addedShown`, on a PoE 1 rare ring's filters.
+- `renderer/test/woke/poe2/poe2-day1-prices.test.ts`: 17 passed (1 new). **PoE 2**: Constricting Command live only on a Runemastered Viper Cap keeps the Viper Cap stand-in. PoE 1 has no runic bases and this code is PoE 2 only.
+- `renderer/test/woke/news.test.ts`: 13 passed (spots still wired).
+
+**Fake-game specs** (run by CI, not locally: PoE was open):
+- `testing/e2e/loot-filter-pin.spec.ts`, **PoE 1 and PoE 2**: the pin flow now goes on to untick a pinned row (hidden, "always" gone, pin offered) and re-pin it (shown again). New **PoE 1** test: What's new › Show me on the pin line flashes Regal Orb's pin, at opacity 1, and it is the only `loot-pin` spot. The line names no games, so it isn't shown in PoE 2 (see Not shown).
+- `testing/e2e/loot-filter-wheel.spec.ts`, **PoE 1 and PoE 2**: hovering a points number and wheeling down leaves it alone, unfocused, and its scroller moves when it has room. Clicked into, two notches save without Enter. Down one notch and leaving saves.
+- Master's `hiddenRow` speed-up from #1584 is merged into the pin spec.
+- `testing/e2e/price-check-add-mod.spec.ts`, **PoE 1** (rare-ring, item level 84) and **PoE 2** (RareBuckler, item level 82): + group → Not → Base item preset, and the empty Not group is still shown.
+
+**Before/after.** The new unit tests were run against master's source files with the branch's tests: 6 failed, and all pass on the branch.
+- `expected 1.01 to be 1` (22b: wheel up from 0.01)
+- `wheelNotches is not a function` (8: one step per event)
+- `expected 'function wheel (e: WheelEvent) {…' to match /if \(!box \|\| document\.activeElement !== box\) return…/` (8: no focus guard)
+- `expected '<template>…' to match /function toggleOn \(name: string\) \{\s+setEdit\(name, tickEdit\(/` (7/18: old toggle, spot on the striped pieces)
+- `a unique poe.ninja prices only on a Runemastered copy keeps its plain base's stand-in` failed: the Viper Cap stand-in was null (21)
+- `the Added list shows for a lone first group that is not a plain And` failed: no `addedShown` (20)
+
+In the specs, master fails at `expect(box).toHaveValue(String(before))` (the hovered number stepped), `toHaveCount(0)` on `[data-loot-pinned]` after unticking, `data-goto-flashed` on Regal Orb's pin, and the Not group's `toHaveCount(1)` after the preset switch.
+
+**Not shown**
+- The `loot-always-show-pin` What's new line has no `games`, so it is PoE 1 only, but the pin works in PoE 2 too. Whether PoE 2 players should get the line is for Guy to decide. The spot code is the same in both games and the unit test covers it.
+- The touchpad notch size (half of a 100 px notch) is tuned by reasoning, not on a real touchpad. Not checked in the real game overlay.
+- Show me relies on the editor having loaded the Loot tab within flashAt's ~4 s retry window. The spec loads the editor first. A cold Show me on a slow first load could still miss the flash, as it can for every loot filter spot.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
