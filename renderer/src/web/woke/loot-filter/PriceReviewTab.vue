@@ -82,7 +82,7 @@
             <span class="w-faint text-xs" :class="$style.arrow">→</span>
             <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new><WPriceText :text="priceText(m.live)" /></span>
             <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
-            <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
+            <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="weekAgainst(m) ? 'var(--w-warn, #e8b46e)' : trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
             <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
             <span :class="$style.acts">
               <button type="button" class="w-icon-btn" :title="`Ask about ${m.name} again tomorrow, with the newer price`" :aria-label="`Ask about ${m.name} tomorrow`" data-price-review-later @click="answer([m], 'snooze')"><i class="fas fa-clock" /></button>
@@ -156,7 +156,7 @@ import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
 import { readableTag } from './step-tag'
-import { byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
+import { weekRunsAgainst, byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
 import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -325,10 +325,15 @@ const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+
 function weekTitle (m: PriceReview) {
   const t = trust(m)
   const w = t.week
-  return `poe.ninja, last 7 days${t.weekOf ? ` of ${t.weekOf}, its top unique` : ''}: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
+  const line = `poe.ninja, last 7 days${t.weekOf ? ` of ${t.weekOf}, its top unique` : ''}: ${priceText(w[0])} to ${priceText(w[w.length - 1])}`
+  if (!weekAgainst(m)) return line
+  return `${line}\n${isUp(m) ? 'Higher than your filter\'s price, but falling this week' : 'Lower than your filter\'s price, but rising this week'}: Tomorrow asks again with a newer price.`
 }
 // The line's colour is the week's own way (a top unique's week can differ).
 const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length - 1] >= w[0] }
+// The week runs against the move (risen since your filter saved it, but
+// falling this week, or the other way): drawn amber, and the hover says so.
+const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }

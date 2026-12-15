@@ -52,7 +52,7 @@ const uniques = computed(() => {
   const lookup = props.store.prices.lootLookup.value
   if (!doc || !lookup) return []
   const eff = scaled(props.store.liveCurrency.value, doc.strictness)
-  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}), props.store.stepHold.value)
+  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}), props.store.stepHold.value, props.store.prices.doubt)
     .filter(it => it.cls === UNIQUE_CLS && isJewelBase(it.bt ?? it.name))
     .map(raw => {
       const it = withEdit(raw, c.value.items[raw.name])

@@ -198,3 +198,11 @@ export function chipLine<T extends { id: string }> (cats: readonly T[], picked: 
   if (p) line.push(p)
   return { line, more: cats.filter(c => !line.includes(c)) }
 }
+
+// poe.ninja's week runs against the move: the price is above the filter's but
+// fell over the week, or below it but rose. The Prices tab draws that week
+// amber and says so, rather than a green move beside a red line.
+export function weekRunsAgainst (week: readonly number[], m: { ref: number, live: number }): boolean {
+  if (week.length < 2 || m.live === m.ref) return false
+  return (week[week.length - 1] >= week[0]) !== (m.live > m.ref)
+}

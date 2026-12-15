@@ -356,7 +356,7 @@ const baseItems = computed<CurrencyItem[]>(() => {
   if (!doc || !lookup) return []
   if (props.kind === 'cards') loadCardFacts()
   loadOwnTables()
-  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null), props.store.stepHold.value).filter(it => props.onlyCat ? it.cat === props.onlyCat : kindOf(it.cat) === props.kind)
+  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null), props.store.stepHold.value, props.store.prices.doubt).filter(it => props.onlyCat ? it.cat === props.onlyCat : kindOf(it.cat) === props.kind)
 })
 // The row editor is the Alt+F card's body (lazy, like the card).
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))

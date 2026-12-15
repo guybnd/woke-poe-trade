@@ -230,7 +230,7 @@ const raw = computed<CurrencyItem | null>(() => {
   if (!doc || !lookup) return null
   loadCardFacts()
   loadOwnTables()
-  const all = withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.gem ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, clusterPricesFor(props.store.prices.currentLeague.value)), props.store.stepHold.value)
+  const all = withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.gem ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, clusterPricesFor(props.store.prices.currentLeague.value)), props.store.stepHold.value, props.store.prices.doubt)
   if (!props.gem) {
     const hit = itemFor(all, props.name, props.rule)
     const row = (hit && !wrongRarity(hit) ? hit : null) ?? rowFor(all) ?? null

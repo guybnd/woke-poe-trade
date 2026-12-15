@@ -305,7 +305,9 @@ export function undoReview (hold: StepHold, undo: ReviewUndo): StepHold | null {
 
 // The Loot tab's rows: the prices the filter counts them at (holdSteps ran
 // in the last build). Rows come without your bias; it goes on after.
-export function withHold (items: CurrencyItem[], hold: StepHold | null): CurrencyItem[] {
+// doubtful: the same check the build holds with (few listings, fake-price
+// sign); a 10x rise counts too, so the hover says 3 days like the hold.
+export function withHold (items: CurrencyItem[], hold: StepHold | null, doubtful?: (it: CurrencyItem) => boolean): CurrencyItem[] {
   if (!hold?.h) return items
   return items.map(it => {
     if (!holdable(it)) return it
@@ -315,7 +317,9 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null): Currenc
     const since = hold.s[key]
     const until = hold.z?.[key]
     const mark = hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : until != null ? { snoozed: until } : {}
-    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}), ...mark } }
+    let doubt = bigJump({ ref: was, live: it.chaos })
+    if (!doubt && doubtful) { try { doubt = doubtful(it) } catch {} }
+    return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}), ...mark, ...(doubt ? { doubt: true as const } : {}) } }
   })
 }
 
@@ -356,7 +360,7 @@ export function heldTitle (h: HeldInfo, at = new Date()): string {
   }
   if (h.kept) return `You kept it here: poe.ninja says ${c(h.live)} now. A price that moves it to other steps asks again.`
   const lead = h.doubt
-    ? `Held until the price proves real: poe.ninja says ${c(h.live)} now, from few listings or a 10x jump.`
+    ? `Held until the price proves real: poe.ninja says ${c(h.live)} now, from few listings or a 10x rise.`
     : `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
   const span = h.doubt ? '3 days' : 'a day'
   if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for ${span}.`
