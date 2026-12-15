@@ -55,8 +55,19 @@ history:
       Acrobatics' fails on master too, so it isn't from this PR. Question: raise
       the startup budget to 1645 KB for this PR, or should I cut something to
       fit (e.g. drop the What's new Show me sample, or the results columns)?
+  - type: comment
+    user: Agent
+    comment: 'Guy: raise startup JS budget to 1645.'
+    date: '2026-12-15T08:05:09.488Z'
+    id: c-2026-12-15t08-05-09-488z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-15T08:05:09.488Z'
+    comment: 'Guy: raise startup JS budget to 1645.'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1586'
-swimlane: require-input
+swimlane: null
 needsAction: null
 ---
 > **TL;DR:** Screamcatcher showed no item level or Eternal Screams level filter, and listings hid skill levels. Fix: skill rows read "(Max Level N)", auto-tick at 19+/cap; item level chip on skill-granting uniques; corrupted extra socket ticked; Item / Grants skill / Runes sections fold (start folded, remembered, open when ticked); listing tooltip shows granted skills; Skill + Sockets result columns.
