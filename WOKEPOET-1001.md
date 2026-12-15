@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1001
 title: 'PoE 2: check FracturedItem loads in game, then unhide Fractured on Rare gear'
-status: In Progress
+status: Done
 priority: None
 effort: S
 assignee: unassigned
@@ -41,7 +41,35 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-15T05:15:17.633Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-15T05:22:47.430Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t05-22-47-430z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1571 (merged, 755b8fa). FracturedItem is on PoE 2's
+      condition list (Guy checked that it loads in game), and the Fractured row
+      and its white edge count in PoE 2. Tests: poe2-extra-socket.test.ts 8
+      pass, 2 of them new and failing on master. Related suites: 158 passed. CI
+      green. Guy's dev copy has been restarted on it.
+    date: '2026-12-15T05:23:03.765Z'
+    completionComment: true
+    id: c-2026-12-15t05-23-03-765z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T05:23:03.765Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T05:23:05.291Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1571'
+reviewState: null
 ---
 > **TL;DR:** Fractured is still hidden on PoE 2's Rare gear tab because our list of PoE 2 filter conditions leaves out `FracturedItem`. If the game accepts it, add it to the list and the row works.
 
