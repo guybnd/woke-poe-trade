@@ -11,7 +11,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     if (game === 'poe2') {
       await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
     }
-    await overlay.boot(game === 'poe2' ? { game: 'poe2' } : {})
+    // Tooltip lines (the app's default; the harness otherwise starts on Rows).
+    const patch = (config: any) => { config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe' }
+    await overlay.boot(game === 'poe2' ? { game: 'poe2', patch } : { patch })
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-body-armour-ar-ev.txt')
     const panel = overlay.widget('price-check')
     await expect(panel.locator('[data-stat-row]').first()).toBeVisible()
