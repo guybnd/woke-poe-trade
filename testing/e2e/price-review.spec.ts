@@ -45,8 +45,9 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(rows).not.toHaveCount(count)
   await page.locator('[data-price-review-undo]').click()
   await expect(rows).toHaveCount(count)
-  // Tomorrow takes one off the list into Asking again later.
-  await rows.first().locator('[data-price-review-later]').click()
+  // Tomorrow takes one off the list into Asking again later (the last row:
+  // the first is the doubtful one, checked again under Review drops).
+  await rows.last().locator('[data-price-review-later]').click()
   await expect(rows).toHaveCount(count - 1)
   await expect(page.locator('[data-price-review-fold="later"]')).toBeVisible()
   // Review drops only: the sure rises leave the list; the doubtful one stays.
