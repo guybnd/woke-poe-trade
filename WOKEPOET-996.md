@@ -74,6 +74,16 @@ history:
     date: '2026-12-15T06:42:48.447Z'
     selfAttested: true
     id: c-2026-12-15t06-42-48-447z
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up merged in PR https://github.com/guybnd/woke-poe-trade/pull/1576
+      (Guy, 15 Dec). Each fold header has a tick box that ticks every row in
+      that fold. A move to Hidden starts unticked, like a doubtful one. CI green
+      in both games.
+    date: '2026-12-15T06:57:23.832Z'
+    selfAttested: true
+    id: c-2026-12-15t06-57-23-832z
 subtasks:
   - WOKEPOET-997
   - WOKEPOET-998
