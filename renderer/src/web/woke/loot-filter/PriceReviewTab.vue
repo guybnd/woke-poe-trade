@@ -208,7 +208,8 @@ const cats = computed(() => {
 })
 // A section whose last move you answered leaves the chips: back to All, so
 // the All chip lights again (the list already shows everything).
-watch(cats, cs => { if (cat.value != null && !cs.some(c => c.id === cat.value)) cat.value = null })
+// (Read off `waiting`: the chips' names come from further down.)
+watch(waiting, w => { if (cat.value != null && !w.some(m => m.cat === cat.value)) cat.value = null })
 const chips = computed(() => chipLine(cats.value, cat.value))
 function moreMenu (e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
