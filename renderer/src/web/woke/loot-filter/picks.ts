@@ -5,7 +5,7 @@ import { runOf } from '../shared/picks'
 
 // A tick box that is an <input> has its own checked state; a role="checkbox"
 // button has none.
-const box = (t: EventTarget | null | undefined) => t != null && typeof (t as { checked?: unknown }).checked === 'boolean' ? t as { checked: boolean } : null
+const box = (t: EventTarget | null | undefined) => t != null && typeof (t as { checked?: unknown }).checked === 'boolean' ? t as unknown as { checked: boolean } : null
 
 export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t: T) => boolean = () => false) {
   const ticked = reactive(new Map<string, boolean>())
