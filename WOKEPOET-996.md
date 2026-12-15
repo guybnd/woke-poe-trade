@@ -63,6 +63,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T06:30:46.287Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up merged in PR https://github.com/guybnd/woke-poe-trade/pull/1575.
+      The Loot tab hover says 3 days for doubtful holds. A week line that runs
+      against the move draws amber, with a hover explaining it; Guy left the
+      choice to Claude ("whatever makes sense to an uninformed player"). CI
+      green in both games.
+    date: '2026-12-15T06:42:48.447Z'
+    selfAttested: true
+    id: c-2026-12-15t06-42-48-447z
 subtasks:
   - WOKEPOET-997
   - WOKEPOET-998
