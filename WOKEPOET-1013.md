@@ -19,6 +19,50 @@ history:
     user: Agent
     date: '2026-12-15T07:34:50.637Z'
     comment: Created ticket.
+    id: a-2026-12-15t07-34-50-637z
+  - type: comment
+    user: Agent
+    comment: >-
+      Mock (interactive canvas):
+      https://claude.ai/artifact/5ZU84JEqXjWcNQ6F9gwwW2
+
+
+      The Weights page with a new "Lean towards your build" card (bias chips
+      −4..+4 per group, PoB vs "you" source markers, back to the build's values)
+      and a Jackpot line control (default 18). 12 test drops re-score live with
+      points shown as unbiased → biased and a verdict (Now hidden / Now shown /
+      Louder / Quieter / Jackpot: still shows). Example: Alpha Talisman (T1,
+      ilvl 86, mod tier 4) scores 19 before the bias, so it still shows at
+      Talismans −4; Jade Talisman goes from 10 to 6 and hides.
+    date: '2026-12-15T07:37:30.445Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-15t07-37-30-445z
+  - type: comment
+    user: Agent
+    comment: >-
+      Mock is up (link in the pinned comment). To settle before Todo: 1) Group
+      by class only, or by class plus armour defence type (as in the mock)? 2)
+      Jackpot line default 18 (out of a max of 21 unbiased)? 3) Should a
+      negative bias move the item against the line (mock), only lower its look,
+      or both? 4) Do the five steps −4/−2/0/+2/+4 feel right, or should they be
+      named levels (Skip / Less / Even / More / Focus)?
+    date: '2026-12-15T07:37:34.982Z'
+    id: c-2026-12-15t07-37-34-982z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-15T07:37:34.982Z'
+    comment: >-
+      Mock is up (link in the pinned comment). To settle before Todo: 1) Group
+      by class only, or by class plus armour defence type (as in the mock)? 2)
+      Jackpot line default 18 (out of a max of 21 unbiased)? 3) Should a
+      negative bias move the item against the line (mock), only lower its look,
+      or both? 4) Do the five steps −4/−2/0/+2/+4 feel right, or should they be
+      named levels (Skip / Less / Even / More / Focus)?
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** Let the Weights rare score lean towards your build. Each item class or slot gets a bias (e.g. Talismans −4, your armour type +3), filled in from PoB and changeable by hand. A jackpot floor means a rare that would be a top drop for anyone still shows, whatever the bias.
 

@@ -25,6 +25,12 @@ history:
       poe2-price-picks.test.ts 34/34; same new PoE 2 tests on master code: 8/9
       fail. CI run pending; fake-game spec price-check-folds.spec.ts runs in CI.
     id: a-2026-12-15t07-28-06-853z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:37:13.105Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t07-37-13-105z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1586'
 ---
 > **TL;DR:** Screamcatcher showed no item level or Eternal Screams level filter, and listings hid skill levels. Fix: skill rows read "(Max Level N)", auto-tick at 19+/cap; item level chip on skill-granting uniques; corrupted extra socket ticked; Item / Grants skill / Runes sections fold (start folded, remembered, open when ticked); listing tooltip shows granted skills; Skill + Sockets result columns.
 
