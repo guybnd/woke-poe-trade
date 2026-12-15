@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1001
 title: 'PoE 2: check FracturedItem loads in game, then unhide Fractured on Rare gear'
-status: Require Input
+status: In Progress
 priority: None
 effort: S
 assignee: unassigned
@@ -28,6 +28,20 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-12-15t04-39-36-933z
+  - type: comment
+    user: Guy
+    comment: >-
+      Guy (chat, 2026-12-15): a filter with `FracturedItem True` loaded
+      successfully in PoE 2.
+    date: '2026-12-15T05:15:16.133Z'
+    selfAttested: true
+    id: c-2026-12-15t05-15-16-133z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-12-15T05:15:17.633Z'
+needsAction: null
 ---
 > **TL;DR:** Fractured is still hidden on PoE 2's Rare gear tab because our list of PoE 2 filter conditions leaves out `FracturedItem`. If the game accepts it, add it to the list and the row works.
 
