@@ -962,7 +962,8 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 // it's for learning the looks; currency and fragments are picked up until
 // Strict, and only from Very strict does currency go, bar single shards):
 // at Soft every currency item, fragment and card; through Strict every
-// currency item and fragment but shards.
+// currency item and fragment but shards (Woke tuned's Strict: currency only
+// from 0.2 each, currencyKeptMin).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
 export const CURRENCY_KEPT_UNTIL = 3
@@ -971,12 +972,18 @@ export const CURRENCY_KEPT_UNTIL = 3
 export const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().currencyKeptUntil) : tuning().currencyKeptUntil
 // Like shards, these drop in heaps of tiny stacks: price decides (review find).
 const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
-const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
+// Woke tuned's Strict (tuning's currencyKeptMin, Guy 2026-12-15): a currency
+// item is kept there only from its price each; a guess keeps the old rule.
+export const currencyKeptMin = (level: number): number | undefined => tuning().currencyKeptMin[level]
+const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name' | 'chaos' | 'est' | 'none'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)
   if (c.level === 0 && tuning().softCards && SOFT_KINDS.has(kind)) return true
   if (kind === 'fragments' && tuning().fragmentsAlways) return true
-  return c.level <= currencyKeptUntil() && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
+  if (!KEPT_KINDS.has(kind) || it.name in SHARD_OF || KEPT_SKIP_CATS.has(it.cat) || /Splinter$/.test(it.name)) return false
+  const min = kind === 'currency' ? currencyKeptMin(c.level) : undefined
+  if (min != null && !it.est && !it.none) return it.chaos >= min
+  return c.level <= currencyKeptUntil()
 }
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))

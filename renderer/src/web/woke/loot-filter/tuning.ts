@@ -29,6 +29,12 @@ export interface Tuning {
   // Through this level every currency item and fragment shows (bar shards,
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
+  // By level: at these levels a Currency page item (not fragments) is kept
+  // only when one is worth this much, in the Loot tab's unit (exalts in
+  // PoE 2, chaos in PoE 1); cheaper ones go by price. It decides currency at
+  // its levels over currencyKeptUntil, in both games. A guessed or missing
+  // price keeps the rule without it. Empty in Standard (NeverSink's tiers).
+  currencyKeptMin: Readonly<Partial<Record<number, number>>>
   softCards: boolean
   // Soft shows white and magic gear, the skeleton's hides and levelling's
   // hides (off in both: Guy picked NeverSink's Soft, 2026-12-02).
@@ -56,6 +62,9 @@ const WOKE: Tuning = {
   kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
   fragmentsAlways: false,
   currencyKeptUntil: 3,
+  // Guy 2026-12-15: on Strict keep currency, but only from 0.2 ex each
+  // (Regal and Greater Augmentation stay; Wisdom and shards go by price).
+  currencyKeptMin: { 3: 0.2 },
   softCards: true,
   softShowsAll: false,
   lvStepUntil: { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 },
@@ -79,6 +88,7 @@ const STD: Tuning = {
   kindMin: { cards: [0, 0, 0, 0, 0, 0, 0], uniques: [0, 0, 0, 0, 0, 0, 0] },
   fragmentsAlways: true,
   currencyKeptUntil: 4,
+  currencyKeptMin: {},
   softCards: true,
   softShowsAll: false,
   lvStepUntil: { 1: 3, 2: 4, 3: 4, 4: 4, 5: 6 },
