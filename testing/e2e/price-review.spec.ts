@@ -42,7 +42,7 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
       steps: box('[data-price-review-steps]').left,
       oldRight: box('[data-price-review-old]').right,
       newLeft: box('[data-price-review-new]').left,
-      change: box('[data-price-review-change]').left,
+      change: (box('[data-price-review-change]').left + box('[data-price-review-change]').right) / 2,
       tagW: [...r.querySelectorAll('[data-price-review-step]')].map(t => Math.round(t.getBoundingClientRect().width)),
       art: box('[data-item-row] > :first-child').height,
       // Line 2 sits under the name.
@@ -50,6 +50,7 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
     }
   }))
   const same = (k: 'steps' | 'oldRight' | 'newLeft' | 'change') => expect(new Set(geo.map(g => Math.round(g[k]))).size, `${k} lines up on every row`).toBe(1)
+  // The chip is centred in its column: its middle lines up.
   same('steps'); same('oldRight'); same('newLeft'); same('change')
   expect(new Set(geo.flatMap(g => g.tagW)).size, 'every step label is one width').toBe(1)
   for (const g of geo) { expect(g.under).toBe(true); expect(g.art).toBeGreaterThanOrEqual(24) }
