@@ -1,12 +1,14 @@
 <template>
   <!-- A number to click and type over (Guy 2026-11-30: the app's dotted
-       underline, not a box): Enter or leaving saves, Esc puts it back. -->
+       underline, not a box): Enter or leaving saves, Esc puts it back. The
+       wheel over it, once clicked into, steps it and saves on its own. -->
   <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="value" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
-    @input="el && (el.dataset.touched = '1')" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
+    @input="typed" @wheel="wheel" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
+import { wheelNext, wheelSaver } from './click-num-wheel'
 
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
@@ -24,13 +26,36 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ set: [n: number], clear: [] }>()
 const el = ref<HTMLInputElement | null>(null)
 let cancelled = false
+// Wheel steps save once the wheel rests (a burst is one change), without Enter.
+const saver = wheelSaver(n => {
+  if (n !== props.value && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
+})
+onBeforeUnmount(() => saver.flush())
+function wheel (e: WheelEvent) {
+  const box = el.value
+  // Only in a box the player clicked into: elsewhere the wheel scrolls the page.
+  if (!box || document.activeElement !== box) return
+  e.preventDefault()
+  const next = wheelNext(Number(box.value.trim() || props.value), e.deltaY, { step: props.step, min: props.min, signed: props.signed })
+  if (next == null) return
+  box.value = String(next)
+  saver.schedule(next)
+}
+function typed () {
+  // Typing takes over from the wheel: it saves on Enter or leaving.
+  saver.cancel()
+  if (el.value) el.value.dataset.touched = '1'
+}
 function cancel () {
+  saver.cancel()
   cancelled = true
   if (el.value) { el.value.value = String(props.value); el.value.blur() }
 }
 function commit () {
   const box = el.value
   if (!box) return
+  // A wheel step still waiting saves now, as what the box shows.
+  saver.cancel()
   const typed = box.value.trim()
   const n = Number(typed)
   const keep = cancelled
