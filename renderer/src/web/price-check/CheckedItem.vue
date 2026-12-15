@@ -183,6 +183,7 @@ import { provideSwap } from '@/web/woke/harvest-swap/useSwap'
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 import { applyConquestPick, conquestPick } from '@/web/woke/related-family/conquest-pick'
 import { applyTickPrefs } from '@/web/woke/price-insight/tick-prefs'
+import { applyMagicBase } from '@/web/woke/price-insight/magic-base'
 import { implicitTable } from '@/web/woke/price-insight/eldritch-listing'
 import { refillEldritchRows } from '@/web/woke/price-insight/eldritch-refill'
 import { provideCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
@@ -429,6 +430,8 @@ export default defineComponent({
       for (const p of presets.value.presets) {
         if (p.id !== 'filters.preset_bulk') applyTickPrefs(p.stats)
       }
+      // woke: magic gear starts on its remembered base type or category (price-insight/magic-base.ts).
+      applyMagicBase(item, presets.value.presets)
 
       if ((!props.advancedCheck && !widget.value.smartInitialSearch) ||
           (props.advancedCheck && !widget.value.lockedInitialSearch)) {

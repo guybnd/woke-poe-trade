@@ -1,0 +1,1 @@
+- Price check: on magic gear, clicking the item's name to search its base type (or the whole category) is now remembered for that kind of item (rings, boots, weapons and so on), and a pin shows when a check starts on the base. Right-click the name to choose: never the base, per group, or always the base, and tick the groups.

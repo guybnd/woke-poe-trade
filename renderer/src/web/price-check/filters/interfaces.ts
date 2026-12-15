@@ -26,7 +26,8 @@ interface SearchFilterSub extends SearchFilter {
 
 export interface ItemFilters {
   searchExact: SearchFilterSub
-  searchRelaxed?: SearchFilterSub & { disabled: boolean }
+  // woke: magicGroup: a magic item whose start follows the remembered base / category choice (price-insight/magic-base.ts).
+  searchRelaxed?: SearchFilterSub & { disabled: boolean, magicGroup?: string }
   rarity?: {
     value: string
     disabled: boolean

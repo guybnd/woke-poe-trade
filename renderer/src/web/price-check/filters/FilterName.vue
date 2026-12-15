@@ -8,8 +8,11 @@
         <!-- woke: a cluster jewel's title picks another size and type (WOKEPOET-366). -->
         <cluster-type-pick v-if="clusterSize && stats" :item="item" :filters="filters" :stats="stats" :own-size="clusterSize" />
         <button v-else-if="filters.searchRelaxed" type="button" class="filter-name-label filter-name-cycle" data-scope-cycle
-          :data-rarity="item.rarity" :title="`${label}. Click to search ${filters.searchRelaxed.disabled ? 'any item of this category' : 'only this base type'}.`"
-          @click="setScope(filters.searchRelaxed.disabled ? 'generic' : 'base')">{{ label }}<i class="fas fa-right-left filter-name-swap" aria-hidden="true" /></button>
+          :data-rarity="item.rarity" :title="scopeTitle" :data-goto-spot="filters.searchRelaxed.magicGroup ? 'magic-base' : undefined"
+          @click="swapScope" @contextmenu="magicMenu">{{ label }}<i class="fas fa-right-left filter-name-swap" aria-hidden="true" /></button>
+        <!-- woke: this magic item started on its base type by the remembered choice (price-insight/magic-base.ts). -->
+        <button v-if="magicPinned" type="button" class="filter-name-pin" data-magic-base-pin
+          :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
         <span v-else class="filter-name-label" :data-rarity="item.rarity" :title="label">{{ label }}</span>
         <span v-if="baseName" class="filter-name-base">{{ baseName }}</span>
       </div>
@@ -108,13 +111,13 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import type { CorruptedSearch, ItemFilters } from './interfaces'
 import { CATEGORY_TO_TRADE_ID } from '../trade/pathofexile-trade'
-import { WIcon } from '@/web/woke/ui'
+import { WIcon, openMenu, type MenuEntry } from '@/web/woke/ui'
 import FilterBtnNumeric from './FilterBtnNumeric.vue'
 import { NUMERIC_LIMITS } from './numeric-limits'
 import { socketColourFilters, hasRarityChip } from './create-item-filters'
@@ -122,6 +125,7 @@ import FilterBtnLogical from './FilterBtnLogical.vue'
 import { poeOn } from '@/web/woke/price-insight/window-style'
 import type { FilterOrGroup } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
+import { MAGIC_BASE_GROUPS, magicBasePrefs, setGroupOnBase, setMagicBaseMode, startsOnBase, type MagicBaseMode } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
@@ -194,6 +198,67 @@ export default defineComponent({
       }
     }
 
+    // woke: magic gear remembers its start per group (price-insight/magic-base.ts).
+    const magicGroup = computed(() => props.filters.searchRelaxed?.magicGroup)
+    // The saved choice isn't reactive (the config is a shallow ref): a change bumps this.
+    const prefsRev = ref(0)
+    const magicPinned = computed(() => {
+      void prefsRev.value
+      const relaxed = props.filters.searchRelaxed
+      return Boolean(magicGroup.value && relaxed?.disabled && startsOnBase(magicGroup.value))
+    })
+    const magicPinTitle = computed(() => prefsRev.value >= 0 && magicBasePrefs().mode === 'always'
+      ? 'All magic gear starts on its base type. Click to change.'
+      : `Remembered: magic ${groupLabel(magicGroup.value).toLowerCase()} start on their base type. Click to change.`)
+    function groupLabel (id: string | undefined) {
+      return MAGIC_BASE_GROUPS.find(g => g.id === id)?.label ?? ''
+    }
+    const scopeTitle = computed(() => {
+      const relaxed = props.filters.searchRelaxed!
+      const click = `${label.value}. Click to search ${relaxed.disabled ? 'any item of this category' : 'only this base type'}`
+      if (!magicGroup.value) return `${click}.`
+      void prefsRev.value
+      return magicBasePrefs().mode === 'group'
+        ? `${click}, and remember it for magic ${groupLabel(magicGroup.value).toLowerCase()}. Right-click for every group.`
+        : `${click}, this check only. Right-click to change what magic gear starts on.`
+    })
+    function swapScope () {
+      const relaxed = props.filters.searchRelaxed!
+      const toBase = !relaxed.disabled
+      setScope(toBase ? 'base' : 'generic')
+      if (magicGroup.value && magicBasePrefs().mode === 'group') setGroupOnBase(magicGroup.value, toBase)
+      prefsRev.value++
+    }
+    // Set this check to match a choice just made in the menu.
+    function followPrefs () {
+      const relaxed = props.filters.searchRelaxed
+      if (relaxed && magicGroup.value) relaxed.disabled = startsOnBase(magicGroup.value)
+      prefsRev.value++
+    }
+    function magicMenu (e: MouseEvent) {
+      if (!magicGroup.value) return
+      const prefs = magicBasePrefs()
+      const mode = (m: MagicBaseMode, label: string): MenuEntry =>
+        ({ label, checked: prefs.mode === m, action: () => { setMagicBaseMode(m); followPrefs() } })
+      const items: MenuEntry[] = [
+        { separator: true, heading: 'Magic gear starts on' },
+        mode('never', 'Never the base type'),
+        mode('group', 'Per group'),
+        mode('always', 'Always the base type'),
+        { separator: true, heading: 'Per group: the base type for' }
+      ]
+      for (const g of MAGIC_BASE_GROUPS) {
+        const on = prefs.groups.includes(g.id)
+        items.push({
+          label: g.id === magicGroup.value ? `${g.label} (this item)` : g.label,
+          checked: on,
+          disabled: prefs.mode !== 'group',
+          action: () => { setGroupOnBase(g.id, !on); followPrefs() }
+        })
+      }
+      openMenu(e, items)
+    }
+
     // Short labels keep the chip small; its title says what they mean.
     const corruptedStates: Array<{ search: CorruptedSearch, label: string }> = [
       { search: 'any', label: 'Any' },
@@ -241,6 +306,11 @@ export default defineComponent({
       label,
       baseName,
       setScope,
+      swapScope,
+      scopeTitle,
+      magicPinned,
+      magicPinTitle,
+      magicMenu,
       corruptedStates,
       cycleCorrupted,
       searchSub: computed(() => activeSearch.value.sub)
@@ -309,6 +379,22 @@ export default defineComponent({
   color: var(--w-faint);
 }
 .filter-name-cycle:hover .filter-name-swap { color: var(--w-dim); }
+/* The remembered start's pin: small, beside the name. */
+.filter-name-pin {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(22px * var(--w-text-scale, 1));
+  height: calc(22px * var(--w-text-scale, 1));
+  border: 1px solid var(--w-line-soft);
+  border-radius: var(--w-radius-sm);
+  color: var(--w-accent);
+  font-size: calc(10px * var(--w-text-scale, 1));
+  cursor: pointer;
+}
+.filter-name-pin:hover { color: var(--w-fg); }
 .filter-name-base {
   flex: none;
   font-size: calc(12px * var(--w-text-scale, 1));
