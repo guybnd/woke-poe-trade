@@ -417,7 +417,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 .line2 {
   grid-column: 3 / 5;
   display: grid;
-  grid-template-columns: 122px 72px 14px 72px 64px 64px minmax(0, auto);
+  grid-template-columns: calc(122px * var(--w-text-scale, 1)) calc(72px * var(--w-text-scale, 1)) 14px calc(72px * var(--w-text-scale, 1)) calc(64px * var(--w-text-scale, 1)) 64px minmax(0, auto);
   align-items: center;
   column-gap: 6px;
   min-width: 0;
@@ -431,11 +431,11 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 /* The step's look, named by the step: the same width on every row. */
 .tag {
   display: inline-block;
-  width: 52px;
+  width: calc(52px * var(--w-text-scale, 1));
   padding: 0 5px;
   border: 1px solid transparent;
   font-family: FontinSmallCaps, Georgia, serif;
-  font-size: 12px;
+  font-size: calc(12px * var(--w-text-scale, 1));
   line-height: 1.35;
   text-align: center;
   white-space: nowrap;
