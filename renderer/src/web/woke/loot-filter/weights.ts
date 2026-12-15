@@ -124,6 +124,9 @@ export interface IlvlSteps { i68: number, i75: number, i83: number, i86: number 
 const ILVL1: IlvlSteps = { i68: 68, i75: 75, i83: 83, i86: 86 }
 const ILVL2: IlvlSteps = { i68: 65, i75: 75, i83: 81, i86: 82 }
 export const ilvlSteps = (): IlvlSteps => isPoe2Loot() ? ILVL2 : ILVL1
+// A row's name in this game: PoE 2's item level bands are its own.
+const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: '75 to 80', i83: '81', i86: '82', w86: 'White or magic, ilvl 82' }
+export const weightLabel = (k: WeightKey): string => (isPoe2Loot() ? ILVL_LABEL2[k] : undefined) ?? WEIGHT_LABEL[k]
 // The rows PoE 2 has no condition for (links, influence, fracture, sockets,
 // corrupted implicits...): they count ×1 there and the Gear tab hides them.
 export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'fract', 'synth', 'fated', 'strand', 'cruc', 'ci'])

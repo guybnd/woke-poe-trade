@@ -229,7 +229,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -563,8 +563,7 @@ const ROW_BY_KEY = new Map(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, r]
 // PoE 2: only the rows it has conditions for (weights.ts rowInGame), and
 // its own item level bands.
 const POE2 = isPoe2Loot()
-const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: '75 to 80', i83: '81', i86: '82', w86: 'White or magic, ilvl 82' }
-const inGame = <T extends { key: WeightKey, label: string }>(r: T): T[] => !rowInGame(r.key) ? [] : POE2 && ILVL_LABEL2[r.key] ? [{ ...r, label: ILVL_LABEL2[r.key]! }] : [r]
+const inGame = <T extends { key: WeightKey, label: string }>(r: T): T[] => !rowInGame(r.key) ? [] : POE2 && weightLabel(r.key) !== r.label ? [{ ...r, label: weightLabel(r.key) }] : [r]
 const rowsOf = (group: string) => (GROUP_BY_KEY.get(group)?.rows ?? []).flatMap(inGame)
 const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? []).flatMap(inGame)
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past

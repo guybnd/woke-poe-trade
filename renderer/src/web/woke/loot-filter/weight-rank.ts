@@ -2,7 +2,7 @@
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { RANK_KEYS, baseRanks, filterBases } from './weights'
+import { RANK_KEYS, baseRanks, filterBases, ilvlSteps } from './weights'
 import type { FilterDoc } from './parse'
 import type { BaseRow, RankKey, WeightItem } from './weights'
 import { pastedRare } from './weight-samples'
@@ -12,7 +12,7 @@ import { pastedRare } from './weight-samples'
 // with `id`.
 export function weightRow (store: LootFilterStore, config: LootFilterWidget, facts: ItemFacts, id = false): { row: BaseRow, it: WeightItem } | null {
   const w = config.presets.weights
-  if (!w.on || (facts.itemLevel ?? 0) < 68) return null
+  if (!w.on || (facts.itemLevel ?? 0) < ilvlSteps().i68) return null
   if (facts.rarity === 'Rare' && !!facts.identified !== id) return null
   const bases = store.weightBases.value.length ? store.weightBases.value : (store.doc.value ? filterBases(store.doc.value, w.ranks) : [])
   return pastedRare(facts, bases)

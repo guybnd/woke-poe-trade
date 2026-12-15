@@ -3,6 +3,7 @@
 // it in at startup.
 
 import { tuning } from './tuning'
+import { isPoe2Loot } from './loot-game'
 export const WEIGHT_TYPE = 'woke->weights'
 
 export type WeightKey =
@@ -348,8 +349,14 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 // +40, +60, +80.
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
+// PoE 2's own defaults over the rows' (Guy 2026-12-15): white at -10, and
+// magic's drop tiers the same as rare's. PoE 1 keeps the rows'.
+const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8 }
+
 export function defaultWeights (): WeightSettings {
-  return { on: false, need: GEAR_NEED_DEFAULT, mult: Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
+  if (isPoe2Loot()) Object.assign(mult, POE2_MULT)
+  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.

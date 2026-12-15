@@ -118,7 +118,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys } from './weights'
+import { MULT_STEPS, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -239,8 +239,8 @@ const view = computed<View | null>(() => {
     const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
       const counts = counted.has(key)
       const g = GROUP_OF[key]
-      const title = counts ? `${WEIGHT_LABEL[key]}: shared by every rare with it` : `${WEIGHT_LABEL[key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`
-      return { key, counts, icon: g?.icon ?? '', label: WEIGHT_LABEL[key], group: g?.label ?? '', pts: points(ws.mult[key]), tunable: counts, title }
+      const title = counts ? `${weightLabel(key)}: shared by every rare with it` : `${weightLabel(key)}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`
+      return { key, counts, icon: g?.icon ?? '', label: weightLabel(key), group: g?.label ?? '', pts: points(ws.mult[key]), tunable: counts, title }
     })
     return {
       pts: points(weightOf(it, ws.mult)),
@@ -473,7 +473,7 @@ function undo () {
 function sectionRows (key: string) {
   const g = key === 'rank' ? WEIGHT_GROUPS.find(x => x.rows.some(r => r.key === 'r1')) : GROUP_OF[key as WeightKey]
   const rows = (g?.rows ?? []).filter(r => key !== 'rank' || !flask.value || (FLASK_RANKS as readonly string[]).includes(r.key))
-  return rows.map(r => ({ key: r.key, label: key === 'rank' && flask.value ? FLASK_LABEL[r.key as RankKey] ?? r.label : r.label, pts: points(key === 'rank' && flaskBase.value != null ? flaskRankMult(flaskSettings(w.value, flaskSetOf(flaskBase.value)), r.key as FlaskRank) : w.value.mult[r.key]), dflt: points(r.dflt), mine: key === 'rank' ? r.key === shownRank.value : r.key === key }))
+  return rows.map(r => ({ key: r.key, label: key === 'rank' && flask.value ? FLASK_LABEL[r.key as RankKey] ?? r.label : weightLabel(r.key as WeightKey), pts: points(key === 'rank' && flaskBase.value != null ? flaskRankMult(flaskSettings(w.value, flaskSetOf(flaskBase.value)), r.key as FlaskRank) : w.value.mult[r.key]), dflt: points(r.dflt), mine: key === 'rank' ? r.key === shownRank.value : r.key === key }))
 }
 function toggle (key: string) { open.value = open.value === key ? null : key }
 function tune () {
