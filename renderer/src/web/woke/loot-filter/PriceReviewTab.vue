@@ -20,7 +20,7 @@
         <input type="checkbox" :class="$style.check" :checked="picks.all.value" :indeterminate="picks.some.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" @change="picks.allOrNone">
         <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
         <button v-if="shown.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
-        <WInfo v-if="shown.length" text="[[Shift + Click]] a box to tick or untick every row between it and the last one you clicked. Rows with a doubtful price start unticked. Right-click a ticked row to keep the ticked ones or ask about them tomorrow." />
+        <WInfo v-if="shown.length" :text="TICK_HELP" />
         <span class="grow" />
         <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" title="Undo your last answer (Ctrl + Z)" data-price-review-undo @click="undo">Undo</WButton>
         <WButton v-if="shown.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
@@ -265,7 +265,8 @@ function selectMenu (e: MouseEvent) {
     ...lists.filter(([, , want]) => n(want)).map(([label, icon, want]) => ({ label: `${label} · ${n(want)}`, icon, action: () => { picks.where(want) } }))
   ])
 }
-const catchTitle = computed(() => `${waiting.value.length} prices moved since your filter last followed them. Rises only make items show bigger, so the ${countOf(safeUp.value.length, 'safe rise')} can go at once${allUp.value.length > safeUp.value.length ? `; the ${allUp.value.length - safeUp.value.length} with a doubtful price stay for you` : ''}. Drops wait for you to read.`)
+const catchTitle = computed(() => `Apply the ${countOf(safeUp.value.length, 'safe rise')} at once. Drops and doubtful prices stay for you.`)
+const TICK_HELP = 'Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- Rows with a doubtful price start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.'
 
 // One tooltip per row, made once per build rather than on every tick.
 const tips = computed(() => {
