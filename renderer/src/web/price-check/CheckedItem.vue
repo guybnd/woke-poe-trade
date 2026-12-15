@@ -1,6 +1,7 @@
 <template>
-  <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard. -->
-  <div v-if="show && (!poeMode || poeOn)" class="p-4 layout-column min-h-0">
+  <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard.
+       If that code fails to load, Rows (poeKitFailed) rather than an empty window. -->
+  <div v-if="show && (!poeMode || poeOn || poeKitFailed)" class="p-4 layout-column min-h-0">
     <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card, or the bulk
          card (TradeBulk puts it here). No price row for single items: people price check anyway
          (WOKEPOET-933, Guy, Dec 5). -->
@@ -207,7 +208,7 @@ import { priceView, ninjaCardOpen } from '@/web/woke/price-insight/view'
 import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, isPoe2UnidUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from './trends/getDetailsId'
 import { usePoeninja } from '@/web/background/Prices'
-import { poeMode, poeOn, loadPoeKit } from '@/web/woke/price-insight/window-style'
+import { poeMode, poeOn, poeKitFailed, loadPoeKit } from '@/web/woke/price-insight/window-style'
 
 const SEARCH_HOVER_MS = 150
 
@@ -689,6 +690,7 @@ export default defineComponent({
       proposeSearchName,
       poeMode,
       poeOn,
+      poeKitFailed,
       swap,
       showFlipTab,
       verdictSlot,

@@ -1,0 +1,1 @@
+- Price check: if the Tooltip lines layout's code can't load, the window now shows the item as Rows (and keeps trying to load it) instead of opening as an empty title bar.
