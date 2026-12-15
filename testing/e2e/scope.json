@@ -377,8 +377,7 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/ui/AppTitlebar.vue",
    "renderer/src/web/woke/loot-filter/",
-   "renderer/src/web/woke/price-insight/",
-   "renderer/src/web/woke/ui/"
+   "renderer/src/web/woke/price-insight/"
   ],
   "table-keys.spec.ts": [
    "renderer/src/web/woke/market/",

@@ -3,11 +3,14 @@
     :title="`Shadow mode: our own PoE 2 filter makes this ${BAND_NAMES[shadowDiff.own]}, NeverSink ${BAND_NAMES[shadowDiff.ns]}. Review it on the loot filter's Shadow page.`">
     <i class="fas fa-adjust" :class="$style.icon" /> {{ DIFF_NAMES[shadowDiff.diff!] }}
   </span>
-  <!-- "Filter: ✓" or "Filter: ✗" (Guy, 16 Dec), as PoE 1's chip: the menu goes to its step, or shows or hides it. -->
-  <component :is="verdict.step ? 'button' : 'span'" v-if="verdict" :type="verdict.step ? 'button' : undefined"
-    :class="[$style.mark, verdict.tone === 'bad' && $style.bad]" :aria-haspopup="verdict.step ? 'menu' : undefined" data-loot2-verdict
-    :title="verdict.title" :aria-label="verdict.tone === 'quiet' ? 'Loot filter: go to its step or hide it' : 'Loot filter: go to its step or show it'"
-    data-filter-verdict :data-filter-shown="verdict.tone === 'quiet' ? '' : undefined" @click="verdict.step && openFixMenu($event)">Filter: <b :class="verdict.tone === 'quiet' ? $style.yes : $style.no">{{ verdict.tone === 'quiet' ? '✓' : '✗' }}</b></component>
+  <button v-if="verdict?.tone === 'quiet'" type="button" :class="$style.quiet" aria-haspopup="menu" data-loot2-verdict
+    :title="verdict.title" aria-label="Loot filter: go to its step or hide it" data-filter-shown @click="openFixMenu"><i :class="verdict.icon" /> Shown</button>
+  <span v-else-if="verdict" :class="[$style.chip, $style[verdict.tone]]" :title="verdict.title" data-loot2-verdict>
+    <i :class="[verdict.icon, $style.icon]" />
+    {{ verdict.label }}
+    <button v-if="verdict.step" type="button" :class="$style.fix" aria-haspopup="menu"
+      title="Go to its step, or change it here" @click="openFixMenu">Fix <i class="fas fa-caret-down" /></button>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -164,19 +167,26 @@ async function runFix (store: Loot2Store, fix: Loot2Fix) {
   border: 1px solid var(--w-line-strong);
 }
 .bad { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
+.dim { color: var(--w-dim); }
 .icon { font-size: var(--w-fs-xs); }
 .shadow { color: var(--w-dim); padding-right: 8px; }
-.mark {
-  white-space: nowrap;
-  margin-left: 0.5rem;
+.fix {
+  margin-left: 2px;
   padding: 0 6px;
   border-radius: var(--w-r-pill);
-  color: var(--w-dim);
+  background: var(--w-panel-3);
+  color: var(--w-fg);
+  font-size: var(--w-fs-xs);
+}
+.fix:hover { background: var(--w-accent); color: var(--w-accent-fg); }
+.quiet {
+  white-space: nowrap;
+  margin-left: 0.5rem;
+  padding: 0 4px;
+  border-radius: var(--w-r-pill);
+  color: var(--w-faint, var(--w-dim));
   font-size: var(--w-fs-xs);
   line-height: calc(18px * var(--w-text-scale, 1));
 }
-button.mark:hover { color: var(--w-fg); background: var(--w-panel-3); }
-.mark b { font-weight: 700; margin-left: 2px; }
-.yes { color: var(--w-up); }
-.no { color: var(--w-down); }
+.quiet:hover { color: var(--w-fg); background: var(--w-panel-3); }
 </style>

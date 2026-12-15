@@ -91,9 +91,10 @@ test('PoE 2: the loot filter chip reads Filter: ✓ for an item the filter shows
   })
   await overlay.copyItem(DIVINE)
   const panel = overlay.widget('price-check')
-  const chip = panel.locator('[data-loot2-verdict]')
+  // PoE 2's price check uses the same chip as PoE 1's, on our own PoE 2 filter.
+  const chip = panel.locator('[data-filter-verdict]')
   await expect(chip).toHaveText('Filter: ✓', { timeout: 30_000 })
-  await expect(chip).toHaveAttribute('aria-label', 'Loot filter: go to its step or hide it')
+  await expect(chip).toHaveAttribute('aria-label', 'Loot filter: go to rule or hide it')
   await expect(chip).toHaveAttribute('title', /^Your filter shows this: /)
   await expect(panel.getByText('Shown', { exact: true })).toHaveCount(0)
   await overlay.snap('price check filter chip poe2')
