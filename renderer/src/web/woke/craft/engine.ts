@@ -1,0 +1,353 @@
+// What a currency (with its omens) does to an item: whether it can be used,
+// which mods it may remove, and every mod it may add with its chance from the
+// spawn weights. Pure: the item, the data and the action in, the outcome out.
+// Same rules in both games; the differences live in actions.ts.
+import type { CraftAction, CraftOmen } from './actions'
+import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import type { CraftItem, ItemMod, Rarity } from './item'
+
+export interface Limits { prefix: number, suffix: number }
+
+// Rare jewels take two of each (PoE 2's jewel kinds are named after their base).
+const JEWEL = /^(?:Time-Lost_)?(?:Ruby|Emerald|Sapphire|Diamond)$|Jewel/
+
+export function limitsOf (rarity: Rarity, kind: string | null): Limits {
+  if (rarity === 'magic') return { prefix: 1, suffix: 1 }
+  if (rarity === 'rare') return kind && JEWEL.test(kind) ? { prefix: 2, suffix: 2 } : { prefix: 3, suffix: 3 }
+  return { prefix: 0, suffix: 0 }
+}
+
+/** How many mods of each side the item has, and how many more it can take. */
+export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
+  const limits = limitsOf(rarity, item.kind)
+  const used = { prefix: 0, suffix: 0 }
+  for (const m of item.mods) used[m.gen]++
+  return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
+}
+
+/** A ladder of one mod (same side, family and wording) and the chance of each tier. */
+export interface AddLine {
+  gen: Gen
+  family: string
+  // The best tier's text the item can roll.
+  text: string
+  best: number
+  worst: number
+  // Its chance, the sum of its tiers'; null when no tier's weight is known.
+  chance: number | null
+  tiers: Array<{ mod: CraftMod, chance: number | null }>
+}
+
+export interface Outcome {
+  action: CraftAction
+  omens: CraftOmen[]
+  ok: boolean
+  // Why it can't be used.
+  why?: string
+  // Removes mods the item has.
+  destructive: boolean
+  rarity: Rarity
+  // exact: the chance of each mod being on the item after;
+  // share: a reroll's chance for one of the mods it rolls (its share of its side's weight);
+  // none: no chances (unknown weights, desecrated mods).
+  mode: 'exact' | 'share' | 'none'
+  adds: Record<Gen, AddLine[]>
+  // Mods it may take off, with their chance of going.
+  removes: Array<{ mod: ItemMod, chance: number }>
+  // An essence's guaranteed mod.
+  forced?: EssenceMod
+  // Candidates whose weight isn't known (left out of the chances).
+  unknown: number
+  notes: string[]
+}
+
+interface State {
+  free: Record<Gen, number>
+  families: Set<string>
+}
+
+function stateOf (mods: readonly ItemMod[], limits: Limits): State {
+  const free = { prefix: limits.prefix, suffix: limits.suffix }
+  const families = new Set<string>()
+  for (const m of mods) {
+    free[m.gen]--
+    if (m.mod) familyParts(m.mod.family).forEach(f => families.add(f))
+  }
+  return { free: { prefix: Math.max(0, free.prefix), suffix: Math.max(0, free.suffix) }, families }
+}
+
+interface Filter { itemLevel: number, minLevel: number, side?: Gen }
+
+/** The mods the item could take now. */
+function candidates (mods: readonly CraftMod[], s: State, f: Filter): CraftMod[] {
+  return mods.filter(m =>
+    m.level <= f.itemLevel && m.level >= f.minLevel &&
+    (!f.side || m.gen === f.side) && s.free[m.gen] > 0 &&
+    !familyParts(m.family).some(x => s.families.has(x)))
+}
+
+/** The chance of each mod being the one added. */
+function drawOnce (mods: readonly CraftMod[], s: State, f: Filter): Map<CraftMod, number> {
+  const out = new Map<CraftMod, number>()
+  const list = candidates(mods, s, f).filter(m => m.weight > 0)
+  const total = list.reduce((n, m) => n + m.weight, 0)
+  if (total > 0) for (const m of list) out.set(m, m.weight / total)
+  return out
+}
+
+const taking = (s: State, m: CraftMod): State => ({
+  free: { ...s.free, [m.gen]: s.free[m.gen] - 1 },
+  families: new Set([...s.families, ...familyParts(m.family)])
+})
+
+/** The chance of each mod being among `count` added one after another (exact). */
+function drawMany (mods: readonly CraftMod[], s: State, f: Filter, count: number): Map<CraftMod, number> {
+  const first = drawOnce(mods, s, f)
+  if (count <= 1) return first
+  const out = new Map(first)
+  for (const [x, px] of first) {
+    for (const [m, p] of drawMany(mods, taking(s, x), f, count - 1)) out.set(m, (out.get(m) ?? 0) + px * p)
+  }
+  return out
+}
+
+/** Each mod's share of its side's weight: a reroll's view. */
+function shares (mods: readonly CraftMod[], s: State, f: Filter): Map<CraftMod, number> {
+  const out = new Map<CraftMod, number>()
+  const list = candidates(mods, s, f).filter(m => m.weight > 0)
+  for (const gen of ['prefix', 'suffix'] as const) {
+    const side = list.filter(m => m.gen === gen)
+    const total = side.reduce((n, m) => n + m.weight, 0)
+    if (total > 0) for (const m of side) out.set(m, m.weight / total)
+  }
+  return out
+}
+
+/** Lines per ladder, most likely first; unknown-weight mods listed with no chance. */
+export function linesOf (all: readonly CraftMod[], chances: Map<CraftMod, number> | null): Record<Gen, AddLine[]> {
+  const groups = new Map<string, AddLine>()
+  for (const m of all) {
+    const key = `${m.gen}|${m.family}|${template(m.text)}`
+    let g = groups.get(key)
+    if (!g) {
+      g = { gen: m.gen, family: m.family, text: m.text, best: m.tier, worst: m.tier, chance: null, tiers: [] }
+      groups.set(key, g)
+    }
+    const p = chances ? (chances.get(m) ?? null) : null
+    g.tiers.push({ mod: m, chance: p })
+    if (m.tier < g.best) { g.best = m.tier; g.text = m.text }
+    if (m.tier > g.worst) g.worst = m.tier
+    if (p != null) g.chance = (g.chance ?? 0) + p
+  }
+  const out: Record<Gen, AddLine[]> = { prefix: [], suffix: [] }
+  for (const g of groups.values()) {
+    g.tiers.sort((a, b) => a.mod.tier - b.mod.tier)
+    out[g.gen].push(g)
+  }
+  for (const gen of ['prefix', 'suffix'] as const) {
+    out[gen].sort((a, b) => (b.chance ?? -1) - (a.chance ?? -1) || a.text.localeCompare(b.text))
+  }
+  return out
+}
+
+const RARITY_NAME: Record<Rarity, string> = { normal: 'Normal', magic: 'Magic', rare: 'Rare', unique: 'Unique' }
+
+function blank (action: CraftAction, omens: CraftOmen[], item: CraftItem): Outcome {
+  return { action, omens, ok: true, destructive: false, rarity: action.becomes ?? item.rarity, mode: 'exact', adds: { prefix: [], suffix: [] }, removes: [], unknown: 0, notes: [] }
+}
+
+function refuse (o: Outcome, why: string): Outcome {
+  return { ...o, ok: false, why }
+}
+
+/** Mods a removal can pick: never fractured ones; an omen narrows it. */
+function removable (item: CraftItem, omens: readonly CraftOmen[]): ItemMod[] {
+  let list = item.mods.filter(m => !m.fractured)
+  const side = omens.find(o => o.side)?.side
+  if (side) list = list.filter(m => m.gen === side)
+  if (omens.some(o => o.desecratedOnly)) list = list.filter(m => m.desecrated)
+  if (omens.some(o => o.lowest)) {
+    const level = (m: ItemMod) => m.mod?.level ?? Infinity
+    const low = Math.min(...list.map(level))
+    if (Number.isFinite(low)) list = list.filter(m => level(m) === low)
+  }
+  return list
+}
+
+/** The outcome of using `action` (with `omens` active) on `item`. */
+export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, omens: CraftOmen[] = []): Outcome {
+  const o = blank(action, omens, item)
+  if (item.rarity === 'unique' && !action.takes.includes('unique')) return refuse(o, "Can't be used on a Unique item.")
+  if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
+  if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
+  if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)
+  if (action.minMods && item.mods.length < action.minMods) return refuse(o, `Needs at least ${action.minMods} modifiers; this item has ${item.mods.length}.`)
+  if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
+  if (!item.kind) {
+    if (['add', 'reroll', 'swap', 'desecrate'].includes(action.op)) return refuse(o, 'No mod list for this kind of item yet.')
+  }
+
+  const side = omens.find(o => o.side)?.side
+  const count = omens.find(o => o.count)?.count ?? action.count ?? 1
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side }
+  const limits = limitsOf(o.rarity, item.kind)
+  if (side) o.notes.push(`Only ${side}es (${omens.find(x => x.side)!.name}).`)
+  if (action.minLevel) o.notes.push(`Only modifiers of level ${action.minLevel} or more.`)
+
+  switch (action.op) {
+    case 'add':
+    case 'desecrate': {
+      const s = stateOf(item.mods, limits)
+      const open = side ? s.free[side] : s.free.prefix + s.free.suffix
+      if (open < (action.op === 'add' ? Math.min(count, 1) : 1)) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
+      if (action.op === 'desecrate') {
+        const list = candidates(pool.desecrated, s, f)
+        o.mode = 'none'
+        o.adds = linesOf(list, null)
+        o.notes.push('Desecrated modifiers have no published weights: no chances.')
+        if (!list.length) return refuse(o, 'No desecrated modifier fits this item.')
+        return o
+      }
+      const all = candidates(pool.mods, s, f)
+      if (!all.length) return refuse(o, 'No modifier can roll: every family is taken or the item level is too low.')
+      const chances = drawMany(pool.mods, s, f, Math.min(count, open))
+      o.unknown = all.filter(m => !(m.weight > 0)).length
+      if (!chances.size) o.mode = 'none'
+      o.adds = linesOf(all, chances.size ? chances : null)
+      if (count > 1) o.notes.push(`Adds ${count}: the chance is of each one being among them.`)
+      if (omens.some(x => /Homogenising/.test(x.name))) o.notes.push('Homogenising: only modifiers sharing a type with one on the item can roll; the chances shown are for every modifier.')
+      return o
+    }
+    case 'swap': {
+      o.destructive = true
+      const out = removable(item, omens)
+      if (!out.length) return refuse(o, 'No modifier it can remove.')
+      o.removes = out.map(m => ({ mod: m, chance: 1 / out.length }))
+      const sum = new Map<CraftMod, number>()
+      const seen = new Set<CraftMod>()
+      for (const r of out) {
+        const rest = item.mods.filter(m => m !== r)
+        const s = stateOf(rest, limits)
+        candidates(pool.mods, s, f).forEach(m => seen.add(m))
+        for (const [m, p] of drawOnce(pool.mods, s, f)) sum.set(m, (sum.get(m) ?? 0) + p / out.length)
+      }
+      const all = [...seen]
+      o.unknown = all.filter(m => !(m.weight > 0)).length
+      if (!sum.size) o.mode = 'none'
+      o.adds = linesOf(all, sum.size ? sum : null)
+      o.notes.push('Removes a random modifier first: the removed one\'s family can come back too.')
+      return o
+    }
+    case 'remove': {
+      o.destructive = true
+      const out = removable(item, omens)
+      if (!out.length) return refuse(o, omens.some(x => x.desecratedOnly) ? 'No desecrated modifier to remove.' : 'No modifier it can remove.')
+      const k = Math.min(count, out.length)
+      o.removes = out.map(m => ({ mod: m, chance: k / out.length }))
+      o.mode = 'none'
+      if (item.mods.some(m => m.fractured)) o.notes.push('Fractured modifiers stay.')
+      return o
+    }
+    case 'reroll': {
+      o.destructive = item.mods.some(m => !m.fractured)
+      const kept = item.mods.filter(m => m.fractured)
+      const s = stateOf(kept, limits)
+      const all = candidates(pool.mods, s, f)
+      if (!all.length) return refuse(o, 'No modifier can roll on this item.')
+      const chances = shares(pool.mods, s, f)
+      o.mode = chances.size ? 'share' : 'none'
+      o.unknown = all.filter(m => !(m.weight > 0)).length
+      o.adds = linesOf(all, chances.size ? chances : null)
+      const [lo, hi] = action.rolls ?? [1, 1]
+      o.notes.push(`Rolls ${lo === hi ? lo : `${lo} to ${hi}`} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.`)
+      const most = omens.find(x => x.most)?.most
+      if (most) o.notes.push(`Most ${most}es (${omens.find(x => x.most)!.name}).`)
+      if (kept.length) o.notes.push('Fractured modifiers stay.')
+      return o
+    }
+    case 'clear':
+      o.destructive = item.mods.some(m => !m.fractured)
+      o.removes = item.mods.filter(m => !m.fractured).map(m => ({ mod: m, chance: 1 }))
+      o.mode = 'none'
+      return o
+    case 'values':
+      o.mode = 'none'
+      o.notes.push('Rerolls the numbers of every modifier within its tier; no modifier changes.')
+      return o
+    case 'corrupt':
+      o.mode = 'none'
+      o.notes.push('Corrupts the item: unchanged, a corrupted modifier, rerolled, or (PoE 1) sockets and links change. After that, no currency changes it.')
+      return o
+    case 'fracture': {
+      const out = item.mods.filter(m => !m.fractured)
+      if (item.fractured || item.mods.some(m => m.fractured)) return refuse(o, 'The item is already fractured.')
+      o.removes = out.map(m => ({ mod: m, chance: 1 / out.length }))
+      o.mode = 'none'
+      o.notes.push('Locks one of these in place (listed with its chance of being the one).')
+      return o
+    }
+    case 'essence':
+      return refuse(o, 'Pick an essence from the essence list.')
+  }
+  return o
+}
+
+// PoE 2 essences that swap a mod on a Rare item (the rest upgrade a Magic item to Rare).
+const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$/
+
+/** An essence's outcome: its guaranteed mod, and what it removes or rolls besides. */
+export function essenceOutcome (item: CraftItem, pool: ModPool, essence: EssenceMod, action: CraftAction, omens: CraftOmen[] = []): Outcome {
+  const o = blank(action, omens, item)
+  o.forced = essence
+  o.mode = 'none'
+  if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
+  if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
+  if (item.game === 'poe2') {
+    const swap = POE2_SWAP_ESSENCE.test(essence.essence)
+    const takes: Rarity = swap ? 'rare' : 'magic'
+    if (item.rarity !== takes) return refuse(o, `${essence.essence} takes a ${RARITY_NAME[takes]} item.`)
+    o.rarity = 'rare'
+    const limits = limitsOf('rare', item.kind)
+    if (swap) {
+      o.destructive = true
+      const out = removable(item, omens)
+      if (!out.length) return refuse(o, 'No modifier it can remove.')
+      o.removes = out.map(m => ({ mod: m, chance: 1 / out.length }))
+      // The guaranteed mod must fit once one is gone: its side needs a slot after the removal.
+      const fits = out.some(r => {
+        const s = stateOf(item.mods.filter(m => m !== r), limits)
+        return s.free[essence.gen] > 0 && !familyParts(essence.family).some(x => s.families.has(x))
+      })
+      if (!fits) return refuse(o, `No room for its ${essence.gen}.`)
+      o.notes.push('Removes a random modifier, then adds the guaranteed one.')
+      return o
+    }
+    const s = stateOf(item.mods, limits)
+    if (s.free[essence.gen] <= 0) return refuse(o, `No free ${essence.gen} slot.`)
+    if (familyParts(essence.family).some(x => s.families.has(x))) return refuse(o, 'The item already has a modifier of that family.')
+    o.notes.push('Upgrades to Rare, adding the guaranteed modifier.')
+    return o
+  }
+  // PoE 1: a Normal or Rare item is reforged as Rare with the guaranteed mod and 3 to 5 random ones.
+  if (item.rarity !== 'normal' && item.rarity !== 'rare') return refuse(o, 'Takes a Normal or Rare item.')
+  o.rarity = 'rare'
+  o.destructive = item.mods.some(m => !m.fractured)
+  const kept = item.mods.filter(m => m.fractured)
+  const s = stateOf(kept, limitsOf('rare', item.kind))
+  if (s.free[essence.gen] <= 0) return refuse(o, `No free ${essence.gen} slot (fractured modifiers stay).`)
+  const after = { free: { ...s.free, [essence.gen]: s.free[essence.gen] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: 0 }
+  const all = candidates(pool.mods, after, f)
+  const chances = shares(pool.mods, after, f)
+  o.mode = chances.size ? 'share' : 'none'
+  o.adds = linesOf(all, chances.size ? chances : null)
+  o.notes.push('Reforges the item as Rare: the guaranteed modifier and 3 to 5 random ones. A chance is the mod\'s share of its side\'s weight.')
+  return o
+}
+
+/** The essences that give this kind of gear a mod, grouped by essence name (best level first). */
+export function essencesFor (pool: ModPool, itemLevel: number): EssenceMod[] {
+  // Essences have no item level limit; a mod's level only orders them.
+  void itemLevel
+  return [...pool.essences].sort((a, b) => a.essence.localeCompare(b.essence))
+}

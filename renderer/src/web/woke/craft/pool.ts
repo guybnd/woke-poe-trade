@@ -1,0 +1,155 @@
+// The mods one kind of gear can roll, for the Craft tool. Both games' files
+// have the same shape (public/data/craft-mods.json for PoE 1, built by
+// scripts/build-craft-mods.mjs; public/data/poe2/mod-tiers.json for PoE 2,
+// scripts/build-poe2-mod-tiers.mjs), so this one reader serves both.
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+
+export type Gen = 'prefix' | 'suffix'
+export type CraftGame = 'poe1' | 'poe2'
+
+type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
+type EssenceRow = [gen: number, family: number, level: number, text: number, essence: number]
+type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number]
+
+export interface CraftModFile {
+  v: number
+  source: string
+  built: string
+  texts: string[]
+  words: string[]
+  classes: Record<string, {
+    cls: string
+    tag: string
+    mods: ModRow[]
+    essence: EssenceRow[]
+    desecrated: DesecratedRow[]
+  }>
+}
+
+export interface CraftMod {
+  name: string
+  gen: Gen
+  // The mod's families joined by "+"; a family on the item can't roll again.
+  family: string
+  level: number
+  // "+(30-39) to maximum Life"; several lines joined by "\n".
+  text: string
+  // Spawn weight on this kind of gear; 0 when not known.
+  weight: number
+  // The weight was borrowed from the nearest tier (PoE 2's data).
+  guessed?: boolean
+  // 1 is the best.
+  tier: number
+  tiers: number
+}
+
+export interface EssenceMod {
+  essence: string
+  gen: Gen
+  family: string
+  level: number
+  text: string
+}
+
+const genOf = (g: number): Gen => g === 1 ? 'prefix' : 'suffix'
+
+/** One kind of gear's mods ("Helmets_str_int", "Rings"). */
+export class ModPool {
+  readonly mods: CraftMod[]
+  readonly essences: EssenceMod[]
+  readonly desecrated: CraftMod[]
+
+  constructor (readonly game: CraftGame, readonly kind: string, file: CraftModFile) {
+    const c = file.classes[kind]
+    const { texts, words } = file
+    this.mods = (c?.mods ?? []).map(m => ({
+      name: words[m[4]],
+      gen: genOf(m[0]),
+      family: words[m[1]],
+      level: m[2],
+      text: texts[m[3]],
+      weight: m[5],
+      ...(m[8] ? { guessed: true } : {}),
+      tier: m[6],
+      tiers: m[7]
+    }))
+    this.essences = (c?.essence ?? []).map(e => ({ essence: words[e[4]], gen: genOf(e[0]), family: words[e[1]], level: e[2], text: texts[e[3]] }))
+    this.desecrated = (c?.desecrated ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 0, tier: d[5], tiers: d[6] }))
+  }
+
+  /** Whether any mod here has a known weight (PoE 2's flasks, jewels and
+   *  charms have none). */
+  get weighted () { return this.mods.some(m => m.weight > 0) }
+
+  /** The mod an item's advanced copy names ({ Prefix Modifier "Hale" (Tier: 10) }).
+   *  A name can sit on more than one mod: the tier and the item's lines narrow it. */
+  find (name: string, gen: Gen | undefined, tier: number | undefined, lines: readonly string[]): CraftMod | undefined {
+    let all = [...this.mods, ...this.desecrated].filter(m => m.name === name && (!gen || m.gen === gen))
+    if (all.length > 1 && lines.length) {
+      const want = new Set(lines.map(itemLineWording))
+      const same = all.filter(m => m.text.split('\n').every(l => want.has(template(l))))
+      if (same.length) all = same
+    }
+    const named = (tier != null ? all.find(m => m.tier === tier) : undefined) ?? all[0]
+    return named ?? this.byWording(gen, lines)
+  }
+
+  /** A mod by its wording alone, for a name the data doesn't know (an item
+   *  from an older patch): the tier whose ranges hold the item's numbers. */
+  byWording (gen: Gen | undefined, lines: readonly string[]): CraftMod | undefined {
+    if (!lines.length) return undefined
+    const want = lines.map(itemLineWording)
+    const same = [...this.mods, ...this.desecrated].filter(m => {
+      if (gen && m.gen !== gen) return false
+      const own = m.text.split('\n').map(template)
+      return own.length === want.length && own.every((l, i) => l === want[i])
+    })
+    if (same.length <= 1) return same[0]
+    const values = lines.map(l => rolled(l))
+    return same.find(m => m.text.split('\n').every((l, i) => fits(l, values[i]))) ?? same[0]
+  }
+}
+
+/** A mod line's wording with its numbers taken out: "+(76-95) to Armour" and
+ *  "(-10--5)% reduced Cost" -> "# to Armour", "#% reduced Cost". */
+export function template (text: string) {
+  return text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
+}
+
+/** An item's advanced-copy line the same way: "+70(70-86) to Armour (desecrated)" -> "# to Armour". */
+export function itemLineWording (line: string) {
+  return template(line
+    .replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
+    .replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1'))
+}
+
+// An item line's rolled numbers: "Adds 12(1-12) to 221(202-234)" -> [12, 221].
+const rolled = (line: string) => (line.replace(/\(-?[\d.]+--?[\d.]+\)/g, '').match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+// Whether a data line's ranges ("+(85-99) to ...") hold these numbers.
+function fits (text: string, values: number[]) {
+  const ranges = [...text.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g)].map(m => m[3] != null ? [Number(m[3]), Number(m[3])] : [Number(m[1]), Number(m[2])])
+  return ranges.length === values.length && ranges.every(([a, b], i) => values[i] >= Math.min(a, b) && values[i] <= Math.max(a, b))
+}
+
+/** Families as a set of single families: "A+B" -> A, B. Two mods sharing
+ *  one can't both be on an item. */
+export const familyParts = (family: string) => family ? family.split('+') : []
+
+const FILES: Record<CraftGame, string> = { poe1: 'craft-mods.json', poe2: 'poe2/mod-tiers.json' }
+const loading = new Map<CraftGame, Promise<CraftModFile>>()
+onSharedDataChange(() => loading.clear())
+
+/** A game's file, fetched once (a failed fetch is tried again next call). */
+export function loadCraftModFile (game: CraftGame): Promise<CraftModFile> {
+  let job = loading.get(game)
+  if (!job) {
+    job = fetch(dataFileUrl(FILES[game]))
+      .then(r => {
+        if (!r.ok) throw new Error(`${FILES[game]}: HTTP ${r.status}`)
+        return r.json() as Promise<CraftModFile>
+      })
+      .catch(e => { loading.delete(game); throw e })
+    loading.set(game, job)
+  }
+  return job
+}

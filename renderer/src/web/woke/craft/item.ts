@@ -1,0 +1,139 @@
+// The hovered item as the Craft tool sees it: rarity, item level, kind of
+// gear and its prefixes and suffixes, read from the advanced copy (Ctrl+Alt+C,
+// which the overlay's item key sends). Same reading in both games: the copy
+// heads each mod with { Prefix Modifier "Name" (Tier: 3) — Tags }.
+import type { ParsedItem } from '@/parser'
+import { ItemRarity } from '@/parser'
+import { Poe2ModTiers, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
+import { poe2BaseOf } from '@/web/woke/price-insight/poe2/tier-data'
+import { tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
+import type { CraftGame, CraftMod, CraftModFile, Gen, ModPool } from './pool'
+
+export type Rarity = 'normal' | 'magic' | 'rare' | 'unique'
+
+export interface ItemMod {
+  gen: Gen
+  name: string
+  tier?: number
+  // The mod's lines as the item shows them, "+94(85-99) to maximum Life".
+  lines: string[]
+  tags: string[]
+  fractured: boolean
+  crafted: boolean
+  desecrated: boolean
+  // An unrevealed desecrated mod (PoE 2): takes a slot, no stats yet.
+  unrevealed: boolean
+  // The data's mod, when found: its family keeps others of the family out.
+  mod?: CraftMod
+}
+
+export interface CraftItem {
+  game: CraftGame
+  name: string
+  base: string
+  itemClass: string
+  rarity: Rarity
+  itemLevel: number
+  corrupted: boolean
+  mirrored: boolean
+  fractured: boolean
+  mods: ItemMod[]
+  // The data's kind of gear ("Helmets_str_int"), null for one it has no list for.
+  kind: string | null
+}
+
+const RARITY: Partial<Record<ItemRarity, Rarity>> = {
+  [ItemRarity.Normal]: 'normal',
+  [ItemRarity.Magic]: 'magic',
+  [ItemRarity.Rare]: 'rare',
+  [ItemRarity.Unique]: 'unique'
+}
+
+// { Fractured Crafted Suffix Modifier "of Calamity" (Tier: 3) — Attack, Critical }
+// { Master Crafted Prefix Modifier "Upgraded" (Rank: 2) — Life }
+// { Desecrated Prefix Modifier "Abyssal" (Tier: 1) }, { Unrevealed Desecrated Suffix Modifier }
+const HEADER = /^\{ (?<kinds>[^"{}]*?)\b(?<gen>Prefix|Suffix) Modifier(?: "(?<name>[^"]*)")?(?: \((?:Tier|Rank): (?<tier>\d+)\))?(?: [—-] (?<tags>[^}]*))? \}$/
+
+/** The prefixes and suffixes in an advanced copy, in its order. */
+export function readItemMods (text: string): ItemMod[] {
+  const out: ItemMod[] = []
+  let current: ItemMod | null = null
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line.startsWith('{')) {
+      const m = HEADER.exec(line)
+      current = null
+      if (!m?.groups) continue
+      const kinds = m.groups.kinds.toLowerCase()
+      current = {
+        gen: m.groups.gen === 'Prefix' ? 'prefix' : 'suffix',
+        name: m.groups.name ?? '',
+        tier: m.groups.tier ? Number(m.groups.tier) : undefined,
+        lines: [],
+        tags: m.groups.tags ? m.groups.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
+        fractured: kinds.includes('fractured'),
+        crafted: kinds.includes('crafted'),
+        desecrated: kinds.includes('desecrated'),
+        unrevealed: kinds.includes('unrevealed')
+      }
+      out.push(current)
+      continue
+    }
+    if (line.startsWith('--------') || !line) { current = null; continue }
+    // Reminder text "(Life Leech is ...)" is no mod line.
+    if (current && !line.startsWith('(')) {
+      if (/ \(fractured\)$/.test(line)) current.fractured = true
+      if (/ \(desecrated\)$/.test(line)) current.desecrated = true
+      current.lines.push(line.replace(/ \((?:fractured|crafted|desecrated|augmented)\)$/, ''))
+    }
+  }
+  return out
+}
+
+/** The data's kind of gear for an item, or null. */
+export function kindOf (game: CraftGame, item: ParsedItem, file: CraftModFile): string | null {
+  if (game === 'poe2') {
+    const base = poe2BaseOf(item)
+    return base ? new Poe2ModTiers(file as unknown as Poe2ModTierFile).kindOf(base) : null
+  }
+  const key = tierClassKey(item.category, {
+    ar: item.armourAR ? [1, 1] : undefined,
+    ev: item.armourEV ? [1, 1] : undefined,
+    es: item.armourES ? [1, 1] : undefined,
+    wd: item.armourWARD ? [1, 1] : undefined
+  })
+  return key && Object.prototype.hasOwnProperty.call(file.classes, key) ? key : null
+}
+
+// The item's own name: the line after "Rarity:" ("Glyph Turn" on a rare,
+// "Crackling Temple Maul of the Brute" on a magic item).
+const nameOf = (text: string) => /^Rarity: .+\r?\n(.+)$/m.exec(text)?.[1]?.trim() ?? ''
+const itemClassOf =(text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
+
+export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile): CraftItem {
+  return {
+    game,
+    name: nameOf(text) || item.info.refName,
+    base: item.info.refName,
+    itemClass: itemClassOf(text) || (item.category ?? ''),
+    rarity: (item.rarity && RARITY[item.rarity]) ?? 'normal',
+    itemLevel: item.itemLevel ?? 1,
+    corrupted: item.isCorrupted,
+    mirrored: item.isMirrored ?? false,
+    fractured: item.isFractured ?? false,
+    mods: readItemMods(text),
+    kind: kindOf(game, item, file)
+  }
+}
+
+/** Each item mod with the data's mod it is, where the data has it. */
+export function matchMods (item: CraftItem, pool: ModPool): CraftItem {
+  return {
+    ...item,
+    mods: item.mods.map(m => {
+      if (!m.name || m.crafted) return m
+      const mod = pool.find(m.name, m.gen, m.tier, m.lines)
+      return mod ? { ...m, mod } : m
+    })
+  }
+}
