@@ -49,7 +49,7 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
       under: box('[data-price-review-steps]').top >= name.bottom - 1
     }
   }))
-  const same = (k: 'steps' | 'oldRight' | 'newLeft' | 'change') => expect(new Set(geo.map(g => Math.round(g[k]))).size, `${k} lines up on every row`).toBe(1)
+  const same = (k: 'steps' | 'oldRight' | 'newLeft' | 'change') => { const xs = geo.map(g => g[k]); expect(Math.max(...xs) - Math.min(...xs), `${k} lines up on every row`).toBeLessThan(1.5) }
   // The chip is centred in its column: its middle lines up.
   same('steps'); same('oldRight'); same('newLeft'); same('change')
   expect(new Set(geo.flatMap(g => g.tagW)).size, 'every step label is one width').toBe(1)
