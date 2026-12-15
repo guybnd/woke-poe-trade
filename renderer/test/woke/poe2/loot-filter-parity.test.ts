@@ -161,7 +161,9 @@ describe('levelling in PoE 2', () => {
     expect(verdict(poe2Filter('5-UBER-STRICT'), stack('Orb of Augmentation'), 10)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: orbs2' })
     const wis = verdict(doc, stack('Scroll of Wisdom'), 10)
     expect(wis.note).not.toMatch(/levelling/)
-    expect(wis.tier).toBe('s1')
+    // Guy 2026-12-15: from Strict PoE 2's currency goes by price, from 1 exalted a slot.
+    expect(wis.visibility).toBe('Hide')
+    expect(verdict(poe2Filter('2-SEMI-STRICT'), stack('Scroll of Wisdom'), 10)).toMatchObject({ visibility: 'Show', tier: 's1' })
     // Guy 2026-12-12: "wisdom scroll should not be normal! small maximum",
     // at every strictness, area and stack size.
     for (const lv of ['1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT']) {

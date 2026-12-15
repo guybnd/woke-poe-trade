@@ -966,6 +966,9 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
 export const CURRENCY_KEPT_UNTIL = 3
+// PoE 2 keeps every currency item through Semi-strict only: from Strict its
+// price decides (Guy 2026-12-15: wisdom scrolls in maps on Strict).
+export const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().currencyKeptUntil) : tuning().currencyKeptUntil
 // Like shards, these drop in heaps of tiny stacks: price decides (review find).
 const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
@@ -973,7 +976,7 @@ const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name'>, c: Pick<Curr
   const kind = kindOf(it.cat)
   if (c.level === 0 && tuning().softCards && SOFT_KINDS.has(kind)) return true
   if (kind === 'fragments' && tuning().fragmentsAlways) return true
-  return c.level <= tuning().currencyKeptUntil && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
+  return c.level <= currencyKeptUntil() && KEPT_KINDS.has(kind) && !(it.name in SHARD_OF) && !KEPT_SKIP_CATS.has(it.cat) && !/Splinter$/.test(it.name)
 }
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && START_KINDS.has(kindOf(it.cat))
@@ -988,7 +991,11 @@ export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 // Fixed: saved lines are relative to it, whatever the tuning.
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
-export const slotMult = (level: number): number => tuning().slotFloor[Math.max(0, Math.min(6, level))] / SLOT_REF
+// PoE 2 (prices in Exalted Orbs): from Strict an item shows from 1 exalted a
+// slot (Guy 2026-12-15: "when mapping, hide under 1ex items from strict").
+export const POE2_SLOT_FLOOR = [0.05, 0.1, 0.2, 1, 2, 4, 8] as const
+export const slotFloorAt = (level: number): number => (isPoe2Loot() ? POE2_SLOT_FLOOR : tuning().slotFloor)[Math.max(0, Math.min(6, level))]
+export const slotMult = (level: number): number => slotFloorAt(level) / SLOT_REF
 // The slots an item takes: a unique or special base's size, else one.
 export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   const m = /^(\d)x(\d)$/.exec(it.size ?? '')

@@ -7,6 +7,7 @@ import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { mergeParts } from '@/web/woke/loot-filter/share-parts'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 const LV = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
 const uniq = (chaos: number, size: string) => ({ name: 'Kaom\'s Heart', cls: 'Rarity Unique', type: 'uniques', tier: 't3', cat: 'uniqplain', chaos, full: 1, size }) as CurrencyItem
@@ -67,5 +68,20 @@ describe('per slot', () => {
     // 0.5 at Very strict was 0.775c shown; per slot it still is.
     expect(scaled(out.currency, LV[4]).rulers.uniqplain[0]).toBeCloseTo(0.775, 2)
     expect(out.currency.rulers.uniqplain.slice(1)).toEqual([3.1, 6.2, 12.4, 155])
+  })
+  it('PoE 2 (Guy 2026-12-15): from Strict cheap currency goes, and an item shows from 1 exalted a slot; PoE 1 keeps its own', () => {
+    const wisdom = { ...orb(0.002), name: 'Scroll of Wisdom' } as CurrencyItem
+    const c = defaultCurrency()
+    // PoE 1: every currency item still shows through Strict.
+    expect(stepOf(wisdom, scaled(c, LV[3]))).toBeGreaterThan(0)
+    lootGame.value = 'poe2'
+    try {
+      expect(stepOf(wisdom, scaled(c, LV[2]))).toBeGreaterThan(0)
+      expect(stepOf(wisdom, scaled(c, LV[3]))).toBe(0)
+      expect(scaled(c, LV[3]).line).toBeCloseTo(1)
+      expect(stepOf(orb(1), scaled(c, LV[3]))).toBeGreaterThan(0)
+      expect(stepOf(orb(0.9), scaled(c, LV[3]))).toBe(0)
+      expect(scaled(c, LV[4]).line).toBeCloseTo(2)
+    } finally { lootGame.value = 'poe1' }
   })
 })

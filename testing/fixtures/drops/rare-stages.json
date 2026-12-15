@@ -7909,7 +7909,7 @@
      "level": 0,
      "hidden": {
       "Rare": 0,
-      "Magic": 8
+      "Magic": 0
      },
      "steps": {
       "Rare": {
@@ -8096,7 +8096,7 @@
      "level": 1,
      "hidden": {
       "Rare": 0,
-      "Magic": 29
+      "Magic": 20
      },
      "steps": {
       "Rare": {
@@ -8283,7 +8283,7 @@
      "level": 2,
      "hidden": {
       "Rare": 0,
-      "Magic": 52
+      "Magic": 50
      },
      "steps": {
       "Rare": {
@@ -8469,8 +8469,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 63,
-      "Magic": 63
+      "Rare": 55,
+      "Magic": 55
      },
      "steps": {
       "Rare": {
@@ -9225,7 +9225,7 @@
      "level": 0,
      "hidden": {
       "Rare": 0,
-      "Magic": 8
+      "Magic": 0
      },
      "steps": {
       "Rare": {
@@ -9412,7 +9412,7 @@
      "level": 1,
      "hidden": {
       "Rare": 0,
-      "Magic": 29
+      "Magic": 20
      },
      "steps": {
       "Rare": {
@@ -9599,7 +9599,7 @@
      "level": 2,
      "hidden": {
       "Rare": 0,
-      "Magic": 52
+      "Magic": 50
      },
      "steps": {
       "Rare": {
@@ -9785,8 +9785,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 63,
-      "Magic": 63
+      "Rare": 55,
+      "Magic": 55
      },
      "steps": {
       "Rare": {
@@ -11101,8 +11101,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 29,
-      "Magic": 29
+      "Rare": 20,
+      "Magic": 20
      },
      "steps": {
       "Rare": {
@@ -11859,7 +11859,7 @@
      "level": 0,
      "hidden": {
       "Rare": 0,
-      "Magic": 8
+      "Magic": 0
      },
      "steps": {
       "Rare": {
@@ -12046,7 +12046,7 @@
      "level": 1,
      "hidden": {
       "Rare": 0,
-      "Magic": 29
+      "Magic": 20
      },
      "steps": {
       "Rare": {
@@ -12233,7 +12233,7 @@
      "level": 2,
      "hidden": {
       "Rare": 0,
-      "Magic": 52
+      "Magic": 50
      },
      "steps": {
       "Rare": {
@@ -12419,8 +12419,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 63,
-      "Magic": 63
+      "Rare": 55,
+      "Magic": 55
      },
      "steps": {
       "Rare": {
@@ -13175,7 +13175,7 @@
      "level": 0,
      "hidden": {
       "Rare": 0,
-      "Magic": 8
+      "Magic": 0
      },
      "steps": {
       "Rare": {
@@ -13362,7 +13362,7 @@
      "level": 1,
      "hidden": {
       "Rare": 0,
-      "Magic": 29
+      "Magic": 20
      },
      "steps": {
       "Rare": {
@@ -13549,7 +13549,7 @@
      "level": 2,
      "hidden": {
       "Rare": 0,
-      "Magic": 52
+      "Magic": 50
      },
      "steps": {
       "Rare": {
@@ -13735,8 +13735,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 63,
-      "Magic": 63
+      "Rare": 55,
+      "Magic": 55
      },
      "steps": {
       "Rare": {
@@ -15051,8 +15051,8 @@
     {
      "level": 3,
      "hidden": {
-      "Rare": 29,
-      "Magic": 29
+      "Rare": 20,
+      "Magic": 20
      },
      "steps": {
       "Rare": {

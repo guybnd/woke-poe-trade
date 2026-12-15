@@ -421,10 +421,15 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
 // rules at all), whatever was typed into it.
 // In PoE 2 the rows it has no condition for count ×1 too.
 const gameOff = (off: readonly WeightKey[] | undefined): readonly WeightKey[] => [...(off ?? []), ...(isPoe2Loot() ? POE1_ONLY_ROWS : POE2_ONLY_ROWS)]
-export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[] }): Record<WeightKey, number> {
+// PoE 2's Large penalty counts from Very strict (Guy 2026-12-15): at Strict
+// and below a 2x3 rank 2 drop shows as a 2x2 one would.
+export const POE2_BIG_FROM = 4
+const sizeFree = (w: { level?: number | null }) => isPoe2Loot() && w.level != null && w.level < POE2_BIG_FROM
+export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[], level?: number | null }): Record<WeightKey, number> {
   const off = gameOff(w.off)
-  if (!off.length) return w.mult
-  return { ...w.mult, ...Object.fromEntries(off.map(k => [k, 1])) }
+  const big = sizeFree(w) && w.mult.big < 1
+  if (!off.length && !big) return w.mult
+  return { ...w.mult, ...Object.fromEntries(off.map(k => [k, 1])), ...(big ? { big: 1 } : {}) }
 }
 // Pins on rows that are off don't pin.
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => { const off = gameOff(w.off); return off.length ? w.always.filter(k => !off.includes(k)) : w.always }
@@ -692,7 +697,7 @@ function know (rule: FilterCondition[], alt: FilterCondition[]): 'yes' | 'no' | 
 }
 
 export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGroup[] = []): Compiled {
-  const w = gameOff(wIn.off).length ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
+  const w = gameOff(wIn.off).length || sizeFree(wIn) ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
   const m = w.mult
   const up = upMarks(m)
   const iv = ilvlSteps()

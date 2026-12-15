@@ -144,4 +144,27 @@ describe('rare gear by stage', () => {
       }
     }
   })
+  it.each(TUNING_IDS)('PoE 2, %s: Large (2x3) counts only from Very strict (Guy 2026-12-15)', t => {
+    lootGame.value = 'poe2'
+    setTuning(t)
+    try {
+      const w = defaultWeights()
+      for (const level of [3, 4]) {
+        const ws = { ...withLine(w, level), level }
+        for (const r of RANKS) {
+          for (const tier of TIERS) {
+            const small = stepFor(rare(r, tier, 68), ws)
+            const large = stepFor(rare(r, tier, 68, 2, 3), ws)
+            if (level < 4) expect(large, `${r} T${tier}`).toBe(small)
+            else expect(large, `${r} T${tier}`).toBeLessThanOrEqual(small)
+          }
+        }
+      }
+      // The Large row still costs at Very strict: a rank 1, tier 1 body armour hides.
+      expect(stepFor(rare('r1', 1, 68, 2, 3), { ...withLine(w, 4), level: 4 })).toBe(0)
+    } finally {
+      lootGame.value = 'poe1'
+      setTuning(null)
+    }
+  })
 })
