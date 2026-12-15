@@ -30,6 +30,7 @@
 import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
+import { CRAFTED_CATS } from './crafted2'
 
 // The steps an item gets at a price (currency-weights.ts stacksFor), passed
 // in so this file stays out of that one's imports.
@@ -137,7 +138,8 @@ export function holdKey (it: Pick<CurrencyItem, 'type' | 'name' | 'cat' | 'uniqu
 }
 
 function holdable (it: CurrencyItem): boolean {
-  return !it.est && !it.own && !it.none && !it.free && it.fixed == null && it.type !== 'gold' && it.chaos > 0
+  // Crafted-only PoE 2 items take today's price: no hold, nothing to review.
+  return !it.est && !it.own && !it.none && !it.free && it.fixed == null && it.type !== 'gold' && it.chaos > 0 && !CRAFTED_CATS.has(it.cat)
 }
 
 // The step one item shows at: the top step a single one reaches.

@@ -1,0 +1,1 @@
+- PoE 2 loot filter: Legacy runes and uniques on Runeforged or Runemastered bases, which are made rather than dropped, get their own sections on the Loot tab instead of filling Other augments and Uniques. Their prices no longer wait on the Prices tab.
