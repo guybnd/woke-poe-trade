@@ -1,1 +1,0 @@
-- Loot filter (PoE 2): from Strict a big item no longer needs 1 ex for every slot it takes: it needs the square root of its slots, so a 2x2 shows from 2 ex and a 2x4 from about 2.8 ex instead of 8 ex.

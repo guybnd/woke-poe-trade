@@ -1,1 +1,0 @@
-- Loot filter: a pin beside each Loot tab row keeps that item showing at every stack, at least Small, whatever its price or Strictness. Clicking the striped (hidden) part of a row's bar does the same, and its hover says which stacks hide.

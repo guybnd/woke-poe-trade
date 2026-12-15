@@ -1,1 +1,0 @@
-- Rare weights is now on for everyone (once; switch it off on Equipment › Rare gear). In PoE 2: new defaults (white -10, magic drop tiers count like rare, item level 65 to 80 counts 0) and a gentler Strictness line, so ranked tiered rares keep showing in early maps; PoE 2's item level bands named on the Alt+F card, and rares of item level 65 to 67 get their score card.

@@ -1,1 +1,0 @@
-- Loot filter: the mouse wheel over a points or price number now saves the new number by itself (Rare gear, flasks, the rulers); before, it changed on screen but only applied after Enter.

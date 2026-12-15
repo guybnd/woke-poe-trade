@@ -1,1 +1,0 @@
-- Loot filter: new prices now reach the game by themselves in both games when they move an item to another Loot step (they only did on Save), and PoE 2's safety net follows prices too. New optional **Review price moves** on the Prices tab: each move waits there until you Apply or Keep it.

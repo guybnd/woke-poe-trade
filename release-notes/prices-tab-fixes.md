@@ -1,1 +1,0 @@
-- Loot filter Prices tab: unique bases show in unique colour with the unique that sets their price (or "average of N uniques"), prices show their orb icon, Big and Tink labels read clearly on their light boxes, the section chips are no longer squashed, and a doubtful row's ! sits right after the name.

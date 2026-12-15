@@ -1,1 +1,0 @@
-- PoE 2 loot filter: Rare gear's Special card has a Fractured row. A fractured unidentified drop scores its points and gets a white edge, as in PoE 1.

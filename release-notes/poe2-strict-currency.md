@@ -1,1 +1,0 @@
-- PoE 2 loot filter: from Strict, cheap currency like Scrolls of Wisdom no longer always shows. Items show from 1 exalted a slot at Strict (2 at Very strict, 4 at Uber strict, 8 at Uber plus). The Large (2×3) gear penalty now counts only from Very strict.

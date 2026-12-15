@@ -1,1 +1,0 @@
-- PoE 2 loot filter: the Drops preview no longer shows Legacy runes or Runeforged and Runemastered uniques dropping. These are made, not dropped.

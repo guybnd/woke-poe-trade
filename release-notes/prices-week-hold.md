@@ -1,1 +1,0 @@
-- Loot filter: the Loot tab's hover on a held price now says it waits 3 days when the price is doubtful (it said a day). On the Prices tab, a 7-day line that runs against the move (higher than your filter's price but falling this week) shows in amber, and its hover says so.
