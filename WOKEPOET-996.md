@@ -1,0 +1,47 @@
+---
+id: WOKEPOET-996
+title: 'Prices tab redesign 2: trust, row layout, units (pick page)'
+status: Require Input
+priority: High
+effort: None
+assignee: unassigned
+tags:
+  - loot-filter
+  - poe2
+  - ui
+  - mocks
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-15T02:18:04.561Z'
+    comment: Created ticket.
+    id: a-2026-12-15t02-18-04-561z
+  - type: comment
+    user: Agent
+    comment: >-
+      Pick page for the Prices tab fixes:
+      https://claude.ai/artifact/KUeNEEvEYF9HkrPitsnSgt. Eight sections: trust,
+      row layout, labels, units, change column, grouping, top bar, week line and
+      art. Build starts once every section is picked.
+    date: '2026-12-15T02:18:07.064Z'
+    selfAttested: true
+    id: c-2026-12-15t02-18-07-064z
+---
+> **TL;DR:** The Prices tab still reads rough on real PoE 2 prices. Mocks for 8 fixes are on a pick page; build once Guy picks. Trust (section 1) first.
+
+Guy (15 Dec), from a screenshot of PoE 2 Review all with 389 moves: prices look wrong, they draw in a cascade, and everything is in ex.
+
+Pick page: https://claude.ai/artifact/KUeNEEvEYF9HkrPitsnSgt (source `E:\Git\woke\scratch\prices-tab-mocks\mockup.html`, built with `inline.mjs`).
+
+## Causes found (PriceReviewTab.vue / price-review.ts on master)
+1. **Trust:** a unique base row reads its top unique (`ninjaRowOf` → `it.top`). In launch week poe.ninja has 1-2 listings, so a guess of 1.2 ex becomes 1,586 ex. `ninjaDoubt` only flags gaps / low volume, not "guess replaced by a first price", so these rows are ticked and sit in Catch up.
+2. **Cascade:** `.row` is flex; `.price` is `flex: 0 0 auto` after `.item`, and `.looks` takes the width of two full name labels, so the price lands somewhere else on every row.
+3. **Units:** `lootPriceText` uses `lootUnit()` (ex / chaos) and never divine.
+4. Labels repeat the name twice; % chip meaningless past ×3; Catch up card hides under the sticky bar; spark only where ninja has an exact row; art 16px faded.
+
+## Sections on the page
+trust, row, label, unit, change, group, head, trend (+ general). Recommended: all A.
+
+Both games: unit section shows PoE 1 and PoE 2; every built part needs PoE 1 + PoE 2 fake-game specs.
