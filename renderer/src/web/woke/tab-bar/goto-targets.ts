@@ -77,6 +77,8 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-rare-legend': 'rare-legend',
   'loot-filter-preview-steps': 'preview-steps',
   'loot-filter-gear-strictness': 'gear-strictness',
+  'loot-filter-rare-weights-on': 'gear-strictness',
+  'loot-filter-poe2-rare-weights-on': 'poe2-gear',
   'loot-filter-legend-hub': 'loot-legend',
   'loot-filter-equip-tinctures': 'equip-tinctures',
   'loot-filter-loot-on': 'loot-on',

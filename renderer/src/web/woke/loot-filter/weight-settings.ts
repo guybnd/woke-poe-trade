@@ -360,7 +360,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 8
+export const WEIGHTS_V = 9
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -541,7 +541,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
-    on: typeof w?.on === 'boolean' ? w.on : false,
+    // v9 (Guy 2026-12-15): Rare weights on for every saved config, once; it
+    // only decides gear of item level 68 and up (65 in PoE 2), past the campaign.
+    on: typeof w?.on === 'boolean' ? w.on || !((w.v ?? 0) >= 9) : false,
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],

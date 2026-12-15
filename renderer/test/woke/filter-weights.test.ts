@@ -347,6 +347,15 @@ describe('rare weights', () => {
     }
   })
 
+  it('v9 (Guy 2026-12-15): a saved config with Rare weights off turns it on once; switched off since, it stays off', () => {
+    const old = { ...defaultWeights(), on: false, v: 8 }
+    const moved = normalizeWeights(old)
+    expect(moved.on).toBe(true)
+    expect(moved.v).toBe(WEIGHTS_V)
+    expect(normalizeWeights({ ...moved, on: false }).on).toBe(false)
+    expect(normalizeWeights({ ...old, on: true }).on).toBe(true)
+  })
+
   it('normalizes saved settings', () => {
     expect(normalizeWeights(undefined)).toEqual(defaultWeights())
     const w = normalizeWeights({ on: true, need: 99999, mult: { r1: -3, t5: 12 } as never })
