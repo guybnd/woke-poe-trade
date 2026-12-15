@@ -74,6 +74,28 @@ describe('PoE 2: Extra socket on Rare weights', () => {
     expect(oversocketBlocks2().every(b => !b.conditions.some(c => c.key === 'ItemLevel'))).toBe(true)
   })
 
+  // Bug hunt 2026-12-15 (2): a corrupted socket can't be an exceptional
+  // base's extra one (Alt+F says so). The pin's Small and the red edge
+  // skipped the Corrupted check, so corrupted over-socketed gear showed.
+  it('a corrupted over-socketed drop is not pinned or red-edged as Extra socket', () => {
+    const corrupted = (n: number) => [...cuirass(n), '--------', 'Corrupted']
+    for (const level of ['3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT']) {
+      const doc = poe2Filter(level)
+      const three = verdict(doc, corrupted(3), 80)
+      expect(three.note).not.toMatch(/extra socket/)
+      // Shown or hidden as the same drop with a socket fewer is.
+      expect(three.visibility).toBe(verdict(doc, corrupted(2), 80).visibility)
+      expect(matchItem(doc, drop(corrupted(3), 80)).actions.some(a => a.key === 'SetBorderColor' && a.args.slice(0, 3).join(' ') === '240 0 0')).toBe(false)
+      // Not corrupted, it still is one.
+      expect(verdict(doc, cuirass(3), 80).visibility).toBe('Show')
+    }
+    // Every Extra socket pin and edge rule says Corrupted False.
+    const doc = poe2Filter('5-UBER-STRICT')
+    const xs = doc.blocks.filter(b => /extra socket/.test(b.comment ?? '') || b.actions.some(a => a.key === 'SetBorderColor' && a.args.slice(0, 3).join(' ') === '240 0 0' && b.conditions.some(c => c.key === 'Sockets')))
+    expect(xs.length).toBeGreaterThan(0)
+    expect(xs.filter(b => !b.conditions.some(c => c.key === 'Corrupted' && c.values[0] === 'False')).map(b => b.comment)).toEqual([])
+  })
+
   it('a pasted over-socketed drop counts the row on the Alt+F card', () => {
     const doc = poe2Filter()
     const bases = filterBases(doc)

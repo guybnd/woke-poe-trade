@@ -14,6 +14,7 @@ import type { StrictnessAuto } from './strictness'
 import type { OwnRule } from './rules'
 import { defaultPresets, normalizePresets } from './presets'
 import type { Presets } from './presets'
+import type { NormalizeOpts } from './weight-settings'
 import { popupAnchor } from '../ui/window-anchor'
 import { sortKeys } from './hotkey-match'
 
@@ -270,7 +271,7 @@ export function lootOnForAll (w: { presets?: unknown, profiles?: Array<{ data?: 
   for (const p of Array.isArray(w.profiles) ? w.profiles : []) if (p?.data && typeof p.data === 'object') on(p.data)
 }
 
-export function normalizeLootFilterWidget (w: LootFilterWidget) {
+export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeOpts = {}) {
   if (!w.anchor) w.anchor = popupAnchor()
   if (w.sampleHotkey === undefined) w.sampleHotkey = null
   if (w.editorHotkey === undefined) w.editorHotkey = null
@@ -334,7 +335,7 @@ export function normalizeLootFilterWidget (w: LootFilterWidget) {
   }
   if (!Array.isArray(w.rules)) w.rules = []
   w.rules = w.rules.filter(r => r && typeof r.id === 'number' && Array.isArray(r.conditions) && isPatch(r.patch))
-  w.presets = normalizePresets(w.presets)
+  w.presets = normalizePresets(w.presets, opts)
   if (!w.healthDismissed || typeof w.healthDismissed !== 'object') w.healthDismissed = {}
   if (!w.netDismissed || typeof w.netDismissed !== 'object') w.netDismissed = {}
   const nav = w.ruleNav as Partial<LootFilterWidget['ruleNav']> | undefined

@@ -125,17 +125,17 @@ lootGame.value = activeGame.value
 
 if (props.config.wmFlags[0] === 'uninitialized') {
   initLootFilterWidget(props.config)
-  // A new filter starts with the Loot and Equipment tabs on.
+  // A new filter starts with the Loot and Equipment tabs on, in both games
+  // (PoE 2 scores its rares too: v9 turned them on for saved configs).
   props.config.presets.currency.on = true
-  // PoE 2 has no rare weights of its gear yet.
-  props.config.presets.weights.on = activeGame.value === 'poe1'
+  props.config.presets.weights.on = true
   wm.show(props.config.wmId)
 }
 normalizeLootFilterWidget(props.config)
 // This game's first start (game-fields.ts): the Loot tab on, as a new filter.
 if (props.config.lootFresh) {
   props.config.presets.currency.on = true
-  props.config.presets.weights.on = activeGame.value === 'poe1'
+  props.config.presets.weights.on = true
   // Your own rules from the old PoE 2 filter come along (the same rule builder).
   const old = (props.config as { poe2Loot?: { rules?: LootFilterWidget['rules'] } }).poe2Loot?.rules
   if (activeGame.value === 'poe2' && old?.length && !props.config.rules.length) props.config.rules = JSON.parse(JSON.stringify(old))

@@ -104,7 +104,7 @@ export async function decodeChanges (code: string): Promise<SharedChanges> {
   const edits = Array.isArray(raw.edits) ? raw.edits.filter(isEdit) : []
   const rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule) : []
   const locks = Array.isArray(raw.locks) ? raw.locks.filter((x): x is string => typeof x === 'string') : []
-  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>), locks }
+  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>, { restored: true }), locks }
   if (Array.isArray(raw.parts)) out.parts = [...new Set(raw.parts.filter(isSharePart))]
   if (raw.itemCats && typeof raw.itemCats === 'object') {
     const cats: Record<string, string> = {}

@@ -282,7 +282,8 @@ const view = computed(() => {
   loud[d.key - 1] = clampLoud(d.key - 1, d.p)
   return { need, loud }
 })
-const live = computed(() => liveMult(w.value))
+// At this Strictness (PoE 2's Large counts from Very strict only).
+const live = computed(() => liveMult(wl.value))
 const pileWeights = computed(() => pile.value.map(p => weightOf(p.it, live.value)))
 const pileSteps = computed(() => {
   const out = [0, 0, 0, 0, 0]
@@ -607,8 +608,10 @@ const TIER_ROWS: Array<{ label: string, colour: string, keys: WeightKey[] }> = [
   { label: 'Rare', colour: '#ffff77', keys: ['t1', 't2', 't3', 't4', 't5'] },
   { label: 'Magic', colour: '#8888ff', keys: ['mt1', 'mt2', 'mt3', 'mt4', 'mt5'] }
 ]
-const DEFAULT_MULT = defaultWeights().mult
-const moved = (k: WeightKey) => w.value.mult[k] !== DEFAULT_MULT[k]
+// This game's defaults (PoE 2 has its own for some rows): read when shown,
+// not when the module loads (that's before the widget picks its game).
+const dfltMult = computed(() => defaultWeights().mult)
+const moved = (k: WeightKey) => w.value.mult[k] !== dfltMult.value[k]
 // ×0 (never) shows as the floor; typing the floor or under sets it back to ×0.
 const PTS_FLOOR = -99
 const ptsOf = (k: WeightKey) => Math.max(PTS_FLOOR, points(w.value.mult[k]))
@@ -623,7 +626,7 @@ function setPts (k: WeightKey, p: number) {
 const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Searching Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: LEAGUE_ART.synth, links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
-  return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key) && !(autoPins.value.includes(r.key) && !w.value.always.includes(r.key)), pinned: autoPins.value.includes(r.key), title: !w.value.always.includes(r.key) && autoPins.value.includes(r.key) ? `${r.label}: always shows at ${LEVEL_NAMES[lineLevel.value]}, set by Strictness` : moved(r.key) ? `${r.label}: default ${pointsText(points(r.dflt))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
+  return { art: ROW_ART[r.key], k: r.key, label: r.label, pts: ptsOf(r.key), icon, color, moved: moved(r.key), pinnable: PIN_ROWS.has(r.key) && !(autoPins.value.includes(r.key) && !w.value.always.includes(r.key)), pinned: autoPins.value.includes(r.key), title: !w.value.always.includes(r.key) && autoPins.value.includes(r.key) ? `${r.label}: always shows at ${LEVEL_NAMES[lineLevel.value]}, set by Strictness` : moved(r.key) ? `${r.label}: default ${pointsText(points(dfltMult.value[r.key]))}` : undefined, off: isOff(r.key), mark: MARK_KEYS.has(r.key), clearable: ORDERED_ROWS.some(row => row.includes(r.key)) }
 }
 const isOff = (k: WeightKey) => !!w.value.off?.includes(k)
 // A row's icon turns it off (it counts as nothing; a mark has no rules) and on.
@@ -636,7 +639,7 @@ function toggleOff (k: WeightKey) {
 function clearPts (k: WeightKey) {
   const row = ORDERED_ROWS.find(r => r.includes(k))
   const i = row?.indexOf(k) ?? -1
-  w.value.mult[k] = row && i > 0 ? w.value.mult[row[i - 1]] : DEFAULT_MULT[k]
+  w.value.mult[k] = row && i > 0 ? w.value.mult[row[i - 1]] : dfltMult.value[k]
 }
 const panel = ref<'score' | 'looks' | 'legend'>(Date.now() - rareLegendAsk.value < 15_000 ? 'legend' : 'score')
 watch(rareLegendAsk, () => { panel.value = 'legend' })

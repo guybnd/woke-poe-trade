@@ -114,7 +114,7 @@ const source = computed<Source>(() => {
     return { presets: c.presets, edits: c.edits, rules: c.rules, locks: c.priceTiers.locks }
   }
   const d = p.data ?? {}
-  return { presets: normalizePresets(d.presets), edits: d.edits ?? [], rules: d.rules ?? [], locks: d.priceTiers?.locks ?? [] }
+  return { presets: normalizePresets(d.presets, { restored: true }), edits: d.edits ?? [], rules: d.rules ?? [], locks: d.priceTiers?.locks ?? [] }
 })
 
 // ---- import ----

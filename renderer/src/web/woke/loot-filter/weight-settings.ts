@@ -370,7 +370,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 10
+export const WEIGHTS_V = 11
 // Rows pinned in a fresh config: an extra socket always shows (v10).
 export const ALWAYS_DEFAULT: readonly WeightKey[] = ['xsock']
 
@@ -541,8 +541,16 @@ function lookV10 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Rec
 }
 // An old Quality 24%+ pin pins 24% and up.
 const QUAL_PINS: WeightKey[] = ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']
-export function normalizeWeights (w: Partial<WeightSettings> | undefined): WeightSettings {
+// PoE 1's default for each row PoE 2 has its own for (v11).
+const POE1_DFLT: Partial<Record<WeightKey, number>> = Object.fromEntries(WEIGHT_ROWS.filter(r => r.key in POE2_MULT).map(r => [r.key, r.dflt]))
+// `restored`: an older copy taken back (a timeline step, a profile, a share
+// code), not the saved config loading. The once-only switches that override
+// a choice (v9 weights on, v10 Extra socket pinned and edged) ran on the
+// config itself; a copy keeps what it says. Moved defaults still move.
+export interface NormalizeOpts { restored?: boolean }
+export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: NormalizeOpts = {}): WeightSettings {
   const d = defaultWeights()
+  const once = (v: number) => !opts.restored && !((w?.v ?? 0) >= v)
   const ok = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
   const mult = { ...d.mult }
   for (const r of WEIGHT_ROWS) {
@@ -572,18 +580,24 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
   // v8 (Guy 2026-12-01): "Exotic base, other" left at the old ×8 goes to
   // ×56, once, so exotic bases show to Very strict.
   if (w?.mult && !((w.v ?? 0) >= 8) && mult.x2 === 8) mult.x2 = d.mult.x2
+  // v11 (bug hunt 2026-12-15): a PoE 2 config saved before PoE 2 had its own
+  // defaults (POE2_MULT) kept PoE 1's: each of those rows still at PoE 1's
+  // default takes PoE 2's, once. A number you changed stays.
+  if (isPoe2Loot() && w?.mult && !((w.v ?? 0) >= 11)) {
+    for (const k of Object.keys(POE2_MULT) as WeightKey[]) if (mult[k] === POE1_DFLT[k]) mult[k] = POE2_MULT[k]!
+  }
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
     // v9 (Guy 2026-12-15): Rare weights on for every saved config, once; it
     // only decides gear of item level 68 and up (65 in PoE 2), past the campaign.
-    on: typeof w?.on === 'boolean' ? w.on || !((w.v ?? 0) >= 9) : false,
+    on: typeof w?.on === 'boolean' ? w.on || once(9) : false,
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
     // v10: a saved config pins Extra socket once, as a fresh one does.
-    always: Array.isArray(w?.always) ? [...new Set([...w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]), ...((w.v ?? 0) < 10 ? ALWAYS_DEFAULT : [])].filter(k => PIN_ROWS.has(k)))] : [...ALWAYS_DEFAULT],
-    look: lookV10(lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v), w?.v),
+    always: Array.isArray(w?.always) ? [...new Set([...w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]), ...(once(10) ? ALWAYS_DEFAULT : [])].filter(k => PIN_ROWS.has(k)))] : [...ALWAYS_DEFAULT],
+    look: lookV10(lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v), opts.restored ? WEIGHTS_V : w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,

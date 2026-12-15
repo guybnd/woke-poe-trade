@@ -356,8 +356,8 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'eld': return [mark('eld', [c('HasSearingExarchImplicit', '>=', [1])], [255, 150, 40]), mark('eld', [c('HasEaterOfWorldsImplicit', '>=', [1])], [255, 150, 40])]
     case 'abyss': return [mark('abyss', [c('SocketGroup', '', ['A'])], [60, 200, 140])]
     case 'ench': return [mark('ench', [T('AnyEnchantment')], [180, 225, 255])]
-    // The fixed rule's red (Guy's oversock2 pick).
-    case 'xsock': return OVERSOCKET.map(([n, cls]) => mark('xsock', [c('Sockets', '>=', [n]), c('Class', '==', [...cls])], [240, 0, 0]))
+    // The fixed rule's red (Guy's oversock2 pick). Not corrupted, as the pin.
+    case 'xsock': return OVERSOCKET.map(([n, cls]) => mark('xsock', [c('Sockets', '>=', [n]), c('Class', '==', [...cls]), F('Corrupted')], [240, 0, 0]))
     case 'l6': return [mark('l6', [c('LinkedSockets', '>=', [6])], [130, 235, 130])]
     case 'cruc': return [mark('cruc', [T('HasCruciblePassiveTree')], [255, 110, 60])]
     case 'strand': return [mark('strand', [c('MemoryStrands', '>=', [70])], [120, 230, 230])]
@@ -564,6 +564,9 @@ function pinConds (k: WeightKey, bases: BaseRow[]): FilterCondition[][] {
   if (isPoe2Loot() && (k === 'cp' || k === 'dc')) return [[T('Corrupted'), k === 'dc' ? T('TwiceCorrupted') : F('TwiceCorrupted')]]
   if (k === 'cp' || k === 'ci' || k === 'dc') return [[T('Corrupted'), c('CorruptedMods', k === 'dc' ? '>=' : '', [k === 'dc' ? 2 : k === 'ci' ? 1 : 0])]]
   if (k === 'mirr') return [[T('Mirrored')]]
+  // A corrupted socket isn't an exceptional base's extra one (Alt+F's
+  // pastedRare says the same): the pin's Small skips it.
+  if (k === 'xsock') return MARKS.filter(x => x.key === k).map(x => [...x.yes, F('Corrupted')])
   return MARKS.filter(x => x.key === k).map(x => x.yes)
 }
 

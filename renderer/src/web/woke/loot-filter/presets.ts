@@ -16,7 +16,7 @@ import type { GearSettings } from './gear'
 import { WEIGHT_TYPE, defaultWeights, normalizeWeights } from './weight-settings'
 import { CURRENCY_TYPE, defaultCurrency, normalizeCurrency } from './currency-settings'
 import type { CurrencySettings } from './currency-settings'
-import type { WeightSettings } from './weight-settings'
+import type { NormalizeOpts, WeightSettings } from './weight-settings'
 import { defaultLook, lookChanges, normalizeLook } from './look'
 import type { Look } from './look'
 
@@ -145,7 +145,8 @@ export function isNeverSinkDustTier (b: Pick<FilterBlock, 'type' | 'tier'>): boo
 // wear its red beam (Guy's call, 2026-11-14). A saved 1 reads as 2.
 export const MIN_KEEP_TIERS = 2
 
-export function normalizePresets (p: Partial<Presets> | undefined): Presets {
+// `opts.restored`: an older copy taken back (weight-settings.ts NormalizeOpts).
+export function normalizePresets (p: Partial<Presets> | undefined, opts: NormalizeOpts = {}): Presets {
   const d = defaultPresets()
   const num = (v: unknown, lo: number, hi: number, dflt: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt
   const on = (v: { on?: unknown } | undefined) => typeof v?.on === 'boolean' ? v.on : false
@@ -172,7 +173,7 @@ export function normalizePresets (p: Partial<Presets> | undefined): Presets {
     look: normalizeLook(p?.look),
     lowTiers: { on: on(p?.lowTiers), tier: Math.round(num(p?.lowTiers?.tier, ITEM_TIER_MIN, ITEM_TIER_MAX, d.lowTiers.tier)) },
     gear: normalizeGear(p?.gear),
-    weights: normalizeWeights(p?.weights),
+    weights: normalizeWeights(p?.weights, opts),
     currency: normalizeCurrency(p?.currency),
     clusterPrices: normalizeClusterPrices(p?.clusterPrices)
   }

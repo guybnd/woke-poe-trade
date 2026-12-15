@@ -59,6 +59,8 @@ function widget (over: Partial<LootFilterWidget> = {}): LootFilterWidget {
   return reactive(Object.assign(w, over)) as LootFilterWidget
 }
 
+const config0 = () => widget()
+
 async function opened (text = neverSink('1-REGULAR'), over: Partial<LootFilterWidget> = {}) {
   host.files.set('NeverSink.filter', text)
   const config = widget({ sourceName: 'NeverSink.filter', ...over })
@@ -338,6 +340,19 @@ describe('the step-by-step list', () => {
     expect(store.timeline.value.steps).toHaveLength(2)
     expect(store.timeline.value.at).toBe(2)
     expect(config.edits.map(e => (e as { tier: string }).tier)).toEqual(['t1exalted', 't4chaos'])
+  })
+
+  // Bug hunt 2026-12-15 (16): a step from before Rare weights went on for
+  // everyone (v9) and Extra socket was pinned (v10) came back with both.
+  it('going back to a step saved before an update keeps its Rare weights off and Extra socket unpinned', async () => {
+    const { store, config } = await opened(undefined, { presets: { ...config0().presets, weights: { ...config0().presets.weights, on: false, always: [], v: 8 } } })
+    store.changeWithUndo(c => { c.presets.quiet.on = true })
+    await wait()
+    expect(store.timeline.value.steps).toHaveLength(1)
+    store.goToStep(0)
+    expect(config.presets.quiet.on).toBe(false)
+    expect(config.presets.weights.on).toBe(false)
+    expect(config.presets.weights.always).not.toContain('xsock')
   })
 
   it('undoing right away, before the step settled, still works', async () => {

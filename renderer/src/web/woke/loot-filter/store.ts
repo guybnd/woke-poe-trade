@@ -714,7 +714,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const c = cfg()
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
-    if (part.presets) c.presets = normalizePresets(part.presets)
+    if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
     if (part.moves) c.priceTiers.moves = part.moves
     if (part.locks) c.priceTiers.locks = part.locks
     history.setTimeline({ ...t, at })
@@ -730,7 +730,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const copy = JSON.parse(JSON.stringify(to)) as Settings
     c.edits = copy.edits
     c.rules = copy.rules
-    c.presets = normalizePresets(copy.presets)
+    c.presets = normalizePresets(copy.presets, { restored: true })
     c.priceTiers.moves = copy.moves
     c.priceTiers.locks = copy.locks
     clearUndoToasts()

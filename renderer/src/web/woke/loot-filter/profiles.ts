@@ -42,8 +42,9 @@ function applyData (w: LootFilterWidget, data: ProfileData) {
     if (d[k] === undefined) Reflect.deleteProperty(t, k)
     else t[k] = clone(d[k])
   }
-  // Fills in anything missing or damaged, as on start.
-  normalizeLootFilterWidget(w)
+  // Fills in anything missing or damaged, as on start (a stored copy: no
+  // once-only switches, weight-settings.ts NormalizeOpts).
+  normalizeLootFilterWidget(w, { restored: true })
 }
 
 // The file a profile saves to.
