@@ -258,6 +258,10 @@
   ],
   "loot-filter-wheel.spec.ts": [
    "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
   "map-history.spec.ts": [
