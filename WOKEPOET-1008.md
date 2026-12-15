@@ -17,6 +17,15 @@ history:
     date: '2026-12-15T07:33:32.313Z'
     comment: Created ticket.
     id: a-2026-12-15t07-33-32-313z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:34:35.903Z'
+    comment: >-
+      Four fixers started, one per subtask: fix/doubt-lookup (1009),
+      fix/review-hold (1010), fix/poe2-weights-fixes (1011), fix/loot-pin-wheel
+      (1012). Worktrees under E:\Git\woke\wt\. Each opens a PR with Proof; the
+      coordinator reviews and merges.
+    id: a-2026-12-15t07-34-35-903z
 subtasks:
   - WOKEPOET-1009
   - WOKEPOET-1010
