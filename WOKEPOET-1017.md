@@ -3,14 +3,14 @@ id: WOKEPOET-1017
 title: >-
   Craft helper: hovered item's tiers, free affixes, what each
   currency/essence/omen can add (PoE 1 + PoE 2)
-status: In Progress
+status: Todo
 priority: High
 effort: XL
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -27,11 +27,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-15T16:27:27.504Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-15T16:58:20.793Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-15t16-58-20-793z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-15T16:58:20.797Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-15T16:27:27.503Z'
-  expiresAt: '2026-12-15T16:57:27.503Z'
 ---
 > **TL;DR** A new Craft tool like LazyPoe2 (github.com/andyanthoine/LazyPoe2): hover an item, press a key, see its prefixes/suffixes with tiers, free slots, every mod that can still roll (tier range at the item level, chance from spawn weights), and what each currency, essence and omen would add or remove. Works in PoE 1 and PoE 2. First version takes LazyPoe2's layout; Guy redesigns it later.
 
