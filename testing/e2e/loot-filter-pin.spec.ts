@@ -72,7 +72,8 @@ async function pinFlow (page: Page, snap: (name: string) => Promise<void>, game:
 
 // What's new's Show me on the pin line opens the Loot tab on Regal Orb's row
 // and flashes that row's pin, shown though the row isn't hovered (before, the
-// spot was the first striped piece on the page: another row, or none).
+// spot was the first striped piece on the page: another row, or none). PoE 1
+// only: the line names no games, so PoE 2 players aren't shown it (news.ts).
 async function showMePin (overlay: Overlay, game: string) {
   const page = overlay.page
   const showMe = async () => {
@@ -114,11 +115,4 @@ test('PoE 1 What\'s new: Show me on the pin line flashes the pin of the row it o
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-always-show-pin'], widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await showMePin(overlay, 'poe1')
-})
-
-test('PoE 2 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay }) => {
-  await routePoe2(overlay)
-  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, whatsNew: ['loot-always-show-pin'], widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }] })
-  await showMePin(overlay, 'poe2')
 })
