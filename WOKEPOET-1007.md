@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1007
 title: 'PoE 2 price check: granted skill levels, item level chip, folding sections'
-status: In Progress
+status: Done
 priority: None
 effort: M
 assignee: unassigned
@@ -96,9 +96,32 @@ history:
     user: Agent
     date: '2026-12-15T08:55:16.962Z'
     comment: 'Guy: raise startup JS budget to 1650.'
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1586 (merged 00003f054a). PoE 2 granted skill rows read
+      "(Max Level N)" and are ticked at 19+ or the cap; skill-granting uniques
+      get an iLvl chip; a corrupted extra socket is ticked. Item, Grants skill
+      and Runes fold (start folded, remembered, open when a row in them is
+      ticked). The listing tooltip lists granted skills; Skill and Sockets
+      result columns. Startup JS budget raised to 1650 KB (Guy). Full CI green.
+    date: '2026-12-15T09:07:37.253Z'
+    completionComment: true
+    id: c-2026-12-15t09-07-37-253z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T09:07:37.253Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T09:07:40.964Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1586'
 swimlane: null
 needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Screamcatcher showed no item level or Eternal Screams level filter, and listings hid skill levels. Fix: skill rows read "(Max Level N)", auto-tick at 19+/cap; item level chip on skill-granting uniques; corrupted extra socket ticked; Item / Grants skill / Runes sections fold (start folded, remembered, open when ticked); listing tooltip shows granted skills; Skill + Sockets result columns.
 
