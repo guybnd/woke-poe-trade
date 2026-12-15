@@ -1,5 +1,5 @@
 <template>
-  <div :class="$style.wrap" class="w-scroll" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
+  <div :class="$style.wrap" class="w-scroll" :style="{ '--bar-h': `${barH}px` }" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
     <div :class="$style.head">
       <span class="text-sm">Price moves</span>
       <WSegmented :model-value="mode" :options="MODES" data-goto-spot="price-review" @update:model-value="setMode" />
@@ -16,75 +16,78 @@
     </div>
 
     <template v-else>
-      <div :class="$style.bar">
-        <input type="checkbox" :class="$style.check" :checked="picks.all.value" :indeterminate="picks.some.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" @change="picks.allOrNone">
+      <div :ref="barRef" :class="$style.bar">
+        <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" />
         <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
         <button v-if="shown.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
-        <WInfo v-if="shown.length" :text="TICK_HELP" />
+        <!-- A plain help icon, not another coin next to the tick boxes. -->
+        <i v-if="shown.length" class="fas fa-question-circle" :class="$style.help" role="img" tabindex="0" :aria-label="helpPlain(TICK_HELP)" data-price-review-help
+          @mouseenter="showTickHelp" @mouseleave="hideHelp(helpOwner)" @focus="showTickHelp" @blur="hideHelp(helpOwner)" />
         <span class="grow" />
         <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" title="Undo your last answer (Ctrl + Z)" data-price-review-undo @click="undo">Undo</WButton>
         <WButton v-if="shown.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
-        <!-- More than CATCH_UP_AT waiting: the safe rises in one go, on the bar (the card under it slid beneath the sticky bar). -->
-        <WButton v-if="mode === 'all' && waiting.length > CATCH_UP_AT && safeUp.length" size="sm" variant="primary" :title="catchTitle" data-price-review-catch-up data-price-review-catch-up-apply @click="answer(safeUp, 'apply')">Catch up: {{ safeUp.length }}</WButton>
       </div>
 
-      <div v-if="cats.length > 1" :class="$style.chips">
+      <!-- One line: All, the 5 biggest sections, More for the rest (Guy's pick chips=A). -->
+      <div v-if="cats.length > 1" :class="$style.chips" data-price-review-chips>
         <WChip clickable :active="cat == null" @click="cat = null">All {{ waiting.length }}</WChip>
-        <WChip v-for="c in cats" :key="c.id" clickable :active="cat === c.id" :data-price-review-cat="c.id" @click="cat = cat === c.id ? null : c.id">{{ c.name }} {{ c.n }}</WChip>
+        <WChip v-for="c in chips.line" :key="c.id" clickable :active="cat === c.id" :data-price-review-cat="c.id" @click="cat = cat === c.id ? null : c.id">{{ c.name }} {{ c.n }}</WChip>
+        <WChip v-if="chips.more.length" clickable aria-haspopup="menu" data-price-review-more @click="moreMenu">More {{ chips.more.length }} <i class="fas fa-caret-down" /></WChip>
       </div>
 
       <div v-if="!waiting.length" :class="$style.note" class="text-sm w-dim">
         No price moves are waiting. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer.
       </div>
 
-      <template v-for="g in groups" :key="g.id">
-        <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen(g.id)" :data-price-review-fold="g.id" @click="toggle(g.id)" @keydown.enter.prevent="toggle(g.id)" @keydown.space.prevent="toggle(g.id)">
-          <i class="fas text-xs w-dim" :class="isOpen(g.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
+      <!-- Each fold in its own box, so its header sticks under the bar only while its rows scroll by (Guy's pick head=A). -->
+      <section v-for="g in groups" :key="g.id" :class="$style.group">
+        <div :class="[$style.fold, $style.stick, { [$style.warnFold]: g.id === 'second' }]" role="button" tabindex="0" :aria-expanded="isOpen(g.id)" :data-price-review-fold="g.id" @click="toggle(g.id)" @keydown.enter.prevent="toggle(g.id)" @keydown.space.prevent="toggle(g.id)">
+          <i class="fas text-xs" :class="isOpen(g.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
           <span>{{ g.label }}</span>
-          <span class="text-xs w-dim">{{ g.rows.length }} · {{ g.hint }}</span>
+          <span :class="$style.count" data-price-review-count>{{ g.rows.length }}</span>
+          <span class="text-xs w-dim w-trunc" :class="$style.hint">{{ g.hint }}</span>
           <span class="grow" />
-          <button v-if="g.id === 'up'" type="button" :class="$style.link" class="w-focusable text-xs" title="Move every item in this list to today's price" @click.stop="answer(g.rows, 'apply')">Apply these</button>
-          <button v-else type="button" :class="$style.link" class="w-focusable text-xs" title="Keep every item in this list where it is" @click.stop="answer(g.rows, 'keep')">Keep these</button>
+          <!-- Every sure rise in one go: what Catch up did, next to the rows it applies (Guy's pick catch=A). -->
+          <button v-if="g.id === 'up'" type="button" :class="$style.foldBtn" class="w-focusable" title="Move every rise in this list to today's price. Drops and doubtful prices stay for you." data-price-review-apply-all @click.stop="answer(g.rows, 'apply')">Apply all {{ g.rows.length }}</button>
+          <button v-else type="button" :class="$style.link" class="w-focusable text-xs" title="Keep every item in this list where it is" data-price-review-keep-all @click.stop="answer(g.rows, 'keep')">Keep these</button>
         </div>
         <template v-if="isOpen(g.id)">
+          <!-- One 32px line per move, every column on one grid (Guy's pick density=A). -->
           <div v-for="m in g.rows" :key="m.key" :class="[$style.move, { [$style.sel]: picks.isPicked(m) }]" data-price-review-row @contextmenu.prevent="menu($event, m)">
-            <input type="checkbox" :class="$style.check" :checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))">
-            <WItemRow :item="tip(m)" :class="$style.moveItem">
-              <span :class="$style.nameCol">
+            <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.isPicked(m) }]" :aria-checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))" />
+            <span :class="$style.nameCell">
+              <WItemRow :item="tip(m)" :class="$style.moveItem">
                 <span class="text-sm w-trunc">{{ m.name }}</span>
-                <span v-if="g.id === 'second'" class="text-xs w-trunc" :class="$style.why" data-price-review-why>{{ whyText(m) }}</span>
-                <span v-else class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span>
+              </WItemRow>
+              <!-- Why it needs a second look, on hover (Guy's pick reason=B). -->
+              <span v-if="g.id === 'second'" :class="$style.why" role="img" tabindex="0" :aria-label="helpPlain(whyHelp(m))" data-price-review-why
+                @mouseenter="showWhy($event, m)" @mouseleave="hideHelp(helpOwner)" @focus="showWhy($event, m)" @blur="hideHelp(helpOwner)">!</span>
+            </span>
+            <span :class="$style.steps" data-price-review-steps>
+              <StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+              <span class="w-faint">→</span>
+              <StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+              <!-- Hover: the full drop labels, as they drop in game. -->
+              <span :class="$style.full" data-price-review-full>
+                <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
+                <span class="w-faint">→</span>
+                <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
               </span>
-            </WItemRow>
+            </span>
+            <span class="w-num text-sm" :class="$style.old" data-price-review-old>{{ priceText(m.ref) }}</span>
+            <span class="w-faint text-xs" :class="$style.arrow">→</span>
+            <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new>{{ priceText(m.live) }}</span>
+            <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
+            <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
+            <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
             <span :class="$style.acts">
               <button type="button" class="w-icon-btn" :title="`Ask about ${m.name} again tomorrow, with the newer price`" :aria-label="`Ask about ${m.name} tomorrow`" data-price-review-later @click="answer([m], 'snooze')"><i class="fas fa-clock" /></button>
               <button type="button" class="w-icon-btn" :title="`Keep ${m.name} at ${stepName(m.from)}. It asks again if the price moves it to yet another step.`" :aria-label="`Keep ${m.name}`" data-price-review-keep @click="answer([m], 'keep')"><i class="fas fa-lock" /></button>
               <button type="button" class="w-icon-btn" :class="$style.apply" :title="`Move ${m.name} to ${stepName(m.to)}`" :aria-label="`Apply ${m.name}`" data-price-review-apply @click="answer([m], 'apply')"><i class="fas fa-check" /></button>
             </span>
-            <!-- Line 2 on a fixed grid, so every row's labels, prices, change and week line up (Guy's picks row=B, label=A, change=A, trend=A). -->
-            <span :class="$style.line2">
-              <span :class="$style.steps" data-price-review-steps>
-                <StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-                <span class="w-faint">→</span>
-                <StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-                <!-- Hover: the full drop labels, as they drop in game. -->
-                <span :class="$style.full" data-price-review-full>
-                  <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-                  <span class="w-faint">→</span>
-                  <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
-                </span>
-              </span>
-              <span class="w-num text-sm" :class="$style.old" data-price-review-old>{{ priceText(m.ref) }}</span>
-              <span class="w-faint text-xs" :class="$style.arrow">→</span>
-              <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new>{{ priceText(m.live) }}</span>
-              <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
-              <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
-              <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
-              <span v-if="trust(m).doubt && g.id !== 'second'" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
-            </span>
           </div>
         </template>
-      </template>
+      </section>
 
       <template v-if="snoozed.length">
         <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('later')" data-price-review-fold="later" @click="toggle('later')" @keydown.enter.prevent="toggle('later')" @keydown.space.prevent="toggle('later')">
@@ -131,9 +134,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, reactive, ref, useCssModule } from 'vue'
+import { computed, h, onBeforeUnmount, reactive, ref, useCssModule } from 'vue'
 import type { FunctionalComponent } from 'vue'
-import { WButton, WChip, WInfo, WItemRow, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
+import { WButton, WChip, WItemRow, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
+import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -147,10 +151,8 @@ import { exaltRateRaw } from '../ui/small-unit'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
-import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
-import { cssColour } from './label-style'
-import { CATCH_UP_AT, byJump, byWorth, changeText, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
-import { bigJump } from './step-hold'
+import { readableTag } from './step-tag'
+import { byJump, byWorth, changeText, chipLine, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
 import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -185,11 +187,10 @@ function trust (m: PriceReview): MoveTrust {
 const waiting = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed == null))
 const kept = computed(() => props.store.priceReview.value.filter(m => m.kept).sort(byWorth))
 const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed != null).sort(byWorth))
-const allUp = computed(() => waiting.value.filter(isUp))
-// Needs a second look (Guy's pick, 2026-12-15): a 10x jump, few listings or
-// a fake-price sign. Never ticked by default, never in Catch up.
+// Needs a second look (Guy's picks, 2026-12-15): a 10x rise, or a new price
+// on few listings or with a fake-price sign. A 10x drop to a well-traded
+// price is a plain drop (doubt=A). Never ticked by default.
 const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).doubt != null
-const safeUp = computed(() => allUp.value.filter(m => !isDoubt(m)))
 const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
 
 // Section chips: narrow the list to one section.
@@ -199,6 +200,12 @@ const cats = computed(() => {
   for (const m of waiting.value) n.set(m.cat, (n.get(m.cat) ?? 0) + 1)
   return [...n].map(([id, count]) => ({ id, name: catName(id), n: count })).sort((a, b) => b.n - a.n)
 })
+const chips = computed(() => chipLine(cats.value, cat.value))
+function moreMenu (e: MouseEvent) {
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  openMenu({ x: r.left, y: r.bottom, from: el }, chips.value.more.map(c => ({ label: `${c.name} · ${c.n}`, action: () => { cat.value = c.id } })))
+}
 const inCat = computed(() => cat.value == null || !cats.value.some(c => c.id === cat.value) ? waiting.value : waiting.value.filter(m => m.cat === cat.value))
 
 // Needs a second look first, then Going up, then Going down (a drop can
@@ -210,8 +217,8 @@ const groups = computed(() => {
   const up = sure.filter(isUp).sort(byJump)
   const down = sure.filter(m => !isUp(m)).sort(byJump)
   return [
-    ...(second.length ? [{ id: 'second', label: 'Needs a second look', hint: 'few listings or a big jump: never moves by itself', rows: second }] : []),
-    ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest step change first', rows: up }] : []),
+    ...(second.length ? [{ id: 'second', label: 'Needs a second look', hint: 'few listings or a 10x rise: never moves by itself', rows: second }] : []),
+    ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest step jump first', rows: up }] : []),
     ...(down.length ? [{ id: 'down', label: 'Going down', hint: 'read these: a drop can hide an item', rows: down }] : [])
   ]
 })
@@ -265,7 +272,24 @@ function selectMenu (e: MouseEvent) {
     ...lists.filter(([, , want]) => n(want)).map(([label, icon, want]) => ({ label: `${label} · ${n(want)}`, icon, action: () => { picks.where(want) } }))
   ])
 }
-const catchTitle = computed(() => `Apply the ${countOf(safeUp.value.length, 'safe rise')} at once. Drops and doubtful prices stay for you.`)
+// The bar's help, on a plain icon (a WInfo draws the game's coin there).
+const helpOwner = {}
+function showTickHelp (e: Event) { showHelp(helpOwner, e.currentTarget as HTMLElement, TICK_HELP) }
+onBeforeUnmount(() => { hideHelp(helpOwner); ro?.disconnect() })
+// The fold headers stick under the bar, whatever its height (it wraps when narrow).
+const barH = ref(0)
+let ro: ResizeObserver | null = null
+let barEl: HTMLElement | null = null
+function barRef (el: unknown) {
+  if (el === barEl) return
+  ro?.disconnect()
+  ro = null
+  barEl = el instanceof HTMLElement ? el : null
+  if (!barEl) return
+  const at = barEl
+  ro = new ResizeObserver(() => { barH.value = at.offsetHeight })
+  ro.observe(at)
+}
 const TICK_HELP = 'Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- Rows with a doubtful price start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.'
 
 // One tooltip per row, made once per build rather than on every tick.
@@ -282,15 +306,14 @@ const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 const divine = computed(() => lootDivine(props.store.prices.divine?.value, exaltRateRaw.value))
 const priceText = (v: number) => lootPriceDiv(v, divine.value)
 const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-// Where a doubtful price came from: "1.2 ex → poe.ninja · 3 listings".
-function whyText (m: PriceReview): string {
+// Why a price needs a second look, on the row's ! (Guy's pick reason=B):
+// "3 listings on poe.ninja", and the price it had.
+function whyHelp (m: PriceReview): string {
   let row = null
   try { row = ninjaRowOf(m, find) } catch {}
-  const d = trust(m).doubt
-  const why = rowDoubt(row) ?? (bigJump(m) ? `×${jumpTimes(m)} jump` : d ? doubtLabel(d) : 'price moved')
-  return `${priceText(m.ref)} → poe.ninja · ${why}`
+  return `**${doubtWhy(m, row, trust(m).doubt)}** on poe.ninja\n\nWas ${priceText(m.ref)} in your filter.`
 }
-const jumpTimes = (m: PriceReview) => Math.round(m.live >= m.ref ? m.live / m.ref : m.ref / m.live).toLocaleString()
+function showWhy (e: Event, m: PriceReview) { showHelp(helpOwner, e.currentTarget as HTMLElement, whyHelp(m)) }
 const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+' : ''}${p}%` }
 function weekTitle (m: PriceReview) {
   const t = trust(m)
@@ -303,9 +326,9 @@ function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
-// A step as a small label in its real drop look, named by the step (Small,
-// Normal, Decent, Big, Tink), not the item: the same width on every row
-// (Guy's pick label=A, 2026-12-15). Hidden: a plain word in the same box.
+// A step as a small label in its real drop look at full strength, named by
+// the step (Small, Normal, Decent, Big, Tink), not the item: the same width on
+// every row (Guy's picks label=A, 2026-12-15, twice). Hidden: a dashed box.
 const style = useCssModule()
 const StepTag: FunctionalComponent<{ step: number, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) => {
   if (!(p.step > 0)) return h('span', { 'class': [style.tag, style.tagHidden], 'data-price-review-step': 'Hidden' }, 'Hidden')
@@ -313,7 +336,7 @@ const StepTag: FunctionalComponent<{ step: number, cat: string, c: CurrencySetti
   return h('span', {
     'class': style.tag,
     'data-price-review-step': stepName(p.step),
-    'style': { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), borderColor: look.border ? cssColour(look.border) : 'transparent' }
+    'style': readableTag(look)
   }, stepName(p.step))
 }
 
@@ -379,24 +402,75 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   white-space: nowrap;
 }
 .select:hover { border-color: var(--w-accent); }
+/* A plain help icon (Guy 2026-12-15: not another coin by the tick boxes). */
+.help {
+  color: var(--w-dim);
+  font-size: calc(15px * var(--w-text-scale, 1));
+  cursor: help;
+  outline: none;
+}
+.help:hover, .help:focus-visible { color: var(--w-accent); }
+/* One line of chips: All, the 5 biggest, More (Guy's pick chips=A). */
 .chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
   padding: 6px var(--w-pad);
   border-bottom: 1px solid var(--w-line-soft);
+  overflow: hidden;
 }
+.chips > * { flex: none; }
 .note { padding: 8px var(--w-pad); }
+/* Fold headers: gold 16px small caps with a count badge (Guy's pick head=A). */
 .fold {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px var(--w-pad);
-  background: var(--w-panel-2);
-  border-bottom: 1px solid var(--w-line-soft);
+  gap: 10px;
+  padding: 6px var(--w-pad);
+  background: linear-gradient(var(--w-panel-3), var(--w-panel-3)), var(--w-panel-solid-base);
+  border-top: 1px solid var(--w-line-strong);
+  border-bottom: 1px solid var(--w-line-strong);
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: calc(16px * var(--w-text-scale, 1));
+  color: var(--w-gold-hi);
   cursor: pointer;
   user-select: none;
+  min-width: 0;
 }
+.warnFold { color: var(--w-warn, #e8b46e); }
+/* Stays under the bar while its fold's rows scroll by. */
+.stick {
+  position: sticky;
+  top: var(--bar-h, 0px);
+  z-index: 1;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.group { position: relative; }
+.count {
+  font-family: var(--w-body);
+  font-size: calc(12px * var(--w-text-scale, 1));
+  line-height: calc(17px * var(--w-text-scale, 1));
+  padding: 0 7px;
+  border-radius: 9px;
+  color: var(--w-panel-solid-base);
+  background: var(--w-gold);
+  font-variant-numeric: tabular-nums;
+}
+.warnFold .count { background: var(--w-warn, #e8b46e); }
+.hint { font-family: var(--w-body); min-width: 0; }
+.foldBtn {
+  flex: none;
+  padding: 1px 12px;
+  border: 1px solid var(--w-frame-hi);
+  border-radius: 2px;
+  background: none;
+  color: var(--w-gold-hi);
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: calc(13px * var(--w-text-scale, 1));
+  white-space: nowrap;
+  cursor: pointer;
+}
+.foldBtn:hover { border-color: var(--w-accent); color: var(--w-accent); }
 .row {
   display: flex;
   align-items: center;
@@ -405,60 +479,105 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
-/* A waiting move: two lines (Guy's pick row=B). Line 1: tick, 30px art,
-   name and section, the row's buttons. Line 2 under the name on fixed
-   columns, so labels, prices, change and week line up row to row. */
+/* A waiting move: one 32px line, every column on one grid (Guy's pick
+   density=A): tick, art and name with its !, labels, old → new, change,
+   week, buttons. */
 .move {
   position: relative;
   display: grid;
-  grid-template-columns: 14px 30px minmax(0, 1fr) auto;
+  grid-template-columns:
+    calc(16px * var(--w-text-scale, 1)) minmax(0, 1fr) calc(150px * var(--w-text-scale, 1))
+    calc(72px * var(--w-text-scale, 1)) 14px calc(72px * var(--w-text-scale, 1))
+    calc(62px * var(--w-text-scale, 1)) 56px auto;
   align-items: center;
-  column-gap: 10px;
-  row-gap: 3px;
-  padding: 4px var(--w-pad) 5px;
+  column-gap: 8px;
+  min-height: calc(32px * var(--w-text-scale, 1));
+  padding: 0 var(--w-pad);
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
-.moveItem {
-  grid-column: 2 / 4;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-  min-width: 0;
-  /* Art at 30px, full colour (pick trend=A). */
-  --w-icon-sm: 30px;
+/* Ticked: a gold box with a check, a faint gold row, a gold left edge (Guy's pick tick=A). */
+.sel {
+  background: color-mix(in srgb, var(--w-accent) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--w-accent);
 }
-.moveItem :global(.w-game-icon) { opacity: 1; filter: none; }
-.line2 {
-  grid-column: 3 / 5;
-  display: grid;
-  grid-template-columns: calc(146px * var(--w-text-scale, 1)) calc(72px * var(--w-text-scale, 1)) 14px calc(72px * var(--w-text-scale, 1)) calc(64px * var(--w-text-scale, 1)) 64px minmax(0, auto);
-  align-items: center;
-  column-gap: 6px;
-  min-width: 0;
+.tick {
+  flex: none;
+  width: calc(16px * var(--w-text-scale, 1));
+  height: calc(16px * var(--w-text-scale, 1));
+  padding: 0;
+  border: 1px solid var(--w-line-strong);
+  border-radius: 2px;
+  background: transparent center / 80% no-repeat;
+  cursor: pointer;
 }
-.steps {
-  position: relative;
+.tick:hover:not(:disabled) { border-color: var(--w-accent); }
+.tick:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
+.tick:disabled { opacity: 0.45; cursor: default; }
+.ticked {
+  border-color: var(--w-accent);
+  background-color: var(--w-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.6 2.6L10 3.4' fill='none' stroke='%231a1209' stroke-width='2.2'/%3E%3C/svg%3E");
+}
+.mixed {
+  border-color: var(--w-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' stroke='%23e3b75f' stroke-width='2.2'/%3E%3C/svg%3E");
+}
+.nameCell {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
 }
-/* The step's look, named by the step: the same width on every row. */
+.moveItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* Art at 24px, full colour. */
+  --w-icon-sm: 24px;
+}
+.moveItem :global(.w-game-icon) { opacity: 1; filter: none; }
+/* Why a row needs a second look: hover the ! (Guy's pick reason=B). */
+.why {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(16px * var(--w-text-scale, 1));
+  height: calc(16px * var(--w-text-scale, 1));
+  border: 1px solid var(--w-warn, #e8b46e);
+  border-radius: 50%;
+  color: var(--w-warn, #e8b46e);
+  font-size: calc(10px * var(--w-text-scale, 1));
+  font-weight: 700;
+  cursor: help;
+  outline: none;
+}
+.why:hover, .why:focus-visible { background: color-mix(in srgb, var(--w-warn, #e8b46e) 20%, transparent); }
+.steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+/* The step's look at full strength, 13px small caps, named by the step:
+   the same width on every row (Guy's pick label=A). */
 .tag {
-  display: inline-block;
-  width: calc(64px * var(--w-text-scale, 1));
-  padding: 0 5px;
+  display: block;
+  padding: 0 3px;
   border: 1px solid transparent;
   font-family: FontinSmallCaps, Georgia, serif;
-  font-size: calc(12px * var(--w-text-scale, 1));
-  line-height: 1.35;
+  font-size: calc(13px * var(--w-text-scale, 1));
+  line-height: calc(18px * var(--w-text-scale, 1));
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   text-shadow: none;
 }
-.tagHidden { color: var(--w-dim); border-style: dashed; border-color: var(--w-line-soft); }
+.tagHidden { color: var(--w-dim); background: transparent; border: 1px dashed var(--w-line-strong); }
 /* Hovering the step labels shows the full drop labels with the name. */
 .full {
   display: none;
@@ -479,8 +598,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 .old { text-align: right; white-space: nowrap; }
 .arrow { text-align: center; }
 .new { white-space: nowrap; }
-.noWeek { width: 64px; text-align: center; color: var(--w-faint); }
-.sel { background: color-mix(in srgb, var(--w-accent) 8%, transparent); }
+.noWeek { width: 56px; text-align: center; color: var(--w-faint); }
 .check {
   width: 14px;
   flex: none;
@@ -508,7 +626,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 }
 .pctUp { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 12%, transparent); }
 .pctDown { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
-.spark { width: 64px; height: 18px; flex: none; }
+.spark { width: 56px; height: 18px; flex: none; }
 .doubt {
   justify-self: start;
   white-space: nowrap;
@@ -531,7 +649,6 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   gap: 2px;
 }
 .apply { color: var(--w-accent); }
-.why { color: var(--w-warn, #e8b46e); }
 .up { color: var(--w-up); }
 .down { color: var(--w-down); }
 </style>

@@ -35,6 +35,20 @@ describe('needs a second look: Automatic', () => {
     expect(r3.next.p[holdKey(low)]).toBe(line * 6)
   })
 
+  // Guy's pick, 2026-12-15 (WOKEPOET-1002): launch week's Iron Greaves went
+  // 20 ex (a thin guess) → 1.3 ex (the real price). Not doubtful: one day.
+  it('a solid 15x drop waits the normal day, not 3 days, and isn\'t doubtful', () => {
+    const hi = card(line * 6)
+    const hold0 = run(hi, null, T0).next
+    const was = stepAt(hi)
+    const r1 = run(card(line * 0.4), hold0, T0 + 3_600_000)
+    expect(stepAt(r1.items[0])).toBe(was)
+    expect(r1.items[0].held?.doubt).toBeUndefined()
+    const r2 = run(card(line * 0.4), r1.next, T0 + 3_600_000 + HOLD_MS)
+    expect(r2.items[0].held).toBeUndefined()
+    expect(r2.next.p[holdKey(hi)]).toBe(line * 0.4)
+  })
+
   it('a 4x jump on a sure price still moves at once (Guy 2026-12-12)', () => {
     const hold0 = run(card(line * 0.5), null, T0).next
     const r = run(card(line * 2), hold0, T0 + 3_600_000)
@@ -68,12 +82,27 @@ describe('needs a second look: Review', () => {
     expect(r.review[0].doubt).toBe(true)
   })
 
-  it('a 10x move is marked doubtful in Review all', () => {
+  it('a 10x rise is marked doubtful in Review all', () => {
     const a = run(shoes(line * 0.5), null, T0, true).next
     const r = run(shoes(line * 6), a, T0 + 3_600_000, true)
     expect(r.review).toHaveLength(1)
     expect(r.review[0].doubt).toBe(true)
     expect(bigJump(r.review[0])).toBe(true)
+  })
+
+  it('a 15x drop to a sure price is not doubtful in Review all', () => {
+    const a = run(shoes(line * 6), null, T0, true).next
+    const r = run(shoes(line * 0.4), a, T0 + 3_600_000, true)
+    expect(r.review).toHaveLength(1)
+    expect(r.review[0].doubt).toBeUndefined()
+    expect(bigJump(r.review[0])).toBe(false)
+  })
+
+  it('a 15x drop to a doubted price (few listings) is still doubtful', () => {
+    const doubt = () => true
+    const a = run(shoes(line * 6), null, T0, true, doubt).next
+    const r = run(shoes(line * 0.4), a, T0 + 3_600_000, true, doubt)
+    expect(r.review[0].doubt).toBe(true)
   })
 
   it('a small sure move in Review all is not doubtful', () => {

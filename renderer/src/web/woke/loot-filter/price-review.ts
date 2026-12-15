@@ -2,13 +2,10 @@
 // price move says about the market, and how the tab groups and orders them.
 // The moves themselves come from step-hold.ts.
 import type { PriceReview } from './step-hold'
+import { bigJump } from './step-hold'
 import type { CurrencyItem } from './currency-weights'
 import { graphChaos, ninjaDoubt } from '../shared/price-trust'
 import type { NinjaDoubt } from '../shared/price-trust'
-
-// More moves waiting than this: Catch up shows on the bar, to take the safe
-// rises at once.
-export const CATCH_UP_AT = 50
 
 // poe.ninja's row for an item: its 7-day line (% change, today last), and in
 // PoE 2 the divines traded.
@@ -70,9 +67,10 @@ export function ninjaRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFi
 
 // Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a move whose
 // new price rests on fewer listings than this, shows a fake-price sign, or
-// jumps this many times the old price never moves an item by itself. In
-// Automatic it waits until the price has held DOUBT_HOLD_DAYS; on the Prices
-// tab it waits in its own fold, unticked and left out of Catch up. Launch
+// rises 10x or more never moves an item by itself (a 10x drop to a
+// well-traded price does: Guy's pick doubt=A, WOKEPOET-1002). In Automatic
+// it waits until the price has held 3 days; on the Prices tab it waits in
+// its own fold, unticked and left out of the Going up fold's Apply all. Launch
 // week's Runemastered Hunting Shoes went 1.2 ex → 1,586 ex that way.
 // The jump and the 3 days live in step-hold.ts, which holds the moves.
 export const SURE_LISTINGS = 5
@@ -173,4 +171,20 @@ export function driftText (ratio: number): string {
 export function daysAgo (at: number, now = Date.now()): string {
   const d = Math.floor((now - at) / DAY_MS)
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
+}
+
+// Why a move needs a second look, in a few words (Guy's pick reason=B, the
+// ! after the name): the new price's own doubt, else the rise (rounded the
+// way the change chip is, so the two never disagree).
+export function doubtWhy (m: Pick<PriceReview, 'ref' | 'live'>, row: NinjaRow | null, d: NinjaDoubt | null): string {
+  return rowDoubt(row) ?? (bigJump(m) ? `${changeText(m)} jump` : d ? doubtLabel(d) : 'price moved')
+}
+
+// Section chips on one line (Guy's pick chips=A): All, the biggest few, and
+// More for the rest. A section picked from More takes a spot on the line.
+export function chipLine<T extends { id: string }> (cats: readonly T[], picked: string | null, top = 5): { line: T[], more: T[] } {
+  const line = cats.slice(0, top)
+  const p = picked != null && !line.some(c => c.id === picked) ? cats.find(c => c.id === picked) : undefined
+  if (p) line.push(p)
+  return { line, more: cats.filter(c => !line.includes(c)) }
 }

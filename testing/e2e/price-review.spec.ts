@@ -22,12 +22,13 @@ function seed (userData: string, collection: string, league: string, cat: string
   fs.writeFileSync(path.join(dir, 'step-hold.json'), JSON.stringify({ league, p, s: {}, h: {} }))
 }
 
-// WOKEPOET-998 (Guy's picks row=B, label=A, change=A, trend=A): two lines
-// per row, line 2 on fixed columns so every row's labels and prices start at
-// the same spot; step labels named by the step, all one width; ×N or %; a
-// week line or "no week" on every row; 30px art.
+// WOKEPOET-998 and -1002 (Guy's picks, 2026-12-15, density=A, label=A):
+// one 32px line per row, every column on one grid so every row's labels and
+// prices start at the same spot; step labels named by the step, all one
+// width and never cut off; ×N or %; a week line or "no week" on every row;
+// 24px art.
 const STEPS = ['Hidden', 'Small', 'Normal', 'Decent', 'Big', 'Tink']
-async function twoLineRows (overlay: Overlay, label: string, count: number) {
+async function oneLineRows (overlay: Overlay, label: string, count: number) {
   const page = overlay.page
   const rows = page.locator('[data-price-review-row]')
   const tags = page.locator('[data-price-review-row] [data-price-review-step]')
@@ -38,22 +39,30 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
   const geo = await rows.evaluateAll(els => els.map(r => {
     const box = (s: string) => r.querySelector(s)!.getBoundingClientRect()
     const name = box('[data-item-row] .w-trunc')
+    const mid = (b: DOMRect) => (b.top + b.bottom) / 2
     return {
       steps: box('[data-price-review-steps]').left,
       oldRight: box('[data-price-review-old]').right,
       newLeft: box('[data-price-review-new]').left,
       change: (box('[data-price-review-change]').left + box('[data-price-review-change]').right) / 2,
       tagW: [...r.querySelectorAll('[data-price-review-step]')].map(t => Math.round(t.getBoundingClientRect().width)),
+      cut: [...r.querySelectorAll('[data-price-review-step]')].some(t => t.scrollWidth > t.clientWidth),
       art: box('[data-item-row] > :first-child').height,
-      // Line 2 sits under the name.
-      under: box('[data-price-review-steps]').top >= name.bottom - 1
+      height: r.getBoundingClientRect().height,
+      // One line: the labels sit level with the name.
+      level: Math.abs(mid(box('[data-price-review-steps]')) - mid(name)) < 4
     }
   }))
   const same = (k: 'steps' | 'oldRight' | 'newLeft' | 'change') => { const xs = geo.map(g => g[k]); expect(Math.max(...xs) - Math.min(...xs), `${k} lines up on every row`).toBeLessThan(1.5) }
   // The chip is centred in its column: its middle lines up.
   same('steps'); same('oldRight'); same('newLeft'); same('change')
   expect(new Set(geo.flatMap(g => g.tagW)).size, 'every step label is one width').toBe(1)
-  for (const g of geo) { expect(g.under).toBe(true); expect(g.art).toBeGreaterThanOrEqual(24) }
+  for (const g of geo) {
+    expect(g.level, 'labels on the name\'s line').toBe(true)
+    expect(g.cut, 'no step label cut off').toBe(false)
+    expect(g.art).toBeGreaterThanOrEqual(23.5)
+    expect(g.height, 'a 32px row').toBeLessThan(36)
+  }
   // Hovering the step labels shows the full drop labels, with the name.
   const first = rows.first()
   await first.locator('[data-price-review-steps]').hover()
@@ -66,19 +75,39 @@ async function twoLineRows (overlay: Overlay, label: string, count: number) {
 
 // WOKEPOET-999 (Guy's picks unit=A, group=A, head=A): divines past one
 // divine, the bar's Select menu instead of tick links, bulk Keep and
-// Tomorrow on the right-click menu, no Catch up card.
+// Tomorrow on the right-click menu. WOKEPOET-1002: no Catch up on the bar
+// (catch=A: Apply all on the Going up header), gold ticks (tick=A), fold
+// headers that stick under the bar (head=A), a plain help icon.
 async function topBar (overlay: Overlay, label: string, count: number) {
   const page = overlay.page
   const rows = page.locator('[data-price-review-row]')
   // The Divine Orb's own new price reads in divines (about one).
   await expect(page.locator('[data-price-review-new]', { hasText: / div$/ }).first()).toBeVisible()
   await expect(page.locator('[data-price-review-later-picked], [data-price-review-keep-picked], [data-price-review-catch-up]')).toHaveCount(0)
+  await expect(page.locator('[data-price-review-help]')).toBeVisible()
+  await expect(page.locator('[data-price-review] .w-info')).toHaveCount(0)
+  const up = page.locator('[data-price-review-fold="up"]')
+  await expect(up.locator('[data-price-review-apply-all]')).toHaveText(/^Apply all \d+$/)
+  await expect(up.locator('[data-price-review-count]')).toHaveText(/^\d+$/)
+  const stick = () => up.evaluate(el => {
+    const bar = el.closest('[data-price-review]')!.querySelector('[data-price-review-tick-all]')!.parentElement!
+    const cs = getComputedStyle(el)
+    return { position: cs.position, gap: Math.abs(parseFloat(cs.top) - bar.offsetHeight), size: parseFloat(cs.fontSize) }
+  })
+  expect((await stick()).position).toBe('sticky')
+  expect((await stick()).size).toBeGreaterThanOrEqual(16)
+  await expect.poll(async () => (await stick()).gap, { message: 'sticks right under the bar' }).toBeLessThan(1.5)
   // Select ▾ > Going up ticks the rises; Apply moves them; Undo brings them back.
   await page.locator('[data-price-review-select]').click()
   await expect(page.getByRole('menuitem', { name: /All · \d+/ })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: /Needs a second look · \d+$/ })).toBeVisible()
   await overlay.snap(`${label} prices tab, Select menu`)
   await page.getByRole('menuitem', { name: /Going up · \d+/ }).click()
+  // Ticked rows: a gold box, a lit row (tick=A).
+  const ticked = up.locator('xpath=..').locator('[data-price-review-row] [role="checkbox"]').first()
+  await expect(ticked).toHaveAttribute('aria-checked', 'true')
+  expect(await ticked.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+  await overlay.snap(`${label} prices tab, rises ticked`)
   await page.locator('[data-price-review-apply-picked]').click()
   await expect(rows).not.toHaveCount(count)
   await page.locator('[data-price-review-undo]').click()
@@ -102,15 +131,21 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(page.locator('[data-price-review-fold="up"]')).toBeVisible()
   // Each row: its art and item tooltip, and the label now and after.
   await expect(rows.first().locator('[data-item-row]')).toBeVisible()
-  // Needs a second look (WOKEPOET-997): the Divine Orb's 10x+ jump waits in
-  // its own fold on top, unticked, with where its price came from.
+  // Needs a second look (WOKEPOET-997): the Divine Orb's 10x+ rise waits in
+  // its own fold on top, unticked. Its ! says why on hover (reason=B).
   const second = page.locator('[data-price-review-fold="second"]')
   await expect(second).toBeVisible()
-  await expect(page.locator('[data-price-review-why]').first()).toContainText('poe.ninja')
-  await expect(rows.first().locator('input[type="checkbox"]')).not.toBeChecked()
+  await expect(rows.first().locator('[role="checkbox"]')).toHaveAttribute('aria-checked', 'false')
   await overlay.snap(`${label} prices tab, moves waiting`)
+  await page.locator('[data-price-review-why]').first().hover()
+  const card = page.getByRole('tooltip').filter({ hasText: 'on poe.ninja' })
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('in your filter')
+  await overlay.snap(`${label} prices tab, why it needs a second look`)
+  await page.mouse.move(0, 0)
+  await expect(card).toBeHidden()
   const count = await rows.count()
-  await twoLineRows(overlay, label, count)
+  await oneLineRows(overlay, label, count)
   await topBar(overlay, label, count)
   // Tomorrow takes one off the list into Asking again later (the last row:
   // the first is the doubtful one, checked again under Review drops).

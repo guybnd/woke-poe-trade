@@ -23,18 +23,21 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   }
 
   // Read once: `all` changes as the loop ticks rows.
-  function allOrNone (e: Event) {
+  function allOrNone (e?: Event) {
     const on = !all.value
     where(() => on)
-    ;(e.target as HTMLInputElement).checked = on
+    const el = e?.target
+    if (el instanceof HTMLInputElement) el.checked = on
   }
 
   // Shift + click sets every row from the last box clicked to this one to this
-  // box's new state.
+  // box's new state. A box that isn't an <input> (a role="checkbox" button)
+  // flips its row.
   function click (e: MouseEvent, n: number) {
-    const on = (e.target as HTMLInputElement).checked
     const rows = list()
     if (n >= rows.length) return
+    const el = e.target
+    const on = el instanceof HTMLInputElement ? el.checked : !isPicked(rows[n])
     const run = e.shiftKey && last != null && last < rows.length ? runOf(rows, rows[last], rows[n]) : null
     for (const t of run ?? [rows[n]]) ticked.set(key(t), on)
     last = n

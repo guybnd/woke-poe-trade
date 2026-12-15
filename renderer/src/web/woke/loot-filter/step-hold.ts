@@ -42,16 +42,24 @@ export const HOLD_MS = 24 * 3_600_000
 // (Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex on launch day while
 // its uniques sold for 2 ex). It applies at once.
 export const HOLD_JUMP = 3
-// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a jump of 10x
-// or more, or a price the caller doubts (price-review.ts itemDoubt: under 5
+// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a rise of 10x
+// or more, or a new price the caller doubts (price-review.ts itemDoubt: under 5
 // listings, a fake-price sign), never moves an item at once. It waits until
 // the new price has held 3 days past the line, and in review mode it always
 // asks, even a rise under "Review drops only".
 export const DOUBT_JUMP = 10
 export const DOUBT_MS = 3 * HOLD_MS
 
+// A rise of 10x or more. A 10x drop to a well-traded price isn't doubtful
+// (Guy's pick, 2026-12-15, WOKEPOET-1002): launch week's guesses were thin,
+// so a big drop is mostly the market correcting one. It goes to Going down
+// and, in Automatic, waits the normal day (bigDrop) instead of moving at once.
 export function bigJump (m: { ref: number, live: number }): boolean {
-  return m.ref > 0 && m.live > 0 && (m.live >= m.ref * DOUBT_JUMP || m.live * DOUBT_JUMP <= m.ref)
+  return m.ref > 0 && m.live > 0 && m.live >= m.ref * DOUBT_JUMP
+}
+
+export function bigDrop (m: { ref: number, live: number }): boolean {
+  return m.ref > 0 && m.live > 0 && m.live * DOUBT_JUMP <= m.ref
 }
 
 export interface StepHold {
@@ -205,7 +213,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
         return { ...it, chaos: was * mult, held: { live, review: true as const } }
       }
     }
-    if (!doubt && (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was)) return take(live)
+    if (!doubt && !bigDrop({ ref: was, live }) && (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was)) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
     // Same steps now: today's price shows. The reference only follows it
