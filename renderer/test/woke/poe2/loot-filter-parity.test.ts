@@ -193,8 +193,9 @@ describe('the Gear tab in PoE 2', () => {
     const doc = poe2Filter('3-STRICT')
     const w = doc.blocks.filter(b => b.type === WEIGHT_TYPE)
     expect(w.length).toBeGreaterThan(20)
-    // Sane size: PoE 1 writes thousands with links and influence.
-    expect(w.length).toBeLessThan(3000)
+    // Sane size: PoE 1 writes thousands with links and influence. ~3,850 since
+    // magic's drop tiers count like rare's (Guy's PoE 2 defaults, 2026-12-15).
+    expect(w.length).toBeLessThan(4500)
     const bad = w.flatMap(b => b.conditions.filter(c => !poe2ConditionOk(c)).map(c => `${b.tier}: ${c.key}`))
     expect(bad).toEqual([])
     expect(w.filter(b => b.disabled)).toEqual([])
