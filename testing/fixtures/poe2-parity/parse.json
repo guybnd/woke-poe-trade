@@ -763,6 +763,378 @@
    }
   ]
  },
+ "FracturedCraftedDagger.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Storm Dagger",
+   "refName": "Storm Dagger",
+   "tradeTag": null
+  },
+  "category": "Dagger",
+  "rarity": "Rare",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Impales inflicted with this Weapon are Electrified",
+    "type": "implicit",
+    "trade": {
+     "implicit": [
+      "implicit.stat_1978912280"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Adds # to # Lightning Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3336890334"
+     ],
+     "fractured": [
+      "fractured.stat_3336890334"
+     ],
+     "enchant": [
+      "enchant.stat_3336890334"
+     ],
+     "rune": [
+      "rune.stat_3336890334"
+     ],
+     "desecrated": [
+      "desecrated.stat_3336890334"
+     ],
+     "crafted": [
+      "crafted.stat_3336890334"
+     ]
+    },
+    "values": [
+     116.5
+    ]
+   },
+   {
+    "ref": "#% increased Elemental Damage with Attacks",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_387439868"
+     ],
+     "fractured": [
+      "fractured.stat_387439868"
+     ],
+     "enchant": [
+      "enchant.stat_387439868"
+     ],
+     "rune": [
+      "rune.stat_387439868"
+     ],
+     "desecrated": [
+      "desecrated.stat_387439868"
+     ]
+    },
+    "values": [
+     91
+    ]
+   },
+   {
+    "ref": "#% increased Critical Hit Chance",
+    "type": "fractured",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2375316951",
+      "explicit.stat_587431675"
+     ],
+     "fractured": [
+      "fractured.stat_2375316951",
+      "fractured.stat_587431675"
+     ],
+     "rune": [
+      "rune.stat_587431675"
+     ],
+     "desecrated": [
+      "desecrated.stat_2375316951",
+      "desecrated.stat_587431675"
+     ],
+     "crafted": [
+      "crafted.stat_2375316951"
+     ]
+    },
+    "values": [
+     45
+    ]
+   },
+   {
+    "ref": "#% increased Attack Speed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_210067635",
+      "explicit.stat_681332047"
+     ],
+     "implicit": [
+      "implicit.stat_681332047"
+     ],
+     "fractured": [
+      "fractured.stat_210067635",
+      "fractured.stat_681332047"
+     ],
+     "enchant": [
+      "enchant.stat_210067635"
+     ],
+     "rune": [
+      "rune.stat_210067635",
+      "rune.stat_681332047"
+     ],
+     "desecrated": [
+      "desecrated.stat_210067635",
+      "desecrated.stat_681332047"
+     ],
+     "crafted": [
+      "crafted.stat_210067635",
+      "crafted.stat_681332047"
+     ]
+    },
+    "values": [
+     28
+    ]
+   },
+   {
+    "ref": "#% to Critical Damage Bonus",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2694482655"
+     ],
+     "implicit": [
+      "implicit.stat_2694482655"
+     ],
+     "fractured": [
+      "fractured.stat_2694482655"
+     ],
+     "enchant": [
+      "enchant.stat_2694482655"
+     ],
+     "rune": [
+      "rune.stat_2694482655"
+     ],
+     "desecrated": [
+      "desecrated.stat_2694482655"
+     ]
+    },
+    "values": [
+     20
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_1978912280",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3336890334",
+         "value": {
+          "min": 104
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_387439868",
+         "value": {
+          "min": 87
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2694482655",
+         "value": {
+          "min": 20
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "fractured.stat_2375316951",
+         "value": {
+          "min": 40
+         },
+         "disabled": false
+        },
+        {
+         "id": "fractured.stat_587431675",
+         "value": {
+          "min": 40
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_210067635",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_681332047",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "dps": {
+         "min": 339
+        },
+        "edps": {
+         "min": 257
+        },
+        "pdps": {
+         "min": 90
+        },
+        "aps": {
+         "min": 2.14
+        },
+        "crit": {
+         "min": 21
+        }
+       }
+      }
+     },
+     "type": "Storm Dagger"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "fractured.stat_2375316951",
+         "value": {
+          "min": 44
+         },
+         "disabled": false
+        },
+        {
+         "id": "fractured.stat_587431675",
+         "value": {
+          "min": 44
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 81
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Storm Dagger"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "FracturedFireResBody.txt": {
   "item": {
    "namespace": "ITEM",
