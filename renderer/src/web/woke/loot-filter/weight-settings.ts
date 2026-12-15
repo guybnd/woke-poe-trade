@@ -17,6 +17,8 @@ export type WeightKey =
   | 'q21' | 'q22' | 'q23' | 'q24' | 'q25' | 'q26' | 'q27' | 'q28' | 'q29' | 'q30'
   | 'fract' | 'synth' | 'fated' | 'mirr'
   | 'abyss' | 'strand' | 'ench' | 'cruc'
+  // PoE 2: one socket more than the class rolls (oversocket2.ts).
+  | 'xsock'
   | 'l4' | 'l5' | 'l6' | 'rgb'
   | 'cp' | 'ci' | 'dc'
   | 'big' | 'tiny' | 'old'
@@ -139,6 +141,9 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
       { key: 'abyss', label: 'Abyssal socket', dflt: 4 },
       { key: 'strand', label: 'Memory strands 70+', dflt: 3 },
       { key: 'ench', label: 'Enchanted or anointed', dflt: 3 },
+      // PoE 2 only (Guy 2026-12-15): an exceptional base, one socket over
+      // its class. Pinned by default: it always shows, as the red rule did.
+      { key: 'xsock', label: 'Extra socket', dflt: 32 },
       { key: 'cruc', label: 'Crucible tree', dflt: 6 },
       { key: 'mirr', label: 'Mirrored', dflt: 0.5 }
     ]
@@ -285,7 +290,7 @@ export const RANK_KEYS: readonly RankKey[] = ['x1', 'x2', 'r1', 'r2', 'r3', 'r0'
 
 export type LookChannel = 'border' | 'bg' | 'text'
 export type LookKey =
-  | 'qual' | 'synth' | 'fract' | 'infl' | 'eld' | 'abyss' | 'ench' | 'l6' | 'cruc' | 'strand' | 'l5' | 'fated' | 'mirr'
+  | 'xsock' | 'qual' | 'synth' | 'fract' | 'infl' | 'eld' | 'abyss' | 'ench' | 'l6' | 'cruc' | 'strand' | 'l5' | 'fated' | 'mirr'
   | 'corr' | 'tier' | 'i86' | 'exotic' | 'rarity' | 'score'
   // Valuable exotic bases' Tink look (Guy, 2026-11-28): always first in
   // every channel, never on the tab's lists (weights.ts withTop).
@@ -296,6 +301,7 @@ export const LOOK_CHANNELS: Array<{ key: LookChannel, label: string, job: string
   { key: 'text', label: 'Text colour', job: 'What kind of item it is' }
 ]
 export const LOOK_LABEL: Record<LookKey, string> = {
+  xsock: 'Extra socket',
   qual: 'Over-quality',
   synth: 'Synthesised',
   fract: 'Fractured',
@@ -322,7 +328,8 @@ export const LOOK_KEYS = (Object.keys(LOOK_LABEL) as LookKey[]).filter(k => k !=
 // the marks, keeping the step's ground, and drop tier a gold edge under that
 // (Guy 2026-11-29: corrupted "looks all too samey" on a red ground).
 export const LOOK_DEFAULT: Readonly<Record<LookChannel, readonly LookKey[]>> = {
-  border: ['qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr', 'corr', 'tier'],
+  // Extra socket first (PoE 2 only): the red the fixed rule gave it.
+  border: ['xsock', 'qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr', 'corr', 'tier'],
   bg: ['score'],
   // Item level 86 first (Guy 2026-11-29): the base name already tells the
   // rank, nothing on the label tells 86.
@@ -357,11 +364,13 @@ const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3,
 export function defaultWeights (): WeightSettings {
   const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
   if (isPoe2Loot()) Object.assign(mult, POE2_MULT)
-  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 9
+export const WEIGHTS_V = 10
+// Rows pinned in a fresh config: an extra socket always shows (v10).
+export const ALWAYS_DEFAULT: readonly WeightKey[] = ['xsock']
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -488,10 +497,10 @@ export function lineFollows (w: { need: number, lineV?: number, loud?: readonly 
 }
 
 // The rows a pin (always show) can go on: ones a rule can name on their own.
-export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
+export const PIN_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['w86', 'x1', 'x2', 'r1', 'r2', 'r3', 'l6', 'l5', 'l4', 'rgb', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'mirr', 'abyss', 'strand', 'ench', 'xsock', 'cruc', 'cp', 'ci', 'dc', 'ig1'])
 
 // Marks only add (×1 or more): a mark under ×1 would split every rule.
-export const MARK_ROWS: WeightKey[] = ['w86', 'l6', 'l5', 'l4', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'ench', 'strand', 'cruc', 'abyss', 'rgb']
+export const MARK_ROWS: WeightKey[] = ['w86', 'l6', 'l5', 'l4', 'infl', 'eld', 'q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'fract', 'synth', 'fated', 'ench', 'xsock', 'strand', 'cruc', 'abyss', 'rgb']
 // Identified mods only add too: the filter counts them, it can't take away.
 export const ID_ROWS: WeightKey[] = ['ig1', 'ig2', 'ig3', 'idr', 'idm']
 // Rows that stay in order, lowest first: a higher drop tier or item level is
@@ -514,6 +523,11 @@ function lookV4 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Reco
 function lookV5 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
   if ((v ?? 0) >= 5 || [...l.border, ...l.bg, ...l.text].includes('i86')) return l
   return { border: [...l.border], bg: [...l.bg], text: ['i86', ...l.text] }
+}
+// v10 (Guy 2026-12-15): Extra socket joins the edges first, once.
+function lookV10 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
+  if ((v ?? 0) >= 10 || [...l.border, ...l.bg, ...l.text].includes('xsock')) return l
+  return { border: ['xsock', ...l.border], bg: [...l.bg], text: [...l.text] }
 }
 // An old Quality 24%+ pin pins 24% and up.
 const QUAL_PINS: WeightKey[] = ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']
@@ -557,8 +571,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined): Weigh
     need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
-    always: Array.isArray(w?.always) ? [...new Set(w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]).filter(k => PIN_ROWS.has(k)))] : [],
-    look: lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v),
+    // v10: a saved config pins Extra socket once, as a fresh one does.
+    always: Array.isArray(w?.always) ? [...new Set([...w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]), ...((w.v ?? 0) < 10 ? ALWAYS_DEFAULT : [])].filter(k => PIN_ROWS.has(k)))] : [...ALWAYS_DEFAULT],
+    look: lookV10(lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v), w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,

@@ -1,0 +1,1 @@
+- PoE 2 loot filter: Rare gear's Special card has an Extra socket row. An exceptional base (one socket more than its class rolls) now scores on the weights, keeps its red edge and is pinned to always show; unpin it or lower its points to let plain ones hide.

@@ -9,6 +9,7 @@
 import { tuning } from './tuning'
 import { OWN_REST_TYPE } from './own-base'
 import { parseFilter } from './parse'
+import { OVERSOCKET, OVERSOCKET_2, OVERSOCKET_3 } from './oversocket2'
 import type { FilterBlock } from './parse'
 
 // The game's gear classes (lists2.ts GEAR_CLASS and its 1.0 shield split).
@@ -152,22 +153,27 @@ export function vaalUniqueBlocks (): FilterBlock[] {
   return blocks
 }
 
-// Over-socketed gear (Guy's pick, 13 Dec, pick page "oversock2" A): one more
-// socket than the class can roll (a corruption adds one) is rare at any
-// rarity. Gear that rolls two sockets (two-handed weapons, body armours,
-// talismans and, from the reference filter's 1.0.0a, traps) counts from 3;
-// every other socketed class rolls one, so it counts from 2. Above the Loot
-// tab's gear rows (compose.ts), so a rare's weights can't hide one.
-export const OVERSOCKET_3 = ['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces', 'Two Hand Swords', 'Traps']
-export const OVERSOCKET_2 = ['Boots', 'Bucklers', 'Crest Shields', 'Daggers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Targes', 'Tower Shields', 'Wands']
-export function oversocketBlocks2 (): FilterBlock[] {
+// Over-socketed gear (oversocket2.ts) at any rarity: above the Loot tab's
+// gear rows (compose.ts), so a rare's weights can't hide one. `weights`:
+// the classes and item levels Rare weights score instead (their Extra
+// socket row, pinned by default); this rule keeps the rest.
+export { OVERSOCKET_2, OVERSOCKET_3 }
+export function oversocketBlocks2 (weights?: { classes: readonly string[], from: number }): FilterBlock[] {
+  const skip = weights?.classes ?? []
   const look = ['\tSetFontSize 42', '\tSetTextColor 240 0 0 255', '\tSetBorderColor 240 0 0 255', '\tSetBackgroundColor 70 0 20 255', '\tPlayAlertSound 3 300', '\tPlayEffect Orange', '\tMinimapIcon 0 Orange Pentagon', '']
   const blocks = parseFilter([
-    ...([[3, OVERSOCKET_3], [2, OVERSOCKET_2]] as Array<[number, string[]]>).flatMap(([n, cls]) => [
+    // The weights' classes keep this rule only where the weights don't
+    // score: under their item level, and identified rares (PoE 2 scores no
+    // mods, weights.ts SCOPES).
+    ...OVERSOCKET.flatMap(([n, all]) => [
+      { n, cls: all.filter(x => !skip.includes(x)), only: [] as string[] },
+      ...(weights ? [{ n, cls: all.filter(x => skip.includes(x)), only: [`\tItemLevel < ${weights.from}`] }, { n, cls: all.filter(x => skip.includes(x)), only: ['\tIdentified True', '\tRarity Rare'] }] : [])
+    ]).filter(x => x.cls.length).flatMap(({ n, cls, only }) => [
       `Show # $type->${OWN_REST_TYPE} $tier->oversocket${n}`,
       '\tCorrupted False',
       `\tSockets >= ${n}`,
-      '\tRarity Normal Magic Rare',
+      ...(only.some(l => l.includes('Rarity')) ? [] : ['\tRarity Normal Magic Rare']),
+      ...only,
       `\tClass == ${quoted(cls)}`,
       ...look
     ])

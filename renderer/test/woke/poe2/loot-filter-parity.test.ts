@@ -298,9 +298,16 @@ describe('over-socketed gear in PoE 2 (pick oversock2 A, 13 Dec)', () => {
     `Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Song'] : []), name, '--------',
     `Sockets: ${Array(sockets).fill('S').join(' ')}`, '--------', 'Item Level: 80', ...(corrupted ? ['--------', 'Corrupted'] : [])]
   it('one-slot classes show from 2 sockets, two-slot classes and traps from 3, above the gear rows', () => {
+    // Rare weights off: the fixed red rule. On (Guy 2026-12-15), their Extra
+    // socket row scores it, pinned, so it still shows at Uber strict.
+    const fixed = poe2Filter('5-UBER-STRICT', p => { p.weights.on = false })
     const doc = poe2Filter('5-UBER-STRICT')
     // A white Covert Hood with 2 sockets in a waystone (the pick page's example).
-    expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 2), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket2' })
+    expect(verdict(fixed, socketed('Helmets', 'Normal', 'Covert Hood', 2), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket2' })
+    expect(verdict(fixed, socketed('Body Armours', 'Rare', 'Soldier Cuirass', 3), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket3' })
+    expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 2), 80)).toMatchObject({ visibility: 'Show', type: 'woke->weights' })
+    expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 2), 80).note).toMatch(/extra socket/)
+    // An identified rare (weights score none in PoE 2): still the fixed rule.
     expect(verdict(doc, socketed('Body Armours', 'Rare', 'Soldier Cuirass', 3), 80)).toMatchObject({ visibility: 'Show', tier: 'oversocket3' })
     // Normal socket counts are left to the other rules.
     expect(verdict(doc, socketed('Helmets', 'Normal', 'Covert Hood', 1), 80).tier ?? '').not.toMatch(/oversocket/)

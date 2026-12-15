@@ -30,7 +30,7 @@ import { gemBaseName, renameBases } from './gem-bases'
 import { CLUSTER_PRICE_TYPE, applyClusterPrices } from './cluster-prices'
 import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
-import { applyWeights, filterBases, loudAt, stepOf, withLine } from './weights'
+import { applyWeights, filterBases, gearClasses, ilvlSteps, loudAt, stepOf, withLine } from './weights'
 import type { IdGroup } from './id-mods'
 import { applyCurrency, recipeStep, scaled, shownLevel, stacksFor, startCapped, withStart } from './currency-weights'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
@@ -215,7 +215,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // same template rules on its own classes (levelling-gear.ts).
   if (currency) {
     if (!poe2) retireNeverSinkLevelling(next, migrated.currency)
-    insertBuildBlocks(next, [...(poe2 ? [...vaalUniqueBlocks(), ...oversocketBlocks2()] : questlikeBlocks()), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
+    insertBuildBlocks(next, [...(poe2 ? [...vaalUniqueBlocks(), ...oversocketBlocks2(weights && !cfg.presets.weights.off?.includes('xsock') ? { classes: gearClasses(), from: ilvlSteps().i68 } : undefined)] : questlikeBlocks()), ...levellingGearBlocks(migrated.currency, cfg.presets.weapons, input ? { weaponClasses: input.weaponClasses, rareBases: input.rareBases } : null, shownLevel(migrated.currency, next.strictness))])
   }
   if (cfg.ownBase || poe2) ownGearHideFrom(next, currency && !poe2 ? lvConds(migrated.currency) : null, poe2)
   // Build rules go in first, so edits to them (restyles) apply on top.

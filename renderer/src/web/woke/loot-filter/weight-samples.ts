@@ -4,6 +4,8 @@
 // filter can be asked what it does with them.
 import type { ItemFacts } from './item-facts'
 import { baseFacts } from './base-facts'
+import { overSocketed } from './oversocket2'
+import { isPoe2Loot } from './loot-game'
 import type { BaseRow, Rank, WeightItem, WeightKey, WeightRarity } from './weights'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 
@@ -313,6 +315,7 @@ export function pastedRare (facts: ItemFacts, bases: BaseRow[]): { row: BaseRow,
     strands: facts.memoryStrands ?? 0,
     enchanted: !!facts.anyEnchantment,
     crucible: !!facts.crucibleTree,
+    extraSocket: isPoe2Loot() && !facts.corrupted && overSocketed(row.cls, facts.socketCount ?? groups.join('').replace(/A/g, '').length),
     links: links >= 3 ? links : 0,
     rgb: groups.some(g => /R/.test(g) && /G/.test(g) && /B/.test(g)),
     corruption: !facts.corrupted ? 'no' : cm >= 2 ? 'double' : cm === 1 ? 'implicit' : 'plain'

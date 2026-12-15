@@ -20,6 +20,7 @@ import { allGearBases, baseInfo } from './gear-bases'
 import { baseFacts } from './base-facts'
 import { isPoe2Loot } from './loot-game'
 import { GEAR_CLASS as GEAR_CLASS2 } from './gear-classes2'
+import { OVERSOCKET } from './oversocket2'
 import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE } from './weight-settings'
 import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from './weight-settings'
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
@@ -107,6 +108,8 @@ export interface WeightItem {
   strands: number
   enchanted: boolean
   crucible: boolean
+  // PoE 2: one socket more than its class rolls (oversocket2.ts).
+  extraSocket?: boolean
   links: number
   rgb: boolean
   // 'no' | no corrupted implicit | one | two or more.
@@ -129,11 +132,16 @@ const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: 
 export const weightLabel = (k: WeightKey): string => (isPoe2Loot() ? ILVL_LABEL2[k] : undefined) ?? WEIGHT_LABEL[k]
 // The rows PoE 2 has no condition for (links, influence, fracture, sockets,
 // corrupted implicits...): they count ×1 there and the Gear tab hides them.
+// Fractured stays here until FracturedItem is on PoE 2's own list
+// (game-conditions.ts): a rule with it is turned off there.
 export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'fract', 'synth', 'fated', 'strand', 'cruc', 'ci'])
-export const rowInGame = (k: WeightKey): boolean => !isPoe2Loot() || !POE1_ONLY_ROWS.has(k)
-// Look rows that read a PoE 1-only mark.
+// And the other way: PoE 1's sockets are links, not an exceptional base's.
+export const POE2_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['xsock'])
+export const rowInGame = (k: WeightKey): boolean => isPoe2Loot() ? !POE1_ONLY_ROWS.has(k) : !POE2_ONLY_ROWS.has(k)
+// Look rows that read one game's mark only.
 const POE1_ONLY_LOOKS: ReadonlySet<string> = new Set(['synth', 'fract', 'infl', 'eld', 'abyss', 'l6', 'l5', 'cruc', 'strand', 'fated'])
-export const lookInGame = (k: string): boolean => !isPoe2Loot() || !POE1_ONLY_LOOKS.has(k)
+const POE2_ONLY_LOOKS: ReadonlySet<string> = new Set(['xsock'])
+export const lookInGame = (k: string): boolean => isPoe2Loot() ? !POE1_ONLY_LOOKS.has(k) : !POE2_ONLY_LOOKS.has(k)
 
 // Every multiplier a rare has, base rank first.
 export function termsOf (it: WeightItem): WeightKey[] {
@@ -157,6 +165,7 @@ export function termsOf (it: WeightItem): WeightKey[] {
   if (it.synthesised) out.push('synth')
   if (it.fated) out.push('fated')
   if (it.enchanted) out.push('ench')
+  if (it.extraSocket) out.push('xsock')
   if (it.strands >= 70) out.push('strand')
   if (it.crucible) out.push('cruc')
   if (it.abyssal) out.push('abyss')
@@ -257,6 +266,8 @@ const MARKS: Mark[] = [
   { key: 'synth', yes: [T('SynthesisedItem')] },
   { key: 'fated', yes: [T('Fated')] },
   { key: 'ench', yes: [T('AnyEnchantment')] },
+  // An extra socket: by class, as the fixed rule says it (own-base2.ts).
+  ...OVERSOCKET.map(([n, cls]) => ({ key: 'xsock' as WeightKey, yes: [c('Sockets', '>=', [n]), c('Class', '==', [...cls])] })),
   { key: 'strand', yes: [c('MemoryStrands', '>=', [70])] },
   { key: 'cruc', yes: [T('HasCruciblePassiveTree')] },
   { key: 'abyss', yes: [c('SocketGroup', '', ['A'])] },
@@ -346,6 +357,8 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'eld': return [mark('eld', [c('HasSearingExarchImplicit', '>=', [1])], [255, 150, 40]), mark('eld', [c('HasEaterOfWorldsImplicit', '>=', [1])], [255, 150, 40])]
     case 'abyss': return [mark('abyss', [c('SocketGroup', '', ['A'])], [60, 200, 140])]
     case 'ench': return [mark('ench', [T('AnyEnchantment')], [180, 225, 255])]
+    // The fixed rule's red (Guy's oversock2 pick).
+    case 'xsock': return OVERSOCKET.map(([n, cls]) => mark('xsock', [c('Sockets', '>=', [n]), c('Class', '==', [...cls])], [240, 0, 0]))
     case 'l6': return [mark('l6', [c('LinkedSockets', '>=', [6])], [130, 235, 130])]
     case 'cruc': return [mark('cruc', [T('HasCruciblePassiveTree')], [255, 110, 60])]
     case 'strand': return [mark('strand', [c('MemoryStrands', '>=', [70])], [120, 230, 230])]
@@ -408,7 +421,7 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
 // The multipliers in use: a row turned off counts as ×1 (a mark then has no
 // rules at all), whatever was typed into it.
 // In PoE 2 the rows it has no condition for count ×1 too.
-const gameOff = (off: readonly WeightKey[] | undefined): readonly WeightKey[] => isPoe2Loot() ? [...(off ?? []), ...POE1_ONLY_ROWS] : off ?? []
+const gameOff = (off: readonly WeightKey[] | undefined): readonly WeightKey[] => [...(off ?? []), ...(isPoe2Loot() ? POE1_ONLY_ROWS : POE2_ONLY_ROWS)]
 export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[] }): Record<WeightKey, number> {
   const off = gameOff(w.off)
   if (!off.length) return w.mult

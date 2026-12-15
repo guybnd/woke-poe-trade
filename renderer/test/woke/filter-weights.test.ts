@@ -158,9 +158,10 @@ describe('rare weights', () => {
     expect(at({ tier: 5, fractured: true }, 'SetBorderColor')).toBe('255 255 255 255')
     expect(at({ tier: 1, corruption: 'plain' }, 'SetBorderColor')).toBe('210 40 40 255')
     expect(at({ tier: 1, corruption: 'plain' }, 'SetBackgroundColor')).toBe('20 20 0 255')
-    // Saved looks move once: Corrupted off the background onto the edges, Drop tier added.
+    // Saved looks move once: Corrupted off the background onto the edges, Drop tier added
+    // (and v10's Extra socket first, PoE 2's: PoE 1 never paints it).
     const old = normalizeWeights({ look: { border: ['qual', 'fract'], bg: ['corr', 'score'], text: ['exotic', 'rarity'] }, v: 3 } as never).look
-    expect(old).toEqual({ border: ['qual', 'fract', 'corr', 'tier'], bg: ['score'], text: ['i86', 'exotic', 'rarity'] })
+    expect(old).toEqual({ border: ['xsock', 'qual', 'fract', 'corr', 'tier'], bg: ['score'], text: ['i86', 'exotic', 'rarity'] })
     expect(normalizeWeights({ look: { border: [], bg: ['corr', 'score'], text: [] }, v: 4 } as never).look.bg).toEqual(['corr', 'score'])
   })
 
@@ -182,7 +183,7 @@ describe('rare weights', () => {
     expect(at({ itemLevel: 86 }, 'SetBackgroundColor', 3)).toBe('0 58 72 255')
     // Saved v4 looks get the row once, first; a v5 look without it stays so.
     expect(normalizeWeights({ look: { border: ['qual'], bg: ['score'], text: ['rarity'] }, v: 4 } as never).look.text).toEqual(['i86', 'rarity'])
-    expect(normalizeWeights({ look: { border: ['i86'], bg: ['score'], text: ['rarity'] }, v: 4 } as never).look).toEqual({ border: ['i86'], bg: ['score'], text: ['rarity'] })
+    expect(normalizeWeights({ look: { border: ['i86'], bg: ['score'], text: ['rarity'] }, v: 4 } as never).look).toEqual({ border: ['xsock', 'i86'], bg: ['score'], text: ['rarity'] })
     expect(normalizeWeights({ look: { border: [], bg: ['score'], text: ['rarity'] }, v: 5 } as never).look.text).toEqual(['rarity'])
     // In the written filter: an 86 rare's last text colour is lime.
     applyWeights(doc, w)
@@ -221,7 +222,8 @@ describe('rare weights', () => {
     expect(w.mult.q24).toBe(16)
     expect(w.mult.q30).toBe(24)
     expect(w.mult.q23).toBe(defaultWeights().mult.q23)
-    expect(w.always).toEqual(['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'])
+    // v10 pins Extra socket once (PoE 2's row; it pins nothing in PoE 1).
+    expect(w.always).toEqual(['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30', 'xsock'])
     const doc = parseFilter(SEMI)
     const bases = filterBases(doc).filter(b => BASE_FACTS[b.name])
     const it = { ...randomRare(rng(5), bases).it, quality: 26, corruption: 'no' as const, mirrored: false, fractured: false, synthesised: false, fated: false, influenced: false, eldritch: false, links: 0, rgb: false, abyssal: false, strands: 0, enchanted: false, crucible: false }
