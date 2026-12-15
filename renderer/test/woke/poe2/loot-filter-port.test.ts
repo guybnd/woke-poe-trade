@@ -273,6 +273,25 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     expect(ring.chase?.map(x => x.name)).toEqual(['Original Sin'])
     expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
   })
+
+  // WOKEPOET-1005: nobody finds a Runeforged or Runemastered base on the
+  // ground (crafted2.ts), so a priced unique on one goes to its own section,
+  // never Chase or Boss drops, and the plain base keeps its own.
+  it('puts uniques on Runeforged and Runemastered bases in their own section, and the filter still validates', () => {
+    const on = (base: string) => own.bases?.().get(base) ?? []
+    expect(on('Runeforged Fur Plate')).toContain('Blackbraid')
+    expect(on('Runemastered Grand Cuisses')).toContain('Ab Aeterno')
+    const c = compose('3-STRICT', { ...UNIQUE_EX, Blackbraid: 900 })
+    const cat = (base: string) => c.currencyItems.find(i => i.name === base && i.type === 'uniques')?.cat
+    expect(cat('Runeforged Fur Plate')).toBe('uniqcraft2')
+    expect(cat('Runemastered Grand Cuisses')).toBe('uniqcraft2')
+    expect(cat('Grand Cuisses')).toBe('uniqboss')
+    expect(cat('Amethyst Ring')).toBe('uniqchase')
+    const legacy = c.currencyItems.filter(i => /^Legacy of /.test(i.name))
+    expect(legacy.length).toBeGreaterThan(60)
+    expect(new Set(legacy.map(i => i.cat))).toEqual(new Set(['legacy2']))
+    expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
+  })
 })
 
 describe('PoE 2 levelling: the PoE 1 build template on PoE 2 weapon classes', () => {

@@ -22,7 +22,9 @@ export const UNIQUE_CATEGORIES: LootCategory[] = [
   { id: 'uniqspec', name: 'Special rolls', art: 'Simple Robe' },
   { id: 'uniqrep', name: 'Replicas', art: 'Leather Belt' },
   // 6-linked uniques, Tabula too (Guy 2026-11-28): their own look, not Tink.
-  { id: 'uniqlinks', name: '6-links', art: 'Vaal Regalia' }
+  { id: 'uniqlinks', name: '6-links', art: 'Vaal Regalia' },
+  // PoE 2: Runeforged and Runemastered bases (own-lists2.ts CRAFTED2).
+  { id: 'uniqcraft2', name: 'Runeforged (crafted, never drop)', art: 'Runeforged Fur Plate' }
 ]
 export const SIXLINK_CAT = 'uniqlinks'
 // NeverSink's 6-link unique look, brown on maroon, with the edge and beam
@@ -47,7 +49,8 @@ export const UNIQUE_LOOK: Record<string, { text: [number, number, number], color
   uniqfoul: { text: [190, 110, 200], color: 'Purple', shape: 'Star' },
   uniqspec: { text: [230, 160, 80], color: 'Brown', shape: 'Star' },
   uniqrep: { text: [235, 120, 90], color: 'Orange', shape: 'Star' },
-  uniqlinks: { text: [130, 235, 130], color: 'Green', shape: 'Star' }
+  uniqlinks: { text: [130, 235, 130], color: 'Green', shape: 'Star' },
+  uniqcraft2: { text: [160, 110, 70], color: 'Brown', shape: 'Star' }
 }
 
 // Boss-only bases show whatever they are (Guy: "boss-only likely always on"),

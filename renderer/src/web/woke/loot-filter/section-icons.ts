@@ -29,6 +29,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   uniqfoul: { item: 'Foulborn Regal Orb' },
   uniqspec: { item: 'Impossible Escape' },
   uniqrep: { item: "Replica Farrul's Fur" },
+  uniqcraft2: { item: 'Blackbraid', fa: 'fas fa-hammer' },
   uniqlinks: { item: 'Tabula Rasa' },
   // Gems. The data gives Vaal gems their plain gem's art, so Vaal Grace ships.
   gemskill: { item: 'Fireball' },
@@ -51,6 +52,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   cores2: { item: 'Soul Core of Tacati', fa: 'fas fa-gem' },
   idols2: { item: 'Bear Idol', fa: 'fas fa-gem' },
   augments2: { item: 'Ire of Aldur', fa: 'fas fa-gem' },
+  legacy2: { item: 'Legacy of Ashrend', fa: 'fas fa-gem' },
   exped2: { item: 'Exotic Coinage', fa: 'fas fa-anchor' },
   verisium2: { item: 'Verisium', fa: 'fas fa-gem' },
   forge2: { item: 'Crimson Leather', fa: 'fas fa-hammer' },

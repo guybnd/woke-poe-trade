@@ -7,7 +7,8 @@ import { FIXTURES } from '../helpers/game-data'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { runDrops } from '@/web/woke/loot-filter/shower'
 import { rollDrops } from '@/web/woke/loot-filter/drops'
-import { STEP_QUOTA, stepCounts, stepOf, stepPile } from '@/web/woke/loot-filter/step-pile'
+import { STEP_QUOTA, realPile2, stepCounts, stepOf, stepPile } from '@/web/woke/loot-filter/step-pile'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { ShownDrop } from '@/web/woke/loot-filter/shower'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 
@@ -58,5 +59,34 @@ describe('every step pile', () => {
     expect(stepOf(shown({ type: 'woke->weights', tier: 's3' }))).toBe(4)
     expect(stepOf(shown({ type: 'woke->currency', tier: 'faint' }))).toBe(0)
     expect(stepOf(shown({ look: { effect: { color: 'Red', temp: false }, sound: { id: '1', volume: 300 }, fontSize: 45 } }))).toBe(5)
+  })
+})
+
+// WOKEPOET-1005: PoE 2's crafted-only items (crafted2.ts) never lie in a
+// drops preview. A PoE 1 item with the same price still does.
+describe('drops previews leave out crafted-only items', () => {
+  const crafted: CurrencyItem[] = [
+    { name: 'Legacy of Ashrend', cls: 'Augment', type: 'p2->legacy2', tier: null, cat: 'legacy2', chaos: 40, est: false, full: 1 },
+    { name: 'Runeforged Fur Plate', cls: 'Unique', type: 'uniques', tier: 't1', cat: 'uniqcraft2', chaos: 900, est: false, full: 1 },
+    { name: 'Runemastered Grand Cuisses', cls: 'Unique', type: 'uniques', tier: 't1', cat: 'uniqcraft2', chaos: 0.5, est: false, full: 1 }
+  ]
+  const twin: CurrencyItem = { name: 'Awakened Sextant', cls: 'Stackable Currency', type: 'currency', tier: null, cat: 'currency', chaos: 40, est: false, full: 10 }
+  const names = (pile: Array<{ label: string }>) => pile.map(d => d.label.replace(/^\d+x /, ''))
+
+  it('the Every step pile never drops one, over many seeds', () => {
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 40; seed++) for (const n of names(stepPile(DOC, 83, seed, [...ITEMS, twin, ...crafted]))) seen.add(n)
+    expect(seen.has('Awakened Sextant')).toBe(true)
+    for (const it of crafted) expect(seen.has(it.name), it.name).toBe(false)
+  })
+
+  it('the PoE 2 Real pile never drops one either', () => {
+    lootGame.value = 'poe2'
+    try {
+      const seen = new Set<string>()
+      for (let seed = 1; seed <= 40; seed++) for (const n of names(realPile2(70, seed, 60, [twin, ...crafted]))) seen.add(n)
+      expect(seen.has('Awakened Sextant')).toBe(true)
+      for (const it of crafted) expect(seen.has(it.name), it.name).toBe(false)
+    } finally { lootGame.value = 'poe1' }
   })
 })
