@@ -292,9 +292,16 @@ export default defineComponent({
       return { ...r, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
     }))
     const foldHeads = computed(() => new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
-    // Sections with a row ticked when the item (or preset) loaded: open, whatever was left folded.
+    // Sections with a row ticked: open, whatever was left folded. Set when the item (or preset)
+    // loads, and grown when a row gets ticked later (a stat header click); never shrunk by an
+    // untick, so a row doesn't vanish under the pointer. Folding by the heading takes it off.
     const forcedOpen = shallowRef(new Set<FoldKey>())
     watch(() => props.stats, stats => { forcedOpen.value = autoOpen(stats) }, { immediate: true })
+    watch(() => [...autoOpen(props.stats)].sort().join(), (now, before) => {
+      const was = new Set((before ?? '').split(','))
+      const fresh = now.split(',').filter(k => k && !was.has(k)) as FoldKey[]
+      if (fresh.length) forcedOpen.value = new Set([...forcedOpen.value, ...fresh])
+    })
     const isOpen = (key: FoldKey) => !foldHeads.value || !folded.value[key] || forcedOpen.value.has(key)
     function toggleFold (key: FoldKey) {
       const open = isOpen(key)

@@ -35,11 +35,12 @@ test('PoE 2 Screamcatcher: sections start folded, open on a click and stay open 
   await expect(panel.locator('[data-fold="rune"]')).toHaveAttribute('aria-expanded', 'false')
   await expect(panel.locator('[data-fold="mods"]')).toHaveAttribute('aria-expanded', 'true')
   await expect(panel.getByText('Grants Skill: Eternal Screams')).toHaveCount(0)
+  await expect(panel.locator('[data-fold="item"]')).toHaveAttribute('aria-expanded', 'false')
   // The item level chip, off, beside the other chips.
   await expect(panel.getByText('iLvl').first()).toBeVisible()
   await overlay.snap('poe2 screamcatcher folded')
   await skill.click()
-  await expect(panel.getByText('Grants Skill: Eternal Screams')).toBeVisible()
+  await expect(panel.getByText('Grants Skill: Eternal Screams').first()).toBeVisible()
   await overlay.snap('poe2 screamcatcher skills open')
   // Remembered: the next check keeps it open.
   await overlay.copyItem('poe2/UniqueScreamcatcher.txt')
@@ -55,7 +56,9 @@ test('PoE 2: a skill at its cap is ticked and opens its folded section', async (
   await expect(skill).toHaveAttribute('aria-expanded', 'true')
   await expect(skill).toContainText('1/2')
   await overlay.snap('poe2 capped skill open')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  // A unique searches by itself; a Search button only when it waits.
+  const button = panel.getByRole('button', { name: 'Search', exact: true })
+  if (await button.isVisible()) await button.click()
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('skill.eternal_screams')
 })
 

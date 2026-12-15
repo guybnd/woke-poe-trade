@@ -35,23 +35,12 @@ Rarity: Unique
 Screamcatcher
 Roaring Staff
 --------
-Requires: Level 50, 87 Int
---------
-Sockets: S S 
---------
 Item Level: 82
 --------
 Grants Skill: Level 18 Unleash
 Grants Skill: Level 18 Eternal Screams (Max Level 18)
 --------
 88(83-97)% more Spell Damage
-+30 to Intelligence
-+3 to Level of all Physical Spell Skills
-Debuffs you inflict have 27(20-30)% increased Slow Magnitude
-Deal no Elemental Damage
-Enemies Pinned by you are Pacified
-50% increased Pin Buildup
-Trigger Eternal Screams when you Pin a target
 `
 
 const CYCLONE_GEM = `Item Class: Skill Gems
