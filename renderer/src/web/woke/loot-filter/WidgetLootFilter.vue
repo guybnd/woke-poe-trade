@@ -92,7 +92,7 @@ import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
-import { canTurnOff, markSeen, noticeAction, visibleNotices } from './notices'
+import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices } from './notices'
 import { choiceLabel, copyChoices, dayLabel, oldPricesDays } from './noapp'
 import type { Notice } from './notices'
 import SampleCard from './SampleCard.vue'
@@ -391,23 +391,24 @@ const allNotes = computed<Notice[]>(() => {
   const out: Notice[] = []
   // Price moves re-tier a filter file that isn't ours; ours prices on Loot.
   const moves = props.config.ownBase ? store.reviewCount.value : store.plan.value?.moves.length ?? 0
-  if (moves) out.push({ id: 'prices', value: moves, tab: 'prices', text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
+  const tabOf = (id: string) => priceNoticeTab(id, props.config.ownBase === true)
+  if (moves) out.push({ id: 'prices', value: moves, tab: tabOf('prices'), text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
   // Only what the Prices list shows: small stacks the net catches aren't listed
   // there, and a note about them opened onto nothing.
   const caught = store.safetyCount.value - store.safetyStackCount.value
-  if (caught > 0) out.push({ id: 'safety', value: caught, tab: 'prices', text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
+  if (caught > 0) out.push({ id: 'safety', value: caught, tab: tabOf('safety'), text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
   if (store.netWithoutPrices.value && pricesSettled.value) {
     out.push({
       id: 'net-prices',
       value: store.safetyCount.value,
-      tab: 'prices',
+      tab: tabOf('net-prices'),
       text: store.safetyCount.value
         ? `No poe.ninja prices for this league yet. The safety net is using its last list of ${store.safetyCount.value}.`
         : 'No poe.ninja prices for this league yet, so the safety net is empty.'
     })
   } else if (store.pricesStale.value) {
     const hours = Math.round(store.priceAgeHours.value ?? 0)
-    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: 'prices', text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
+    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: tabOf('prices-old'), text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })

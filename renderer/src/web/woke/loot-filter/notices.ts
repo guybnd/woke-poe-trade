@@ -41,6 +41,14 @@ export function visibleNotices (list: Notice[], state: NoticeState): Notice[] {
   })
 }
 
+// The editor tab a price notice opens. On our own filter the Prices tab is
+// Review price moves, in every mode: the moves waiting go there; the safety
+// net and old prices are about its Loot tab. A filter file's Prices tab has
+// them all.
+export function priceNoticeTab (id: string, ours: boolean): 'prices' | 'currency' {
+  return ours && id !== 'prices' ? 'currency' : 'prices'
+}
+
 // What "Don't tell me about this" can silence, and the Prices tab can bring back.
 // An update stays: Got it holds it until the next version.
 export const TURN_OFF_IDS = ['safety', 'prices']

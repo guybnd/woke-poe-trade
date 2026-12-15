@@ -7,14 +7,23 @@ import { runOf } from '../shared/picks'
 // button has none.
 const box = (t: EventTarget | null | undefined) => t != null && typeof (t as { checked?: unknown }).checked === 'boolean' ? t as unknown as { checked: boolean } : null
 
-export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t: T) => boolean = () => false) {
+// `initial`: a row's tick until you set it yourself. It's read again each
+// time the list changes, so a row that turns doubtful (or would now hide an
+// item) loses a tick it only had by default.
+// `runs`: the rows on screen, in order, when the list counts rows you can't
+// see (a folded list): what a click's index and Shift + Click count over.
+export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t: T) => boolean = () => false, runs: () => T[] = list) {
   const ticked = reactive(new Map<string, boolean>())
+  // Rows you ticked or unticked yourself: they keep your tick.
+  const touched = new Set<string>()
+  const set = (t: T, on: boolean) => { ticked.set(key(t), on); touched.add(key(t)) }
   // The row shift + click counts from; cleared when the list changes under it.
   let last: number | null = null
   watch(list, (rows) => {
     last = null
-    for (const t of rows) if (!ticked.has(key(t))) ticked.set(key(t), initial(t))
+    for (const t of rows) if (!touched.has(key(t))) ticked.set(key(t), initial(t))
   }, { immediate: true })
+  watch(runs, () => { last = null })
 
   const isPicked = (t: T) => ticked.get(key(t)) === true
   const picked = computed(() => list().filter(isPicked))
@@ -22,7 +31,7 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   const some = computed(() => picked.value.length > 0 && !all.value)
 
   function where (want: (t: T) => boolean) {
-    for (const t of list()) ticked.set(key(t), want(t))
+    for (const t of list()) set(t, want(t))
     last = null
   }
 
@@ -38,12 +47,12 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   // box's new state. A box that isn't an <input> (a role="checkbox" button)
   // flips its row.
   function click (e: MouseEvent, n: number) {
-    const rows = list()
+    const rows = runs()
     if (n >= rows.length) return
     const el = box(e.target)
     const on = el ? el.checked : !isPicked(rows[n])
     const run = e.shiftKey && last != null && last < rows.length ? runOf(rows, rows[last], rows[n]) : null
-    for (const t of run ?? [rows[n]]) ticked.set(key(t), on)
+    for (const t of run ?? [rows[n]]) set(t, on)
     last = n
   }
 
@@ -55,13 +64,13 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
   }
   function toggleRows (rows: readonly T[]) {
     const on = stateOf(rows) !== 'all'
-    for (const t of rows) ticked.set(key(t), on)
+    for (const t of rows) set(t, on)
     last = null
   }
 
   // Rows that left the list (acted on) start fresh if they come back.
   function forget (rows: T[]) {
-    for (const t of rows) ticked.delete(key(t))
+    for (const t of rows) { ticked.delete(key(t)); touched.delete(key(t)) }
   }
 
   return { isPicked, picked, all, some, where, allOrNone, click, forget, stateOf, toggleRows }
