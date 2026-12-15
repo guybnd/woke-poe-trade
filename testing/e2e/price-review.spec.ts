@@ -14,12 +14,49 @@ import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 // what the fixtures' poe.ninja says (chaos in PoE 1, exalts in PoE 2). The
 // filter boots on Review all: on Automatic, the first build would take
 // today's prices for these big jumps at once.
-function seed (userData: string, collection: string, league: string, cat: string, was: Record<string, number>) {
-  const p: Record<string, number> = {}
+function seed (userData: string, collection: string, league: string, cat: string, was: Record<string, number>, keys: Record<string, number> = {}) {
+  const p: Record<string, number> = { ...keys }
   for (const [n, v] of Object.entries(was)) p[`${cat}|${n}`] = v
   const dir = path.join(userData, 'woke-docs', collection)
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'step-hold.json'), JSON.stringify({ league, p, s: {}, h: {} }))
+}
+
+// Unique bases, far from their price so they wait: under every unique
+// section (the fixtures decide which one each base lands in; the others are
+// never read), with the unique left out of an average where there is one.
+const UNIQUE_CATS = ['uniqchase', 'uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqbossmix', 'uniqspec', 'uniqfoul', 'uniques']
+function uniqueKeys (bases: string[], outs: string[], v: number): Record<string, number> {
+  const p: Record<string, number> = {}
+  for (const c of UNIQUE_CATS) for (const b of bases) for (const o of ['', ...outs]) p[`${c}|${b}${o ? `|${o}` : ''}`] = v
+  return p
+}
+
+// Guy's fixes after round 2 (2026-12-15): a unique base's name in unique
+// colour with the unique that sets its price (with its own item tooltip);
+// the section chips at their full height; the ! right after the name; prices
+// with their orb icon.
+async function uniqueRows (overlay: Overlay, label: string) {
+  const page = overlay.page
+  const row = page.locator('[data-price-review-row]').filter({ has: page.locator('[data-price-review-top]') }).first()
+  await expect(row, 'a unique base row').toBeVisible()
+  const colour = await row.locator('[data-price-review-name]').evaluate(el => [getComputedStyle(el).color, getComputedStyle(document.documentElement).getPropertyValue('--w-r-unique').trim()])
+  expect(colour[0], 'unique colour').not.toBe('rgb(255, 255, 255)')
+  await expect(row.locator('[data-price-review-name]')).toHaveClass(/w-rarity-unique/)
+  // Every price draws its orb.
+  await expect(page.locator('[data-price-review-new] img').first()).toBeVisible()
+  await expect(page.locator('[data-price-review-old] img').first()).toBeVisible()
+  // The chips stand at full height: no border through their text.
+  const chips = page.locator('[data-price-review-chips]')
+  await expect(chips).toBeVisible()
+  const crushed = await chips.evaluate(el => [...el.children].some(c => (c as HTMLElement).scrollHeight > (c as HTMLElement).clientHeight + 1 || c.getBoundingClientRect().bottom > el.getBoundingClientRect().bottom + 0.5))
+  expect(crushed, 'chips not squashed').toBe(false)
+  // The ! sits right after the name, not across the row.
+  const why = page.locator('[data-price-review-row]').filter({ has: page.locator('[data-price-review-why]') }).first()
+  const gap = await why.evaluate(r => r.querySelector('[data-price-review-why]')!.getBoundingClientRect().left - r.querySelector('[data-item-row]')!.getBoundingClientRect().right)
+  expect(gap, '! next to the name').toBeLessThan(12)
+  await row.scrollIntoViewIfNeeded()
+  await overlay.snap(`${label} prices tab, unique base rows`)
 }
 
 // WOKEPOET-998 and -1002 (Guy's picks, 2026-12-15, density=A, label=A):
@@ -144,6 +181,7 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await overlay.snap(`${label} prices tab, why it needs a second look`)
   await page.mouse.move(0, 0)
   await expect(card).toBeHidden()
+  await uniqueRows(overlay, label)
   const count = await rows.count()
   await oneLineRows(overlay, label, count)
   await topBar(overlay, label, count)
@@ -162,7 +200,8 @@ async function reviewMoves (overlay: Overlay, label: string) {
 }
 
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
-  seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', { 'Divine Orb': 2, 'Orb of Annulment': 2, 'Exalted Orb': 40, 'Vaal Orb': 3 })
+  seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', { 'Divine Orb': 2, 'Orb of Annulment': 2, 'Exalted Orb': 40, 'Vaal Orb': 3 },
+    uniqueKeys(['Leather Belt', 'Heavy Belt', 'Despot Axe', 'Onyx Amulet', 'Varnished Coat', 'Simple Robe'], ['Headhunter', 'Mageblood', 'Kingmaker'], 0.3))
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, review: true } } }] })
@@ -171,7 +210,8 @@ test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
 })
 
 test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
-  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': 1500, 'Divine Orb': 10, "Gemcutter's Prism": 6, 'Greater Exalted Orb': 90, 'Regal Orb': 5 })
+  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': 1500, 'Divine Orb': 10, "Gemcutter's Prism": 6, 'Greater Exalted Orb': 90, 'Regal Orb': 5 },
+    uniqueKeys(['Runemastered Familial Talisman', 'Runeforged Crescent Quarterstaff', 'Runeforged Familial Talisman', 'Crescent Quarterstaff', 'Familial Talisman'], [], 0.001))
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', fieldsGame: 'poe2', presets: { currency: { on: true, review: true } } }] })

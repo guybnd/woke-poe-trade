@@ -16,8 +16,9 @@ export function contrast (a: Colour, b: Colour): number {
   const x = lum(a); const y = lum(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
-// 13px small caps in a box: 3 is enough for a word this short.
-export const TAG_CONTRAST = 3
+// Thin 13px small caps on a light box read pale at 3 (Guy 2026-12-15: Big
+// and Tink on white): text contrast, 4.5.
+export const TAG_CONTRAST = 4.5
 
 export function readableTag (look: { text?: Colour, background?: Colour, border?: Colour | null }): { color: string, background: string, borderColor: string } {
   const bg = solid(look.background ?? DEFAULT_BG)
@@ -25,7 +26,11 @@ export function readableTag (look: { text?: Colour, background?: Colour, border?
   const border = look.border ? solid(look.border) : null
   if (contrast(text, bg) < TAG_CONTRAST) {
     if (border && contrast(border, bg) >= TAG_CONTRAST) text = border
-    else text = lum(bg) > 0.18 ? [20, 14, 8, 255] : [255, 255, 255, 255]
+    else {
+      const dark: Colour = [20, 14, 8, 255]
+      const light: Colour = [255, 255, 255, 255]
+      text = contrast(dark, bg) >= contrast(light, bg) ? dark : light
+    }
   }
   return { color: css(text), background: css(bg), borderColor: border ? css(border) : 'transparent' }
 }

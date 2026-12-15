@@ -3,7 +3,8 @@
 // one line, the doubt reason rounded like the change chip.
 import { describe, it, expect } from 'vitest'
 import { TAG_CONTRAST, contrast, readableTag } from '@/web/woke/loot-filter/step-tag'
-import { changeText, chipLine, doubtWhy } from '@/web/woke/loot-filter/price-review'
+import { changeText, chipLine, doubtWhy, topUniqueOf } from '@/web/woke/loot-filter/price-review'
+import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { currencyFullLook, defaultCurrency, scaled } from '@/web/woke/loot-filter/currency-weights'
 import type { Colour } from '@/web/woke/loot-filter/edits'
 
@@ -18,6 +19,14 @@ describe('step labels at full strength (label=A)', () => {
   it('pale text on a pale box takes the border colour (Big)', () => {
     const t = readableTag({ text: [240, 200, 188, 255], background: [246, 240, 230, 255], border: [184, 68, 28, 255] })
     expect(t.color).toBe('rgb(184, 68, 28)')
+  })
+
+  // Guy 2026-12-15: salmon text on white still read pale at 3:1.
+  it('salmon on white (3.3:1) takes the border, or dark text', () => {
+    const salmon: Colour = [226, 104, 80, 255]
+    expect(contrast(salmon, [255, 255, 255, 255])).toBeLessThan(TAG_CONTRAST)
+    expect(readableTag({ text: salmon, background: [255, 255, 255, 255], border: [184, 68, 28, 255] }).color).toBe('rgb(184, 68, 28)')
+    expect(readableTag({ text: salmon, background: [255, 255, 255, 255], border: [255, 255, 255, 255] }).color).toBe('rgb(20, 14, 8)')
   })
 
   it('with no usable border, black on light and white on dark', () => {
@@ -62,5 +71,23 @@ describe('the ! reason (reason=B)', () => {
   })
   it('a big drop is no jump', () => {
     expect(doubtWhy({ ref: 20, live: 1.3 }, null, null)).toBe('price moved')
+  })
+})
+
+describe('a unique base names its unique (Guy 2026-12-15)', () => {
+  const base = (extra: Partial<CurrencyItem>): CurrencyItem => ({ name: 'Crumbling Maul', cls: 'Two Hand Maces', type: 'uniques', tier: null, cat: 'uniqplain', chaos: 23, est: false, full: 1, ...extra })
+  it('PoE 2: the unique whose price it carries', () => {
+    expect(topUniqueOf(base({ top: 'Quecholli', of: 1 }))).toEqual({ name: 'Quecholli' })
+  })
+  it('PoE 1: a base priced by its average says so', () => {
+    expect(topUniqueOf(base({ name: 'Leather Belt', avg: true, of: 3 }))).toEqual({ name: 'Leather Belt', avg: true, of: 3 })
+  })
+  it('one unique on an average base: that unique, from its list', () => {
+    const uniques = [{ name: 'Headhunter', chaos: 9000, tier: null, counted: false, chase: true, out: true }, { name: 'Wurm\'s Molt', chaos: 2, tier: null, counted: true, chase: false, out: false }]
+    expect(topUniqueOf(base({ name: 'Leather Belt', avg: true, of: 1, uniques }))).toEqual({ name: 'Wurm\'s Molt' })
+  })
+  it('not a unique base: nothing', () => {
+    expect(topUniqueOf(base({ type: 'currency' as CurrencyItem['type'], top: 'x' }))).toBeNull()
+    expect(topUniqueOf(undefined)).toBeNull()
   })
 })

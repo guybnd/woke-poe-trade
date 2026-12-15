@@ -58,7 +58,10 @@
             <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.isPicked(m) }]" :aria-checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))" />
             <span :class="$style.nameCell">
               <WItemRow :item="tip(m)" :class="$style.moveItem">
-                <span class="text-sm w-trunc">{{ m.name }}</span>
+                <span class="text-sm w-trunc" :class="{ 'w-rarity-unique': isUnique(m) }" data-price-review-name>{{ m.name }}</span>
+                <!-- A unique base: the unique that sets its price (or the average it takes). -->
+                <span v-if="topOf(m)?.avg" class="text-xs w-dim w-trunc" :class="$style.top" data-price-review-top>· average of {{ topOf(m)!.of }} uniques</span>
+                <span v-else-if="topOf(m)" v-item-tip="{ name: topOf(m)!.name }" class="text-xs w-dim w-trunc" :class="$style.top" data-price-review-top>· {{ topOf(m)!.name }}</span>
               </WItemRow>
               <!-- Why it needs a second look, on hover (Guy's pick reason=B). -->
               <span v-if="g.id === 'second'" :class="$style.why" role="img" tabindex="0" :aria-label="helpPlain(whyHelp(m))" data-price-review-why
@@ -75,9 +78,9 @@
                 <StepLabel :step="m.to" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
               </span>
             </span>
-            <span class="w-num text-sm" :class="$style.old" data-price-review-old>{{ priceText(m.ref) }}</span>
+            <span class="w-num text-sm" :class="$style.old" data-price-review-old><WPriceText :text="priceText(m.ref)" /></span>
             <span class="w-faint text-xs" :class="$style.arrow">→</span>
-            <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new>{{ priceText(m.live) }}</span>
+            <span class="w-num text-sm" :class="[$style.new, m.live > m.ref ? $style.up : $style.down]" data-price-review-new><WPriceText :text="priceText(m.live)" /></span>
             <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]" :title="`${pctText(m)} on the price it counts at`" data-price-review-change>{{ changeText(m) }}</span>
             <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-review-week><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="trendUp(m) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
             <span v-else class="text-xs" :class="$style.noWeek" title="poe.ninja has no 7-day line for it yet: a doubt sign of its own" data-price-review-no-week>no week</span>
@@ -99,8 +102,8 @@
         <template v-if="isOpen('later')">
           <div v-for="m in snoozed" :key="m.key" :class="$style.row" data-price-review-snoozed>
             <span :class="$style.check" />
-            <WItemRow :item="tip(m)" :class="$style.item"><span :class="$style.nameCol"><span class="text-sm w-trunc">{{ m.name }}</span><span class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span></span></WItemRow>
-            <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">· now</span> {{ priceText(m.live) }}</span>
+            <WItemRow :item="tip(m)" :class="$style.item"><span :class="$style.nameCol"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': isUnique(m) }">{{ m.name }}</span><span class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span></span></WItemRow>
+            <span class="w-num text-sm" :class="$style.price"><WPriceText :text="priceText(m.ref)" /> <span class="w-faint">· now</span> <WPriceText :text="priceText(m.live)" /></span>
             <span class="text-xs w-dim">asks again {{ untilText(m.snoozed!) }}</span>
             <span class="grow" />
             <WButton size="sm" variant="ghost" :title="`Ask about ${m.name} now`" @click="answer([m], 'unkeep')">Ask now</WButton>
@@ -119,8 +122,8 @@
             <span :class="$style.check" />
             <WItemRow :item="tip(m)" :class="$style.item">
               <span :class="$style.nameCol">
-                <span class="text-sm w-trunc">{{ m.name }}</span>
-                <span class="text-xs w-faint w-trunc">kept<template v-if="m.keptAt != null"> {{ daysAgo(m.keptAt) }}</template> at {{ priceText(m.ref) }} · market now {{ priceText(m.live) }}</span>
+                <span class="text-sm w-trunc" :class="{ 'w-rarity-unique': isUnique(m) }">{{ m.name }}</span>
+                <WPriceText class="text-xs w-faint w-trunc" :text="`kept${m.keptAt != null ? ` ${daysAgo(m.keptAt)}` : ''} at ${priceText(m.ref)} · market now ${priceText(m.live)}`" />
               </span>
             </WItemRow>
             <span v-item-tip="tip(m)" :class="$style.looks"><StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
@@ -137,7 +140,7 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, reactive, ref, useCssModule } from 'vue'
 import type { FunctionalComponent } from 'vue'
-import { WButton, WChip, WItemRow, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
+import { WButton, WChip, WItemRow, WPriceText, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
@@ -153,7 +156,7 @@ import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
 import { readableTag } from './step-tag'
-import { byJump, byWorth, changeText, chipLine, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
+import { byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
 import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -300,6 +303,9 @@ const tips = computed(() => {
   return new Map(props.store.priceReview.value.map(m => [m.key, m.item ? lootTipRef(m.item, breakdown, min) : { name: m.name }]))
 })
 const tip = (m: PriceReview) => tips.value.get(m.key) ?? { name: m.name }
+// A unique base drops in unique colour; its name says so (Guy 2026-12-15).
+const isUnique = (m: PriceReview) => m.item?.type === 'uniques'
+const topOf = (m: PriceReview) => topUniqueOf(m.item)
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 // Each price in its own unit: divines once it's worth one, with the live rate
@@ -413,6 +419,8 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 .help:hover, .help:focus-visible { color: var(--w-accent); }
 /* One line of chips: All, the 5 biggest, More (Guy's pick chips=A). */
 .chips {
+  /* Its own height: in the tab's column it would squash (overflow hidden lets it shrink). */
+  flex: none;
   display: flex;
   flex-wrap: nowrap;
   gap: 4px;
@@ -531,6 +539,10 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   gap: 6px;
   min-width: 0;
 }
+/* The name block takes only its text, so the ! sits right after the name
+   (a WItemRow is 100% wide). */
+.nameCell > .moveItem { width: auto; flex: 0 1 auto; }
+.top { flex: 0 1000 auto; min-width: 0; }
 .moveItem {
   display: flex;
   align-items: center;

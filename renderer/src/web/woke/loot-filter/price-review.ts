@@ -107,6 +107,16 @@ export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFin
   return own ? { row: own, of: top!.name } : null
 }
 
+// The unique a unique base's row names (Guy 2026-12-15): the one whose
+// price it carries, or for a base priced by its average drop, that average.
+export function topUniqueOf (it: CurrencyItem | undefined): { name: string, avg?: true, of?: number } | null {
+  if (it?.type !== 'uniques') return null
+  if (it.avg && (it.of ?? 0) > 1) return { name: it.name, avg: true, of: it.of }
+  if (it.top) return { name: it.top }
+  const top = [...(it.uniques ?? [])].filter(u => !u.out).sort((a, b) => b.chaos - a.chaos)[0]
+  return top ? { name: top.name } : null
+}
+
 export interface MoveTrust {
   // The week's prices (chaos each, today last), when poe.ninja has a line.
   week: number[]
