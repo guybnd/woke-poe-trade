@@ -1,0 +1,1 @@
+- PoE 2 price check: anointments ("Allocates ...") copied with the advanced item text (Ctrl+Alt+C) now get their filter. They were read as plain mods and left out of the search.

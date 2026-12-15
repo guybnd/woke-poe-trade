@@ -283,6 +283,8 @@ export interface TranslationDict {
   GRANTS_SKILL?: string
   WAYSTONE_TIER?: string
   FRACTURED_ITEM?: string
+  // "{ Enhancement }", the advanced copy's header over an anointment
+  ENCHANT_MODIFIER?: string
   WAYSTONE_REVIVES?: string
   WAYSTONE_PACK_SIZE?: string
   WAYSTONE_MAGIC_MONSTERS?: string

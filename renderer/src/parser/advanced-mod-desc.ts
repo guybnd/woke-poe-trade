@@ -78,6 +78,12 @@ export function parseModInfoLine (line: string): ModifierInfo {
       case _$.RARE_ONLY_SUFFIX:
         mechanic = ModifierMechanic.RareOnly; break
     }
+    // PoE 2's advanced copy heads an anointment ("Allocates Touch of the
+    // Grave") with "{ Enhancement }": it's the enchantment the plain copy marks
+    // " (enchant)". Read as an explicit, the anointment got no filter.
+    if (_$.ENCHANT_MODIFIER && match.groups!.type === _$.ENCHANT_MODIFIER) {
+      type = ModifierType.Enchant
+    }
 
     // Some languages write both rare-only lines the same way, so the line
     // can't tell prefix from suffix there.

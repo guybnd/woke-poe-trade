@@ -1,0 +1,13 @@
+Item Class: Amulets
+Rarity: Normal
+Twisted Amulet
+--------
+Item Level: 75
+--------
+{ Enhancement }
+Allocates Touch of the Grave
+{ Enhancement }
+Allocates Shattering Claws
+--------
+{ Implicit Modifier }
+-1 Prefix Modifier allowed
