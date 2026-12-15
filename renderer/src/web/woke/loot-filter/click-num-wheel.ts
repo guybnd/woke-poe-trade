@@ -20,6 +20,18 @@ export function wheelNext (cur: number, deltaY: number, opts: { step: number | '
   return Math.max(opts.min, next)
 }
 
+// The wheel over a number not clicked into scrolls what holds it, as over
+// any text. Chromium itself steps a hovered number box (and that step never
+// saved), so ClickNum stops the wheel there and scrolls on its behalf.
+export function scrollPast (el: Element, deltaY: number, deltaMode = 0): void {
+  const px = deltaY * (deltaMode === 1 ? 40 : deltaMode === 2 ? 400 : 1)
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { p.scrollBy({ top: px }); return }
+  }
+  document.scrollingElement?.scrollBy({ top: px })
+}
+
 // Wheel events to notches: a mouse notch is one event of about 100 pixels; a
 // touchpad sends many small ones. Small ones add up until they make half a
 // notch, and one event is never more than one step, so a swipe isn't dozens

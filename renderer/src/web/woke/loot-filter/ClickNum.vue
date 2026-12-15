@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue'
-import { wheelNext, wheelNotches, wheelSaver } from './click-num-wheel'
+import { scrollPast, wheelNext, wheelNotches, wheelSaver } from './click-num-wheel'
 
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
@@ -38,10 +38,11 @@ onBeforeUnmount(() => saver.flush())
 const notch = wheelNotches()
 function wheel (e: WheelEvent) {
   const box = el.value
-  // Only a clicked-into number takes the wheel (#1565): over one you haven't
-  // clicked into, the page scrolls as usual.
-  if (!box || document.activeElement !== box) return
+  if (!box) return
   e.preventDefault()
+  // Only a clicked-into number takes the wheel (#1565): over one you haven't
+  // clicked into, the page scrolls as usual (the browser would step it).
+  if (document.activeElement !== box) { scrollPast(box, e.deltaY, e.deltaMode); return }
   // One step a notch: a touchpad's small deltas add up to one.
   const dir = notch(e.deltaY, e.deltaMode, e.timeStamp)
   if (!dir) return

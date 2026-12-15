@@ -84,9 +84,9 @@ describe('ClickNum wheel', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../src/web/woke/loot-filter/ClickNum.vue'), 'utf8')
     expect(src).toMatch(/@wheel="wheel"/)
     expect(src).toMatch(/wheelSaver\(n => \{[\s\S]*?emit\('set', n\)/)
-    // Not clicked into: back before preventDefault, so the page scrolls.
+    // Not clicked into: no step (the browser's own is stopped too), the page scrolls.
     const wheel = /function wheel \(e: WheelEvent\) \{[\s\S]*?\n\}/.exec(src)![0]
-    expect(wheel).toMatch(/if \(!box \|\| document\.activeElement !== box\) return\s+e\.preventDefault\(\)/)
+    expect(wheel).toMatch(/e\.preventDefault\(\)[\s\S]*?if \(document\.activeElement !== box\) \{ scrollPast\(box, e\.deltaY, e\.deltaMode\); return \}[\s\S]*?notch\(e\.deltaY/)
     expect(wheel).toMatch(/notch\(e\.deltaY/)
   })
 })

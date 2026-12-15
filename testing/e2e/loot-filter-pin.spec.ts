@@ -80,16 +80,11 @@ async function showMePin (overlay: Overlay, game: string) {
     await page.mouse.move(5, 5)
     await (await overlay.whatsNewLine('pin a Loot tab row')).getByRole('button', { name: 'Show me' }).click()
   }
-  // The first Show me opens the editor on the Loot tab at Regal Orb's row
-  // (a cold load can outlast the flash's few seconds of retries).
+  // Show me opens the editor on the Loot tab at Regal Orb's row and flashes
+  // the row's pin (the line then leaves the dock: one try).
   await showMe()
   const row = page.locator('[data-currency-item="Regal Orb"]')
   await expect(row).toBeVisible({ timeout: 20_000 })
-  // From another tab, with the editor loaded: Show me brings the Loot tab and
-  // the row back, and flashes the row's pin.
-  await page.getByRole('tab', { name: 'Gear' }).click()
-  await expect(row).toBeHidden()
-  await showMe()
   const pin = row.locator('[data-loot-pin]')
   await expect(pin).toHaveAttribute('data-goto-flashed', '', { timeout: 10_000 })
   await expect(pin).toHaveCSS('opacity', '1')

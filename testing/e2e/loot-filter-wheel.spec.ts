@@ -22,12 +22,22 @@ async function wheelSaves (overlay: Overlay, label: string, game: string) {
   const before = Number(await box.inputValue())
 
   // Hovered, not clicked into: the wheel is the page's, the number stays (on
-  // master it stepped and saved: scrolling the list changed points).
+  // master it stepped and saved: scrolling the list changed points). What
+  // holds it scrolls, when it has room to.
+  const scroller = () => box.evaluate(el => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return { top: p.scrollTop, room: p.scrollHeight - p.clientHeight }
+    }
+    return null
+  })
   await box.hover()
-  await page.mouse.wheel(0, -100)
+  const was = await scroller()
+  await page.mouse.wheel(0, 100)
   await page.waitForTimeout(800)
   await expect(box).toHaveValue(String(before))
   await expect(box).not.toBeFocused()
+  if (was && was.room > was.top) expect((await scroller())!.top).toBeGreaterThan(was.top)
 
   // Clicked into: two notches up, then the wheel rests.
   await box.click()
