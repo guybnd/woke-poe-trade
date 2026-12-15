@@ -26,6 +26,14 @@ history:
       (1012). Worktrees under E:\Git\woke\wt\. Each opens a PR with Proof; the
       coordinator reviews and merges.
     id: a-2026-12-15t07-34-35-903z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T08:04:04.820Z'
+    comment: >-
+      Follow-up found while fixing 1009: PoE 2 Alt+F listed unique flasks as
+      unpriced (same variant-only lookup in Loot2Card.vue). Fixed and merged in
+      https://github.com/guybnd/woke-poe-trade/pull/1590.
+    id: a-2026-12-15t08-04-04-820z
 subtasks:
   - WOKEPOET-1009
   - WOKEPOET-1010
