@@ -14,7 +14,7 @@ import { STATS_ITERATOR } from '@/assets/data'
 import { createFilters } from '@/web/price-check/filters/create-item-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { addedModFrom, buildAddIndex, AddEntry } from '@/web/woke/price-insight/add-mod-search'
-import { addGroup, addedGroupsOf, groupRange, removeGroup, usesWeighted } from '@/web/price-check/filters/added-groups'
+import { addGroup, addedGroupsOf, addedShown, groupRange, removeGroup, usesWeighted } from '@/web/price-check/filters/added-groups'
 import type { AddedMod, ItemFilters } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
@@ -148,6 +148,19 @@ describe('Added mod groups', () => {
     const str = pseudo('+# total to Strength', 30); str.group = 7
     filters.addedMods = [str]
     expect(createTradeRequest(filters, []).query.stats[0].filters).toContainEqual(expect.objectContaining({ id: STR }))
+  })
+
+  it('the Added list shows for a lone first group that is not a plain And, even empty', () => {
+    // Nothing added, a plain And: hidden until + group opens it.
+    expect(addedShown({}, false)).toBe(false)
+    expect(addedShown({}, true)).toBe(true)
+    // "+ group" → Not, then another preset (selectPreset carries the groups,
+    // and the open state resets): on master the list went, and the main add
+    // line added into the unseen Not group.
+    expect(addedShown({ addedGroups: [{ id: 0, type: 'not', min: '', max: '' }] }, false)).toBe(true)
+    expect(addedShown({ addedGroups: [{ id: 0, type: 'and', min: '', max: '' }] }, false)).toBe(false)
+    expect(addedShown({ addedGroups: [{ id: 0, type: 'and', min: '', max: '' }, { id: 1, type: 'not', min: '', max: '' }] }, false)).toBe(true)
+    expect(addedShown({ addedMods: [pseudo('+# total to Strength', 30)] }, false)).toBe(true)
   })
 
   it('only Count and the weighted sums take a group range', () => {

@@ -327,7 +327,9 @@ export function orbsFromRates (kept: Category[], cores: Array<{ exchange: boolea
 // cheapest base, so last league's guess for one base undercut the live price
 // of another (15 Dec: 134 uniques, Alpha's Howl's Armoured Cap beside its
 // Plumed Cap). A unique with only thin rows (under MIN_LISTINGS) keeps its
-// stand-in: in a league's first hours that's most of them.
+// stand-in: in a league's first hours that's most of them. So does one
+// priced only on a Runemastered or Runeforged copy: the copy's price isn't
+// the plain unique's, so its plain base keeps last league's guess.
 function estBlocks (table: Day1Table2, live: Category[]): string[] {
   const listed = new Set<string>()
   const priced = new Set<string>()
@@ -336,7 +338,7 @@ function estBlocks (table: Day1Table2, live: Category[]): string[] {
     for (const r of c.rows) {
       priced.add(`${r.name}
 ${r.variant ?? ''}`)
-      if (c.type.startsWith('Unique')) listed.add(r.name)
+      if (c.type.startsWith('Unique') && !(r.variant && RUNIC_BASE.test(r.variant))) listed.add(r.name)
       if (c.type === 'Currency' && r.name === 'Divine Orb') divine = r.chaos
     }
   }

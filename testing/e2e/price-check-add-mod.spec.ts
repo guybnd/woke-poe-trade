@@ -191,6 +191,27 @@ test(`${game}: + group with nothing added opens the first group's menu, no empty
   await expect(panel.locator('[data-added-group]').nth(0).locator('[data-added-mod]')).toHaveCount(1)
   await overlay.snap(`${game} first group menu`)
 })
+
+// Items with a second preset (Base item: item level 82 and up, not finished).
+test(`${game}: an empty Not first group stays on show after switching preset`, async ({ overlay }) => {
+  await routeTrade(overlay, g)
+  await overlay.boot(g.boot)
+  await overlay.copyItem(game === 'poe1' ? 'items/rare-ring.txt' : 'poe2/RareBuckler.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
+
+  await panel.locator('[data-add-group]').click()
+  await panel.locator('[data-type-option="not"]').click()
+  await expect(panel.locator('[data-added-group]')).toHaveAttribute('data-added-group', 'not')
+  // Another preset takes the groups along: the Not group, empty, still shows,
+  // so the add line under it plainly adds into Not (before, the list went
+  // and the add line added into the unseen Not group).
+  await panel.locator('[data-trade-presets]').getByText('Base item', { exact: true }).click()
+  await expect(panel.locator('[data-added-group]')).toHaveCount(1)
+  await expect(panel.locator('[data-added-group]')).toHaveAttribute('data-added-group', 'not')
+  await expect(panel.locator('[data-group-type]')).toContainText('Not')
+  await overlay.snap(`${game} Not group after a preset switch`)
+})
 }
 
 async function routeTrade (overlay: any, g: { api: string }) {

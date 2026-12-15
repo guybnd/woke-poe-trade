@@ -35,6 +35,14 @@ export function addedGroupsOf (filters: Pick<ItemFilters, 'addedGroups'>): Added
   return filters.addedGroups?.length ? filters.addedGroups : [newGroup(FIRST_GROUP)]
 }
 
+// The Added list shows once there is something in it: a mod, a second group,
+// or a first group that isn't a plain And (a Not with nothing in it yet still
+// says the add line adds into Not). `opened`: "+ group" just opened it.
+export function addedShown (filters: Pick<ItemFilters, 'addedMods' | 'addedGroups'>, opened: boolean): boolean {
+  const groups = addedGroupsOf(filters)
+  return !!filters.addedMods?.length || groups.length > 1 || groups[0].type !== 'and' || opened
+}
+
 // A mod whose group is gone (or missing) sits in the first group.
 export function groupOfMod (mod: AddedMod, groups: AddedGroup[]): number {
   const id = mod.group ?? FIRST_GROUP

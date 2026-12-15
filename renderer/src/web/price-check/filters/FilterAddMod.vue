@@ -3,7 +3,7 @@
        They sit in the trade site's stat groups (And, Not, If, Count, Weighted sum; pick B
        on the stat groups page). Adding, ticking or typing a number never searches: it waits for Search. -->
   <div ref="root" class="w-add" data-add-mod data-goto-spot="add-mod">
-    <template v-if="mods.length || groups.length > 1 || firstShown">
+    <template v-if="addedShown(filters, firstShown)">
       <div class="w-add-sec">Added</div>
       <div v-for="g in groups" :key="g.id" class="w-add-group" :class="`w-add-g-${g.type}`"
         :data-added-group="g.type" @focusout="onMenuFocusOut($event, g.id)">
@@ -72,7 +72,7 @@ import { STAT_BY_REF_V2 } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, ItemFilters } from './interfaces'
 import { ADD_KINDS, AddHit, addedModFrom } from '@/web/woke/price-insight/add-mod-search'
-import { GROUP_TYPES, addGroup, addedGroupsOf, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
+import { GROUP_TYPES, addGroup, addedGroupsOf, addedShown, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
 import { hostRequest } from '@/web/woke/shared/host'
 import AddModSearch from './AddModSearch.vue'
 

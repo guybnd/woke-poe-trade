@@ -189,7 +189,7 @@
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span><span v-else-if="r.it.held" :class="$style.est" data-loot-held> {{ r.it.held.review ? 'waits' : r.it.held.kept ? 'kept' : r.it.held.snoozed != null ? 'later' : 'held' }}<template v-if="r.it.held.live > 0 && r.it.held.ref"> · now {{ chaosText(r.it.chaos * r.it.held.live / r.it.held.ref) }}</template></span></template>
             </span>
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
-              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" :data-goto-spot="r.pinnable && !r.pinned && !sg.step && !sg.off ? 'loot-pin' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
+              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
               <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
             </span>
@@ -197,7 +197,7 @@
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
             </span>
             <button v-if="r.pinnable" type="button" :class="[$style.pin, { [$style.pinOn]: r.pinned }]" :aria-pressed="r.pinned" :aria-label="`Always show ${rowName(r.it)}`"
-              :title="r.pinned ? 'Always shows: every stack, at least Small. Click to let the price decide again' : 'Always show: every stack shows, at least Small, at every Strictness'" data-loot-pin @click.stop="togglePin(r.it.name)" @keydown.stop><i class="fas fa-thumbtack" aria-hidden="true" /></button><span v-else />
+              :title="r.pinned ? 'Always shows: every stack, at least Small. Click to let the price decide again' : 'Always show: every stack shows, at least Small, at every Strictness'" data-loot-pin :data-goto-spot="r.it.name === focusItem ? 'loot-pin' : undefined" @click.stop="togglePin(r.it.name)" @keydown.stop><i class="fas fa-thumbtack" aria-hidden="true" /></button><span v-else />
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
           <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
@@ -264,6 +264,7 @@ import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { MAP_STYLES, PALETTES } from './currency-weights'
 import { heldTitle, withHold } from './step-hold'
+import { pinEdit, pinnable, pinnedOf, tickEdit, withoutOff } from './row-pin'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
@@ -441,7 +442,7 @@ const rows = computed(() => items.value
     const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
     const faint = faintActive.value && !forcedHidden(it, c.value)
     const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
-    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: it.type !== 'gold' && edit?.step == null && fixedOf(it, edit, sectionMode(c.value, it.cat)) == null, under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
+    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: pinnable(edit, { gold: it.type === 'gold', fixed: fixedOf(it, withoutOff(edit), sectionMode(c.value, it.cat)) != null }), under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
   })
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
@@ -824,12 +825,9 @@ function toggleCollect (name: string) {
 }
 // Always show (Guy's pin, 2026-12-15, WOKEPOET-1004): every stack shows, at
 // least Small, whatever its price or Strictness. The same as the editor's
-// stack of 1. Pinning a row you'd unticked shows it again.
-const pinnedOf = (e: ItemEdit | undefined) => e?.supply === 1
+// stack of 1. Pinning a row you'd unticked shows it again (row-pin.ts).
 function togglePin (name: string) {
-  const { supply, step, ...rest } = c.value.items[name] ?? {}
-  const keep = step != null && step !== 0 ? { ...rest, step } : rest
-  setEdit(name, supply === 1 ? (Object.keys(keep).length ? keep : null) : { ...keep, supply: 1 })
+  setEdit(name, pinEdit(c.value.items[name]))
 }
 // Every row's tick box (Guy 2026-11-28, the Jewels way on every section):
 // the header decides for all rows; untick hides this one (its own Off,
@@ -848,9 +846,9 @@ function rowTip (it: CurrencyItem): string {
   if (rowLocked(it)) return 'This section is on Hide. Set its header to show its rows'
   return c.value.items[it.name]?.step === 0 ? 'Hidden by you. Tick to follow the section again' : 'Shows in maps. Untick to hide this one'
 }
+// Unticking a pinned row takes its pin off too (row-pin.ts).
 function toggleOn (name: string) {
-  const { step, ...rest } = c.value.items[name] ?? {}
-  setEdit(name, step === 0 ? (Object.keys(rest).length ? rest : null) : { ...rest, step: 0 })
+  setEdit(name, tickEdit(c.value.items[name]))
 }
 function setEdit (name: string, e: ItemEdit | null) {
   const next = Object.fromEntries(Object.entries(c.value.items).filter(([k]) => k !== name))
@@ -1040,7 +1038,8 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .star:hover { color: #e8c96a; }
 .starOn { color: #f0c040; }
 .pin { background: none; border: 1px solid transparent; border-radius: var(--w-r-sm); padding: 0; width: 18px; height: 18px; color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); opacity: 0; }
-.row:hover .pin, .pin:focus-visible, .pinOn { opacity: 1; }
+/* What's new's Show me flashes the pin of the row it opens (loot-pin): seen. */
+.row:hover .pin, .pin:focus-visible, .pinOn, .pin[data-goto-flashed] { opacity: 1; }
 .pin:hover { color: #e8c96a; border-color: var(--w-line); }
 .pinOn { color: #ffe196; background: #4a3f22; border-color: #a08d5e; }
 .segPin { cursor: pointer; }

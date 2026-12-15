@@ -1,19 +1,46 @@
-// The mouse wheel over a ClickNum (hovered or clicked into): each notch steps
-// the number (as the browser's own number box does), and the steps save
-// together once the wheel rests, through the same `set` as a typed number.
-// Before, the box changed on screen but nothing saved until Enter.
+// The mouse wheel over a clicked-into ClickNum (#1565): each notch steps the
+// number (as the browser's own number box does), and the steps save together
+// once the wheel rests, through the same `set` as a typed number. Before, the
+// box changed on screen but nothing saved until Enter. Over a number you
+// haven't clicked into, the wheel scrolls the page.
 
 export const WHEEL_SAVE_MS = 400
 
 // The number one wheel notch gives: up adds a step, down takes one away.
 // `step: 'any'` steps by 1, as the browser does. Unsigned numbers keep above
-// zero (their smallest is `min`).
+// zero (their smallest is `min`). Up from that smallest goes back on the
+// whole steps: 1 down to 0.01 and up again is 1, not 1.01.
 export function wheelNext (cur: number, deltaY: number, opts: { step: number | 'any', min: number, signed: boolean }): number | null {
   if (!deltaY || !Number.isFinite(cur)) return null
   const step = opts.step === 'any' ? 1 : opts.step
-  const next = Number((cur + (deltaY < 0 ? step : -step)).toPrecision(12))
+  const tidy = (n: number) => Number(n.toPrecision(12))
+  if (!opts.signed && deltaY < 0 && cur <= opts.min) return tidy(Math.max(opts.min, (Math.floor(opts.min / step) + 1) * step))
+  const next = tidy(cur + (deltaY < 0 ? step : -step))
   if (opts.signed) return next
   return Math.max(opts.min, next)
+}
+
+// Wheel events to notches: a mouse notch is one event of about 100 pixels; a
+// touchpad sends many small ones. Small ones add up until they make half a
+// notch, and one event is never more than one step, so a swipe isn't dozens
+// of steps. A pause or a turn the other way starts the count again. Gives
+// the step's direction as a deltaY sign (-1 up, 1 down), or 0 for none yet.
+export const WHEEL_NOTCH_PX = 50
+const WHEEL_IDLE_MS = 300
+export function wheelNotches () {
+  let sum = 0
+  let last = -Infinity
+  return (deltaY: number, deltaMode = 0, at = Date.now()): -1 | 0 | 1 => {
+    // Lines and pages (Firefox, some mice) to pixels.
+    const px = deltaY * (deltaMode === 1 ? 40 : deltaMode === 2 ? 400 : 1)
+    if (at - last > WHEEL_IDLE_MS || Math.sign(px) !== Math.sign(sum)) sum = 0
+    last = at
+    sum += px
+    if (Math.abs(sum) < WHEEL_NOTCH_PX) return 0
+    const dir = sum < 0 ? -1 : 1
+    sum = 0
+    return dir
+  }
 }
 
 // A burst of notches is one change: the last number saves WHEEL_SAVE_MS after
