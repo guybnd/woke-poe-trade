@@ -79,6 +79,17 @@ export function canBe2 (uniques: string[], price: (name: string) => number | nul
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || a.name.localeCompare(b.name))
 }
 
+// What a unique can be worth when it lies unidentified on `base`: poe.ninja's
+// row for it on that base, else its row by name (Prices.ts findRowByName: a
+// unique flask's plain row, never a Runemastered copy while it has another).
+export interface UniqueRows2 {
+  findPriceByQuery: (q: { ns: string, name: string, variant: string | undefined }) => { chaos: number } | null
+  findRowByName: (ns: string, name: string) => { chaos: number } | null
+}
+export function uniquePrice2 (base: string, ninja: UniqueRows2): (name: string) => number | null {
+  return name => (ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findRowByName('UNIQUE', name))?.chaos ?? null
+}
+
 // ---- quick keys and "its own rule" ----
 
 const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']
