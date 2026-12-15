@@ -7,6 +7,7 @@
 import type { Locator } from '@playwright/test'
 import { test, expect } from './harness'
 import { DIVINE, poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { openEditor } from './loot-filter-kit'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -82,13 +83,17 @@ test('PoE 2: the divine rate is an orb and its exalts, a click shows it in chaos
   await captionFits(panel, corrupted)
 })
 
-test('PoE 2: the loot filter chip reads Filter: ✓ for an item the filter shows', async ({ overlay }) => {
+test('PoE 2: the loot filter chip reads Filter: ✓ for an item the filter shows', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   await overlay.boot({
     game: 'poe2',
     patch: poe2League,
     widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }]
   })
+  // The editor loads our own PoE 2 filter, which the price check's chip reads.
+  await openEditor(overlay, fakeApp)
+  await expect(overlay.page.getByRole('tab', { name: 'Gear' })).toBeVisible({ timeout: 30_000 })
+  fakeApp.focusGame(true)
   await overlay.copyItem(DIVINE)
   const panel = overlay.widget('price-check')
   // PoE 2's price check uses the same chip as PoE 1's, on our own PoE 2 filter.
