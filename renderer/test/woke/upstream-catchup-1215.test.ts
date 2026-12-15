@@ -93,7 +93,8 @@ You can apply 2 Maximum Impales on targets (fractured)
   })
 
   it('gives Lesser Charging Rune its socket effect', () => {
-    expect(Data.ITEM_BY_REF('ITEM', 'Lesser Charging Rune')?.[0]?.augment?.[0]).toMatchObject({ string: '#% increased Runic Ward Regeneration Rate', values: [8] })
+    const rune = Data.ITEM_BY_REF('ITEM', 'Lesser Charging Rune')?.[0] as { augment?: Array<{ string: string, values: number[] }> } | undefined
+    expect(rune?.augment?.[0]).toMatchObject({ string: '#% increased Runic Ward Regeneration Rate', values: [8] })
   })
 
   it('knows the exchange-only items by their trade tag', () => {
