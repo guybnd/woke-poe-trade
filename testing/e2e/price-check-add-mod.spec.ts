@@ -193,9 +193,10 @@ test(`${game}: + group with nothing added opens the first group's menu, no empty
 })
 
 // Items with a second preset (Base item: item level 82 and up, not finished).
+// The rows layout: the game-style window keeps its preset switch out of view.
 test(`${game}: an empty Not first group stays on show after switching preset`, async ({ overlay }) => {
   await routeTrade(overlay, g)
-  await overlay.boot(g.boot)
+  await overlay.boot(game === 'poe1' ? {} : g.boot)
   await overlay.copyItem(game === 'poe1' ? 'items/rare-ring.txt' : 'poe2/RareBuckler.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
