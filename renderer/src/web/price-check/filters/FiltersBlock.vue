@@ -38,10 +38,19 @@
       <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
         <!-- woke: weapon/armour numbers (stat-header.ts); its picked numbers are the rows under it. -->
         <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader" />
-        <template v-for="{ filter, i } of shownStats">
+        <template v-for="{ filter, i, fold, head } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && sepBefore.has(i)" :key="`sep_${i}`" class="w-poe-sep" />
-          <filter-group v-if="filter.group" :key="`group_${filter.meta.tag}_${filter.meta.text}`"
+          <!-- woke: a folding section's heading (folds.ts), with how many of its rows search. -->
+          <button v-if="head" :key="`fold_${fold}`" type="button" :class="$style.foldHead" :data-fold="fold"
+            :data-goto-spot="fold === 'skill' ? 'skill-fold' : undefined"
+            :aria-expanded="isOpen(fold)" @click="toggleFold(fold)">
+            <i :class="isOpen(fold) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" />
+            <span>{{ FOLD_LABEL[fold] }}</span>
+            <span :class="$style.foldCount">{{ foldCount(fold) }}</span>
+          </button>
+          <template v-if="!isOpen(fold)" />
+          <filter-group v-else-if="filter.group" :key="`group_${filter.meta.tag}_${filter.meta.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :group="filter"
             :item="item" />
@@ -56,7 +65,7 @@
             :filter="filter"
             :item="item"
             :poe="poeMode" />
-          <filter-sources v-if="!filter.group && sourcesShown.has(filter)"
+          <filter-sources v-if="isOpen(fold) && !filter.group && sourcesShown.has(filter)"
             :key="`src_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :filter="filter"
@@ -98,6 +107,7 @@ import { ItemFilters, FilterOrGroup, StatFilter } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
+import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 
 export default defineComponent({
   name: 'FiltersBlock',
@@ -275,6 +285,32 @@ export default defineComponent({
       }
       return out
     })
+    // Folding sections (folds.ts). Headings only when the list has more than one section,
+    // so an item with just mods looks as it did.
+    const foldRows = computed(() => shownStats.value.map((r, k, all) => {
+      const fold = foldOf(r.filter)
+      return { ...r, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
+    }))
+    const foldHeads = computed(() => new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
+    // Sections with a row ticked when the item (or preset) loaded: open, whatever was left folded.
+    const forcedOpen = shallowRef(new Set<FoldKey>())
+    watch(() => props.stats, stats => { forcedOpen.value = autoOpen(stats) }, { immediate: true })
+    const isOpen = (key: FoldKey) => !foldHeads.value || !folded.value[key] || forcedOpen.value.has(key)
+    function toggleFold (key: FoldKey) {
+      const open = isOpen(key)
+      folded.value = { ...folded.value, [key]: open }
+      if (open && forcedOpen.value.has(key)) {
+        const next = new Set(forcedOpen.value)
+        next.delete(key)
+        forcedOpen.value = next
+      }
+    }
+    // "1/3": rows that search, of the section's rows on show.
+    function foldCount (key: FoldKey): string {
+      const rows = shownStats.value.filter(r => foldOf(r.filter) === key).map(r => r.filter)
+      return `${rows.filter(isTicked).length}/${rows.length}`
+    }
+
     // The rows a gold separator goes above.
     const sepBefore = computed(() => {
       const out = new Set<number>()
@@ -294,6 +330,11 @@ export default defineComponent({
       poeKit,
       statHeader,
       shownStats,
+      foldRows,
+      isOpen,
+      toggleFold,
+      foldCount,
+      FOLD_LABEL,
       sepBefore,
       openRowMenu (e: MouseEvent) {
         const row = (e.target as HTMLElement).closest<HTMLElement>('[data-stat-row]')
@@ -382,6 +423,22 @@ export default defineComponent({
   white-space: nowrap;
   color: var(--w-dim);
 }
+/* A folding section's heading (folds.ts). */
+.foldHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 2px;
+  font-size: .8em;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--w-dim);
+  border-bottom: 1px solid var(--w-line);
+}
+.foldHead:hover { color: var(--w-fg); }
+.foldHead i { width: 10px; font-size: .9em; }
+.foldCount { margin-left: auto; text-transform: none; }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }
 .hiddenRow:hover { opacity: .85; }

@@ -31,6 +31,8 @@ export interface ListingItem {
   // not rarities, such as 3.30 Viscera (frame type 15, "Normal").
   rarity?: string
   ilvl?: number
+  // PoE 2: [{ name: "Grants Skill", values: [["Level 17 [Unleash|Unleash]", 0]] }].
+  grantedSkills?: Array<string | { name?: string, values?: Array<[string, number]> }>
   corrupted?: boolean
   doubleCorrupted?: boolean
   mirrored?: boolean
@@ -156,6 +158,13 @@ function propNumber (item: ListingItem, match: (p: { name?: string, type?: numbe
   return Number.isFinite(n) && n > 0 ? n : undefined
 }
 
+/** A PoE 2 listing's granted skills as the game writes them: "Level 17 Unleash". */
+export function grantedSkillLines (item: ListingItem): string[] {
+  return (item.grantedSkills ?? []).flatMap(g => typeof g === 'string'
+    ? [g]
+    : (g.values ?? []).map(v => v[0])).map(stripLinks).map(t => t.trim()).filter(Boolean)
+}
+
 function capitalize (s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
@@ -203,6 +212,7 @@ export function listingTipItem (item: ListingItem): PobItem | null {
     energyShield: propNumber(item, p => p.name === 'Energy Shield'),
     ward: propNumber(item, p => p.name === 'Ward'),
     itemLevel: item.ilvl,
+    ...(item.grantedSkills?.length ? { grantedSkills: grantedSkillLines(item) } : {}),
     corrupted: item.corrupted,
     ...(item.doubleCorrupted ? { twiceCorrupted: true } : {}),
     mirrored: item.mirrored,

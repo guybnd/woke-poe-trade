@@ -3,7 +3,12 @@
 // (web/woke/game.ts registers it through ../poe2-hooks.ts).
 //
 // - The skill a sceptre, wand or staff grants, searched from its level up
-//   (trade2's skill.* ids). Ticked on sceptres.
+//   (trade2's skill.* ids). Ticked on sceptres, at level 19 or more, or at the
+//   skill's max level ("(Max Level 18)"). A unique that grants a levelled skill
+//   gets an item level chip too (its skill level comes from item level).
+// - Augmentable sockets: ticked when the item has more than its base can have
+//   without corruption (two on two-handed weapons and body armour, else one).
+// - Each row says which folding section it sits in (StatFilter.fold).
 // - Spirit, augmentable (rune) sockets, a skill gem's support sockets, and the
 //   socketed runes' and soul cores' lines (trade2's rune.* ids).
 // - Desecrated and crafted mods marked, for their look and hover. They keep
@@ -34,6 +39,7 @@ export const TIPS = {
   skill: (name: string, level: number) => `The skill this base grants: ${name}, level ${level}. Searched at this level or higher.`,
   spirit: "Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it.",
   runeSockets: 'Augmentable sockets, for runes and soul cores.',
+  extraSockets: (usual: number) => `More augmentable sockets than this base has without corruption (${usual}). Ticked for you.`,
   gemSockets: 'Support gem sockets on this skill gem.',
   rune: 'From a socketed rune or soul core. Searched as an augment.',
   desecrated: 'Desecrated modifier',
@@ -54,18 +60,27 @@ function numberRow (ctx: FiltersCreationContext, ref: string, tradeId: string, v
 
 // "Level 17 Purity of Lightning" → a row "Grants Skill: Purity of Lightning",
 // from level 17. A skill with no level (a spear's Spear Throw) has no row.
-const SKILL_LINE = /^Level (\d+) (.+)$/
+// The game can add the skill's cap: "Level 17 Eternal Screams (Max Level 18)".
+const SKILL_LINE = /^Level (\d+) (.+?)(?: \(Max Level (\d+)\))?$/
+// A granted skill this high is worth asking for on its own.
+const HIGH_SKILL_LEVEL = 19
+export function parseSkillLine (line: string): { name: string, level: number, max?: number } | null {
+  const m = SKILL_LINE.exec(line)
+  return m ? { name: m[2], level: Number(m[1]), max: m[3] ? Number(m[3]) : undefined } : null
+}
 export function skillRows (item: ParsedItem, ctx: FiltersCreationContext): StatFilter[] {
   const out: StatFilter[] = []
   for (const line of item.grantedSkills ?? []) {
-    const m = SKILL_LINE.exec(line)
-    if (!m) continue
-    const level = Number(m[1])
-    const ids = STAT_BY_MATCH_STR(`${_$.GRANTS_SKILL ?? 'Grants Skill: '}Level # ${m[2]}`)?.stat.trade.ids[SKILL]
+    const skill = parseSkillLine(line)
+    if (!skill) continue
+    const { name, level, max } = skill
+    const ids = STAT_BY_MATCH_STR(`${_$.GRANTS_SKILL ?? 'Grants Skill: '}Level # ${name}`)?.stat.trade.ids[SKILL]
     if (!ids?.length) continue
-    const f = numberRow(ctx, `Grants Skill: ${m[2]}`, ids[0], level, item.category === ItemCategory.Sceptre, TIPS.skill(m[2], level))
+    const on = item.category === ItemCategory.Sceptre || level >= HIGH_SKILL_LEVEL || (max != null && level >= max)
+    const f = numberRow(ctx, `Grants Skill: ${name}`, ids[0], level, on, TIPS.skill(name, level))
     f.tradeId = ids
-    f.itemTip = m[2]
+    f.itemTip = name
+    f.fold = 'skill'
     out.push(f)
   }
   return out
@@ -84,6 +99,7 @@ export function runeRows (item: ParsedItem, opts: PresetOptions): StatFilter[] {
     f.origin = 'rune'
     f.tip = TIPS.rune
     f.disabled = true
+    f.fold = 'rune'
     if (f.roll) { f.roll.min = f.roll.value; f.roll.default.min = f.roll.value }
     out.push(f)
   }
@@ -113,8 +129,14 @@ function topRows (item: ParsedItem, opts: PresetOptions, base: boolean): StatFil
   const ctx = ctxOf(item, opts)
   const rows: StatFilter[] = []
   if (item.spirit && !base) rows.push(spiritRow(item, ctx))
-  if (item.runeSockets) rows.push(numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', item.runeSockets, false, TIPS.runeSockets))
+  if (item.runeSockets) {
+    const extra = item.runeSockets > usualRuneSockets(item)
+    const f = numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', item.runeSockets, extra, TIPS.runeSockets)
+    if (extra) f.tip = TIPS.extraSockets(usualRuneSockets(item))
+    rows.push(f)
+  }
   if (item.gemSockets) rows.push(numberRow(ctx, 'Gem Sockets: #', 'item.gem_sockets', item.gemSockets, false, TIPS.gemSockets))
+  for (const f of rows) f.fold ??= 'item'
   rows.push(...skillRows(item, ctx))
   if (!base) rows.push(...runeRows(item, opts))
   return rows
@@ -141,7 +163,26 @@ function markOrigins (stats: FilterOrGroup[]) {
   }
 }
 
+// What a base can have without corruption: two on two-handed weapons and body
+// armour, one on the rest. A corrupted extra socket goes past it.
+const TWO_SOCKET_CLASSES = new Set<ItemCategory | undefined>([
+  ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword,
+  ItemCategory.Staff, ItemCategory.Warstaff, ItemCategory.Talisman, ItemCategory.Bow, ItemCategory.Crossbow,
+  ItemCategory.BodyArmour
+])
+export function usualRuneSockets (item: ParsedItem): number {
+  return TWO_SOCKET_CLASSES.has(item.category) ? 2 : 1
+}
+
+// A unique whose granted skill has a level: its level comes from item level.
+function grantsLevelledSkill (item: ParsedItem): boolean {
+  return (item.grantedSkills ?? []).some(line => parseSkillLine(line) != null)
+}
+
 function tweakFilters (item: ParsedItem, filters: ItemFilters, base: boolean) {
+  if (item.rarity === ItemRarity.Unique && item.itemLevel && !filters.itemLevel && grantsLevelledSkill(item)) {
+    filters.itemLevel = { value: item.itemLevel, disabled: true }
+  }
   // A waystone's quality isn't something to ask for.
   if (item.category === ItemCategory.Map && filters.quality?.suggested) delete filters.quality
   // Trial items: the area level is the item, not its item level.

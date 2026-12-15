@@ -246,6 +246,9 @@ export interface StatFilter {
   }
   /** woke (PoE 2): a desecrated, crafted or rune row: its own look and a hover saying so. */
   origin?: 'desecrated' | 'crafted' | 'rune'
+  /** woke: the folding section the row sits in (FiltersBlock.vue): item numbers, a
+   *  granted skill, socketed runes. Unset: a property row is 'item', the rest are mods. */
+  fold?: 'item' | 'skill' | 'rune'
   /** woke: the row's hover, in place of its kind's. */
   tip?: string
   /** woke: the item the row names (a PoE 2 granted skill's gem): its item tooltip on hover. */

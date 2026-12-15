@@ -205,6 +205,8 @@ export interface PobItem {
   energyShield?: number
   ward?: number
   itemLevel?: number
+  // PoE 2: "Level 17 Unleash", from "Grants Skill:" (trade listings only).
+  grantedSkills?: string[]
   levelReq?: number
   catalystQuality?: number
   corrupted?: boolean

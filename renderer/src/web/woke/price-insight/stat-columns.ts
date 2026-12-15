@@ -7,7 +7,7 @@ import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interf
 import { pseudoRuleStats } from '@/web/price-check/filters/pseudo'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
 import { roundRoll } from '@/web/price-check/filters/util'
-import { modDomain, modText, stripLinks, ListingItem, ListingMod } from './listing-tip'
+import { modDomain, modText, stripLinks, grantedSkillLines, ListingItem, ListingMod } from './listing-tip'
 
 type Reader = (item: ListingItem) => number | undefined
 
@@ -37,6 +37,23 @@ function mapMoreValue (name: string, propName = name): Reader {
   }
 }
 
+// PoE 2: the level of a granted skill ("Level 17 Eternal Screams (Max Level 18)").
+function skillLevel (name: string): Reader {
+  return (item) => {
+    for (const line of grantedSkillLines(item)) {
+      const m = /^Level (\d+) (.+?)(?: \(Max Level \d+\))?$/.exec(line)
+      if (m && m[2] === name) return Number(m[1])
+    }
+    return undefined
+  }
+}
+
+// PoE 2: augmentable sockets, for runes and soul cores.
+const runeSocketCount: Reader = (item) => {
+  const n = (item.sockets ?? []).filter(s => s.type === 'rune').length
+  return n || undefined
+}
+
 // `extended` holds these at 20% quality, which is what the filters search on.
 // showOnly: read by English name and not checked against the live site, so
 // the column is shown but never used to filter loaded listings here.
@@ -45,6 +62,7 @@ const PROPERTIES: Record<string, { label: string, read: Reader, showOnly?: boole
   'item.evasion_rating': { label: 'EV', read: i => i.extended?.ev },
   'item.energy_shield': { label: 'ES', read: i => i.extended?.es },
   'item.ward': { label: 'Ward', read: i => i.extended?.ward },
+  'item.rune_sockets': { label: 'Sockets', read: runeSocketCount },
   'item.block': { label: 'Block', read: propValue('Chance to Block') },
   'item.base_percentile': { label: 'Base', read: i => i.extended?.base_defence_percentile },
   'item.total_dps': { label: 'DPS', read: i => i.extended?.dps },
@@ -134,6 +152,8 @@ function columnSource (filter: StatFilter): ColumnSource | null {
   if (id == null) return null
   const property = PROPERTIES[id]
   if (property) return { kind: 'property', read: property.read }
+  // A PoE 2 granted skill's row, "Grants Skill: Eternal Screams": its level.
+  if (id.startsWith('skill.')) return { kind: 'property', read: skillLevel(filter.statRef.replace(/^Grants Skill: /, '')) }
   // Any other item.* filter (map rewards, heist jobs...) has nothing to read.
   if (id.startsWith('item.')) return null
   // A cluster jewel's resistance total is searched by its lines, not a pseudo id.
@@ -176,7 +196,7 @@ export function pickStatColumns (stats: readonly FilterOrGroup[]): StatColumn[] 
     columns.push({
       // The index: a corrupted item can have two filters on one stat.
       key: `${index}|${filter.tradeId.join('|')}|${filter.statRef}`,
-      label: PROPERTIES[id]?.label ?? pickedLabel(filter) ?? statColumnLabel(filter.statRef),
+      label: PROPERTIES[id]?.label ?? (id.startsWith('skill.') ? 'Skill' : null) ?? pickedLabel(filter) ?? statColumnLabel(filter.statRef),
       title: filter.text,
       // A number this map hasn't got (added on the map strip): the minimum asked for.
       yours: filter.mapExtra

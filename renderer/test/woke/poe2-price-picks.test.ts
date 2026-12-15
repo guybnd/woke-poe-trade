@@ -113,9 +113,9 @@ describe('PoE 2 price check picks', () => {
     expect(ids.some(id => id.startsWith('rune.'))).toBe(false)
   })
 
-  it('augmentable sockets and rune lines are rows, off, with rune ids', () => {
+  it('augmentable sockets and rune lines are rows; a corrupted third socket on a bow is ticked', () => {
     const { stats } = rowsOf('BowThreeAugments.txt')
-    expect(row(stats, 'item.rune_sockets')).toMatchObject({ disabled: true, roll: { value: 3, min: 3 } })
+    expect(row(stats, 'item.rune_sockets')).toMatchObject({ disabled: false, roll: { value: 3, min: 3 } })
     const runes = stats.filter(s => s.origin === 'rune')
     expect(runes.map(s => [s.tradeId[0], s.roll?.value, s.disabled])).toEqual([
       ['rune.stat_1509134228', 38, true],

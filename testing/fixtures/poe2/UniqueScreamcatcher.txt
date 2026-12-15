@@ -1,0 +1,41 @@
+Item Class: Staves
+Rarity: Unique
+Screamcatcher
+Roaring Staff
+--------
+Quality: +16% (augmented)
+--------
+Requires: Level 50, 87 Int
+--------
+Sockets: S S 
+--------
+Item Level: 81
+--------
++1 to Level of all Spell Skills (rune)
++1 to Level of all Plant Skill Gems (rune)
+--------
+Grants Skill: Level 17 Unleash
+Grants Skill: Level 17 Eternal Screams (Max Level 18)
+--------
+{ Unique Modifier }
+88(83-97)% more Spell Damage
+{ Unique Modifier — Attribute }
++30 to Intelligence
+{ Unique Modifier — Physical, Caster, Gem }
++3 to Level of all Physical Spell Skills
+{ Unique Modifier }
+Debuffs you inflict have 27(20-30)% increased Slow Magnitude
+{ Unique Modifier — Damage, Elemental }
+Deal no Elemental Damage — Unscalable Value
+{ Unique Modifier — Physical }
+Enemies Pinned by you are Pacified — Unscalable Value
+{ Unique Modifier }
+50% increased Pin Buildup
+{ Unique Modifier }
+Trigger Eternal Screams when you Pin a target — Unscalable Value
+--------
+"Capture their fear, their agony... their screams. No method is forbidden.
+We are to forge a weapon without equal for his Gemling Legion.
+Whatever it takes, Sabine, we must appease Emperor Chitus.
+Lest we find ourselves in their stead."
+- Inquisitor Maligaro

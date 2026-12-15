@@ -50,6 +50,9 @@
         <section v-if="item.itemLevel" :class="$style.block">
           <div><span :class="$style.label">Item Level: </span><span :class="$style.value">{{ item.itemLevel }}</span></div>
         </section>
+        <section v-if="item.grantedSkills?.length" :class="$style.block" data-granted-skills>
+          <div v-for="g in item.grantedSkills" :key="g"><span :class="$style.label">Grants Skill: </span><span :class="$style.value">{{ g }}</span></div>
+        </section>
         <!-- Enchants above implicits, each in its own block, as in the game. -->
         <section v-if="enchantLines.length" :class="$style.block">
           <ListingModGroup :group="{ heading: '', lines: enchantLines }" />
@@ -98,6 +101,9 @@
         </section>
         <section v-if="item.itemLevel" :class="$style.block">
           <div><span :class="$style.label">Item Level: </span><span :class="$style.value">{{ item.itemLevel }}</span></div>
+        </section>
+        <section v-if="item.grantedSkills?.length" :class="$style.block" data-granted-skills>
+          <div v-for="g in item.grantedSkills" :key="g"><span :class="$style.label">Grants Skill: </span><span :class="$style.value">{{ g }}</span></div>
         </section>
         <section v-if="item.implicits.length" :class="$style.block">
           <div v-for="(m, i) in item.implicits" :key="i" :class="item.implicitKinds?.[i] === 'vestigial' ? $style.vestigial : $style.mod">{{ m }}</div>
