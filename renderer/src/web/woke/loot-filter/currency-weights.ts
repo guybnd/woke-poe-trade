@@ -963,7 +963,7 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 // Strict, and only from Very strict does currency go, bar single shards):
 // at Soft every currency item, fragment and card; through Strict every
 // currency item and fragment but shards (Woke tuned's Strict: currency only
-// from 0.2 each, currencyKeptMin).
+// from 0.2 exalted each in PoE 2, currencyKeptMin).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
 export const CURRENCY_KEPT_UNTIL = 3
@@ -974,7 +974,7 @@ export const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().curre
 const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
 // Woke tuned's Strict (tuning's currencyKeptMin, Guy 2026-12-15): a currency
 // item is kept there only from its price each; a guess keeps the old rule.
-export const currencyKeptMin = (level: number): number | undefined => tuning().currencyKeptMin[level]
+export const currencyKeptMin = (level: number): number | undefined => tuning().currencyKeptMin[isPoe2Loot() ? 'poe2' : 'poe1']?.[level]
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name' | 'chaos' | 'est' | 'none'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)

@@ -1,6 +1,6 @@
-// Woke tuned's Strict keeps a currency item at Small only from 0.2 a piece
-// in the Loot tab's unit (Guy 2026-12-15: Regal and Greater Augmentation
-// stay while mapping, Wisdom and shards go by price). Standard, fragments
+// Woke tuned's Strict in PoE 2 keeps a currency item at Small only from
+// 0.2 exalted a piece (Guy 2026-12-15: Regal and Greater Augmentation stay
+// while mapping, Wisdom and shards go by price). PoE 1, Standard, fragments
 // and the other levels are untouched.
 import { afterEach, describe, it, expect } from 'vitest'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
@@ -17,7 +17,7 @@ const one = (it: CurrencyItem, n: number) => stacksFor(it, scaled(defaultCurrenc
 
 afterEach(() => { lootGame.value = 'poe1'; setTuning('std') })
 
-describe('Woke tuned: Strict keeps currency from 0.2 each', () => {
+describe('Woke tuned: Strict keeps PoE 2 currency from 0.2 ex each', () => {
   it('PoE 2 (exalts): Regal and Greater Augmentation stay at Strict, Wisdom, Transmutation and Lesser Jeweller\'s go by price', () => {
     lootGame.value = 'poe2'
     setTuning('woke')
@@ -37,21 +37,19 @@ describe('Woke tuned: Strict keeps currency from 0.2 each', () => {
     expect(stacksFor(regal, scaled(defaultCurrency(), LV[4]))[0]).toBe(10)
   })
 
-  it('PoE 1 (chaos): the same 0.2 bar, in chaos', () => {
+  it('PoE 1 is unchanged: Woke tuned keeps every currency item through Strict, price decides from Very strict', () => {
     setTuning('woke')
-    expect(one(item('Regal Orb', 'orbs', 0.5), 3)).toBe(true)
-    expect(one(item('Orb of Alchemy', 'orbs', 0.25), 3)).toBe(true)
-    expect(one(item('Scroll of Wisdom', 'orbs', 0.002), 3)).toBe(false)
-    expect(one(item('Orb of Transmutation', 'orbs', 0.05), 3)).toBe(false)
-    expect(one(item('Scroll of Wisdom', 'orbs', 0.002), 2)).toBe(true)
+    for (const it of [item('Regal Orb', 'orbs', 0.5), item('Orb of Alchemy', 'orbs', 0.1), item('Scroll of Wisdom', 'orbs', 0.002), item('Orb of Transmutation', 'orbs', 0.05)]) {
+      for (const n of [0, 1, 2, 3]) expect(one(it, n)).toBe(true)
+    }
+    expect(one(item('Scroll of Wisdom', 'orbs', 0.002), 4)).toBe(false)
   })
 
-  it('a guessed price keeps the old rule (PoE 1 kept through Strict, PoE 2 by price)', () => {
-    setTuning('woke')
-    const guess = item('Scroll of Wisdom', 'orbs', 0.002, { est: true })
-    expect(one(guess, 3)).toBe(true)
+  it('PoE 2: a guessed price keeps the old rule (by price, a guess counting as 1 ex, at Strict)', () => {
     lootGame.value = 'poe2'
+    setTuning('woke')
     expect(one(item('Scroll of Wisdom', 'orbs2', 0.01, { est: true }), 3)).toBe(false)
+    expect(one(item('Scroll of Wisdom', 'orbs2', 0.01, { est: true }), 2)).toBe(true)
   })
 
   it('fragments keep their rule at Strict in both games', () => {
