@@ -252,6 +252,15 @@ describe('the Preview page in PoE 2', () => {
       expect(counts.slice(1).filter(n => n > 0).length).toBeGreaterThanOrEqual(3)
     }
   })
+  // #1579 added "Rune of Acrobatics" from the trade site; the game renamed it
+  // "Rune of Liberation", so no pile drops it under its old name.
+  it('no pile drops an item under a name the game renamed', () => {
+    const c = poe2Composed('3-STRICT')
+    expect(c.currencyItems.some(i => i.name === 'Rune of Acrobatics')).toBe(true)
+    const labels = [15, 70].flatMap(a => [1, 2, 3, 4, 5, 6, 7].flatMap(s => stepPile(c.doc, a, s, c.currencyItems).map(d => d.facts.baseType)))
+    expect(labels).not.toContain('Rune of Acrobatics')
+    expect(realPile2(70, 3, 200, c.currencyItems).map(d => d.facts.baseType)).not.toContain('Rune of Acrobatics')
+  })
   it('gear drops are PoE 2 bases at their drop levels, waystones in maps', () => {
     const early = gearDrops2(5)
     expect(early.some(d => d.facts.baseType === 'Medium Mana Flask')).toBe(true)

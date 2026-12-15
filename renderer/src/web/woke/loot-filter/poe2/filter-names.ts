@@ -99,6 +99,12 @@ export function gameHasName (key: 'BaseType' | 'Class', value: string, names: Fi
   return names ? namesNow(key, '==', value, names).length > 0 : null
 }
 
+// A name a patch replaced (old to new in the list) and the game no longer has:
+// "Rune of Acrobatics", which the trade site still lists beside its new name
+// "Rune of Liberation". False with no list.
+export const renamedAway = (base: string, names: FilterNames | null = filterNames.value): boolean =>
+  !!names && base in names.renamed && !names.bases.has(base)
+
 // A base's name today, for an edit saved under an older one.
 export const baseNow = (base: string, names: FilterNames | null = filterNames.value): string =>
   (names && namesNow('BaseType', '==', base, names)[0]) || base
