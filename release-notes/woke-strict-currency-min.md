@@ -1,1 +1,1 @@
-- Loot filter: Woke tuned's Strict keeps a currency item only when one is worth 0.2 or more (exalts in PoE 2, chaos in PoE 1), so Regal and Greater Augmentation stay while Wisdom scrolls and cheap orbs go by price. Standard is unchanged.
+- Loot filter (PoE 2): Woke tuned's Strict keeps a currency item only when one is worth 0.2 exalted or more, so Regal and Greater Augmentation stay while mapping and Wisdom scrolls and cheap orbs go by price. Standard and PoE 1 are unchanged.
