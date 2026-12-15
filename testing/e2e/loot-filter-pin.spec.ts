@@ -7,7 +7,7 @@ import path from 'path'
 import zlib from 'zlib'
 import { test, expect, FIXTURES } from './harness'
 import type { Page } from '@playwright/test'
-import type { FakeApp, Overlay } from './harness'
+import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -73,19 +73,25 @@ async function pinFlow (page: Page, snap: (name: string) => Promise<void>, game:
 // What's new's Show me on the pin line opens the Loot tab on Regal Orb's row
 // and flashes that row's pin, shown though the row isn't hovered (before, the
 // spot was the first striped piece on the page: another row, or none).
-async function showMePin (overlay: Overlay, fakeApp: FakeApp, game: string) {
+async function showMePin (overlay: Overlay, game: string) {
   const page = overlay.page
-  // The editor loaded and on another tab first: Show me has to bring the
-  // Loot tab and the row back (and the flash gives up after a few seconds).
-  await openEditor(overlay, fakeApp)
-  await expect(page.locator('[data-currency-cat]').first()).toBeVisible({ timeout: 20_000 })
+  const showMe = async () => {
+    await overlay.dockIcon('whats-new').click()
+    await page.mouse.move(5, 5)
+    await (await overlay.whatsNewLine('pin a Loot tab row')).getByRole('button', { name: 'Show me' }).click()
+  }
+  // The first Show me opens the editor on the Loot tab at Regal Orb's row
+  // (a cold load can outlast the flash's few seconds of retries).
+  await showMe()
+  const row = page.locator('[data-currency-item="Regal Orb"]')
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  // From another tab, with the editor loaded: Show me brings the Loot tab and
+  // the row back, and flashes the row's pin.
   await page.getByRole('tab', { name: 'Gear' }).click()
-  const icon = overlay.dockIcon('whats-new')
-  await icon.click()
-  await page.mouse.move(5, 5)
-  await (await overlay.whatsNewLine('pin a Loot tab row')).getByRole('button', { name: 'Show me' }).click()
-  const pin = page.locator('[data-currency-item="Regal Orb"] [data-loot-pin]')
-  await expect(pin).toHaveAttribute('data-goto-flashed', '', { timeout: 20_000 })
+  await expect(row).toBeHidden()
+  await showMe()
+  const pin = row.locator('[data-loot-pin]')
+  await expect(pin).toHaveAttribute('data-goto-flashed', '', { timeout: 10_000 })
   await expect(pin).toHaveCSS('opacity', '1')
   await expect(page.locator('[data-goto-spot="loot-pin"]')).toHaveCount(1)
   await overlay.snap(`${game} What's new Show me flashes Regal Orb's pin`)
@@ -108,16 +114,16 @@ test('PoE 2 Loot tab: the pin keeps every stack of a cheap currency showing', as
   await pinFlow(overlay.page, n => overlay.snap(n), 'poe2')
 })
 
-test('PoE 1 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay, fakeApp }) => {
+test('PoE 1 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay }) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-always-show-pin'], widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
-  await showMePin(overlay, fakeApp, 'poe1')
+  await showMePin(overlay, 'poe1')
 })
 
-test('PoE 2 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay, fakeApp }) => {
+test('PoE 2 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, whatsNew: ['loot-always-show-pin'], widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }] })
-  await showMePin(overlay, fakeApp, 'poe2')
+  await showMePin(overlay, 'poe2')
 })
