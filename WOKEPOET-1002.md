@@ -3,7 +3,7 @@ id: WOKEPOET-1002
 title: >-
   Prices tab round 2: one-line rows, readable labels, doubt by new price, ticks,
   chips, fold headers
-status: Todo
+status: In Progress
 priority: High
 effort: L
 assignee: unassigned
@@ -16,7 +16,38 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-15T05:34:28.060Z'
+    comment: Created ticket.
+    id: a-2026-12-15t05-34-28-060z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T05:34:28.060Z'
     comment: Created as subtask of WOKEPOET-996.
+    id: a-2026-12-15t05-34-28-060z
+  - type: activity
+    user: claude-code@GUY-PC
+    date: '2026-12-15T05:44:58.569Z'
+    comment: Claimed by claude-code@GUY-PC
+    id: a-2026-12-15t05-44-58-569z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@GUY-PC
+    date: '2026-12-15T05:44:58.569Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-15T05:45:01.082Z'
+    comment: >-
+      All picks built in one PR:
+      https://github.com/guybnd/woke-poe-trade/pull/1572 (branch
+      prices-tab-round2). Unit tests pass locally. The new doubt tests fail on
+      master's step-hold.ts as expected. Waiting on CI for the PoE 1 and PoE 2
+      fake-game specs.
+    id: a-2026-12-15t05-45-01-082z
+needsAction: null
+claim:
+  holder: claude-code@GUY-PC
+  claimedAt: '2026-12-15T05:44:58.569Z'
+  expiresAt: '2026-12-15T06:14:58.569Z'
 ---
 > **TL;DR:** Guy's round-2 picks for the loot filter Prices tab: about 17 rows a screen instead of 6, labels that read, a tag that says why a move is doubtful, a doubt rule that trusts big drops to well-traded prices, clear ticks, one line of section chips, Catch up on the Going up header, and sticky fold headers.
 
