@@ -6,7 +6,7 @@
       <span v-for="ch in CHANNELS" :key="ch.key" :class="$style.chan">
         <i :class="ch.icon" :title="ch.label" aria-hidden="true" /><b>{{ ch.label }}</b>
         <span :class="$style.key" title="A valuable exotic base (Tink level) beats everything else"><span :class="$style.sw" :style="{ background: (swatch ?? LOOK_SWATCH).exotop }" />{{ LOOK_LABEL.exotop }}</span>
-        <template v-for="k in look[ch.key]" :key="k">
+        <template v-for="k in look[ch.key].filter(lookInGame)" :key="k">
           <i class="fas fa-angle-right" :class="$style.gt" aria-hidden="true" />
           <span :class="$style.key" :title="`${LOOK_LABEL[k]}: used when nothing before it applies`">
             <span :class="$style.sw" :style="{ background: (swatch ?? LOOK_SWATCH)[k] }" />{{ LOOK_LABEL[k] }}
@@ -42,7 +42,7 @@ import { computed } from 'vue'
 import { vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { Colour } from './edits'
-import { LOOK_LABEL, STEP_NAMES, weightLook } from './weights'
+import { LOOK_LABEL, STEP_NAMES, lookInGame, weightLook } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, Step, WeightItem } from './weights'
 import { baseFacts } from './base-facts'
 import { itemOf } from './weight-samples'
@@ -98,6 +98,7 @@ const MARKS: Partial<Record<LookKey, Partial<WeightItem>>> = {
   qual: { quality: 30 },
   synth: { synthesised: true },
   fract: { fractured: true },
+  xsock: { extraSocket: true },
   infl: { influenced: true },
   eld: { eldritch: true },
   abyss: { abyssal: true },
@@ -130,7 +131,7 @@ const sections = computed(() => {
     ...(top ? [{ key: 'top', label: 'Exotic top', cells: [1, 2, 3, 4].map(st => cell(top.row, {}, st as Step, `${STEPS[st - 1]} step: Tink's red icon and beam`)) }] : [])
   ]
   const markRows = [...props.look.border, ...props.look.bg, ...props.look.text]
-    .filter(k => MARKS[k])
+    .filter(k => MARKS[k] && lookInGame(k))
     .map(k => ({ key: `mark-${k}`, label: LOOK_LABEL[k], cells: [cell(s, MARKS[k]!, 3, `${LOOK_LABEL[k]} at ${STEPS[2]}`)] }))
   const tierRows = [{ key: 'tiers', label: 'Rank 2', cells: [1, 2, 3, 4, 5].map(t => cell(s, { tier: t }, 2, `Drop tier ${t}`)) }]
   return [

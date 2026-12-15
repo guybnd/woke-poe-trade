@@ -3,6 +3,7 @@
 import type { LookKey } from './weight-settings'
 
 export const LOOK_SWATCH: Record<LookKey, string> = {
+  xsock: '#f00000',
   qual: '#ff7ad9',
   synth: '#6eaaff',
   fract: '#ffffff',

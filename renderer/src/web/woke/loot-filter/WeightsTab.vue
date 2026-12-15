@@ -29,7 +29,7 @@
           @dragover.prevent="dragOver = ch.key" @dragleave="dragOver === ch.key && (dragOver = null)" @drop.prevent="dropLook(ch.key, null)">
           <b :class="$style.lookName">{{ ch.label }}</b>
           <span :class="$style.lookChips">
-            <span v-for="(k, i) in w.look[ch.key]" :key="k" :class="[$style.lookChip, { [$style.lookDead]: deadLook(ch.key, i) }]" draggable="true" :title="lookTitle(ch.key, k, i)"
+            <span v-for="(k, i) in w.look[ch.key]" v-show="lookInGame(k)" :key="k" :class="[$style.lookChip, { [$style.lookDead]: deadLook(ch.key, i) }]" draggable="true" :title="lookTitle(ch.key, k, i)"
               @dragstart="dragKey = k" @dragend="dragKey = null; dragOver = null" @drop.prevent.stop="dropLook(ch.key, i)">
               <span class="w-faint">{{ i + 1 }}</span><span :class="$style.lookSw" :style="{ background: LOOK_SWATCH[k] }" />{{ LOOK_LABEL[k] }}
               <button type="button" :class="$style.chipX" :aria-label="`Stop using ${LOOK_LABEL[k]} for ${ch.label.toLowerCase()}`" @click="unuseLook(k)"><i class="fas fa-xmark" /></button>
@@ -229,7 +229,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -666,7 +666,7 @@ const dragOver = ref<LookCol | null>(null)
 function lookList (ch: LookCol): LookKey[] {
   if (ch !== 'unused') return w.value.look[ch]
   const used = new Set(LOOK_CHANNELS.flatMap(c => w.value.look[c.key]))
-  return LOOK_KEYS.filter(k => !used.has(k))
+  return LOOK_KEYS.filter(k => !used.has(k) && lookInGame(k))
 }
 // Rows under the score step in a channel it always paints never show.
 function deadLook (ch: LookCol, i: number): boolean {
