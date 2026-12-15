@@ -206,7 +206,7 @@ const action = computed<CraftAction | null>(() => {
   return ACTIONS.find(a => a.id === props.config.action) ?? null
 })
 const essenceAction = computed<CraftAction | null>(() => essence.value
-  ? { id: 'essence', name: essence.value.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: `Guaranteed ${essence.value.gen}: ${essence.value.text.replace(/\n/g, ' / ')}` }
+  ? { id: 'essence', name: essence.value.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' }
   : null)
 
 // Normal / Greater / Perfect of the picked orb, or the three bones.
