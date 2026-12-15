@@ -32,6 +32,8 @@ import { treeHotkeyTarget, treeKeyOf } from './pob-builds/widget'
 import type { ScarabFlipWidget } from './scarab-flip/widget'
 import { TRADE_TYPE, hotkeyTarget as tradeHotkeyTarget } from './trade/widget'
 import type { TradeWidget } from './trade/widget'
+import { CRAFT_TYPE, CRAFT_TARGET } from './craft/widget'
+import type { CraftWidget } from './craft/widget'
 
 import { SEARCH_TYPE, SEARCH_TARGET } from './search/widget'
 import { SESSION_STORY_TYPE, CHIP_CLOSE_TARGET } from './session-story/widget'
@@ -156,6 +158,10 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     const counter = widget as DropCounterWidget
     if (!counter.hotkey) return []
     return [{ shortcut: counter.hotkey, action: { type: 'copy-item', target: DROP_COUNTER_TARGET } }]
+  }
+  if (widget.wmType === CRAFT_TYPE) {
+    const key = (widget as CraftWidget).hotkey
+    return key ? [{ shortcut: key, action: { type: 'copy-item', target: CRAFT_TARGET, focusOverlay: true } }] : []
   }
   if (widget.wmType === SCARAB_FLIP_TYPE) {
     // Stash outlines read PoE 1's stash tabs: in PoE 2 the key stays free.

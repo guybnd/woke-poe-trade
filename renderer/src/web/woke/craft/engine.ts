@@ -199,7 +199,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
     case 'desecrate': {
       const s = stateOf(item.mods, limits)
       const open = side ? s.free[side] : s.free.prefix + s.free.suffix
-      if (open < (action.op === 'add' ? Math.min(count, 1) : 1)) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
+      if (open < 1) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
       if (action.op === 'desecrate') {
         const list = candidates(pool.desecrated, s, f)
         o.mode = 'none'
@@ -343,11 +343,4 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   o.adds = linesOf(all, chances.size ? chances : null)
   o.notes.push('Reforges the item as Rare: the guaranteed modifier and 3 to 5 random ones. A chance is the mod\'s share of its side\'s weight.')
   return o
-}
-
-/** The essences that give this kind of gear a mod, grouped by essence name (best level first). */
-export function essencesFor (pool: ModPool, itemLevel: number): EssenceMod[] {
-  // Essences have no item level limit; a mod's level only orders them.
-  void itemLevel
-  return [...pool.essences].sort((a, b) => a.essence.localeCompare(b.essence))
 }

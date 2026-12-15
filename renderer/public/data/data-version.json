@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 81,
+  "version": 82,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -38,6 +38,7 @@
     "tree/passive-tree.json": "88f7115e41513016ab1a364f2b2aa0050debed6a2b72f59806fc0284181ad21e",
     "league/viscera.json": "19a5a302f48ebac4d3437da7967665fe046dde9e0375ba04390b7c551b4738e3",
     "mod-tiers.json": "4ccca802925f0d5cbff81dbd5e9e7b369cc3524d9ef7abbbd648bdf1831cb5ba",
+    "craft-mods.json": "161ae753ecfc2ffdf1cb08501672a9f78c394f521dabea06f4663e5763f0db55",
     "league/ninja-icons.json": "556bf6fb65d7a17b6f54af14cbd2adeb8b7c375440a1331c1669bd24917d7976",
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",

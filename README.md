@@ -98,6 +98,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Builds & trade | Trade searches | Saved trade site searches |
 | Builds & trade | Trades | Trade whispers, quick replies and a sales log |
 | Builds & trade | Megalomaniac searcher | A trade search for the Megalomaniac notables your build wants |
+| Builds & trade | Craft | Hover an item and press Alt + V: its tiers, free slots, and what each currency, essence and omen can add, with chances |
 | Builds & trade | Watcher's Eye finder | Every Watcher's Eye mod for the auras you run, picked and priced in one search |
 | Builds & trade | Forbidden pair finder | The Forbidden Flame and Flesh notables your class can take, with what each pair costs |
 | Builds & trade | Regex library | Saved stash search strings |

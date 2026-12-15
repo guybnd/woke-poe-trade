@@ -36,6 +36,7 @@ import { STACKED_DECKS_TYPE, initStackedDecksWidget } from './stacked-decks/deck
 import { TRADE_SEARCHES_TYPE } from './trade-searches/widget'
 import { TRADE_TYPE } from './trade/widget'
 import { popupAnchor } from './ui/window-anchor'
+import { CRAFT_TYPE, initCraftWidget } from './craft/widget'
 
 export const widgetRegexLibrarySpec = {
   type: REGEX_LIBRARY_TYPE,
@@ -247,4 +248,11 @@ export const widgetWatchersEyeSpec = {
   instances: 'multi',
   trNameKey: "Watcher's Eye finder",
   defaultInstances: () => [initWatchersEyeWidget(0)]
+} satisfies WidgetSpec
+
+export const widgetCraftSpec = {
+  type: CRAFT_TYPE,
+  instances: 'single',
+  trNameKey: 'Craft',
+  initInstance: () => initCraftWidget(0)
 } satisfies WidgetSpec

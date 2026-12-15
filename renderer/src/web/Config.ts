@@ -18,6 +18,7 @@ import { MEGALO_TYPE, initMegaloWidget } from './woke/megalo/widget'
 import { FORBIDDEN_TYPE, initForbiddenWidget } from './woke/forbidden/widget'
 import { SCRYING_TYPE, initScryingWidget } from './woke/scrying/widget'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './woke/watchers-eye/widget'
+import { CRAFT_TYPE, initCraftWidget } from './woke/craft/widget'
 import { SEARCH_TYPE, initSearchWidget, moveSearchKey } from './woke/search/widget'
 import type { SearchWidget } from './woke/search/widget'
 import { moveStashSearchToLibrary } from './woke/regex-library/apt-import'
@@ -566,7 +567,8 @@ function upgradeConfig (_config: Config): Config {
       [MEGALO_TYPE, initMegaloWidget],
       [FORBIDDEN_TYPE, initForbiddenWidget],
       [SCRYING_TYPE, initScryingWidget, 'scrying', 'boss-runs'],
-      [WATCHERS_EYE_TYPE, initWatchersEyeWidget, 'watchers-eye', 'forbidden']
+      [WATCHERS_EYE_TYPE, initWatchersEyeWidget, 'watchers-eye', 'forbidden'],
+      [CRAFT_TYPE, initCraftWidget]
     ]
     for (const [type, init, module, follows, always] of singles) {
       if (config.widgets.some(w => w.wmType === type)) continue

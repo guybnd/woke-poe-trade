@@ -9,7 +9,8 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
-import { readCraftItem, readItemMods, matchMods, type CraftItem } from '@/web/woke/craft/item'
+import { readCraftItem, readItemMods, matchMods, poe1KindOf, type CraftItem } from '@/web/woke/craft/item'
+import { poe2KindOf } from '@/web/woke/craft/poe2/kind'
 import { outcomeOf, essenceOutcome, slotsOf, type Outcome } from '@/web/woke/craft/engine'
 import { POE1_ACTIONS, POE2_ACTIONS, POE2_OMENS, type CraftAction } from '@/web/woke/craft/actions'
 
@@ -29,7 +30,7 @@ let poe2 = {} as Record<string, { item: CraftItem, pool: ModPool }>
 
 function read (game: 'poe1' | 'poe2', file: CraftModFile, rel: string) {
   const text = fixture(rel)
-  const raw = readCraftItem(game, text, parseItem(text), file)
+  const raw = readCraftItem(game, text, parseItem(text), file, game === 'poe2' ? poe2KindOf : poe1KindOf)
   const pool = new ModPool(game, raw.kind ?? '', file)
   return { item: matchMods(raw, pool), pool }
 }
@@ -46,7 +47,8 @@ beforeAll(async () => {
   poe2 = {
     ring: read('poe2', poe2File, 'poe2/RareRingResLife.txt'),
     mace: read('poe2', poe2File, 'poe2/MagicItem.txt'),
-    dagger: read('poe2', poe2File, 'poe2/FracturedCraftedDagger.txt')
+    dagger: read('poe2', poe2File, 'poe2/FracturedCraftedDagger.txt'),
+    crossbow: read('poe2', poe2File, 'poe2/ItemAllTheModifierTypes.txt')
   }
 })
 
@@ -187,4 +189,38 @@ describe('PoE 2 currencies', () => {
   it('a Rib is refused on a dagger', () => {
     expect(outcomeOf(poe2.dagger.item, poe2.dagger.pool, act(POE2_ACTIONS, 'bone:gnawed-rib')).ok).toBe(false)
   })
+
+  it('Greater Exaltation adds two: each mod\'s chance is of being one of the two, so they add up to 2', () => {
+    const { item, pool } = poe2.ring
+    // The ring without two of its suffixes: a prefix and two suffixes free.
+    const open = { ...item, mods: item.mods.filter(m => m.name !== 'of the Ice' && m.name !== 'of the Lightning') }
+    const o = outcomeOf(open, pool, act(POE2_ACTIONS, 'exalt'), [omen('Omen of Greater Exaltation')])
+    expect(o.ok).toBe(true)
+    expect(sum(o)).toBeCloseTo(2, 6)
+    // No one mod past 100%.
+    for (const l of [...o.adds.prefix, ...o.adds.suffix]) if (l.chance != null) expect(l.chance).toBeLessThanOrEqual(1)
+  })
+
+  it('a corrupted item takes nothing; desecrated and fractured mods are read', () => {
+    const { item, pool } = poe2.crossbow
+    expect(item.corrupted).toBe(true)
+    expect(outcomeOf(item, pool, act(POE2_ACTIONS, 'exalt')).ok).toBe(false)
+    const siphon = item.mods.find(m => m.name === 'of Siphoning')!
+    expect(siphon.desecrated).toBe(true)
+    expect(item.mods.find(m => m.name === 'Electrocuting')!.fractured).toBe(true)
+    // Omen of Light on the same item, uncorrupted: only the desecrated mod can go.
+    const clean = { ...item, corrupted: false }
+    const light = outcomeOf(clean, pool, act(POE2_ACTIONS, 'annul'), [omen('Omen of Light')])
+    expect(light.removes.map(r => r.mod.name)).toEqual(['of Siphoning'])
+    expect(light.removes[0].chance).toBe(1)
+  })
+
+  it('Omen of Whittling: the Chaos Orb removes the lowest level mod', () => {
+    const { item, pool } = poe2.ring
+    const o = outcomeOf(item, pool, act(POE2_ACTIONS, 'chaos'), [omen('Omen of Whittling')])
+    const low = Math.min(...item.mods.map(m => m.mod!.level))
+    expect(o.removes.length).toBeGreaterThan(0)
+    for (const r of o.removes) expect(r.mod.mod!.level).toBe(low)
+  })
 })
+

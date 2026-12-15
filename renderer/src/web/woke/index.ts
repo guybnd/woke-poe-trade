@@ -19,6 +19,8 @@ import { Host } from '@/web/background/IPC'
 import { SEARCH_TARGET, earlySearchPress } from './search/widget'
 import { MAP_MODS_TARGET } from './map-mods/widget'
 import { earlyMapCheck } from './map-mods/map-check'
+import { earlyCraft } from './craft/early'
+import { CRAFT_TARGET } from './craft/widget'
 import type { WidgetSpec } from '@/web/overlay/interfaces'
 
 type WidgetComponent = Component & { widget: WidgetSpec }
@@ -52,6 +54,12 @@ Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== MAP_MODS_TARGET || earlyMapCheck.mounted) return
   earlyMapCheck.press = { clipboard: e.clipboard, position: e.position }
   earlyMapCheck.at = Date.now()
+})
+// The Craft key pressed before the Craft window's code has loaded: see earlyCraft.
+Host.onEvent('MAIN->CLIENT::item-text', (e) => {
+  if (e.target !== CRAFT_TARGET || earlyCraft.mounted) return
+  earlyCraft.press = { clipboard: e.clipboard, position: e.position }
+  earlyCraft.at = Date.now()
 })
 
 export const wokeWidgets: WidgetComponent[] = [
@@ -87,7 +95,8 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetMegaloSpec, () => import('./megalo/WidgetMegalo.vue')),
   lazy(specs.widgetForbiddenSpec, () => import('./forbidden/WidgetForbidden.vue')),
   lazy(specs.widgetScryingSpec, () => import('./scrying/WidgetScrying.vue')),
-  lazy(specs.widgetWatchersEyeSpec, () => import('./watchers-eye/WidgetWatchersEye.vue'))
+  lazy(specs.widgetWatchersEyeSpec, () => import('./watchers-eye/WidgetWatchersEye.vue')),
+  lazy(specs.widgetCraftSpec, () => import('./craft/WidgetCraft.vue'))
 ]
 
 export { wokeSettingsFor } from './editors'

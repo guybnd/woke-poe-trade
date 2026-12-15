@@ -4,8 +4,6 @@
 // heads each mod with { Prefix Modifier "Name" (Tier: 3) — Tags }.
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
-import { Poe2ModTiers, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
-import { poe2BaseOf } from '@/web/woke/price-insight/poe2/tier-data'
 import { tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { CraftGame, CraftMod, CraftModFile, Gen, ModPool } from './pool'
 
@@ -90,12 +88,12 @@ export function readItemMods (text: string): ItemMod[] {
   return out
 }
 
-/** The data's kind of gear for an item, or null. */
-export function kindOf (game: CraftGame, item: ParsedItem, file: CraftModFile): string | null {
-  if (game === 'poe2') {
-    const base = poe2BaseOf(item)
-    return base ? new Poe2ModTiers(file as unknown as Poe2ModTierFile).kindOf(base) : null
-  }
+/** An item's kind of gear in the data ("Helmets_str_int"), or null. PoE 2's
+ *  is poe2/kind.ts, loaded on demand. */
+export type KindOf = (item: ParsedItem, file: CraftModFile) => string | null
+
+/** PoE 1: the item's class and defences (the price check's tier tables do the same). */
+export const poe1KindOf: KindOf = (item, file) => {
   const key = tierClassKey(item.category, {
     ar: item.armourAR ? [1, 1] : undefined,
     ev: item.armourEV ? [1, 1] : undefined,
@@ -108,9 +106,9 @@ export function kindOf (game: CraftGame, item: ParsedItem, file: CraftModFile): 
 // The item's own name: the line after "Rarity:" ("Glyph Turn" on a rare,
 // "Crackling Temple Maul of the Brute" on a magic item).
 const nameOf = (text: string) => /^Rarity: .+\r?\n(.+)$/m.exec(text)?.[1]?.trim() ?? ''
-const itemClassOf =(text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
+const itemClassOf = (text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
 
-export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile): CraftItem {
+export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
   return {
     game,
     name: nameOf(text) || item.info.refName,
@@ -122,7 +120,7 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
     mirrored: item.isMirrored ?? false,
     fractured: item.isFractured ?? false,
     mods: readItemMods(text),
-    kind: kindOf(game, item, file)
+    kind: kindOf(item, file)
   }
 }
 
