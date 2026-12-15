@@ -130,16 +130,15 @@ export const ilvlSteps = (): IlvlSteps => isPoe2Loot() ? ILVL2 : ILVL1
 // A row's name in this game: PoE 2's item level bands are its own.
 const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: '75 to 80', i83: '81', i86: '82', w86: 'White or magic, ilvl 82' }
 export const weightLabel = (k: WeightKey): string => (isPoe2Loot() ? ILVL_LABEL2[k] : undefined) ?? WEIGHT_LABEL[k]
-// The rows PoE 2 has no condition for (links, influence, fracture, sockets,
-// corrupted implicits...): they count ×1 there and the Gear tab hides them.
-// Fractured stays here until FracturedItem is on PoE 2's own list
-// (game-conditions.ts): a rule with it is turned off there.
-export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'fract', 'synth', 'fated', 'strand', 'cruc', 'ci'])
+// The rows PoE 2 has no condition for (links, influence, abyss, corrupted
+// implicits...): they count ×1 there and the Gear tab hides them. Fractured
+// counts in both (FracturedItem loads in PoE 2: Guy, 2026-12-15).
+export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'synth', 'fated', 'strand', 'cruc', 'ci'])
 // And the other way: PoE 1's sockets are links, not an exceptional base's.
 export const POE2_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['xsock'])
 export const rowInGame = (k: WeightKey): boolean => isPoe2Loot() ? !POE1_ONLY_ROWS.has(k) : !POE2_ONLY_ROWS.has(k)
 // Look rows that read one game's mark only.
-const POE1_ONLY_LOOKS: ReadonlySet<string> = new Set(['synth', 'fract', 'infl', 'eld', 'abyss', 'l6', 'l5', 'cruc', 'strand', 'fated'])
+const POE1_ONLY_LOOKS: ReadonlySet<string> = new Set(['synth', 'infl', 'eld', 'abyss', 'l6', 'l5', 'cruc', 'strand', 'fated'])
 const POE2_ONLY_LOOKS: ReadonlySet<string> = new Set(['xsock'])
 export const lookInGame = (k: string): boolean => isPoe2Loot() ? !POE1_ONLY_LOOKS.has(k) : !POE2_ONLY_LOOKS.has(k)
 

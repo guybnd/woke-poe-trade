@@ -5,10 +5,11 @@
 import type { FilterCondition, FilterDoc } from './parse'
 
 // The conditions PoE 2's filters take (the reference PoE 2 filter's, plus
-// the ones its own docs list). Anything else is PoE 1's.
+// the ones its own docs list). Anything else is PoE 1's. FracturedItem:
+// checked in game by Guy (2026-12-15), the reference filter just doesn't use it.
 export const POE2_CONDITIONS = new Set([
   'AlternateQuality', 'AnyEnchantment', 'AreaLevel', 'BaseArmour', 'BaseEnergyShield', 'BaseEvasion', 'BaseType',
-  'Class', 'Corrupted', 'DropLevel', 'GemLevel', 'HasExplicitMod', 'HasImplicitMod', 'HasVaalUniqueMod', 'Height',
+  'Class', 'Corrupted', 'DropLevel', 'FracturedItem', 'GemLevel', 'HasExplicitMod', 'HasImplicitMod', 'HasVaalUniqueMod', 'Height',
   'Identified', 'IsVaalUnique', 'ItemLevel', 'Mirrored', 'Quality', 'Rarity', 'Sockets', 'StackSize', 'TwiceCorrupted',
   'UnidentifiedItemTier', 'WaystoneTier', 'Width'
 ])

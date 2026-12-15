@@ -90,6 +90,38 @@ describe('PoE 2: Extra socket on Rare weights', () => {
   })
 })
 
+// An unidentified fractured bow (fixtures/poe2 FracturedItem, unidentified).
+const bow = (fractured: boolean) => [
+  'Item Class: Bows', 'Rarity: Rare', 'Obliterator Bow', '--------',
+  'Sockets: S S', '--------', 'Item Level: 81', '--------', 'Unidentified',
+  ...(fractured ? ['--------', 'Fractured Item'] : [])
+]
+
+describe('PoE 2: Fractured on Rare weights (FracturedItem loads in game, Guy 2026-12-15)', () => {
+  beforeAll(setupPoe2Filter, 120000)
+  afterAll(teardownPoe2Filter)
+
+  it('the row and its look are in the game, and its rules stay on', () => {
+    expect(rowInGame('fract')).toBe(true)
+    expect(lookInGame('fract')).toBe(true)
+    const doc = poe2Filter()
+    const fr = doc.blocks.filter(b => b.conditions.some(c => c.key === 'FracturedItem'))
+    expect(fr.length).toBeGreaterThan(0)
+    expect(fr.every(b => !b.disabled && b.conditions.every(poe2ConditionOk))).toBe(true)
+    expect(validateFilter(doc)).toEqual([])
+  })
+
+  it('a fractured rare scores its row and gets the white edge; a plain one does not', () => {
+    const doc = poe2Filter()
+    const v = verdict(doc, bow(true), 81)
+    expect(v).toMatchObject({ visibility: 'Show', type: WEIGHT_TYPE })
+    expect(v.note).toMatch(/fractured/)
+    expect(conds(v)).toContain('FracturedItem True')
+    expect(matchItem(doc, drop(bow(true), 81)).actions.some(a => a.key === 'SetBorderColor' && a.args.slice(0, 3).join(' ') === '255 255 255')).toBe(true)
+    expect(verdict(doc, bow(false), 81).note).not.toMatch(/fractured/)
+  })
+})
+
 describe('PoE 1: no Extra socket', () => {
   beforeAll(loadGameData, 60000)
 

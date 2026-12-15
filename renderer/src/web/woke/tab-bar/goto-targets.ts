@@ -111,7 +111,8 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-filter-strictness-menu': 'loot-strictness',
   'loot-filter-per-slot': 'loot-strictness',
   'loot-filter-identified-mods': 'id-mods',
-  'loot-filter-poe2-extra-socket': 'gear-special'
+  'loot-filter-poe2-extra-socket': 'gear-special',
+  'loot-filter-poe2-fractured': 'gear-special'
 }
 
 export function gotoSpots (wmType: string): Record<string, string> | null {
