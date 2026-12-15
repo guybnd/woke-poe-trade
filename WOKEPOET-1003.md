@@ -3,7 +3,7 @@ id: WOKEPOET-1003
 title: >-
   Prices tab: fixes after round 2 (unique names, orb icons, Big/Tink contrast,
   chips, !)
-status: In Progress
+status: Done
 priority: High
 effort: S
 assignee: unassigned
@@ -15,7 +15,54 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-15T06:18:22.613Z'
+    comment: Created ticket.
+    id: a-2026-12-15t06-18-22-613z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T06:18:22.613Z'
     comment: Created as subtask of WOKEPOET-996.
+    id: a-2026-12-15t06-18-22-613z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T06:26:54.756Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t06-26-54-756z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1574 (merged as dc071395a3).
+
+      - The chip line keeps its height.
+
+      - The ! sits right after the name.
+
+      - Labels need 4.5:1 text contrast, else the border colour or dark/white
+      text.
+
+      - Prices draw their orb (WPriceText).
+
+      - Unique bases are in unique colour, followed by the unique that sets
+      their price (with its tooltip) or "average of N uniques".
+
+      Tested in PoE 1 and PoE 2 (fake-game spec with seeded unique bases). The
+      contrast test fails on master. Proof:
+      https://claude.ai/artifact/Msss4LmeQhkY1J2ULTeC1B
+    date: '2026-12-15T06:26:57.982Z'
+    completionComment: true
+    id: c-2026-12-15t06-26-57-982z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T06:26:57.982Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T06:26:59.576Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1574'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Six fixes Guy asked for after seeing the round-2 Prices tab live: squashed chips, the ! far from the name, pale Big/Tink, no orb icons on prices, white unique names, and no word on which unique sets a base's price.
 
