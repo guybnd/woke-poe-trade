@@ -138,12 +138,14 @@ async function topBar (overlay: Overlay, label: string, count: number) {
   const upTicks = up.locator('xpath=..').locator('[data-price-review-row] [role="checkbox"]')
   const foldTick = up.locator('[data-price-review-fold-tick]')
   const ticks = () => upTicks.evaluateAll(els => els.map(e => e.getAttribute('aria-checked')))
-  await foldTick.click()
-  await expect.poll(ticks).not.toContain('false')
+  // Sure rises start ticked, so the box starts ticked and the first click clears them.
   await expect(foldTick).toHaveAttribute('aria-checked', 'true')
-  await expect(up).toHaveAttribute('aria-expanded', 'true')
   await foldTick.click()
   await expect.poll(ticks).not.toContain('true')
+  await expect(foldTick).toHaveAttribute('aria-checked', 'false')
+  await expect(up).toHaveAttribute('aria-expanded', 'true')
+  await foldTick.click()
+  await expect.poll(ticks).not.toContain('false')
   // Select ▾ > Going up ticks the rises; Apply moves them; Undo brings them back.
   await page.locator('[data-price-review-select]').click()
   await expect(page.getByRole('menuitem', { name: /All · \d+/ })).toBeVisible()
