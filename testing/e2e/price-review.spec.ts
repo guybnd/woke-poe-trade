@@ -31,6 +31,12 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(page.locator('[data-price-review-fold="up"]')).toBeVisible()
   // Each row: its art and item tooltip, and the label now and after.
   await expect(rows.first().locator('[data-item-row]')).toBeVisible()
+  // Needs a second look (WOKEPOET-997): the Divine Orb's 10x+ jump waits in
+  // its own fold on top, unticked, with where its price came from.
+  const second = page.locator('[data-price-review-fold="second"]')
+  await expect(second).toBeVisible()
+  await expect(page.locator('[data-price-review-why]').first()).toContainText('poe.ninja')
+  await expect(rows.first().locator('input[type="checkbox"]')).not.toBeChecked()
   await overlay.snap(`${label} prices tab, moves waiting`)
   const count = await rows.count()
   // Up only ticks the rises; Apply moves them; Undo brings them back.
@@ -43,16 +49,17 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await rows.first().locator('[data-price-review-later]').click()
   await expect(rows).toHaveCount(count - 1)
   await expect(page.locator('[data-price-review-fold="later"]')).toBeVisible()
-  // Review drops only: the rises leave the list.
+  // Review drops only: the sure rises leave the list; the doubtful one stays.
   await page.locator('[data-price-review-mode="drops"]').click()
   await expect(page.locator('[data-price-review-fold="up"]')).toHaveCount(0)
+  await expect(second).toBeVisible()
   await overlay.snap(`${label} prices tab, review drops only`)
   await page.locator('[data-price-review-mode="off"]').click()
   await expect(page.locator('[data-price-review]')).toContainText('moves by itself')
 }
 
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
-  seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', { 'Divine Orb': 60, 'Orb of Annulment': 2, 'Exalted Orb': 40, 'Vaal Orb': 3 })
+  seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', { 'Divine Orb': 2, 'Orb of Annulment': 2, 'Exalted Orb': 40, 'Vaal Orb': 3 })
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, review: true } } }] })
@@ -61,7 +68,7 @@ test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
 })
 
 test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
-  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': 1500, 'Divine Orb': 130, "Gemcutter's Prism": 6, 'Greater Exalted Orb': 90, 'Regal Orb': 5 })
+  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': 1500, 'Divine Orb': 10, "Gemcutter's Prism": 6, 'Greater Exalted Orb': 90, 'Regal Orb': 5 })
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', fieldsGame: 'poe2', presets: { currency: { on: true, review: true } } }] })

@@ -2,6 +2,7 @@
 // price move says about the market, and how the tab groups and orders them.
 // The moves themselves come from step-hold.ts.
 import type { PriceReview } from './step-hold'
+import type { CurrencyItem } from './currency-weights'
 import { graphChaos, ninjaDoubt } from '../shared/price-trust'
 import type { NinjaDoubt } from '../shared/price-trust'
 
@@ -14,6 +15,8 @@ export interface NinjaRow {
   chaos: number
   graph?: Array<number | null>
   vol?: number
+  // PoE 2: the listings poe.ninja's price rests on.
+  list?: number
   est?: 'day1' | 'tier'
 }
 export type NinjaFind = (ns: string, name: string) => NinjaRow | null | undefined
@@ -34,7 +37,7 @@ export function byWorth (a: Pick<PriceReview, 'live' | 'name'>, b: Pick<PriceRev
 
 // The poe.ninja row the move's price came from. A unique base reads its top
 // unique; a gem band or an average of uniques has no one row.
-export function ninjaRowOf (m: PriceReview, find: NinjaFind): NinjaRow | null {
+export function ninjaRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): NinjaRow | null {
   const it = m.item
   if (it?.bt || it?.avg) return null
   if (it?.top) return find('UNIQUE', it.top) ?? null
@@ -43,6 +46,34 @@ export function ninjaRowOf (m: PriceReview, find: NinjaFind): NinjaRow | null {
     if (row) return row
   }
   return null
+}
+
+// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a move whose
+// new price rests on fewer listings than this, shows a fake-price sign, or
+// jumps this many times the old price never moves an item by itself. In
+// Automatic it waits until the price has held DOUBT_HOLD_DAYS; on the Prices
+// tab it waits in its own fold, unticked and left out of Catch up. Launch
+// week's Runemastered Hunting Shoes went 1.2 ex → 1,586 ex that way.
+// The jump and the 3 days live in step-hold.ts, which holds the moves.
+export const SURE_LISTINGS = 5
+
+// Why an item's new price is doubtful on its own (the jump aside), or null.
+// A PoE 1 market that's only "thin" for gaps in poe.ninja's line isn't: most
+// cheap items are, and their prices are real.
+export function rowDoubt (row: NinjaRow | null): string | null {
+  if (!row) return null
+  if (row.list != null && row.list < SURE_LISTINGS) return `${row.list} listing${row.list === 1 ? '' : 's'}`
+  const d = ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est })
+  if (!d || (d.kind === 'thin' && d.vol == null)) return null
+  return doubtLabel(d)
+}
+
+// For the sticky steps (step-hold.ts holdSteps): does this item's price need
+// a second look before it moves the item?
+export function itemDoubt (find: NinjaFind): (it: CurrencyItem) => boolean {
+  return it => {
+    try { return rowDoubt(ninjaRowOf({ name: it.name, item: it }, find)) != null } catch { return false }
+  }
 }
 
 export interface MoveTrust {

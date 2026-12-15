@@ -42,6 +42,17 @@ export const HOLD_MS = 24 * 3_600_000
 // (Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex on launch day while
 // its uniques sold for 2 ex). It applies at once.
 export const HOLD_JUMP = 3
+// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a jump of 10x
+// or more, or a price the caller doubts (price-review.ts itemDoubt: under 5
+// listings, a fake-price sign), never moves an item at once. It waits until
+// the new price has held 3 days past the line, and in review mode it always
+// asks, even a rise under "Review drops only".
+export const DOUBT_JUMP = 10
+export const DOUBT_MS = 3 * HOLD_MS
+
+export function bigJump (m: { ref: number, live: number }): boolean {
+  return m.ref > 0 && m.live > 0 && (m.live >= m.ref * DOUBT_JUMP || m.live * DOUBT_JUMP <= m.ref)
+}
 
 export interface StepHold {
   league: string
@@ -86,6 +97,8 @@ export interface PriceReview {
   snoozed?: number
   // The Loot tab's row, for its art, tooltip and look.
   item?: CurrencyItem
+  // Needs a second look: a 10x jump or a price the caller doubts.
+  doubt?: true
 }
 
 // How long "Ask me later" waits.
@@ -104,6 +117,8 @@ export interface HeldInfo {
   kept?: true
   // Ask me later: when it asks again.
   snoozed?: number
+  // Needs a second look: it waits 3 days, not one.
+  doubt?: true
 }
 
 export function holdKey (it: Pick<CurrencyItem, 'type' | 'name' | 'cat' | 'uniques'>): string {
@@ -129,7 +144,7 @@ const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.m
 // (or another league), so every item starts at today's price. Entries for
 // items not priced in this build (a price gone thin for a while, a list not
 // loaded yet) are carried over untouched, so they keep their hold.
-export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
+export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false, doubtful?: (it: CurrencyItem) => boolean): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
   const prev = hold && hold.league === league ? hold : null
   // Your Keeps stay while review is off, for when it's back on.
   const next: StepHold = {
@@ -151,6 +166,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     // Counts at today's price; `ref` stays what steps are judged from.
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
+    const doubt = bigJump({ ref: was, live }) || (doubtful?.(it) ?? false)
     if (review) {
       const one = (chaos: number) => oneStep(stacksFor({ ...it, chaos: chaos * mult }, cfg))
       const from = one(was)
@@ -159,15 +175,17 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
       // under "Review drops only": the sticky steps below decide.
       // A rise under "Review drops only" keeps your Keep and Ask me later
       // for when you review rises again.
-      if (review === 'drops' && to > from) {
+      // A doubtful rise asks even then.
+      const passes = review === 'drops' && to > from && !doubt
+      if (passes) {
         if (prev?.k?.[key] != null) next.k![key] = prev.k[key]
         if (prev?.kt?.[key] != null) next.kt![key] = prev.kt[key]
         if (prev?.z?.[key] != null) next.z![key] = prev.z[key]
       }
-      if (from !== to && !(review === 'drops' && to > from)) {
+      if (from !== to && !passes) {
         next.p[key] = was
         next.h![key] = 1
-        const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from, to, item: it }
+        const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from, to, item: it, ...(doubt ? { doubt: true as const } : {}) }
         const kept = prev?.k?.[key]
         if (kept != null && one(kept) === to) {
           next.k![key] = kept
@@ -187,7 +205,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
         return { ...it, chaos: was * mult, held: { live, review: true as const } }
       }
     }
-    if (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was) return take(live)
+    if (!doubt && (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was)) return take(live)
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
     // Same steps now: today's price shows. The reference only follows it
@@ -201,12 +219,12 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
       next.p[key] = was
       next.h![key] = 1
       if (since != null) next.s[key] = up ? since : -since
-      return { ...it, chaos: was * mult, held: { live, ...(since != null ? { since } : {}) } }
+      return { ...it, chaos: was * mult, held: { live, ...(since != null ? { since } : {}), ...(doubt ? { doubt: true as const } : {}) } }
     }
     if (!cleared) return held()
     const mark = prev?.s[key]
     const since = mark != null && (mark > 0) === up ? Math.abs(mark) : now
-    return now - since >= HOLD_MS ? take(live) : held(since)
+    return now - since >= (doubt ? DOUBT_MS : HOLD_MS) ? take(live) : held(since)
   })
   for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
   if (review) {
@@ -329,9 +347,13 @@ export function heldTitle (h: HeldInfo, at = new Date()): string {
     return `You said ask me later: poe.ninja says ${c(h.live)} now. It asks again on the Prices tab ${when.getDate() === at.getDate() ? 'at' : 'tomorrow at'} ${time}.`
   }
   if (h.kept) return `You kept it here: poe.ninja says ${c(h.live)} now. A price that moves it to other steps asks again.`
-  const lead = `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
-  if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for a day.`
-  const when = new Date(h.since + HOLD_MS)
+  const lead = h.doubt
+    ? `Held until the price proves real: poe.ninja says ${c(h.live)} now, from few listings or a 10x jump.`
+    : `Held so its step doesn't flip: poe.ninja says ${c(h.live)} now.`
+  const span = h.doubt ? '3 days' : 'a day'
+  if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for ${span}.`
+  const when = new Date(h.since + (h.doubt ? DOUBT_MS : HOLD_MS))
   const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  return `${lead} Past the step's line since ${new Date(h.since).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}: it moves ${when.getDate() === at.getDate() ? 'at' : 'tomorrow at'} ${time} if it stays there.`
+  const day = when.toDateString() === at.toDateString() ? 'at' : h.doubt ? `${when.toLocaleDateString('en-US', { weekday: 'short' })} at` : 'tomorrow at'
+  return `${lead} Past the step's line since ${new Date(h.since).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}: it moves ${day} ${time} if it stays there.`
 }

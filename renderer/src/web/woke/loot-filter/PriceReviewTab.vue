@@ -69,14 +69,15 @@
             <WItemRow :item="tip(m)" :class="$style.item">
               <span :class="$style.nameCol">
                 <span class="text-sm w-trunc">{{ m.name }}</span>
-                <span class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span>
+                <span v-if="g.id === 'second'" class="text-xs w-trunc" :class="$style.why" data-price-review-why>{{ whyText(m) }}</span>
+                <span v-else class="text-xs w-faint w-trunc">{{ catName(m.cat) }}</span>
               </span>
             </WItemRow>
             <span class="w-num text-sm" :class="$style.price">{{ priceText(m.ref) }} <span class="w-faint">→</span> <span :class="m.live > m.ref ? $style.up : $style.down">{{ priceText(m.live) }}</span></span>
             <span class="w-num text-xs" :class="[$style.pct, m.live > m.ref ? $style.pctUp : $style.pctDown]">{{ pctText(m) }}</span>
             <span :class="$style.trend">
               <svg v-if="trust(m).week.length" :class="$style.spark" viewBox="0 0 64 18" :aria-label="`${m.name}: poe.ninja's last 7 days`"><title>{{ weekTitle(m) }}</title><polyline :points="sparkPoints(trust(m).week)" fill="none" :stroke="m.live > m.ref ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" /></svg>
-              <span v-if="trust(m).doubt" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
+              <span v-if="trust(m).doubt && g.id !== 'second'" :class="$style.doubt" class="text-xs" :title="doubtTitle(trust(m).doubt!)" data-price-review-doubt>{{ doubtLabel(trust(m).doubt!) }}</span>
             </span>
             <span v-item-tip="tip(m)" :class="$style.looks">
               <StepLabel :step="m.from" :name="m.name" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" />
@@ -152,7 +153,8 @@ import { lootPriceText } from './loot-game'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
-import { CATCH_UP_AT, byWorth, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, sparkPoints } from './price-review'
+import { CATCH_UP_AT, byWorth, daysAgo, doubtLabel, doubtTitle, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, rowDoubt, sparkPoints } from './price-review'
+import { bigJump } from './step-hold'
 import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -188,7 +190,10 @@ const waiting = computed(() => props.store.priceReview.value.filter(m => !m.kept
 const kept = computed(() => props.store.priceReview.value.filter(m => m.kept).sort(byWorth))
 const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed != null).sort(byWorth))
 const allUp = computed(() => waiting.value.filter(isUp))
-const safeUp = computed(() => allUp.value.filter(m => !trust(m).doubt))
+// Needs a second look (Guy's pick, 2026-12-15): a 10x jump, few listings or
+// a fake-price sign. Never ticked by default, never in Catch up.
+const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).doubt != null
+const safeUp = computed(() => allUp.value.filter(m => !isDoubt(m)))
 const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
 
 // Section chips: narrow the list to one section.
@@ -200,24 +205,27 @@ const cats = computed(() => {
 })
 const inCat = computed(() => cat.value == null || !cats.value.some(c => c.id === cat.value) ? waiting.value : waiting.value.filter(m => m.cat === cat.value))
 
-// Going up, then Going down (a drop can hide an item: the one to read), each
-// biggest first.
+// Needs a second look first, then Going up, then Going down (a drop can
+// hide an item: the one to read), each biggest first.
 const groups = computed(() => {
-  const up = inCat.value.filter(isUp).sort(byWorth)
-  const down = inCat.value.filter(m => !isUp(m)).sort(byWorth)
+  const second = inCat.value.filter(isDoubt).sort(byWorth)
+  const sure = inCat.value.filter(m => !isDoubt(m))
+  const up = sure.filter(isUp).sort(byWorth)
+  const down = sure.filter(m => !isUp(m)).sort(byWorth)
   return [
+    ...(second.length ? [{ id: 'second', label: 'Needs a second look', hint: 'few listings or a big jump: never moves by itself', rows: second }] : []),
     ...(up.length ? [{ id: 'up', label: 'Going up', hint: 'biggest first', rows: up }] : []),
     ...(down.length ? [{ id: 'down', label: 'Going down', hint: 'read these: a drop can hide an item', rows: down }] : [])
   ]
 })
-const folds = reactive<Record<string, boolean>>({ up: true, down: true, later: false, kept: true })
+const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true })
 const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
 // The rows on screen, in order: what ticks and Shift + Click count over.
 const shown = computed(() => groups.value.flatMap(g => isOpen(g.id) ? g.rows : []))
 const upCount = computed(() => shown.value.filter(isUp).length)
 const downCount = computed(() => shown.value.length - upCount.value)
-const picks = usePicks(() => shown.value, m => m.key, m => !trust(m).doubt)
+const picks = usePicks(() => shown.value, m => m.key, m => !isDoubt(m))
 
 function answer (list: readonly PriceReview[], how: ReviewAnswer) {
   if (!list.length) return
@@ -246,6 +254,15 @@ const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? i
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 const priceText = lootPriceText
 const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+// Where a doubtful price came from: "1.2 ex → poe.ninja · 3 listings".
+function whyText (m: PriceReview): string {
+  let row = null
+  try { row = ninjaRowOf(m, find) } catch {}
+  const d = trust(m).doubt
+  const why = rowDoubt(row) ?? (bigJump(m) ? `×${jumpTimes(m)} jump` : d ? doubtLabel(d) : 'price moved')
+  return `${priceText(m.ref)} → poe.ninja · ${why}`
+}
+const jumpTimes = (m: PriceReview) => Math.round(m.live >= m.ref ? m.live / m.ref : m.ref / m.live).toLocaleString()
 const pctText = (m: PriceReview) => { const p = movePct(m); return `${p > 0 ? '+' : ''}${p}%` }
 function weekTitle (m: PriceReview) {
   const w = trust(m).week
@@ -400,6 +417,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   gap: 2px;
 }
 .apply { color: var(--w-accent); }
+.why { color: var(--w-warn, #e8b46e); }
 .up { color: var(--w-up); }
 .down { color: var(--w-down); }
 </style>

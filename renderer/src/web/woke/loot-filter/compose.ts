@@ -94,7 +94,8 @@ export interface ComposeInput {
   // Sticky steps (step-hold.ts): the prices items counted at last time, for
   // this league. Absent: prices step as they are (tests, before it's read).
   // review: Review price moves is on (step-hold.ts).
-  stepHold?: { hold: StepHold | null, league: string, now: number, review?: ReviewMode } | null
+  // doubt: a price that needs a second look before it moves an item (price-review.ts itemDoubt).
+  stepHold?: { hold: StepHold | null, league: string, now: number, review?: ReviewMode, doubt?: (it: CurrencyItem) => boolean } | null
   // Work out lootSig (only the written filter needs it).
   lootSig?: boolean
   // League start mode's cap (league-start.ts), or null when it's off.
@@ -197,7 +198,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   let priceReview: PriceReview[] = []
   const sh = cfg.stepHold
   const adjust = sh ? (items: CurrencyItem[], eff: CurrencySettings) => {
-    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review ?? false)
+    const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review ?? false, sh.doubt)
     stepHold = r.next
     priceReview = r.review
     return r.items

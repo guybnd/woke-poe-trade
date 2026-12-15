@@ -49,6 +49,9 @@ import type { BaseVerdict } from './safety'
 import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
+import { itemDoubt } from './price-review'
+import type { NinjaFind } from './price-review'
+import { usePoeninja } from '@/web/background/Prices'
 import { answerReview, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
 import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
@@ -144,6 +147,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // The last build had everything the Loot tab's steps need (compose).
   const lootReady = ref(false)
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
+  // Needs a second look (WOKEPOET-997): poe.ninja's row behind an item's price,
+  // for the sticky steps to hold a move on few listings or a fake-price sign.
+  const ninjaFind: NinjaFind = (ns, name) => { try { return usePoeninja().findPriceByName(ns, name) } catch { return null } }
+  const priceDoubt = itemDoubt(ninjaFind)
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
   // PoE 2's keepGameNames, once loaded (see load).
@@ -465,7 +472,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
       startCap: opts.noStart ? null : startCap.value,
-      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review ?? false } : null,
+      stepHold: holdOn ? { hold: stepHold.value, league: league!, now: Date.now(), review: cfg().presets.currency.review ?? false, doubt: priceDoubt } : null,
       lootSig: opts.save === true
     })
     if (opts.save) {
