@@ -16,7 +16,7 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { setBaseFacts2 } from '@/web/woke/loot-filter/base-facts'
 import { ranks2, setBaseRanks2 } from '@/web/woke/loot-filter/base-ranks'
-import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
+import { filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
@@ -33,6 +33,8 @@ export async function setupPoe2Filter () {
   Data.useGameData('poe2')
   await Data.init('en')
   lootGame.value = 'poe2'
+  // As the app has them once the filter loads (filter-names.ts loadFilterNames).
+  filterNames.value = NAMES
   poe2.items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
   poe2.own = ownTables2(poe2.items, DAY1.items, ownRules)!
   setBaseFacts2(JSON.parse(fs.readFileSync(path.join(SRC, 'base-facts2.json'), 'utf8')))
@@ -40,6 +42,7 @@ export async function setupPoe2Filter () {
 }
 export function teardownPoe2Filter () {
   lootGame.value = 'poe1'
+  filterNames.value = null
 }
 
 function prices () {

@@ -156,6 +156,7 @@ import { lootDivine, lootPriceDiv } from './loot-game'
 import { exaltRateRaw } from '../ui/small-unit'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
+import { lootNinjaFind } from './ninja-find'
 import LabelPreview from './LabelPreview.vue'
 import { readableTag } from './step-tag'
 import { startsTicked, weekRunsAgainst, byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
@@ -178,7 +179,7 @@ const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 
 // What poe.ninja says about each move: its week, and whether to doubt it.
 const ninja = usePoeninja()
-const find: NinjaFind = (ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } }
+const find: NinjaFind = lootNinjaFind(ninja)
 // Read once per item and price; reading updatedAt starts a fresh cache
 // whenever poe.ninja's prices change.
 const trustCache = computed(() => ninja.updatedAt.value != null ? new Map<string, MoveTrust>() : new Map<string, MoveTrust>())
@@ -196,7 +197,7 @@ const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept
 // Needs a second look (Guy's picks, 2026-12-15): a 10x rise, or a new price
 // on few listings or with a fake-price sign. A 10x drop to a well-traded
 // price is a plain drop (doubt=A). Never ticked by default.
-const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).doubt != null
+const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).why != null
 const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
 
 // Section chips: narrow the list to one section.

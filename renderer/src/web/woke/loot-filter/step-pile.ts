@@ -18,6 +18,11 @@ import { WEIGHT_TYPE } from './weight-settings'
 import { filterClasses } from './item-search'
 import { seededRandom as rng } from '../shared/numbers'
 
+// PoE 2: whether a name is one the game renamed and no longer has
+// (poe2/filter-names.ts hands it over as it loads, so PoE 1 never loads it).
+let renamedAway: (base: string) => boolean = () => false
+export function setRenamedAway (check: (base: string) => boolean) { renamedAway = check }
+
 // Drops wanted per step, Hidden first.
 export const STEP_QUOTA: readonly number[] = [6, 6, 6, 5, 4, 3]
 
@@ -64,6 +69,8 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
     if (!PLAIN.has(kind) || ODD_UNIQUES.has(it.cat) || !droppable(it) || it.conds?.length || it.bts?.length || it.type === 'gold') continue
     const unique = kind === 'uniques'
     const base = it.bt ?? it.name
+    // An old name the game no longer drops: its new name is a row of its own.
+    if (isPoe2Loot() && renamedAway(base)) continue
     // A unique row's class is a placeholder and a fragment row's can list
     // several: the class the filter gives the base, else the first named.
     const cls = classes.get(base) ?? (unique ? undefined : it.cls.split('|')[0])
