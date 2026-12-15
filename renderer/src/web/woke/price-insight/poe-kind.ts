@@ -53,7 +53,14 @@ export function poeLook (filter: StatFilter): PoeLook {
 }
 
 function baseLook (filter: StatFilter): PoeLook {
-  if (filter.origin) return ORIGIN_LOOK[filter.origin]
+  if (filter.origin) {
+    // PoE 2 1.0's fractured crafted mod looks fractured (what it searches
+    // as), and its label says crafted too.
+    if (filter.origin !== 'rune' && filter.sources.length === 1 && filter.sources[0].modifier.info.type === ModifierType.Fractured) {
+      return { kind: 'fractured', label: `Fractured ${filter.origin} modifier` }
+    }
+    return ORIGIN_LOOK[filter.origin]
+  }
   const tag = filter.tag
   const icon = ICONS[tag]
   if (icon) return { kind: 'explicit', label: `${icon[1]} modifier`, icon: icon[0] }

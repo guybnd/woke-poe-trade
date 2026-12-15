@@ -1,0 +1,31 @@
+Item Class: Daggers
+Rarity: Rare
+Foe Song
+Storm Dagger
+--------
+Physical Damage: 10-60
+Lightning Damage: 16-246 (lightning)
+Critical Hit Chance: 21.75% (augmented)
+Attacks per Second: 2.18 (augmented)
+--------
+Requires: Level 77 (unmet), 98 (unmet) Dex, 78 (unmet) Int
+--------
+Sockets: S S
+--------
+Item Level: 81
+--------
+{ Implicit Modifier }
+Impales inflicted with this Weapon are Electrified
+--------
+{ Prefix Modifier "Vapourising" (Tier: 1) — Damage, Elemental, Lightning, Attack }
+Adds 12(1-12) to 221(202-234) Lightning Damage
+{ Prefix Modifier "Devastating" (Tier: 1) — Damage, Elemental, Fire, Cold, Lightning }
+91(87-100)% increased Elemental Damage with Attacks
+{ Fractured Crafted Suffix Modifier "of Calamity" (Tier: 3) — Attack, Critical }
+45(37-46)% increased Critical Hit Chance
+{ Suffix Modifier "of Celebration" (Tier: 1) — Attack, Speed }
+28(26-28)% increased Attack Speed
+{ Suffix Modifier "of Ferocity" (Tier: 2) — Damage, Attack, Critical }
++20(20-22)% to Critical Damage Bonus
+--------
+Fractured Item

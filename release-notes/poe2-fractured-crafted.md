@@ -1,0 +1,1 @@
+- PoE 2 price check: a fractured crafted mod (new in 1.0, "Fractured Crafted Suffix Modifier") now reads as the fractured suffix it is, with its tier and range, searches as fractured, and its hover says "Fractured crafted modifier". Before, it read as a plain mod with no suffix and no fractured search.
