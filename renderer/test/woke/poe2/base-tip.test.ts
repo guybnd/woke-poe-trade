@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { isPoe2Gear, poe2BaseTip, poe2BaseUniques, poe2StackableTip, poe2TopTierLine } from '@/web/woke/ui/tooltip/poe2/tip'
+import { isPoe2Gear, poe2BaseTip, poe2BaseUniques, poe2StackableTip, poe2TopTierLines } from '@/web/woke/ui/tooltip/poe2/tip'
 import type { Poe2BaseRow } from '@/web/woke/ui/tooltip/poe2/tip'
 import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { Poe2ItemText, Poe2Uniques } from '@/assets/data/poe2/wiki'
@@ -18,7 +18,12 @@ const json = (f: string) => JSON.parse(fs.readFileSync(path.join(P2, f), 'utf8')
 const items: Poe2Item[] = fs.readFileSync(path.join(P2, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
 const rowsOf = (name: string) => items.filter(i => i.namespace === 'ITEM' && i.name === name) as Poe2BaseRow[]
 const tiers = new Poe2ModTiers(json('mod-tiers.json'))
-const drops: Record<string, number> = json('base-drops.json').drops
+const baseFile = json('base-drops.json')
+const drops: Record<string, number> = baseFile.drops
+const needs = (name: string) => {
+  const r = baseFile.reqs[name] as [number, number, number, number] | undefined
+  return r && { level: r[0], str: r[1], dex: r[2], int: r[3] }
+}
 const uniques = new Poe2Uniques(json('uniques.json'))
 const text = new Poe2ItemText(json('item-text.json'))
 
@@ -39,7 +44,7 @@ const lineText = (l: TipLine) => l.map(p => p.text).join('')
 const lines = (m: TipModel) => m.sections.flat().map(lineText)
 const baseTip = (name: string) => {
   const rows = rowsOf(name)
-  return poe2BaseTip(name, rows, { drop: drops[name], tiers: poe2TopTierLine(tiers, rows), text: text.stackable(name), flask: text.flask(name) })
+  return poe2BaseTip(name, rows, { drop: drops[name], needs: needs(name), implicits: baseFile.implicits[name], tiers: poe2TopTierLines(tiers, rows), text: text.stackable(name), flask: text.flask(name) })
 }
 
 describe('PoE 2 base tooltip', () => {
@@ -74,15 +79,62 @@ describe('PoE 2 base tooltip', () => {
     expect(lines(baseTip('Cleansing Charm'))).toContain('Immune to Curses')
   })
 
-  it('a helmet: its evasion, the item level it drops from and the item level its best tiers need', () => {
+  it('a helmet: its evasion, what it needs and the item level its top tiers need', () => {
     const tip = baseTip('Hunter Hood')
     expect(tip.name).toBe('Hunter Hood')
-    expect(lines(tip)).toEqual([
+    expect(lines(tip).slice(0, 3)).toEqual([
       'Evasion Rating: 158',
-      'Drops from item level 33',
-      expect.stringMatching(/^Best tiers need item level \d+ /)
+      // Its drop level is the level it needs: said once.
+      'Requires Level 33, 48 Dex',
+      'Top tier needs'
     ])
-    expect(lines(tip)[2]).toContain('Life')
+    expect(lines(tip).slice(3).every(l => /^[A-Z][\w %,+]*: item level \d+$/.test(l))).toBe(true)
+    expect(lines(tip).join('\n')).toContain('Life')
+  })
+
+  // Guy (15 Dec): Conjurer Mantle's hover had no requirements or implicit,
+  // and "82 Resistances · 81 Chaos Res · 80 Life" read like rolls.
+  it('a body armour with an implicit: requirements, its Spirit implicit, then the top tiers one a line', () => {
+    expect(lines(baseTip('Conjurer Mantle'))).toEqual([
+      'Armour: 273',
+      'Energy Shield: 76',
+      'Requires Level 70, 67 Str, 67 Int',
+      '+(20-30) to Spirit',
+      'Top tier needs',
+      'Resistances: item level 82',
+      'Chaos Res: item level 81',
+      'Life: item level 80'
+    ])
+    const tip = baseTip('Conjurer Mantle')
+    // Its own sections, as the game splits them.
+    expect(tip.sections.map(s => s.length)).toEqual([2, 1, 1, 4])
+    expect(tip.sections[2][0][0].tone).toBe('mod')
+  })
+
+  it('jewellery: its implicit, no attributes', () => {
+    expect(lines(baseTip('Gold Ring')).slice(0, 2)).toEqual(['Requires Level 40', '(6-15)% increased Rarity of Items found'])
+    expect(lines(baseTip('Stellar Amulet')).slice(0, 2)).toEqual(['Requires Level 25', '+(5-7) to all Attributes'])
+    expect(lines(baseTip('Heavy Belt')).slice(0, 2)).toEqual(['Requires Level 50', '(20-30)% increased Stun Threshold'])
+  })
+
+  it('a shield needs two attributes; a charm says its level and implicit once', () => {
+    expect(lines(baseTip('Polished Targe'))).toContain('Requires Level 54, 42 Str, 42 Dex')
+    const charm = lines(baseTip('Dousing Charm'))
+    expect(charm.filter(l => l === 'Used when you become Ignited')).toHaveLength(1)
+    expect(charm.filter(l => l.startsWith('Requires'))).toEqual(['Requires Level 32'])
+  })
+
+  it('most gear bases have requirements, and the implicit lines carry no game markup', () => {
+    const gear = Object.keys(drops).filter(n => isPoe2Gear(rowsOf(n)))
+    expect(gear.filter(n => !baseFile.reqs[n]).length / gear.length).toBeLessThan(0.05)
+    const all = Object.values(baseFile.implicits as Record<string, string[]>).flat()
+    expect(all.length).toBeGreaterThan(300)
+    expect(all.filter(l => /[[\]{}<>]/.test(l))).toEqual([])
+  })
+
+  it('without the requirements file a base still shows its drop level', () => {
+    const rows = rowsOf('Hunter Hood')
+    expect(lines(poe2BaseTip('Hunter Hood', rows, { drop: 33 }))).toEqual(['Evasion Rating: 158', 'Drops from item level 33'])
   })
 
   it('a body armour with two defences, each shown', () => {
@@ -92,21 +144,21 @@ describe('PoE 2 base tooltip', () => {
     expect(got[1]).toMatch(/^Energy Shield: \d+(-\d+)?$/)
   })
 
-  it('a ring: no defences, its drop level and best tiers', () => {
+  it('a ring: no defences, what it needs, its implicit and top tiers', () => {
     const got = lines(baseTip('Gold Ring'))
-    expect(got[0]).toBe('Drops from item level 40')
-    expect(got[1]).toMatch(/^Best tiers need item level /)
-    expect(got[1]).toContain('Resistances')
+    expect(got[0]).toBe('Requires Level 40')
+    expect(got[2]).toBe('Top tier needs')
+    expect(got.slice(3).join('\n')).toContain('Resistances: item level')
   })
 
   it('a trap: the skill it grants, from the game files, as well as its drop level and tiers', () => {
     const got = lines(baseTip('Amphora Trap'))
-    expect(got.slice(0, 3)).toEqual([
+    expect(got.slice(0, 4)).toEqual([
+      'Requires Level 72, 79 Dex, 79 Int',
       'Grants Skill: Release Toxins',
       'Releases a cloud of Poisonous gas when a Trap is Triggered. The cloud will explode if hit by a Detonator Skill, creating a fiery blast.',
-      'Drops from item level 72'
+      'Top tier needs'
     ])
-    expect(got[3]).toMatch(/^Best tiers need item level /)
   })
 
   it("a base listed more than once: a line per set of defences, never one copy's Armour beside another's Energy Shield", () => {
@@ -139,8 +191,8 @@ describe('PoE 2 base tooltip', () => {
     expect(isPoe2Gear(rowsOf('Nothing By This Name'))).toBe(false)
   })
 
-  it('every gear base with a drop level gets a best-tiers line, but jewels and flasks may not', () => {
-    const missing = Object.keys(drops).filter(n => isPoe2Gear(rowsOf(n)) && !poe2TopTierLine(tiers, rowsOf(n)))
+  it('every gear base with a drop level gets top-tier lines, but jewels and flasks may not', () => {
+    const missing = Object.keys(drops).filter(n => isPoe2Gear(rowsOf(n)) && !poe2TopTierLines(tiers, rowsOf(n)))
     // Bases the tier data has no page for (no rolls of their own, or a class it lacks).
     expect(missing.length / Object.keys(drops).length).toBeLessThan(0.05)
   })
@@ -176,7 +228,7 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
     const traps = items.filter(i => i.craftable?.category === 'TrapTool').map(i => i.name)
     expect(traps).toHaveLength(22)
     expect(traps.filter(n => text.stackable(n)?.stats?.length).sort()).toEqual(['Amphora Trap', 'Conduit Trap', 'Urn Trap', 'Voltaic Trap'])
-    for (const n of traps) expect(lines(baseTip(n)).some(l => l.startsWith('Drops from item level')), n).toBe(true)
+    for (const n of traps) expect(lines(baseTip(n)).some(l => l.startsWith('Requires Level ') || l.startsWith('Drops from item level')), n).toBe(true)
   })
 
   it('the Ctrl+Space card shows a rune\'s slot lines when the item list has none, and a signet\'s use', () => {
@@ -205,7 +257,7 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
   })
 
   it("a trap's card and tooltip give its skill before what the skill does", () => {
-    const tip = lines(baseTip('Amphora Trap')).slice(0, 2)
+    const tip = lines(baseTip('Amphora Trap')).slice(1, 3)
     expect(cardTexts('Amphora Trap').filter(t => tip.includes(t))).toEqual(tip)
   })
 

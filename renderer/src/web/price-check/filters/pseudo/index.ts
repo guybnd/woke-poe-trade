@@ -307,8 +307,17 @@ const PSEUDO_RULES: PseudoRule[] = [
 ]
 
 /** What adds up to a pseudo stat, so a listing's total can be worked out from its mods. */
+// In PoE 2 the rule is found and its lines matched by PoE 2's wording, and the
+// lines only PoE 1 counts (Strength towards Life) are left out, as the filter's own total does.
 export function pseudoRuleStats (pseudoRef: string): PseudoRule['stats'] | undefined {
-  return PSEUDO_RULES.find(rule => rule.pseudo === pseudoRef)?.stats
+  const poe2 = isPoe2Data()
+  const stats = PSEUDO_RULES.find(rule => sameRef(rule.pseudo, pseudoRef, poe2))?.stats
+  return poe2 ? stats?.filter(info => !info.poe1) : stats
+}
+
+/** Whether a mod's ref is a pseudo rule's line: in PoE 2, its ref without PoE 1's leading "+" is too. */
+export function ruleStatMatches (ruleRef: string, ref: string): boolean {
+  return sameRef(ruleRef, ref, isPoe2Data())
 }
 
 // woke: PoE 2's stat refs drop PoE 1's leading "+" ("#% to Fire Resistance"),

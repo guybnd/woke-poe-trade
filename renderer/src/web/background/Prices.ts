@@ -7,6 +7,7 @@ import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
 import { splitJsonBlob, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
+import { isRunicBase } from '@/web/woke/shared/price-row'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
 interface NinjaDenseInfo {
@@ -198,6 +199,21 @@ export const usePoeninja = createGlobalState(() => {
     return null
   }
 
+  // woke: an item known only by name, as the loot filter's lists know it:
+  // its plain row (currency, cards, fragments, most PoE 1 uniques, all of
+  // PoE 2's exchange), else its first variant, never a PoE 2 unique's
+  // Runemastered or Runeforged copy while it has a row on its own base.
+  // findPriceByName above finds only rows with a variant.
+  function findRowByName (ns: string, name: string): NinjaDenseInfo | null {
+    // Most names asked are in no block of `ns`: one search each says so.
+    const any = `${JSON.stringify({ name }).slice(0, -1)},`
+    if (!PRICES_DB.some(({ ns: rowNs, lines }) => rowNs === ns && lines.includes(any))) return null
+    const plain = findPriceByQuery({ ns, name, variant: undefined })
+    if (plain) return plain
+    const rows = findPricesByName(ns, name)
+    return rows.find(r => !isRunicBase(r.variant)) ?? rows[0] ?? null
+  }
+
   function autoCurrency (value: number | [number, number]): CurrencyValue {
     if (Array.isArray(value)) {
       if (value[1] > (xchgRate.value || 9999)) {
@@ -269,6 +285,7 @@ export const usePoeninja = createGlobalState(() => {
     findPriceByQuery,
     findPriceByName,
     findPricesByName,
+    findRowByName,
     autoCurrency,
     queuePricesFetch,
     initialLoading: () => isLoading.value && !PRICES_DB.length

@@ -256,6 +256,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-poe2-weights.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-tiers.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
@@ -718,6 +726,14 @@
    "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/background/poe2/"
+  ],
+  "magic-base-start.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/magic-base.ts",
+   "renderer/src/web/woke/price-insight/magic-base-menu.ts",
+   "testing/e2e/poe2-world.ts"
   ],
   "rarity-chip.spec.ts": [
    "renderer/src/parser/",

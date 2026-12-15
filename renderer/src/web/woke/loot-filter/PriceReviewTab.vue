@@ -18,20 +18,20 @@
     <template v-else>
       <div :ref="barRef" :class="$style.bar" data-price-review-bar>
         <!-- In a box of its own: a 16px box beside 24px buttons isn't a second line of buttons (layout gate). -->
-        <span :class="$style.tickBox"><button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!shown.length" aria-label="Tick every move shown" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" /></span>
+        <span :class="$style.tickBox"><button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!listed.length" aria-label="Tick every move listed" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" /></span>
         <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
-        <button v-if="shown.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
+        <button v-if="listed.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
         <!-- A plain help icon, not another coin next to the tick boxes. -->
-        <i v-if="shown.length" class="fas fa-question-circle" :class="$style.help" role="img" tabindex="0" :aria-label="helpPlain(TICK_HELP)" data-price-review-help
+        <i v-if="listed.length" class="fas fa-question-circle" :class="$style.help" role="img" tabindex="0" :aria-label="helpPlain(TICK_HELP)" data-price-review-help
           @mouseenter="showTickHelp" @mouseleave="hideHelp(helpOwner)" @focus="showTickHelp" @blur="hideHelp(helpOwner)" />
         <span class="grow" />
         <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" title="Undo your last answer (Ctrl + Z)" data-price-review-undo @click="undo">Undo</WButton>
-        <WButton v-if="shown.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
+        <WButton v-if="listed.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
       </div>
 
       <!-- One line: All, the 5 biggest sections, More for the rest (Guy's pick chips=A). -->
       <div v-if="cats.length > 1" :class="$style.chips" data-price-review-chips>
-        <WChip clickable :active="cat == null" @click="cat = null">All {{ waiting.length }}</WChip>
+        <WChip clickable :active="cat == null" data-price-review-cat-all @click="cat = null">All {{ waiting.length }}</WChip>
         <WChip v-for="c in chips.line" :key="c.id" clickable :active="cat === c.id" :data-price-review-cat="c.id" @click="cat = cat === c.id ? null : c.id">{{ c.name }} {{ c.n }}</WChip>
         <WChip v-if="chips.more.length" clickable aria-haspopup="menu" data-price-review-more @click="moreMenu">More {{ chips.more.length }} <i class="fas fa-caret-down" /></WChip>
       </div>
@@ -140,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, reactive, ref, useCssModule } from 'vue'
+import { computed, h, onBeforeUnmount, reactive, ref, useCssModule, watch } from 'vue'
 import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WItemRow, WPriceText, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
@@ -156,6 +156,7 @@ import { lootDivine, lootPriceDiv } from './loot-game'
 import { exaltRateRaw } from '../ui/small-unit'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
+import { lootNinjaFind } from './ninja-find'
 import LabelPreview from './LabelPreview.vue'
 import { readableTag } from './step-tag'
 import { startsTicked, weekRunsAgainst, byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
@@ -178,7 +179,7 @@ const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 
 // What poe.ninja says about each move: its week, and whether to doubt it.
 const ninja = usePoeninja()
-const find: NinjaFind = (ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } }
+const find: NinjaFind = lootNinjaFind(ninja)
 // Read once per item and price; reading updatedAt starts a fresh cache
 // whenever poe.ninja's prices change.
 const trustCache = computed(() => ninja.updatedAt.value != null ? new Map<string, MoveTrust>() : new Map<string, MoveTrust>())
@@ -196,7 +197,7 @@ const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept
 // Needs a second look (Guy's picks, 2026-12-15): a 10x rise, or a new price
 // on few listings or with a fake-price sign. A 10x drop to a well-traded
 // price is a plain drop (doubt=A). Never ticked by default.
-const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).doubt != null
+const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).why != null
 const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
 
 // Section chips: narrow the list to one section.
@@ -206,6 +207,10 @@ const cats = computed(() => {
   for (const m of waiting.value) n.set(m.cat, (n.get(m.cat) ?? 0) + 1)
   return [...n].map(([id, count]) => ({ id, name: catName(id), n: count })).sort((a, b) => b.n - a.n)
 })
+// A section whose last move you answered leaves the chips: back to All, so
+// the All chip lights again (the list already shows everything).
+// (Read off `waiting`: the chips' names come from further down.)
+watch(waiting, w => { if (cat.value != null && !w.some(m => m.cat === cat.value)) cat.value = null })
 const chips = computed(() => chipLine(cats.value, cat.value))
 function moreMenu (e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
@@ -231,16 +236,19 @@ const groups = computed(() => {
 const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true })
 const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
-// The rows on screen, in order: what ticks and Shift + Click count over.
+// Every row listed, folded or not: what the ticked count, Apply and a fold's
+// own tick box all count (a folded list's ticked rows still apply, as its
+// header's box shows). Shift + Click counts over the rows on screen.
+const listed = computed(() => groups.value.flatMap(g => g.rows))
 const shown = computed(() => groups.value.flatMap(g => isOpen(g.id) ? g.rows : []))
-const picks = usePicks(() => shown.value, m => m.key, m => startsTicked(m, isDoubt(m)))
+const picks = usePicks(() => listed.value, m => m.key, m => startsTicked(m, isDoubt(m)), () => shown.value)
 
 function answer (list: readonly PriceReview[], how: ReviewAnswer) {
   if (!list.length) return
   picks.forget([...list])
   props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), how)
 }
-const canUndo = computed(() => props.store.priceUndo.value.length > 0)
+const canUndo = computed(() => props.store.canUndoPrices.value)
 function undo () { props.store.undoPrices() }
 
 // A row's menu: its own answers, and with two or more ticked, the same for
@@ -262,18 +270,18 @@ function menu (e: MouseEvent, m: PriceReview) {
   ])
 }
 
-// Select ▾: tick a whole list (pick head=A), counted over the rows on screen.
+// Select ▾: tick a whole list (pick head=A), counted over every row listed.
 function selectMenu (e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
   const r = el.getBoundingClientRect()
-  const n = (want: (m: PriceReview) => boolean) => shown.value.filter(want).length
+  const n = (want: (m: PriceReview) => boolean) => listed.value.filter(want).length
   const lists: Array<[string, string, (m: PriceReview) => boolean]> = [
     ['Going up', 'fas fa-arrow-up', m => !isDoubt(m) && isUp(m)],
     ['Going down', 'fas fa-arrow-down', m => !isDoubt(m) && !isUp(m)],
     ['Needs a second look', 'fas fa-search', isDoubt]
   ]
   openMenu({ x: r.left, y: r.bottom, from: el }, [
-    { label: `All · ${shown.value.length}`, icon: 'fas fa-check-double', action: () => { picks.where(() => true) } },
+    { label: `All · ${listed.value.length}`, icon: 'fas fa-check-double', action: () => { picks.where(() => true) } },
     { label: 'None', icon: 'far fa-square', action: () => { picks.where(() => false) } },
     ...lists.filter(([, , want]) => n(want)).map(([label, icon, want]) => ({ label: `${label} · ${n(want)}`, icon, action: () => { picks.where(want) } }))
   ])

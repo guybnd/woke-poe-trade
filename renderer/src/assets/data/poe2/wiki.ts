@@ -7,7 +7,8 @@
 //     and stackables (currency, omens, runes and soul cores, fragments): what
 //     they do. For Ctrl+Space.
 //   data/poe2/base-drops.json the item level each gear base starts dropping
-//     at (the game's BaseItemTypes, scripts/build-poe2-base-drops.mjs).
+//     at, what it needs (level, attributes) and its implicit lines (the
+//     game's BaseItemTypes, scripts/build-poe2-base-drops.mjs).
 //   data/poe2/bosses.json     bosses (unique monsters) and, by the area id
 //     Client.txt logs, which bosses an area has. Same keys as areas.json.
 //
@@ -167,4 +168,16 @@ const RETRY_MS = 60_000
 export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new Poe2Uniques(f))
 export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
 export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))
-export const loadPoe2BaseDrops = loader('base-drops.json', (f: { drops: Record<string, number> }) => (name: string): number | undefined => own(f.drops, name))
+// reqs: [level, str, dex, int]; implicits: lines as the item shows them.
+interface Poe2BaseFile { drops: Record<string, number>, reqs?: Record<string, [number, number, number, number]>, implicits?: Record<string, string[]> }
+const loadBaseFile = loader('base-drops.json', (f: Poe2BaseFile) => f)
+export const loadPoe2BaseDrops = () => loadBaseFile().then(f => (name: string): number | undefined => own(f.drops, name))
+export interface Poe2BaseNeeds { level: number, str: number, dex: number, int: number }
+/** What a base needs and its implicit lines, from the same file. */
+export const loadPoe2BaseReqs = () => loadBaseFile().then(f => ({
+  needs: (name: string): Poe2BaseNeeds | undefined => {
+    const r = own(f.reqs ?? {}, name)
+    return r ? { level: r[0], str: r[1], dex: r[2], int: r[3] } : undefined
+  },
+  implicits: (name: string): string[] | undefined => own(f.implicits ?? {}, name)
+}))

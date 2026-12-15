@@ -82,9 +82,28 @@ export interface StepHold {
   k?: Record<string, number>
   // When you kept each (ms), for how long it has been held.
   kt?: Record<string, number>
+  // The price each was counting at when you kept it: a Keep is for that move
+  // only, from that step. Once the item has moved to another step since
+  // (a rise under "Review drops only"), a drop asks again. Saved before
+  // this: none, and the Keep holds as it did.
+  kf?: Record<string, number>
   // Review mode: moves you asked about again later, until when (ms).
   z?: Record<string, number>
+  // What the last build held for you on the Prices tab: kept (hk) or asked
+  // about later (hz). The Loot tab marks only these: a Keep carried while
+  // review is off, or for a rise "Review drops only" lets through, isn't
+  // what holds the item.
+  hk?: Record<string, 1>
+  hz?: Record<string, 1>
+  // The other leagues' holds, by league, the one left last (a few at
+  // most): Standard for an evening and back keeps your Keeps and waits.
+  o?: Record<string, LeagueHold>
 }
+
+// One league's hold, as kept aside while you play another.
+export type LeagueHold = Omit<StepHold, 'league' | 'o'>
+// How many other leagues' holds are kept.
+export const OTHER_LEAGUES = 4
 
 export type ReviewMode = boolean | 'drops'
 
@@ -150,19 +169,47 @@ export function oneStep (stacks: ReadonlyArray<number | null>): number {
 
 const multOf = (edits: Record<string, ItemEdit>, name: string) => edits[name]?.mult ?? 1
 
-// Works out which items keep their old price. `hold` null: nothing saved yet
-// (or another league), so every item starts at today's price. Entries for
-// items not priced in this build (a price gone thin for a while, a list not
-// loaded yet) are carried over untouched, so they keep their hold.
+// The hold of `league`: the saved one, or the one kept aside while you
+// played another league. Null: none yet.
+export function leagueHold (hold: StepHold | null, league: string): StepHold | null {
+  if (!hold) return null
+  if (hold.league === league) return hold
+  const aside = hold.o?.[league]
+  return aside ? { ...aside, league } : null
+}
+
+function asideOf (hold: StepHold): LeagueHold {
+  const rest: Partial<StepHold> = { ...hold }
+  delete rest.league
+  delete rest.o
+  return rest as LeagueHold
+}
+
+// The other leagues' holds after a build in `league`: the one saved for
+// another league goes aside (newest last), this league's comes out.
+function othersOf (hold: StepHold | null, league: string): Record<string, LeagueHold> | undefined {
+  if (!hold) return undefined
+  const list = Object.entries(hold.o ?? {}).filter(([l]) => l !== league && l !== hold.league)
+  if (hold.league !== league) list.push([hold.league, asideOf(hold)])
+  return list.length ? Object.fromEntries(list.slice(-OTHER_LEAGUES)) : undefined
+}
+
+// Works out which items keep their old price. `hold` null: nothing saved yet,
+// so every item starts at today's price; another league's is kept aside
+// (`o`) for when you're back. Entries for items not priced in this build (a
+// price gone thin for a while, a list not loaded yet) are carried over
+// untouched, so they keep their hold.
 export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false, doubtful?: (it: CurrencyItem) => boolean): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
-  const prev = hold && hold.league === league ? hold : null
+  const prev = leagueHold(hold, league)
+  const others = othersOf(hold, league)
   // Your Keeps stay while review is off, for when it's back on.
   const next: StepHold = {
     league,
     p: { ...prev?.p },
     s: {},
     h: {},
-    ...(review ? { r: {}, k: {}, kt: {}, z: {} } : { ...(prev?.k ? { k: { ...prev.k } } : {}), ...(prev?.kt ? { kt: { ...prev.kt } } : {}) })
+    ...(review ? { r: {}, k: {}, kt: {}, kf: {}, z: {}, hk: {}, hz: {} } : { ...(prev?.k ? { k: { ...prev.k } } : {}), ...(prev?.kt ? { kt: { ...prev.kt } } : {}), ...(prev?.kf ? { kf: { ...prev.kf } } : {}) }),
+    ...(others ? { o: others } : {})
   }
   const seen = new Set<string>()
   const listed: PriceReview[] = []
@@ -190,23 +237,31 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
       if (passes) {
         if (prev?.k?.[key] != null) next.k![key] = prev.k[key]
         if (prev?.kt?.[key] != null) next.kt![key] = prev.kt[key]
-        if (prev?.z?.[key] != null) next.z![key] = prev.z[key]
+        if (prev?.kf?.[key] != null) next.kf![key] = prev.kf[key]
+        // An Ask me later that has run out has nothing left to wait for.
+        const until = prev?.z?.[key]
+        if (until != null && until > now) next.z![key] = until
       }
       if (from !== to && !passes) {
         next.p[key] = was
         next.h![key] = 1
         const row: PriceReview = { key, name: it.name, cat: it.cat, ref: was, live, from, to, item: it, ...(doubt ? { doubt: true as const } : {}) }
         const kept = prev?.k?.[key]
-        if (kept != null && one(kept) === to) {
+        // The same move you kept: to the same step, from the step it was at.
+        const keptFrom = prev?.kf?.[key]
+        if (kept != null && one(kept) === to && (keptFrom == null || one(keptFrom) === from)) {
           next.k![key] = kept
           const at = prev?.kt?.[key]
           if (at != null) next.kt![key] = at
+          if (keptFrom != null) next.kf![key] = keptFrom
+          next.hk![key] = 1
           listed.push({ ...row, kept: true, ...(at != null ? { keptAt: at } : {}) })
           return { ...it, chaos: was * mult, held: { live, kept: true as const } }
         }
         const until = prev?.z?.[key]
         if (until != null && until > now) {
           next.z![key] = until
+          next.hz![key] = 1
           listed.push({ ...row, snoozed: until })
           return { ...it, chaos: was * mult, held: { live, snoozed: until } }
         }
@@ -241,7 +296,8 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     const carry = (from: Record<string, number> | undefined, to: Record<string, number>) => { for (const [key, v] of Object.entries(from ?? {})) if (!seen.has(key)) to[key] = v }
     carry(prev?.k, next.k!)
     carry(prev?.kt, next.kt!)
-    carry(prev?.z, next.z!)
+    carry(prev?.kf, next.kf!)
+    for (const [key, until] of Object.entries(prev?.z ?? {})) if (!seen.has(key) && until > now) next.z![key] = until
   }
   return { items: out, next, review: listed }
 }
@@ -252,7 +308,7 @@ export type ReviewAnswer = 'apply' | 'keep' | 'unkeep' | 'snooze'
 // steps it gives), Keep holds them where they are, Let it move (or Ask now)
 // asks again, and Ask me later asks again in a day.
 export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer, now = Date.now()): StepHold {
-  const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k }, kt: { ...hold.kt }, z: { ...hold.z } }
+  const next: StepHold = { ...hold, p: { ...hold.p }, s: { ...hold.s }, h: { ...hold.h }, r: { ...hold.r }, k: { ...hold.k }, kt: { ...hold.kt }, kf: { ...hold.kf }, z: { ...hold.z }, hk: { ...hold.hk }, hz: { ...hold.hz } }
   const drop = new Set<string>()
   for (const m of moves) {
     drop.add(m.key)
@@ -263,9 +319,12 @@ export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceRev
   const gone = (key: string) => !drop.has(key)
   next.r = without(next.r!, gone)
   next.z = without(next.z!, gone)
+  next.hk = without(next.hk!, gone)
+  next.hz = without(next.hz!, gone)
   if (how !== 'keep') {
     next.k = without(next.k!, gone)
     next.kt = without(next.kt!, gone)
+    next.kf = without(next.kf!, gone)
   }
   if (how === 'apply') {
     next.h = without(next.h!, gone)
@@ -275,7 +334,14 @@ export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceRev
     if (how === 'keep') {
       next.k![m.key] = m.live
       next.kt![m.key] = now
-    } else if (how === 'snooze') next.z![m.key] = now + SNOOZE_MS
+      // The price it counts at now (held where it is): the step it's kept at.
+      const at = hold.p[m.key]
+      if (at > 0) next.kf![m.key] = at
+      next.hk![m.key] = 1
+    } else if (how === 'snooze') {
+      next.z![m.key] = now + SNOOZE_MS
+      next.hz![m.key] = 1
+    }
   }
   return next
 }
@@ -284,8 +350,8 @@ export function answerReview (hold: StepHold, moves: ReadonlyArray<Pick<PriceRev
 // before, put back over the hold as it is now, so prices that came in
 // since stay. Another league's answer can't be undone.
 export interface ReviewUndo { league: string, keys: string[], was: Partial<Record<HoldField, Record<string, number>>> }
-type HoldField = 'p' | 's' | 'h' | 'r' | 'k' | 'kt' | 'z'
-const FIELDS: HoldField[] = ['p', 's', 'h', 'r', 'k', 'kt', 'z']
+type HoldField = 'p' | 's' | 'h' | 'r' | 'k' | 'kt' | 'kf' | 'z' | 'hk' | 'hz'
+const FIELDS: HoldField[] = ['p', 's', 'h', 'r', 'k', 'kt', 'kf', 'z', 'hk', 'hz']
 export function reviewUndo (hold: StepHold, keys: string[]): ReviewUndo {
   const was: ReviewUndo['was'] = {}
   for (const f of FIELDS) {
@@ -293,6 +359,12 @@ export function reviewUndo (hold: StepHold, keys: string[]): ReviewUndo {
     was[f] = Object.fromEntries(keys.filter(k => rec?.[k] != null).map(k => [k, rec![k]]))
   }
   return { league: hold.league, keys, was }
+}
+// The answer Undo takes back: the newest one in the league played now (a
+// list can hold another league's from before a switch). -1: none.
+export function lastUndo (list: readonly ReviewUndo[], hold: StepHold | null): number {
+  if (!hold) return -1
+  return list.findLastIndex(u => u.league === hold.league)
 }
 export function undoReview (hold: StepHold, undo: ReviewUndo): StepHold | null {
   if (hold.league !== undo.league) return null
@@ -318,7 +390,10 @@ export function withHold (items: CurrencyItem[], hold: StepHold | null, doubtful
     if (!hold.h![key] || !(was > 0)) return it
     const since = hold.s[key]
     const until = hold.z?.[key]
-    const mark = hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : until != null ? { snoozed: until } : {}
+    // Only what the last build held for you: a Keep or Ask me later still
+    // saved while review is off (or a rise passes under "Review drops only")
+    // isn't why it's held now.
+    const mark = hold.hk?.[key] && hold.k?.[key] != null ? { kept: true as const } : hold.r?.[key] ? { review: true as const } : hold.hz?.[key] && until != null ? { snoozed: until } : {}
     let doubt = bigJump({ ref: was, live: it.chaos })
     if (!doubt && doubtful) { try { doubt = doubtful(it) } catch {} }
     return { ...it, chaos: was, held: { live: it.chaos, ref: was, ...(since != null ? { since: Math.abs(since) } : {}), ...mark, ...(doubt ? { doubt: true as const } : {}) } }
@@ -333,20 +408,41 @@ export function sameHold (a: StepHold | null, b: StepHold | null): boolean {
 // stepped item is too much for the settings file, which is written whole.
 export const STEP_HOLD_DOC = { collection: 'loot-filter', key: 'step-hold' } as const
 
+// A saved hold. One saved before holds were kept per league (no `o`) reads
+// as that league's, as it always did.
 export function normalizeHold (x: unknown): StepHold | null {
+  const one = leagueOf(x)
+  if (!one) return null
+  const o = (x as { o?: unknown }).o
+  const others: Record<string, LeagueHold> = {}
+  if (o && typeof o === 'object') {
+    for (const [league, v] of Object.entries(o)) {
+      if (league === one.league) continue
+      const aside = leagueOf(v && typeof v === 'object' ? { ...v, league } : null)
+      if (aside) others[league] = asideOf(aside)
+    }
+  }
+  return { ...one, ...(Object.keys(others).length ? { o: others } : {}) }
+}
+
+function leagueOf (x: unknown): StepHold | null {
   if (!x || typeof x !== 'object') return null
   const h = x as Partial<StepHold>
   if (typeof h.league !== 'string' || !h.p || typeof h.p !== 'object') return null
   const nums = (o: unknown, ok: (v: number) => boolean) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && ok(v))) as Record<string, number>
+  const ones = (o: unknown) => nums(o, v => v === 1) as Record<string, 1>
   return {
     league: h.league,
     p: nums(h.p, v => v > 0),
     s: nums(h.s, v => v !== 0),
-    h: nums(h.h, v => v === 1) as Record<string, 1>,
-    ...(h.r ? { r: nums(h.r, v => v === 1) as Record<string, 1> } : {}),
+    h: ones(h.h),
+    ...(h.r ? { r: ones(h.r) } : {}),
     ...(h.k ? { k: nums(h.k, v => v > 0) } : {}),
     ...(h.kt ? { kt: nums(h.kt, v => v > 0) } : {}),
-    ...(h.z ? { z: nums(h.z, v => v > 0) } : {})
+    ...(h.kf ? { kf: nums(h.kf, v => v > 0) } : {}),
+    ...(h.z ? { z: nums(h.z, v => v > 0) } : {}),
+    ...(h.hk ? { hk: ones(h.hk) } : {}),
+    ...(h.hz ? { hz: ones(h.hz) } : {})
   }
 }
 

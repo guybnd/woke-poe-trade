@@ -469,8 +469,8 @@ test('a base lists its uniques with their prices', async ({ overlay }) => {
   // Replica marked as one a Chance Orb can't make (tooltip audit I7).
   await panel.getByRole('button', { name: /^Shagreen Boots/ }).first().hover()
   const tip = overlay.page.getByRole('tooltip')
-  await expect(tip).toContainText('Best tiers need item level')
-  await expect(tip).toContainText('Movement Speed')
+  await expect(tip).toContainText('Top tier needs')
+  await expect(tip).toContainText('Movement Speed: item level 86')
   await expect(tip).toContainText('Three-step Assault')
   await expect(tip.locator('[data-no-chance]')).toContainText("Chance Orb can't make them")
   await panel.getByRole('button', { name: /^Shagreen Boots/ }).first().click()

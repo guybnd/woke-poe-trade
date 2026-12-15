@@ -139,7 +139,7 @@ export function mergeParts (base: Presets, from: Presets, parts: Iterable<ShareP
     if (src[k] !== undefined) out[k] = clone(src[k])
   }
   out.currency = mergeCurrency(base.currency, from.currency, set, catOf, strictness)
-  return normalizePresets(out as Partial<Presets>)
+  return normalizePresets(out as Partial<Presets>, { restored: true })
 }
 
 // What each page holds that differs from a fresh profile, for the picker's counts.

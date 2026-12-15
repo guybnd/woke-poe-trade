@@ -3,13 +3,13 @@
 // stackable's text and what it adds. public/data/tips is PoE 1's (a PoE 2
 // Mageblood would show PoE 1's flask mods), so PoE 2 never reads it. An item
 // the wiki pack doesn't have still gets a tooltip: its name and the price.
-// A gear base gets its own tooltip (poe2BaseTip): defences, the item level it
-// drops from, the item level its best tiers need, and the uniques on it.
+// A gear base gets its own tooltip (poe2BaseTip): defences, what it needs,
+// its implicits, the item level its top tiers need, and the uniques on it.
 // Loaded only in PoE 2 (item-tip.ts imports it on the first hover there).
 import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
-import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
-import type { Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
+import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
+import type { Poe2BaseNeeds, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { dropSource, randomDropsFirst } from '../tip-content'
@@ -17,7 +17,7 @@ import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import type { TipBaseUnique } from '../tooltip'
-import { topTierLineOf } from '../base-tip-extras'
+import { topTierLinesOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
 import { poe2GemTip } from './gem-tip'
 // The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
@@ -172,19 +172,23 @@ export function isPoe2Gear (rows: readonly Poe2BaseRow[] | undefined): boolean {
 export interface Poe2BaseFacts {
   // The item level it starts dropping at (base-drops.json).
   drop?: number
-  // "Best tiers need item level ..." (poe2TopTierLine), or null.
-  tiers?: TipLine | null
+  // What it needs and its implicit lines (base-drops.json).
+  needs?: Poe2BaseNeeds
+  implicits?: readonly string[]
+  // "Top tier needs" and its lines (poe2TopTierLines), or null.
+  tiers?: TipLine[] | null
   // A trap's granted skill and what it does (item-text.json).
   text?: Poe2Stackable
   // A flask or charm's recovery, duration, charges and buff (item-text.json).
   flask?: Poe2Flask
 }
 
-/** A gear base's tooltip: its defences, the item level it drops from, the
- *  item level its best tiers need, and a trap's skill. Its uniques go in
- *  the tooltip's list (poe2BaseUniques). */
+/** A gear base's tooltip, in the game's order: its defences, what it needs,
+ *  its implicits, a trap's skill, then the item level its top tiers need.
+ *  Its uniques go in the tooltip's list (poe2BaseUniques). */
 export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: Poe2BaseFacts): TipModel {
   // As its Ctrl+Space card: a line per set of defences the copies have.
+  const need = needsLine(facts.needs)
   const defences = defenceLines(rows.map(r => r.armour), { ar: 'Armour', ev: 'Evasion Rating', es: 'Energy Shield' })
     .map(d => pair(d.label, d.value))
   return {
@@ -192,13 +196,23 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
     frame: 'normal',
     sections: present([
       defences,
+      // A flask or charm says these in its own lines (flaskSections).
+      need && !facts.flask ? [need] : [],
+      !facts.flask ? (facts.implicits ?? []).map(t => line(t, 'mod')) : [],
       [...(facts.text?.stats ?? []).map(t => line(t, 'mod')), ...(facts.text?.text ? [line(facts.text.text, 'text')] : [])],
       ...(facts.flask ? flaskSections(facts.flask) : []),
-      // A flask's Requires Level is its drop level: said once.
-      facts.drop != null && !facts.flask?.level ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
-      facts.tiers ? [facts.tiers] : []
+      // A base needs the level it drops at: said once, as Requires.
+      facts.drop != null && !facts.flask?.level && facts.needs?.level !== facts.drop ? [[{ text: 'Drops from item level ', tone: 'label' }, { text: String(facts.drop), tone: 'value' }]] : [],
+      facts.tiers ?? []
     ])
   }
+}
+
+/** "Requires Level 70, 67 Str, 67 Int", as PoE 1's base tooltip words it. */
+export function needsLine (n: Poe2BaseNeeds | undefined): TipLine | null {
+  if (!n) return null
+  const parts = [...(n.level > 1 ? [`Level ${n.level}`] : []), ...(n.str ? [`${n.str} Str`] : []), ...(n.dex ? [`${n.dex} Dex`] : []), ...(n.int ? [`${n.int} Int`] : [])]
+  return parts.length ? [{ text: 'Requires ', tone: 'label' }, { text: parts.join(', '), tone: 'value' }] : null
 }
 
 const secs = (n: number) => `${n} Second${n === 1 ? '' : 's'}`
@@ -219,13 +233,13 @@ export function flaskSections (f: Poe2Flask): TipLine[][] {
   ]
 }
 
-/** "Best tiers need item level 82 Life · 81 Resistances ...", from the mods
+/** "Top tier needs" and "Resistances: item level 82" lines, from the mods
  *  the base's kind of gear rolls; null when the data has no page for it. */
-export function poe2TopTierLine (tiers: Poe2ModTiers, rows: readonly Poe2BaseRow[]): TipLine | null {
+export function poe2TopTierLines (tiers: Poe2ModTiers, rows: readonly Poe2BaseRow[]): TipLine[] | null {
   const row = rows.find(r => r.craftable)
   if (!row?.craftable) return null
   const kind = tiers.kindOf({ name: row.name, category: row.craftable.category, tags: row.tags })
-  return kind ? topTierLineOf(tiers.mods(kind), POE2_FAMILIES) : null
+  return kind ? topTierLinesOf(tiers.mods(kind), POE2_FAMILIES) : null
 }
 
 /** The uniques on a base, priciest first, the ones that never drop at random
@@ -247,15 +261,18 @@ export function poe2BaseUniques (names: readonly string[], uniques: Poe2Uniques 
 export async function loadPoe2BaseTip (name: string, chaos: (name: string) => number | null): Promise<{ model: TipModel, uniques?: TipBaseUnique[] } | null> {
   const rows = ITEM_BY_REF('ITEM', name) as Poe2BaseRow[] | undefined
   if (!rows || !isPoe2Gear(rows)) return null
-  const [drops, tiers, text, uniques] = await Promise.all([
+  const [drops, reqs, tiers, text, uniques] = await Promise.all([
     loadPoe2BaseDrops().catch(() => null),
+    loadPoe2BaseReqs().catch(() => null),
     loadPoe2ModTiers().catch(() => null),
     loadPoe2ItemText().catch(() => null),
     loadPoe2Uniques().catch(() => null)
   ])
   const model = poe2BaseTip(name, rows, {
     drop: drops?.(name),
-    tiers: tiers ? poe2TopTierLine(tiers, rows) : null,
+    needs: reqs?.needs(name),
+    implicits: reqs?.implicits(name),
+    tiers: tiers ? poe2TopTierLines(tiers, rows) : null,
     text: text?.stackable(name),
     flask: text?.flask(name)
   })

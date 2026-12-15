@@ -175,7 +175,42 @@ Armour: 128
 --------
 Item Level: 62`
 
+// Magic rings, one per game (magic-base.ts).
+const MAGIC_RING = `Item Class: Rings
+Rarity: Magic
+Rotund Two-Stone Ring of Tzteosh
+--------
+Requirements:
+Level: 56
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Elemental, Fire, Cold, Resistance }
++14(12-16)% to Fire and Cold Resistances
+--------
+{ Prefix Modifier "Rotund" (Tier: 3) — Life }
++64(60-69) to maximum Life
+{ Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Lightning, Resistance }
++46(46-48)% to Lightning Resistance`
+const MAGIC_RING_POE2 = `Item Class: Rings
+Rarity: Magic
+Robust Topaz Ring of Expertise
+--------
+Requires: Level 30
+--------
+Item Level: 52
+--------
+{ Implicit Modifier — Elemental, Lightning, Resistance }
++21(20-30)% to Lightning Resistance
+--------
+{ Prefix Modifier "Robust" (Tier: 3) — Life }
++96(80-99) to maximum Life
+{ Suffix Modifier "of Expertise" (Tier: 3) — Caster, Speed }
+16(15-16)% increased Cast Speed`
+
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
+  'price-check-magic-base': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'magic-base' },
+  'price-check-magic-base-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'magic-base' },
   // A gear base: the uniques it can become, priced, in the side list.
   'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'related' },
   'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },

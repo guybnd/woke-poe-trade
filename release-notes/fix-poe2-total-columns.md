@@ -1,0 +1,1 @@
+- Price check (PoE 2): the results table's Life, Mana and total Elemental Resistance columns now show each listing's number when you search those totals, instead of "–".

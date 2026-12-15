@@ -1,0 +1,1 @@
+- PoE 2 loot filter: Alt+F on an unidentified unique flask now shows each unique it can be with its poe.ninja price, instead of listing them as unpriced.

@@ -1,0 +1,1 @@
+- PoE 2 base tooltips now show what the base needs (level, Str, Dex, Int) and its implicits, such as Conjurer Mantle's +(20-30) to Spirit. In both games, the item level each mod's top tier needs now has its own line ("Resistances: item level 82"), so the numbers no longer read like rolls.

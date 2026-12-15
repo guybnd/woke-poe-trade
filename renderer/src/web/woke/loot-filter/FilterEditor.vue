@@ -1158,13 +1158,8 @@ watch(() => props.openTab, (t) => {
     emit('tab-opened')
     return
   }
-  // Our own filter's Prices tab is Review price moves: the other price
-  // notices (safety net, old prices) are about the Loot tab.
-  if (t.tab === 'prices' && ours.value && props.config.presets.currency.review !== true) {
-    tab.value = 'currency'
-    emit('tab-opened')
-    return
-  }
+  // On our own filter the Prices tab (Review price moves) is there in every
+  // mode: what opens it chose it (each notice picks its tab, notices.ts).
   tab.value = t.tab
   // Once: the editor is rebuilt each time it opens, and must not come back here.
   emit('tab-opened')

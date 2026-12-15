@@ -49,7 +49,7 @@ import type { BaseVerdict } from './safety'
 import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
-import { answerReview, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
+import { answerReview, lastUndo, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
 import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold } from './step-hold'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
@@ -412,10 +412,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     saveStepHold(answerReview(stepHold.value, moves, how))
     if (baseText.value != null) rebuild()
   }
+  // Only this league's answers: one from before a league switch can't be undone.
+  const canUndoPrices = computed(() => lastUndo(priceUndo.value, stepHold.value) >= 0)
   function undoPrices () {
-    const last = priceUndo.value.at(-1)
-    if (!last || !stepHold.value) return
-    priceUndo.value = priceUndo.value.slice(0, -1)
+    const at = lastUndo(priceUndo.value, stepHold.value)
+    if (at < 0 || !stepHold.value) return
+    const last = priceUndo.value[at]
+    priceUndo.value = priceUndo.value.filter((_, i) => i !== at)
     saveStepHold(undoReview(stepHold.value, last))
     if (baseText.value != null) rebuild()
   }
@@ -714,7 +717,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const c = cfg()
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
-    if (part.presets) c.presets = normalizePresets(part.presets)
+    if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
     if (part.moves) c.priceTiers.moves = part.moves
     if (part.locks) c.priceTiers.locks = part.locks
     history.setTimeline({ ...t, at })
@@ -730,7 +733,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const copy = JSON.parse(JSON.stringify(to)) as Settings
     c.edits = copy.edits
     c.rules = copy.rules
-    c.presets = normalizePresets(copy.presets)
+    c.presets = normalizePresets(copy.presets, { restored: true })
     c.priceTiers.moves = copy.moves
     c.priceTiers.locks = copy.locks
     clearUndoToasts()
@@ -1597,6 +1600,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     reviewCount,
     answerPrices,
     priceUndo,
+    canUndoPrices,
     undoPrices,
     lockItem,
     unmovePrice,

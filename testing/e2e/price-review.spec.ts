@@ -171,6 +171,47 @@ async function topBar (overlay: Overlay, label: string, count: number) {
   await expect(rows).toHaveCount(count)
 }
 
+// Bug hunt 2026-12-15 (WOKEPOET-1010): a folded list's ticked rows still
+// count. Its header's box shows them ticked, so the bar and Apply count them
+// too (they counted only the rows on screen).
+async function foldedTicks (overlay: Overlay) {
+  const page = overlay.page
+  const apply = page.locator('[data-price-review-apply-picked]')
+  const up = page.locator('[data-price-review-fold="up"]')
+  await expect(up.locator('[data-price-review-fold-tick]')).toHaveAttribute('aria-checked', 'true')
+  const before = (await apply.textContent())!.trim()
+  expect(before).toMatch(/^Apply \d+$/)
+  await up.focus()
+  await page.keyboard.press('Enter')
+  await expect(up).toHaveAttribute('aria-expanded', 'false')
+  await expect(up.locator('[data-price-review-fold-tick]')).toHaveAttribute('aria-checked', 'true')
+  await expect(apply).toHaveText(before)
+  await page.keyboard.press('Enter')
+  await expect(up).toHaveAttribute('aria-expanded', 'true')
+}
+
+// Bug hunt 2026-12-15: a section chip whose last move you answer leaves the
+// line, and All lights again; when its moves come back (Undo) the list shows
+// every move, not just that section's.
+async function chipEmpties (overlay: Overlay, count: number) {
+  const page = overlay.page
+  const rows = page.locator('[data-price-review-row]')
+  const chip = page.locator('[data-price-review-cat]').last()
+  const id = await chip.getAttribute('data-price-review-cat')
+  await chip.click()
+  await expect(chip).toHaveClass(/\bon\b/)
+  const n = await rows.count()
+  expect(n, 'the chip narrows the list').toBeLessThan(count)
+  for (let i = 1; i <= n; i++) {
+    await rows.first().locator('[data-price-review-keep]').click()
+    await expect(rows).toHaveCount(i === n ? count - n : n - i)
+  }
+  await expect(page.locator(`[data-price-review-cat="${id}"]`)).toHaveCount(0)
+  if (await page.locator('[data-price-review-chips]').count()) await expect(page.locator('[data-price-review-cat-all]')).toHaveClass(/\bon\b/)
+  for (let i = 0; i < n; i++) await page.locator('[data-price-review-undo]').click()
+  await expect(rows).toHaveCount(count)
+}
+
 async function reviewMoves (overlay: Overlay, label: string) {
   const page = overlay.page
   await page.getByRole('tab', { name: /^Prices/ }).click()
@@ -197,6 +238,8 @@ async function reviewMoves (overlay: Overlay, label: string) {
   const count = await rows.count()
   await oneLineRows(overlay, label, count)
   await topBar(overlay, label, count)
+  await foldedTicks(overlay)
+  await chipEmpties(overlay, count)
   // Tomorrow takes one off the list into Asking again later (the last row:
   // the first is the doubtful one, checked again under Review drops).
   await rows.last().locator('[data-price-review-later]').click()
@@ -230,4 +273,21 @@ test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
   await openEditor(overlay, fakeApp)
   await expect(overlay.page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   await reviewMoves(overlay, 'poe2')
+})
+
+// Bug hunt 2026-12-15 (WOKEPOET-1010): the Prices tab is there in every mode,
+// so What's new's Show me lands on it in Automatic too and flashes the mode
+// switch (it opened the Loot tab unless the mode was Review all).
+test('PoE 1 What\'s new: Show me on Review price moves opens the Prices tab in Automatic', async ({ overlay }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  await overlay.boot({ overlayActive: true, whatsNew: ['loot-filter-price-review'], widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
+  const icon = overlay.dockIcon('whats-new')
+  await icon.click()
+  await overlay.page.mouse.move(5, 5)
+  await icon.locator('[data-whats-new-line]').getByRole('button', { name: 'Show me' }).click()
+  const page = overlay.page
+  await expect(page.getByRole('tab', { name: /^Prices/, selected: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-price-review-mode="off"]')).toBeVisible()
+  await expect(page.locator('[data-goto-spot="price-review"]')).toHaveAttribute('data-goto-flashed', '')
+  await overlay.snap('poe1 what\'s new show me, prices tab in Automatic')
 })

@@ -2,7 +2,7 @@
 // 0.05 · 0.1 · 0.2 · 0.42 · 0.9 · 1.9 · 4c a slot from Soft to Uber plus;
 // Normal, Decent, Big and Tink stay at the ruler's prices on every level.
 import { describe, it, expect } from 'vitest'
-import { SLOT_FLOOR, defaultCurrency, scaled, slotFollows, slotMult, slotsOf, stacksFor } from '@/web/woke/loot-filter/currency-weights'
+import { SLOT_FLOOR, defaultCurrency, scaled, slotFollows, slotMult, slotWeight, slotsOf, stacksFor } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { mergeParts } from '@/web/woke/loot-filter/share-parts'
@@ -82,6 +82,30 @@ describe('per slot', () => {
       expect(stepOf(orb(1), scaled(c, LV[3]))).toBeGreaterThan(0)
       expect(stepOf(orb(0.9), scaled(c, LV[3]))).toBe(0)
       expect(scaled(c, LV[4]).line).toBeCloseTo(2)
+    } finally { lootGame.value = 'poe1' }
+  })
+  it('PoE 2 (Guy 2026-12-15): a big item needs the square root of its slots, not one price a slot; PoE 1 keeps one a slot', () => {
+    const c = defaultCurrency()
+    // PoE 1: a 2x4 still needs 8 times Small's price.
+    expect(slotWeight(uniq(1, '2x4'))).toBe(8)
+    const p1 = scaled(c, LV[6])
+    expect(stepOf(uniq(20, '2x4'), p1)).toBe(0)
+    lootGame.value = 'poe2'
+    try {
+      expect(slotWeight(uniq(1, '2x2'))).toBe(2)
+      expect(slotWeight(uniq(1, '2x4'))).toBeCloseTo(Math.SQRT2 * 2)
+      expect(slotWeight(orb(1))).toBe(1)
+      const s = scaled(c, LV[3])
+      // Strict, 1 ex a slot: a 2x4 at 5.3 ex shows at Decent (it needed 8 ex
+      // before); under 2.83 ex it stays hidden.
+      expect(stepOf(uniq(5.3, '2x4'), s)).toBe(3)
+      expect(stepOf(uniq(3.6, '2x4'), s)).toBeGreaterThan(0)
+      expect(stepOf(uniq(2.7, '2x4'), s)).toBe(0)
+      // A 2x2 or 1x4 from 2 ex, a 1x3 from 1.73 ex.
+      expect(stepOf(uniq(2.6, '2x2'), s)).toBeGreaterThan(0)
+      expect(stepOf(uniq(1.9, '1x4'), s)).toBe(0)
+      expect(stepOf(uniq(1.8, '1x3'), s)).toBeGreaterThan(0)
+      expect(stepOf(uniq(1.6, '1x3'), s)).toBe(0)
     } finally { lootGame.value = 'poe1' }
   })
 })
