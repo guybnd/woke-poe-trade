@@ -51,5 +51,9 @@ test('PoE 2 Rare gear: a wheel step on a points number saves without Enter', asy
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', fieldsGame: 'poe2', presets: { weights: { on: true } } }] })
   await openEditor(overlay, fakeApp)
-  await wheelSaves(overlay, '65 to 74', 'PoE 2')
+  // 81, not 65 to 74: PoE 2's defaults put 65 to 74, 75 to 80 and 81 all at
+  // 0 points (#1564), and the bands go in order (each at least the one
+  // before), so 65 to 74 can't rise above 75 to 80's 0: the wheel rightly
+  // saves 0 there. 81 has room up to 82's points.
+  await wheelSaves(overlay, '81', 'PoE 2')
 })
