@@ -30,7 +30,34 @@ history:
     date: '2026-12-15T07:37:13.105Z'
     comment: Updated implementation link.
     id: a-2026-12-15t07-37-13-105z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR #1586 is green except two checks. (1) Startup JS is 1642.2 KB, budget
+      1640. Master sits at 1639.1 with 0.9 KB of room, and this adds about 3 KB:
+      folding sections, the Skill/Sockets columns, granted skills in the listing
+      tooltip, and the What's new line. (2) loot-filter-parity 'Rune of
+      Acrobatics' fails on master too, so it isn't from this PR. Question: raise
+      the startup budget to 1645 KB for this PR, or should I cut something to
+      fit (e.g. drop the What's new Show me sample, or the results columns)?
+    date: '2026-12-15T08:00:13.260Z'
+    id: c-2026-12-15t08-00-13-260z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-15T08:00:13.260Z'
+    comment: >-
+      PR #1586 is green except two checks. (1) Startup JS is 1642.2 KB, budget
+      1640. Master sits at 1639.1 with 0.9 KB of room, and this adds about 3 KB:
+      folding sections, the Skill/Sockets columns, granted skills in the listing
+      tooltip, and the What's new line. (2) loot-filter-parity 'Rune of
+      Acrobatics' fails on master too, so it isn't from this PR. Question: raise
+      the startup budget to 1645 KB for this PR, or should I cut something to
+      fit (e.g. drop the What's new Show me sample, or the results columns)?
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1586'
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** Screamcatcher showed no item level or Eternal Screams level filter, and listings hid skill levels. Fix: skill rows read "(Max Level N)", auto-tick at 19+/cap; item level chip on skill-granting uniques; corrupted extra socket ticked; Item / Grants skill / Runes sections fold (start folded, remembered, open when ticked); listing tooltip shows granted skills; Skill + Sockets result columns.
 
