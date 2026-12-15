@@ -12,6 +12,7 @@ import { baseFactNames, baseFacts } from './base-facts'
 import { baseInfo } from './gear-bases'
 import { isPoe2Loot } from './loot-game'
 import { kindOf } from './currency-weights'
+import { droppable } from './crafted2'
 import type { CStep, CurrencyItem } from './currency-weights'
 import { WEIGHT_TYPE } from './weight-settings'
 import { filterClasses } from './item-search'
@@ -60,7 +61,7 @@ function itemDrops (items: readonly CurrencyItem[], area: number, firstId: numbe
   const out: Array<{ drop: Drop, worth: number }> = []
   for (const it of items) {
     const kind = kindOf(it.cat)
-    if (!PLAIN.has(kind) || ODD_UNIQUES.has(it.cat) || it.conds?.length || it.bts?.length || it.type === 'gold') continue
+    if (!PLAIN.has(kind) || ODD_UNIQUES.has(it.cat) || !droppable(it) || it.conds?.length || it.bts?.length || it.type === 'gold') continue
     const unique = kind === 'uniques'
     const base = it.bt ?? it.name
     // A unique row's class is a placeholder and a fragment row's can list

@@ -34,6 +34,7 @@ import type { StylePatch } from './edits'
 import { labelBox, layoutLabels } from './shower'
 import type { Rect } from './shower'
 import { poeColour } from './colours'
+import { droppable } from './crafted2'
 import { CSTEP_NAMES, catColour, currencyFullLook, faintLook, forcedHidden, offSteps, stacksFor, stepOfPile } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings } from './currency-weights'
 
@@ -59,10 +60,13 @@ function rng (s: number) {
   return () => { x = (x * 16807) % 2147483647; return (x - 1) / 2147483646 }
 }
 
+// What can fall: not what's only ever crafted (crafted2.ts).
+const ground = computed(() => props.items.filter(droppable))
+
 // Which piles fall: picked by name and stack, so changing a setting re-looks
 // the same pile instead of dropping a new one.
 const picks = computed(() => {
-  const pool = props.items
+  const pool = ground.value
   if (!pool.length) return []
   const r = rng(seed.value)
   const w = pool.map(i => 1 / Math.pow(Math.max(0.01, i.chaos), 0.35))
@@ -92,7 +96,7 @@ const picks = computed(() => {
 // keeps the same examples (only their pile size follows the ruler).
 const exampleOrder = computed(() => {
   const r = rng(seed.value * 7 + 3)
-  return props.items.map(it => ({ it, k: r() })).sort((x, y) => x.k - y.k).map(x => x.it)
+  return ground.value.map(it => ({ it, k: r() })).sort((x, y) => x.k - y.k).map(x => x.it)
 })
 const examples = computed(() => {
   const out: Array<{ id: number, it: CurrencyItem, stack: number }> = []
