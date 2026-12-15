@@ -43,6 +43,8 @@
       <!-- Each fold in its own box, so its header sticks under the bar only while its rows scroll by (Guy's pick head=A). -->
       <section v-for="g in groups" :key="g.id" :class="$style.group">
         <div :class="[$style.fold, $style.stick, { [$style.warnFold]: g.id === 'second' }]" role="button" tabindex="0" :aria-expanded="isOpen(g.id)" :data-price-review-fold="g.id" @click="toggle(g.id)" @keydown.enter.prevent="toggle(g.id)" @keydown.space.prevent="toggle(g.id)">
+          <!-- The fold's own tick box: every row in it at once (Guy, 2026-12-15). -->
+          <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.stateOf(g.rows) === 'all', [$style.mixed]: picks.stateOf(g.rows) === 'some' }]" :aria-checked="picks.stateOf(g.rows) === 'some' ? 'mixed' : picks.stateOf(g.rows) === 'all'" :aria-label="`Tick every move in ${g.label}`" :title="`Tick or untick every move in ${g.label}`" data-price-review-fold-tick @click.stop="picks.toggleRows(g.rows)" @keydown.stop />
           <i class="fas text-xs" :class="isOpen(g.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
           <span>{{ g.label }}</span>
           <span :class="$style.count" data-price-review-count>{{ g.rows.length }}</span>
@@ -156,7 +158,7 @@ import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import LabelPreview from './LabelPreview.vue'
 import { readableTag } from './step-tag'
-import { weekRunsAgainst, byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
+import { startsTicked, weekRunsAgainst, byJump, byWorth, changeText, chipLine, topUniqueOf, daysAgo, doubtWhy, driftText, isUp, keptDrift, moveTrust, movePct, ninjaRowOf, sparkPoints } from './price-review'
 import type { MoveTrust, NinjaFind } from './price-review'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -231,7 +233,7 @@ const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
 // The rows on screen, in order: what ticks and Shift + Click count over.
 const shown = computed(() => groups.value.flatMap(g => isOpen(g.id) ? g.rows : []))
-const picks = usePicks(() => shown.value, m => m.key, m => !isDoubt(m))
+const picks = usePicks(() => shown.value, m => m.key, m => startsTicked(m, isDoubt(m)))
 
 function answer (list: readonly PriceReview[], how: ReviewAnswer) {
   if (!list.length) return
@@ -294,7 +296,7 @@ function barRef (el: unknown) {
   ro = new ResizeObserver(() => { barH.value = at.offsetHeight })
   ro.observe(at)
 }
-const TICK_HELP = 'Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- Rows with a doubtful price start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.'
+const TICK_HELP = 'Tick moves, then Apply.\n- [[Shift + Click]] a box to tick every row between it and the last one you clicked.\n- The box on each list header ticks every row in that list.\n- Doubtful rows and rows that would hide an item start unticked.\n- Right-click a ticked row to keep the ticked ones or ask about them tomorrow.'
 
 // One tooltip per row, made once per build rather than on every tick.
 const tips = computed(() => {

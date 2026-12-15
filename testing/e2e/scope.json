@@ -248,6 +248,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-pin.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-tiers.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",

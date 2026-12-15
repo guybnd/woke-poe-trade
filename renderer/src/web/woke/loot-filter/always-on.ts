@@ -70,7 +70,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
     const off = cat !== '' && sectionMode(c, cat) === 'off'
     if (e.min) own.push({ ...base, key: `min:${name}`, why: 'Collecting: every stack', step: e.min, reset: 'min' })
     // A supply under an Off section only shows at 1 (every stack).
-    if (e.supply != null && (!off || e.supply === 1)) own.push({ ...base, key: `sup:${name}`, why: e.supply === 1 ? 'Supply: every stack' : `Supply: from ${e.supply}`, step: 1, reset: 'supply' })
+    if (e.supply != null && (!off || e.supply === 1)) own.push({ ...base, key: `sup:${name}`, why: e.supply === 1 ? 'Always show (pinned): every stack' : `Supply: from ${e.supply}`, step: 1, reset: 'supply' })
   }
   // Floors a row has of its own (6-linked uniques at Big, fractured jewels
   // at Decent), one row per section: they hold until you set its price, step

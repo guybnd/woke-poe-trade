@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { usePicks } from '@/web/woke/loot-filter/picks'
+import { startsTicked } from '@/web/woke/loot-filter/price-review'
 
 interface Row { id: string, on?: boolean }
 const click = (checked: boolean, shiftKey = false) => ({ target: { checked }, shiftKey }) as unknown as MouseEvent
@@ -65,5 +66,34 @@ describe('usePicks', () => {
     expect(p.picked.value.map(r => r.id)).toEqual(['a', 'c'])
     p.allOrNone()
     expect(p.all.value).toBe(true)
+  })
+})
+
+// Guy, 2026-12-15: a tick box on each fold's header ticks that fold's rows.
+describe('a fold\'s own tick box', () => {
+  it('ticks every row of the fold, then clears them, and shows some', () => {
+    const list = ref<Row[]>(['a', 'b', 'c', 'd'].map(id => ({ id })))
+    const p = usePicks(() => list.value, r => r.id)
+    const fold = list.value.slice(1, 3)
+    expect(p.stateOf(fold)).toBe('none')
+    p.toggleRows(fold)
+    expect(p.picked.value.map(r => r.id)).toEqual(['b', 'c'])
+    expect(p.stateOf(fold)).toBe('all')
+    p.click(click(false), 1)
+    expect(p.stateOf(fold)).toBe('some')
+    p.toggleRows(fold)
+    expect(p.stateOf(fold)).toBe('all')
+    p.toggleRows(fold)
+    expect(p.picked.value).toEqual([])
+  })
+})
+
+// Guy, 2026-12-15: a move that would hide an item starts unticked.
+describe('which moves start ticked', () => {
+  it('a sure move to a step does; one to Hidden or a doubtful one does not', () => {
+    expect(startsTicked({ to: 2 }, false)).toBe(true)
+    expect(startsTicked({ to: 0 }, false)).toBe(false)
+    expect(startsTicked({ to: -1 }, false)).toBe(false)
+    expect(startsTicked({ to: 3 }, true)).toBe(false)
   })
 })

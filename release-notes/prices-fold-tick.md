@@ -1,0 +1,1 @@
+- Loot filter Prices tab: each list (Needs a second look, Going up, Going down) has a tick box on its header that ticks every row in it. A move that would hide an item now starts unticked, so you look at it before it goes.
