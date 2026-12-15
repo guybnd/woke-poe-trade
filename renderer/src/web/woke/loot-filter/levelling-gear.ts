@@ -339,8 +339,9 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     if (!poe1) return [...kept, cond('Mirrored', '', ['False'])]
     return [...kept, cond('HasInfluence', '', ['None']), cond('FracturedItem', '', ['False']), cond('SynthesisedItem', '', ['False']), cond('Mirrored', '', ['False'])]
   }
-  const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[]) => {
-    const until = tuning().lvStepUntil[step] ?? 6
+  // `myRare`: a rare of your build, kept at least through the tuning's lvMyRaresUntil.
+  const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[], myRare = false) => {
+    const until = Math.max(tuning().lvStepUntil[step] ?? 6, myRare ? tuning().lvMyRaresUntil : -1)
     if (step > 0 && level != null && level > until) put(conds && [...conds, ...spareConds(conds)], 0, `${note} (hidden past ${LEVEL_NAMES[Math.min(6, until)]})`, rgb)
     else put(conds, step, note, rgb, actions)
   }
@@ -387,7 +388,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const offBases = offDefenceBases(t.defences, g.armour)
 
   // Rares: jewellery and boots always, other gear of your template.
-  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare)
+  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', [...JEWELLERY, 'Boots', ...(quivers ? ['Quivers'] : [])])], 2, 'rare boots and jewellery', RARITY_RGB.Rare, undefined, true)
   // Other builds' weapons and off-hands, dimmed.
   const notMine = [...others, ...offHands]
   if (notMine.length) push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', notMine)], 1, 'rares for other builds', RARITY_RGB.Rare)
@@ -396,13 +397,13 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   const rareGear = [...g.armour.filter(c => c !== 'Boots' && !offHands.includes(c)), ...mine]
   const big = [cond('Width', '>=', [2]), cond('Height', '>=', [3])]
   // Big rares (2x3 and up) one step quieter than small ones.
-  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), ...big], 1, 'big rares', RARITY_RGB.Rare)
-  push(until(A[3]) && [...until(A[3])!, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 2, 'every rare until Act 3', RARITY_RGB.Rare)
+  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), ...big], 1, 'big rares', RARITY_RGB.Rare, undefined, true)
+  push(until(A[3]) && [...until(A[3])!, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 2, 'every rare until Act 3', RARITY_RGB.Rare, undefined, true)
   for (const [lo, hi] of bands(A[3] + 1, L)) {
     const c = from(lo, hi)
-    push(c && [...c, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), cond('DropLevel', '>=', [lo - RARE_RECENT])], 2, `rares on a recent base (area ${lo} to ${hi})`, RARITY_RGB.Rare)
+    push(c && [...c, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear), cond('DropLevel', '>=', [lo - RARE_RECENT])], 2, `rares on a recent base (area ${lo} to ${hi})`, RARITY_RGB.Rare, undefined, true)
   }
-  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 1, 'rares on an older base', RARITY_RGB.Rare)
+  push(lv && [...lv, cond('Rarity', '', ['Rare']), cond('Class', '==', rareGear)], 1, 'rares on an older base', RARITY_RGB.Rare, undefined, true)
 
   // White and blue weapons of your type on a new base; other types hidden.
   for (const [lo, hi] of bands(1, L)) {

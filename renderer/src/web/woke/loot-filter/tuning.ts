@@ -42,6 +42,11 @@ export interface Tuning {
   softShowsAll: boolean
   // Levelling gear: the strictest level each step (1 Small .. 5 Tink) shows at.
   lvStepUntil: Readonly<Record<number, number>>
+  // Levelling rares of your own build (your weapons and armour, boots and
+  // jewellery, big or old bases too) show through at least this level,
+  // whatever their step (-1: their step decides). Other builds' rares and
+  // armour in other defences keep their step.
+  lvMyRaresUntil: number
   // Pins by level: 5-links, 6-socket items, every rare.
   link5Until: number
   socket6Until: number
@@ -71,6 +76,9 @@ const WOKE: Tuning = {
   softCards: true,
   softShowsAll: false,
   lvStepUntil: { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 },
+  // Guy 2026-12-16: on Strict the campaign showed no rares at all; keep
+  // your build's rares through Strict.
+  lvMyRaresUntil: 3,
   link5Until: 3,
   socket6Until: 3,
   rareUntil: 2,
@@ -95,6 +103,7 @@ const STD: Tuning = {
   softCards: true,
   softShowsAll: false,
   lvStepUntil: { 1: 3, 2: 4, 3: 4, 4: 4, 5: 6 },
+  lvMyRaresUntil: -1,
   link5Until: 4,
   socket6Until: 3,
   rareUntil: 3,

@@ -1,0 +1,1 @@
+- Loot filter: on Strict, Woke tuned shows your build's rares in the campaign again (your weapons and armour, boots and jewellery). Other builds' rares still hide.
