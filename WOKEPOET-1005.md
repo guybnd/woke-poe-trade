@@ -3,7 +3,7 @@ id: WOKEPOET-1005
 title: >-
   PoE 2 loot filter: fold crafted-only items (Legacy runes,
   Runeforged/Runemastered uniques), keep them out of price moves
-status: In Progress
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -27,6 +27,36 @@ history:
       36/36, price-review/step-hold/section-icons 53. CI is running the full
       suites and the fake-game specs (PoE is open).
     id: a-2026-12-15t06-56-06-426z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:06:53.003Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t07-06-53-003z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1580 (squash c956d78). In PoE 2, Legacy runes and uniques
+      on Runeforged/Runemastered bases now have sections of their own that start
+      folded, and they never wait in price review (step-hold holdable). Tests:
+      crafted-only.test.ts 7/7 and loot-filter-port 36/36; the new port test
+      fails on master. Fake-game specs pass on PoE 2 (both sections) and PoE 1
+      (no crafted section). CI is green.
+    date: '2026-12-15T07:06:58.025Z'
+    completionComment: true
+    id: c-2026-12-15t07-06-58-025z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T07:06:58.025Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T07:06:58.498Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1580'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** PoE 2 lists 63 "Legacy of …" runes and 273 Runeforged/Runemastered unique bases as rows of their own, and none of them can drop. Fold each set into a crafted group that starts closed and keep them out of the Prices tab's price moves.
 
