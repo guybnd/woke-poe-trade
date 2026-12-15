@@ -575,6 +575,12 @@
     "built: string",
     "drops.*: number",
     "drops: object",
+    "implicits.*: array",
+    "implicits.*[]: string",
+    "implicits: object",
+    "reqs.*: array",
+    "reqs.*[]: number",
+    "reqs: object",
     "source: string"
   ],
   "renderer/public/data/poe2/gem-levels.json": [

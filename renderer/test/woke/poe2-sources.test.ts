@@ -21,7 +21,7 @@ function fakeGame (files: Record<string, string>) {
     Stats: rows([{ Id: 'map_monster_life_+%' }, { Id: 'base_maximum_life' }, { Id: 'spirit_+%' }]),
     Tags: rows([{ Id: 'str_armour' }, { Id: 'rune' }, { Id: 'default' }]),
     BaseItemTypes: rows([
-      { Id: 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', Name: 'Rusted Cuirass', ItemClass: 0, Width: 2, Height: 3, Tags: [0], InheritsFrom: 'Metadata/Items/Armours/BodyArmours/AbstractBodyArmour', DropLevel: 1, ModDomain: 1 },
+      { Id: 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', Name: 'Rusted Cuirass', ItemClass: 0, Width: 2, Height: 3, Tags: [0], InheritsFrom: 'Metadata/Items/Armours/BodyArmours/AbstractBodyArmour', DropLevel: 1, ModDomain: 1, Implicit_Mods: [2] },
       { Id: 'Metadata/Items/SoulCores/RuneLife', Name: 'Body Rune', ItemClass: 1, Width: 1, Height: 1, Tags: [1], InheritsFrom: '' },
       { Id: 'Metadata/Items/Currency/Hidden', Name: '[DNT] Not Shown To Players', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' },
       { Id: 'Metadata/Items/Nothing', Name: '', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' }
@@ -34,7 +34,8 @@ function fakeGame (files: Record<string, string>) {
       { SoulCore: 0, StatCategory: 1, Stats: [2], StatsValues: [-25] },
       { SoulCore: 0, StatCategory: 0, Stats: [1], StatsValues: [45] }
     ]),
-    SoulCoreStatCategories: rows([{ Id: 'Armour' }, { Id: 'Martial Weapon Wand or Staff' }])
+    SoulCoreStatCategories: rows([{ Id: 'Armour' }, { Id: 'Martial Weapon Wand or Staff' }]),
+    AttributeRequirements: rows([{ BaseItemType: 0, ReqStr: 7, ReqDex: 0, ReqInt: 0 }])
   }
   return {
     game: 'poe2',
@@ -80,8 +81,13 @@ describe('poe2Sources', async () => {
       drop_level: 1,
       domain: 'item',
       properties: { armour: { min: 45, max: 45 } },
-      release_state: 'released'
+      release_state: 'released',
+      // What it needs (AttributeRequirements; the level it drops at) and its implicit mods by id.
+      requirements: { level: 1, strength: 7, dexterity: 0, intelligence: 0 },
+      implicits: ['IncreasedLife1']
     })
+    // A base with no AttributeRequirements row needs no attributes.
+    expect(src.baseItems['Metadata/Items/SoulCores/RuneLife'].requirements).toEqual({ level: undefined, strength: 0, dexterity: 0, intelligence: 0 })
   })
 
   it('keeps placeholder bases the trade site may list, but not nameless ones', () => {
