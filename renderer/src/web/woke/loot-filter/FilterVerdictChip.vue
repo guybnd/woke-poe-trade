@@ -1,6 +1,9 @@
 <template>
-  <button v-if="verdict?.tone === 'quiet'" type="button" :class="$style.quiet" aria-haspopup="menu"
-    :title="verdict.title" aria-label="Loot filter: go to rule or hide it" data-filter-shown @click="openFixMenu"><i :class="verdict.icon" /> Shown</button>
+  <!-- "Filter: ✓" or "Filter: ✗" (Guy, 16 Dec): the menu goes to its rule, or shows or hides it. -->
+  <component :is="hasMenu ? 'button' : 'span'" v-if="verdict && mark" :type="hasMenu ? 'button' : undefined"
+    :class="[$style.mark, verdict.tone === 'bad' && $style.bad]" :aria-haspopup="hasMenu ? 'menu' : undefined"
+    :title="verdict.title" :aria-label="mark === 'shown' ? 'Loot filter: go to rule or hide it' : 'Loot filter: go to rule or show it'"
+    data-filter-verdict :data-filter-shown="mark === 'shown' ? '' : undefined" @click="hasMenu && openFixMenu($event)">Filter: <b :class="mark === 'shown' ? $style.yes : $style.no">{{ mark === 'shown' ? '✓' : '✗' }}</b></component>
   <span v-else-if="verdict" :class="[$style.chip, $style[verdict.tone]]" :title="verdict.title">
     <i :class="[verdict.icon, $style.icon]" />
     {{ verdict.label }}
@@ -145,6 +148,13 @@ const verdict = computed<Verdict | null>(() => {
   }
 })
 
+// Shown or hidden reads as a tick or a cross; a small label keeps its own chip.
+const mark = computed(() => {
+  const tone = verdict.value?.tone
+  return tone === 'quiet' || tone === 'good' ? 'shown' : tone === 'bad' || tone === 'dim' ? 'hidden' : null
+})
+const hasMenu = computed(() => Boolean(verdict.value?.rule || verdict.value?.fix))
+
 function openFixMenu (e: MouseEvent) {
   const v = verdict.value
   if (!v) return
@@ -191,14 +201,17 @@ function openFixMenu (e: MouseEvent) {
   font-size: var(--w-fs-xs);
 }
 .fix:hover { background: var(--w-accent); color: var(--w-accent-fg); }
-.quiet {
+.mark {
   white-space: nowrap;
   margin-left: 0.5rem;
-  padding: 0 4px;
+  padding: 0 6px;
   border-radius: var(--w-r-pill);
-  color: var(--w-faint, var(--w-dim));
+  color: var(--w-dim);
   font-size: var(--w-fs-xs);
   line-height: calc(18px * var(--w-text-scale, 1));
 }
-.quiet:hover { color: var(--w-fg); background: var(--w-panel-3); }
+button.mark:hover { color: var(--w-fg); background: var(--w-panel-3); }
+.mark b { font-weight: 700; margin-left: 2px; }
+.yes { color: var(--w-up); }
+.no { color: var(--w-down); }
 </style>

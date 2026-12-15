@@ -25,7 +25,8 @@
           class="filter-name-corrupted" :class="{ on: filters.searchRelaxed.disabled }"
           :title="filters.searchRelaxed.disabled ? 'Searching this size only. Click to search every size.' : 'Searching every size. Click to search this size only.'"
           @click="setScope(filters.searchRelaxed.disabled ? 'generic' : 'base')">{{ filters.searchRelaxed.disabled ? 'This size' : 'Any size' }}</button>
-        <button v-if="filters.corrupted" type="button" data-corrupted-chip
+        <!-- woke: a caption over the corrupted and rarity chips says what their "Not" and "Any" are about (Guy's pick B, 16 Dec). -->
+        <button v-if="filters.corrupted" type="button" data-corrupted-chip data-caption="Corrupted"
           class="filter-name-corrupted" :class="{ on: filters.corrupted.search !== 'any' }" :data-search="filters.corrupted.search"
           :title="filters.corrupted.twice
             ? 'This item is twice corrupted. Corrupted filter: click to change: Any, Twice Corrupted (corrupted only, once or twice), Not (uncorrupted only).'
@@ -391,6 +392,22 @@ export default defineComponent({
   gap: 6px;
 }
 .filter-name-chips:empty { display: none; }
+/* The caption over a chip (data-caption): small, quiet, above its left edge. */
+.filter-name-chips:has(> [data-caption]) { padding-top: calc(11px * var(--w-text-scale, 1)); row-gap: calc(15px * var(--w-text-scale, 1)); }
+.filter-name-chips > [data-caption] { position: relative; }
+.filter-name-chips > [data-caption]::before {
+  content: attr(data-caption);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 1px;
+  font-size: calc(9px * var(--w-text-scale, 1));
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--w-faint);
+  white-space: nowrap;
+  pointer-events: none;
+}
 .filter-name-corrupted {
   display: inline-flex;
   align-items: center;

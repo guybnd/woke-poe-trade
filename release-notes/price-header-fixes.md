@@ -1,0 +1,1 @@
+- Price check: the league sits in the middle of the title bar, PoE 2's divine rate shows as a Divine Orb and its exalts (click it for chaos), captions over the chips say "Corrupted" and "Rarity", and the loot filter chip reads "Filter: ✓" or "Filter: ✗".

@@ -371,6 +371,15 @@
   "map-toast-resize.spec.ts": [
    "renderer/src/web/woke/session-story/"
   ],
+  "price-check-header.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/AppTitlebar.vue",
+   "renderer/src/web/woke/loot-filter/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/"
+  ],
   "table-keys.spec.ts": [
    "renderer/src/web/woke/market/",
    "renderer/src/web/woke/ui/table-keys.ts",

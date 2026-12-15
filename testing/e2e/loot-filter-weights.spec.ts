@@ -12,7 +12,7 @@ import { filterFolder, lootFilter, openEditor, kaomFilter, ownRule } from './loo
 test.describe.configure({ mode: 'parallel' })
 
 // The price check's filter chip: its Fix menu goes to the rule or changes it
-// there, never in one click; an item the filter shows gets just an icon.
+// there, never in one click. It reads "Filter: ✗" or "Filter: ✓" (Guy, 16 Dec).
 test('price check: a hidden item\'s Fix menu goes to its rule, or shows it', async ({ overlay, fakeApp }) => {
   test.slow()
   const folder = kaomFilter(true)
@@ -20,20 +20,17 @@ test('price check: a hidden item\'s Fix menu goes to its rule, or shows it', asy
   const page = overlay.page
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const pc = overlay.widget('price-check')
-  const chip = pc.getByText('Your filter hides this')
-  await expect(chip).toBeVisible()
+  // "Filter: ✗" (Guy, 16 Dec): the chip itself opens the menu.
+  const chip = pc.getByRole('button', { name: 'Loot filter: go to rule or show it' })
+  await expect(chip).toHaveText('Filter: ✗')
 
   // Hover: says which rule hides it, and nothing is changed by looking.
-  const pill = pc.locator('[title^="Hidden by"]')
-  await expect(pill).toHaveAttribute('title', 'Hidden by All uniques › Tier 3.')
-  await pill.hover()
-  const fix = pc.getByRole('button', { name: /^Fix/ })
-  await expect(fix).toHaveAttribute('title', 'Go to its rule, or change it here')
-  await fix.hover()
+  await expect(chip).toHaveAttribute('title', 'Hidden by All uniques › Tier 3.')
+  await chip.hover()
   await overlay.snap('filter chip, hidden item')
 
-  // Clicking Fix only opens the menu: the filter is untouched.
-  await fix.click()
+  // Clicking it only opens the menu: the filter is untouched.
+  await chip.click()
   await expect(page.getByRole('menuitem', { name: 'Show it' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()
   await overlay.snap('filter chip, Fix menu')
@@ -53,7 +50,7 @@ test('price check: a hidden item\'s Fix menu goes to its rule, or shows it', asy
   fakeApp.focusGame(true)
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   await expect(chip).toBeVisible()
-  await pc.getByRole('button', { name: /^Fix/ }).click()
+  await chip.click()
   await page.getByRole('menuitem', { name: 'Show it' }).click()
   await expect.poll(() => {
     const out = path.join(folder, 'NeverSink (woke).filter')
@@ -71,10 +68,10 @@ test('price check: an item the filter shows gets a quiet icon that can hide it',
   const pc = overlay.widget('price-check')
   const icon = pc.getByRole('button', { name: 'Loot filter: go to rule or hide it' })
   await expect(icon).toBeVisible()
-  await expect(pc.getByText('Your filter hides this')).toHaveCount(0)
+  await expect(pc.getByText('Filter: ✗')).toHaveCount(0)
   await expect(icon).toHaveAttribute('title', /^Your filter shows this: /)
-  // The icon says what it means (Guy, 14 Dec: a lone funnel read as nothing).
-  await expect(icon).toHaveText('Shown')
+  // It says what it means (Guy, 14 Dec: a lone funnel read as nothing; 16 Dec: "Filter: ✓").
+  await expect(icon).toHaveText('Filter: ✓')
   await icon.hover()
   await icon.click()
   await expect(page.getByRole('menuitem', { name: 'Go to rule' })).toBeVisible()

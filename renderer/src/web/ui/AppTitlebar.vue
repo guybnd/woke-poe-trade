@@ -1,7 +1,10 @@
 <template>
   <div :class="$style.titlebar" data-price-title>
     <slot />
-    <button @click="emit('click')" class="truncate" data-price-title-text :title="hint">{{ title }}</button>
+    <!-- woke: the title sits in the middle of the bar, whatever the side buttons take (Guy: "not centred"). -->
+    <div :class="$style.middle">
+      <button @click="emit('click')" class="truncate" data-price-title-text :title="hint">{{ title }}</button>
+    </div>
     <slot name="end" />
     <button @click.stop="emit('close')" tabindex="-1" data-price-close
       :class="[$style.button, $style.close]" title="Close"><i class="fas fa-window-close"></i></button>
@@ -30,6 +33,7 @@ const emit = defineEmits<{
   line-height: calc(1.5rem * var(--w-text-user, 1));
   /* woke: a full-height window must not squeeze the bar, which nudged everything below it. */
   flex-shrink: 0;
+  position: relative;
 
   button {
     @apply px-2 pt-px;
@@ -44,5 +48,17 @@ const emit = defineEmits<{
       background: theme('colors.red.500');
     }
   }
+}
+/* Over the whole bar, so the title is centred on the bar, not in the gap the side buttons leave.
+   Clicks fall through it to the bar (which drags the window), except on the title. */
+.middle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+
+  > button { pointer-events: auto; max-width: 45%; }
 }
 </style>

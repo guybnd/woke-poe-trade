@@ -1,7 +1,7 @@
 <template>
   <!-- woke: gear steps its rarity: Any, Magic (bases to craft or recombine), Rare.
        Every label stays in the grid cell, so the chip keeps its width under the mouse. -->
-  <button type="button" data-rarity-chip
+  <button type="button" data-rarity-chip data-caption="Rarity"
     class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash, on: now !== 'nonunique' }"
     :title="title"
     @click="nextRarity(rarity)">

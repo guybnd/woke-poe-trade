@@ -28,20 +28,22 @@
         <button v-if="floating" data-testid="price-window-dock" title="Back to the side of the screen" @click="dock">
           <i class="fas fa-columns" />
         </button>
-        <ui-popover v-if="stableOrbCost" trigger="click" boundary="#price-window" placement="bottom">
+        <!-- woke: PoE 2 reads a divine in exalts, its small unit (small-unit.ts, pick P1 A); a click
+             switches it to chaos and back (Guy, 16 Dec). The orb says what is counted. -->
+        <button v-if="divInExalts" data-testid="price-window-div-rate" class="whitespace-nowrap" :class="$style.rate"
+          :title="divInChaos ? `A Divine Orb is ${stableOrbCost} Chaos Orbs, from poe.ninja. Click for Exalted Orbs.` : `A Divine Orb is ${divInExalts} Exalted Orbs, from poe.ninja. Click for Chaos Orbs.`"
+          @click="toggleRate"><img :src="coinSrc('div')" alt="Divine Orb" :class="$style.rateOrb">{{ divInChaos ? `${stableOrbCost} c` : `${divInExalts} ex` }}</button>
+        <ui-popover v-else-if="stableOrbCost" trigger="click" boundary="#price-window" placement="bottom">
           <template #target>
-            <!-- woke: PoE 2 reads a divine in exalts, its small unit (small-unit.ts, pick P1 A). -->
-            <button v-if="divInExalts" data-testid="price-window-div-rate" class="whitespace-nowrap" title="A Divine Orb in Exalted Orbs, from poe.ninja"><i class="fas fa-exchange-alt" /> 1 div ⇄ {{ divInExalts }} ex</button>
-            <button v-else><i class="fas fa-exchange-alt" /> {{ stableOrbCost }}</button>
+            <button class="whitespace-nowrap" :class="$style.rate" title="A Divine Orb in Chaos Orbs, from poe.ninja"><img :src="coinSrc('div')" alt="Divine Orb" :class="$style.rateOrb">{{ stableOrbCost }} c</button>
           </template>
           <template #content>
             <item-quick-price class="text-base"
-              :price="divInExalts ? { min: divInExalts, max: divInExalts, currency: 'ex' } : { min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
+              :price="{ min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
               :item-img="coinSrc('div')"
             />
             <div v-for="i in 9" :key="i">
-              <div v-if="divInExalts" class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(divInExalts * i / 10) }} ex</div>
-              <div v-else class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
+              <div class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
             </div>
           </template>
         </ui-popover>
@@ -152,6 +154,8 @@ type ParseError = { name: string; message: string; rawText: ParsedItem['rawText'
 const UNSUPPORTED = 'woke.unsupported'
 
 const DRAG_START_PX = 4
+// PoE 2's divine rate in the title bar: in chaos after a click, in exalts after another. Kept while the app runs.
+const rateInChaos = shallowRef<boolean | null>(null)
 // woke: how long the price check hotkey pressed again on the instant card's item means "live offers".
 const AGAIN_MS = 15_000
 const WINDOW_REM = 28.75
@@ -229,7 +233,7 @@ export default defineComponent({
   },
   setup (props) {
     const wm = inject<WidgetManager>('wm')!
-    const { xchgRate, exaltRate, initialLoading: xchgRateLoading, queuePricesFetch } = usePoeninja()
+    const { xchgRate, exaltRate, exaltRateRaw, initialLoading: xchgRateLoading, queuePricesFetch } = usePoeninja()
 
     nextTick(() => {
       props.config.wmWants = 'hide'
@@ -401,8 +405,10 @@ export default defineComponent({
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
     const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)
     const stableOrbCost = computed(() => (xchgRate.value) ? Math.round(xchgRate.value) : null)
-    // woke: PoE 2 only (exaltRate is unset in PoE 1): a divine in exalts.
-    const divInExalts = computed(() => xchgRate.value && exaltRate.value ? Math.round(xchgRate.value / exaltRate.value) : null)
+    // woke: PoE 2 only (the exalt rate is unset in PoE 1): a divine in exalts.
+    const divInExalts = computed(() => xchgRate.value && exaltRateRaw.value ? Math.round(xchgRate.value / exaltRateRaw.value) : null)
+    // In chaos once clicked; until then as the player's small unit (exalts, or chaos when Settings says so).
+    const divInChaos = computed(() => rateInChaos.value ?? exaltRate.value == null)
     const isBrowserShown = computed(() => props.config.wmFlags.includes('has-browser'))
 
     // woke: the tour waits for the 3rd check in the window, and goes once done.
@@ -608,6 +614,8 @@ export default defineComponent({
       titleHint,
       stableOrbCost,
       divInExalts,
+      divInChaos,
+      toggleRate: () => { rateInChaos.value = !divInChaos.value },
       xchgRateLoading,
       showCheckPos,
       checkPosition,
@@ -635,8 +643,8 @@ export default defineComponent({
 
 <style module>
 .movable :global([data-price-title-text]) { cursor: move; }
-/* With the style menu's own auto margin, the league sits centred between the side controls. */
-:global(#price-window [data-price-title-text]) { margin-left: auto; }
+.rate { display: inline-flex; align-items: center; gap: 4px; }
+.rateOrb { width: 1.1em; height: 1.1em; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
 /* Under the instant card, close to it. */
