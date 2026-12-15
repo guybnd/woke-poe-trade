@@ -118,7 +118,7 @@ import CondList from '../CondList.vue'
 import LevelGrid from '../LevelGrid.vue'
 import { RANKS, nsRanks, rankName } from './gear2'
 import { poe2Lists } from './data2'
-import { canBe2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, savingCardUndo, stepNeighbours2, undoItemRule2, withItemRule2 } from './card2'
+import { canBe2, uniquePrice2, gearRank2, hiddenFrom, itemLevelRow, placeOf2, savingCardUndo, stepNeighbours2, undoItemRule2, withItemRule2 } from './card2'
 import { useLevelGrid2 } from './level-grid2'
 import { hintsOff, isHintDone } from '../../shared/hints'
 import { POE2_ALTF_TOUR, POE2_ALTF_TOUR_STEPS } from './altf-tour'
@@ -204,7 +204,7 @@ const canBe = computed<UniqueOnBaseRow[]>(() => {
   ninja.updatedAt.value?.toString()
   const b = props.facts.baseType
   if (props.facts.rarity !== 'Unique' || props.facts.identified || !b) return []
-  return canBe2(uniquesOnBase(b), name => ninja.findPriceByName('UNIQUE', name)?.chaos ?? null).map(u => ({
+  return canBe2(uniquesOnBase(b), uniquePrice2(b, ninja)).map(u => ({
     key: u.name,
     name: u.name,
     refName: u.name,

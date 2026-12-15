@@ -4,8 +4,8 @@
 import type { PriceReview } from './step-hold'
 import { bigJump } from './step-hold'
 import type { CurrencyItem } from './currency-weights'
-import { graphChaos, ninjaDoubt } from '../shared/price-trust'
-import type { NinjaDoubt } from '../shared/price-trust'
+import { categoryOfNs, graphChaos, ninjaDoubt } from '../shared/price-trust'
+import type { Category, NinjaDoubt } from '../shared/price-trust'
 
 // poe.ninja's row for an item: its 7-day line (% change, today last), and in
 // PoE 2 the divines traded.
@@ -16,6 +16,12 @@ export interface NinjaRow {
   // PoE 2: the listings poe.ninja's price rests on.
   list?: number
   est?: 'day1' | 'tier'
+  // Days the league has prices for (market/parse feedDays), from the find:
+  // on a league's first days a price isn't "only today" for having no week.
+  days?: number
+  // Set by ninjaRowOf from where the row was found: gear's one-day and
+  // spike rules differ (price-trust.ts ninjaDoubt).
+  category?: Category
 }
 export type NinjaFind = (ns: string, name: string) => NinjaRow | null | undefined
 
@@ -57,12 +63,22 @@ export function byWorth (a: Pick<PriceReview, 'live' | 'name'>, b: Pick<PriceRev
 export function ninjaRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): NinjaRow | null {
   const it = m.item
   if (it?.bt || it?.avg) return null
-  if (it?.top) return find('UNIQUE', it.top) ?? null
+  if (it?.top) return withCategory(find('UNIQUE', it.top), 'UNIQUE')
   for (const ns of ['ITEM', 'DIVINATION_CARD', 'UNIQUE']) {
     const row = find(ns, m.name)
-    if (row) return row
+    if (row) return withCategory(row, ns)
   }
   return null
+}
+
+function withCategory (row: NinjaRow | null | undefined, ns: string): NinjaRow | null {
+  return row ? { ...row, category: categoryOfNs(ns) } : null
+}
+
+// What price-trust.ts doubts about a row, with the context every other
+// window passes it: the item's category and the league's days.
+function doubtOfRow (row: NinjaRow): NinjaDoubt | null {
+  return ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est, days: row.days, category: row.category })
 }
 
 // Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a move whose
@@ -81,7 +97,7 @@ export const SURE_LISTINGS = 5
 export function rowDoubt (row: NinjaRow | null): string | null {
   if (!row) return null
   if (row.list != null && row.list < SURE_LISTINGS) return `${row.list} listing${row.list === 1 ? '' : 's'}`
-  const d = ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est })
+  const d = doubtOfRow(row)
   if (!d || (d.kind === 'thin' && d.vol == null)) return null
   return doubtLabel(d)
 }
@@ -97,14 +113,17 @@ export function itemDoubt (find: NinjaFind): (it: CurrencyItem) => boolean {
 // The poe.ninja row whose 7-day line the move's row draws (Guy's pick,
 // 2026-12-15: a line on every row). The price's own row, or for a unique
 // base priced by its average, its top unique's: the one that moves it most.
-export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): { row: NinjaRow, of?: string } | null {
+// `at`: the top unique's price in the Loot tab's unit (exalts in PoE 2), the
+// line's today; poe.ninja's own row is in chaos.
+export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): { row: NinjaRow, of?: string, at?: number } | null {
   const row = ninjaRowOf(m, find)
   if (row) return { row }
   const us = m.item?.avg ? (m.item.uniques ?? []) : []
   const pool = us.filter(u => u.counted && !u.out).length ? us.filter(u => u.counted && !u.out) : us
   const top = [...pool].sort((a, b) => b.chaos - a.chaos)[0]
-  const own = top ? find('UNIQUE', top.name) : null
-  return own ? { row: own, of: top!.name } : null
+  if (!top || !(top.chaos > 0)) return null
+  const own = find('UNIQUE', top.name)
+  return own ? { row: own, of: top.name, at: top.chaos } : null
 }
 
 // The unique a unique base's row names (Guy 2026-12-15): the one whose
@@ -122,19 +141,25 @@ export interface MoveTrust {
   week: number[]
   // The unique the week belongs to, when it isn't the row's own (an average).
   weekOf?: string
-  // Why the new price may not be real (thin market, a one-day spike).
+  // What poe.ninja's row says may be wrong (thin market, a one-day spike).
   doubt: NinjaDoubt | null
+  // Why the move needs a second look, by the rule the build holds moves
+  // with (rowDoubt), or null: the tab's "Needs a second look" fold reads this.
+  why: string | null
 }
 
 export function moveTrust (m: PriceReview, find: NinjaFind): MoveTrust {
   const row = ninjaRowOf(m, find)
-  const w = row ? { row } : weekRowOf(m, find)
-  const week = w ? graphChaos(w.of ? w.row.chaos : m.live, w.row.graph).filter((v): v is number => v != null && v > 0) : []
+  const w: { row: NinjaRow, of?: string, at?: number } | null = row ? { row } : weekRowOf(m, find)
+  // Today is the move's own price, or the top unique's: both in the Loot
+  // tab's unit, as every price the tab prints.
+  const week = w ? graphChaos(w.at ?? m.live, w.row.graph).filter((v): v is number => v != null && v > 0) : []
   return {
     week: week.length >= 2 ? week : [],
     ...(w?.of && week.length >= 2 ? { weekOf: w.of } : {}),
     // An average's top unique only draws the line: it isn't the price.
-    doubt: row ? ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est }) : null
+    doubt: row ? doubtOfRow(row) : null,
+    why: rowDoubt(row)
   }
 }
 

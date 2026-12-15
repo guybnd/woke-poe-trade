@@ -14,18 +14,10 @@ import { VARIABLE_ITEMS, useTradePrices } from './unid-prices'
 import { pickRow, divineRate, withoutRunicBases } from './price-row'
 import { rewardPrice } from './reward-price'
 import type { RewardPrice } from './reward-price'
-import { heldPrice } from './price-trust'
+import { categoryOfNs, heldPrice } from './price-trust'
 import { STACKED_DECK, cardChance, withDropRate } from './card-cap'
-import type { Category } from './price-trust'
 import { lastWokePrices } from '../market/hook'
 import { feedDays } from '../market/parse'
-
-// APT's lookup namespaces as price-trust categories.
-function categoryOfNs (ns: string): Category {
-  if (ns === 'DIVINATION_CARD') return 'cards'
-  if (ns === 'UNIQUE' || ns === 'GEM') return 'gear'
-  return 'other'
-}
 
 export { pickRow, divineRate }
 export type { PriceRowLike } from './price-row'

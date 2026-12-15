@@ -185,7 +185,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     const asked: string[] = []
     const find = (ns: string, name: string): NinjaRow | null => { asked.push(`${ns}:${name}`); return ns === 'UNIQUE' && name === 'Sacred Focus' ? { chaos: 65 } : null }
     const base = move({ name: 'Antique Rod', item: { name: 'Antique Rod', cls: 'Wands', type: 'uniques', tier: null, cat: 'uniques', chaos: 65, est: false, full: 1, top: 'Sacred Focus' } })
-    expect(ninjaRowOf(base, find)).toEqual({ chaos: 65 })
+    expect(ninjaRowOf(base, find)).toEqual({ chaos: 65, category: 'gear' })
     expect(asked).toEqual(['UNIQUE:Sacred Focus'])
     expect(ninjaRowOf(move({ item: { ...base.item!, top: undefined, avg: true } }), find)).toBeNull()
     asked.length = 0
@@ -238,7 +238,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     // The thin line belongs to the top unique, not the average: no doubt.
     expect(moveTrust(base, find).doubt).toBeNull()
     // No history at all: no week ("no week" on the row).
-    expect(moveTrust(base, () => null)).toEqual({ week: [], doubt: null })
+    expect(moveTrust(base, () => null)).toEqual({ week: [], doubt: null, why: null })
     // A PoE 2 base with its own top unique reads that one, as before.
     lootGame.value = 'poe2'
     const shoes = move({ name: 'Runemastered Hunting Shoes', cat: 'uniques', item: { name: 'Runemastered Hunting Shoes', cls: 'Boots', type: 'uniques', tier: null, cat: 'uniques', chaos: 1.2, est: false, full: 1, top: 'Briarpatch' } })
