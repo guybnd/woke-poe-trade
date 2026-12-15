@@ -3,7 +3,7 @@ id: WOKEPOET-999
 title: >-
   Prices tab: divine past one divine, step-jump sort, Select menu and Catch up
   on the bar
-status: In Progress
+status: Todo
 priority: Medium
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 parentId: WOKEPOET-996
 history:
   - type: activity
@@ -34,11 +34,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-15T04:27:54.075Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-15T04:58:17.015Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-15t04-58-17-015z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-15T04:58:17.017Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-15T04:27:54.075Z'
-  expiresAt: '2026-12-15T04:57:54.075Z'
 ---
 > **TL;DR:** Picks unit=A, group=A, head=A. Each price picks its unit with the live divine rate like the price check (both games); Going up/down sorted by step jump then price; top bar: count, Select menu (All, None, Going up, Going down, Needs a second look), Apply, Catch up button shown past 50 moves; bulk Tomorrow/Keep in the right-click menu.
 
