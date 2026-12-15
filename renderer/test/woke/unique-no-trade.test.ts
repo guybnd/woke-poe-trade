@@ -82,13 +82,13 @@ describe('PoE 2', () => {
   })
 
   it('a known no-trade line shows grey', () => {
-    // UniqueAttackSpeedWhileLeeching1: a unique line the trade site has no stat for.
-    expect(set.has('#% increased Attack Speed while Leeching')).toBe(true)
-    const item = parseItem(BEREK + '\n{ Unique Modifier }\n25% increased Attack Speed while Leeching')
+    // A unique line the trade site has no stat for (Attack Speed while Leeching got one on 15 Dec 2026).
+    expect(set.has('#% increased Grenade Area of Effect')).toBe(true)
+    const item = parseItem(BEREK + '\n{ Unique Modifier }\n25% increased Grenade Area of Effect')
     expect(looks(item, set)).toEqual([
       ['25% of Cold Damage taken as Lightning Damage', 'orange'],
       ['Gain 3(1-4)% of Cold Damage as Extra Lightning Damage', 'orange'],
-      ['25% increased Attack Speed while Leeching', 'grey']
+      ['25% increased Grenade Area of Effect', 'grey']
     ])
   })
 })

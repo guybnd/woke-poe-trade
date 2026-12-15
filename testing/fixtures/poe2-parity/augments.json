@@ -43,6 +43,12 @@
    "Talisman"
   ]
  },
+ "Ancient Rune of Blades": {
+  "20% reduced Movement Speed Penalty while Readied": [
+   "One Hand Sword",
+   "Two Hand Sword"
+  ]
+ },
  "Ancient Rune of Control": {
   "50% increased Immobilisation Buildup": [
    "Warstaff"
@@ -66,6 +72,16 @@
  "Ancient Rune of Dueling": {
   "30% increased Parried Debuff Magnitude": [
    "Buckler or Targe"
+  ]
+ },
+ "Ancient Rune of Extraction": {
+  "30% Surpassing chance to extract an additional Impale": [
+   "Dagger"
+  ]
+ },
+ "Ancient Rune of Mechanism": {
+  "Traps have 15% Surpassing Chance to Rearm": [
+   "TrapTool"
   ]
  },
  "Ancient Rune of Prowess": {
@@ -1882,6 +1898,9 @@
  "Legacy of Bristleboar": {
   "Gain 5 Rage when Hit by an Enemy": [
    "Body Armour"
+  ],
+  "Every Rage also grants 1 Life Regeneration per second": [
+   "Body Armour"
   ]
  },
  "Legacy of Brynhand's Mark": {
@@ -1952,6 +1971,11 @@
    "Body Armour"
   ]
  },
+ "Legacy of Elevore": {
+  "Use a Random Charm when you Deflect a Hit": [
+   "Helmet"
+  ]
+ },
  "Legacy of Erian's Cobble": {
   "+30 to Accuracy Rating": [
    "Helmet"
@@ -2004,6 +2028,11 @@
    "Body Armour"
   ]
  },
+ "Legacy of Gatecrasher": {
+  "Physical Damage from Hits also Contributes to Shock Chance": [
+   "Crossbow"
+  ]
+ },
  "Legacy of Greymake": {
   "+50 to all Attributes": [
    "Helmet"
@@ -2041,6 +2070,11 @@
  "Legacy of Ironbound": {
   "Hits with this weapon have 1 to 3 Added Physical Damage per 1% Block Chance": [
    "Bow"
+  ]
+ },
+ "Legacy of Keeper of the Arc": {
+  "Runic Influx": [
+   "Helmet"
   ]
  },
  "Legacy of Kingsguard": {
@@ -2114,6 +2148,11 @@
    "One Hand Mace"
   ]
  },
+ "Legacy of Shiversting": {
+  "Cannot be Frozen": [
+   "Two Hand Sword"
+  ]
+ },
  "Legacy of Spiteful Floret": {
   "Every 5 Rage also grants 5% of Damage taken Recouped as Life": [
    "Talisman"
@@ -2138,6 +2177,14 @@
  "Legacy of The Blood Thorn": {
   "Adds 10 to 17 Physical Damage": [
    "Warstaff"
+  ]
+ },
+ "Legacy of The Fallen Formation": {
+  "Allies in your Presence Regenerate Life equal to 2% of your maximum Life per second": [
+   "Body Armour"
+  ],
+  "Allies in your Presence Regenerate Mana equal to 2% of your maximum Mana per second": [
+   "Body Armour"
   ]
  },
  "Legacy of The Knight-errant": {
@@ -2268,6 +2315,17 @@
   "+30 to maximum Energy Shield": [
    "Staff",
    "Wand"
+  ]
+ },
+ "Lesser Charging Rune": {
+  "8% increased Runic Ward Regeneration Rate": [
+   "Body Armour",
+   "Boots",
+   "Buckler",
+   "Focus",
+   "Gloves",
+   "Helmet",
+   "Shield"
   ]
  },
  "Lesser Desert Rune": {

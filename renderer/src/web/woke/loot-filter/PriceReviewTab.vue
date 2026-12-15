@@ -570,7 +570,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   border: 1px solid var(--w-warn, #e8b46e);
   border-radius: 50%;
   color: var(--w-warn, #e8b46e);
-  font-size: calc(10px * var(--w-text-scale, 1));
+  font-size: var(--w-fs-xs);
   font-weight: 700;
   cursor: help;
   outline: none;

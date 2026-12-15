@@ -92,6 +92,13 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await legacy.scrollIntoViewIfNeeded()
   await overlay.snap('poe2 loot tab, legacy runes apart')
   await legacy.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  // Nor do they lie in the Drops preview's pile: a few new piles, none with one.
+  const pile = page.locator('[data-currency-pile]')
+  for (let i = 0; i < 4; i++) {
+    await expect(pile).toContainText(/\w/)
+    expect(await pile.innerText()).not.toMatch(/Legacy of /i)
+    await page.getByRole('button', { name: 'Drop a new pile' }).click()
+  }
   // Uniques on Runeforged and Runemastered bases: their own section too.
   await page.locator('[data-loot-class="uniques"]').click()
   const crafted = page.locator('[data-currency-cat="uniqcraft2"]')
@@ -99,6 +106,11 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await crafted.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
   await expect(crafted.locator('[data-currency-item^="Rune"]').first()).toBeVisible()
   await expect(page.locator('[data-currency-cat]:not([data-currency-cat="uniqcraft2"]) [data-currency-item^="Runeforged "], [data-currency-cat]:not([data-currency-cat="uniqcraft2"]) [data-currency-item^="Runemastered "]')).toHaveCount(0)
+  for (let i = 0; i < 4; i++) {
+    await expect(pile).toContainText(/\w/)
+    expect(await pile.innerText()).not.toMatch(/Rune(forged|mastered) /i)
+    await page.getByRole('button', { name: 'Drop a new pile' }).click()
+  }
   await crafted.scrollIntoViewIfNeeded()
   await overlay.snap('poe2 loot tab, runeforged uniques apart')
   await page.locator('[data-loot-class="currency"]').click()

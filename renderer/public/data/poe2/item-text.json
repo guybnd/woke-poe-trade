@@ -1061,6 +1061,7 @@
     "Stun II": {"class":"support","tags":["Support"],"attr":"strength","tier":4,"level":1,"text":"Supports any Skill that Hits, causing it to build up Stun more quickly."},
     "Stun III": {"class":"support","tags":["Support"],"attr":"strength","tier":5,"level":1,"text":"Supports any skill that Hits Enemies, causing it to build up Stun significantly more quickly, at the cost of Damage."},
     "Stunforged": {"class":"support","tags":["Support","Attack","Melee","Strike"],"attr":"strength","tier":1,"level":1,"text":"Supports Strikes you use yourself, cvausing enemies Heavily Stunned bythose Strikes to grant Forged in Flame when Struck."},
+    "Styrn's Anthem": {"class":"support","tags":["Support","Lineage"],"level":65,"text":"DNT Description"},
     "Styrn's Ferocity": {"class":"support","tags":["Support","Lineage","Physical"],"level":65,"text":"Supports Shield Skills that Hit, causing those Hits to Crush their targets, and Physical Hits against those targets while Crushed to Break their Armour."},
     "Styrn's Mountain": {"class":"support","tags":["Support","Lineage"],"level":65,"text":"Supports Blocking Skills, causing your other Melee Attacks to deal more damage for a duration after you Block Hits with Supported Skills."},
     "Subjugation": {"class":"support","tags":["Support","Buff","Persistent"],"attr":"strength","tier":5,"level":1,"text":"Supports Banner Skills, causing enemies within their area to have lowered Elemental Resistances."},
@@ -1281,6 +1282,7 @@
     "Blacksmith's Whetstone": {"class":"StackableCurrency","text":"Improves the quality of a martial weapon","help":"Right click this item then left click a martial weapon to apply it."},
     "Bladed Trap": {"class":"TrapTool"},
     "Blazing Flux": {"class":"StackableCurrency","text":"Transforms a random Cold or Lightning Resistance modifier on an item to an equivalent Fire Resistance modifier","help":"Right click this item then left click on a magic or rare item to apply it."},
+    "Bloodstone of Sevira": {"class":"StackableCurrency","help":"Right click this item then left click a rare jewel to apply it."},
     "Bloodvial of Eldra": {"class":"StackableCurrency","text":"Applies a Bloodmark in place of a suffix modifier of your choice on an Armour Item","help":"Right click this item then left click an armour or belt to apply it."},
     "Bloodvial of Komaki": {"class":"StackableCurrency","text":"Applies a Bloodmark in place of a suffix modifier of your choice on a Weapon","help":"Right click this item then left click a weapon or quiver to apply it."},
     "Bloodvial of Rithva": {"class":"StackableCurrency","text":"Applies a Bloodmark in place of a suffix modifier of your choice on an Amulet or Ring","help":"Right click this item then left click an amulet or ring to apply it."},
@@ -1998,6 +2000,7 @@
     "Yugul's Orb of Sacrifice": {"class":"StackableCurrency","text":"Upgrades a Corruption Enchantment on a Rare Jewel and removes a random Modifier","help":"Right click this item then left click on a corrupted item to apply it."},
     "Zalatl's Soul Core of Insulation": {"class":"SoulCore","augment":{"type":"Soul Core","stats":["Boots: +40% of Armour also applies to Lightning Damage"],"limit":"1"},"help":"Place into an empty Augment Socket in a pair of Boots to apply its effect to that item. Once socketed it cannot be retrieved but can be replaced by other Augment items."},
     "Zarokh's Reliquary Key: Against the Darkness": {"class":"VaultKey","stats":["Chest drops Against the Darkness"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."},
+    "Zarokh's Reliquary Key: Blessed Bonds": {"class":"VaultKey"},
     "Zarokh's Reliquary Key: Sandstorm Visage": {"class":"VaultKey","stats":["Chest drops Sandstorm Visage"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."},
     "Zarokh's Reliquary Key: Sekhema's Resolve": {"class":"VaultKey","stats":["Chest drops Sekhema's Resolve"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."},
     "Zarokh's Reliquary Key: Temporalis": {"class":"VaultKey","stats":["Chest drops Temporalis"],"help":"Open a Reliquary portal by using this item at The Reliquary Vault. Can only be used once."}
