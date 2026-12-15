@@ -47,10 +47,22 @@ export function usePicks<T> (list: () => T[], key: (t: T) => string, initial: (t
     last = n
   }
 
+  // A fold's own tick box: all, some or none of its rows ticked, and a click
+  // that ticks them all (or clears them when all are ticked).
+  const stateOf = (rows: readonly T[]): 'all' | 'some' | 'none' => {
+    const n = rows.filter(isPicked).length
+    return n === 0 ? 'none' : n === rows.length ? 'all' : 'some'
+  }
+  function toggleRows (rows: readonly T[]) {
+    const on = stateOf(rows) !== 'all'
+    for (const t of rows) ticked.set(key(t), on)
+    last = null
+  }
+
   // Rows that left the list (acted on) start fresh if they come back.
   function forget (rows: T[]) {
     for (const t of rows) ticked.delete(key(t))
   }
 
-  return { isPicked, picked, all, some, where, allOrNone, click, forget }
+  return { isPicked, picked, all, some, where, allOrNone, click, forget, stateOf, toggleRows }
 }

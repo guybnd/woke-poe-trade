@@ -61,6 +61,7 @@ export function category2 (cat: string, name: string): string | null {
       return 'currother2'
     case 'Omen': return /^Omen of /.test(name) ? 'omens2' : 'keys2'
     case 'SoulCore':
+      if (/^Legacy of /.test(name)) return 'legacy2'
       if (/Soul Core/.test(name)) return 'cores2'
       if (/\bRune\b/.test(name)) return 'runes2'
       if (/ Idol$|^Idol of /.test(name)) return 'idols2'

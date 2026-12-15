@@ -76,6 +76,32 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await overlay.snap('poe2 loot tab, uncut gems')
   await page.locator('[data-loot-class="currency"]').click()
   for (const id of ['runes2', 'cores2', 'idols2', 'forge2', 'verisium2', 'exped2']) await expect(page.locator(`[data-currency-cat="${id}"]`)).toHaveCount(1)
+  // Crafted only (Guy 2026-12-15, WOKEPOET-1005): Legacy runes are made at
+  // Expedition, never dropped. Their own section, folded like the rest, and
+  // none left among the other augments.
+  const legacy = page.locator('[data-currency-cat="legacy2"]')
+  const augs = page.locator('[data-currency-cat="augments2"]')
+  await expect(legacy).toContainText('crafted')
+  await expect(legacy.locator('[data-currency-item]')).toHaveCount(0)
+  await augs.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await expect(augs.locator('[data-currency-item="Ire of Aldur"]')).toBeVisible()
+  await expect(augs.locator('[data-currency-item^="Legacy of "]')).toHaveCount(0)
+  await augs.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await legacy.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await expect(legacy.locator('[data-currency-item="Legacy of Ashrend"]')).toBeVisible()
+  await legacy.scrollIntoViewIfNeeded()
+  await overlay.snap('poe2 loot tab, legacy runes apart')
+  await legacy.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  // Uniques on Runeforged and Runemastered bases: their own section too.
+  await page.locator('[data-loot-class="uniques"]').click()
+  const crafted = page.locator('[data-currency-cat="uniqcraft2"]')
+  await expect(crafted).toContainText('crafted')
+  await crafted.locator('[aria-expanded]').first().click({ position: { x: 12, y: 10 } })
+  await expect(crafted.locator('[data-currency-item^="Rune"]').first()).toBeVisible()
+  await expect(page.locator('[data-currency-cat]:not([data-currency-cat="uniqcraft2"]) [data-currency-item^="Runeforged "], [data-currency-cat]:not([data-currency-cat="uniqcraft2"]) [data-currency-item^="Runemastered "]')).toHaveCount(0)
+  await crafted.scrollIntoViewIfNeeded()
+  await overlay.snap('poe2 loot tab, runeforged uniques apart')
+  await page.locator('[data-loot-class="currency"]').click()
   // Charms: the game's own tooltip on hover (Guy 2026-12-12, "no tooltip
   // why"), Cleansing Charm (game-only, new in 1.0) with its row and art.
   await page.locator('[data-loot-class="charms"]').click()

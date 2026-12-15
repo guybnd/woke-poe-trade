@@ -159,6 +159,7 @@
           <span><i class="fas fa-eye" title="Ticked: it can show. Untick to hide it" aria-label="Shows" /></span>
           <span :class="$style.price" title="Price for one, poe.ninja" aria-label="Price"><WIcon currency="Chaos Orb" size="sm" /></span>
           <span title="Its step by pile size, from 1 to a full stack. Hover a piece for its sizes" aria-label="Step by pile size"><i class="fas fa-layer-group" aria-hidden="true" /> 1 &#8594; full</span>
+          <span><i class="fas fa-thumbtack" title="Always show: pinned rows show at every stack, at least Small" aria-label="Always show" /></span>
           <span />
         </div>
         <template v-for="sg in g.subs" :key="sg.id">
@@ -183,18 +184,20 @@
           <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: r.never }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
             <span :class="$style.name"><input v-if="r.it.type !== 'gold'" type="checkbox" :class="$style.onBox" :checked="rowOn(r.it)" :disabled="rowLocked(r.it)" :aria-label="`Show ${rowName(r.it)}`"
               :title="rowTip(r.it)" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" data-loot-row-on @click.stop="toggleOn(r.it.name)" @keydown.stop><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
-              :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="c.slotV === 1 && slotsOf(r.it) > 1" :class="$style.uniqTop" :title="`Takes ${slotsOf(r.it)} slots: it shows from ${slotsOf(r.it)} times Small's price`"> · {{ r.it.size }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited" :class="$style.edited"> edited</span></span>
+              :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="c.slotV === 1 && slotsOf(r.it) > 1" :class="$style.uniqTop" :title="`Takes ${slotsOf(r.it)} slots: it shows from ${slotsOf(r.it)} times Small's price`"> · {{ r.it.size }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.pinned" :class="$style.edited" data-loot-pinned> · always</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited && !r.onlyPin" :class="$style.edited"> edited</span></span>
             <span :class="$style.price" :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? `No price now or last league: counts as ${lootPriceText(1)}. Set a step or price to change it` : r.it.free ? `No price on poe.ninja: counts as ${lootPriceText(1)}` : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : r.it.held ? heldTitle(r.it.held) : 'poe.ninja'">
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span><span v-else-if="r.it.held" :class="$style.est" data-loot-held> {{ r.it.held.review ? 'waits' : r.it.held.kept ? 'kept' : r.it.held.snoozed != null ? 'later' : 'held' }}<template v-if="r.it.held.live > 0 && r.it.held.ref"> · now {{ chaosText(r.it.chaos * r.it.held.live / r.it.held.ref) }}</template></span></template>
             </span>
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
-              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why)" data-tip-now>{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
+              <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" :data-goto-spot="r.pinnable && !r.pinned && !sg.step && !sg.off ? 'loot-pin' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
               <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
             </span>
             <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
             </span>
+            <button v-if="r.pinnable" type="button" :class="[$style.pin, { [$style.pinOn]: r.pinned }]" :aria-pressed="r.pinned" :aria-label="`Always show ${rowName(r.it)}`"
+              :title="r.pinned ? 'Always shows: every stack, at least Small. Click to let the price decide again' : 'Always show: every stack shows, at least Small, at every Strictness'" data-loot-pin @click.stop="togglePin(r.it.name)" @keydown.stop><i class="fas fa-thumbtack" aria-hidden="true" /></button><span v-else />
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
           <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
@@ -438,7 +441,7 @@ const rows = computed(() => items.value
     const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
     const faint = faintActive.value && !forcedHidden(it, c.value)
     const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
-    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint, under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
+    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: it.type !== 'gold' && edit?.step == null && fixedOf(it, edit, sectionMode(c.value, it.cat)) == null, under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
   })
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
@@ -819,6 +822,15 @@ function toggleCollect (name: string) {
   const { min, ...rest } = c.value.items[name] ?? {}
   setEdit(name, min ? (Object.keys(rest).length ? rest : null) : { ...rest, min: 2 })
 }
+// Always show (Guy's pin, 2026-12-15, WOKEPOET-1004): every stack shows, at
+// least Small, whatever its price or Strictness. The same as the editor's
+// stack of 1. Pinning a row you'd unticked shows it again.
+const pinnedOf = (e: ItemEdit | undefined) => e?.supply === 1
+function togglePin (name: string) {
+  const { supply, step, ...rest } = c.value.items[name] ?? {}
+  const keep = step != null && step !== 0 ? { ...rest, step } : rest
+  setEdit(name, supply === 1 ? (Object.keys(keep).length ? keep : null) : { ...keep, supply: 1 })
+}
 // Every row's tick box (Guy 2026-11-28, the Jewels way on every section):
 // the header decides for all rows; untick hides this one (its own Off,
 // which wins over the section's Always), ticked again it follows the
@@ -989,7 +1001,7 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .catBody { border-top: 1px solid var(--w-line); padding: 4px 6px; display: flex; flex-direction: column; }
 .row {
   display: grid;
-  grid-template-columns: 20px minmax(8rem, 15rem) 4rem minmax(0, 1fr) 14px;
+  grid-template-columns: 20px minmax(8rem, 15rem) 4rem minmax(0, 1fr) 18px 14px;
   align-items: center;
   column-gap: 8px;
   font-size: var(--w-fs-sm);
@@ -1027,4 +1039,10 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .star { background: none; border: 0; padding: 0 5px 0 0; color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); }
 .star:hover { color: #e8c96a; }
 .starOn { color: #f0c040; }
+.pin { background: none; border: 1px solid transparent; border-radius: var(--w-r-sm); padding: 0; width: 18px; height: 18px; color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); opacity: 0; }
+.row:hover .pin, .pin:focus-visible, .pinOn { opacity: 1; }
+.pin:hover { color: #e8c96a; border-color: var(--w-line); }
+.pinOn { color: #ffe196; background: #4a3f22; border-color: #a08d5e; }
+.segPin { cursor: pointer; }
+.segPin:hover { outline: 1px solid #cdb27a; outline-offset: -1px; }
 </style>
