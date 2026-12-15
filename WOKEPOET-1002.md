@@ -3,7 +3,7 @@ id: WOKEPOET-1002
 title: >-
   Prices tab round 2: one-line rows, readable labels, doubt by new price, ticks,
   chips, fold headers
-status: In Progress
+status: Done
 priority: High
 effort: L
 assignee: unassigned
@@ -43,11 +43,53 @@ history:
       master's step-hold.ts as expected. Waiting on CI for the PoE 1 and PoE 2
       fake-game specs.
     id: a-2026-12-15t05-45-01-082z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T05:59:59.923Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t05-59-59-923z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1572 (merged as aa7dfe0162).
+
+      - One 32px line per row.
+
+      - Step labels at full strength; pale text takes the border colour.
+
+      - A ! with the reason on hover, rounded like the change chip.
+
+      - doubt=A: bigJump covers rises only. A solid 10x drop goes to Going down
+      and waits 1 day in Automatic.
+
+      - Gold ticks with a lit row.
+
+      - One chip line with More.
+
+      - Catch up moved to "Apply all N" on the Going up header.
+
+      - Gold 16px sticky fold headers with a count.
+
+      - Plain help icon.
+
+      Tested in PoE 1 and PoE 2 (fake-game spec). New doubt tests fail on
+      master. Proof: https://claude.ai/artifact/3JDmuziKCvTMjbn1xZyQuZ
+    date: '2026-12-15T06:00:03.821Z'
+    completionComment: true
+    id: c-2026-12-15t06-00-03-821z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-15T06:00:03.821Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-15T06:00:05.771Z'
 needsAction: null
-claim:
-  holder: claude-code@GUY-PC
-  claimedAt: '2026-12-15T05:44:58.569Z'
-  expiresAt: '2026-12-15T06:14:58.569Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1572'
+reviewState: null
 ---
 > **TL;DR:** Guy's round-2 picks for the loot filter Prices tab: about 17 rows a screen instead of 6, labels that read, a tag that says why a move is doubtful, a doubt rule that trusts big drops to well-traded prices, clear ticks, one line of section chips, Catch up on the Going up header, and sticky fold headers.
 
