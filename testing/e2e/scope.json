@@ -713,6 +713,12 @@
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/background/poe2/"
   ],
+  "magic-base-start.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/magic-base.ts"
+  ],
   "rarity-chip.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
