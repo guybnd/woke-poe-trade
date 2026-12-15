@@ -1,4 +1,148 @@
 {
+ "AnointedAmuletAdvanced.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Twisted Amulet",
+   "refName": "Twisted Amulet",
+   "tradeTag": null
+  },
+  "category": "Amulet",
+  "rarity": "Normal",
+  "itemLevel": 75,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Allocates #",
+    "type": "enchant",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2954116742"
+     ],
+     "fractured": [
+      "fractured.stat_2954116742"
+     ],
+     "crafted": [
+      "crafted.stat_2954116742"
+     ],
+     "enchant": [
+      "enchant.stat_2954116742"
+     ]
+    },
+    "values": [
+     7782
+    ]
+   },
+   {
+    "ref": "Allocates #",
+    "type": "enchant",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2954116742"
+     ],
+     "fractured": [
+      "fractured.stat_2954116742"
+     ],
+     "crafted": [
+      "crafted.stat_2954116742"
+     ],
+     "enchant": [
+      "enchant.stat_2954116742"
+     ]
+    },
+    "values": [
+     30395
+    ]
+   },
+   {
+    "ref": "# Prefix Modifier allowed",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3182714256"
+     ],
+     "implicit": [
+      "implicit.stat_3182714256"
+     ],
+     "fractured": [
+      "fractured.stat_3182714256"
+     ],
+     "crafted": [
+      "crafted.stat_3182714256"
+     ]
+    },
+    "values": [
+     -1
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "enchant.stat_2954116742",
+         "value": {
+          "option": 7782
+         },
+         "disabled": false
+        },
+        {
+         "id": "enchant.stat_2954116742",
+         "value": {
+          "option": 30395
+         },
+         "disabled": false
+        },
+        {
+         "id": "implicit.stat_3182714256",
+         "value": {
+          "min": -1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 75
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Twisted Amulet"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "ArmourHighValueRareItem.txt": {
   "item": {
    "namespace": "ITEM",
