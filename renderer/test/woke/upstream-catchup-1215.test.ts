@@ -86,6 +86,16 @@ You can apply 2 Maximum Impales on targets (fractured)
     ]) expect(ids(text), text).toBeTruthy()
   })
 
+  it('reads Mageblood\'s Legacy line as the one option stat, fractured too', () => {
+    const found = Data.STAT_BY_MATCH_STR('Legacy of Gold')!
+    expect(found.stat.ref).toBe('Legacy of #')
+    expect(Object.values(found.stat.trade.ids).flat()).toEqual(expect.arrayContaining(['explicit.stat_264262054', 'fractured.stat_264262054']))
+  })
+
+  it('gives Lesser Charging Rune its socket effect', () => {
+    expect(Data.ITEM_BY_REF('ITEM', 'Lesser Charging Rune')?.[0]?.augment?.[0]).toMatchObject({ string: '#% increased Runic Ward Regeneration Rate', values: [8] })
+  })
+
   it('knows the exchange-only items by their trade tag', () => {
     for (const [name, tag] of [
       ['Starlit Ore', 'starlit-ore'],
@@ -103,6 +113,8 @@ describe('PoE 1: trade-site stats from 15 Dec', () => {
   it('reads the reworded lines', () => {
     expect(ids('#% Surpassing Chance for Remnants in your Maps to have an additional Suffix Modifier')).toContain('explicit.stat_1871805225')
     expect(ids('#% increased Cost of Building and Upgrading Towers in your Maps')).toContain('explicit.stat_2078691497')
+    // Still the area-mod stat, so map-mod ratings carry across its wordings.
+    expect(Data.STAT_BY_MATCH_STR('#% increased Cost of Building and Upgrading Towers in your Maps')!.stat.fromAreaMods).toBe('yes')
   })
 
   it('has the new ids and drops the ones the site removed', () => {

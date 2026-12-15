@@ -4,7 +4,7 @@
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
-      "stats": "8eb3100eac4b175820f300412525ad0761d71e021849b4fee4a601b333972375"
+      "stats": "8a85a1f3a361ce54e12ee8db23917a851085a4b697b05238743b99955c0acea3"
     },
     "ru": {
       "items": "eeb0576b97e4a25ce9888b55ff773569d140edfe02ba252c0588bf68d5a504ee",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "4d662761be9bdf0366ca93e65cbd99d764a6883f112a5e2789a9fc7a49095d60",
-      "stats": "d89c393a0a4e83fae93cf0e1017c0f34462c8ea4b5c422333eb7951a774430f8"
+      "items": "74e6f8391c24a96040a3690d1c6144692015ac9d5b5f3635dae2c479ec660ef7",
+      "stats": "eaf9b571908678e58b87c26b5b2f47b2805f2ca28aed9378223ffda5077563f1"
     }
   },
   "shared": {
