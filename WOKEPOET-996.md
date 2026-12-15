@@ -48,6 +48,7 @@ subtasks:
   - WOKEPOET-997
   - WOKEPOET-998
   - WOKEPOET-999
+  - WOKEPOET-1002
 needsAction: null
 ---
 > **TL;DR:** The Prices tab still reads rough on real PoE 2 prices. Mocks for 8 fixes are on a pick page; build once Guy picks. Trust (section 1) first.
