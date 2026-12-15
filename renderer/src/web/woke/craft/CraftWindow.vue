@@ -355,5 +355,5 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .essence { display: grid; grid-template-columns: auto 13rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
 .essence:hover { border-color: var(--w-border); }
 .essenceName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.essenceMod { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.essenceMod { min-width: 0; overflow-wrap: anywhere; }
 </style>
