@@ -198,7 +198,8 @@ describe('PoE 2: review price moves', () => {
     await settled()
     const before = where('Orb of Annulment')
     // A 3x jump applies at once (no day's wait).
-    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    // Under 10x: a sure move (a 10x jump waits 3 days, filter-price-doubt.test.ts).
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
     await settled()
     await settled()
     expect(store.priceReview.value).toEqual([])

@@ -548,7 +548,8 @@ describe('own filter: Loot steps follow prices into the file', () => {
     const { store } = await ownOpened(false)
     const before = where('Orb of Annulment')
     expect(before).not.toBe('')
-    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    // Under 10x: a sure move (a 10x jump waits 3 days, filter-price-doubt.test.ts).
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
     await settled()
     await settled()
     expect(where('Orb of Annulment')).not.toBe(before)

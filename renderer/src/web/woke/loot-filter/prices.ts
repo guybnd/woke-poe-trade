@@ -24,6 +24,7 @@ import type { Prices2 } from './poe2/safety2'
 import type { FilterDoc } from './parse'
 import type { NetList } from './safety'
 import type { Lists2 } from './poe2/shadow/lists2'
+import { itemDoubt } from './price-review'
 
 export { uniquesOnBase, randomDropsOnBase }
 
@@ -90,7 +91,7 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
-  return { lookup, lootLookup, safety, net2: computed(() => null as ((doc: FilterDoc) => NetList) | null), pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices }
+  return { lookup, lootLookup, safety, net2: computed(() => null as ((doc: FilterDoc) => NetList) | null), pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices, doubt: doubtOf(ninja) }
 }
 
 // PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts, and the safety
@@ -169,6 +170,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const keepalive = setInterval(wantPrices, PRICES_KEEPALIVE_MS)
   if (getCurrentScope()) onScopeDispose(() => { clearInterval(keepalive) })
   return {
+    doubt: doubtOf(ninja),
     lookup,
     lootLookup,
     safety: none,
@@ -184,4 +186,11 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     divine,
     wantPrices
   }
+}
+
+// Needs a second look (WOKEPOET-997): poe.ninja's row behind an item's
+// price, for the sticky steps to hold a move on few listings or a fake-price
+// sign. Read when the filter builds, so a price refresh is seen.
+function doubtOf (ninja: ReturnType<typeof usePoeninja>) {
+  return itemDoubt((ns, name) => { try { return ninja.findPriceByName(ns, name) } catch { return null } })
 }
