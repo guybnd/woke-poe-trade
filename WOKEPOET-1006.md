@@ -15,6 +15,13 @@ history:
     user: Agent
     date: '2026-12-15T07:01:16.278Z'
     comment: Created ticket.
+    id: a-2026-12-15t07-01-16-278z
+  - type: activity
+    user: Agent
+    date: '2026-12-15T07:06:17.015Z'
+    comment: Updated implementation link.
+    id: a-2026-12-15t07-06-17-015z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1582'
 ---
 > **TL;DR:** On magic gear, clicking the price check's item name (⇄) now remembers base type vs category per item group; a pin shows when a group starts on its base; right-click the name (or click the pin) for a menu: Never base / Per group / Always base, plus a checklist of groups.
 
