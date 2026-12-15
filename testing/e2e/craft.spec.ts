@@ -67,3 +67,21 @@ test('Craft, PoE 2: a rare ring, Greater Exalted Orb and an omen', async ({ over
   await expect(win.locator('[data-craft-side="suffix"]')).toContainText('−20%')
   await overlay.snap('craft-poe2-chaos')
 })
+
+test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2' })
+  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
+  await overlay.copyItem('poe2/RareMap.txt', 'Alt + V')
+  const win = overlay.widget('woke-craft')
+  await expect(win).toContainText('No mod list for Waystones yet.', SLOW)
+  await expect(win.locator('[data-craft-side]')).toHaveCount(0)
+})
+
+test('Craft, PoE 1: a rare map has no mod list, and says so', async ({ overlay }) => {
+  await overlay.boot()
+  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
+  await overlay.copyItem('items/map-rare-t16.txt', 'Alt + V')
+  const win = overlay.widget('woke-craft')
+  await expect(win).toContainText('No mod list for Maps yet.', SLOW)
+  await expect(win.locator('[data-craft-side]')).toHaveCount(0)
+})
