@@ -1,0 +1,1 @@
+- PoE 2 loot filter: Strict and Very strict now pick rares and magic gear by base rank and drop tier. Strict shows rank 2 and up, rank 3 from drop tier 3, unranked only at tier 5; Very strict shows rank 1 and up, rank 2 from tier 3. Strict no longer keeps every rare. New PoE 2 defaults: rank 1 ×12, rank 3 ×1.2 (Reset on Equipment › Rare gear to get them).

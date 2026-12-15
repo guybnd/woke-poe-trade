@@ -425,11 +425,14 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
       expect(w.mult.wn).toBe(0.5)
       // Item level 65 to 80 counts 0 in PoE 2's early maps.
       expect([w.mult.i68, w.mult.i75, normalizeWeights(w).mult.i75]).toEqual([1, 1, 1])
-      // Its ladder starts lower at every level: Small -20, Normal -25, Big -20, Beam -10.
+      // Its own ladder (rare-stages.test.ts checks Guy's rule against it), lower than PoE 1's.
       for (let l = 0; l <= 6; l++) {
-        const [s1, n1, b1, x1] = ladder1[l]
-        expect(gearRung(l)).toEqual([s1 == null ? null : s1 - 20, n1 - 25, b1 - 20, x1 - 10])
+        const [s1, n1] = ladder1[l]
+        const [s2, n2] = gearRung(l)
+        expect(n2).toBeLessThan(n1)
+        if (s1 != null && s2 != null) expect(s2).toBeLessThanOrEqual(s1)
       }
+      expect([w.mult.r1, w.mult.r3]).toEqual([12, 1.2])
       expect(tiers(w.mult, 'mt')).toEqual(tiers(w.mult, 't'))
       // A magic drop scores as a rare of the same tier does.
       for (const t of [2, 5]) expect(weightOf(item('Magic', t), w.mult)).toBeCloseTo(weightOf(item('Rare', t), w.mult))

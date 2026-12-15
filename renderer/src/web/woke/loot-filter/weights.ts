@@ -430,9 +430,12 @@ export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly We
   if (w.level != null && w.level <= tuning().link5Until) add('l5')
   return out
 }
+// Through this level every rare shows (tuning.ts rareUntil). PoE 2 stops at
+// Semi-strict in both tunings: its Strict follows Guy's rule (POE2_LADDER).
+export const rareKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().rareUntil) : tuning().rareUntil
 export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
   const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
-  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= tuning().rareUntil) return 1
+  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= rareKeptUntil()) return 1
   if (step === 0 && it.rarity !== 'Rare' && w.level === 0 && tuning().softShowsAll) return 1
   const pins = pinnedKeys(w)
   if (step > 0 || !pins.length) return step
@@ -854,7 +857,7 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
   // Every 6-socket item, whatever its base, through the tuning's level.
   if (w.level != null && w.level <= tuning().socket6Until) pins.push({ k: null, conds: [c('Sockets', '>=', [6])], label: '6 sockets' })
-  if (w.level != null && w.level <= tuning().rareUntil) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
+  if (w.level != null && w.level <= rareKeptUntil()) pins.push({ k: null, conds: [c('Rarity', '', ['Rare'])], label: 'every rare at this Strictness' })
   // A tuning whose Soft shows white and magic gear (neither does now).
   if (w.level === 0 && tuning().softShowsAll) pins.push({ k: null, conds: [c('Rarity', '', ['Normal', 'Magic'])], label: 'white and magic at Soft' })
   const bare = new Set<WeightKey>()

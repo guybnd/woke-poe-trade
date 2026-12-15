@@ -123,10 +123,25 @@ describe('rare gear by stage', () => {
     }
   })
 
-  it('PoE 2 at Strict, just into maps: a rank 3, tier 2 rare shows (Guy 2026-12-15)', () => {
-    for (const t of TUNING_IDS) {
-      const early = now[`poe2/${t}`].find(s => s.stage === 'early')!.levels[3]
-      expect(early.steps.Rare.r3[1], t).toBeGreaterThan(0)
+  // Guy's rule (2026-12-15), for a 2x2 rare or magic with nothing else, in
+  // early and yellow/red maps (item level 82 adds its own bonus):
+  // Strict: rank 2 and up at any drop tier, rank 3 from Tier 3, no rank only
+  // at Tier 5. Very strict: rank 1 and up at any tier, rank 2 from Tier 3.
+  const RULE: Record<number, Record<RankKey, number>> = {
+    3: { x1: 1, x2: 1, r1: 1, r2: 1, r3: 3, r0: 5 },
+    4: { x1: 1, x2: 1, r1: 1, r2: 3, r3: 6, r0: 6 }
+  }
+  it.each(TUNING_IDS)('PoE 2, %s: Strict and Very strict show what Guy asked for', t => {
+    for (const s of now[`poe2/${t}`].filter(s => s.stage !== 'high')) {
+      for (const level of [3, 4]) {
+        const l = s.levels[level]
+        for (const y of RARITIES) {
+          for (const r of RANKS) {
+            const shown = TIERS.filter((_, i) => l.steps[y][r][i] > 0)
+            expect(shown, `${s.stage} level ${level} ${y} ${r}`).toEqual(TIERS.filter(x => x >= RULE[level][r]))
+          }
+        }
+      }
     }
   })
 })
