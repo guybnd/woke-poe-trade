@@ -129,7 +129,7 @@ import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotsOf, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotsOf, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
 import { withHold } from './step-hold'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
@@ -372,7 +372,7 @@ const placeLine = computed(() => {
 const openTier = computed(() => /: recipe: /.test(props.note ?? '') ? 'recipes' : secRule.value ? `cat:${secRule.value[1]}:${props.name}` : props.tier && lootFocus(props.tier) ? props.tier : null)
 
 // Per slot: under Small's price times its slots, nothing shows.
-const slotFloor = computed(() => eff.value.slotV === 1 && it.value && it.value.type !== 'gold' ? starts.value[0] * slotsOf(it.value) : 0)
+const slotFloor = computed(() => eff.value.slotV === 1 && it.value && it.value.type !== 'gold' ? starts.value[0] * slotWeight(it.value) : 0)
 // The step a worth gets by price alone (a step turned off hides it).
 function stepAt (v: number): CStep {
   if (v < slotFloor.value) return 0

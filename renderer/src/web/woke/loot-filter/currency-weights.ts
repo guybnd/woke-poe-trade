@@ -1010,6 +1010,13 @@ export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   const m = /^(\d)x(\d)$/.exec(it.size ?? '')
   return m ? Number(m[1]) * Number(m[2]) : 1
 }
+// How many one-slot prices a big item needs to show. PoE 1: one per slot.
+// PoE 2: the square root of its slots (Guy 2026-12-15: one per slot was too
+// rough), so from Strict a 2x2 needs 2 ex and a 2x4 about 2.8 ex.
+export function slotWeight (it: Pick<CurrencyItem, 'size'>): number {
+  const n = slotsOf(it)
+  return isPoe2Loot() ? Math.sqrt(n) : n
+}
 // Once, when the filter's level is known: settings saved while every step
 // price moved with Strictness are moved so each step you set starts where it
 // did at that level (for a one-slot item), and from then on only Small
@@ -1161,7 +1168,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // cheap one's): the floor only hides what can't be worth its slots.
   if (c.slotV === 1 && it.type !== 'gold' && !it.est && slotsOf(it) > 1) {
     const top = Math.max(worth.chaos, ...(it.uniques ?? []).filter(u => u.counted && !u.noDrop && !u.out).map(u => u.chaos))
-    const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotsOf(it), c.from[1])
+    const floor = minStack({ ...worth, chaos: top }, stepStarts(c, it.cat)[0] * slotWeight(it), c.from[1])
     for (let i = 0; i < out.length; i++) out[i] = floor == null || out[i] == null ? null : Math.max(out[i]!, floor)
   }
   // From Strict, cards and uniques need a price of their own as well
