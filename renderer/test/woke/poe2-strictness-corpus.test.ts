@@ -39,7 +39,9 @@ export const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // was 10,322 from it; base ranks reseeded from his 1.0 ranks, 9,995.
 // 10,085 the same day on Guy's own ask ("all the new bases ... should be at least
 // rank 3 until we sort out their real rank"): 75 new rare bases show longer than his.
-const GAP_BUDGET = 10085
+// 10,143 on 2026-12-17, Guy's ask again: rings, belts and amulets are jewellery
+// rank 1 (but Iron Ring and the regen amulets), so their rares show longer than his.
+const GAP_BUDGET = 10143
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
