@@ -234,6 +234,28 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
     if (action.mark === 'blood' && item.mods.some(m => m.mark?.kind === 'blood')) return refuse(o, 'Already has a Bloodmark (one per item).')
     if (!markable(item, action).length) return refuse(o, action.mark === 'blood' ? 'No suffix it can mark.' : 'No modifier it can mark.')
     o.mode = 'none'
+    // A forge mark: what the Reforging Bench may turn it into, on each side it
+    // can go (the marked mod's family is free again). The chance is that of a
+    // mark on one of that side's mods, averaged over which one you click.
+    if ((action.mark ?? 'forge') === 'forge') {
+      const limits = limitsFor(item, item.rarity)
+      const seen = new Set<CraftMod>()
+      const sum = new Map<CraftMod, number>()
+      for (const side of ['prefix', 'suffix'] as const) {
+        const on = markable(item, action).filter(m => m.gen === side)
+        const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side }
+        for (const t of on) {
+          const s = stateOf(item.mods.filter(m => m !== t), limits)
+          candidates(pool.mods, s, f).forEach(m => seen.add(m))
+          for (const [m, p] of drawOnce(pool.mods, s, f)) sum.set(m, (sum.get(m) ?? 0) + p / on.length)
+        }
+      }
+      const all = [...seen]
+      o.unknown = all.filter(m => !(m.weight > 0)).length
+      o.adds = linesOf(all, sum.size ? sum : null)
+      if (sum.size) o.mode = 'exact'
+      if (all.length) o.notes.push('A chance is for a mark on a modifier of that side.')
+    }
     o.notes.push(action.mark === 'upgrade'
       ? 'The Reforging Bench raises the marked modifier by one tier and fractures it.'
       : action.mark === 'blood'

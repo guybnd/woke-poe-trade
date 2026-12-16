@@ -962,9 +962,11 @@ function essenceFromRow (r: ModRow) {
   if (essence.value?.essence !== e.essence) pickEssence(e)
 }
 function pickEssence (e: EssenceMod) {
-  if (essence.value?.essence === e.essence) { essence.value = null; return }
+  if (essence.value?.essence === e.essence) { essence.value = null; held.value = false; return }
   if (family(action.value) !== 'essence') props.config.omens = []
   essence.value = e
+  // Picked from a list it goes on the mouse, like a currency: click the item to use it.
+  held.value = true
   unfoldLit()
 }
 function toggleOmen (name: string) {
@@ -1318,7 +1320,9 @@ const lit = computed<string[]>(() => {
   if (essence.value) return [`x|${essence.value.gen}|ess`]
   if (corruptHeld.value) return ['imp']
   if (a.op === 'desecrate') return both('b|#')
-  if (a.op === 'forgemark') return a.mark === 'blood' ? ['x|suffix|blood', ...both('m|#|on')] : both('m|#|on')
+  // A forge mark lights what it can become; an Upgrading or Blood mark, the mods it can go on.
+  if (a.op === 'forgemark' && a.mark === 'blood') return ['x|suffix|blood', ...both('m|#|on')]
+  if (a.op === 'forgemark' && a.mark === 'upgrade') return both('m|#|on')
   if (a.op === 'values') return both('m|#|on')
   return hasChances(outcome.value) ? both('m|#|can') : []
 })

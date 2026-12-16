@@ -85,6 +85,23 @@ describe('PoE 2 Forgemarks', () => {
     }
   })
 
+  it('held, a Forgemark lists what the bench can turn it into, not the mods it replaces', () => {
+    const { item, pool } = load('poe2/RareRingResLife.txt')
+    const o = outcomeOf(item, pool, act('forge-gold:perfect'))
+    expect(o.ok).toBe(true)
+    expect(o.removes).toEqual([])
+    for (const side of ['prefix', 'suffix'] as const) {
+      const lines = o.adds[side]
+      expect(lines.length, side).toBeGreaterThan(0)
+      // Perfect: level 50+ only, and each side's chances add up to one mark there.
+      for (const l of lines) for (const t of l.tiers) expect(t.mod.level).toBeGreaterThanOrEqual(50)
+      expect(lines.reduce((n, l) => n + (l.chance ?? 0), 0)).toBeCloseTo(1, 5)
+    }
+    // An Upgrading mark rolls nothing new.
+    const low: SimItem = { ...item, itemLevel: 30 }
+    expect(outcomeOf(low, pool, act('upgrade-gold')).adds.prefix).toEqual([])
+  })
+
   it('several marks reveal at once; after that the item is fractured and takes no more marks', () => {
     const { item, pool } = load('poe2/RareRingResLife.txt')
     const one = mark(item, pool, 'forge-gold', 'maximum Life')!.item

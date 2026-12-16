@@ -310,6 +310,39 @@ test('Craft, PoE 2: a Forgemark on a clicked mod, and the Reforging Bench fractu
   await expect(win.locator('[data-craft-why]')).toContainText('fractured')
 })
 
+test('Craft, PoE 2: a held Forgemark lists what it can become, with chances, not the mods it replaces', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await win.locator('[data-craft-action="forge-gold"]').click()
+  await expect(win.locator('[data-craft-focus]')).toHaveAttribute('aria-pressed', 'true')
+  for (const side of ['prefix', 'suffix']) {
+    const list = win.locator(`[data-craft-group="${side}"]`)
+    await expect(list.locator('[data-craft-row="can"]').first()).toBeVisible(SLOW)
+    await expect(list.locator('[data-craft-row="on"]')).toHaveCount(0)
+    await expect(list).toContainText('chance per')
+  }
+})
+
+test('Craft, PoE 2: an essence picked from the list goes on the mouse; a click on the item uses it', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await win.locator('[data-craft-essences]').click()
+  await win.locator('[data-craft-essence-for="prefix"] [data-craft-essence^="Perfect "]:not([class*="dimRow"])').first().click()
+  await expect(win.locator('[data-craft-drop][class*="armed"]')).toHaveCount(1)
+  await win.locator('[data-craft-drop]').click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+  await expect(win.locator('[data-craft-last]')).toContainText(/added /)
+})
+
+test('Craft, PoE 1: an essence picked from the list goes on the mouse; a click on the item uses it', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
+  await win.locator('[data-craft-essences]').click()
+  await win.locator('[data-craft-mod-search]').fill('screaming greed')
+  await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
+  await expect(win.locator('[data-craft-drop][class*="armed"]')).toHaveCount(1)
+  await win.locator('[data-craft-drop]').click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+  await expect(win.locator('[data-craft-last]')).toContainText('Reforged with')
+})
+
 test('Craft, PoE 1: no Forgemarks', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-card]')).toContainText('Doom Shell')
