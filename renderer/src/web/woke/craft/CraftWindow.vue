@@ -761,7 +761,7 @@ const bloodList = computed(() => {
   return a?.mark === 'blood' && pool.value ? (forge.value?.blood[pool.value.kind] ?? []).filter(r => r.vials.includes(a.vial ?? '')).map(r => r.text) : []
 })
 const marks = computed(() => item.value?.mods.filter(m => m.mark) ?? [])
-const benchText = 'Every mark becomes a fractured modifier at once: a Forgemark rolls a new one on its side by the usual weights (Greater: level 35+, Perfect: 50+), an Upgrading mark raises its modifier one tier, a Bloodmark becomes one of its vial\'s Bloodforged suffixes (each as likely). After that the item takes no more marks.'
+const benchText = 'Every mark becomes a fractured modifier at once.\n- **Forgemark**: a new one on its side, by weight (Greater: level 35+, Perfect: 50+).\n- **Upgrading**: its modifier one tier better.\n- **Bloodmark**: one of its vial\'s Bloodforged suffixes, each as likely.\n\nAfter that the item takes no more marks.'
 function reforgeNow () {
   const i = item.value
   const p = pool.value
