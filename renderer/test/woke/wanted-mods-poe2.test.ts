@@ -82,6 +82,14 @@ describe('rare ticks follow the wanted list (PoE 2)', () => {
     expect(t.length).toBeLessThanOrEqual(4)
   })
 
+  it('lead a belt with its charm slots when it has more than one', () => {
+    const t = ticked(parseItem(fixture('poe2/TwoImplicitItem.txt')))
+    expect(t).toContain('Has # Charm Slot')
+    expect(t.some(r => /Stun Threshold/.test(r))).toBe(false)
+    const one = fixture('poe2/TwoImplicitItem.txt').replace('Has 2(1-3) Charm Slots', 'Has 1(1-3) Charm Slot')
+    expect(ticked(parseItem(one))).not.toContain('Has # Charm Slot')
+  })
+
   it('tick nothing when the setting says None', () => {
     widget.wokeRareAutoTick = 'off'
     expect(ticked(parseItem(BOOTS))).toEqual([])

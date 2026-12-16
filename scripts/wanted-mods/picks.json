@@ -1,0 +1,95 @@
+{
+ "poe1-body-armour": {
+  "mods": {
+   "#% faster start of Energy Shield Recharge": "W",
+   "Regenerate # Life per second": "-"
+  }
+ },
+ "poe1-boots": {
+  "mods": {
+   "#% increased Life Regeneration rate": "-"
+  }
+ },
+ "poe1-caster-weapon": {
+  "mods": {
+   "#% increased Projectile Speed": "-"
+  }
+ },
+ "poe1-helmet": {
+  "mods": {
+   "#% increased Energy Shield Recharge Rate": "W",
+   "#% increased Life Regeneration rate": "-"
+  }
+ },
+ "poe1-ring": {
+  "mods": {
+   "# to Accuracy Rating": "-"
+  }
+ },
+ "poe1-shield": {
+  "mods": {
+   "#% Chance to Block Spell Damage": "W",
+   "#% increased Attack Speed": "W",
+   "Regenerate # Life per second": "-"
+  }
+ },
+ "poe2-amulet": {
+  "mods": {
+   "#% increased Rarity of Items found": "W"
+  }
+ },
+ "poe2-attack-weapon": {
+  "mods": {
+   "# to Dexterity": "N",
+   "# to Intelligence": "N",
+   "# to Strength": "N",
+   "#% increased Elemental Damage with Attacks": "W",
+   "Grants # Life per Enemy Hit": "N"
+  }
+ },
+ "poe2-body-armour": {
+  "mods": {
+   "#% of Armour also applies to Elemental Damage": "W",
+   "Gain Deflection Rating equal to #% of Evasion Rating": "W"
+  }
+ },
+ "poe2-boots": {
+  "mods": {
+   "#% of Armour also applies to Elemental Damage": "W",
+   "Gain Deflection Rating equal to #% of Evasion Rating": "W"
+  }
+ },
+ "poe2-focus": {
+  "mods": {
+   "# to maximum Energy Shield": "-",
+   "#% increased Energy Shield": "-"
+  }
+ },
+ "poe2-helmet": {
+  "mods": {
+   "# Life Regeneration per second": "-",
+   "#% increased Critical Hit Chance": "W"
+  }
+ },
+ "poe2-quiver": {
+  "mods": {
+   "Adds # to # Cold damage to Attacks": "W",
+   "Adds # to # Fire damage to Attacks": "W",
+   "Adds # to # Lightning damage to Attacks": "W"
+  }
+ },
+ "poe2-ring": {
+  "mods": {
+   "#% increased Rarity of Items found": "W",
+   "Leech #% of Physical Attack Damage as Mana": "W"
+  }
+ },
+ "poe2-shield": {
+  "mods": {
+   "#% additional Physical Damage Reduction": "W",
+   "#% of Armour also applies to Elemental Damage": "W",
+   "Gain Deflection Rating equal to #% of Evasion Rating": "W",
+   "Hits against you have #% reduced Critical Damage Bonus": "W"
+  }
+ }
+}

@@ -925,6 +925,10 @@ function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
       .filter(f => !wanted.includes(f) && isTopTierFilter(f, item))
       .sort((a, b) => (share(a) - share(b)) || (bestTier(a, top(a)) - bestTier(b, top(b))) || byGoodness(a, b))
     picks = [...wanted, ...rest]
+    // Guy (2026-12-16): a PoE 2 belt with more than one charm slot sells on
+    // it, so that implicit leads.
+    const charms = open.find(f => f.tag === FilterTag.Implicit && isCharmSlots(f) && (f.roll?.value ?? 0) > 1)
+    if (charms && item.category === ItemCategory.Belt) picks.unshift(charms)
   }
   picks = picks.slice(0, slots)
   picks.forEach(f => { f.disabled = false })
