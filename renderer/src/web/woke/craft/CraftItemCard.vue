@@ -145,7 +145,7 @@ const weaponProps = computed(() => {
     out.push({ label: `${type[0].toUpperCase()}${type.slice(1)} Damage`, value, colour: type === 'physical' ? (aug ? AUG : 'inherit') : ELE[type], base: was(value, own) })
   }
   const crit = `${s.crit.toFixed(2)}%`
-  out.push({ label: 'Critical Hit Chance', value: crit, colour: s.aug.crit ? AUG : 'inherit', base: was(crit, b && `${b.crit.toFixed(2)}%`) })
+  out.push({ label: 'Critical Hit Chance', value: crit, colour: s.aug.crit ? AUG : 'inherit', base: was(crit, b ? `${b.crit.toFixed(2)}%` : undefined) })
   const aps = s.aps.toFixed(2)
   out.push({ label: 'Attacks per Second', value: aps, colour: s.aug.aps ? AUG : 'inherit', base: was(aps, b?.aps.toFixed(2)) })
   return out
