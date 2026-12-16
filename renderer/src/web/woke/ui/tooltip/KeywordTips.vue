@@ -120,10 +120,15 @@ function onOut (e: MouseEvent) {
 }
 function onBlur () { closeKeywords() }
 function listen (on: boolean) {
-  const how = on ? 'addEventListener' : 'removeEventListener'
-  window[how]('mousemove', onMove, true)
-  document[how]('mouseout', onOut as EventListener, true)
-  window[how]('blur', onBlur)
+  if (on) {
+    window.addEventListener('mousemove', onMove, true)
+    document.addEventListener('mouseout', onOut, true)
+    window.addEventListener('blur', onBlur)
+  } else {
+    window.removeEventListener('mousemove', onMove, true)
+    document.removeEventListener('mouseout', onOut, true)
+    window.removeEventListener('blur', onBlur)
+  }
 }
 watch(() => keywordStack.value.length > 0, listen, { immediate: true })
 onUnmounted(() => {
@@ -177,7 +182,9 @@ onUnmounted(() => {
   width: 20px;
   height: 20px;
   padding: 0;
-  font: 14px/1 var(--w-body);
+  font-family: var(--w-body);
+  font-size: var(--w-fs-md);
+  line-height: 1;
   color: #d8cfc0;
   cursor: pointer;
   background: #1a1612;

@@ -652,7 +652,9 @@ onUnmounted(() => {
   width: 20px;
   height: 20px;
   padding: 0;
-  font: 14px/1 var(--w-body);
+  font-family: var(--w-body);
+  font-size: var(--w-fs-md);
+  line-height: 1;
   color: #d8cfc0;
   cursor: pointer;
   background: #1a1612;
