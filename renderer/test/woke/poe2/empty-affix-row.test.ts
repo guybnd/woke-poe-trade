@@ -103,6 +103,34 @@ describe('PoE 2: the open-affix row', () => {
   it('a corrupted rare with room has no row', () => {
     expect(openRow(fixture('poe2/RareRingResLife.txt') + '\n--------\nCorrupted').open).toBeUndefined()
   })
+  // Bug hunt 16 Dec: a rare jewel or tablet holds 2 prefixes and 2 suffixes, not 3 and 3.
+  it('a full rare tablet (2 + 2) has no row; one suffix off opens the suffix side', () => {
+    const full = fixture('poe2/TabletRareRemnant.txt')
+    expect(openRow(full).open).toBeUndefined()
+    const { open } = openRow(withoutBlock(full, /^\{ Suffix Modifier/))
+    expect(open?.option?.value).toBe(ItemHasEmptyModifier.Suffix)
+  })
+
+  it('a full rare jewel (2 + 2) has no row; 2 prefixes and 1 suffix opens the suffix side', () => {
+    const jewel = (suffixes: string) => `Item Class: Jewels
+Rarity: Rare
+Grim Glimmer
+Sapphire
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Hale" (Tier: 1) }
+10(8-12)% increased maximum Life
+{ Prefix Modifier "Mystic" (Tier: 1) }
+12(10-15)% increased maximum Mana
+${suffixes}`
+    const fire = '{ Suffix Modifier "of the Kiln" (Tier: 1) }\n+15(12-16)% to Fire Resistance'
+    const cold = '{ Suffix Modifier "of the Floe" (Tier: 1) }\n+15(12-16)% to Cold Resistance'
+    const two = parseItem(jewel(`${fire}\n${cold}`))
+    expect(two.newMods.filter(m => m.info.generation).length, 'all four mods read').toBe(4)
+    expect(openRow(jewel(`${fire}\n${cold}`)).open).toBeUndefined()
+    expect(openRow(jewel(fire)).open?.option?.value).toBe(ItemHasEmptyModifier.Suffix)
+  })
 })
 
 describe('PoE 1: the open-affix row', () => {

@@ -21,7 +21,7 @@ import '@/web/woke/price-insight/tick-prefs'
 import type { WantedModTable } from '@/web/price-check/filters/wanted-mods'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { setWantedMods } from '@/web/price-check/filters/wanted-mods'
+import { onList, setWantedMods } from '@/web/price-check/filters/wanted-mods'
 /* eslint-enable import-x/first */
 
 // The list the app fetches at startup (public/data/wanted-mods.json).
@@ -94,5 +94,13 @@ describe('rare ticks follow the wanted list (PoE 1)', () => {
         expect(list.wanted.length, `${game} ${group}`).toBeGreaterThan(0)
       }
     }
+  })
+
+  // Bug hunt 16 Dec: "Bow Attacks have +#% Surpassing chance…" never matched
+  // PoE 2's stat "Bow Attacks have #% Surpassing chance…" (a "+" mid-line).
+  it('a list name with "+#" matches the stat written "#"', () => {
+    const src = (ref: string) => ({ stat: { stat: { ref, matchers: [{ string: ref }] } } }) as unknown as StatFilter['sources'][number]
+    expect(onList(['Bow Attacks have +#% Surpassing chance to fire an additional Projectile'], src('Bow Attacks have #% Surpassing chance to fire an additional Projectile'))).toBe(true)
+    expect(onList(['# to maximum Life'], src('+# to maximum Life'))).toBe(true)
   })
 })

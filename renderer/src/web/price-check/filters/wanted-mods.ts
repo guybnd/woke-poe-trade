@@ -73,7 +73,8 @@ export function wantedListFor (item: ParsedItem): WantedModList | undefined {
   return group && table ? table[isPoe2Data() ? 'poe2' : 'poe1']?.[group] : undefined
 }
 
-const norm = (s: string) => s.replace(/^\+/, '').trim()
+// "+#" anywhere reads as "#": the list and the stat data don't always agree on the sign.
+const norm = (s: string) => s.replace(/\+#/g, '#').trim()
 
 type Source = StatFilter['sources'][number]
 
@@ -85,12 +86,14 @@ export function sourceTexts (source: Source): string[] {
 }
 
 export function onList (list: string[], source: Source): boolean {
-  return sourceTexts(source).some(t => list.includes(t))
+  const texts = sourceTexts(source)
+  return list.some(x => texts.includes(norm(x)))
 }
 
 /** Lowest spawn share of a source's stat; Infinity when not in the pool. */
 export function shareOf (list: WantedModList, source: Source): number {
-  return Math.min(Infinity, ...sourceTexts(source).map(t => list.share[t] ?? Infinity))
+  const texts = sourceTexts(source)
+  return Math.min(Infinity, ...Object.entries(list.share).filter(([k]) => texts.includes(norm(k))).map(([, v]) => v))
 }
 
 // A wanted mod ticks down to this tier; any other mod only at tier 1 or 2.

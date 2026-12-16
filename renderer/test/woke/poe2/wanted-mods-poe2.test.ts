@@ -90,6 +90,23 @@ describe('rare ticks follow the wanted list (PoE 2)', () => {
     expect(ticked(parseItem(one))).not.toContain('Has # Charm Slot')
   })
 
+  // Bug hunt 16 Dec: the list names it "+#%", the stat "#%": it never ticked.
+  it('tick a bow\'s T3 Surpassing chance to fire an additional Projectile', () => {
+    const bow = `Item Class: Bows
+Rarity: Rare
+Gale Song
+Gemini Bow
+--------
+Item Level: 81
+--------
+{ Suffix Modifier "of Splintering" (Tier: 3) — Attack }
+Bow Attacks have 20(17-21)% Surpassing chance to fire an additional Projectile
+{ Suffix Modifier "of the Philosopher" (Tier: 4) — Attribute }
++20(17-20) to Intelligence`
+    const t = ticked(parseItem(bow))
+    expect(t.some(r => /Surpassing chance to fire an additional Projectile/.test(r))).toBe(true)
+  })
+
   it('tick nothing when the setting says None', () => {
     widget.wokeRareAutoTick = 'off'
     expect(ticked(parseItem(BOOTS))).toEqual([])
