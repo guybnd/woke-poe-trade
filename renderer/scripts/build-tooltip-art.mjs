@@ -6,7 +6,8 @@
 //                                              the other PoE 1 frames came from the trade site)
 //
 // Writes header-<frame>-<left|middle|right>.png (one line), header-double-<frame>-*.png
-// (name and base) and separator-<frame>.png. Header heights are scaled to 2x the
+// (name and base) and separator-<frame>.png; for PoE 2 also support-socket.png, the
+// empty ring a skill gem's tooltip draws per support socket (the Skills panel's). Header heights are scaled to 2x the
 // size the tooltip draws them at, so they stay sharp at 200% zoom.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -22,6 +23,8 @@ const FRAME_DIR = path.join(HERE, '../public/images/item-frame')
 export const FRAMES = { White: 'normal', Magic: 'magic', Rare: 'rare', Unique: 'unique', Currency: 'currency', Gem: 'gem', Quest: 'quest', Foil: 'relic' }
 // One line high, two lines high, separator: as drawn at 100% (px), written at 2x.
 export const HEIGHTS = { single: 34, double: 54, separator: 8 }
+// PoE 2's support socket ring: the Skills panel's empty socket, drawn 24px.
+export const SOCKET = { art: 'Art/2DArt/UIImages/InGame/SkillPanel/4K/SkillPanelSocketSupportWhite', file: 'support-socket.png', size: 24 }
 
 /** Each piece the tooltip uses: { file, art, box } from uiimages1.txt's text. */
 export function piecesFrom (uiText, frames = Object.keys(FRAMES)) {
@@ -75,6 +78,15 @@ async function build (game) {
     const scaled = resize(img, Math.max(1, Math.round(img.width * h / img.height)), h)
     fs.writeFileSync(path.join(out, p.file), encodePng(scaled))
     console.log(`${path.relative(FRAME_DIR, path.join(out, p.file))}: ${scaled.width}x${scaled.height}`)
+  }
+  if (game === 'poe2') {
+    const at = text.split(/\r?\n/).find(l => l.startsWith(`"${SOCKET.art}" `))
+    const m = at && /^"[^"]*" "([^"]*)" (\d+) (\d+) (\d+) (\d+)/.exec(at)
+    if (!m) throw new Error(`${SOCKET.art} is not in uiimages1.txt`)
+    const buf = Buffer.from(await g.file(m[1]))
+    const img = crop(bcFormat(buf) ? decodeBcDds(buf) : decodeDds(buf), m.slice(2).map(Number))
+    fs.writeFileSync(path.join(out, SOCKET.file), encodePng(resize(img, SOCKET.size * 2, SOCKET.size * 2)))
+    console.log(`poe2/${SOCKET.file}`)
   }
 }
 

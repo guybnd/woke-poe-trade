@@ -57,6 +57,8 @@ export interface ItemTipRef {
   // Shown as it is, with no lookup: an item whose own mods are known (a sold
   // item from the trade history).
   content?: TipContent
+  // A listed PoE 2 skill gem's support sockets: drawn as the game's rings.
+  sockets?: number
 }
 
 const SHOW_DELAY_MS = 60
@@ -230,7 +232,8 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
       if (base) return { ...base, market }
     }
     // Not a gear base (PoE 1's bases take no "You have" either): stash sync's count.
-    return { model: await loadPoe2Tip(ref.name, kind, ref.variant, withHeld, market), market }
+    const model = await loadPoe2Tip(ref.name, kind, ref.variant, withHeld, market)
+    return { model: model && ref.sockets ? { ...model, sockets: ref.sockets } : model, market }
   }
   if (ref.type === 'Viscera') return visceraTip(ref)
   if (ref.type === 'Beast') return beastTip(ref)

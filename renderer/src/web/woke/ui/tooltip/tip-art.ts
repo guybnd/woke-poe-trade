@@ -20,6 +20,9 @@ export function artName (frame: string, relic = false): string {
   return frame.startsWith('gem-') ? 'gem' : frame
 }
 
+/** The empty ring a PoE 2 skill gem's tooltip draws per support socket. */
+export const SUPPORT_SOCKET_ART = '/images/item-frame/poe2/support-socket.png'
+
 const dir = (poe2: boolean) => poe2 ? '/images/item-frame/poe2/' : '/images/item-frame/'
 
 /** The header's background (ends fixed, middle repeated), or undefined for the plain colour band. */

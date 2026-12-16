@@ -10,6 +10,7 @@
   >
     <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: poe2 && !!shown.icon && shown.frame.startsWith('gem-') }]" :style="headArt">
       <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
+      <span v-if="poe2 && model.sockets" :class="$style.sockets" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in model.sockets" :key="n" /></span>
       <div>{{ shown.name }}</div>
       <div v-if="shown.base" :class="$style.sub">{{ shown.base }}</div>
       <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
@@ -28,7 +29,7 @@ import TipLevelBar from './TipLevelBar.vue'
 import TipSourceBadge from './TipSourceBadge.vue'
 import { hasBadge } from './tip-content'
 import TipSections from './TipSections.vue'
-import { headerArt, separatorArt } from './tip-art'
+import { SUPPORT_SOCKET_ART, headerArt, separatorArt } from './tip-art'
 import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
 import { loadKeywords } from './keywords'
@@ -129,6 +130,10 @@ function onWheel (e: WheelEvent) {
 }
 .gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
 .gemHead > .sub { align-self: start; }
-.gemHead > :not(.headIcon):not(.sub) { align-self: end; }
+.gemHead > :not(.headIcon):not(.sub):not(.sockets) { align-self: end; }
+
+/* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
+.sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+.sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 </style>

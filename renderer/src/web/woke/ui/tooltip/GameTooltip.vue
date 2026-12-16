@@ -4,6 +4,7 @@
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
+        <span v-if="poe2 && lookup?.model.sockets" :class="$style.sockets" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
         <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }">{{ l }}</div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
@@ -240,7 +241,7 @@ import KeywordTips from './KeywordTips.vue'
 import { keywords, loadKeywords } from './keywords'
 import { closeKeywords, keywordStack } from './keyword-stack'
 import TipSections from './TipSections.vue'
-import { headerArt, separatorArt } from './tip-art'
+import { SUPPORT_SOCKET_ART, headerArt, separatorArt } from './tip-art'
 import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
 import { useHint } from '../../shared/hints'
@@ -680,7 +681,11 @@ onUnmounted(() => {
 }
 .gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
 .gemHead > .sub { align-self: start; }
-.gemHead > :not(.headIcon):not(.sub) { align-self: end; }
+.gemHead > :not(.headIcon):not(.sub):not(.sockets) { align-self: end; }
+
+/* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
+.sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+.sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
 .right { right: 5px; }

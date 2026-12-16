@@ -5,6 +5,7 @@
 // (Guy's screenshot), PoE 1 with a unique that gives Onslaught.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -144,4 +145,32 @@ test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async
     }
   }
   expect(overlay.errors).toEqual([])
+})
+
+// Guy's Sunder shot: a listed gem's support sockets are rings in the header's
+// top right. A gem listing's row had no tooltip before this.
+test('PoE 2: a listed skill gem shows the game\'s gem tooltip with a ring per support socket', async ({ overlay }) => {
+  const gem = { frameType: 4, typeLine: 'Spark', baseType: 'Spark', sockets: Array.from({ length: 5 }, () => ({ group: 0, type: 'gem' })) }
+  await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted', fee: 1, item: gem }] })
+  await overlay.boot({ game: 'poe2', patch: (c: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    poe2League(c)
+    c.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
+  } })
+  const panel = overlay.widget('price-check')
+  await expect(async () => {
+    await overlay.copyItem(poe2Item('SkillGemSockets'))
+    await expect(panel).toContainText('Spark', { timeout: 1500 })
+  }).toPass({ timeout: 30_000 })
+  const rows = panel.locator('.w-pc-table tbody tr[data-item-tip]')
+  await expect(async () => {
+    const search = panel.getByRole('button', { name: 'Search', exact: true })
+    if (await search.isVisible()) await search.click()
+    await expect(rows).toHaveCount(1, { timeout: 2000 })
+  }).toPass({ timeout: 30_000 })
+  await rows.first().locator('td').first().hover()
+  const tip = overlay.page.locator('[data-tip-frame^="gem-"]').filter({ hasText: 'Spark' })
+  await expect(tip).toBeVisible({ timeout: 10_000 })
+  await expect(tip.locator('[data-gem-sockets] > i')).toHaveCount(5)
+  await overlay.page.waitForTimeout(300)
+  await test.info().attach('poe2 look listed gem sockets', { body: await tip.screenshot(), contentType: 'image/png' })
 })

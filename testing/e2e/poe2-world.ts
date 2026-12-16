@@ -53,7 +53,8 @@ const UNIQUES: Record<string, string> = {
 
 // `fee`: an instant buyout (trade2 sends its gold fee; the seller shows offline, as the real ones do).
 // `pass: false`: no hideout_token on it, as the site sends when signed out.
-export interface Poe2Listing { amount: number, currency: string, seller?: string, ageDays?: number, fee?: number, pass?: false }
+// `item`: more of the listed item, as the site sends it (a gem's frameType and sockets).
+export interface Poe2Listing { amount: number, currency: string, seller?: string, ageDays?: number, fee?: number, pass?: false, item?: Record<string, unknown> }
 export interface Poe2Offer { pay: string, amount: number, stock: number, seller?: string }
 
 export interface Poe2Trade {
@@ -108,7 +109,7 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
           const l = listings[i]
           return {
             id,
-            item: { ilvl: 81, corrupted: false, verified: true, realm: 'poe2' },
+            item: { ilvl: 81, corrupted: false, verified: true, realm: 'poe2', ...l.item },
             listing: {
               indexed: new Date(Date.now() - (l.ageDays ?? i) * 86400_000).toISOString(),
               price: { type: '~price', amount: l.amount, currency: l.currency },
