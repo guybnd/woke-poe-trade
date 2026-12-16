@@ -19,7 +19,7 @@
 import { computed } from 'vue'
 import { keywords } from './keywords'
 import { holdKeyword, keywordHeld, openKeyword } from './keyword-stack'
-import { tipPinned } from './tooltip'
+import { altHeld, tipPinned } from './tooltip'
 
 const props = defineProps<{
   text: string
@@ -35,6 +35,8 @@ const pieces = computed(() => keywords.value.split(props.text))
 
 function enter (e: MouseEvent, id: string) {
   const level = props.level ?? -1
+  // Only while Alt is held, as the game's inspect.
+  if (!altHeld.value) return
   // Unpinned, the hover tooltip takes no mouse.
   if (!tipPinned.value && !props.live && level < 0) return
   // A keyword tooltip's own words open the next only once Alt has kept it.

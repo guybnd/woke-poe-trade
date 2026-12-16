@@ -51,8 +51,9 @@ test("PoE 2: a gem's tooltip has the game's tabs and keywords", async ({ overlay
   expect(overlay.errors).toEqual([])
 })
 
-// A row that isn't the picked one opens the hover tooltip: Alt pins it.
-test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', async ({ overlay }) => {
+// A row that isn't the picked one opens the hover tooltip. Held Alt inspects it,
+// as in the game (Guy, 17 Dec): letting go closes all but the Alt+clicked keywords.
+test('PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past the release', async ({ overlay }) => {
   const { panel, box } = await palette(overlay, 'poe2')
   const tip = overlay.page.locator('[role="tooltip"]:not([data-keyword-tip])')
   const word = tip.locator('[data-keyword]').first()
@@ -64,8 +65,8 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Inspect')
   expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none')
 
-  // Alt: pinned. It takes the mouse and stays when the pointer leaves the row.
-  await overlay.page.keyboard.press('Alt')
+  // Alt held: pinned. It takes the mouse and stays when the pointer leaves the row.
+  await overlay.page.keyboard.down('Alt')
   await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
   expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('auto')
   await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Let go')
@@ -97,14 +98,20 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   await overlay.page.mouse.move(4, 4)
   await overlay.page.waitForTimeout(400)
   await expect(kws).toHaveCount(1)
-  await kws.first().locator('[data-tip-close]').click()
-  await expect(kws).toHaveCount(0)
   // The pinned tooltip has its own X.
   await expect(tip.locator(':scope > [data-tip-close]')).toBeVisible()
 
-  // Esc lets it go; the palette stays open.
-  await overlay.page.keyboard.press('Escape')
+  // Alt let go: the inspected tooltip goes (the pointer is off its row), the
+  // kept keyword stays where it was until its X; the palette stays open.
+  const keptAt = (await kws.first().boundingBox())!
+  await overlay.page.keyboard.up('Alt')
   await expect(tip).toHaveCount(0)
+  await expect(kws).toHaveCount(1)
+  const after = (await kws.first().boundingBox())!
+  expect(Math.abs(after.x - keptAt.x) + Math.abs(after.y - keptAt.y)).toBeLessThan(2)
+  await overlay.snap('poe2 kept keyword after Alt let go')
+  await kws.first().locator('[data-tip-close]').click()
+  await expect(kws).toHaveCount(0)
   await expect(box).toBeVisible()
   expect(overlay.errors).toEqual([])
 })
@@ -122,7 +129,7 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   // Not pinned: the keyword opens nothing (the tooltip takes no mouse).
   await expect(overlay.page.locator('[data-keyword-tip]')).toHaveCount(0)
 
-  await overlay.page.keyboard.press('Alt')
+  await overlay.page.keyboard.down('Alt')
   await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
   await word.hover()
   const kw = overlay.page.locator('[data-keyword-tip]')
@@ -130,8 +137,9 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   await expect(kw).toContainText('increased Attack, Cast, and Movement Speed')
   await overlay.snap('poe1 unique tooltip, pinned, Onslaught open')
 
-  // Alt again lets it go: the pointer is off its row, so it goes too.
-  await overlay.page.keyboard.press('Alt')
+  // Letting go of Alt lets it go: the pointer is off its row, so it goes too,
+  // and the unkept keyword with it.
+  await overlay.page.keyboard.up('Alt')
   await expect(overlay.page.locator('[data-tip-pinned]')).toHaveCount(0)
   await expect(kw).toHaveCount(0)
   await expect(tip).toHaveCount(0)

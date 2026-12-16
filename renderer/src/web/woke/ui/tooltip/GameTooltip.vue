@@ -205,7 +205,7 @@
       </template>
       <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open and its tabs click. -->
       <footer v-if="hasKeywords || tipPinned || lookup?.model.tabs" :class="$style.keyLine" data-tip="pin-hint">
-        <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go' : 'Inspect' }}</span>
+        <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go to close' : 'Hold to Inspect' }}</span>
       </footer>
       <!-- The right-click menu, until it's been used (shared/hints.ts). -->
       <footer v-if="menuHint.show.value" :class="$style.keyLine" data-tip="menu-hint">
@@ -236,11 +236,11 @@ import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
 import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
-import { closeTip, hideTipOnScroll, pinTip, tip, tipPinned } from './tooltip'
+import { altHeld, closeTip, hideTip, hideTipOnScroll, pinTip, tip, tipPinned } from './tooltip'
 import KwText from './KwText.vue'
 import KeywordTips from './KeywordTips.vue'
 import { keywords, loadKeywords } from './keywords'
-import { closeKeywords, keywordStack } from './keyword-stack'
+import { closeUnheld, keywordStack } from './keyword-stack'
 import TipSections from './TipSections.vue'
 import { SUPPORT_SOCKET_ART, headerArt, separatorArt } from './tip-art'
 import { isPoe2Data } from '@/assets/data'
@@ -548,7 +548,8 @@ const pos = computed(() => {
 // away from under it.
 const wm = inject<WidgetManager | undefined>('wm', undefined)
 watch(() => wm?.active.value, closeTip)
-watch(tipPinned, (on) => { if (!on) closeKeywords() })
+// Let go: the keyword tooltips go too, but for those Alt+click kept.
+watch(tipPinned, (on) => { if (!on) closeUnheld() })
 
 // Its lines name a keyword: the key line says Alt opens them.
 const hasKeywords = computed(() => {
@@ -565,15 +566,14 @@ const hasKeywords = computed(() => {
   return false
 })
 
-// Alt pins; Alt again lets go when it's released, unless the pointer
-// Alt+clicked in between (that keeps a keyword's tooltip, KeywordTips.vue);
-// Esc lets go.
-let unpinOnRelease = false
+// Held Alt inspects, as in the game: the tooltip pins while it's down and goes
+// when it's let go (the hover tooltip stays if the pointer is still on its
+// row). Esc lets go too.
 function onKey (e: KeyboardEvent) {
-  if (e.key === 'Alt' && !e.repeat && tip.value && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+  if (e.key === 'Alt' && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
     e.preventDefault()
-    if (tipPinned.value) unpinOnRelease = true
-    else pinTip(true)
+    altHeld.value = true
+    if (!e.repeat && tip.value && !tipPinned.value) pinTip(true)
   } else if (e.key === 'Escape' && tipPinned.value) {
     e.preventDefault()
     e.stopPropagation()
@@ -582,12 +582,20 @@ function onKey (e: KeyboardEvent) {
 }
 function onKeyUp (e: KeyboardEvent) {
   if (e.key !== 'Alt') return
-  if (unpinOnRelease && tipPinned.value) pinTip(false)
-  unpinOnRelease = false
+  altHeld.value = false
+  if (!tipPinned.value) return
+  pinTip(false)
+  const t = tip.value
+  const p = pointer.value
+  const onRow = t && p && p.x >= t.anchor.left && p.x <= t.anchor.right && p.y >= t.anchor.top && p.y <= t.anchor.bottom
+  if (!onRow) hideTip()
+}
+function onBlurAll () {
+  altHeld.value = false
+  closeTip()
 }
 // A press outside it and its keyword tooltips lets a pinned one go.
 function onPress (e: MouseEvent) {
-  if (e.altKey) unpinOnRelease = false
   if (!tipPinned.value) return
   const t = e.target as Element | null
   if (t?.closest?.('[data-tip-pinned], [data-keyword-tip]')) return
@@ -601,7 +609,7 @@ onMounted(() => {
   window.addEventListener('mouseover', onPointer, true)
   // A drag sends no mouse events, so the tooltip would freeze over the targets.
   window.addEventListener('dragstart', closeTip, true)
-  window.addEventListener('blur', closeTip)
+  window.addEventListener('blur', onBlurAll)
   window.addEventListener('scroll', hideTipOnScroll, true)
 })
 onUnmounted(() => {
@@ -611,7 +619,7 @@ onUnmounted(() => {
   window.removeEventListener('mousemove', onPointer, true)
   window.removeEventListener('mouseover', onPointer, true)
   window.removeEventListener('dragstart', closeTip, true)
-  window.removeEventListener('blur', closeTip)
+  window.removeEventListener('blur', onBlurAll)
   window.removeEventListener('scroll', hideTipOnScroll, true)
   sized.disconnect()
   closeTip()

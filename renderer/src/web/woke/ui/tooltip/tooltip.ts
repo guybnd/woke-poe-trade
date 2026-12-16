@@ -125,11 +125,13 @@ export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | M
 // `zoom`: the tooltip's size, that of the window it came from (popup-zoom.ts).
 export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, menu?: boolean, zoom: number } | null>(null)
 
-// Alt pins the tooltip, as the game's Alt "Inspect" does: it stays where it is,
-// takes the mouse so its underlined keywords open their own tooltips, and
-// hovering other rows leaves it alone. Alt again, Esc or a click outside lets
-// it go (GameTooltip.vue).
+// Holding Alt pins the tooltip, as the game's Alt "Inspect" does: it stays
+// where it is, takes the mouse so its underlined keywords open their own
+// tooltips, and hovering other rows leaves it alone. Letting go of Alt, Esc or
+// a click outside lets it go (GameTooltip.vue).
 export const tipPinned = shallowRef(false)
+// Alt is held down: keywords open on hover only then, as in the game's inspect.
+export const altHeld = shallowRef(false)
 
 export function pinTip (on: boolean = !tipPinned.value) {
   tipPinned.value = on && tip.value != null

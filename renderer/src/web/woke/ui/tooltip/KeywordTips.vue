@@ -31,12 +31,15 @@
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { keywords } from './keywords'
-import { closeKeywords, holdKeyword, keywordStack } from './keyword-stack'
+import { closeKeywords, closeUnheld, holdKeyword, keywordStack, placeHeld } from './keyword-stack'
+import { altHeld } from './tooltip'
 import { headerArt } from './tip-art'
 import KwText from './KwText.vue'
 import './tip-tones.css'
 
 const props = defineProps<{ zoom: number }>()
+
+const paragraphsOf = (text?: string) => (text ?? '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean)
 
 const poe2 = isPoe2Data()
 const head = headerArt('normal', false, { poe2 })
@@ -58,6 +61,16 @@ const sizes = shallowRef<Array<{ w: number, h: number }>>([])
 
 const shown = computed(() => keywordStack.value.map((k, i) => {
   const e = keywords.value.entry(k.id)
+  // A kept one stays where it was drawn, its word perhaps gone.
+  if (k.pos) {
+    return {
+      id: k.id,
+      held: true,
+      term: e?.term ?? k.id,
+      paragraphs: paragraphsOf(e?.definition),
+      style: { zoom: String(k.pos.zoom), left: `${k.pos.left / k.pos.zoom}px`, top: `${k.pos.top / k.pos.zoom}px`, visibility: 'visible' as const }
+    }
+  }
   const r = k.from.getBoundingClientRect()
   const size = sizes.value[i]
   const z = props.zoom
@@ -73,7 +86,7 @@ const shown = computed(() => keywordStack.value.map((k, i) => {
     id: k.id,
     held: !!k.held,
     term: e?.term ?? k.from.textContent ?? '',
-    paragraphs: (e?.definition ?? '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean),
+    paragraphs: paragraphsOf(e?.definition),
     style: { zoom: String(z), left: `${left / z}px`, top: `${top / z}px`, visibility: size ? 'visible' as const : 'hidden' as const }
   }
 }))
@@ -85,7 +98,14 @@ function measure () {
     const r = els[i]?.getBoundingClientRect()
     return { w: r?.width ?? 0, h: r?.height ?? 0 }
   })
+  // A newly kept one: remember where it is, so it stays there.
+  keywordStack.value.forEach((k, i) => {
+    const r = els[i]?.getBoundingClientRect()
+    if (k.held && !k.pos && r) placeHeld(i, { left: r.left, top: r.top, zoom: props.zoom })
+  })
 }
+// Alt let go: all but the kept ones close, as the game's inspect.
+watch(altHeld, (on) => { if (!on) closeUnheld() })
 onMounted(measure)
 watch(keywordStack, measure, { flush: 'post' })
 
@@ -118,7 +138,7 @@ function onMove (e: MouseEvent) {
 function onOut (e: MouseEvent) {
   if (e.relatedTarget == null) closeLeft(-1, -1)
 }
-function onBlur () { closeKeywords() }
+function onBlur () { closeUnheld() }
 function listen (on: boolean) {
   if (on) {
     window.addEventListener('mousemove', onMove, true)
@@ -133,7 +153,6 @@ function listen (on: boolean) {
 watch(() => keywordStack.value.length > 0, listen, { immediate: true })
 onUnmounted(() => {
   listen(false)
-  closeKeywords()
 })
 </script>
 
