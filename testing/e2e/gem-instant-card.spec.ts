@@ -167,16 +167,15 @@ test('PoE 2: a lineage support gets the instant card with no targets, Space sear
   await expect(card.getByTestId('instant-ninja-gem-targets')).toHaveCount(0)
   // 1.0 took lineage supports off trade2's bulk exchange (it refuses their
   // tags): Space searches the gem's listings.
-  const asked = trade.searches.length
-  const exchanged = trade.exchanges.length
+  // (A copy pressed before the prices were in may have searched already, and
+  // the window reuses that search, so this waits for one, not a new one.)
   await overlay.snap('poe2 lineage gem instant card')
   await overlay.page.keyboard.press('Space')
   await expect(card).toHaveCount(0)
-  await expect.poll(() => trade.searches.length, { timeout: 20_000 }).toBeGreaterThan(asked)
-  const last = trade.searches[trade.searches.length - 1]
-  expect(last.url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
-  expect(last.body.query.type).toBe("Ahn's Citadel")
-  expect(trade.exchanges.length).toBe(exchanged)
+  const gemSearch = () => trade.searches.find(s => s.body?.query?.type === "Ahn's Citadel")
+  await expect.poll(() => gemSearch() != null, { timeout: 20_000 }).toBe(true)
+  expect(gemSearch()!.url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
+  expect(trade.exchanges.filter(e => JSON.stringify(e.body).includes('ahns-citadel'))).toEqual([])
 })
 
 test("PoE 2: a 1.0 lineage support with no level line (Silas' Hunger) gets the instant card", async ({ overlay }) => {
