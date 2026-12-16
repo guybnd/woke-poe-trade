@@ -21,7 +21,7 @@
   --tt-tab-bg: #111313;
   --tt-tab-edge: #2a3432;
   --tt-tab-edge-on: #55716c;
-  --w-tip-bg: rgba(10, 10, 10, 0.9);
+  --w-tip-bg: rgba(10, 10, 10, 0.97);
   line-height: 1.45;
   border-color: rgba(255, 255, 255, 0.06) !important;
 }
