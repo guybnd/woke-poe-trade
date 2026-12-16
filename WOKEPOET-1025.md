@@ -3,7 +3,7 @@ id: WOKEPOET-1025
 title: >-
   Filter: mechanic stackables, tier 3+ gear and exceptional uniques show at
   higher strictness
-status: In Progress
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -21,7 +21,34 @@ history:
     date: '2026-12-16T11:28:18.695Z'
     comment: Updated implementation link.
     id: a-2026-12-16t11-28-18-695z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1627 (merged 9dbdede). Mechanic stackables (splinters incl.
+      "Splinter of X", lifeforce, Expedition, PoE 2 Verisium) show every stack
+      through Very strict; drop tier 3+ rares / 4+ magic pinned through Very
+      strict; PoE 2 exceptional uniques priced at ×50 twice corrupted, ×25 extra
+      socket, ×20/12/8/5 quality 28/25/23/21%+, at least Small through Uber
+      strict. New tests: filter-strict-keeps (PoE 1, 6) and
+      poe2/filter-strict-keeps2 (PoE 2, 11); 14/17 fail on master. Rare-stages
+      fixture and strictness corpus re-accepted; Standard-vs-NeverSink gap
+      budget +23. No Loot tab rows for the multipliers yet.
+    date: '2026-12-16T11:49:03.728Z'
+    completionComment: true
+    id: c-2026-12-16t11-49-03-728z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-16T11:49:03.728Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-16T11:49:06.569Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1627'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Three gaps in what the loot filter shows at stricter levels. Mechanic stackables (splinters, lifeforce, Expedition, Verisium) show through Very strict. Rares of drop tier 3+ and magic items of drop tier 4+ show through Very strict. Exceptional uniques (PoE 2) count as their price × a multiplier, with a floor of Small through Uber strict.
 
