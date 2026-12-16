@@ -33,9 +33,20 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
+  // Held, only what it touches shows (Guy, 16 Dec): an Exalted Orb only adds,
+  // so Can roll, with no item mods, implicits or essence-only lines in between.
+  const focus = win.locator('[data-craft-focus]')
+  await expect(focus).toHaveAttribute('aria-pressed', 'true')
+  await expect(win.locator('[data-craft-group="can"] [data-craft-row]').first()).toContainText('%')
+  await expect(win.locator('[data-craft-group="on"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-group="special"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-implicits]')).toHaveCount(0)
+  await overlay.snap('craft-poe1-held-focus')
+  // Its chip shows every list again.
+  await focus.click()
+  await expect(focus).toHaveAttribute('aria-pressed', 'false')
   // Prefixes: what's on it, what can roll with its chance, what's blocked and why.
   await expect(win.locator('[data-craft-group="on"] [data-craft-row]').first()).toBeVisible()
-  await expect(win.locator('[data-craft-group="can"] [data-craft-row]').first()).toContainText('%')
   // A line opens to its tiers, each with its own chance.
   await win.locator('[data-craft-group="can"] [data-craft-row]').filter({ has: overlay.page.locator('.w-fold-caret') }).first().click()
   await expect(win.locator('[data-craft-tiers]').first()).toContainText('T1')
@@ -388,6 +399,18 @@ test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tendi
   await expect(soul).toHaveClass(/lit/)
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-bones="suffix"]')).toBeVisible()
   await overlay.snap('craft-poe2-soul')
+  // A Chaos Orb held: the item's mods (one goes) and what can roll, on both sides; Soul, Desecrated and Implicits hide.
+  await win.locator('[data-craft-action="chaos"]').click()
+  await expect(win.locator('[data-craft-focus]')).toHaveAttribute('aria-pressed', 'true')
+  for (const side of ['prefix', 'suffix']) {
+    await expect(win.locator(`[data-craft-side="${side}"] [data-craft-group="on"]`)).toBeVisible()
+    await expect(win.locator(`[data-craft-side="${side}"] [data-craft-group="can"]`)).toBeVisible()
+  }
+  await expect(soul).toHaveCount(0)
+  await expect(win.locator('[data-craft-bones]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-implicits]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-socketed]')).toHaveCount(0)
+  await overlay.snap('craft-poe2-held-focus')
   // A Vaal Orb: its outcomes above the corruption enchantments.
   await win.locator('[data-craft-action="vaal"]').click()
   await expect(win.locator('[data-craft-outcomes]')).toContainText('No change')

@@ -162,13 +162,15 @@
           <template v-if="tab === 'mods'">
             <div :class="$style.filters">
               <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="{ on: filter === f.value }" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
+              <!-- While a currency is held, only what it touches shows (Guy, 16 Dec) -->
+              <button v-if="focusKeys && action" class="w-chip" :class="{ on: focusOn }" :aria-pressed="focusOn" :title="focusOn ? 'Showing only what it touches: click to show every list' : 'Click to show only what it touches'" data-craft-focus @click="showAll = !showAll"><i class="fas fa-crosshairs" /> Only what {{ shortName(action) }} touches</button>
               <span class="grow" />
               <input v-model="modQuery" class="w-input" :class="[$style.search, $style.modSearch]" placeholder="Search mods or essences…" data-craft-mod-search>
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
 
             <!-- Implicits: the base's lines, its corruption, and what a Vaal Orb can do -->
-            <div :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
+            <div v-if="inFocus('imp')" :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
               <div :class="$style.sideHead" data-craft-fold @click="flip('imp')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('imp')" /></span>Implicits</span><span :class="$style.use">{{ implicitCount }}</span></div>
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
@@ -199,9 +201,9 @@
 
             <!-- Prefixes and suffixes, side by side when there's room -->
             <div v-if="item.rarity !== 'unique'" :class="$style.sides">
-              <div v-for="side in SIDES" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut]" :data-craft-side="side">
+              <div v-for="side in SIDES.filter(sideInFocus)" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut]" :data-craft-side="side">
                 <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="[$style.chance, $style.pill]" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
-                <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, isShut(`m|${side}|${g.state}`) && $style.shut, isLit(`m|${side}|${g.state}`) && $style.lit]" :data-craft-group="g.state">
+                <section v-for="g in groups[side].filter(g => inFocus(`m|${side}|${g.state}`))" :key="g.state" :class="[$style.group, isShut(`m|${side}|${g.state}`) && $style.shut, isLit(`m|${side}|${g.state}`) && $style.lit]" :data-craft-group="g.state">
                   <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`m|${side}|${g.state}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour, free[side]]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
@@ -242,7 +244,7 @@
 
                 <template v-if="filter === 'all'">
                   <!-- Essences that add a mod on this side -->
-                  <section v-if="essenceSides[side].length" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
+                  <section v-if="essenceSides[side].length && inFocus(`x|${side}|ess`)" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
                     <div :class="$style.groupHead" style="--tone: #c98bff" data-craft-fold @click="flip(`x|${side}|ess`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`x|${side}|ess`)" /></span><b>Essence</b><span :class="$style.count">{{ essenceSides[side].length }}</span><span :class="$style.headNote">click one to hold it</span></div>
                     <template v-for="eg in essenceSides[side]" :key="eg.type">
                       <div :class="$style.essRow" :data-craft-essence-group="eg.type">
@@ -275,7 +277,7 @@
                   </section>
 
                   <!-- PoE 2: the desecrated mods a bone can add -->
-                  <section v-if="bones[side].length" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
+                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
                     <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
                     <div
                       v-for="r in bones[side]" :key="r.key"
@@ -291,7 +293,7 @@
                   </section>
 
                   <!-- PoE 2: the mods a rune unlocks (Soul, Decay ...), with the rune that does it -->
-                  <section v-for="ps in pools[side]" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
+                  <section v-for="ps in pools[side].filter(x => inFocus(`p|${side}|${x.pool}`))" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
                     <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`p|${side}|${ps.pool}`)">
                       <span :class="$style.fold"><WFoldCaret :open="!isShut(`p|${side}|${ps.pool}`)" /></span><b>{{ ps.pool }}</b><span :class="$style.count">{{ ps.rows.length }}</span>
                       <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="`Only with a rune that says “Can roll ${ps.pool} modifiers” in a socket. The game gives each the same weight.`" @click.stop>?</i></span>
@@ -331,7 +333,7 @@
                   </section>
 
                   <!-- PoE 2: the Bloodforged suffixes a Bloodmark becomes -->
-                  <section v-if="side === 'suffix' && bloodRows.length" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
+                  <section v-if="side === 'suffix' && bloodRows.length && inFocus('x|suffix|blood')" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
                     <div :class="$style.groupHead" style="--tone: #d0605a" data-craft-fold @click="flip('x|suffix|blood')"><span :class="$style.fold"><WFoldCaret :open="!isShut('x|suffix|blood')" /></span><b>Bloodforged</b><span :class="$style.count">{{ bloodRows.length }}</span><span :class="$style.headNote">{{ heldVial ? `from ${heldVial}, each as likely` : 'from a Bloodmark at the Reforging Bench' }}</span></div>
                     <div
                       v-for="b in bloodRows" :key="b.text"
@@ -351,7 +353,7 @@
             </div>
 
             <!-- PoE 2: what the sockets can hold -->
-            <div v-if="game === 'poe2' && item.sockets" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
+            <div v-if="game === 'poe2' && item.sockets && !focusOn" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
               <div :class="$style.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="$style.use">{{ item.sockets - freeRuneSockets }}/{{ item.sockets }}</span></div>
               <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
               <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, isShut(`r|${g.id}`) && $style.shut]" data-craft-rune-group>
@@ -1274,6 +1276,22 @@ const lit = computed<string[]>(() => {
   if (a.op === 'values') return both('m|#|on')
   return hasChances(outcome.value) ? both('m|#|can') : []
 })
+// Held, the lists narrow to what it touches: what it rolls (Can roll), the item's
+// own mods when it may take some off, and what lights up. Show all undoes it.
+const showAll = ref(false)
+const focusKeys = computed<string[] | null>(() => {
+  const o = outcome.value
+  if (!held.value || !o) return null
+  const both = (k: string) => SIDES.map(s => k.replace('#', s))
+  const keys = new Set(lit.value)
+  if (hasChances(o)) for (const k of both('m|#|can')) keys.add(k)
+  if (o.removes.length) for (const k of both('m|#|on')) keys.add(k)
+  return keys.size ? [...keys] : null
+})
+const focusOn = computed(() => !!focusKeys.value && !showAll.value)
+watch(() => action.value?.id, () => { showAll.value = false })
+const inFocus = (k: string) => !focusOn.value || focusKeys.value!.includes(k)
+const sideInFocus = (side: Gen) => !focusOn.value || focusKeys.value!.some(k => k.split('|')[1] === side)
 const isLit = (k: string) => lit.value.includes(k) || (!!hoverRune.value?.effect.unlocks && k.startsWith('p|') && k.endsWith(`|${hoverRune.value.effect.unlocks}`))
 function unfoldLit () {
   nextTick(() => {
