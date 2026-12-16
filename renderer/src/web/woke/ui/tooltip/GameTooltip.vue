@@ -145,8 +145,17 @@
 
       <template v-else-if="lookup">
         <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
-        <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block">
-          <div v-for="(line, l) in lines" :key="l">
+        <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block" :data-tip-tabs="lookup.model.tabs?.at === s || undefined">
+          <!-- A skill's stat sets as the game's tabs; pinned (Alt), a click picks one. -->
+          <div v-if="lookup.model.tabs?.at === s" :class="$style.tabs" role="tablist">
+            <button
+              v-for="(t, n) in lookup.model.tabs.list" :key="n" type="button" role="tab"
+              :aria-selected="n === tabAt" :class="[$style.tab, { [$style.tabOn]: n === tabAt }]"
+              data-no-item-tip="a skill's tab, not an item"
+              @click="tabAt = n"
+            >{{ t.name }}</button>
+          </div>
+          <div v-for="(line, l) in (lookup.model.tabs?.at === s ? lookup.model.tabs.list[tabAt]?.lines ?? lines : lines)" :key="l">
             <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'label' && p.tone !== 'value'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
           </div>
         </section>
@@ -204,9 +213,9 @@
           <span class="w-dim">unidentified<template v-if="lookup.market.unid.at"> · {{ agoPhrase(lookup.market.unid.at) }}</template></span>
         </footer>
       </template>
-      <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open. -->
-      <footer v-if="hasKeywords || tipPinned" :class="$style.keyLine" data-tip="pin-hint">
-        <WKbd keys="Alt" /><span>{{ tipPinned ? 'let go' : 'pin, then hover a keyword' }}</span>
+      <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open and its tabs click. -->
+      <footer v-if="hasKeywords || tipPinned || lookup?.model.tabs" :class="$style.keyLine" data-tip="pin-hint">
+        <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go' : 'Inspect' }}</span>
       </footer>
       <!-- The right-click menu, until it's been used (shared/hints.ts). -->
       <footer v-if="menuHint.show.value" :class="$style.keyLine" data-tip="menu-hint">
@@ -358,6 +367,9 @@ const smallUnit = computed(() => exaltChaos.value && exaltChaos.value > 0 ? ' ex
 // Cheap currency the way traders say it: 1 / price, "5.4 per c".
 const perChaos = (chaos: number) => { const n = 1 / chaos; return n >= 10 ? Math.round(n).toString() : n.toFixed(1) }
 const lookup = computed<LookupTip | null>(() => tip.value?.content.kind === 'lookup' ? tip.value.content : null)
+// The tab shown of a skill with tabs: the first, until one is picked.
+const tabAt = ref(0)
+watch(() => lookup.value?.model.name, () => { tabAt.value = 0 })
 // Live: the divine rate can arrive after the tooltip opens.
 const { xchgRate } = usePoeninja()
 const MAX_UNIQUES = 12
@@ -772,6 +784,19 @@ onUnmounted(() => {
   border-top: 1px solid rgba(var(--tip-rgb), 0.4);
 }
 .span { margin-left: auto; }
+/* A skill's tabs, as the game draws them: small framed labels, the shown one lit. */
+.tabs { display: flex; justify-content: center; gap: 4px; margin: 0 0 6px; }
+.tab {
+  padding: 1px 10px;
+  font: inherit;
+  font-size: var(--w-fs-sm);
+  color: var(--w-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--tip-rgb), 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tabOn { color: #fff; background: rgba(var(--tip-rgb), 0.18); border-color: rgba(var(--tip-rgb), 0.8); }
 .keyLine {
   display: flex;
   align-items: center;

@@ -177,8 +177,10 @@ describe("PoE 2's full gem tooltip", () => {
     // Herald of Ash: the game wraps its Explosion stat over two lines; one line here.
     expect(gems['Herald of Ash'].levels!['20'].lines).toEqual(['Explosion: Ignites as though dealing 49% of Overkill damage as unscalable Fire damage'])
     expect(gems['Herald of Ash'].quality).toBe('Ignites as though dealing +5% of Overkill damage as unscalable Fire damage')
-    const all = lines(poe2GemTip('Herald of Ash', text.gem('Herald of Ash')!, { levels: gems['Herald of Ash'], variant: '20' }))
-    expect(all).toContain('Explosion: Ignites as though dealing 49% of Overkill damage as unscalable Fire damage')
+    const herald = poe2GemTip('Herald of Ash', text.gem('Herald of Ash')!, { levels: gems['Herald of Ash'], variant: '20' })
+    const all = [...lines(herald), ...(herald.tabs?.list ?? []).flatMap(t => t.lines.map(l => l.map(p => p.text).join('')))]
+    // The tooltip shows it on its Explosion tab, as the game does.
+    expect(herald.tabs?.list.find(t => t.name === 'Explosion')?.lines.map(l => l.map(p => p.text).join(''))).toContain('Ignites as though dealing 49% of Overkill damage as unscalable Fire damage')
     expect(all).not.toContain('Overkill damage as unscalable Fire damage')
     expect(all.join('\n')).not.toMatch(/\+5% of;/)
     // Blade Vortex: "Blades: ... against" / "Normal and Magic monsters" is one line.
@@ -224,10 +226,33 @@ describe("PoE 2's full gem tooltip", () => {
   it("shows an attack's speed and damage as the game does", () => {
     // Viper Strike at level 1 and 20, from the 1.0 game files.
     const at = (v: string) => lines(poe2GemTip('Viper Strike', text.gem('Viper Strike')!, { levels: gems['Viper Strike'], variant: v }))
-    expect(at('1')).toEqual(expect.arrayContaining(['Cost: 5 Mana', 'Attack Speed: 85% of base', 'Attack Damage: 60% of base']))
-    expect(at('20')).toEqual(expect.arrayContaining(['Cost: 40 Mana', 'Attack Damage: 217% of base']))
+    expect(at('1')).toEqual(expect.arrayContaining(['Cost: 5 Mana', 'Attack Speed: 85% of base', 'Attack Damage: 60%']))
+    expect(at('20')).toEqual(expect.arrayContaining(['Cost: 40 Mana', 'Attack Damage: 217%']))
     // A spell has neither.
     expect(lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '1' })).some(l => l.startsWith('Attack'))).toBe(false)
+  })
+
+  // Guy (17 Dec): Earthshatter's tooltip in the game has Slam and Explosion tabs.
+  it("shows a skill's stat sets as the game's tabs", () => {
+    const m = poe2GemTip('Earthshatter', text.gem('Earthshatter')!, { levels: gems.Earthshatter, variant: '18' })
+    expect(m.tabs?.list.map(t => t.name)).toEqual(['Slam', 'Explosion'])
+    const tabLines = (n: number) => m.tabs!.list[n].lines.map(l => l.map(p => p.text).join(''))
+    expect(tabLines(0)).toEqual(expect.arrayContaining(['Earthen Pillar duration is 8 seconds', 'Limit 9 Earthen Pillars']))
+    expect(tabLines(1)).toContain('Explosion radius is 2 metres')
+    // The tabs take the place of the one list, which shows the first tab for
+    // views that draw no tabs; no "Explosion ...:" prefixed lines.
+    expect(m.sections[m.tabs!.at]).toBe(m.tabs!.list[0].lines)
+    expect(lines(m).some(l => /Explosion Stat Suppress/.test(l))).toBe(false)
+    // A one-set skill has none.
+    expect(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '1' }).tabs).toBeUndefined()
+    // A first set the game gives no name is called by the gem's.
+    expect(poe2GemTip('Ice Nova', text.gem('Ice Nova')!, { levels: gems['Ice Nova'], variant: '1' }).tabs?.list[0].name).toBe('Ice Nova')
+  })
+
+  it('says which weapons a skill needs', () => {
+    const m = poe2GemTip('Cyclone', text.gem('Cyclone')!, { levels: gems.Cyclone, variant: '1' })
+    const req = m.sections.flat().find(l => l[0]?.text === 'Requires: ')
+    expect(req?.[1].text).toBe('Dual Swords, Two Hand Sword')
   })
 
   // Guy's Rapid Attacks III (12 Dec): a gem Ctrl+Space offers with only its

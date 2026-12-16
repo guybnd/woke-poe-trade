@@ -610,6 +610,16 @@
     "gems.*.static[]: string",
     "gems.*.supports: array",
     "gems.*.supports[]: string",
+    "gems.*.tabs: array",
+    "gems.*.tabs[].levels.*: array",
+    "gems.*.tabs[].levels.*[]: string",
+    "gems.*.tabs[].levels: object",
+    "gems.*.tabs[].name: string",
+    "gems.*.tabs[].static: array",
+    "gems.*.tabs[].static[]: string",
+    "gems.*.tabs[]: object",
+    "gems.*.weapons: array",
+    "gems.*.weapons[]: string",
     "gems.*: object",
     "gems: object",
     "levels: array",
@@ -699,5 +709,15 @@
     "blood: object",
     "level: number",
     "source: string"
+  ],
+  "renderer/public/data/poe2/keywords.json": [
+    ".: object",
+    "k.*: array",
+    "k.*[]: string",
+    "k: object",
+    "p: array",
+    "p[]: array",
+    "p[][]: string",
+    "v: string"
   ]
 }

@@ -23,6 +23,9 @@ export interface TipModel {
   source?: TipSource
   // The item's picture under the text, as the game draws a quest item (quest-items.ts).
   art?: string
+  // A skill's stat sets as the game's tabs ("Slam", "Explosion"): drawn in
+  // place of section `at`, the first tab's lines shown until another is picked.
+  tabs?: { at: number, list: Array<{ name: string, lines: TipLine[] }> }
 }
 
 // `item`: the uncut gem, for its art and tooltip; `level`: the lowest level
