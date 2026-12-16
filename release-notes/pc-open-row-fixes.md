@@ -1,1 +1,0 @@
-- Price check, PoE 2: a full rare jewel or tablet (two prefixes, two suffixes) no longer offers an open-modifier search, and one with a side open picks that side; a rare bow's "Surpassing chance to fire an additional Projectile" is ticked as a wanted mod again.

@@ -1,1 +1,0 @@
-- PoE 2: trade listing tooltips no longer put a PoE 1 influence icon on mods whose name sounds like one, such as the "Hunter's" Accuracy prefix.

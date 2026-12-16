@@ -1,1 +1,0 @@
-- Craft (Alt + V) now opens uniques: a Divine Orb rerolls their numbers, and a Vaal Orb shows the 1.0 outcomes. In PoE 2 a unique's values can be multiplied by 0.78 to 1.22, wands, staves, flasks and charms gain quality up to 23% instead of a socket, and an Architect's Orb on a corrupted item adds a second enchantment or destroys it.

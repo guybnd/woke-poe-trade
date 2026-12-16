@@ -1,3 +1,0 @@
-- Price check: every rare with an open prefix or suffix shows the open-modifier row (unticked, set to the open side), not folded away with the hidden rows. In PoE 2 it now also shows with two or more slots open.
-- Price check: a fractured mod's "fractured" chip (Tooltip lines) or tag (Rows) switches between fractured copies only and any copy. The row stays ticked.
-- Price check: right-click a fractured res that is the item's only res and pick "Change to pseudo" to search it as a total resistance; "Back to the fractured mod" undoes it.

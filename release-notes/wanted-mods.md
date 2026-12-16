@@ -1,1 +1,0 @@
-- Price check: a rare now starts with the mods buyers look for on that kind of gear ticked (life, resistances, movement speed on boots, damage on weapons), from a list for each gear type in PoE 1 and PoE 2. Filler such as accuracy, stun recovery, stun threshold and thorns is never ticked, even at tier 1. Settings › Price check › "Mods ticked on rares" can set it to None.

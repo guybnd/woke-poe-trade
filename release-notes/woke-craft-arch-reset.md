@@ -1,1 +1,0 @@
-- Craft: opening a new item no longer keeps a currency it can't take, so the Corruption tab shows the Vaal Orb's outcomes instead of the Architect's Orb's from the last item.

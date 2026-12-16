@@ -1,1 +1,0 @@
-- Craft (Alt + V), PoE 2: Conquerors of Wraeclast's Forgemarks. Pick a metal, hide or gold (normal, Greater or Perfect), a Crimson one for an upgrade, or a Bloodvial, click the modifier to mark, and the Reforging Bench turns every mark into a fractured modifier: a new one on its side, the same one a tier up, or one of the vial's Bloodforged suffixes.

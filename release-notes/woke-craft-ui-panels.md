@@ -1,1 +1,0 @@
-- Craft: cleaner layout with framed panels, group headers and bordered chips; each roll shows its tier range inline; Ctrl+Z / Ctrl+Y and the mouse's Back / Forward buttons undo and redo; a held currency no longer stays on screen after closing the window; smoother when moving the mouse.

@@ -1,1 +1,0 @@
-- Craft opens from two more places: a Craft button in the price check's title bar (the item you checked), and a Craft button, or Alt + V, in Ctrl + Space search on any base (a Normal one at item level 82) or unique (its mods at typical rolls). Both games.
