@@ -38,6 +38,7 @@ test("PoE 2: a gem's tooltip has the game's tabs and keywords", async ({ overlay
   await card.locator('[data-keyword]', { hasText: /^Slam$/ }).first().hover()
   const kw = overlay.page.locator('[data-keyword-tip]')
   await expect(kw).toHaveCount(1)
+  await expect(kw).toBeVisible()
   await expect(kw.locator('header')).toContainText('Slam')
   await overlay.snap('poe2 earthshatter card, Slam keyword open')
 
@@ -68,7 +69,7 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('auto')
   await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Let go')
   await word.hover()
-  await expect(overlay.page.locator('[data-keyword-tip]')).toHaveCount(1)
+  await expect(overlay.page.locator('[data-keyword-tip]')).toBeVisible()
   await overlay.snap('poe2 hover tooltip, pinned, keyword open')
 
   // Esc lets it go; the palette stays open.
@@ -95,6 +96,7 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
   await word.hover()
   const kw = overlay.page.locator('[data-keyword-tip]')
+  await expect(kw).toBeVisible()
   await expect(kw).toContainText('increased Attack, Cast, and Movement Speed')
   await overlay.snap('poe1 unique tooltip, pinned, Onslaught open')
 

@@ -18,7 +18,7 @@
 // The keyword tooltips over a pinned tooltip (keyword-stack.ts), each beside
 // the word that opened it, as the game shows them. One stays while the pointer
 // is on it or on its word; leaving both closes it and those it opened.
-import { computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { keywords } from './keywords'
 import { closeKeywords, keywordStack } from './keyword-stack'
 import KwText from './KwText.vue'
@@ -52,14 +52,16 @@ const shown = computed(() => keywordStack.value.map((k, i) => {
   }
 }))
 
-watch(keywordStack, async () => {
-  sizes.value = []
-  await nextTick()
+// Measured once drawn: on mount (this mounts with a keyword already open,
+// which a watch alone never sees, so it stayed hidden) and after each change.
+function measure () {
   sizes.value = keywordStack.value.map((_, i) => {
     const r = els[i]?.getBoundingClientRect()
     return { w: r?.width ?? 0, h: r?.height ?? 0 }
   })
-})
+}
+onMounted(measure)
+watch(keywordStack, measure, { flush: 'post' })
 
 // Close those the pointer has left, after a moment, so crossing the gap
 // between a word and its tooltip doesn't close it.
