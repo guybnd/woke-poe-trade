@@ -21,10 +21,10 @@
     </div>
     <div :class="$style.row">
     <span :class="$style.lab">Item level</span>
-    <input class="w-input" :class="$style.num" type="number" min="1" :max="MAX_LEVEL" :value="item.itemLevel" data-craft-ilvl @change="level(($event.target as HTMLInputElement).value)">
-    <input type="range" min="1" :max="MAX_LEVEL" :value="item.itemLevel" :class="$style.range" data-craft-ilvl-range @change="level(($event.target as HTMLInputElement).value)">
+    <input class="w-input" :class="$style.num" type="number" min="1" :max="MAX_LEVEL" :value="shown" title="Type a level, or scroll over it (Shift: 5 at a time)" data-craft-ilvl @change="level(($event.target as HTMLInputElement).value)" @wheel.prevent="wheel">
+    <input type="range" min="1" :max="MAX_LEVEL" :value="shown" :class="$style.range" title="Drag or scroll (Shift: 5 at a time)" data-craft-ilvl-range @input="slide(($event.target as HTMLInputElement).value)" @wheel.prevent="wheel">
     <span :class="$style.quick">
-      <button v-for="n in QUICK" :key="n" class="w-chip" :class="{ on: n === item.itemLevel }" :data-craft-ilvl-set="n" @click="level(n)">{{ n }}</button>
+      <button v-for="n in QUICK" :key="n" class="w-chip" :class="{ on: n === shown }" :data-craft-ilvl-set="n" @click="level(n)">{{ n }}</button>
     </span>
     <button class="w-btn" :disabled="item.corrupted || item.rarity === 'unique' || (item.rarity === 'normal' && !item.mods.some(m => !m.fractured))" title="Takes every mod off but fractured ones, as an Orb of Scouring" data-craft-white @click="emit('white')">Back to white</button>
     </div>
@@ -56,12 +56,30 @@ function pickType (t: string) {
   open.value = true
 }
 function level (v: string | number) {
-  const n = Math.max(1, Math.min(MAX_LEVEL, Math.round(Number(v)) || 1))
+  clearTimeout(rest)
+  live.value = null
+  const n = clamp(v)
   if (n !== props.item.itemLevel) emit('level', n)
+}
+// Dragging or scrolling moves the number at once; the mod lists follow
+// once it rests a moment (working them out on every tick is slow).
+const live = ref<number | null>(null)
+const shown = computed(() => live.value ?? props.item.itemLevel)
+let rest: ReturnType<typeof setTimeout> | undefined
+const clamp = (v: string | number) => Math.max(1, Math.min(MAX_LEVEL, Math.round(Number(v)) || 1))
+function slide (v: string | number) {
+  live.value = clamp(v)
+  clearTimeout(rest)
+  rest = setTimeout(() => { const n = live.value; live.value = null; if (n != null) level(n) }, 400)
+}
+// The wheel over the box or the slider: up raises it, Shift steps by 5.
+function wheel (e: WheelEvent) {
+  if (!e.deltaY) return
+  slide(shown.value + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1))
 }
 const close = () => { open.value = false; chosen.value = null }
 onMounted(() => window.addEventListener('click', close))
-onBeforeUnmount(() => window.removeEventListener('click', close))
+onBeforeUnmount(() => { window.removeEventListener('click', close); clearTimeout(rest) })
 </script>
 
 <style module>

@@ -6,9 +6,9 @@ test.describe.configure({ mode: 'parallel' })
 const SLOW = { timeout: 20_000 }
 const CRAFT = { wmType: 'woke-craft', wmWants: 'show' as const }
 
-for (const [game, type, sub, base, other] of [
-  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate'],
-  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass']
+for (const [game, type, sub, base, other, only] of [
+  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /% increased Energy Shield/],
+  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /Energy Shield/]
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
@@ -39,10 +39,11 @@ for (const [game, type, sub, base, other] of [
     await expect(setup.locator('[data-craft-ilvl]')).toHaveValue('86')
     await expect(steps).toContainText('ilvl 86')
 
-    // Rare, then add a mod only this kind of base rolls, from its row.
+    // Rare, then add a mod only this kind of base rolls, from its row (in PoE 1 an
+    // essence puts flat Energy Shield on any body armour, so % increased it is).
     await setup.locator('[data-craft-rarity="rare"]').click()
     await expect(setup.locator('[data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
-    const wrap = craft.locator('[data-craft-side="prefix"] [data-craft-group="can"] [data-craft-key]').filter({ hasText: /Energy Shield/ }).first()
+    const wrap = craft.locator('[data-craft-side="prefix"] [data-craft-group="can"] [data-craft-key]').filter({ hasText: only }).first()
     await expect(wrap, 'an Energy Shield prefix this base rolls').toBeVisible(SLOW)
     await wrap.locator('[data-craft-row]').click()
     const tier = wrap.locator('[data-craft-tier-add]').first()

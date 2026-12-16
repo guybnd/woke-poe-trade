@@ -643,14 +643,22 @@ function setBase (b: CraftBase) {
   push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
 }
 function setLevel (level: number) {
-  const i = item.value
+  const cur = item.value
   const p = pool.value
-  if (!i || !p) return
+  if (!cur || !p) return
+  // Item level changes in a row (dragging the slider) are one step: it moves
+  // as you drag, and one Undo takes it all back.
+  const last = steps.value[pos.value]
+  const again = pos.value > 0 && pos.value === steps.value.length - 1 && last.label.startsWith('ilvl ')
+  const i = again ? steps.value[pos.value - 1].item : cur
   const lo = Math.min(level, i.itemLevel)
   const hi = Math.max(level, i.itemLevel)
   const moved = p.mods.filter(m => m.level > lo && m.level <= hi).length
   remember(i.base, level)
-  push({ item: { ...i, itemLevel: level }, label: `ilvl ${level}`, note: `Item level ${i.itemLevel} → ${level}: ${moved} tier${moved === 1 ? '' : 's'} ${level > i.itemLevel ? 'open up' : 'out of reach'}`, odds: 'Your change, not a currency' })
+  if (again && level === i.itemLevel) { go(pos.value - 1); steps.value = steps.value.slice(0, pos.value + 1); return }
+  const step: Step = { item: { ...cur, itemLevel: level }, label: `ilvl ${level}`, note: `Item level ${i.itemLevel} → ${level}: ${moved} tier${moved === 1 ? '' : 's'} ${level > i.itemLevel ? 'open up' : 'out of reach'}`, odds: 'Your change, not a currency' }
+  if (again) steps.value = [...steps.value.slice(0, pos.value), step]
+  else push(step)
 }
 function setRarity (r: Rarity) {
   const i = item.value

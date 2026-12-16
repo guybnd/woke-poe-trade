@@ -11,6 +11,9 @@ import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile, type CraftGame } from '@/web/woke/craft/pool'
 import { readCraftItem, matchMods, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
 import { craftBases, craftTypes, baseCopy, carryMods, withRarity, itemClassOf } from '@/web/woke/craft/setup'
+import { outcomeOf } from '@/web/woke/craft/engine'
+import { POE2_ACTIONS } from '@/web/woke/craft/actions'
+import { rolledMod } from '@/web/woke/craft/sim'
 
 const DATA = join(__dirname, '../../public/data')
 const poe1File = JSON.parse(readFileSync(join(DATA, 'craft-mods.json'), 'utf8')) as CraftModFile
@@ -102,5 +105,21 @@ describe('PoE 2', () => {
     // The same base keeps every mod.
     const same = white('poe2', poe2File, poe2KindOf, 'Soldier Cuirass', 80)
     expect(carryMods(item.mods, same.pool).gone.filter(m => m.mod && !m.desecrated)).toEqual([])
+  })
+
+  it('a Rib on a helmet with full suffixes says armour takes desecrated suffixes only', () => {
+    const w = white('poe2', poe2File, poe2KindOf, 'Cryptic Helm', 72)
+    // The game's files give armour no desecrated prefix.
+    expect(w.pool.desecrated.length).toBeGreaterThan(0)
+    expect(w.pool.desecrated.every(d => d.gen === 'suffix')).toBe(true)
+    const fams = new Set<string>()
+    const suffixes = w.pool.mods.filter(m => m.gen === 'suffix' && m.level <= 72 && !fams.has(m.family) && fams.add(m.family)).slice(0, 3)
+    const item = { ...w.item, rarity: 'rare' as const, mods: suffixes.map(m => rolledMod(m, () => 0.5)) }
+    const rib = POE2_ACTIONS.find(a => a.id === 'bone:preserved-rib')!
+    const o = outcomeOf(item, w.pool, rib)
+    expect(o.ok).toBe(false)
+    expect(o.why).toBe('This item only takes desecrated suffixes, and its suffixes are full.')
+    // With a suffix open, it fits.
+    expect(outcomeOf({ ...item, mods: item.mods.slice(0, 2) }, w.pool, rib).ok).toBe(true)
   })
 })

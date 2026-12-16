@@ -253,6 +253,11 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
         o.adds = linesOf(list, null)
         o.notes.push('Desecrated modifiers have no published weights: no chances.')
         if (!list.length) {
+          // Say why: armour takes desecrated suffixes only, so full suffixes mean none fits.
+          const sides = (['prefix', 'suffix'] as const).filter(g => pool.desecrated.some(d => d.gen === g))
+          if (sides.length === 1 && s.free[sides[0]] < 1) {
+            return refuse(o, `This item only takes desecrated ${sides[0]}es, and its ${sides[0]}es are full.`)
+          }
           return refuse(o, 'No desecrated modifier fits this item.')
         }
         return o
