@@ -106,6 +106,12 @@ test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change o
   await expect(win.locator('[data-craft-divine]')).toContainText('Energy Shield')
   await expect(win.locator('[data-craft-roll]').first()).toBeVisible()
   await overlay.snap('craft-poe1-divine')
+
+  // Closing the window takes the held currency with it: nothing left on the mouse.
+  await expect(overlay.page.locator('[data-craft-held]')).toBeVisible()
+  await win.locator('button[title="Close"]').click()
+  await overlay.page.mouse.move(300, 300)
+  await expect(overlay.page.locator('[data-craft-held]')).toHaveCount(0)
 })
 
 test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {

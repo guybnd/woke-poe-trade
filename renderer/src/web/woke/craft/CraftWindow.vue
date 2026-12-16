@@ -4,7 +4,7 @@
       <button class="w-icon-btn" :class="{ on: config.pinned }" :title="config.pinned ? 'Pinned: stays open. Click to unpin' : 'Pin: stay open when you go back to the game'" data-craft-pin @click="config.pinned = !config.pinned">
         <i class="fas fa-thumbtack" />
       </button>
-      <button class="w-icon-btn" title="Close" @click="emit('close')"><i class="fas fa-times" /></button>
+      <button class="w-icon-btn" title="Close" @click="drop(); emit('close')"><i class="fas fa-times" /></button>
     </template>
 
     <WEmpty v-if="!item" :art="{ mechanic: 'essence' }">
@@ -289,7 +289,7 @@
 
           <div class="w-faint" :class="$style.small">Data: {{ dataSource }}.</div>
           <Teleport to="body">
-            <div v-if="held && action" :class="$style.cursor" :style="{ left: `${mouse.x}px`, top: `${mouse.y}px` }" data-craft-held>
+            <div v-if="held && action && shown()" :class="$style.cursor" :style="{ left: `${mouse.x}px`, top: `${mouse.y}px` }" data-craft-held>
               <WIcon :item="action.name" size="lg" fallback="fas fa-coins" />
             </div>
             <div v-if="fx" :key="fx.key" :class="$style.slam" :style="{ left: `${fx.x}px`, top: `${fx.y}px` }">
@@ -546,6 +546,8 @@ function slam () {
   use()
 }
 function track (e: MouseEvent) {
+  // Closed or hidden (another tool, back to the game): nothing stays on the mouse.
+  if (held.value && !shown()) { drop(); return }
   const s = scale()
   mouse.value = { x: e.clientX / s, y: e.clientY / s }
 }
@@ -559,6 +561,7 @@ function closeMenu () { menu.value = null }
 onMounted(() => {
   window.addEventListener('mousemove', track)
   window.addEventListener('keydown', escape)
+  window.addEventListener('blur', drop)
   window.addEventListener('mouseup', mouseKeys)
   window.addEventListener('mousedown', noNav)
   window.addEventListener('click', closeMenu)
@@ -566,6 +569,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
+  window.removeEventListener('blur', drop)
   window.removeEventListener('mouseup', mouseKeys)
   window.removeEventListener('mousedown', noNav)
   window.removeEventListener('click', closeMenu)
