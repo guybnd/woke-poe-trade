@@ -63,7 +63,7 @@ watch(() => props.model.name, () => { tabAt.value = 0 })
 .t-mod { color: var(--tt-mod, var(--w-r-magic)); }
 .t-dim { color: var(--tt-dim, var(--w-dim)); }
 .t-gem { color: var(--w-r-gem); }
-.t-desc { color: var(--tt-desc, var(--w-r-gem)); font-style: var(--tt-desc-style, normal); }
+.t-desc { color: var(--tt-desc, var(--w-r-gem)); font-style: var(--tt-desc-style, normal); font-family: var(--tt-desc-font, inherit); }
 .t-flavour { color: var(--w-r-unique); font-style: italic; }
 .t-corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .t-mutated { color: var(--w-corrupt); }
