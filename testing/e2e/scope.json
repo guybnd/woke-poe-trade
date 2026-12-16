@@ -1146,5 +1146,8 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/"
   ]
- }
+ },
+ "loot-filter-exceptional.spec.ts": [
+  "renderer/src/web/woke/loot-filter/"
+ ]
 }

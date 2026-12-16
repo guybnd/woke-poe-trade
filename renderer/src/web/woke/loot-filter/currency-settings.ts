@@ -7,6 +7,22 @@ import type { StylePatch } from './edits'
 
 export const CURRENCY_TYPE = 'woke->currency'
 
+// PoE 2's exceptional unique kinds (currency-weights.ts EXCEPTIONAL_KINDS has
+// their rules and built-in multipliers), and how far a multiplier goes.
+export const EXCEPTIONAL_IDS = ['twice', 'socket', 'q28', 'q25', 'q23', 'q21'] as const
+export type ExceptionalId = typeof EXCEPTIONAL_IDS[number]
+export const EXCEPTIONAL_MIN = 1
+export const EXCEPTIONAL_MAX = 500
+function exceptionalOf (raw: unknown): { exceptional?: Partial<Record<ExceptionalId, number>> } {
+  if (!raw || typeof raw !== 'object') return {}
+  const out: Partial<Record<ExceptionalId, number>> = {}
+  for (const id of EXCEPTIONAL_IDS) {
+    const n = Number((raw as Record<string, unknown>)[id])
+    if (Number.isFinite(n) && n >= EXCEPTIONAL_MIN && n <= EXCEPTIONAL_MAX) out[id] = Math.round(n * 100) / 100
+  }
+  return Object.keys(out).length ? { exceptional: out } : {}
+}
+
 // The line: a pile worth less than this (in chaos, after the stack bias) hides.
 // Per slot the line is Semi-strict's Small, so a line you lowered at Uber
 // plus can sit under 0.1c (Guy's F1, 2026-11-29).
@@ -109,6 +125,9 @@ export interface CurrencySettings {
   // Size cut on big uniques (Guy's picks S2, Z1, W2, E1, 2026-11-28): 'on',
   // 'off', or unset for Auto (on from Strict, ×1.25, up).
   sizeCut?: 'on' | 'off'
+  // PoE 2's exceptional uniques: a kind's multiplier set by hand (Guy
+  // 2026-12-16), by EXCEPTIONAL_IDS; left out, the built-in one.
+  exceptional?: Partial<Record<ExceptionalId, number>>
   // Worked out by scaled() from sizeCut and the strictness; never saved.
   sizeOn?: boolean
   // Per slot, worked out by scaled(); never saved: the line before
@@ -256,6 +275,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(Array.isArray(c?.notAvg) && c.notAvg.length ? { notAvg: [...new Set(c.notAvg.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
     ...(Array.isArray(c?.bossIn) && c.bossIn.length ? { bossIn: [...new Set(c.bossIn.filter(n => typeof n === 'string' && NAME.test(n)))].sort() } : {}),
     ...(c?.sizeCut === 'on' || c?.sizeCut === 'off' ? { sizeCut: c.sizeCut } : {}),
+    ...exceptionalOf(c?.exceptional),
     ...(typeof c?.chaseLook === 'string' && /^[A-Z][0-9]$/.test(c.chaseLook) ? { chaseLook: c.chaseLook } : {}),
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),

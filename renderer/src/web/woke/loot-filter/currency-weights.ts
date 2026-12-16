@@ -42,7 +42,7 @@ import { BLIGHT_TYPE, MAP_BANDS, MAP_CATEGORIES, MAP_IDS, MAP_KINDS, MAP_LOOK, M
 import type { GemBand, GemLine } from './gem-classes'
 import { CURRENCY_TYPE, CSTEP_NAMES, LINE_MAX, LINE_MIN, defaultCurrency } from './currency-settings'
 import { LV_GEMS_UNTIL, LV_UNIQUE_STEP, gateConds, lvConds, lvCurrencyOf } from './levelling'
-import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
+import type { CStep, CurrencySettings, ExceptionalId, ItemEdit, SectionMode } from './currency-settings'
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
 import { isPoe2Loot } from './loot-game'
@@ -2479,7 +2479,7 @@ function applyFoulborn (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyIt
 // least Small; at Uber plus the multiplied price decides. First match wins,
 // so the kinds go biggest multiplier first. Your Off sections and steps
 // don't hide them: they sit above the unique rows.
-export interface ExceptionalKind { id: string, label: string, mult: number, conds: FilterCondition[][] }
+export interface ExceptionalKind { id: ExceptionalId, label: string, mult: number, conds: FilterCondition[][] }
 export const EXCEPTIONAL_KINDS: readonly ExceptionalKind[] = [
   { id: 'twice', label: 'twice corrupted', mult: 50, conds: [[c('TwiceCorrupted', '', ['True'])]] },
   // One socket more than the class rolls (oversocket2.ts); a corruption's
@@ -2492,6 +2492,11 @@ export const EXCEPTIONAL_KINDS: readonly ExceptionalKind[] = [
 ]
 // Our own PoE 2 skeleton's unique specials the priced rules replace.
 const EXCEPTIONAL_SPECIALS = new Set(['own2xcorrupted', 'ownoverqual'])
+// The kinds with your multipliers (the Uniques page's Exceptional rows),
+// biggest first: an item of two kinds gets the bigger one.
+export function exceptionalKinds (cfg: Pick<CurrencySettings, 'exceptional'>): ExceptionalKind[] {
+  return EXCEPTIONAL_KINDS.map(k => ({ ...k, mult: cfg.exceptional?.[k.id] ?? k.mult })).sort((a, b) => b.mult - a.mult)
+}
 // Through this level every exceptional unique shows at least Small.
 export const EXCEPTIONAL_FLOOR_UNTIL = 5
 // The price a unique row stands for: its priciest unique that drops.
@@ -2513,7 +2518,7 @@ export function exceptionalBlocks (cfg: CurrencySettings, items: CurrencyItem[])
   const area = gateConds(cfg)
   const out: FilterBlock[] = []
   const floor = cfg.level != null && cfg.level <= EXCEPTIONAL_FLOOR_UNTIL ? 1 : 0
-  for (const k of EXCEPTIONAL_KINDS) {
+  for (const k of exceptionalKinds(cfg)) {
     const by = new Map<CStep, string[]>()
     for (const it of items) {
       const s = exceptionalStep(cfg, it, k.mult)
