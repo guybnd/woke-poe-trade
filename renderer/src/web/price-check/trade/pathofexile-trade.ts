@@ -8,6 +8,7 @@ import { DateTime } from 'luxon'
 import { Host } from '@/web/background/IPC'
 import { TradeResponse, Account, getTradeEndpoint, adjustRateLimits, RATE_LIMIT_RULES, preventQueueCreation, throwIfRateLimited, throwIfRestricted, isOwnAccount } from './common'
 import { stat, STAT_BY_REF_V2, pseudoStatByRef, isPoe2Data } from '@/assets/data'
+import { emptyModCount } from '../filters/row-label'
 import { decodeFamilyFromSource as decodeMercenarySupports, SearchMode as MercSearchMode } from '../filters/pseudo/mercenary'
 import { RateLimiter } from './RateLimiter'
 import { kindToQuery } from '../filters/pseudo/map-kind'
@@ -478,18 +479,41 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
     // woke: PoE 2's open-affix search: at least one empty prefix, suffix or
     // affix (no bench crafts to count).
+    // The count is the row's min (1 unless the player raised it), its max a cap.
+    const emptyCount = emptyModCount(stat.roll)
+    const emptyMax = typeof stat.roll?.max === 'number' && stat.roll.max >= emptyCount ? stat.roll.max : undefined
     if (stat.tradeId[0] === 'item.has_empty_modifier' && isPoe2Data()) {
       const id = pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])?.trade.ids[ModifierType.Pseudo]?.[0]
       if (id) {
         query.stats.push({
           type: 'and',
           disabled: stat.disabled,
-          filters: [{ id, value: { min: 1 }, disabled: stat.disabled }]
+          filters: [{ id, value: { min: emptyCount, max: emptyMax }, disabled: stat.disabled }]
         })
       }
     }
-    // woke: PoE 1's open-affix search (crafted and total mod counts).
-    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data()) {
+    // woke: PoE 1, two or more: that many empty, or one fewer and a crafted mod
+    // to take off (a bench craft fills one slot, multimod aside).
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && (emptyCount > 1 || emptyMax != null)) {
+      const empty = pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0]
+      const crafted = pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0]
+      query.stats.push({
+        type: 'count',
+        value: { min: 1 },
+        disabled: stat.disabled,
+        filters: [
+          { id: empty, value: { min: emptyCount }, disabled: stat.disabled },
+          { id: crafted, value: { min: 1 }, disabled: stat.disabled }
+        ]
+      })
+      query.stats.push({
+        type: 'and',
+        disabled: stat.disabled,
+        filters: [{ id: empty, value: { min: emptyCount - 1 || undefined, max: emptyMax }, disabled: stat.disabled }]
+      })
+    }
+    // woke: PoE 1's open-affix search for one slot (crafted and total mod counts).
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && emptyCount === 1 && emptyMax == null) {
       const TARGET_ID = {
         CRAFTED_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],
         EMPTY_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],

@@ -705,6 +705,9 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
       // search for a copy with room to craft is one tick. Both games.
       tag: FilterTag.Pseudo,
       sources: [],
+      // How many open slots to search for: 1 to start, the player can raise it
+      // (Guy, 2026-12-16: "doesnt let me change the number").
+      roll: { value: 1, min: 1, max: undefined, default: { min: 1, max: 1 }, dp: false, isNegated: false },
       option: {
         value: hasEmptyModifier
       }

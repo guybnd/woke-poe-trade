@@ -72,7 +72,7 @@ const modName = computed(() => {
 })
 // PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app string: their own text.
 const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])
-  ? rowLabel({ t, te }, props.filter.tradeId[0], props.filter.text)
+  ? rowLabel({ t, te }, props.filter.tradeId[0], props.filter.text, props.filter.roll)
   : props.filter.text)
 
 // Anywhere on the line picks it, apart from its own Q tag and split buttons.

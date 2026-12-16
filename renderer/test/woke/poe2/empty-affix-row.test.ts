@@ -23,6 +23,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { ItemHasEmptyModifier, type StatFilter } from '@/web/price-check/filters/interfaces'
+import { rowLabel } from '@/web/price-check/filters/row-label'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
@@ -34,11 +35,15 @@ function openRow (text: string) {
   return { active, open }
 }
 
-function sentIds (text: string) {
+function sentIds (text: string, min?: number) {
   const { active, open } = openRow(text)
   open!.disabled = false
+  if (min != null) open!.roll!.min = min
   return toPoe2Request(createTradeRequest(active.filters, active.stats)).query.stats.flatMap(g => g.filters)
 }
+
+// The app's English string, as the price check has it.
+const EN = { t: () => '1 Empty or Crafted Modifier', te: () => true }
 
 // HighDamageRareItem: three prefixes and three suffixes; drop lines to open slots.
 const FULL = 'poe2/HighDamageRareItem.txt'
@@ -84,6 +89,22 @@ describe('PoE 2: the open-affix row', () => {
     expect(open?.option?.value).toBe(ItemHasEmptyModifier.Suffix)
     const sent = sentIds(fixture('poe2/RareItem.txt')).find(f => f.id === 'pseudo.pseudo_number_of_empty_suffix_mods')
     expect(sent).toMatchObject({ value: { min: 1 }, disabled: false })
+  })
+
+  // Guy, 2026-12-16: "doesnt let me change the number either".
+  it('the count is the min box: 2 searches at least two empty suffixes, and the row says so', () => {
+    const { open } = openRow(fixture('poe2/RareItem.txt'))
+    expect(open?.roll).toMatchObject({ min: 1 })
+    expect(rowLabel(EN, open!.tradeId[0], open!.text, open!.roll)).toBe('1 Empty Modifier')
+    open!.roll!.min = 2
+    expect(rowLabel(EN, open!.tradeId[0], open!.text, open!.roll)).toBe('2 Empty Modifiers')
+    const sent = sentIds(fixture('poe2/RareItem.txt'), 2).find(f => f.id === 'pseudo.pseudo_number_of_empty_suffix_mods')
+    expect(sent).toMatchObject({ value: { min: 2 }, disabled: false })
+  })
+
+  it('an emptied min box searches one, as before', () => {
+    const sent = sentIds(fixture('poe2/RareItem.txt'), '' as unknown as number).find(f => f.id === 'pseudo.pseudo_number_of_empty_suffix_mods')
+    expect(sent).toMatchObject({ value: { min: 1 } })
   })
 
   it('both sides open: either side, sent as at least one empty affix', () => {
@@ -141,5 +162,47 @@ describe('PoE 1: the open-affix row', () => {
     expect(open?.text).toBe('1 Empty or Crafted Modifier')
     expect(open?.hidden).toBeFalsy()
     expect(open?.disabled).toBe(true)
+    expect(rowLabel(EN, open!.tradeId[0], open!.text, open!.roll)).toBe('1 Empty or Crafted Modifier')
+  })
+
+  function sent (min?: number) {
+    const { active, open } = openRow(fixture('items/rare-ring.txt'))
+    open!.disabled = false
+    if (min != null) open!.roll!.min = min
+    return { open: open!, stats: createTradeRequest(active.filters, active.stats).query.stats }
+  }
+  // rare-ring.txt's open slot is a prefix: the search counts prefixes.
+  const EMPTY = 'pseudo.pseudo_number_of_empty_prefix_mods'
+  const CRAFTED = 'pseudo.pseudo_number_of_crafted_prefix_mods'
+
+  it('rare-ring.txt has its prefix open', () => {
+    expect(openRow(fixture('items/rare-ring.txt')).open?.option?.value).toBe(ItemHasEmptyModifier.Prefix)
+  })
+
+  it('a count of 1 sends the same search as before (one slot open, or a craft to take off)', () => {
+    const groups = sent().stats.filter(g => g.filters.some(f => f.id === EMPTY))
+    expect(groups).toHaveLength(2)
+    expect(groups.every(g => g.type === 'count' && g.value?.min === 1 && g.value?.max === 1)).toBe(true)
+  })
+
+  it('a count of 2: two empty, or one empty and a craft; the row reads 2', () => {
+    const { open, stats } = sent(2)
+    expect(rowLabel(EN, open.tradeId[0], open.text, open.roll)).toBe('2 Empty or Crafted Modifiers')
+    const groups = stats.filter(g => g.filters.some(f => f.id === EMPTY))
+    expect(groups).toHaveLength(2)
+    const either = groups.find(g => g.type === 'count')!
+    expect(either.value).toMatchObject({ min: 1 })
+    expect(either.filters).toEqual([
+      expect.objectContaining({ id: EMPTY, value: { min: 2 } }),
+      expect.objectContaining({ id: CRAFTED, value: { min: 1 } })
+    ])
+    expect(groups.find(g => g.type === 'and')!.filters).toEqual([expect.objectContaining({ id: EMPTY, value: { min: 1, max: undefined } })])
+  })
+
+  it("a Korean or Russian label's count changes too", () => {
+    const ko = { t: () => '비었거나 작업대 모드 1', te: () => true }
+    const ru = { t: () => '1 свободное или ремесленное свойство', te: () => true }
+    expect(rowLabel(ko, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('비었거나 작업대 모드 3')
+    expect(rowLabel(ru, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('3 свободное или ремесленное свойство')
   })
 })
