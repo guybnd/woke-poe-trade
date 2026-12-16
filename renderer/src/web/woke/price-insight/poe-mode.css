@@ -423,10 +423,13 @@
 /* woke: a picked line is one line (Guy's pick 2026-12-16). On hover, or at once on a click
    into it, its slider and Any / Near / Top take the text's cell, after the text's first words,
    between the tier and the min / max boxes (Guy's pick A, 2026-12-17). Nothing covers the next
-   row and the row keeps its height, so the pointer can sweep down the list. Picked rows only:
+   row and nothing moves (Guy: a hover never moves the UI), so the pointer can sweep down. Picked rows only:
    an unpicked row isn't searched, a click picks it first. */
 #price-window.w-poe .w-poe-row:has(.w-poe-swap) { padding-bottom: 4px; padding-top: 4px; }
+/* The line's height is held while hot (FilterModifier's swapHot): the swap sits in the text's
+   cell, centred in that height, and the hidden text may reflow inside it without moving a thing. */
 #price-window.w-poe .w-poe-row .w-poe-swap { display: none; grid-column: 2; grid-row: 1; align-self: center; align-items: center; gap: 8px; min-width: 0; }
+#price-window.w-poe .w-poe-row.w-poe-hot:not(.w-poe-off) > div > div:first-child { grid-template-rows: minmax(0, 1fr); }
 #price-window.w-poe .w-poe-row .w-poe-swap-name {
   flex: 0 1 auto;
   max-width: 8em;
@@ -441,6 +444,6 @@
   cursor: pointer;
 }
 #price-window.w-poe .w-poe-row .w-poe-swap-name:hover { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
-#price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within) > div > div:first-child { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-#price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within) .w-poe-swap { display: flex; }
-#price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within):has(.w-poe-swap) button:has(> .w-poe-row-text) { visibility: hidden; }
+#price-window.w-poe .w-poe-row.w-poe-hot:not(.w-poe-off) > div > div:first-child { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+#price-window.w-poe .w-poe-row.w-poe-hot:not(.w-poe-off) .w-poe-swap { display: flex; }
+#price-window.w-poe .w-poe-row.w-poe-hot:not(.w-poe-off):has(.w-poe-swap) button:has(> .w-poe-row-text) { visibility: hidden; }

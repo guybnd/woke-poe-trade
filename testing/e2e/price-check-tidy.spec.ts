@@ -163,7 +163,14 @@ for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text:
 // its first words, so it covers nothing below and the next row can be hovered straight away.
 async function expectInLine (row: Locator) {
   const more = row.locator('.w-poe-swap')
+  // Nothing moves on hover: the row keeps the height and place it had before.
+  await row.page().mouse.move(0, 0)
+  const before = (await row.boundingBox())!
+  await row.hover()
+  await expect(more).toBeVisible()
   const r = (await row.boundingBox())!
+  expect(Math.abs(r.y - before.y)).toBeLessThan(1)
+  expect(Math.abs(r.height - before.height)).toBeLessThan(1)
   const m = (await more.boundingBox())!
   expect(m.y).toBeGreaterThanOrEqual(r.y - 1)
   expect(m.y + m.height).toBeLessThanOrEqual(r.y + r.height + 1)

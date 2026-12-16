@@ -1,7 +1,9 @@
 <template>
-  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-poe-off': poe && isDisabled, 'w-poe-child': poe && (splitChild || hybridPart) }]">
+  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-poe-off': poe && isDisabled, 'w-poe-hot': swapHot.on, 'w-poe-child': poe && (splitChild || hybridPart) }]"
+    @mouseenter="swapHotSet($event, 'hover', true)" @mouseleave="swapHotSet($event, 'hover', false)"
+    @focusin="swapHotSet($event, 'focus', true)" @focusout="swapHotSet($event, 'focus', false)">
     <div class="flex flex-col min-w-0 flex-1">
-      <div class="flex items-baseline">
+      <div class="flex items-baseline" :style="swapHot.height ? { height: `${swapHot.height}px` } : undefined">
         <div class="flex items-baseline min-w-0 mr-2">
           <button v-if="poe && canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': poeTierTop }"
             :title="isSplit ? 'Fold its mods back into the total' : `Show the mods behind this line${fracInside ? FRAC_INSIDE : ''}`"
@@ -362,6 +364,27 @@ export default defineComponent({
       ctx.emit('update:groupExpanded', !props.groupExpanded)
     }
 
+    // woke: Tooltip lines (Guy, 2026-12-17): a hover never moves the UI around it. Before a
+    // picked row's slider takes its text's place, its line's height is held, so the row,
+    // and every row under it, stays put however the hidden text would reflow.
+    const swapHot = ref({ on: false, height: 0, hover: false, focus: false })
+    function swapHotSet (e: Event, why: 'hover' | 'focus', on: boolean) {
+      if (!props.poe) return
+      const row = e.currentTarget as HTMLElement
+      if (why === 'focus' && !on && row.contains((e as FocusEvent).relatedTarget as Node | null)) return
+      const next = { ...swapHot.value, [why]: on }
+      const want = next.hover || next.focus
+      if (want && !swapHot.value.on) {
+        const line = row.querySelector<HTMLElement>(':scope > div > div:first-child')
+        if (!line || !row.querySelector('.w-poe-swap')) { swapHot.value = next; return }
+        swapHot.value = { ...next, on: true, height: line.getBoundingClientRect().height }
+      } else if (!want) {
+        swapHot.value = { ...next, on: false, height: 0 }
+      } else {
+        swapHot.value = next
+      }
+    }
+
     function smartToggle (e: MouseEvent) {
       if (e.detail === 0) return
       e.preventDefault()
@@ -428,6 +451,8 @@ export default defineComponent({
     const tierSpot = computed(() => props.filter.tradeId[0] === 'item.base_percentile' ? 'base-percentile' : mayHaveTiers(props.filter) ? 'mod-tiers' : undefined)
 
     return {
+      swapHot,
+      swapHotSet,
       modTipEnter,
       modTipEnterNow,
       modTipLeave,
