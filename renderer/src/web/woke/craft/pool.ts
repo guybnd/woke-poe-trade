@@ -10,6 +10,8 @@ export type CraftGame = 'poe1' | 'poe2'
 type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
 type EssenceRow = [gen: number, family: number, level: number, text: number, essence: number]
 type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number]
+// A mod a rune unlocks (PoE 2's "Can roll Soul modifiers"); pool: its name ("Soul").
+type PoolRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number, pool: number]
 
 export interface CraftModFile {
   v: number
@@ -23,6 +25,7 @@ export interface CraftModFile {
     mods: ModRow[]
     essence: EssenceRow[]
     desecrated: DesecratedRow[]
+    pools?: PoolRow[]
   }>
 }
 
@@ -41,6 +44,8 @@ export interface CraftMod {
   // 1 is the best.
   tier: number
   tiers: number
+  // Only with a rune that unlocks its pool ("Soul").
+  pool?: string
 }
 
 export interface EssenceMod {
@@ -58,6 +63,8 @@ export class ModPool {
   readonly mods: CraftMod[]
   readonly essences: EssenceMod[]
   readonly desecrated: CraftMod[]
+  // The mods runes unlock, each with its pool's name.
+  readonly unlocked: CraftMod[]
 
   constructor (readonly game: CraftGame, readonly kind: string, file: CraftModFile) {
     const c = file.classes[kind]
@@ -75,6 +82,7 @@ export class ModPool {
     }))
     this.essences = (c?.essence ?? []).map(e => ({ essence: words[e[4]], gen: genOf(e[0]), family: words[e[1]], level: e[2], text: texts[e[3]] }))
     this.desecrated = (c?.desecrated ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 0, tier: d[5], tiers: d[6] }))
+    this.unlocked = (c?.pools ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 1, tier: d[5], tiers: d[6], pool: words[d[7]] }))
   }
 
   /** Whether any mod here has a known weight (PoE 2's flasks, jewels and
@@ -84,7 +92,7 @@ export class ModPool {
   /** The mod an item's advanced copy names ({ Prefix Modifier "Hale" (Tier: 10) }).
    *  A name can sit on more than one mod: the tier and the item's lines narrow it. */
   find (name: string, gen: Gen | undefined, tier: number | undefined, lines: readonly string[]): CraftMod | undefined {
-    let all = [...this.mods, ...this.desecrated].filter(m => m.name === name && (!gen || m.gen === gen))
+    let all = [...this.mods, ...this.desecrated, ...this.unlocked].filter(m => m.name === name && (!gen || m.gen === gen))
     if (all.length > 1 && lines.length) {
       const want = new Set(lines.map(itemLineWording))
       const same = all.filter(m => m.text.split('\n').every(l => want.has(template(l))))
@@ -99,7 +107,7 @@ export class ModPool {
   byWording (gen: Gen | undefined, lines: readonly string[]): CraftMod | undefined {
     if (!lines.length) return undefined
     const want = lines.map(itemLineWording)
-    const same = [...this.mods, ...this.desecrated].filter(m => {
+    const same = [...this.mods, ...this.desecrated, ...this.unlocked].filter(m => {
       if (gen && m.gen !== gen) return false
       const own = m.text.split('\n').map(template)
       return own.length === want.length && own.every((l, i) => l === want[i])

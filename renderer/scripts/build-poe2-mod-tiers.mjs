@@ -37,6 +37,9 @@
 //       tiers: how many the ladder has.
 //     essence: [gen, family, level, text, essence name]
 //     desecrated: [gen, family, level, text, name, tier, tiers]
+//     pools: [gen, family, level, text, name, tier, tiers, pool]: the mods a
+//       rune unlocks ("Can roll Soul modifiers"); pool: its name in words
+//       ("Soul"). The game gives them one spawn tag each, no weights.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -221,6 +224,26 @@ export const KINDS = {
     .map(name => [name.replace(/ /g, '_'), { cls: 'Jewel', base: name }]))
 }
 
+// The mod pools a rune unlocks, by spawn tag: the pool's name as the rune
+// says it ("Can roll Soul modifiers") and the item classes that rune goes in.
+export const POOLS = {
+  soul: { name: 'Soul', classes: ['Body Armour'] },
+  decay: { name: 'Decay', classes: ['Gloves'] },
+  marksman: { name: 'Marksman', classes: ['Gloves'] },
+  chronomancy: { name: 'Chronomancy', classes: ['Boots'] },
+  berserking: { name: 'Berserking', classes: ['Helmet'] },
+  destruction: { name: 'Destruction', classes: ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'Staff', 'Wand', 'Sceptre'] }
+}
+// A pool's defence hybrids ("Armour and Evasion") name no spawn tag of the
+// base: keep those whose defences are exactly this kind's ("str_dex_armour").
+const DEFENCE = { Armour: 'str', Evasion: 'dex', EnergyShield: 'int' }
+export function fitsDefences (id, tag) {
+  const hybrid = /Hybrid((?:Armour|Evasion|EnergyShield)+)$/.exec(id)
+  if (!hybrid) return true
+  const want = hybrid[1].match(/Armour|Evasion|EnergyShield/g).map(d => DEFENCE[d]).join('_')
+  return !!tag && tag.split(',').some(t => t === `${want}_armour`)
+}
+
 // Mods.Domain of the desecrated (Abyss) mods an item can reveal.
 const DESECRATED_DOMAIN = 28
 
@@ -319,7 +342,14 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
       .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
-    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated }
+    const pools = []
+    for (const [tag, p] of Object.entries(POOLS)) {
+      if (!p.classes.includes(def.cls)) continue
+      const own = all.filter(m => domains.has(m.domain) && affix(m) && m.spawn.some(w => w.tag === tag && w.weight > 0) && fitsDefences(m.id, def.tag)).map(m => row(m)).filter(Boolean)
+      addTiers(own, ladder, wording)
+      for (const r of own) pools.push([...r, words.id(p.name)])
+    }
+    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(pools.length ? { pools } : {}) }
   }
   return { texts: texts.list, words: words.list, classes, guessed, missing }
 }

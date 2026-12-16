@@ -311,7 +311,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse; a NeverSink update needs a new release.
-const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups'])
+const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool', 'craft-tool'])

@@ -61,10 +61,10 @@
           </div>
           <button
             v-if="pool && pool.essences.length"
-            :class="[$style.orb, { [$style.on]: showEssences }]"
-            title="Essences"
+            :class="[$style.orb, { [$style.on]: essencesOpen }]"
+            title="Essences: under Prefixes and Suffixes"
             data-craft-essences
-            @click="showEssences = !showEssences">
+            @click="showEssences">
             <WIcon mechanic="essence" size="lg" fallback="fas fa-flask" title="" />
           </button>
         </div>
@@ -140,44 +140,7 @@
             <div v-if="outcome.forced" :class="$style.small" data-craft-forced>
               <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
             </div>
-            <div v-if="bloodList.length" :class="$style.small" data-craft-blood-list>
-              <span class="w-dim">Becomes one of {{ bloodList.length }} Bloodforged suffixes (each as likely):</span>
-              <span v-for="t in bloodList" :key="t" class="block"><CraftText :text="t" /></span>
-            </div>
-          </div>
-          <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
-            <input v-model="essQuery" class="w-input" :class="$style.search" placeholder="Search essences or their mod…" data-craft-essence-search>
-            <!-- One row per essence type, its best rank this item takes; the other ranks fold under it. -->
-            <template v-for="g in shownEssences" :key="g.type">
-              <div :class="$style.essRow" :data-craft-essence-group="g.type">
-                <span :class="$style.essFold" :data-craft-essence-fold="g.type" @click="g.ranks.length > 1 && toggle(`ess|${g.type}`)"><WFoldCaret v-if="g.ranks.length > 1" :open="!!open[`ess|${g.type}`] || !!essQueryOn" /></span>
-                <button
-                  v-item-tip="{ name: g.top.essence }"
-                  :class="[$style.essence, { [$style.on]: essence?.essence === g.top.essence, [$style.dimRow]: !takesEssence(g.top) }]"
-                  :data-craft-essence="g.top.essence"
-                  @click="pickEssence(g.top)">
-                  <WIcon :item="g.top.essence" size="sm" fallback="fas fa-flask" title="" />
-                  <span class="w-trunc">{{ g.top.essence }}</span>
-                  <span :class="[$style.chip, $style.badge, $style.sideChip]" :data-craft-essence-side="g.top.gen">{{ g.top.gen === 'prefix' ? 'Prefix' : 'Suffix' }}</span>
-                  <span class="w-dim" :class="$style.wrap"><CraftText :text="g.top.text.replace(/\n/g, ' / ')" /></span>
-                </button>
-              </div>
-              <template v-if="open[`ess|${g.type}`] || essQueryOn">
-                <div v-for="e in g.ranks.filter(x => x !== g.top)" :key="e.essence" :class="[$style.essRow, $style.essRank]">
-                  <span />
-                  <button
-                    v-item-tip="{ name: e.essence }"
-                    :class="[$style.essence, { [$style.on]: essence?.essence === e.essence, [$style.dimRow]: !takesEssence(e) }]"
-                    :data-craft-essence="e.essence"
-                    @click="pickEssence(e)">
-                    <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
-                    <span class="w-trunc">{{ e.essence }}</span>
-                    <span :class="[$style.chip, $style.badge, $style.sideChip]" :data-craft-essence-side="e.gen">{{ e.gen === 'prefix' ? 'Prefix' : 'Suffix' }}</span>
-                    <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
-                  </button>
-                </div>
-              </template>
-            </template>
+            <div v-if="heldVial" class="w-dim" :class="$style.small" data-craft-blood-hint>Becomes one of {{ bloodRows.filter(b => b.vials.includes(heldVial!)).length }} Bloodforged suffixes: lit under Suffixes.</div>
           </div>
           <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" data-craft-last>
             <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds" @click.stop>?</i></div>
@@ -190,27 +153,59 @@
 
           <WTabs v-model="tab" :options="tabs" data-craft-tabs />
 
-          <!-- Prefixes and suffixes, side by side when there's room -->
+          <!-- One stacked list: Implicits, Prefixes, Suffixes, Socketed. Each source of mods folds; the held currency lights what it touches. -->
           <template v-if="tab === 'mods'">
             <div :class="$style.filters">
               <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="{ on: filter === f.value }" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
               <span class="grow" />
-              <input v-model="modQuery" class="w-input" :class="[$style.search, $style.modSearch]" placeholder="Search mods…" data-craft-mod-search>
+              <input v-model="modQuery" class="w-input" :class="[$style.search, $style.modSearch]" placeholder="Search mods or essences…" data-craft-mod-search>
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
-            <div :class="$style.sides">
-              <div v-for="side in SIDES" :key="side" :class="[$style.side, shut[`side|${side}`] && $style.shut]" :data-craft-side="side">
-                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="[$style.chance, $style.pill]" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
-                <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, shut[`m|${side}|${g.state}`] && $style.shut]" :data-craft-group="g.state">
-                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers." @click.stop>?</i></span></div>
-                  <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
+
+            <!-- Implicits: the base's lines, its corruption, and what a Vaal Orb can do -->
+            <div :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
+              <div :class="$style.sideHead" data-craft-fold @click="flip('imp')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('imp')" /></span>Implicits</span><span :class="$style.use">{{ implicitCount }}</span></div>
+              <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
+                <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
+              </div>
+              <section v-if="corruptHeld" :class="[$style.group, $style.lit]" data-craft-outcomes>
+                <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)"><span :class="$style.fold" /><b>{{ corruptBadge }} outcomes</b><span :class="$style.count">{{ corruptList.length }}</span><span :class="$style.headNote">{{ architectNow ? 'half and half' : 'each as likely' }} <i :class="$style.help" :title="architectNow ? 'GGG publishes no odds: guides give half and half.' : 'Vaal outcome odds aren\'t published: each counts as equally likely.'">?</i></span></div>
+                <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
+                  <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
+                    <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
+                    <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ corruptBadge }}</span>
+                    <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim"> ({{ o.list.length }})</span></span>
+                    <span class="w-num" :class="[$style.chance, $style.pill]">{{ pct(architectNow ? 0.5 : 1 / corruptList.length) }}</span>
+                  </div>
+                  <div v-if="o.list && open[`vaal|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
+                    <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span class="w-num w-dim">{{ pct(1 / o.list.length) }}</span></div>
+                  </div>
+                </div>
+              </section>
+              <section v-else-if="enchants.length && !item.corrupted" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
+                <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)" data-craft-fold @click="flip('imp|ench')"><span :class="$style.fold"><WFoldCaret :open="!isShut('imp|ench')" /></span><b>Corruption enchantments</b><span :class="$style.count">{{ enchants.length }}</span><span :class="$style.headNote">from a Vaal Orb</span></div>
+                <div v-for="e in enchants" :key="e" :class="$style.row" data-craft-enchant>
+                  <span /><span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
+                  <span :class="$style.rowText"><CraftText :text="e" /></span>
+                  <span class="w-num w-dim" :class="$style.chance">{{ pct(1 / enchants.length) }}</span>
+                </div>
+              </section>
+            </div>
+
+            <!-- Prefixes and suffixes, side by side when there's room -->
+            <div v-if="item.rarity !== 'unique'" :class="$style.sides">
+              <div v-for="side in SIDES" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut]" :data-craft-side="side">
+                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="[$style.chance, $style.pill]" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
+                <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, isShut(`m|${side}|${g.state}`) && $style.shut, isLit(`m|${side}|${g.state}`) && $style.lit]" :data-craft-group="g.state">
+                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`m|${side}|${g.state}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></span></div>
+                  <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour, free[side]]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
-                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: r.state === 'special' }]"
+                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: r.state === 'special' || addable(r) }]"
                       :data-craft-row="r.state"
-                      :title="r.state === 'special' ? 'Click to pick the essence that adds it' : undefined"
+                      :title="r.state === 'special' ? 'Click to pick the essence that adds it' : addable(r) && r.tiers.length === 1 ? 'Click to add it to the item' : undefined"
                       @mouseenter="hover = r.state === 'can' ? r : null"
                       @mouseleave="hover = null"
-                      @click="r.state === 'special' ? essenceFromRow(r) : r.tiers.length > 1 && toggle(r.key)">
+                      @click="rowClick(r)">
                       <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
                       <span :class="[$style.badge, $style.chip]" :style="{ '--tone': g.colour }">{{ r.badge }}</span>
                       <span :class="$style.rowText">
@@ -220,7 +215,12 @@
                       <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
                     </div>
                     <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
-                      <div v-for="t in r.tiers" :key="t.tier" :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade }]">
+                      <div
+                        v-for="t in r.tiers" :key="t.tier"
+                        :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade, [$style.addTier]: tierAddable(r, t) }]"
+                        :title="tierAddable(r, t) ? 'Click to add this tier to the item' : undefined"
+                        data-craft-tier
+                        @click="tierAddable(r, t) && addMod(t.mod)">
                         <span class="w-num">T{{ t.tier }}</span>
                         <span class="w-num w-dim">lvl {{ t.level }}</span>
                         <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
@@ -233,50 +233,142 @@
                     </div>
                   </div>
                 </section>
+
+                <template v-if="filter === 'all'">
+                  <!-- Essences that add a mod on this side -->
+                  <section v-if="essenceSides[side].length" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
+                    <div :class="$style.groupHead" style="--tone: #c98bff" data-craft-fold @click="flip(`x|${side}|ess`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`x|${side}|ess`)" /></span><b>Essence</b><span :class="$style.count">{{ essenceSides[side].length }}</span><span :class="$style.headNote">click one to hold it</span></div>
+                    <template v-for="eg in essenceSides[side]" :key="eg.type">
+                      <div :class="$style.essRow" :data-craft-essence-group="eg.type">
+                        <span :class="$style.essFold" :data-craft-essence-fold="eg.type" @click="eg.ranks.length > 1 && toggle(`ess|${eg.type}`)"><WFoldCaret v-if="eg.ranks.length > 1" :open="!!open[`ess|${eg.type}`] || queryOn" /></span>
+                        <button
+                          v-item-tip="{ name: eg.top.essence }"
+                          :class="[$style.essence, { [$style.on]: essence?.essence === eg.top.essence, [$style.dimRow]: !takesEssence(eg.top) }]"
+                          :data-craft-essence="eg.top.essence"
+                          @click="pickEssence(eg.top)">
+                          <WIcon :item="eg.top.essence" size="sm" fallback="fas fa-flask" title="" />
+                          <span class="w-trunc">{{ eg.top.essence }}</span>
+                          <span class="w-dim" :class="$style.wrap"><span v-for="(l, j) in eg.top.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
+                        </button>
+                      </div>
+                      <template v-if="open[`ess|${eg.type}`] || queryOn">
+                        <div v-for="e in eg.ranks.filter(x => x !== eg.top)" :key="e.essence" :class="[$style.essRow, $style.essRank]">
+                          <span />
+                          <button
+                            v-item-tip="{ name: e.essence }"
+                            :class="[$style.essence, { [$style.on]: essence?.essence === e.essence, [$style.dimRow]: !takesEssence(e) }]"
+                            :data-craft-essence="e.essence"
+                            @click="pickEssence(e)">
+                            <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
+                            <span class="w-trunc">{{ e.essence }}</span>
+                            <span class="w-dim" :class="$style.wrap"><span v-for="(l, j) in e.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
+                          </button>
+                        </div>
+                      </template>
+                    </template>
+                  </section>
+
+                  <!-- PoE 2: the desecrated mods a bone can add -->
+                  <section v-if="bones[side].length" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
+                    <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
+                    <div
+                      v-for="r in bones[side]" :key="r.key"
+                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: addable(r) }]"
+                      :title="addable(r) ? 'Click to add it to the item' : undefined"
+                      data-craft-bone
+                      @click="addable(r) && addMod(r.mod!, { desecrated: true })">
+                      <span />
+                      <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
+                      <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
+                      <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
+                    </div>
+                  </section>
+
+                  <!-- PoE 2: the mods a rune unlocks (Soul, Decay ...), with the rune that does it -->
+                  <section v-for="ps in pools[side]" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
+                    <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`p|${side}|${ps.pool}`)">
+                      <span :class="$style.fold"><WFoldCaret :open="!isShut(`p|${side}|${ps.pool}`)" /></span><b>{{ ps.pool }}</b><span :class="$style.count">{{ ps.rows.length }}</span>
+                      <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="`Only with a rune that says “Can roll ${ps.pool} modifiers” in a socket. The game gives each the same weight.`" @click.stop>?</i></span>
+                    </div>
+                    <div v-for="r in ps.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
+                      <div
+                        :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: addable(r) || r.tiers.length > 1 }]"
+                        data-craft-pool-row
+                        @mouseenter="hover = r.state === 'can' ? r : null"
+                        @mouseleave="hover = null"
+                        @click="rowClick(r)">
+                        <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
+                        <span :class="[$style.badge, $style.chip]" style="--tone: #8fd8ff">{{ r.badge }}</span>
+                        <span :class="$style.rowText">
+                          <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
+                          <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
+                          <span v-if="poolRune(ps.pool)" v-item-tip="{ name: poolRune(ps.pool)! }" :class="[$style.chip, $style.badge, $style.runeChip]" style="--tone: #8fd8ff" data-craft-pool-rune><WIcon :item="poolRune(ps.pool)!" size="xs" fallback="fas fa-gem" title="" /> Needs {{ poolRune(ps.pool) }}</span>
+                        </span>
+                        <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
+                      </div>
+                      <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
+                        <div
+                          v-for="t in r.tiers" :key="t.tier"
+                          :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh, [$style.addTier]: tierAddable(r, t) }]"
+                          data-craft-tier
+                          @click="tierAddable(r, t) && addMod(t.mod)">
+                          <span class="w-num">T{{ t.tier }}</span>
+                          <span class="w-num w-dim">lvl {{ t.level }}</span>
+                          <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
+                          <span />
+                          <span v-if="t.onItem" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)">on item</span>
+                          <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]">too high</span>
+                          <span v-else class="w-num" :class="$style.chance">{{ t.chance != null ? pct(t.chance) : '' }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <!-- PoE 2: the Bloodforged suffixes a Bloodmark becomes -->
+                  <section v-if="side === 'suffix' && bloodRows.length" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
+                    <div :class="$style.groupHead" style="--tone: #d0605a" data-craft-fold @click="flip('x|suffix|blood')"><span :class="$style.fold"><WFoldCaret :open="!isShut('x|suffix|blood')" /></span><b>Bloodforged</b><span :class="$style.count">{{ bloodRows.length }}</span><span :class="$style.headNote">{{ heldVial ? `from ${heldVial}, each as likely` : 'from a Bloodmark at the Reforging Bench' }}</span></div>
+                    <div
+                      v-for="b in bloodRows" :key="b.text"
+                      :class="[$style.row, { [$style.dimRow]: heldVial && !b.vials.includes(heldVial), [$style.pickRow]: free.suffix > 0 && !item.corrupted }]"
+                      :title="free.suffix > 0 && !item.corrupted ? 'Click to add it to the item (fractured, as the bench makes it)' : undefined"
+                      data-craft-blood
+                      @click="free.suffix > 0 && !item.corrupted && addBlood(b.text)">
+                      <span />
+                      <span :class="$style.vials"><span v-for="v in b.vials" :key="v" v-item-tip="{ name: v }" :class="$style.vial" :data-craft-vial="v"><WIcon :item="v" size="xs" fallback="fas fa-tint" title="" /></span></span>
+                      <span :class="$style.rowText"><span v-for="(t, j) in b.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span></span>
+                      <span class="w-num" :class="[$style.chance, heldVial && b.vials.includes(heldVial) && $style.pill]">{{ heldVial && b.vials.includes(heldVial) ? pct(1 / bloodRows.filter(x => x.vials.includes(heldVial!)).length) : '' }}</span>
+                    </div>
+                  </section>
+                </template>
                 <div v-if="!groups[side].length" class="w-dim" :class="$style.small">Nothing here with this filter.</div>
               </div>
             </div>
-          </template>
 
-          <!-- PoE 2: the desecrated pool -->
-          <template v-else-if="tab === 'bones'">
-            <div :class="$style.sides">
-            <section v-for="side in SIDES" :key="side" :class="[$style.group, shut[`b|${side}`] && $style.shut]" :data-craft-bones="side">
-              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`b|${side}`]" /></span><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
-              <div v-for="r in bones[side]" :key="r.key" :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]" data-craft-bone>
-                <span />
-                <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
-                <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
-                <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
-              </div>
-            </section>
+            <!-- PoE 2: what the sockets can hold -->
+            <div v-if="game === 'poe2' && item.sockets" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
+              <div :class="$style.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="$style.use">{{ item.sockets - freeRuneSockets }}/{{ item.sockets }}</span></div>
+              <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
+              <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, isShut(`r|${g.id}`) && $style.shut]" data-craft-rune-group>
+                <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`r|${g.id}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`r|${g.id}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
+                <div :class="$style.runeGrid">
+                <div
+                  v-for="r in g.runes" :key="r.name"
+                  :class="$style.runeRow"
+                  data-craft-rune
+                  @mouseenter="hoverRune = r"
+                  @mouseleave="hoverRune = null">
+                  <WIcon :item="r.name" size="md" fallback="fas fa-gem" title="" />
+                  <span v-item-tip="{ name: r.name }" class="w-trunc">{{ r.name }}</span>
+                  <span :class="$style.wrap">
+                    <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
+                    <span v-if="runeNote(r)" class="block w-accent" :class="$style.small">{{ runeNote(r) }}</span>
+                  </span>
+                  <button class="w-btn" :disabled="!freeRuneSockets || item.corrupted" data-craft-socket @click="putRune(r)">Socket it</button>
+                </div>
+                </div>
+              </section>
             </div>
           </template>
-
-          <!-- PoE 2: runes, soul cores, Legacy runes -->
-          <template v-else-if="tab === 'runes'">
-            <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
-            <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, shut[`r|${g.id}`] && $style.shut]" data-craft-rune-group>
-              <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`r|${g.id}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`r|${g.id}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
-              <div :class="$style.runeGrid">
-              <div
-                v-for="r in g.runes" :key="r.name"
-                :class="$style.runeRow"
-                data-craft-rune
-                @mouseenter="hoverRune = r"
-                @mouseleave="hoverRune = null">
-                <WIcon :item="r.name" size="md" fallback="fas fa-gem" title="" />
-                <span v-item-tip="{ name: r.name }" class="w-trunc">{{ r.name }}</span>
-                <span :class="$style.wrap">
-                  <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
-                  <span v-if="runeNote(r)" class="block w-accent" :class="$style.small">{{ runeNote(r) }}</span>
-                </span>
-                <button class="w-btn" :disabled="!freeRuneSockets || item.corrupted" data-craft-socket @click="putRune(r)">Socket it</button>
-              </div>
-              </div>
-            </section>
-          </template>
-
           <!-- Divine Orb: each number's place in its range, and what a reroll does to the totals -->
           <template v-else-if="tab === 'rolls'">
             <table v-if="divineStats.length" :class="$style.divine" data-craft-divine>
@@ -306,22 +398,6 @@
               </div>
               <div v-if="!rolls.length" class="w-dim" :class="$style.small">No numbers a Divine Orb can change.</div>
             </section>
-          </template>
-
-          <!-- Vaal Orb -->
-          <template v-else-if="tab === 'corrupt'">
-            <div class="w-dim" :class="$style.small">{{ architectNow ? 'Half and half' : 'Equal odds' }} <i :class="$style.help" :title="architectNow ? 'GGG publishes no odds: guides give half and half.' : 'Vaal outcome odds aren\'t published: each counts as equally likely.'">?</i></div>
-            <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
-              <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
-                <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
-                <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ corruptBadge }}</span>
-                <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim"> ({{ o.list.length }})</span></span>
-                <span />
-              </div>
-              <div v-if="o.list && open[`vaal|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
-                <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span class="w-num w-dim">1 in {{ o.list.length }}</span></div>
-              </div>
-            </div>
           </template>
 
           <div class="w-faint" :class="$style.small">Data: {{ dataSource }}.</div>
@@ -359,7 +435,7 @@ const foldState = reactive<Record<string, boolean>>({})
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount, useCssModule } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
@@ -374,7 +450,7 @@ import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, essencesForRow, essenceGroups, type ModRow, type RowState, hasChances } from './rows'
+import { modRows, boneRows, poolRows, essencesForRow, essenceGroups, type ModRow, type RowState, type TierRow, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -398,7 +474,7 @@ const FILTERS: Array<{ value: 'all' | RowState, label: string }> = [
 ]
 const LORDS: Record<string, string> = { Ulaman: '#7fd0ff', Amanamu: '#ff8a6a', Kurgal: '#c58bff' }
 
-type Tab = 'mods' | 'bones' | 'runes' | 'rolls' | 'corrupt'
+type Tab = 'mods' | 'rolls'
 
 const file = shallowRef<CraftModFile | null>(null)
 const loadError = shallowRef(false)
@@ -410,13 +486,15 @@ const pos = shallowRef(0)
 const fresh = shallowRef(false)
 const tick = shallowRef(0)
 const essence = shallowRef<EssenceMod | null>(null)
-const showEssences = shallowRef(false)
 const tab = shallowRef<Tab>('mods')
 const filter = shallowRef<'all' | RowState>('all')
 const open = ref<Record<string, boolean>>({})
 // Folded sections, by key; kept while the app runs.
 const shut = foldState
-function flip (k: string) { shut[k] = !shut[k] }
+// The extra sources (essences, bones, rune pools, Bloodforged, enchantments) start folded.
+const foldedFirst = (k: string) => /^(?:x\||b\||p\||imp\|ench$)/.test(k)
+const isShut = (k: string) => shut[k] ?? foldedFirst(k)
+function flip (k: string) { shut[k] = !isShut(k) }
 const hover = shallowRef<ModRow | null>(null)
 const hoverRune = shallowRef<Rune | null>(null)
 const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
@@ -599,13 +677,13 @@ function pick (id: string) {
   // Each currency opens what it does: the Vaal Orb its outcomes (unfolded), the
   // Divine Orb the rolls, a bone the desecrated pool; the rest the mod lists.
   if (a?.op === 'corrupt' || a?.op === 'architect' || a?.op === 'cultivate' || a?.op === 'sacrifice') {
-    tab.value = 'corrupt'
+    tab.value = 'mods'
     const next = { ...open.value }
     for (const o of corruptList.value) if (o.list) next[`vaal|${o.id}`] = true
     open.value = next
   } else if (a?.op === 'values') tab.value = 'rolls'
-  else if (a?.op === 'desecrate') tab.value = 'bones'
   else tab.value = 'mods'
+  unfoldLit()
 }
 
 // Picking a currency puts it on the mouse; click the item to use it, as in game.
@@ -682,7 +760,6 @@ const flash = shallowRef<string | null>(null)
 function focusMod (m: ItemMod) {
   const mod = m.mod
   if (!mod) return
-  if (m.desecrated && tabs.value.some(t => t.value === 'bones') && !pool.value?.mods.includes(mod)) { tab.value = 'bones'; return }
   tab.value = 'mods'
   filter.value = 'all'
   const rows = m.gen === 'prefix' ? prefixRows.value : suffixRows.value
@@ -727,12 +804,12 @@ function essenceFromRow (r: ModRow) {
   const e = all.find(x => essenceOutcome(i, p, x, essenceActionOf(x), []).ok) ?? all[0]
   if (!e) return
   if (essence.value?.essence !== e.essence) pickEssence(e)
-  showEssences.value = true
 }
 function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence) { essence.value = null; return }
   if (family(action.value) !== 'essence') props.config.omens = []
   essence.value = e
+  unfoldLit()
 }
 function toggleOmen (name: string) {
   const omen = OMENS.find(o => o.name === name)!
@@ -799,10 +876,12 @@ function use (target?: ItemMod) {
 }
 
 // The Reforging Bench
-const bloodList = computed(() => {
-  const a = action.value
-  return a?.mark === 'blood' && pool.value ? (forge.value?.blood[pool.value.kind] ?? []).filter(r => r.vials.includes(a.vial ?? '')).map(r => r.text) : []
-})
+// The Bloodforged suffixes this kind of gear can get, and the held vial's.
+const bloodRows = computed(() => pool.value ? forge.value?.blood[pool.value.kind] ?? [] : [])
+const heldVial = computed(() => action.value?.mark === 'blood' ? action.value.vial ?? null : null)
+function addBlood (text: string) {
+  addMod({ name: 'of Blood', gen: 'suffix', family: `Bloodforged: ${text}`, level: forge.value?.level ?? 65, text, weight: 0, tier: 1, tiers: 1 }, { fractured: true })
+}
 const marks = computed(() => item.value?.mods.filter(m => m.mark) ?? [])
 const benchText = 'Every mark becomes a fractured modifier at once.\n- **Forgemark**: a new one on its side, by weight (Greater: level 35+, Perfect: 50+).\n- **Upgrading**: its modifier one tier better.\n- **Bloodmark**: one of its vial\'s Bloodforged suffixes, each as likely.\n\nAfter that the item takes no more marks.'
 function reforgeNow () {
@@ -872,7 +951,7 @@ function runeNote (r: Rune) {
   if (e.extra?.suffix) return `Room for ${e.extra.suffix} more suffix: full suffixes open up`
   if (e.extra?.prefix) return `Room for ${e.extra.prefix} more prefix`
   if (e.transform) return `Turns ${Object.keys(e.transform).join(', ')} modifiers to ${Object.values(e.transform)[0]}: hover to see the item`
-  if (e.unlocks) return `Its ${e.unlocks} modifiers aren't in our mod list yet`
+  if (e.unlocks) return `Unlocks ${e.unlocks} modifiers: hover to light them under Prefixes and Suffixes`
   return ''
 }
 
@@ -969,21 +1048,21 @@ const GROUP_LOOK: Record<RowState, [string, string]> = {
 }
 // Search: every word must appear (case ignored), in a mod's text or an essence's name.
 const modQuery = ref('')
-const essQuery = ref('')
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
 const hasAll = (text: string, ws: string[]) => { const t = text.toLowerCase(); return ws.every(w => t.includes(w)) }
 const matches = (text: string) => hasAll(text, words(modQuery.value))
-const essQueryOn = computed(() => words(essQuery.value).length > 0)
+const queryOn = computed(() => words(modQuery.value).length > 0)
 // Whether the item takes this essence now (a PoE 2 magic item no Perfect one, a rare only those).
 const takesEssence = (e: EssenceMod) => {
   const i = item.value
   const p = pool.value
   return !!i && !!p && essenceOutcome(i, p, e, essenceActionOf(e), []).ok
 }
-const shownEssences = computed(() => {
-  const ws = words(essQuery.value)
-  const list = ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text} ${e.gen}`, ws)) : essenceList.value
-  return essenceGroups(list, takesEssence)
+// The essences by the side their mod goes on, folded by type; the mod search narrows them.
+const essenceSides = computed(() => {
+  const ws = words(modQuery.value)
+  const list = ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text}`, ws)) : essenceList.value
+  return { prefix: essenceGroups(list.filter(e => e.gen === 'prefix'), takesEssence), suffix: essenceGroups(list.filter(e => e.gen === 'suffix'), takesEssence) }
 })
 const groupsOf = (rows: ModRow[]) => (['on', 'can', 'special', 'blocked'] as RowState[])
   .filter(s => filter.value === 'all' || filter.value === s)
@@ -1003,8 +1082,8 @@ const sideChance = computed(() => {
 })
 const groups = computed(() => ({ prefix: groupsOf(prefixRows.value), suffix: groupsOf(suffixRows.value) }))
 const bones = computed(() => ({
-  prefix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'prefix') : [],
-  suffix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'suffix') : []
+  prefix: tab.value === 'mods' && item.value && pool.value ? boneRows(item.value, pool.value, 'prefix').filter(r => matches(r.text)) : [],
+  suffix: tab.value === 'mods' && item.value && pool.value ? boneRows(item.value, pool.value, 'suffix').filter(r => matches(r.text)) : []
 }))
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
@@ -1034,17 +1113,76 @@ const corruptList = computed<Array<{ id: string, label: string, list?: string[] 
 const corruptBadge = computed(() => ({ cultivate: 'Cultivation', sacrifice: 'Sacrifice' } as Record<string, string>)[action.value?.op ?? ''] ?? (architectNow.value ? 'Architect' : 'Vaal'))
 
 const tabs = computed(() => {
-  const i = item.value
-  const p = pool.value
-  const out: Array<{ value: Tab, label: string, count?: number }> = i?.rarity === 'unique'
-    ? []
-    : [{ value: 'mods', label: 'Modifiers', count: prefixRows.value.length + suffixRows.value.length }]
-  if (game === 'poe2' && p?.desecrated.length) out.push({ value: 'bones', label: 'Bones', count: p.desecrated.length })
-  if (game === 'poe2' && i?.sockets) out.push({ value: 'runes', label: 'Runes', count: runes.value.length })
+  const out: Array<{ value: Tab, label: string, count?: number }> = [{ value: 'mods', label: 'Modifiers' }]
   if (rolls.value.length) out.push({ value: 'rolls', label: 'Rolls', count: rolls.value.length })
-  out.push({ value: 'corrupt', label: 'Corruption' })
   return out
 })
+
+// The mods runes unlock (PoE 2), by side and pool, and the rune each needs.
+const pools = computed(() => {
+  const i = item.value
+  const p = pool.value
+  const of = (side: Gen) => i && p && tab.value === 'mods' ? poolRows(i, p, side).map(s => ({ ...s, rows: s.rows.filter(r => matches(r.text)) })).filter(s => s.rows.length) : []
+  return { prefix: of('prefix'), suffix: of('suffix') }
+})
+const poolRune = (name: string) => runes.value.find(r => r.effect.unlocks === name)?.name ?? null
+function poolNote (name: string) {
+  const r = poolRune(name)
+  if (r && item.value?.runes.includes(r)) return `${r} is socketed`
+  return r ? `with ${r} socketed` : `with a rune that unlocks ${name}`
+}
+
+// Implicits: the base's lines and its corruption enchantments.
+const implicitOn = computed(() => [...implicits.value, item.value?.enchant, item.value?.enchant2].filter((l): l is string => !!l))
+const implicitCount = computed(() => implicitOn.value.length ? String(implicitOn.value.length) : '')
+const corruptHeld = computed(() => ['corrupt', 'architect', 'cultivate', 'sacrifice'].includes(action.value?.op ?? ''))
+
+// What the picked currency touches: those sections light up and unfold.
+const lit = computed<string[]>(() => {
+  const a = action.value
+  if (!a) return []
+  const both = (k: string) => SIDES.map(s => k.replace('#', s))
+  if (essence.value) return [`x|${essence.value.gen}|ess`]
+  if (corruptHeld.value) return ['imp']
+  if (a.op === 'desecrate') return both('b|#')
+  if (a.op === 'forgemark') return a.mark === 'blood' ? ['x|suffix|blood', ...both('m|#|on')] : both('m|#|on')
+  if (a.op === 'values') return both('m|#|on')
+  return hasChances(outcome.value) ? both('m|#|can') : []
+})
+const isLit = (k: string) => lit.value.includes(k) || (!!hoverRune.value?.effect.unlocks && k.startsWith('p|') && k.endsWith(`|${hoverRune.value.effect.unlocks}`))
+const $s = useCssModule()
+function unfoldLit () {
+  nextTick(() => {
+    for (const k of lit.value) {
+      shut[k] = false
+      const side = /^(?:m|x|b)\|(prefix|suffix)\|?/.exec(k)?.[1]
+      if (side) shut[`side|${side}`] = false
+    }
+    nextTick(() => document.querySelector(`[data-craft] .${$s.lit}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  })
+}
+const essencesOpen = computed(() => SIDES.some(s => !isShut(`x|${s}|ess`)))
+function showEssences () {
+  const open = !essencesOpen.value
+  for (const s of SIDES) { shut[`x|${s}|ess`] = !open; if (open) shut[`side|${s}`] = false }
+  if (open) tab.value = 'mods'
+}
+
+// Click a line to put it on the item, while its side has room.
+const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && item.value.rarity !== 'unique' && free.value[g] > 0
+const addable = (r: ModRow) => r.state === 'can' && roomFor(r.gen) && (!!r.mod || r.tiers.filter(t => !t.tooHigh).length === 1)
+const tierAddable = (r: ModRow, t: TierRow) => r.state === 'can' && roomFor(r.gen) && !t.tooHigh && !t.onItem
+function rowClick (r: ModRow) {
+  if (r.state === 'special') essenceFromRow(r)
+  else if (r.tiers.length > 1) toggle(r.key)
+  else if (addable(r)) addMod(r.mod ?? r.tiers.find(t => !t.tooHigh)!.mod)
+}
+function addMod (mod: CraftMod, extra: Partial<ItemMod> = {}) {
+  const i = item.value
+  if (!i || !roomFor(mod.gen)) return
+  const m = rolledMod(mod, Math.random, extra)
+  push({ item: { ...i, mods: [...i.mods, m], fractured: i.fractured || m.fractured }, label: 'Add', note: `Added ${m.lines.map(cleanLine).join(' / ')}`, odds: 'Your pick, not a currency' })
+}
 
 const essenceList = computed(() => {
   const p = pool.value
@@ -1112,14 +1250,20 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .omen { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }
 .omen img { width: 24px; height: 24px; object-fit: contain; }
 .omen:hover { opacity: 1; }
-.essences { display: flex; flex-direction: column; gap: 2px; max-height: 16rem; overflow-y: auto; }
-.essence { display: grid; grid-template-columns: auto 12rem 3.5rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
+.essence { display: grid; grid-template-columns: auto 13rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
 .pickRow { cursor: pointer; }
 .pickRow:hover { background: color-mix(in srgb, #c98bff 12%, transparent); }
 .essRow { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: center; }
 .essRank { padding-left: var(--w-s3); }
 .essFold { cursor: pointer; display: flex; justify-content: center; }
-.sideChip { justify-self: start; }
+/* A section the held currency touches. */
+.lit { box-shadow: 0 0 0 1px color-mix(in srgb, var(--w-accent) 70%, transparent), 0 0 12px color-mix(in srgb, var(--w-accent) 25%, transparent); }
+.implicitLines { padding: var(--w-s1) var(--w-s2); font-size: var(--w-fs-md); color: var(--w-mod-implicit, #8888ff); }
+.addTier { cursor: pointer; }
+.addTier:hover { background: color-mix(in srgb, var(--w-up) 12%, transparent); }
+.runeChip { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; }
+.vials { display: flex; gap: 2px; flex-wrap: wrap; }
+.vial { display: inline-flex; }
 .essence:hover { border-color: var(--w-border); }
 .well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }

@@ -10,7 +10,7 @@ import { lordOf, revealPool, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
 
-export interface TierRow { tier: number, level: number, text: string, chance: number | null, tooHigh: boolean, onItem: boolean, belowGrade: boolean }
+export interface TierRow { mod: CraftMod, tier: number, level: number, text: string, chance: number | null, tooHigh: boolean, onItem: boolean, belowGrade: boolean }
 
 export interface ModRow {
   key: string
@@ -25,6 +25,8 @@ export interface ModRow {
   tiers: TierRow[]
   // A desecrated mod's lord.
   lord?: string | null
+  // The mod a click adds (a desecrated one's; tiered rows add from their tiers).
+  mod?: CraftMod
 }
 
 // What "could it roll at all" means: a plain add, any level.
@@ -55,6 +57,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     const best = fit[0]?.mod ?? l.tiers[l.tiers.length - 1].mod
     const p = l.tiers.reduce<number | null>((n, t) => chance.has(t.mod) ? (n ?? 0) + chance.get(t.mod)! : n, null)
     const tiers: TierRow[] = l.tiers.map(t => ({
+      mod: t.mod,
       tier: t.mod.tier,
       level: t.mod.level,
       text: t.mod.text,
@@ -166,8 +169,48 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
       badge: lord ?? 'Abyss',
       why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? 'Not allowed by this bone or omen' : '',
       chance: inWell ? Math.min(1, 3 / can.length) : null,
-      tiers: []
+      tiers: [],
+      mod: d
     }
     return row
   }).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || String(a.lord).localeCompare(String(b.lord)))
+}
+
+export interface PoolSection {
+  // The pool's name as its rune says it ("Soul").
+  pool: string
+  rows: ModRow[]
+}
+
+/** The mods runes unlock (PoE 2's Soul, Decay ...), by pool, one row per mod
+ *  with its tiers. The game gives each the same weight, so every tier that
+ *  fits the item level is as likely as the next. */
+export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSection[] {
+  const out: PoolSection[] = []
+  const free = freeOf(item)
+  for (const name of [...new Set(pool.unlocked.map(m => m.pool!))]) {
+    const mods = pool.unlocked.filter(m => m.pool === name && m.gen === side)
+    if (!mods.length) continue
+    const lines = linesOf(mods, null)[side]
+    const fitting = mods.filter(m => m.level <= item.itemLevel).length
+    const rows = lines.map(l => {
+      const on = item.mods.find(m => m.mod && l.tiers.some(t => t.mod === m.mod))
+      const by = !on && item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))
+      const fit = l.tiers.filter(t => t.mod.level <= item.itemLevel)
+      const share = fitting ? fit.length / fitting : null
+      const row: ModRow = {
+        key: `${side}|pool|${name}|${template(l.text)}`,
+        gen: side,
+        state: on ? 'on' : !fit.length || by || free[side] <= 0 ? 'blocked' : 'can',
+        text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [l.tiers[l.tiers.length - 1].mod]),
+        badge: on ? 'On item' : fit.length > 1 ? `T${Math.min(...fit.map(t => t.mod.tier))}–T${Math.max(...fit.map(t => t.mod.tier))}` : fit.length ? `T${fit[0].mod.tier}` : `Level ${l.tiers[l.tiers.length - 1].mod.level}`,
+        why: on ? '' : !fit.length ? `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : '',
+        chance: on || !fit.length ? null : share,
+        tiers: l.tiers.map(t => ({ mod: t.mod, tier: t.mod.tier, level: t.mod.level, text: t.mod.text, chance: t.mod.level <= item.itemLevel && fitting ? 1 / fitting : null, tooHigh: t.mod.level > item.itemLevel, onItem: on?.mod === t.mod, belowGrade: false }))
+      }
+      return row
+    })
+    out.push({ pool: name, rows: rows.sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0)) })
+  }
+  return out
 }
