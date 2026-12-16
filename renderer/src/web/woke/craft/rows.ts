@@ -5,7 +5,7 @@
 import type { CraftAction } from './actions'
 import { linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
-import { familyParts, template, type CraftMod, type Gen, type ModPool } from './pool'
+import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import { lordOf, revealPool, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
@@ -99,6 +99,11 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [] })
   }
   return rows
+}
+
+/** The essences that give an essence-only row's mod, best first. */
+export function essencesForRow (key: string, pool: ModPool): EssenceMod[] {
+  return pool.essences.filter(e => `${e.gen}|essence|${template(e.text)}` === key).sort((a, b) => b.level - a.level)
 }
 
 /** "+(30-49) to maximum Life" from tiers: the lowest low to the highest high. */

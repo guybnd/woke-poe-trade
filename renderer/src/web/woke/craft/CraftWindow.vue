@@ -184,11 +184,12 @@
                   <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers." @click.stop>?</i></span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
-                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
+                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: r.state === 'special' }]"
                       :data-craft-row="r.state"
+                      :title="r.state === 'special' ? 'Click to pick the essence that adds it' : undefined"
                       @mouseenter="hover = r.state === 'can' ? r : null"
                       @mouseleave="hover = null"
-                      @click="r.tiers.length > 1 && toggle(r.key)">
+                      @click="r.state === 'special' ? essenceFromRow(r) : r.tiers.length > 1 && toggle(r.key)">
                       <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
                       <span :class="[$style.badge, $style.chip]" :style="{ '--tone': g.colour }">{{ r.badge }}</span>
                       <span :class="$style.rowText">
@@ -548,9 +549,8 @@ function gradesOf (a: CraftAction) {
 }
 const shortName = (a: CraftAction) => a.op === 'essence' ? 'essence' : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
 
-const essenceAction = computed<CraftAction | null>(() => essence.value
-  ? { id: 'essence', name: essence.value.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' }
-  : null)
+const essenceActionOf = (e: EssenceMod): CraftAction => ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
+const essenceAction = computed<CraftAction | null>(() => essence.value ? essenceActionOf(essence.value) : null)
 const action = computed<CraftAction | null>(() => {
   if (essence.value) return essenceAction.value
   return ACTIONS.find(a => a.id === props.config.action) ?? null
@@ -673,6 +673,18 @@ function editMod (how: 'remove' | 'fracture' | 'reroll' | 'max' | 'tier', tier?:
   if (how === 'remove') { next = null; note = `Removed ${text(m)}` } else if (how === 'fracture') { next = { ...m, fractured: !m.fractured }; note = `${m.fractured ? 'Unfractured' : 'Fractured'} ${text(m)}` } else if (how === 'reroll') { next = { ...m, lines: rerolled(m, Math.random) }; note = `Rerolled ${text(next)}` } else if (how === 'max') { next = { ...m, lines: rerolled(m, () => 0.999999) }; note = `Best roll: ${text(next)}` } else if (tier) { next = rolledMod(tier, Math.random, { fractured: m.fractured, crafted: m.crafted, desecrated: m.desecrated }); note = `Set to T${tier.tier}: ${text(next)}` }
   const mods = next ? i.mods.map(x => x === m ? next! : x) : i.mods.filter(x => x !== m)
   push({ item: { ...i, mods, fractured: i.fractured || mods.some(x => x.fractured) }, label: 'Edit', note, odds: 'Your change, not a currency' })
+}
+// An essence-only mod row: pick the essence that adds it, the best one this
+// item takes (a Perfect one on a PoE 2 rare, a lower one on a magic item).
+function essenceFromRow (r: ModRow) {
+  const i = item.value
+  const p = pool.value
+  if (!i || !p) return
+  const all = essencesForRow(r.key, p)
+  const e = all.find(x => essenceOutcome(i, p, x, essenceActionOf(x), []).ok) ?? all[0]
+  if (!e) return
+  if (essence.value?.essence !== e.essence) pickEssence(e)
+  showEssences.value = true
 }
 function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence) { essence.value = null; return }
@@ -1051,6 +1063,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .omen:hover { opacity: 1; }
 .essences { display: flex; flex-direction: column; gap: 2px; max-height: 16rem; overflow-y: auto; }
 .essence { display: grid; grid-template-columns: auto 12rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
+.pickRow { cursor: pointer; }
+.pickRow:hover { background: color-mix(in srgb, #c98bff 12%, transparent); }
 .essence:hover { border-color: var(--w-border); }
 .well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }

@@ -12,10 +12,10 @@ import { readCraftItem, matchMods, poe1KindOf, gameClassOf } from '@/web/woke/cr
 import { poe2KindOf } from '@/web/woke/craft/poe2/kind'
 import { POE1_ACTIONS, POE2_ACTIONS, POE2_OMENS, type CraftAction } from '@/web/woke/craft/actions'
 import { press, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, simItemOf, lordOf, rollText, corruptOutcomes, transformLine, type SimItem } from '@/web/woke/craft/sim'
-import { modRows, boneRows, rangeText } from '@/web/woke/craft/rows'
+import { modRows, boneRows, rangeText, essencesForRow } from '@/web/woke/craft/rows'
 import { weaponBaseOf, weaponWith, cleanLine } from '@/web/woke/craft/weapon'
 import { runesFor } from '@/web/woke/craft/poe2/runes'
-import { outcomeOf } from '@/web/woke/craft/engine'
+import { outcomeOf, essenceOutcome } from '@/web/woke/craft/engine'
 import { defenceBaseOf, defenceWith } from '@/web/woke/craft/defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from '@/web/woke/craft/divine'
 
@@ -335,6 +335,33 @@ describe('the full mod lists', () => {
     expect(rows.find(r => r.state === 'on')?.text).toBe('+47% to Fire Resistance')
     const all = [...rows, ...modRows(item, pool, 'prefix', o, act(POE1_ACTIONS, 'exalt'))]
     expect(all.find(r => r.state === 'special' && /Dexterity/.test(r.text))?.why).toBe('Only from Essence of Sorrow')
+  })
+
+  // Clicking an essence-only row picks the essence that adds it (Guy, 16 Dec).
+  const ess = (e: { essence: string }) => ({ id: 'essence', name: e.essence, game: 'poe2' as const, group: 'other' as const, takes: ['normal', 'magic', 'rare'] as const, op: 'essence' as const, text: '' })
+  it('PoE 1: an essence-only row leads to its essences, best first', () => {
+    const { item, pool } = p1.body
+    const row = modRows(item, pool, 'suffix', null, null).find(r => r.state === 'special' && /Dexterity/.test(r.text))!
+    const found = essencesForRow(row.key, pool)
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.every(e => /Essence of Sorrow$/.test(e.essence))).toBe(true)
+    expect(found.map(e => e.level)).toEqual([...found.map(e => e.level)].sort((a, b) => b - a))
+  })
+
+  it('PoE 2 rare: the essence a row picks is one a rare takes (Perfect, or a special one like the Abyss)', () => {
+    const { item, pool } = p2.ring
+    expect(item.rarity).toBe('rare')
+    const rows = [...modRows(item, pool, 'prefix', null, null), ...modRows(item, pool, 'suffix', null, null)].filter(r => r.state === 'special')
+    expect(rows.length).toBeGreaterThan(0)
+    let picked = 0
+    for (const row of rows) {
+      const found = essencesForRow(row.key, pool)
+      expect(found.length).toBeGreaterThan(0)
+      const usable = found.filter(e => essenceOutcome(item, pool, e, ess(e) as never, []).ok)
+      for (const e of usable) expect(e.essence).not.toMatch(/^(Lesser|Greater) /)
+      picked += usable.length ? 1 : 0
+    }
+    expect(picked).toBeGreaterThan(0)
   })
 })
 
