@@ -10,7 +10,8 @@ import { parseClipboard } from '@/parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile, type CraftGame } from '@/web/woke/craft/pool'
 import { readCraftItem, matchMods, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
-import { craftBases, craftTypes, baseCopy, carryMods, withRarity, itemClassOf } from '@/web/woke/craft/setup'
+import { craftBases, craftTypes, baseCopy, carryMods, withRarity, itemClassOf, fitsToggles, poe1StatsOf, poe2StatsOf, type StatsOf } from '@/web/woke/craft/setup'
+import { weaponBaseOf, implicitLines } from '@/web/woke/craft/weapon'
 import { outcomeOf } from '@/web/woke/craft/engine'
 import { POE2_ACTIONS } from '@/web/woke/craft/actions'
 import { rolledMod, press, simItemOf } from '@/web/woke/craft/sim'
@@ -18,9 +19,12 @@ import { rolledMod, press, simItemOf } from '@/web/woke/craft/sim'
 const DATA = join(__dirname, '../../public/data')
 const poe1File = JSON.parse(readFileSync(join(DATA, 'craft-mods.json'), 'utf8')) as CraftModFile
 const poe2File = JSON.parse(readFileSync(join(DATA, 'poe2/mod-tiers.json'), 'utf8')) as CraftModFile
+const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'))
+const STATS: Record<CraftGame, StatsOf> = { poe1: poe1StatsOf(json('tips/bases.json'), json('tips/base-extras.json')), poe2: poe2StatsOf(json('poe2/base-drops.json')) }
+const basesOf = (game: CraftGame, file: CraftModFile) => craftBases(game, Data.ITEMS_ITERATOR('"craftable"'), file, STATS[game])
 
 function white (game: CraftGame, file: CraftModFile, kindOf: KindOf, name: string, level: number) {
-  const base = craftBases(game, Data.ITEMS_ITERATOR('"craftable"'), file).find(b => b.name === name)!
+  const base = basesOf(game, file).find(b => b.name === name)!
   const text = baseCopy(base, level)
   const item = readCraftItem(game, text, parseClipboard(text).unwrapOr(null)!, file, kindOf)
   return { base, item, pool: new ModPool(game, item.kind ?? '', file) }
@@ -35,14 +39,36 @@ function hovered (game: CraftGame, file: CraftModFile, kindOf: KindOf, rel: stri
 describe('PoE 1', () => {
   beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
 
-  it('types and bases: body armours by defence, weapons by their copy class', () => {
-    const bases = craftBases('poe1', Data.ITEMS_ITERATOR('"craftable"'), poe1File)
-    const types = craftTypes(bases)
-    const body = types.find(t => t.category === 'Body Armour')!
-    expect(body.subtypes).toEqual(expect.arrayContaining(['Armour', 'Evasion', 'Energy Shield', 'Armour / Evasion']))
-    expect(bases.find(b => b.name === 'Astral Plate')!.subtype).toBe('Armour')
+  it('types in groups; bases with defences, level, weapon numbers and implicits', () => {
+    const bases = basesOf('poe1', poe1File)
+    const groups = craftTypes('poe1', bases)
+    expect(groups.map(g => g.group)).toEqual(expect.arrayContaining(['Armour', 'One hand', 'Two hand', 'Jewellery']))
+    expect(groups.find(g => g.group === 'Armour')!.types.map(t => t.category)).toContain('Body Armour')
+    expect(groups.flatMap(g => g.types).some(t => t.category === 'Map')).toBe(false)
     expect(itemClassOf('poe1', 'One-Handed Axe')).toBe('One Hand Axes')
-    expect(types.some(t => t.category === 'Map')).toBe(false)
+    const plate = bases.find(b => b.name === 'Astral Plate')!
+    expect(plate.defences).toEqual(['ar'])
+    expect(plate.level).toBe(62)
+    expect(plate.rank).toBe(782)
+    const claw = bases.find(b => b.name === 'Imperial Claw')!
+    expect(claw.weapon).toEqual({ min: 25, max: 65, aps: 1.6, crit: 7, dps: 72 })
+    expect(claw.implicits.join()).toMatch(/Life/)
+    // The toggles: Armour + Energy Shield is the hybrid only.
+    const body = bases.filter(b => b.category === 'Body Armour')
+    const hybrid = body.filter(b => fitsToggles(b, new Set(['ar', 'es'])))
+    expect(hybrid.length).toBeGreaterThan(0)
+    for (const b of hybrid) expect(b.defences).toEqual(['ar', 'es'])
+    expect(body.filter(b => fitsToggles(b, new Set()))).toHaveLength(body.length)
+  })
+
+  it('a white weapon from scratch has its damage block (DPS on the card) and a ring its implicit', () => {
+    const claw = basesOf('poe1', poe1File).find(b => b.name === 'Imperial Claw')!
+    const w = weaponBaseOf(baseCopy(claw, 84), [])!
+    expect(w).not.toBeNull()
+    expect(w.base.at).toBe(625)
+    const ring = white('poe1', poe1File, poe1KindOf, 'Ruby Ring', 84)
+    expect(ring.item.kind).toBe('Rings')
+    expect(implicitLines(baseCopy(ring.base, 84)).join()).toMatch(/30% to Fire Resistance/)
   })
 
   it('a white Vaal Regalia reads as an Energy Shield body armour at the asked level', () => {
@@ -86,13 +112,22 @@ describe('PoE 2', () => {
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })
 
-  it('types: Quarterstaves and Foci by their copy names, body armours with subtypes', () => {
-    const bases = craftBases('poe2', Data.ITEMS_ITERATOR('"craftable"'), poe2File)
-    const types = craftTypes(bases)
+  it('types by game names (Quarterstaff, Trap); crossbows with their numbers; a ring its implicit', () => {
+    const bases = basesOf('poe2', poe2File)
+    const types = craftTypes('poe2', bases).flatMap(g => g.types)
     expect(types.map(t => t.category)).toEqual(expect.arrayContaining(['Body Armour', 'Warstaff', 'Focus', 'Bow', 'Ring']))
+    expect(types.find(t => t.category === 'Warstaff')!.label).toBe('Quarterstaff')
+    expect(types.find(t => t.category === 'TrapTool')?.label ?? 'Trap').toBe('Trap')
     expect(bases.find(b => b.category === 'Warstaff')!.itemClass).toBe('Quarterstaves')
-    expect(types.find(t => t.category === 'Body Armour')!.subtypes.length).toBeGreaterThan(2)
     expect(types.some(t => t.category === 'Active Skill Gem')).toBe(false)
+    const xbow = bases.find(b => b.name === 'Flexed Crossbow')!
+    expect(xbow.weapon).toEqual({ min: 24, max: 111, aps: 1.6, crit: 5, dps: 108 })
+    expect(xbow.level).toBe(67)
+    expect(weaponBaseOf(baseCopy(xbow, 82), [])).not.toBeNull()
+    expect(bases.find(b => b.name === 'Ruby Ring')!.implicits).toEqual(['+(20-30)% to Fire Resistance'])
+    const helm = bases.find(b => b.name === 'Cryptic Helm')!
+    expect(helm.defences).toEqual(['ar', 'ev'])
+    expect(helm.stats).toBe('AR 188 · EV 171')
   })
 
   it('a white Anchorite Garb is an Evasion / Energy Shield armour; the Soldier Cuirass\'s Armour mods drop on it', () => {
@@ -126,7 +161,7 @@ describe('PoE 2', () => {
     expect(o.adds.suffix.length).toBeGreaterThan(0)
     expect(o.adds.prefix).toEqual([])
     // The press: still 3 suffixes, one of them now an unrevealed desecrated one.
-    const r = press(simItemOf(item, 0, []), w.pool, rib, [], () => 0, {})!
+    const r = press(simItemOf(item, 0, []), w.pool, rib, [], () => 0, { game: 'poe2' })!
     expect(r.item.mods.filter(m => m.gen === 'suffix')).toHaveLength(3)
     expect(r.item.mods.filter(m => m.unrevealed && m.desecrated)).toHaveLength(1)
     expect(r.item.mods.filter(m => m.gen === 'prefix')).toHaveLength(1)

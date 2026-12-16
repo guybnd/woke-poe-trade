@@ -7,16 +7,17 @@
       <button class="w-icon-btn" title="Close" @click="drop(); emit('close')"><i class="fas fa-times" /></button>
     </template>
 
-    <WEmpty v-if="!item" :art="{ mechanic: 'essence' }">
+    <!-- No item: craft from scratch, with a line on why when a hovered one couldn't be read -->
+    <CraftScratch v-if="!item && !loadError && bases.length" :game="game" :bases="bases" :last-base="config.lastBase" :last-level="config.lastLevel" :hotkey="config.hotkey" :why="notCraftable" @start="startFrom" />
+    <WEmpty v-else-if="!item" :art="{ mechanic: 'essence' }">
       <template v-if="loadError">Couldn't load the mod list. Press <WKbd :keys="config.hotkey" /> again to retry.</template>
       <template v-else-if="notCraftable">{{ notCraftable }}</template>
-      <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it, or start from a base below.</template>
+      <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it.</template>
     </WEmpty>
-    <CraftScratch v-if="!item && !loadError && bases.length" :bases="bases" :last-base="config.lastBase" :last-level="config.lastLevel" @start="startFrom" />
 
     <div v-if="item" :class="$style.page" @contextmenu.prevent="drop">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
-      <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :item="item" :bases="bases" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" />
+      <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" />
       <!-- Undo, redo, and every step so far -->
       <div :class="$style.bar">
         <div class="w-actions">
@@ -465,7 +466,7 @@ import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
-import { craftBases, baseCopy, carryMods, withRarity, type CraftBase } from './setup'
+import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 
@@ -524,6 +525,7 @@ async function load () {
   try {
     file.value ??= await loadCraftModFile(game)
     kindOf ??= game === 'poe2' ? (await import('./poe2/kind')).poe2KindOf : poe1KindOf
+    if (!statsOf.value) loadStats().catch(() => {})
     return true
   } catch {
     loadError.value = true
@@ -602,7 +604,20 @@ function begin (start: SimItem, label: string, note: string) {
 }
 
 // The item setup (Guy, 16 Dec)
-const bases = computed<CraftBase[]>(() => file.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value) : [])
+// Each base's level, weapon numbers and implicits, for the base list and a
+// base started from scratch (PoE 1: the tooltip files; PoE 2: base-drops.json).
+const statsOf = shallowRef<StatsOf | undefined>(undefined)
+async function loadStats () {
+  try {
+    if (game === 'poe2') {
+      statsOf.value = poe2StatsOf(await (await fetch(dataFileUrl('poe2/base-drops.json'))).json())
+    } else {
+      const [b, e] = await Promise.all(['tips/bases.json', 'tips/base-extras.json'].map(async f => await (await fetch(dataFileUrl(f))).json()))
+      statsOf.value = poe1StatsOf(b, e)
+    }
+  } catch { statsOf.value = () => undefined }
+}
+const bases = computed<CraftBase[]>(() => file.value && statsOf.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value, statsOf.value) : [])
 /** A white item of this base, read from a made-up copy like any hovered one. */
 function readBase (b: CraftBase, itemLevel: number): SimItem | null {
   if (!file.value || !kindOf) return null

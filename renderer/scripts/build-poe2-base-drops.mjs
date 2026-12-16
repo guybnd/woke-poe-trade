@@ -45,6 +45,7 @@ export function readBases (all, known, mods) {
   const drops = {}
   const reqs = {}
   const implicits = {}
+  const weapons = {}
   for (const b of Object.values(all)) {
     // "[DNT] Aged Axe": placeholders the game never drops. Flasks and charms
     // are their own domain (the levelling flask sizes read their levels).
@@ -59,8 +60,12 @@ export function readBases (all, known, mods) {
     const lines = mods ? (b.implicits ?? []).flatMap(id => mods[id]?.text ? mods[id].text.split('\n').map(plain).filter(Boolean) : []) : []
     if (lines.length) implicits[b.name] = lines
     else delete implicits[b.name]
+    // A weapon's base numbers: [damage min, max, attack time (ms), crit (hundredths of a %)].
+    const p = b.properties ?? {}
+    if (p.attack_time) weapons[b.name] = [p.physical_damage_min ?? 0, p.physical_damage_max ?? 0, p.attack_time, p.critical_strike_chance ?? 0]
+    else delete weapons[b.name]
   }
-  return { drops: sorted(drops), reqs: sorted(reqs), implicits: sorted(implicits) }
+  return { drops: sorted(drops), reqs: sorted(reqs), implicits: sorted(implicits), weapons: sorted(weapons) }
 }
 
 export const readDrops = (all, known) => readBases(all, known).drops
@@ -69,12 +74,12 @@ async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
   const repoe = process.argv.includes('--repoe')
   const src = repoe ? null : await openPoe2Sources()
-  const { drops, reqs, implicits } = readBases(repoe ? await bases() : src.baseItems, known, src?.mods)
+  const { drops, reqs, implicits, weapons } = readBases(repoe ? await bases() : src.baseItems, known, src?.mods)
   const n = Object.keys(drops).length
   if (n < 500) throw new Error(`only ${n} bases read: has the export changed?`)
   if (Object.keys(reqs).length < n / 2) throw new Error(`only ${Object.keys(reqs).length} of ${n} bases have requirements: has the export changed?`)
-  const source = repoe ? `${URL} (drop_level, requirements)` : "the game's BaseItemTypes (DropLevel, Implicit_Mods) and AttributeRequirements"
-  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)},\n  "reqs": ${JSON.stringify(reqs)},\n  "implicits": ${JSON.stringify(implicits)}\n}\n`)
+  const source = repoe ? `${URL} (drop_level, requirements, weapon properties)` : "the game's BaseItemTypes (DropLevel, Implicit_Mods), AttributeRequirements and WeaponTypes"
+  writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)},\n  "reqs": ${JSON.stringify(reqs)},\n  "implicits": ${JSON.stringify(implicits)},\n  "weapons": ${JSON.stringify(weapons)}\n}\n`)
   console.log(`${n} bases, ${Object.keys(reqs).length} with requirements, ${Object.keys(implicits).length} with implicits -> ${OUT}`)
 }
 

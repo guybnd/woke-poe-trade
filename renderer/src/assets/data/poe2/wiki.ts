@@ -169,7 +169,7 @@ export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new
 export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
 export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))
 // reqs: [level, str, dex, int]; implicits: lines as the item shows them.
-interface Poe2BaseFile { drops: Record<string, number>, reqs?: Record<string, [number, number, number, number]>, implicits?: Record<string, string[]> }
+interface Poe2BaseFile { drops: Record<string, number>, reqs?: Record<string, [number, number, number, number]>, implicits?: Record<string, string[]>, weapons?: Record<string, [number, number, number, number]> }
 const loadBaseFile = loader('base-drops.json', (f: Poe2BaseFile) => f)
 export const loadPoe2BaseDrops = () => loadBaseFile().then(f => (name: string): number | undefined => own(f.drops, name))
 export interface Poe2BaseNeeds { level: number, str: number, dex: number, int: number }

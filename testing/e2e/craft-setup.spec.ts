@@ -7,8 +7,8 @@ const SLOW = { timeout: 20_000 }
 const CRAFT = { wmType: 'woke-craft', wmWants: 'show' as const }
 
 for (const [game, type, sub, base, other, only] of [
-  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /% increased Energy Shield/],
-  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /Energy Shield/]
+  ['poe1', 'Body Armour', ['es'], 'Vaal Regalia', 'Astral Plate', /% increased Energy Shield/],
+  ['poe2', 'Body Armour', ['ev', 'es'], 'Anchorite Garb', 'Soldier Cuirass', /Energy Shield/]
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
@@ -18,10 +18,19 @@ for (const [game, type, sub, base, other, only] of [
     const craft = overlay.page.locator(`#${await shown.getAttribute('id')}`)
     const start = craft.locator('[data-craft-scratch]')
     await expect(start).toBeVisible()
-    await start.locator(`[data-craft-scratch-type="${type}"]`).click()
-    await start.locator(`[data-craft-subtype="${sub}"]`).click()
-    await expect(start.locator('[data-craft-base]').first()).toBeVisible()
-    await start.locator(`[data-craft-base="${base}"]`).click()
+    // Type menu (grouped), then its bases as long rows; defence toggles narrow them.
+    await start.locator('[data-craft-type]').click()
+    await start.locator(`[data-craft-type-opt="${type}"]`).click()
+    const menu = start.locator('[data-craft-base-menu]')
+    await expect(menu.locator('[data-craft-base]').first()).toBeVisible()
+    for (const d of sub) await menu.locator(`[data-craft-def="${d}"]`).click()
+    // Each row shows its level and defences; Level sorts by drop level.
+    const row = menu.locator(`[data-craft-base="${base}"]`)
+    await expect(row).toContainText(/lvl \d+/)
+    await menu.locator('[data-craft-base-sort="level"]').click()
+    await overlay.snap(`craft-scratch-bases-${game}`)
+    await row.click()
+    await expect(menu).toHaveCount(0)
     await start.locator('[data-craft-scratch-ilvl]').fill('75')
     await overlay.snap(`craft-scratch-${game}`)
     await start.locator('[data-craft-scratch-go]').click()
@@ -52,7 +61,7 @@ for (const [game, type, sub, base, other, only] of [
 
     // Another base of the type: it can't roll that mod, so it comes off.
     await setup.locator('[data-craft-base-open]').click()
-    await setup.locator(`[data-craft-base="${other}"]`).click()
+    await setup.locator(`[data-craft-base-menu] [data-craft-base="${other}"]`).click()
     await expect(card).toContainText(other, SLOW)
     await expect(mods).toHaveCount(0)
     await expect(steps).toContainText('Base')
@@ -83,3 +92,22 @@ test('Craft setup on a hovered PoE 1 rare: Magic drops mods, Back to my item und
   await expect(card).toContainText('Doom Shell')
   await expect(card.locator('[data-craft-mod]')).toHaveCount(before)
 })
+
+for (const [game, weapon, weaponBase, dps] of [
+  ['poe1', 'Claw', 'Imperial Claw', '72 pDPS'],
+  ['poe2', 'Crossbow', 'Flexed Crossbow', '108 pDPS']
+] as const) {
+  test(`Base rows, ${game}: weapons show their damage and DPS, rings their implicit`, async ({ overlay }) => {
+    await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
+    const shown = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.locator('[data-craft-scratch]') })
+    await expect(shown).toHaveCount(1, SLOW)
+    const start = overlay.page.locator(`#${await shown.getAttribute('id')} [data-craft-scratch]`)
+    await start.locator('[data-craft-type]').click()
+    await start.locator(`[data-craft-type-opt="${weapon}"]`).click()
+    await expect(start.locator(`[data-craft-base-menu] [data-craft-base="${weaponBase}"]`)).toContainText(dps)
+    await overlay.snap(`craft-bases-weapons-${game}`)
+    await start.locator('[data-craft-type]').click()
+    await start.locator('[data-craft-type-opt="Ring"]').click()
+    await expect(start.locator('[data-craft-base-menu] [data-craft-base="Ruby Ring"]')).toContainText('Fire Resistance')
+  })
+}

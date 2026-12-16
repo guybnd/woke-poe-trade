@@ -16,9 +16,38 @@ export interface CraftBase {
   icon: string
   // Its defences at their best ("Armour: 782"), for the made-up copy.
   props: string[]
-  // "Armour", "Evasion / Energy Shield": the chips under a type with several.
-  subtype: string
+  // Its defences, for the toggles ("ar", "es"), and short at their best ("AR 188 · EV 171").
+  defences: Defence[]
+  stats: string
+  // The level it drops at (0: not known), its weapon numbers, its implicit lines
+  // ("+(20-30)% to Fire Resistance"), and a number to rank it by among its type
+  // (physical DPS, or its defences added up).
+  level: number
+  weapon?: { min: number, max: number, aps: number, crit: number, dps: number }
+  implicits: string[]
+  rank: number
 }
+
+/** What the data says of a base beyond the item list: level, weapon, implicits. */
+export interface BaseStats { level?: number, weapon?: [min: number, max: number, attackMs: number, critHundredths: number], implicits?: string[] }
+export type StatsOf = (name: string) => BaseStats | undefined
+const own = <T>(o: Record<string, T> | undefined, k: string) => o && Object.hasOwn(o, k) ? o[k] : undefined
+/** PoE 1: tips/bases.json (ph, at, cr, l) and tips/base-extras.json (im). */
+export function poe1StatsOf (bases: Record<string, { ph?: [number, number], at?: number, cr?: number, l?: number }>, extras: Record<string, { im?: string[] }>): StatsOf {
+  return name => {
+    const b = own(bases, name)
+    const e = own(extras, name)
+    if (!b && !e) return undefined
+    return { level: b?.l, weapon: b?.at ? [b.ph?.[0] ?? 0, b.ph?.[1] ?? 0, b.at, b.cr ?? 0] : undefined, implicits: e?.im }
+  }
+}
+/** PoE 2: base-drops.json (drops, implicits, weapons). */
+export function poe2StatsOf (f: { drops?: Record<string, number>, implicits?: Record<string, string[]>, weapons?: Record<string, [number, number, number, number]> }): StatsOf {
+  return name => ({ level: own(f.drops, name), weapon: own(f.weapons, name), implicits: own(f.implicits, name) })
+}
+export type Defence = 'ar' | 'ev' | 'es' | 'ward'
+export const DEFENCE_NAMES: Record<Defence, string> = { ar: 'Armour', ev: 'Evasion', es: 'Energy Shield', ward: 'Ward' }
+const SHORT: Record<Defence, string> = { ar: 'AR', ev: 'EV', es: 'ES', ward: 'Ward' }
 
 // The copy's item class for a category, where it isn't the category plus "s".
 const CLASS_OF: Record<CraftGame, Record<string, string>> = {
@@ -40,12 +69,11 @@ const CLASS_OF: Record<CraftGame, Record<string, string>> = {
 }
 export const itemClassOf = (game: CraftGame, category: string) => CLASS_OF[game][category] ?? `${category}s`
 
-const DEFENCES: Array<[keyof NonNullable<BaseType['armour']>, string, string]> = [
-  ['ar', 'Armour', 'Armour'], ['ev', 'Evasion', 'Evasion Rating'], ['es', 'Energy Shield', 'Energy Shield'], ['ward', 'Ward', 'Ward']
-]
+// Each defence and its line in a copy.
+const DEFENCES: Array<[Defence, string]> = [['ar', 'Armour'], ['ev', 'Evasion Rating'], ['es', 'Energy Shield'], ['ward', 'Ward']]
 
 /** Every base the Craft tool has a mod list for, from the item data. */
-export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: CraftModFile): CraftBase[] {
+export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: CraftModFile, statsOf: StatsOf = () => undefined): CraftBase[] {
   const kinds = Object.keys(file.classes)
   const listed = new Map<string, boolean>()
   const has = (cls: string) => {
@@ -61,28 +89,57 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
     const itemClass = itemClassOf(game, category)
     if (!has(itemClass)) continue
     seen.add(b.refName)
-    const own = DEFENCES.filter(([k]) => b.armour?.[k])
+    const defs = DEFENCES.filter(([k]) => b.armour?.[k])
+    const st = statsOf(b.refName)
+    const w = st?.weapon
+    const weapon = w && w[2] > 0 ? { min: w[0], max: w[1], aps: Math.round(100000 / w[2]) / 100, crit: w[3] / 100, dps: 0 } : undefined
+    if (weapon) weapon.dps = Math.round((weapon.min + weapon.max) / 2 * weapon.aps * 10) / 10
+    const crit = game === 'poe2' ? 'Critical Hit Chance' : 'Critical Strike Chance'
     out.push({
       name: b.refName,
       category,
       itemClass,
       icon: b.icon,
-      props: own.map(([k, , line]) => `${line}: ${b.armour![k]![1]}`),
-      subtype: own.map(([, label]) => label).join(' / ')
+      props: [
+        ...defs.map(([k, line]) => `${line}: ${b.armour![k]![1]}`),
+        ...(weapon ? [`Physical Damage: ${weapon.min}-${weapon.max}`, `${crit}: ${weapon.crit.toFixed(2)}%`, `Attacks per Second: ${weapon.aps.toFixed(2)}`] : [])
+      ],
+      defences: defs.map(([k]) => k),
+      stats: defs.map(([k]) => `${SHORT[k]} ${b.armour![k]![1]}`).join(' · '),
+      level: st?.level ?? 0,
+      ...(weapon ? { weapon } : {}),
+      implicits: st?.implicits ?? [],
+      rank: weapon ? weapon.dps : defs.reduce((n, [k]) => n + b.armour![k]![1], 0)
     })
   }
   return out.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
 }
 
-/** The types, each with its subtypes (empty when its bases have just one). */
-export function craftTypes (bases: CraftBase[]): Array<{ category: string, subtypes: string[], count: number }> {
+// The types grouped as the menus show them, by the data's category in either game.
+const GROUPS: Array<[string, string[]]> = [
+  ['Armour', ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus', 'Quiver']],
+  ['One hand', ['Claw', 'Dagger', 'Rune Dagger', 'One-Handed Axe', 'One Hand Axe', 'One-Handed Mace', 'One Hand Mace', 'One-Handed Sword', 'One Hand Sword', 'Flail', 'Spear', 'Sceptre', 'Wand']],
+  ['Two hand', ['Bow', 'Crossbow', 'Staff', 'Warstaff', 'Two-Handed Axe', 'Two Hand Axe', 'Two-Handed Mace', 'Two Hand Mace', 'Two-Handed Sword', 'Two Hand Sword', 'Talisman', 'TrapTool']],
+  ['Jewellery', ['Amulet', 'Ring', 'Belt']]
+]
+// The data's category where the game calls it something else.
+const LABELS: Record<CraftGame, Record<string, string>> = { poe1: {}, poe2: { TrapTool: 'Trap', Warstaff: 'Quarterstaff' } }
+export const typeLabel = (game: CraftGame, category: string) => LABELS[game][category] ?? category
+
+export interface CraftType { category: string, label: string, count: number, icon: string }
+/** The types in their groups (anything not listed goes under Other), each with a base to show. */
+export function craftTypes (game: CraftGame, bases: CraftBase[]): Array<{ group: string, types: CraftType[] }> {
   const by = new Map<string, CraftBase[]>()
   for (const b of bases) by.set(b.category, [...(by.get(b.category) ?? []), b])
-  return [...by].map(([category, list]) => {
-    const subs = [...new Set(list.map(b => b.subtype))]
-    return { category, subtypes: subs.length > 1 ? subs.sort((a, b) => a.split(' / ').length - b.split(' / ').length || a.localeCompare(b)) : [], count: list.length }
-  })
+  const type = (c: string): CraftType => ({ category: c, label: typeLabel(game, c), count: by.get(c)!.length, icon: by.get(c)!.find(b => b.icon && !b.icon.includes('NOT_FOUND'))?.name ?? by.get(c)![0].name })
+  const listed = new Set(GROUPS.flatMap(([, cs]) => cs))
+  const out = GROUPS.map(([group, cs]) => ({ group, types: cs.filter(c => by.has(c)).map(type) }))
+  out.push({ group: 'Other', types: [...by.keys()].filter(c => !listed.has(c)).sort().map(type) })
+  return out.filter(g => g.types.length)
 }
+
+/** A base under the defence toggles: none on shows all; else exactly those defences. */
+export const fitsToggles = (b: CraftBase, on: ReadonlySet<Defence>) => !on.size || (b.defences.length === on.size && b.defences.every(d => on.has(d)))
 
 /** A white item of this base as the game's advanced copy would show it. */
 export function baseCopy (base: CraftBase, itemLevel: number): string {
@@ -94,6 +151,8 @@ export function baseCopy (base: CraftBase, itemLevel: number): string {
     ...(base.props.length ? [...base.props, '--------'] : []),
     `Item Level: ${itemLevel}`,
     '--------',
+    // Its implicits at their top roll: "+(20-30)%" -> "+30(20-30)%", as an advanced copy writes them.
+    ...(base.implicits.length ? ['{ Implicit Modifier }', ...base.implicits.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$2($1-$2)')), '--------'] : []),
     ''
   ].join('\n')
 }
