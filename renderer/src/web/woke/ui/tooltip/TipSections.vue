@@ -9,7 +9,7 @@
         @click="tabAt = n"
       >{{ t.name }}</button>
     </div>
-    <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines)" :key="l">
+    <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l">
       <span v-for="(p, i) in line" :key="i" v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span>
     </div>
   </section>
@@ -20,7 +20,7 @@
 // keywords underlined (KwText.vue), and a skill's stat sets as tabs. Shared by
 // the hover tooltip (GameTooltip.vue) and the one drawn in place (TipInline.vue).
 import { ref, watch } from 'vue'
-import type { TipModel } from './tip-content'
+import type { TipLine, TipModel } from './tip-content'
 import KwText from './KwText.vue'
 import { vItemTip } from './item-tip'
 
@@ -37,6 +37,14 @@ const props = defineProps<{
 // The tab shown: the first, until one is picked; another item starts again.
 const tabAt = ref(0)
 watch(() => props.model.name, () => { tabAt.value = 0 })
+
+// A line the picked tab reads differently ("Attack Damage: 133%" on Sunder's
+// Shockwave): that tab's, by its label.
+function onTab (line: TipLine): TipLine {
+  const swap = props.model.tabs?.list[tabAt.value]?.swap
+  const label = line[0]?.tone === 'label' ? line[0].text : null
+  return (label && swap?.find(x => x[0]?.text === label)) || line
+}
 </script>
 
 <style module>

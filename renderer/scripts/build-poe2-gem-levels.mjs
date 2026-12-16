@@ -157,6 +157,8 @@ export function setLines (skill, pick, { same = true } = {}) {
 // Earthshatter): each set's own lines, fixed and by level, under the name its
 // tab shows. Set 0 has no name when the game gives none: the tooltip calls it
 // by the gem's name. A Hidden set is never a tab. None for a one-set skill.
+// A set with its own Attack Damage (its BaseMultiplier, by level) or crit
+// chance keeps them: the tooltip shows the picked tab's, as the game does.
 export function gemTabs (skill) {
   const sets = (skill.stat_sets ?? []).map((set, i) => ({ set, i })).filter(({ set, i }) => i === 0 || set.label?.[0] !== 'Hidden')
   const one = set => ({ stat_sets: [set] })
@@ -172,6 +174,14 @@ export function gemTabs (skill) {
       if (lines.length) levels[lvl] = lines
     }
     if (Object.keys(levels).length) tab.levels = levels
+    const damage = {}
+    for (const lvl of LEVELS) {
+      const bm = set.per_level?.[lvl]?.base_multiplier
+      if (bm) damage[lvl] = Math.round((100 + bm / 100) * 10) / 10
+    }
+    if (Object.keys(damage).length) tab.damage = damage
+    const crit = set.static?.crit_chance
+    if (crit) tab.crit = crit / 100
     return tab
   }).filter((t, n) => n === 0 || t.static || t.levels)
   return tabs.length > 1 ? tabs : null

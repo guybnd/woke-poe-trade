@@ -1,11 +1,12 @@
 <template>
   <template v-for="(p, i) in pieces" :key="i">
     <span
-      v-if="p.kw"
+      v-if="p.kw && p.kw !== self"
       :class="$style.kw"
       data-keyword
       :data-kw="p.kw"
       @mouseenter="enter($event, p.kw)"
+      @mousedown="press($event, p.kw)"
     >{{ p.text }}</span>
     <template v-else>{{ p.text }}</template>
   </template>
@@ -17,7 +18,7 @@
 // keyword tooltip.
 import { computed } from 'vue'
 import { keywords } from './keywords'
-import { openKeyword } from './keyword-stack'
+import { holdKeyword, keywordHeld, openKeyword } from './keyword-stack'
 import { tipPinned } from './tooltip'
 
 const props = defineProps<{
@@ -26,15 +27,30 @@ const props = defineProps<{
   level?: number
   // Opens on hover without Alt: drawn in a panel that takes the mouse (TipInline.vue).
   live?: boolean
+  // The keyword whose tooltip this is: its own word there opens nothing.
+  self?: string
 }>()
 
 const pieces = computed(() => keywords.value.split(props.text))
 
 function enter (e: MouseEvent, id: string) {
-  // Unpinned, the hover tooltip takes no mouse. A keyword tooltip's own words
-  // (level 0 and up) are always live.
-  if (!tipPinned.value && !props.live && (props.level ?? -1) < 0) return
-  openKeyword((props.level ?? -1) + 1, id, e.currentTarget as HTMLElement)
+  const level = props.level ?? -1
+  // Unpinned, the hover tooltip takes no mouse.
+  if (!tipPinned.value && !props.live && level < 0) return
+  // A keyword tooltip's own words open the next only once Alt has kept it.
+  if (level >= 0 && !keywordHeld(level)) return
+  openKeyword(level + 1, id, e.currentTarget as HTMLElement)
+}
+
+// Alt+click on the word keeps its keyword's tooltip open.
+function press (e: MouseEvent, id: string) {
+  if (!e.altKey) return
+  const level = props.level ?? -1
+  if (level >= 0 && !keywordHeld(level)) return
+  if (!tipPinned.value && !props.live && level < 0) return
+  e.preventDefault()
+  openKeyword(level + 1, id, e.currentTarget as HTMLElement)
+  holdKeyword(level + 1)
 }
 </script>
 

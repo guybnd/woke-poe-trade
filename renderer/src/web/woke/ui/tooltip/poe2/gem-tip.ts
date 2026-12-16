@@ -68,7 +68,15 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   // Its stat sets as the game's tabs, each with its own lines at this level;
   // they take the place of the one list of lines.
   const tabList = L?.tabs && L.tabs.length > 1
-    ? L.tabs.map(t => ({ name: t.name || name, lines: [...(t.static ?? []), ...(at != null ? t.levels?.[String(at)] ?? [] : [])].map(x => line(x, 'mod')) }))
+    ? L.tabs.map(t => {
+      // A tab's own Attack Damage and crit, as the game shows them on its tab.
+        const dmg = attack && at != null ? t.damage?.[String(at)] : undefined
+        const swap = [
+          ...(dmg != null ? [pair('Attack Damage', `${dmg}%`)] : []),
+          ...(t.crit != null ? [pair('Critical Hit Chance', `${t.crit}%`)] : [])
+        ]
+        return { name: t.name || name, lines: [...(t.static ?? []), ...(at != null ? t.levels?.[String(at)] ?? [] : [])].map(x => line(x, 'mod')), ...(swap.length ? { swap } : {}) }
+      })
     : null
   // A view that draws no tabs (Ctrl+Space's card) shows the first tab's lines.
   const statLines = tabList ? tabList[0].lines : lines.map(t => line(t, 'mod'))

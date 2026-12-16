@@ -250,7 +250,9 @@ export function tradeQuery (entry: Pick<Poe2Entry, 'name' | 'kind'>): { name?: s
 
 // `damage` and `speed`: an attack's damage and speed as % of base.
 export interface Poe2GemLevel { cost?: string, reserve?: string, cooldown?: number, damage?: number, speed?: number, lines?: string[] }
-export interface Poe2GemTab { name?: string, static?: string[], levels?: Record<string, string[]> }
+// `damage`: the set's own Attack Damage % by level (Sunder's Shockwave hits for
+// less than its Wave); `crit`: its own crit chance %. The tooltip shows the picked tab's.
+export interface Poe2GemTab { name?: string, static?: string[], levels?: Record<string, string[]>, damage?: Record<string, number>, crit?: number }
 export interface Poe2GemLevels {
   supports?: string[]
   // Seconds.

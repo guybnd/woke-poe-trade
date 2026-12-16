@@ -1,25 +1,30 @@
 <template>
-  <div :key="tick" :class="[$style.card, fresh && $style.thump]" data-craft-card>
+  <!-- As the game draws an item (Guy, 17 Dec): its header bar with name and base,
+       the art under it, then each section centred between the game's separators. -->
+  <div :key="tick" :class="[$style.card, $style[item.rarity], fresh && $style.thump]" :style="sepStyle" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
+    <header :class="[$style.head, double && $style.double, headArt && $style.headArt]" :style="headArt" data-craft-head>
+      <div :class="$style.name" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
+      <div v-if="double" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
+    </header>
     <div :class="$style.art" data-craft-art><WIcon :item="art" size="lg" title="" /></div>
-    <div :class="$style.head">
-      <div :class="[$style.name, `w-rarity-${item.rarity}`]" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
-      <div v-if="item.base !== item.name" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
-    </div>
 
-    <div v-if="stats" :class="$style.block" data-craft-weapon>
-      <div v-for="p in weaponProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: p.colour }">{{ p.value }}</b></div>
+    <!-- Its properties, in the game's order: class, quality, damage or defences. -->
+    <div :class="$style.block">
+      <div :class="$style.label">{{ item.itemClass }}</div>
+      <div v-if="item.quality" data-craft-quality><span :class="$style.label">Quality: </span><b class="w-num" :style="{ color: AUG }">+{{ item.quality }}%</b></div>
+      <div v-if="stats" data-craft-weapon>
+        <div v-for="p in weaponProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><b class="w-num" :style="{ color: p.colour === 'inherit' ? 'var(--w-text)' : p.colour }">{{ p.value }}</b></div>
+      </div>
+      <div v-if="defenceProps.length" data-craft-defence>
+        <div v-for="p in defenceProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
+      </div>
+      <div v-if="item.sockets" :class="$style.sockets">
+        <span :class="$style.label">Sockets:</span>
+        <span v-for="(s, i) in socketList" :key="i" :class="[$style.socket, s.fresh && $style.pop]" :style="{ background: s.colour }" :title="s.name" />
+      </div>
     </div>
-    <div v-if="defenceProps.length" :class="$style.block" data-craft-defence>
-      <div v-for="p in defenceProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
-    </div>
-    <div v-if="item.quality" :class="$style.block" data-craft-quality>Quality: <b class="w-num" :style="{ color: AUG }">+{{ item.quality }}%</b></div>
-    <div :class="[$style.block, $style.dim]"><span>{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></span></div>
-
-    <div v-if="item.sockets" :class="[$style.block, $style.sockets]">
-      <span :class="$style.dim">Sockets:</span>
-      <span v-for="(s, i) in socketList" :key="i" :class="[$style.socket, s.fresh && $style.pop]" :style="{ background: s.colour }" :title="s.name" />
-    </div>
+    <div :class="$style.block"><div><span :class="$style.label">Item Level: </span><b class="w-num" :class="$style.value">{{ item.itemLevel }}</b></div></div>
 
     <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>{{ item.destroyed === true ? 'Destroyed' : item.destroyed }}</div>
     <div v-if="implicits.length || item.enchant" :class="$style.block">
@@ -42,18 +47,22 @@
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
         <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
-        <span v-if="m.state === 'fractured'" :class="$style.fracChip" data-craft-fractured>Fractured</span>
-        <span v-if="m.mod?.mark?.kind === 'upgrade'" :class="$style.markChip" data-craft-mark="upgrade">Forgemarked</span>
+        <span :class="$style.chips">
+          <span v-if="m.state === 'fractured'" :class="$style.fracChip" data-craft-fractured>Fractured</span>
+          <span v-if="m.mod?.mark?.kind === 'upgrade'" :class="$style.markChip" data-craft-mark="upgrade">Forgemarked</span>
+        </span>
       </div>
       <div v-for="(p, i) in previews" :key="`p${i}`" :class="$style.preview" :style="{ '--tone': p.colour }" data-craft-preview>
-        <span :class="$style.tag">{{ p.tag }}</span><span>{{ p.text }}</span>
+        <span :class="$style.tag">{{ p.tag }}</span><span>{{ p.text }}</span><span />
       </div>
       <div v-if="!modRows.length && !previews.length" :class="$style.dim">No modifiers</div>
     </div>
 
-    <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
-    <div v-if="item.corrupted" :class="$style.corrupted" data-craft-corrupted>{{ item.enchant2 ? 'Twice Corrupted' : 'Corrupted' }}</div>
-    <div v-else-if="item.rarity !== 'unique'" :class="[$style.block, $style.dim]">{{ openText }}</div>
+    <div v-if="item.fractured || item.corrupted" :class="$style.block">
+      <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
+      <div v-if="item.corrupted" :class="$style.corrupted" data-craft-corrupted>{{ item.enchant2 ? 'Twice Corrupted' : 'Corrupted' }}</div>
+    </div>
+    <div v-if="!item.corrupted && item.rarity !== 'unique'" :class="[$style.block, $style.dim]">{{ openText }}</div>
 
     <div v-if="stats" :class="$style.dps">
       <span>Physical <b class="w-num">{{ stats.pdps.toFixed(1) }}</b></span>
@@ -73,6 +82,7 @@ import CraftText from './CraftText.vue'
 import { markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
+import { headerArt, separatorArt } from '../ui/tooltip/tip-art'
 // The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
 const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
 import { DEFENCE_LABEL, type Defences, type DefenceKey } from './defence'
@@ -138,6 +148,14 @@ const runeLines = computed(() => {
   return out
 })
 
+// The game's header bar for its rarity: two lines (name and base) for a rare or unique.
+const double = computed(() => props.item.base !== props.item.name)
+const headArt = computed(() => headerArt(props.item.rarity, double.value, { poe2: props.item.game === 'poe2' }))
+const sepStyle = computed(() => {
+  const sep = separatorArt(props.item.rarity, { poe2: props.item.game === 'poe2' })
+  return sep ? { '--sep': sep } : undefined
+})
+
 // A unique's own art when the data has it, else its base's.
 const art = computed(() => props.item.rarity === 'unique' && gameIcon(props.item.name) ? props.item.name : props.item.base)
 
@@ -191,21 +209,34 @@ const openText = computed(() => {
 </script>
 
 <style module>
-.card { position: relative; border: 1px solid var(--w-frame, var(--w-border)); background: var(--w-well, rgba(0, 0, 0, 0.35)); padding: var(--w-s2) var(--w-s3); text-align: center; font-size: var(--w-fs-md); display: flex; flex-direction: column; gap: var(--w-s2); overflow: hidden; }
-.art { display: flex; justify-content: center; padding-top: var(--w-s1); }
+/* As GameTooltip: the game's tooltip background, edge in the rarity's colour. */
+.card { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; position: relative; border: 1px solid rgba(var(--tip-rgb), 0.55); background: var(--w-tip-bg, rgba(6, 5, 4, 0.96)); text-align: center; font-family: var(--w-head); font-size: var(--w-fs-md); line-height: 1.3; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+.normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; }
+.magic { --tip: var(--w-r-magic); --tip-rgb: 136, 136, 255; }
+.rare { --tip: var(--w-r-rare); --tip-rgb: 255, 255, 119; }
+.unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
+/* The header bar: the game's art (ends fixed, middle repeated), else a colour band. */
+.head { padding: 5px 34px; color: var(--tip); background: linear-gradient(90deg, rgba(var(--tip-rgb), 0.08), rgba(var(--tip-rgb), 0.26) 22%, rgba(var(--tip-rgb), 0.26) 78%, rgba(var(--tip-rgb), 0.08)); border-bottom: 1px solid rgba(var(--tip-rgb), 0.7); }
+.headArt { display: flex; flex-direction: column; justify-content: center; min-height: 34px; padding: 2px 34px; background-position: left center, right center, center; background-size: auto 100%; background-repeat: no-repeat, no-repeat, repeat-x; border-bottom: 0; }
+.headArt.double { min-height: 54px; padding: 2px 46px; }
+.name { font-size: var(--w-fs-xl, var(--w-fs-lg)); line-height: 1.2; }
+.base { font-size: var(--w-fs-xl, var(--w-fs-lg)); line-height: 1.2; }
+.art { display: flex; justify-content: center; padding: var(--w-s2) 0 var(--w-s1); }
 .art :global(img) { width: auto !important; height: 5.5rem !important; max-width: 60%; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7)); }
-.head { display: flex; flex-direction: column; border-bottom: 1px solid var(--w-border); padding-bottom: var(--w-s1); }
-.name { font-family: var(--w-head); font-size: var(--w-fs-lg); font-weight: 600; }
-.base { font-family: var(--w-head); }
-.block { display: flex; flex-direction: column; gap: 2px; }
-.block + .block { border-top: 1px solid var(--w-border); padding-top: var(--w-s1); }
+.block { display: flex; flex-direction: column; gap: 2px; padding: 5px var(--w-s2); }
+/* The game's separator between sections, else a line fading at both ends. */
+.block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), 0.5), transparent) top / 80% 1px no-repeat; padding-top: 9px; }
+.label { color: var(--w-faint, #7f7f7f); }
+.value { color: var(--w-text); }
 .dim { color: var(--w-text-dim); font-size: var(--w-fs-sm); }
-.sockets { flex-direction: row; justify-content: center; align-items: center; gap: var(--w-s2); }
+.sockets { display: flex; justify-content: center; align-items: center; gap: var(--w-s2); }
 .socket { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid var(--w-frame-hi, #8a6d33); display: inline-block; }
 .implicit { color: var(--w-r-magic, #8888ff); }
 .enchant { color: var(--w-mod-enchant); }
-.rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; }
-.mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+.rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; }
+/* The tag in a left gutter and the chips in a right one as wide: the line stays centred, as in game. */
+.mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; align-items: baseline; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+.chips { display: flex; justify-content: flex-end; align-self: center; min-width: 0; }
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
@@ -222,10 +253,10 @@ const openText = computed(() => {
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
 .marked { color: #e0624f; font-style: italic; box-shadow: inset 3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
 .markChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #f08a78; border: 1px solid rgba(224, 98, 79, 0.6); background: rgba(224, 98, 79, 0.15); }
-.preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
+.preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
 .corrupted { color: var(--w-mod-corrupted); font-weight: 600; }
 .destroyed { position: absolute; inset: 40% 10% auto; z-index: 3; padding: var(--w-s2); text-align: center; font-family: var(--w-head); font-size: 1.6em; color: #ff5a4a; border: 2px solid #ff5a4a; background: rgba(20, 0, 0, 0.85); transform: rotate(-6deg); pointer-events: none; }
-.dps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--w-s1) var(--w-s3); border-top: 1px solid var(--w-border); padding-top: var(--w-s1); color: var(--w-text-dim); position: relative; font-size: var(--w-fs-sm); }
+.dps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--w-s1) var(--w-s3); border-top: 1px solid rgba(var(--tip-rgb), 0.3); padding: var(--w-s1) var(--w-s2); color: var(--w-text-dim); position: relative; font-size: var(--w-fs-sm); }
 .dps b { color: var(--w-text); }
 .total { font-size: var(--w-fs-md); }
 .float { position: absolute; right: 0; top: -4px; font-weight: 700; animation: floatUp 1.4s var(--w-ease, ease-out) forwards; }

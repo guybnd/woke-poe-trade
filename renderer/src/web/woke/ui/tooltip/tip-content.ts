@@ -25,7 +25,9 @@ export interface TipModel {
   art?: string
   // A skill's stat sets as the game's tabs ("Slam", "Explosion"): drawn in
   // place of section `at`, the first tab's lines shown until another is picked.
-  tabs?: { at: number, list: Array<{ name: string, lines: TipLine[] }> }
+  // `swap`: lines elsewhere in the tooltip that read differently on that tab
+  // ("Attack Damage: 133%" on Sunder's Shockwave), matched by their label.
+  tabs?: { at: number, list: Array<{ name: string, lines: TipLine[], swap?: TipLine[] }> }
   // Sections drawn left-aligned, as the game draws a PoE 2 gem's properties.
   left?: number[]
   // The item's icon in the header's corner, as the game draws a PoE 2 gem.

@@ -19,7 +19,9 @@ export class OverlayVisibility {
       // held, not a fresh "hide the overlay" press.
       if (isOwnAltEvent()) return
       if (isSnipKey(e)) this.overlay.armSnipHold()
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && e.keycode === UiohookKey.Alt) {
+      // Not while the overlay has the focus (Ctrl+Space's search, a pinned
+      // tooltip): there Alt pins tooltips and Alt+click keeps a keyword's.
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && e.keycode === UiohookKey.Alt && !this.overlay.isInteractable) {
         this.makeInvisible()
       } else {
         this.makeVisible()

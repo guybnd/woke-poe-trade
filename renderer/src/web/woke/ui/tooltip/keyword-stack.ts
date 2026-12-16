@@ -1,6 +1,8 @@
 // The keyword tooltips open over a pinned tooltip (KeywordTips.vue): hovering
-// an underlined word opens its keyword's, and a keyword's own underlined words
-// open the next, as in the game. Level 0 is a keyword of the pinned tooltip.
+// an underlined word shows its keyword's tooltip while the pointer stays on the
+// word or the tooltip. Alt+click on it (or its word) keeps it (held), and only a
+// held one's own underlined words open the next. Level 0 is a keyword of
+// the pinned tooltip.
 import { shallowRef } from 'vue'
 
 export interface OpenKeyword {
@@ -8,6 +10,8 @@ export interface OpenKeyword {
   // The underlined word that opened it, to place it beside and to keep it
   // open while the pointer is on it.
   from: HTMLElement
+  // Alt+clicked: it stays when the pointer leaves, and its own words open the next keyword.
+  held?: boolean
 }
 
 export const keywordStack = shallowRef<OpenKeyword[]>([])
@@ -20,6 +24,19 @@ export function openKeyword (level: number, id: string, from: HTMLElement) {
     return
   }
   keywordStack.value = [...now.slice(0, level), { id, from }]
+}
+
+/** Alt+click on the keyword tooltip at `level` (or its word): it stays open. */
+export function holdKeyword (level: number) {
+  const now = keywordStack.value
+  const k = now[level]
+  if (!k || k.held) return
+  keywordStack.value = [...now.slice(0, level), { ...k, held: true }, ...now.slice(level + 1)]
+}
+
+/** Whether the keyword tooltip at `level` is kept, so its words are live. */
+export function keywordHeld (level: number): boolean {
+  return !!keywordStack.value[level]?.held
 }
 
 export function closeKeywords (from = 0) {

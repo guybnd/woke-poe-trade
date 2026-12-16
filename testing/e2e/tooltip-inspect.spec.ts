@@ -70,8 +70,37 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('auto')
   await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Let go')
   await word.hover()
-  await expect(overlay.page.locator('[data-keyword-tip]')).toBeVisible()
+  const kws = overlay.page.locator('[data-keyword-tip]')
+  await expect(kws).toBeVisible()
   await overlay.snap('poe2 hover tooltip, pinned, keyword open')
+  // Guy (17 Dec): it opens above its word, never under the pointer, so it can't
+  // chain into the next one by itself.
+  const wordBox = (await word.boundingBox())!
+  const kwBox = (await kws.first().boundingBox())!
+  expect(kwBox.y + kwBox.height).toBeLessThanOrEqual(wordBox.y + 1)
+  // Not kept: its own words open nothing, and it has no close button.
+  const inner = kws.first().locator('[data-keyword]').first()
+  if (await inner.count()) {
+    await inner.hover()
+    await overlay.page.waitForTimeout(100)
+    await expect(kws).toHaveCount(1)
+  }
+  await expect(kws.first().locator('[data-tip-close]')).toHaveCount(0)
+  await expect(kws.first()).toContainText('click: keep open')
+  // Not kept, it closes the moment the pointer leaves, as the game's do (Guy, 17 Dec).
+  await overlay.page.mouse.move(4, 4)
+  await expect(kws).toHaveCount(0, { timeout: 150 })
+  // Alt+click keeps it: it stays with the pointer gone, and gets an X.
+  await word.hover()
+  await word.click({ modifiers: ['Alt'] })
+  await expect(kws.first()).toHaveAttribute('data-kw-held', 'true')
+  await overlay.page.mouse.move(4, 4)
+  await overlay.page.waitForTimeout(400)
+  await expect(kws).toHaveCount(1)
+  await kws.first().locator('[data-tip-close]').click()
+  await expect(kws).toHaveCount(0)
+  // The pinned tooltip has its own X.
+  await expect(tip.locator(':scope > [data-tip-close]')).toBeVisible()
 
   // Esc lets it go; the palette stays open.
   await overlay.page.keyboard.press('Escape')
@@ -137,6 +166,13 @@ test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async
     // The item class the game names first.
     if (look.has) await expect(tip).toContainText(look.has)
     if (look.frame.startsWith('gem-')) {
+      // The uncut-gem badge sits in the header's corner, clear of the icon (Guy, 17 Dec).
+      const badge = tip.locator('header [data-tip="gem-source"]')
+      if (await badge.count()) {
+        const b = (await badge.boundingBox())!
+        const icon = (await tip.locator('header img').first().boundingBox())!
+        expect(b.x).toBeGreaterThan(icon.x + icon.width)
+      }
       // The skill tooltip: "Level:" in its lines, and no level bar.
       await expect(tip).toContainText('Level:')
       expect(await tip.evaluate(el => getComputedStyle(el.querySelector('header')!).textAlign)).toBe('left')
