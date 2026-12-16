@@ -4,6 +4,7 @@
 // item (searing / tangled) and names each mod, so these are read from the mod's
 // trade stat, roll range and name.
 import { shallowRef } from 'vue'
+import { isPoe2Data } from '@/assets/data'
 import type { ListingItem, ListingMod } from './listing-tip'
 import type { ShownRow } from './eldritch-roll'
 
@@ -107,9 +108,10 @@ const INFLUENCE: Array<[RegExp, string]> = [
 const INCURSION = /\b(?:Citaqualotl|Guatelitzi|Matatl|Puhuarte|Tacati|Topotante|Xopec)/
 const BETRAYAL = /^(?:Chosen|of the Order)$|\b(?:Aisling|Cameria|Elreon|Gravicius|Guff|Haku|Hillock|It That Fled|Janus|Jorgin|Korell|Leo|Riker|Rin|Tora|Vagan|Vorici)\b/
 
-/** A mod from a league mechanic or an influence, by its name, as the price check marks it. */
+/** A mod from a league mechanic or an influence, by its name, as the price check marks it.
+ *  PoE 1 only: PoE 2 has no influence, and its own names ("Hunter's" Accuracy) aren't one. */
 export function modSource (mod: ListingMod): ModSource | undefined {
-  if (typeof mod === 'string') return undefined
+  if (typeof mod === 'string' || isPoe2Data()) return undefined
   const name = mod.mods?.[0]?.name
   if (!name) return undefined
   if (name === 'Veiled') return { icon: '/images/veiled.png', label: 'Veiled modifier' }
