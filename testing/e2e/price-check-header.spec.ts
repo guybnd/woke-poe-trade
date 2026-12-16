@@ -33,8 +33,12 @@ async function captionFits (panel: Locator, chip: Locator) {
   })
   expect(capTop).toBeGreaterThanOrEqual(name.y + name.height - 1)
   expect(box.y).toBeGreaterThan(capTop)
-  // The caption is no wider than its chip, so it never runs into the next chip's
-  // ("CORRUPTEDRARITY" over a short "Not", Guy 16 Dec).
+  await captionInsideChip(chip)
+}
+
+// The caption is no wider than its chip, so it never runs into the next chip's
+// ("CORRUPTEDRARITY" over a short "Not", Guy 16 Dec).
+async function captionInsideChip (chip: Locator) {
   const { cap, chipWidth } = await chip.evaluate(el => {
     const cs = getComputedStyle(el, '::before')
     const probe = document.createElement('span')
@@ -48,7 +52,22 @@ async function captionFits (panel: Locator, chip: Locator) {
     return { cap, chipWidth: el.getBoundingClientRect().width }
   })
   expect(cap).toBeGreaterThan(10)
-  expect(cap).toBeLessThanOrEqual(chipWidth)
+  expect(cap).toBeLessThanOrEqual(chipWidth + 0.5)
+}
+
+// The chip grows to its caption, whatever the font: Windows draws the caption wider than CI's
+// Linux fonts do, so a long caption stands in for it. Centred over the chip, and clear of the next.
+async function chipHoldsLongCaption (chip: Locator) {
+  const before = (await chip.boundingBox())!.width
+  await chip.evaluate(el => el.setAttribute('data-caption', 'Corrupted corrupted'))
+  await captionInsideChip(chip)
+  const r = await chip.evaluate(el => {
+    const cs = getComputedStyle(el, '::before')
+    return { justify: cs.justifySelf, width: el.getBoundingClientRect().width }
+  })
+  expect(r.justify).toBe('center')
+  expect(r.width).toBeGreaterThan(before)
+  await chip.evaluate(el => el.setAttribute('data-caption', 'Corrupted'))
 }
 
 test('PoE 1: the league is in the middle of the bar, and captions name the corrupted and rarity chips', async ({ overlay }) => {
@@ -64,6 +83,7 @@ test('PoE 1: the league is in the middle of the bar, and captions name the corru
   expect(await caption(rarity)).toBe('"Rarity"')
   await captionFits(panel, corrupted)
   await captionFits(panel, rarity)
+  await chipHoldsLongCaption(corrupted)
   // PoE 1's rate stays in chaos, with the orb and no swap arrows.
   const rate = win.locator('[data-price-title] img[alt="Divine Orb"]')
   if (await rate.count()) await expect(rate.locator('xpath=..')).toHaveText(/^\d+ c$/)
@@ -97,6 +117,7 @@ test('PoE 2: the divine rate is an orb and its exalts, a click shows it in chaos
   await expect(corrupted).toBeVisible()
   expect(await caption(corrupted)).toBe('"Corrupted"')
   await captionFits(panel, corrupted)
+  await chipHoldsLongCaption(corrupted)
 })
 
 test('PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens its menu', async ({ overlay, fakeApp }) => {
