@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -25,6 +25,19 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-16T12:28:45.501Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-16T12:34:14.197Z'
+    comment: >-
+      Price card (mock A/B/C) built on branch rule-card-redesign (7bb3d7b86e):
+      item art + rarity-coloured name with base under it, page/section of one
+      name read once, uncertain rules as one chip (maybeLabel in rule-conds.ts),
+      (i) icons behind a title switch (fold alt-f.help), bigger needle knob when
+      draggable, Can be art 28px, no Average row for one counted unique. Tests:
+      can-be.test.ts (new case fails on master), altf-maybe.test.ts, e2e
+      altf-card-head.spec.ts (PoE 1 Studded Belt, PoE 2 Eternal Spark). CI
+      running. Rare card mock D waiting on Guy.
+    id: a-2026-12-16t12-34-14-197z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
