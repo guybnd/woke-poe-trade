@@ -86,6 +86,7 @@
               :previews="previews" :preview-dps="previewDps"
               :free="free" :burst="burst"
               :defence="defence" :prev-defence="prevDefence"
+              :base-stats="baseStats" :base-defence="baseDefence"
               @pick="m => held ? slam(m ?? undefined) : m && focusMod(m)"
               @menu="openMenu" />
           </div>
@@ -1125,6 +1126,9 @@ const statLines = (i: SimItem, t = transform.value, extraRunes: string[] = []) =
 const stats = computed(() => item.value && weaponBase.value ? weaponWith(withQ(weaponBase.value, item.value), statLines(item.value)) : null)
 const prevStats = computed(() => prevItem.value && weaponBase.value ? weaponWith(withQ(weaponBase.value, prevItem.value), statLines(prevItem.value)) : null)
 const defence = computed(() => item.value && defenceBase.value ? defenceWith(withQ(defenceBase.value, item.value), statLines(item.value)) : null)
+// The base item's own numbers, no mods and no quality: shown before the total (Guy, 17 Dec).
+const baseStats = computed(() => weaponBase.value ? weaponWith({ ...weaponBase.value, quality: 0, fixed: [] }, []) : null)
+const baseDefence = computed(() => defenceBase.value ? defenceWith({ ...defenceBase.value, quality: 0, fixed: [] }, []) : null)
 const prevDefence = computed(() => prevItem.value && defenceBase.value ? defenceWith(withQ(defenceBase.value, prevItem.value), statLines(prevItem.value)) : null)
 
 // The Divine view

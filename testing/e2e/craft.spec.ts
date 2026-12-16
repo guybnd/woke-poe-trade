@@ -112,7 +112,9 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change one, and what a Divine does', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-art] img')).toBeVisible()
-  await expect(win.locator('[data-craft-defence]')).toContainText('Energy Shield: 10')
+  // The base's own Energy Shield first, then the total (Guy, 17 Dec).
+  await expect(win.locator('[data-craft-defence]')).toContainText(/Energy Shield: \d+ → 1050/)
+  expect(Number(await win.locator('[data-craft-defence] [data-craft-base]').textContent())).toBeLessThan(1050)
 
   // Pick an orb up and slam it on the item.
   await win.locator('[data-craft-action="exalt"]').click()
@@ -461,17 +463,19 @@ test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tendi
 })
 
 // The card as the game draws an item (Guy, 17 Dec): the rarity's header bar
-// with name and base first, the art under it, sections between separators.
+// with name and base and a small art beside them, sections between separators.
 for (const [game, fixture, dir] of [['poe1', 'items/rare-body-armour-tiers.txt', '/images/item-frame/'], ['poe2', 'poe2/RareRingResLife.txt', '/images/item-frame/poe2/']] as const) {
-  test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: the card has the game's header bar, the art under it`, async ({ overlay }) => {
+  test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: the card has the game's header bar with a small art beside the name`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
     const card = win.locator('[data-craft-card]')
     const head = card.locator('[data-craft-head]')
     await expect(head).toHaveAttribute('style', new RegExp(`${dir.replace(/\//g, '\\/')}header-double-rare-left\\.png`))
     await expect(card).toHaveAttribute('style', new RegExp(`separator-rare\\.png`))
+    // The art: a small icon on the header bar, left of the name (Guy's pick B).
     const h = (await head.boundingBox())!
-    const art = (await card.locator('[data-craft-art]').boundingBox())!
-    expect(art.y).toBeGreaterThanOrEqual(h.y + h.height - 1)
+    const art = (await head.locator('[data-craft-art] img').boundingBox())!
+    expect(art.height).toBeLessThanOrEqual(h.height)
+    expect(art.x + art.width).toBeLessThanOrEqual((await head.getByText(game === 'poe2' ? 'Glyph Turn' : 'Doom Shell').boundingBox())!.x)
     // Mod lines centred: a line's middle is the card's.
     const c = (await card.boundingBox())!
     const line = (await card.locator('[data-craft-mod] > span:nth-child(2)').first().boundingBox())!
@@ -479,3 +483,9 @@ for (const [game, fixture, dir] of [['poe1', 'items/rare-body-armour-tiers.txt',
     await test.info().attach(`craft-card-${game}.png`, { body: await card.screenshot(), contentType: 'image/png' })
   })
 }
+
+test('Craft, PoE 2: a body armour shows its base Energy Shield before the total', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/FracturedFireResBody.txt', 'poe2')
+  await expect(win.locator('[data-craft-defence]')).toContainText(/Energy Shield: \d+ → 312/)
+  expect(Number(await win.locator('[data-craft-defence] [data-craft-base]').first().textContent())).toBeLessThan(312)
+})

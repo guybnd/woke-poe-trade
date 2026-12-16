@@ -1,23 +1,26 @@
 <template>
-  <!-- As the game draws an item (Guy, 17 Dec): its header bar with name and base,
-       the art under it, then each section centred between the game's separators. -->
+  <!-- As the game draws an item (Guy, 17 Dec): its header bar with a small art
+       beside the name and base (his pick B), then each section centred between
+       the game's separators. -->
   <div :key="tick" :class="[$style.card, $style[item.rarity], fresh && $style.thump]" :style="sepStyle" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
     <header :class="[$style.head, double && $style.double, headArt && $style.headArt]" :style="headArt" data-craft-head>
-      <div :class="$style.name" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
-      <div v-if="double" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
+      <span :class="$style.art" data-craft-art><WIcon :item="art" size="lg" title="" /></span>
+      <span :class="$style.names">
+        <span :class="$style.name" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</span>
+        <span v-if="double" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></span>
+      </span>
     </header>
-    <div :class="$style.art" data-craft-art><WIcon :item="art" size="lg" title="" /></div>
 
     <!-- Its properties, in the game's order: class, quality, damage or defences. -->
     <div :class="$style.block">
       <div :class="$style.label">{{ item.itemClass }}</div>
       <div v-if="item.quality" data-craft-quality><span :class="$style.label">Quality: </span><b class="w-num" :style="{ color: AUG }">+{{ item.quality }}%</b></div>
       <div v-if="stats" data-craft-weapon>
-        <div v-for="p in weaponProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><b class="w-num" :style="{ color: p.colour === 'inherit' ? 'var(--w-text)' : p.colour }">{{ p.value }}</b></div>
+        <div v-for="p in weaponProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><template v-if="p.base"><b class="w-num" :class="$style.value">{{ p.base }}</b><span :class="$style.label"> → </span></template><b class="w-num" :style="{ color: p.colour === 'inherit' ? 'var(--w-text)' : p.colour }">{{ p.value }}</b></div>
       </div>
       <div v-if="defenceProps.length" data-craft-defence>
-        <div v-for="p in defenceProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
+        <div v-for="p in defenceProps" :key="p.label"><span :class="$style.label">{{ p.label }}: </span><template v-if="p.base != null"><b class="w-num" :class="$style.value" data-craft-base>{{ p.base }}</b><span :class="$style.label"> → </span></template><b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
       </div>
       <div v-if="item.sockets" :class="$style.sockets">
         <span :class="$style.label">Sockets:</span>
@@ -107,6 +110,9 @@ const props = defineProps<{
   burst: string
   defence?: Defences | null
   prevDefence?: Defences | null
+  // The base item's own numbers (no mods, no quality), shown before the total.
+  baseStats?: WeaponStats | null
+  baseDefence?: Defences | null
 }>()
 const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent] }>()
 
@@ -116,6 +122,7 @@ const defenceProps = computed(() => {
   return (['ar', 'ev', 'es'] as DefenceKey[]).filter(k => d[k]).map(k => ({
     label: DEFENCE_LABEL[k],
     value: d[k],
+    base: props.baseDefence && props.baseDefence[k] !== d[k] ? props.baseDefence[k] : null,
     delta: props.fresh && props.prevDefence ? d[k] - props.prevDefence[k] : 0
   }))
 })
@@ -126,14 +133,21 @@ const AUG = 'var(--w-mod-crafted)'
 const weaponProps = computed(() => {
   const s = props.stats
   if (!s) return []
-  const out: Array<{ label: string, value: string, colour: string }> = []
+  const b = props.baseStats
+  const out: Array<{ label: string, value: string, colour: string, base?: string }> = []
+  // The base's own value first when the mods changed it.
+  const was = (now: string, then: string | undefined) => then && then !== now ? then : undefined
   for (const [type, hit] of Object.entries(s.damage)) {
     if (!hit) continue
     const aug = type === 'physical' ? s.aug.physical : true
-    out.push({ label: `${type[0].toUpperCase()}${type.slice(1)} Damage`, value: `${hit[0]}-${hit[1]}`, colour: type === 'physical' ? (aug ? AUG : 'inherit') : ELE[type] })
+    const value = `${hit[0]}-${hit[1]}`
+    const own = type === 'physical' && b?.damage.physical ? `${b.damage.physical[0]}-${b.damage.physical[1]}` : undefined
+    out.push({ label: `${type[0].toUpperCase()}${type.slice(1)} Damage`, value, colour: type === 'physical' ? (aug ? AUG : 'inherit') : ELE[type], base: was(value, own) })
   }
-  out.push({ label: 'Critical Hit Chance', value: `${s.crit.toFixed(2)}%`, colour: s.aug.crit ? AUG : 'inherit' })
-  out.push({ label: 'Attacks per Second', value: s.aps.toFixed(2), colour: s.aug.aps ? AUG : 'inherit' })
+  const crit = `${s.crit.toFixed(2)}%`
+  out.push({ label: 'Critical Hit Chance', value: crit, colour: s.aug.crit ? AUG : 'inherit', base: was(crit, b && `${b.crit.toFixed(2)}%`) })
+  const aps = s.aps.toFixed(2)
+  out.push({ label: 'Attacks per Second', value: aps, colour: s.aug.aps ? AUG : 'inherit', base: was(aps, b?.aps.toFixed(2)) })
   return out
 })
 const socketList = computed(() => Array.from({ length: props.item.sockets }, (_, i) => {
@@ -217,12 +231,15 @@ const openText = computed(() => {
 .unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
 /* The header bar: the game's art (ends fixed, middle repeated), else a colour band. */
 .head { padding: 5px 34px; color: var(--tip); background: linear-gradient(90deg, rgba(var(--tip-rgb), 0.08), rgba(var(--tip-rgb), 0.26) 22%, rgba(var(--tip-rgb), 0.26) 78%, rgba(var(--tip-rgb), 0.08)); border-bottom: 1px solid rgba(var(--tip-rgb), 0.7); }
-.headArt { display: flex; flex-direction: column; justify-content: center; min-height: 34px; padding: 2px 34px; background-position: left center, right center, center; background-size: auto 100%; background-repeat: no-repeat, no-repeat, repeat-x; border-bottom: 0; }
+.headArt { display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 34px; padding: 2px 34px; background-position: left center, right center, center; background-size: auto 100%; background-repeat: no-repeat, no-repeat, repeat-x; border-bottom: 0; }
 .headArt.double { min-height: 54px; padding: 2px 46px; }
+/* The art: a small icon left of the name and base, as a PoE 2 skill gem's tooltip has it (Guy's pick B). */
+.head { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--w-s2); }
+.names { display: flex; flex-direction: column; min-width: 0; }
 .name { font-size: var(--w-fs-xl, var(--w-fs-lg)); line-height: 1.2; }
 .base { font-size: var(--w-fs-xl, var(--w-fs-lg)); line-height: 1.2; }
-.art { display: flex; justify-content: center; padding: var(--w-s2) 0 var(--w-s1); }
-.art :global(img) { width: auto !important; height: 5.5rem !important; max-width: 60%; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7)); }
+.art { display: flex; flex: none; align-items: center; }
+.art :global(img) { width: auto !important; height: auto !important; max-height: 2.6rem; max-width: 2rem; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9)); }
 .block { display: flex; flex-direction: column; gap: 2px; padding: 5px var(--w-s2); }
 /* The game's separator between sections, else a line fading at both ends. */
 .block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), 0.5), transparent) top / 80% 1px no-repeat; padding-top: 9px; }
