@@ -135,6 +135,11 @@ function onWheel (e: WheelEvent) {
 /* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
 .sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
 .besideBadge { right: 46px; }
+
+/* The badge and rings sit in the header's corner, not in the icon's grid cell
+ * (an absolute grid child is placed in its own cell otherwise). */
+.gemHead > :global([data-tip="gem-source"]), .gemHead > .sockets { grid-column: 1 / -1; grid-row: 1 / -1; }
+.gemHead > :global([data-tip="gem-source"]) { top: 8px; transform: none; }
 .sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 </style>

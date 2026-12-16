@@ -91,7 +91,7 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   await word.hover()
   await word.click({ modifiers: ['Alt'] })
   await expect(kws.first()).toHaveAttribute('data-kw-held', 'true')
-  await tip.locator('header').first().hover()
+  await overlay.page.mouse.move(4, 4)
   await overlay.page.waitForTimeout(400)
   await expect(kws).toHaveCount(1)
   await kws.first().locator('[data-tip-close]').click()
@@ -163,6 +163,13 @@ test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async
     // The item class the game names first.
     if (look.has) await expect(tip).toContainText(look.has)
     if (look.frame.startsWith('gem-')) {
+      // The uncut-gem badge sits in the header's corner, clear of the icon (Guy, 17 Dec).
+      const badge = tip.locator('header [data-tip="gem-source"]')
+      if (await badge.count()) {
+        const b = (await badge.boundingBox())!
+        const icon = (await tip.locator('header img').first().boundingBox())!
+        expect(b.x).toBeGreaterThan(icon.x + icon.width)
+      }
       // The skill tooltip: "Level:" in its lines, and no level bar.
       await expect(tip).toContainText('Level:')
       expect(await tip.evaluate(el => getComputedStyle(el.querySelector('header')!).textAlign)).toBe('left')

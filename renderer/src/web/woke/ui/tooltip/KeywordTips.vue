@@ -159,11 +159,11 @@ onUnmounted(() => {
   background-repeat: no-repeat, no-repeat, repeat-x;
   border-bottom: 0;
 }
-/* Closes a kept tooltip: a small round button on its top right corner. */
+/* Closes a kept tooltip: a small round button in its top right corner. */
 .close {
   position: absolute;
-  top: -9px;
-  right: -9px;
+  top: 4px;
+  right: 4px;
   z-index: 2;
   display: grid;
   place-items: center;
