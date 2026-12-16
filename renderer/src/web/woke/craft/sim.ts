@@ -151,7 +151,7 @@ function removable (item: SimItem, pool: ModPool, action: CraftAction, omens: Cr
 export interface PressResult { item: SimItem, note: string, odds: string }
 
 /** One press of `action` on the item: a real result, drawn at random. null when it can't be used. */
-export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2' }): PressResult | null {
+export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2', socketable?: boolean }): PressResult | null {
   if (item.corrupted) return null
   const check = outcomeOf(item, pool, action, omens)
   if (!check.ok) return null
@@ -265,13 +265,14 @@ export function freeOf (item: CraftItem): Record<Gen, number> {
 }
 
 /** The Vaal Orb's outcomes, as the window lists them. Their odds aren't in our data. */
-export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[]): Array<{ id: string, label: string, list?: string[] }> {
+export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], socketable = true): Array<{ id: string, label: string, list?: string[] }> {
   if (game === 'poe2') {
+    // A socket only where runes go: not on flasks, charms, jewels or jewellery.
     return [
       { id: 'none', label: 'No change: only Corrupted' },
       { id: 'enchant', label: 'Gains a corrupted enchantment', list: enchants },
       { id: 'reroll', label: 'Up to half of its modifiers rerolled' },
-      { id: 'socket', label: 'Gains a rune socket' }
+      ...(socketable ? [{ id: 'socket', label: 'Gains a rune socket' }] : [])
     ]
   }
   return [
@@ -282,9 +283,9 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[]): Arr
   ]
 }
 
-function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2' }): PressResult {
+function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2', socketable?: boolean }): PressResult {
   const odds = 'Which outcome: not in our data, each taken as equally likely'
-  const list = corruptOutcomes(extra.game, extra.corruptions ?? []).filter(o => o.id !== 'enchant' || o.list?.length)
+  const list = corruptOutcomes(extra.game, extra.corruptions ?? [], extra.socketable ?? true).filter(o => o.id !== 'enchant' || o.list?.length)
   const o = one(list, rnd)
   const done: SimItem = { ...item, corrupted: true }
   switch (o.id) {

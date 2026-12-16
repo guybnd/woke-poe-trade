@@ -17,9 +17,9 @@
       <!-- Undo, redo, and every step so far -->
       <div :class="$style.bar">
         <div class="w-actions">
-          <button class="w-btn" :disabled="pos === 0" title="Undo (Ctrl + Z)" data-craft-undo @click="go(pos - 1)"><i class="fas fa-undo" /> Undo</button>
-          <button class="w-btn" :disabled="pos >= steps.length - 1" title="Redo (Ctrl + Y)" data-craft-redo @click="go(pos + 1)"><i class="fas fa-redo" /> Redo</button>
-          <button class="w-btn" :disabled="steps.length < 2" title="Back to the item as you copied it; the steps are cleared" data-craft-reset @click="reset"><i class="fas fa-history" /> Back to my item</button>
+          <button class="w-btn" :disabled="pos === 0" data-craft-undo @click="go(pos - 1)"><i class="fas fa-undo" /> Undo</button>
+          <button class="w-btn" :disabled="pos >= steps.length - 1" data-craft-redo @click="go(pos + 1)"><i class="fas fa-redo" /> Redo</button>
+          <button class="w-btn" :disabled="steps.length < 2" data-craft-reset @click="reset"><i class="fas fa-history" /> Back to my item</button>
         </div>
         <div :class="$style.steps" data-craft-steps>
           <button
@@ -33,7 +33,7 @@
             <span v-if="!s.used">{{ s.label }}</span>
           </button>
         </div>
-        <div v-if="spent.count" class="w-dim" :class="$style.small" title="What the steps up to here used, at poe.ninja prices" data-craft-spent>
+        <div v-if="spent.count" class="w-dim" :class="$style.small" data-craft-spent>
           Used {{ spent.count }} · <WPrice :chaos="spent.chaos" />
         </div>
       </div>
@@ -73,7 +73,6 @@
         <div :class="$style.left">
           <div
             :class="[$style.drop, held && $style.armed]"
-            :title="held && action ? `Click to use ${action.name} · right-click or Esc to put it down` : undefined"
             data-craft-drop
             @click="held && slam()">
             <CraftItemCard
@@ -92,8 +91,8 @@
               <div class="grow min-w-0">
                 <div :class="$style.pickedName">
                   <span v-item-tip="{ name: action.name }">{{ action.name }}</span>
-                  <span v-if="action.minLevel" :class="[$style.chip, $style.badge]" style="--tone: var(--w-accent)" :title="`Rolls only modifiers of level ${action.minLevel} or more`">lvl {{ action.minLevel }}+</span>
-                  <i v-if="outcome.notes.length" class="fas fa-info-circle w-dim" :title="outcome.notes.join('\n')" data-craft-notes />
+                  <span v-if="action.minLevel" :class="[$style.chip, $style.badge]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
+                  <i v-if="outcome.notes.length" :class="$style.help" :title="outcome.notes.join('\n')" data-craft-notes>?</i>
                 </div>
               </div>
               <WPrice :chaos="price(action.name)" />
@@ -145,8 +144,8 @@
               </button>
             </div>
           </div>
-          <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" :title="steps[pos].odds" data-craft-last>
-            <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press</div>
+          <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" data-craft-last>
+            <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds" @click.stop>?</i></div>
             <div><CraftText :text="steps[pos].note" /></div>
           </div>
         </div>
@@ -167,7 +166,7 @@
               <div v-for="side in SIDES" :key="side" :class="[$style.side, shut[`side|${side}`] && $style.shut]" :data-craft-side="side">
                 <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
                 <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, shut[`m|${side}|${g.state}`] && $style.shut]" :data-craft-group="g.state">
-                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" :title="hasChances(outcome) ? '' : 'Each mod\'s spawn weight against every mod this item can roll. Opening a row splits it by tier.'">{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }}</span></div>
+                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers." @click.stop>?</i></span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
@@ -190,8 +189,8 @@
                         <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
                         <span :class="t.chance ? $style.barCell : undefined"><span v-if="t.chance" :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
                         <span v-if="t.onItem" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)">on item</span>
-                        <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]" :title="`Needs item level ${t.level}`">too high</span>
-                        <span v-else-if="t.belowGrade" :class="[$style.chip, $style.badge]" title="Under this orb's minimum level">below</span>
+                        <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]">too high</span>
+                        <span v-else-if="t.belowGrade" :class="[$style.chip, $style.badge]">below</span>
                         <span v-else class="w-num" :class="$style.chance">{{ t.chance != null ? pct(t.chance) : '' }}</span>
                       </div>
                     </div>
@@ -206,12 +205,12 @@
           <template v-else-if="tab === 'bones'">
             <div :class="$style.sides">
             <section v-for="side in SIDES" :key="side" :class="[$style.group, shut[`b|${side}`] && $style.shut]" :data-craft-bones="side">
-              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`b|${side}`]" /></span><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote" title="A bone adds one unrevealed; the Well of Souls shows three and you keep one. No one publishes their odds, so each counts as equally likely.">chance to be shown · equal odds</span></div>
+              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`b|${side}`]" /></span><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
               <div v-for="r in bones[side]" :key="r.key" :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]" data-craft-bone>
                 <span />
                 <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
                 <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
-                <span class="w-num" :class="[$style.chance, r.chance && $style.pill]" :title="r.chance ? 'Chance to be one of the three shown' : ''">{{ r.chance ? pct(r.chance) : '' }}</span>
+                <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
               </div>
             </section>
             </div>
@@ -243,8 +242,8 @@
 
           <!-- Divine Orb: each number's place in its range, and what a reroll does to the totals -->
           <template v-else-if="tab === 'rolls'">
-            <table v-if="divineStats.length" :class="$style.divine" title="Worst and best: every number at its low or high end. Typical: the middle of 600 Divines." data-craft-divine>
-              <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th title="Chance one Divine raises this above what it is now">Upgrade chance</th></tr></thead>
+            <table v-if="divineStats.length" :class="$style.divine" data-craft-divine>
+              <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th>Upgrade chance <i :class="$style.help" title="Chance one Divine raises this above what it is now. Worst and best: every number at its low or high end; typical: the middle of 600 Divines.">?</i></th></tr></thead>
               <tbody>
                 <tr v-for="s in divineStats" :key="s.key">
                   <td>{{ s.label }}</td>
@@ -262,7 +261,7 @@
                 <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.gen === 'prefix' ? '#c9a45a' : '#7fb0c9' }">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
                 <span :class="$style.rowText"><CraftText :text="r.text" /></span>
                 <span :class="$style.rollBars">
-                  <span v-for="(v, j) in r.values" :key="j" :class="$style.rollBar" :title="`${v.now} of ${v.lo} to ${v.hi}`">
+                  <span v-for="(v, j) in r.values" :key="j" :class="$style.rollBar">
                     <span :class="$style.track"><span :class="$style.mark" :style="{ left: `${rollPlace(v) * 100}%`, background: placeColour(rollPlace(v)) }" /></span>
                     <span class="w-num">{{ v.now }}</span>
                   </span>
@@ -274,7 +273,7 @@
 
           <!-- Vaal Orb -->
           <template v-else-if="tab === 'corrupt'">
-            <div class="w-dim" :class="$style.small" title="The odds aren't published: the simulator takes each outcome as equally likely.">Equal odds (not published)</div>
+            <div class="w-dim" :class="$style.small">Equal odds <i :class="$style.help" title="Vaal outcome odds aren't published: each counts as equally likely.">?</i></div>
             <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
               <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
                 <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
@@ -687,7 +686,7 @@ function use () {
   if (!i || !p || !a) return
   const r = essence.value
     ? pressEssence(i, p, essence.value, a, activeOmens.value, Math.random)
-    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value })
+    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, socketable: runes.value.length > 0 })
   if (!r) return
   push({ item: r.item, label: shortName(a), note: r.note, odds: r.odds, used: a.name })
 }
@@ -858,7 +857,7 @@ const bones = computed(() => ({
   prefix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'prefix') : [],
   suffix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'suffix') : []
 }))
-const corruptList = computed(() => corruptOutcomes(game, enchants.value).filter(o => o.id !== 'enchant' || o.list?.length))
+const corruptList = computed(() => corruptOutcomes(game, enchants.value, runes.value.length > 0).filter(o => o.id !== 'enchant' || o.list?.length))
 
 const tabs = computed(() => {
   const i = item.value
@@ -930,6 +929,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .main { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; gap: var(--w-s2); }
 .picked { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s1); }
 .pickedTop { display: flex; gap: var(--w-s2); align-items: center; }
+.help { display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; border-radius: 50%; border: 1px solid var(--w-border); color: var(--w-text-dim); font-style: normal; font-size: 0.75em; font-weight: 700; cursor: help; vertical-align: middle; }
+.help:hover { color: var(--w-text); border-color: var(--w-text-dim); }
 .pickedName { font-size: var(--w-fs-md); font-weight: 600; display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
 .omens { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .omen { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }

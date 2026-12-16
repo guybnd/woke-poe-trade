@@ -38,6 +38,7 @@
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
         <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
+        <span v-if="m.state === 'fractured'" :class="$style.fracChip" data-craft-fractured>Fractured</span>
       </div>
       <div v-for="(p, i) in previews" :key="`p${i}`" :class="$style.preview" :style="{ '--tone': p.colour }" data-craft-preview>
         <span :class="$style.tag">{{ p.tag }}</span><span>{{ p.text }}</span>
@@ -45,6 +46,7 @@
       <div v-if="!modRows.length && !previews.length" :class="$style.dim">No modifiers</div>
     </div>
 
+    <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
     <div v-if="item.corrupted" :class="$style.corrupted">Corrupted</div>
     <div v-else :class="[$style.block, $style.dim]">{{ openText }}</div>
 
@@ -188,7 +190,7 @@ const openText = computed(() => {
 .implicit { color: var(--w-r-magic, #8888ff); }
 .enchant { color: var(--w-mod-enchant); }
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; }
-.mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+.mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
 .lines { min-width: 0; }
 .live { cursor: pointer; }
@@ -196,7 +198,9 @@ const openText = computed(() => {
 .delta { font-size: var(--w-fs-sm); }
 .magic { color: var(--w-r-magic, #8888ff); }
 .crafted { color: var(--w-mod-crafted); }
-.fractured { color: var(--w-mod-fractured); }
+.fractured { color: var(--w-mod-fractured); box-shadow: inset 3px 0 0 var(--w-mod-fractured); background: rgba(162, 145, 98, 0.12); }
+.fracChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #d8c48c; border: 1px solid rgba(216, 196, 140, 0.6); background: rgba(162, 145, 98, 0.18); }
+.fracturedItem { color: #d8c48c; font-weight: 600; }
 .desecrated { color: var(--w-mod-desecrated); }
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
 .preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
