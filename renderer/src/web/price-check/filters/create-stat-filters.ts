@@ -700,9 +700,8 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
       text,
       statRef: text,
       disabled: true,
-      // PoE 2 (player request, 2026-12-16): shown, not folded away, so a
-      // search for a copy with room to craft is one tick.
-      hidden: isPoe2Data() ? undefined : 'filters.hide_empty_mod',
+      // Shown, not folded away (player request, Guy's pick 2026-12-16), so a
+      // search for a copy with room to craft is one tick. Both games.
       tag: FilterTag.Pseudo,
       sources: [],
       option: {

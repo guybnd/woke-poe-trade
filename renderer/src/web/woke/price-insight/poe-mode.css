@@ -72,6 +72,8 @@
 }
 /* A suggested number (a 0% quality item waits at 20): dashed until it's switched on. */
 #price-window.w-poe .w-poe-nchip.suggested { border-style: dashed; }
+/* The fractured switch: off means any copy, so the word is struck through. */
+#price-window.w-poe .w-poe-frac-chip:not(.on) { text-decoration: line-through; }
 #price-window.w-poe .w-poe-chip {
   font-size: var(--w-fs-md);
   line-height: calc(18px * var(--w-text-scale, 1));

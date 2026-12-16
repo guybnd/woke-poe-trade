@@ -7,7 +7,7 @@ import { ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
-import { boundAt, exclude, fracturedOnlyIds, include, isFracturedOnly, isHybrid, pickAtTier, setFracturedOnly, soleMod, splitByMod, splitFilters, tierBound } from './pseudo-split'
+import { boundAt, exclude, fracturedOnlyIds, fracturedPseudo, include, isFracturedOnly, isHybrid, pickAtTier, setFracturedOnly, soleMod, splitByMod, splitFilters, tierBound } from './pseudo-split'
 import type { ParsedModifier } from '@/parser/advanced-mod-desc'
 import { poeOn } from './window-style'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
@@ -234,6 +234,26 @@ export function provideStatActions (
     }
   }
 
+  // The fractured row each pseudo total from "Change to pseudo" replaced.
+  const asPseudo = new WeakMap<StatFilter, StatFilter>()
+  function changeToPseudo (f: StatFilter) {
+    const raw = toRaw(f)
+    const total = fracturedPseudo(raw, stats.value, item.value, percent())
+    const i = stats.value.findIndex(s => toRaw(s) === raw)
+    if (!total || i < 0) return
+    stats.value.splice(i, 1, total)
+    asPseudo.set(total, raw)
+  }
+  function backToFractured (f: StatFilter) {
+    const raw = toRaw(f)
+    const row = asPseudo.get(raw)
+    const i = stats.value.findIndex(s => toRaw(s) === raw)
+    if (!row || i < 0) return
+    row.disabled = f.disabled
+    stats.value.splice(i, 1, row)
+    asPseudo.delete(raw)
+  }
+
   // Ticks this row and unticks every other (Ctrl + Click on its tick box).
   function searchOnly (f: StatFilter) {
     retireHint(MOD_KEYS_HINT)
@@ -281,6 +301,12 @@ export function provideStatActions (
       // A one-mod total (life on a ring) can't search a fractured copy: list
       // the mod on its own row (one line per mod) and switch that row.
       items.push({ label: 'Fractured only', checked: false, action: () => fracturedViaSplit(f) })
+    }
+    // A lone fractured mod's total, on demand (Guy's pick 2026-12-16).
+    if (asPseudo.has(toRaw(f))) {
+      items.push({ label: 'Back to the fractured mod', action: () => backToFractured(f) })
+    } else if (!f.swapPick && fracturedPseudo(toRaw(f), stats.value, item.value, percent())) {
+      items.push({ label: 'Change to pseudo', action: () => changeToPseudo(f) })
     }
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })

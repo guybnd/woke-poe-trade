@@ -93,9 +93,10 @@
         <div class="min-w-0 flex items-start gap-x-2" :class="showSlider ? 'flex-initial overflow-hidden' : 'flex-1'">
           <span v-if="filter.not"
             :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-          <button v-if="poe && fracIds" type="button" class="w-poe-chip" :class="{ on: fracOnly }"
-            title="Search only items where this mod is fractured"
-            @click="toggleFractured">Fractured only</button>
+          <!-- woke (Guy's pick 2026-12-16): the chip reads "fractured", struck through when off. -->
+          <button v-if="poe && fracIds" type="button" class="w-poe-chip w-poe-frac-chip" :class="{ on: fracOnly }" data-frac-chip
+            :title="fracOnly ? 'Fractured copies only. Click to search any copy of this mod' : 'Any copy of this mod. Click to search only fractured copies'"
+            @click="toggleFractured">fractured</button>
           <template v-if="poe" />
           <!-- woke: the fractured tag switches only the fracture: the row keeps its tick and roll. -->
           <button v-else-if="showTag && fracToggle" type="button" data-frac-tag
@@ -432,7 +433,7 @@ export default defineComponent({
       actions,
       canSplit,
       fracInside,
-      FRAC_INSIDE: '. One of them is fractured: its row has Fractured only.',
+      FRAC_INSIDE: '. One of them is fractured: its row has the fractured switch.',
       isSplit,
       splitChild,
       hybridPart,

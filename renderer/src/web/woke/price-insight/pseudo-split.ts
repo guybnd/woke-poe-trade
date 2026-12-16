@@ -9,6 +9,7 @@ import type { ParsedModifier } from '@/parser/advanced-mod-desc'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import { calculatedStatToFilter } from '@/web/price-check/filters/create-stat-filters'
+import { filterPseudo } from '@/web/price-check/filters/pseudo'
 
 const isFilter = (s: FilterOrGroup): s is StatFilter => !('group' in s && s.group)
 
@@ -189,4 +190,31 @@ export function setFracturedOnly (f: StatFilter, item: ParsedItem, on: boolean) 
     f.tradeId = beforeFractured.get(raw) ?? f.sources[0].stat.stat.trade.ids[ModifierType.Explicit] ?? f.tradeId
     beforeFractured.delete(raw)
   }
+}
+
+/** Guy's pick (2026-12-16): a fractured mod that makes no total of its own
+ *  (the item's only res) can be changed into its pseudo total from the
+ *  right-click menu: the total it would make alone, unless the list already
+ *  has that total. The per-element total folds into the wider one, as it does
+ *  for any item (fire res alone reads as total Elemental Resistance). */
+export function fracturedPseudo (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem, percent: number): StatFilter | undefined {
+  if (f.not || f.tag === FilterTag.Pseudo || f.sources.length !== 1) return undefined
+  const source = f.sources[0]
+  if (source.modifier.info.type !== ModifierType.Fractured) return undefined
+  const ctx = {
+    item,
+    searchInRange: percent,
+    filters: [] as StatFilter[],
+    groups: [],
+    statsByType: [{ stat: source.stat.stat, type: ModifierType.Fractured, sources: f.sources }]
+  }
+  filterPseudo(ctx)
+  const made = ctx.filters.filter(p => p.tag === FilterTag.Pseudo && p.roll)
+  const total = made.find(p => !p.hidden) ?? made[0]
+  if (!total) return undefined
+  const listed = stats.filter(isFilter).some(s => s.statRef === total.statRef)
+  if (listed) return undefined
+  total.hidden = undefined
+  total.disabled = f.disabled
+  return total
 }

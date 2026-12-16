@@ -2,7 +2,7 @@
 // open-affix search ("meta search for empty pre / suff / mods"), not only on a
 // rare with exactly one slot open, and not folded away with the hidden rows.
 // PoE 2: shown on any uncorrupted rare with room, on the open side, unticked.
-// PoE 1 keeps its one-open-slot, crafted-counting row, folded away.
+// PoE 1 keeps its one-open-slot, crafted-counting row, now shown too.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadGameData, fixture, parseItem } from '../../helpers/game-data'
@@ -105,12 +105,13 @@ describe('PoE 2: the open-affix row', () => {
   })
 })
 
-describe('PoE 1 unchanged', () => {
+describe('PoE 1: the open-affix row', () => {
   beforeAll(loadGameData)
 
-  it('a rare with one slot open keeps the folded "1 Empty or Crafted Modifier" row', () => {
+  it('a rare with one slot open shows its "1 Empty or Crafted Modifier" row, unticked', () => {
     const { open } = openRow(fixture('items/rare-ring.txt'))
     expect(open?.text).toBe('1 Empty or Crafted Modifier')
-    expect(open?.hidden).toBe('filters.hide_empty_mod')
+    expect(open?.hidden).toBeFalsy()
+    expect(open?.disabled).toBe(true)
   })
 })
