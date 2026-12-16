@@ -1,7 +1,7 @@
 <template>
   <div :key="tick" :class="[$style.card, fresh && $style.thump]" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
-    <div :class="$style.art" data-craft-art><WIcon :item="item.base" size="lg" /></div>
+    <div :class="$style.art" data-craft-art><WIcon :item="item.base" size="lg" title="" /></div>
     <div :class="$style.head">
       <div :class="[$style.name, `w-rarity-${item.rarity}`]" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
       <div v-if="item.base !== item.name" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
@@ -34,7 +34,6 @@
         v-for="(m, i) in modRows" :key="i"
         :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live]"
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
-        :title="m.mod ? 'Click: its line and tiers · Right-click: change it' : undefined"
         @click.stop="m.mod && emit('pick', m.mod)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>

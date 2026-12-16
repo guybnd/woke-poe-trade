@@ -26,10 +26,10 @@
             v-for="(s, i) in steps" :key="i"
             v-item-tip="s.used ? { name: s.used } : undefined"
             :class="[$style.step, { [$style.stepOn]: i === pos, [$style.stepAfter]: i > pos }]"
-            :title="s.note"
+            :title="s.used ? undefined : s.note"
             data-craft-step
             @click="go(i)">
-            <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
+            <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
             <span v-if="!s.used">{{ s.label }}</span>
           </button>
         </div>
@@ -48,7 +48,7 @@
               :class="[$style.orb, { [$style.on]: family(a) === family(action) && !essence, [$style.off]: !usable(a) }]"
               :data-craft-action="family(a)"
               @click="pickUp(a.id)">
-              <WIcon :item="a.name" size="lg" fallback="fas fa-coins" />
+              <WIcon :item="a.name" size="lg" fallback="fas fa-coins" title="" />
             </button>
             <div v-if="gradesOf(a).length > 1" :class="$style.grades">
               <button
@@ -65,7 +65,7 @@
             title="Essences"
             data-craft-essences
             @click="showEssences = !showEssences">
-            <WIcon mechanic="essence" size="lg" fallback="fas fa-flask" />
+            <WIcon mechanic="essence" size="lg" fallback="fas fa-flask" title="" />
           </button>
         </div>
 
@@ -88,7 +88,7 @@
           </div>
           <div v-if="action && outcome" :class="$style.picked" data-craft-picked>
             <div :class="$style.pickedTop">
-              <WIcon :item="action.name" size="lg" />
+              <WIcon :item="action.name" size="lg" title="" />
               <div class="grow min-w-0">
                 <div :class="$style.pickedName">
                   <span v-item-tip="{ name: action.name }">{{ action.name }}</span>
@@ -107,7 +107,7 @@
                 :class="[$style.omen, { [$style.on]: config.omens.includes(o.name) }]"
                 :data-craft-omen="o.name"
                 @click="toggleOmen(o.name)">
-                <WIcon :item="o.name" size="md" :fallback="'fas fa-eye'" />
+                <WIcon :item="o.name" size="md" :fallback="'fas fa-eye'" title="" />
               </button>
               <span v-for="o in activeOmens" :key="o.name" class="w-accent" :class="$style.small">{{ o.text }}</span>
             </div>
@@ -124,7 +124,7 @@
               :class="[$style.essence, { [$style.on]: essence?.essence === e.essence }]"
               :data-craft-essence="e.essence"
               @click="pickEssence(e)">
-              <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" />
+              <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
               <span class="w-trunc">{{ e.essence }}</span>
               <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
             </button>
@@ -167,7 +167,7 @@
               <div v-for="side in SIDES" :key="side" :class="[$style.side, shut[`side|${side}`] && $style.shut]" :data-craft-side="side">
                 <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
                 <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, shut[`m|${side}|${g.state}`] && $style.shut]" :data-craft-group="g.state">
-                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'" :class="$style.headNote">chance per {{ shortName(action!) }}</span></div>
+                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" :title="hasChances(outcome) ? '' : 'Each mod\'s spawn weight against every mod this item can roll. Opening a row splits it by tier.'">{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }}</span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
@@ -229,7 +229,7 @@
                 data-craft-rune
                 @mouseenter="hoverRune = r"
                 @mouseleave="hoverRune = null">
-                <WIcon :item="r.name" size="md" fallback="fas fa-gem" />
+                <WIcon :item="r.name" size="md" fallback="fas fa-gem" title="" />
                 <span v-item-tip="{ name: r.name }" class="w-trunc">{{ r.name }}</span>
                 <span :class="$style.wrap">
                   <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
@@ -244,7 +244,7 @@
           <!-- Divine Orb: each number's place in its range, and what a reroll does to the totals -->
           <template v-else-if="tab === 'rolls'">
             <table v-if="divineStats.length" :class="$style.divine" title="Worst and best: every number at its low or high end. Typical: the middle of 600 Divines." data-craft-divine>
-              <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th>A Divine beats now</th></tr></thead>
+              <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th title="Chance one Divine raises this above what it is now">Upgrade chance</th></tr></thead>
               <tbody>
                 <tr v-for="s in divineStats" :key="s.key">
                   <td>{{ s.label }}</td>
@@ -292,7 +292,7 @@
           <CraftHeld v-if="held && action" :name="action.name" />
           <Teleport to="body">
             <div v-if="fx" :key="fx.key" :class="$style.slam" :style="{ left: `${fx.x}px`, top: `${fx.y}px` }">
-              <WIcon :item="fx.name" size="lg" fallback="fas fa-coins" />
+              <WIcon :item="fx.name" size="lg" fallback="fas fa-coins" title="" />
             </div>
             <div v-if="menu" :class="$style.menu" :style="{ left: `${menu.x}px`, top: `${menu.y}px` }" data-craft-menu @click.stop @contextmenu.prevent.stop>
               <div :class="$style.menuHead"><CraftText :text="menu.mod.lines.map(cleanLine).join(' / ')" /></div>
@@ -337,7 +337,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, type KindOf } from '
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { press as pressOrb, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, type ModRow, type RowState } from './rows'
+import { modRows, boneRows, type ModRow, type RowState, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -392,6 +392,8 @@ let kindOf: KindOf | null = null
 const modLines = (i: SimItem) => i.mods.filter(m => !m.unrevealed).flatMap(m => m.lines.map(cleanLine))
 
 async function read (p: CraftPress) {
+  // The same item again (Alt + V after closing): carry on where it was left.
+  if (p.clipboard === copy.value && steps.value.length) return
   loadError.value = false
   notCraftable.value = null
   try {

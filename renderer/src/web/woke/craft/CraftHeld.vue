@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div ref="el" :class="$style.cursor" data-craft-held>
-      <WIcon :item="name" size="lg" fallback="fas fa-coins" />
+      <WIcon :item="name" size="lg" fallback="fas fa-coins" title="" />
     </div>
   </Teleport>
 </template>

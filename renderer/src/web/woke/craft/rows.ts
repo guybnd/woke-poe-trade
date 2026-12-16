@@ -32,11 +32,19 @@ const PLAIN: CraftAction = { id: 'plain', name: 'plain', game: 'poe2', group: 'b
 
 const shown = (m: ItemMod) => m.lines.map(l => l.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1').replace(/ \((?:desecrated|fractured|crafted)\)$/, '')).join('\n')
 
+/** Whether a currency's outcome has chances of its own to show. */
+export function hasChances (o: Outcome | null): o is Outcome {
+  return !!o?.ok && o.mode !== 'none' && [...o.adds.prefix, ...o.adds.suffix].some(l => l.tiers.some(t => t.chance != null))
+}
+
 /** Every mod of one side, grouped and explained. `outcome`: the picked currency's (chances). */
 export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Outcome | null, action: CraftAction | null): ModRow[] {
-  const chance = new Map<CraftMod, number>()
-  if (outcome?.ok) for (const l of [...outcome.adds.prefix, ...outcome.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
   const plain = outcomeOf({ ...item, rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
+  // The picked currency's chances; with none (no currency, or one that adds
+  // nothing weighted), each mod's share of the pool, as Craft of Exile shows.
+  const chance = new Map<CraftMod, number>()
+  const from = hasChances(outcome) ? outcome : plain.ok ? plain : null
+  if (from) for (const l of [...from.adds.prefix, ...from.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
   const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
   const free = freeOf(item)
   const min = action?.minLevel ?? 0
