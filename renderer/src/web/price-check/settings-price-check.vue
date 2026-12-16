@@ -38,6 +38,14 @@
       </div>
       <div class="italic text-gray-500">Tooltip lines draws the filters like the game's item tooltip: click a line to search for it. The look follows your theme.</div>
     </div>
+    <div class="mb-4" data-rare-auto-tick>
+      <div class="flex-1 mb-1">Mods ticked on rares</div>
+      <div class="flex">
+        <ui-radio v-model="rareAutoTick" value="wanted" class="mr-4">Best mods</ui-radio>
+        <ui-radio v-model="rareAutoTick" value="off">None</ui-radio>
+      </div>
+      <div class="italic text-gray-500">Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick.</div>
+    </div>
     <div class="mb-4" data-price-view>
       <div class="flex-1 mb-1">Listings</div>
       <div class="flex">
@@ -177,6 +185,10 @@ export default defineComponent({
       windowStyle: computed<'standard' | 'poe'>({
         get: () => configWidget.value.wokeWindowStyle ?? 'poe',
         set: (value) => { configWidget.value.wokeWindowStyle = value }
+      }),
+      rareAutoTick: computed<'wanted' | 'off'>({
+        get: () => configWidget.value.wokeRareAutoTick ?? 'wanted',
+        set: (value) => { configWidget.value.wokeRareAutoTick = value }
       }),
       activateStockFilter: configModelValue(() => configWidget.value, 'activateStockFilter'),
       showCursor: configModelValue(() => configWidget.value, 'showCursor'),

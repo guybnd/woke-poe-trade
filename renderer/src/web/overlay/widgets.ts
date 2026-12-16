@@ -60,6 +60,8 @@ export interface PriceCheckWidget extends Widget {
   wokeWindowStyle?: 'standard' | 'poe'
   // woke: the right-click menu's Always tick / Never tick, by row kind and stat (price-insight/tick-prefs.ts).
   wokeTickPrefs?: Record<string, 'on' | 'off'>
+  // woke: what a rare's price check ticks from the start: its gear's wanted mods (unset), or nothing (filters/wanted-mods.ts).
+  wokeRareAutoTick?: 'wanted' | 'off'
   // woke: magic gear starts on its base type or its category: every group, or the groups listed (price-insight/magic-base.ts).
   wokeMagicBase?: { mode: 'never' | 'group' | 'always', groups: string[] }
   // woke: exchange items poe.ninja prices show that price and search only on a click (unset = on; price-insight/ninja-first.ts).

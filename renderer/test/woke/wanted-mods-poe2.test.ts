@@ -1,0 +1,79 @@
+// PoE 2's rares tick from PoE 2's own wanted list (filters/wanted-mods.ts):
+// stun threshold and thorns are never ticked, movement speed on boots is.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Data from '@/assets/data'
+import { fixture, parseItem } from '../helpers/game-data'
+
+const widget: Record<string, unknown> = {}
+vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
+vi.mock('@/web/Config', () => ({
+  AppConfig: () => widget,
+  saveConfigQuietly: () => {},
+  poeWebApi: () => 'www.pathofexile.com',
+  pushHostConfig: () => {}
+}))
+
+/* eslint-disable import-x/first */
+import { useGameReader } from '@/parser/Parser'
+import { POE2_READER } from '@/parser/poe2/steps'
+import { createPresets } from '@/web/price-check/filters/create-presets'
+import type { ParsedItem } from '@/parser'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
+/* eslint-enable import-x/first */
+
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+
+function ticked (item: ParsedItem): string[] {
+  const { presets, active } = createPresets(item, OPTS)
+  const stats = presets.find(p => p.id === active)!.stats as StatFilter[]
+  return stats.filter(f => !f.disabled && !f.hidden).map(f => f.statRef)
+}
+
+const BOOTS = `Item Class: Boots
+Rarity: Rare
+Dusk Track
+Lattice Sandals
+--------
+Requires: Level 65
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Runner's" (Tier: 3) — Speed }
+25% increased Movement Speed
+{ Suffix Modifier "of the Immovable" (Tier: 1) }
++186(155-189) to Stun Threshold
+{ Suffix Modifier "of the Philosopher" (Tier: 1) — Attribute }
++32(31-33) to Intelligence`
+
+describe('rare ticks follow the wanted list (PoE 2)', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    useGameReader(POE2_READER)
+  })
+  afterAll(async () => {
+    Data.useGameData('poe1')
+    await Data.init('en')
+    useGameReader(null)
+  })
+  beforeEach(() => { for (const k of Object.keys(widget)) delete widget[k] })
+
+  it('tick T3 movement speed on boots, and never T1 stun threshold', () => {
+    const t = ticked(parseItem(BOOTS))
+    expect(t.some(r => /Movement Speed/.test(r))).toBe(true)
+    expect(t.some(r => /Stun Threshold/.test(r))).toBe(false)
+  })
+
+  it('tick a ring\'s life and resistances', () => {
+    const t = ticked(parseItem(fixture('poe2/RareRingResLife.txt')))
+    expect(t.some(r => /Life/.test(r))).toBe(true)
+    expect(t.some(r => /Resistance/.test(r))).toBe(true)
+    expect(t.length).toBeLessThanOrEqual(4)
+  })
+
+  it('tick nothing when the setting says None', () => {
+    widget.wokeRareAutoTick = 'off'
+    expect(ticked(parseItem(BOOTS))).toEqual([])
+    expect(ticked(parseItem(fixture('poe2/RareRingResLife.txt')))).toEqual([])
+  })
+})
