@@ -80,7 +80,9 @@ interface LevelItem {
 
 const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
 // The most item-levels the default tuning may be from NeverSink (see above).
-const STD_GAP_BUDGET = 6687
+// +23 on purpose (Guy 2026-12-16, WOKEPOET-1025): mechanic splinters and
+// lifeforce, and drop tier 3+ rares, show through Very strict where NeverSink stops sooner.
+const STD_GAP_BUDGET = 6710
 const LEVELS = LEVEL_IDS.length
 
 // Each level's filter, per tuning (Guy 2026-12-02: the default as close to
