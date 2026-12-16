@@ -22,7 +22,7 @@ export function isEmptyRow (s: FilterOrGroup): s is StatFilter {
 }
 
 export function sideOf (s: StatFilter): Side | null {
-  if (isEmptyRow(s)) {
+  if (s.tradeId[0] === 'item.has_empty_modifier') {
     return s.option?.value === ItemHasEmptyModifier.Prefix
       ? 'prefix'
       : s.option?.value === ItemHasEmptyModifier.Suffix ? 'suffix' : null

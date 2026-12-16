@@ -36,6 +36,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -60,6 +106,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
     }
    ],
    "filters": {
@@ -86,6 +178,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -110,6 +248,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
     }
    ],
    "filters": {
@@ -136,6 +320,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -160,6 +390,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
     }
    ],
    "filters": {
@@ -3546,6 +3822,79 @@
        "disabled": true
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -3624,6 +3973,79 @@
        "id": "pseudo.pseudo_jewellery_attribute_quality",
        "value": {
         "min": 20
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
        },
        "disabled": false
       }
@@ -3712,6 +4134,29 @@
        "disabled": false
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -3797,6 +4242,29 @@
        "id": "pseudo.pseudo_total_life",
        "value": {
         "min": 110
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
        },
        "disabled": false
       }
@@ -4235,6 +4703,79 @@
        "disabled": false
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -4313,6 +4854,79 @@
        "id": "pseudo.pseudo_total_life",
        "value": {
         "min": 160
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
        },
        "disabled": false
       }
@@ -4811,6 +5425,52 @@
        "disabled": true
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -4868,6 +5528,52 @@
        "id": "implicit.stat_3680664274",
        "value": {
         "min": 5
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
        },
        "disabled": false
       }
@@ -4948,6 +5654,52 @@
        "disabled": true
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -4997,6 +5749,52 @@
        "id": "explicit.stat_691932474",
        "value": {
         "min": 108
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
        },
        "disabled": false
       }
@@ -5543,6 +6341,29 @@
        "disabled": true
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -5606,6 +6427,29 @@
        "id": "explicit.stat_2511217560",
        "value": {
         "min": 20
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
        },
        "disabled": false
       }
@@ -6011,6 +6855,106 @@
        "disabled": true
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -6100,6 +7044,106 @@
        "disabled": false
       }
      ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": false
+      }
+     ]
     }
    ],
    "filters": {
@@ -6154,6 +7198,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
     }
    ],
    "filters": {
@@ -6193,6 +7283,52 @@
     {
      "type": "and",
      "filters": []
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
     }
    ],
    "filters": {

@@ -223,6 +223,23 @@ describe('PoE 1: the open-affix rows', () => {
     expect(groups.find(g => g.type === 'and')!.filters).toEqual([expect.objectContaining({ id: EMPTY, value: { min: 1, max: undefined } })])
   })
 
+  // The one-slot search matches copies with exactly one open slot: an item with
+  // more room on that side searches for at least one instead.
+  it('a crafted prefix and an empty one (2 open): at least one empty or crafted prefix', () => {
+    const text = fixture('items/rare-ring.txt').replace('{ Prefix Modifier "Rotund" (Tier: 3) — Life }', '{ Master Crafted Prefix Modifier "Upgraded" (Rank: 1) — Life }')
+    const { active, prefix } = openRows(text)
+    expect(prefix?.roll?.default.max).toBe(2)
+    prefix!.disabled = false
+    const groups = createTradeRequest(active.filters, active.stats).query.stats.filter(g => g.filters.some(f => f.id === EMPTY))
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toMatchObject({ type: 'count', value: { min: 1 } })
+    expect(groups[0].value?.max).toBeUndefined()
+    expect(groups[0].filters).toEqual([
+      expect.objectContaining({ id: EMPTY, value: { min: 1 } }),
+      expect.objectContaining({ id: CRAFTED, value: { min: 1 } })
+    ])
+  })
+
   it("a Korean or Russian label's count changes too", () => {
     const ko = { t: () => '비었거나 작업대 모드 1', te: () => true }
     const ru = { t: () => '1 свободное или ремесленное свойство', te: () => true }
