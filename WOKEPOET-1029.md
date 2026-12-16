@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1029
 title: 'Game-exact tooltips: pin with Alt, full gem body, keyword tips, skill tabs'
-status: In Progress
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Guy
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -90,9 +90,41 @@ history:
     date: '2026-12-16T14:10:54.109Z'
     selfAttested: true
     id: c-2026-12-16t14-10-54-109z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1634 (f9c76759): Alt pins tooltips, the game's keywords open
+      their own tooltips in both games, PoE 2 skill tabs and weapon
+      requirements. The 1:1 look (art, icon, background, colours) continues in
+      WOKEPOET follow-up ticket.
+    date: '2026-12-16T14:21:32.856Z'
+    completionComment: true
+    id: c-2026-12-16t14-21-32-856z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-16T14:21:32.856Z'
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-16T14:21:32.857Z'
+  - type: comment
+    user: Agent
+    comment: Merged as PR 1634. The look continues in WOKEPOET-1035.
+    date: '2026-12-16T14:21:43.991Z'
+    completionComment: true
+    id: c-2026-12-16t14-21-43-991z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-16T14:21:43.991Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1634'
-swimlane: require-input
+swimlane: null
 needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Make our tooltips look and behave like the game's: Alt pins a tooltip on screen, gems show the full stat block, underlined keywords open their own tooltip, and skills with secondary effects get tabs (Slam / Explosion). Both PoE 1 and PoE 2.
 
