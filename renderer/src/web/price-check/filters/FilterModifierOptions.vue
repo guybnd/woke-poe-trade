@@ -3,11 +3,12 @@
     [$style.filterChecked]: !filter.disabled,
     [$style.alwaysChecked]: (showChecked === 'always')
   }]">
+    <!-- woke: in Tooltip lines the game's own chips, the picked one lit (Guy, 2026-12-16). -->
     <button v-for="option of options" :key="option.value" type="submit"
       @click="handleOptionClick($event, option.value)"
-      :class="[$style.rollOption, {
-        [$style.checked]: option.value === filter.option!.value
-      }]">{{ option.text }}</button>
+      :class="poe
+        ? ['w-poe-chip', { on: option.value === filter.option!.value }]
+        : [$style.rollOption, { [$style.checked]: option.value === filter.option!.value }]">{{ option.text }}</button>
   </div>
 </template>
 
@@ -23,6 +24,7 @@ const props = defineProps<{
   filter: StatFilter
   options: RollOption[]
   showChecked: 'always' | 'currentDisabled'
+  poe?: boolean
 }>()
 
 function handleOptionClick (e: MouseEvent, value: number) {

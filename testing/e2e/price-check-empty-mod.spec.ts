@@ -6,6 +6,11 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 
+// Tooltip lines, the look in Guy's screenshot (the fake game starts in Rows).
+const lines = (config: any) => {
+  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
+}
+
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
 async function fakeTrade2 (page: Page): Promise<() => any[]> {
@@ -44,15 +49,15 @@ async function pickEmptyRow (page: Page, words: RegExp) {
 }
 
 test('PoE 1: the open-affix row fits its chips, and its count is the min box', async ({ overlay, fakeApp }) => {
-  await overlay.boot()
+  await overlay.boot({ patch: lines })
   await overlay.copyItem('items/rare-ring.txt')
   const row = await pickEmptyRow(overlay.page, /Empty or Crafted Modifier/)
-  await expect(row.locator('.w-poe-row-text')).toHaveText('1 Empty or Crafted Modifier')
+  await expect(row).toContainText('1 Empty or Crafted Modifier')
   await expectChipsInside(row)
   await overlay.snap('poe1 open-affix row')
 
   await row.locator('input.w-roll-input').first().fill('2')
-  await expect(row.locator('.w-poe-row-text')).toHaveText('2 Empty or Crafted Modifiers')
+  await expect(row).toContainText('2 Empty or Crafted Modifiers')
   await overlay.snap('poe1 open-affix row, count 2')
 
   const searches = () => fakeApp.requests.filter(r => r.url.includes('/api/trade/search'))
@@ -65,16 +70,17 @@ test('PoE 1: the open-affix row fits its chips, and its count is the min box', a
 
 test('PoE 2: the open-affix row fits its chips, says nothing of crafts, and its count is the min box', async ({ overlay }) => {
   const searches = await fakeTrade2(overlay.page)
-  await overlay.boot({ game: 'poe2' })
+  await overlay.boot({ game: 'poe2', patch: lines })
   await overlay.copyItem('poe2/RareItem.txt')
   const row = await pickEmptyRow(overlay.page, /Empty Modifier/)
   // PoE 2 has no bench crafts.
-  await expect(row.locator('.w-poe-row-text')).toHaveText('1 Empty Modifier')
+  await expect(row).toContainText('1 Empty Modifier')
+  await expect(row).not.toContainText('Crafted')
   await expectChipsInside(row)
   await overlay.snap('poe2 open-affix row')
 
   await row.locator('input.w-roll-input').first().fill('2')
-  await expect(row.locator('.w-poe-row-text')).toHaveText('2 Empty Modifiers')
+  await expect(row).toContainText('2 Empty Modifiers')
   await overlay.snap('poe2 open-affix row, count 2')
 
   await overlay.page.locator('#price-window').getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')

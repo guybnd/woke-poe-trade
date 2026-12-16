@@ -628,6 +628,12 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-check-empty-mod.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "price-check-frac-tag.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

@@ -114,6 +114,7 @@
           <filter-modifier-options v-if="rollOptions"
             show-checked="always"
             :options="rollOptions"
+            :poe="poe"
             :filter="filter" />
         </div>
         <stat-roll-slider v-if="roll && roll.bounds && showSlider"
