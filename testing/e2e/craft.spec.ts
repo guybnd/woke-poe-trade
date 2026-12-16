@@ -42,6 +42,12 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   // Prefixes and suffixes side by side, each with its own groups.
   await expect(win.locator('[data-craft-side="prefix"]')).toBeVisible()
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')).toContainText('Only from Essence of')
+  // Every section folds from its header, and opens again.
+  const special = win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')
+  await special.locator('[data-craft-fold]').click()
+  await expect(special.locator('[data-craft-row]').first()).toBeHidden()
+  await special.locator('[data-craft-fold]').click()
+  await expect(special.locator('[data-craft-row]').first()).toBeVisible()
   const [pre, suf] = [(await win.locator('[data-craft-side="prefix"]').boundingBox())!, (await win.locator('[data-craft-side="suffix"]').boundingBox())!]
   expect(Math.abs(pre.y - suf.y)).toBeLessThan(4)
   await overlay.snap('craft-poe1-lists')

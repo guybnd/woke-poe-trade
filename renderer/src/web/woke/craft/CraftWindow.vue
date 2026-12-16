@@ -144,8 +144,8 @@
               </button>
             </div>
           </div>
-          <div v-if="pos > 0" :class="$style.last" :title="steps[pos].odds" data-craft-last>
-            <div :class="$style.panelHead">Last press</div>
+          <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" :title="steps[pos].odds" data-craft-last>
+            <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press</div>
             <div><CraftText :text="steps[pos].note" /></div>
           </div>
         </div>
@@ -163,10 +163,10 @@
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
             <div :class="$style.sides">
-              <div v-for="side in SIDES" :key="side" :class="$style.side" :data-craft-side="side">
-                <div :class="$style.sideHead"><span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
-                <section v-for="g in groups[side]" :key="g.state" :class="$style.group" :data-craft-group="g.state">
-                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }"><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'" :class="$style.headNote">chance per {{ shortName(action!) }}</span></div>
+              <div v-for="side in SIDES" :key="side" :class="[$style.side, shut[`side|${side}`] && $style.shut]" :data-craft-side="side">
+                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
+                <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, shut[`m|${side}|${g.state}`] && $style.shut]" :data-craft-group="g.state">
+                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'" :class="$style.headNote">chance per {{ shortName(action!) }}</span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
@@ -204,8 +204,8 @@
           <!-- PoE 2: the desecrated pool -->
           <template v-else-if="tab === 'bones'">
             <div :class="$style.sides">
-            <section v-for="side in SIDES" :key="side" :class="$style.group" :data-craft-bones="side">
-              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)"><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote" title="A bone adds one unrevealed; the Well of Souls shows three and you keep one. No one publishes their odds, so each counts as equally likely.">chance to be shown · equal odds</span></div>
+            <section v-for="side in SIDES" :key="side" :class="[$style.group, shut[`b|${side}`] && $style.shut]" :data-craft-bones="side">
+              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`b|${side}`]" /></span><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote" title="A bone adds one unrevealed; the Well of Souls shows three and you keep one. No one publishes their odds, so each counts as equally likely.">chance to be shown · equal odds</span></div>
               <div v-for="r in bones[side]" :key="r.key" :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]" data-craft-bone>
                 <span />
                 <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
@@ -219,8 +219,8 @@
           <!-- PoE 2: runes, soul cores, Legacy runes -->
           <template v-else-if="tab === 'runes'">
             <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
-            <section v-for="g in runeGroups" :key="g.id" :class="$style.group" data-craft-rune-group>
-              <div :class="$style.groupHead" style="--tone: #8fd8ff"><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
+            <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, shut[`r|${g.id}`] && $style.shut]" data-craft-rune-group>
+              <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`r|${g.id}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`r|${g.id}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
               <div :class="$style.runeGrid">
               <div
                 v-for="r in g.runes" :key="r.name"
@@ -255,8 +255,8 @@
                 </tr>
               </tbody>
             </table>
-            <section :class="$style.group">
-              <div :class="$style.groupHead" style="--tone: var(--w-accent)"><b>Each number in its range</b><span :class="$style.count">{{ rolls.length }}</span></div>
+            <section :class="[$style.group, shut.rolls && $style.shut]">
+              <div :class="$style.groupHead" style="--tone: var(--w-accent)" data-craft-fold @click="flip('rolls')"><span :class="$style.fold"><WFoldCaret :open="!shut['rolls']" /></span><b>Each number in its range</b><span :class="$style.count">{{ rolls.length }}</span></div>
               <div v-for="r in rolls" :key="r.key" :class="$style.roll" data-craft-roll>
                 <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.gen === 'prefix' ? '#c9a45a' : '#7fb0c9' }">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
                 <span :class="$style.rowText"><CraftText :text="r.text" /></span>
@@ -316,6 +316,11 @@
   </WPanel>
 </template>
 
+<script lang="ts">
+import { reactive } from 'vue'
+const foldState = reactive<Record<string, boolean>>({})
+</script>
+
 <script setup lang="ts">
 import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
@@ -371,6 +376,9 @@ const showEssences = shallowRef(false)
 const tab = shallowRef<Tab>('mods')
 const filter = shallowRef<'all' | RowState>('all')
 const open = ref<Record<string, boolean>>({})
+// Folded sections, by key; kept while the app runs.
+const shut = foldState
+function flip (k: string) { shut[k] = !shut[k] }
 const hover = shallowRef<ModRow | null>(null)
 const hoverRune = shallowRef<Rune | null>(null)
 const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
@@ -945,6 +953,11 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .group { display: flex; flex-direction: column; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); overflow: hidden; }
 .groupHead { --tone: var(--w-text-dim); display: flex; gap: var(--w-s2); align-items: center; padding: 3px var(--w-s2); font-size: var(--w-fs-md); background: color-mix(in srgb, var(--tone) 12%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--tone) 35%, transparent); }
 .groupHead b { color: var(--tone); font-weight: 600; }
+[data-craft-fold] { cursor: pointer; user-select: none; }
+[data-craft-fold]:hover { filter: brightness(1.15); }
+.fold { display: inline-flex; width: 1em; margin-right: 2px; }
+.shut > :not([data-craft-fold]) { display: none !important; }
+.shut.side { padding-bottom: 0; }
 .count { font-size: var(--w-fs-xs); line-height: 1.5; min-width: 1.6em; text-align: center; padding: 0 5px; border-radius: var(--w-r-pill, 999px); border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent); color: var(--tone); }
 .headNote { margin-left: auto; font-size: var(--w-fs-sm); color: var(--w-text-dim); }
 .rowWrap + .rowWrap, .group > .row + .row, .runeRow + .runeRow, .roll + .roll { border-top: 1px solid rgba(255, 255, 255, 0.05); }
