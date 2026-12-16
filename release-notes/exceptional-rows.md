@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): the Uniques page has a box per exceptional unique kind (twice corrupted, extra socket, quality 21% to 28%+) to change how many times its base's price it counts as.
