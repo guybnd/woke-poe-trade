@@ -61,18 +61,32 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expect(win.locator('[data-side-head="prefix"]')).toBeVisible()
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
 
-  // A picked mod row is one line; its slider opens on hover.
+  // A picked mod row is one line. Hover opens nothing (Guy, 2026-12-17: a hover never
+  // moves or covers the list); a click opens its slider line under it, a second closes it.
   await overlay.page.mouse.move(0, 0)
   const row = win.locator('form > .w-poe-row', { has: overlay.page.locator('.w-poe-more') }).first()
   await expect(row).toBeVisible()
   const more = row.locator('.w-poe-more')
   await expect(more).toBeHidden()
-  expect((await row.boundingBox())!.height).toBeLessThan(44)
+  const h = (await row.boundingBox())!.height
+  expect(h).toBeLessThan(44)
   await overlay.snap('poe2 tidy list')
   await row.hover()
+  await expect(more).toBeHidden()
+  expect((await row.boundingBox())!.height).toBe(h)
+  await row.locator('.w-poe-row-text').click()
   await expect(more).toBeVisible()
   await expect(more.locator('.w-rollpick')).toBeVisible()
-  await overlay.snap('poe2 tidy row hover')
+  await expect(row).not.toHaveClass(/w-poe-off/)
+  await overlay.snap('poe2 tidy row open')
+  await row.locator('.w-poe-row-text').click()
+  await expect(more).toBeHidden()
+  // Open again, its ✕ unticks the row.
+  const text = (await row.locator('.w-poe-row-text').textContent())!.trim().slice(0, 12)
+  await row.locator('.w-poe-row-text').click()
+  await row.locator('[data-untick]').click()
+  await expect(win.locator('form > .w-poe-line', { hasText: text })).toBeVisible()
+  await win.locator('form > .w-poe-line', { hasText: text }).locator('.w-poe-line-text').click()
 
   // A click unpicks it (no row), again picks it (its row comes back).
   await sockets.click()
@@ -107,10 +121,11 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
   expect((await row.boundingBox())!.height).toBeLessThan(44)
   await overlay.snap('poe1 tidy header')
 
-  // Hover: its slider and Any / Near / Top, like any picked row.
-  await row.hover()
+  // A click: its slider and Any / Near / Top on a line under it, like any picked row.
+  await row.locator('.w-poe-row-text').click()
   await expect(row.locator('.w-rollpick')).toBeVisible()
-  await overlay.snap('poe1 tidy header hover')
+  await overlay.snap('poe1 tidy header open')
+  await row.locator('.w-poe-row-text').click()
 
   // Unpicking the number takes its row away.
   await es.click()

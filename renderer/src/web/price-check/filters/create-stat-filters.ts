@@ -699,23 +699,7 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
   const slots = item.isCorrupted || item.isMirrored ? null : affixSlots(item)
   for (const side of ['prefix', 'suffix'] as const) {
     if (!slots || slots[side].open < 1) continue
-    const Side = side === 'prefix' ? 'Prefix' : 'Suffix'
-    const text = isPoe2Data() ? `1 Empty ${Side}` : `1 Empty or Crafted ${Side}`
-    ctx.filters.push({
-      tradeId: ['item.has_empty_modifier'],
-      text,
-      statRef: text,
-      disabled: true,
-      tag: FilterTag.Pseudo,
-      sources: [],
-      // How many open slots to search for: 1 to start, the player can raise it
-      // (Guy, 2026-12-16: "doesnt let me change the number").
-      // default.max: how many this side has open on the item (PoE 1's search reads it).
-      roll: { value: 1, min: 1, max: undefined, default: { min: 1, max: slots[side].open }, dp: false, isNegated: false },
-      option: {
-        value: side === 'prefix' ? ItemHasEmptyModifier.Prefix : ItemHasEmptyModifier.Suffix
-      }
-    })
+    ctx.filters.push(emptyAffixRow(side, slots[side].open))
   }
 
   if (item.category === ItemCategory.Amulet || item.category === ItemCategory.Ring) {
@@ -961,6 +945,27 @@ export interface SideSlots { used: number, max: number, open: number }
 // writes both sides alike). A rare jewel or tablet holds two of each, other
 // rares three. In PoE 1 a crafted mod's slot counts as open (it can be taken
 // off); PoE 2's crafted mods (an essence's) can't, so there it fills its slot.
+/** The open-affix search row for a side ("1 Empty Prefix"), unticked: searches 1, the item having `open` such slots. */
+export function emptyAffixRow (side: 'prefix' | 'suffix', open: number): StatFilter {
+  const Side = side === 'prefix' ? 'Prefix' : 'Suffix'
+  const text = isPoe2Data() ? `1 Empty ${Side}` : `1 Empty or Crafted ${Side}`
+  return {
+    tradeId: ['item.has_empty_modifier'],
+    text,
+    statRef: text,
+    disabled: true,
+    tag: FilterTag.Pseudo,
+    sources: [],
+    // How many open slots to search for: 1 to start, the player can raise it
+    // (Guy, 2026-12-16: "doesnt let me change the number").
+    // default.max: how many this side has open on the item (PoE 1's search reads it).
+    roll: { value: 1, min: 1, max: undefined, default: { min: 1, max: open }, dp: false, isNegated: false },
+    option: {
+      value: side === 'prefix' ? ItemHasEmptyModifier.Prefix : ItemHasEmptyModifier.Suffix
+    }
+  }
+}
+
 export function affixSlots (item: ParsedItem): { prefix: SideSlots, suffix: SideSlots } | null {
   if (item.rarity !== ItemRarity.Rare || NO_SIDES.has(item.category!)) return null
   const randomMods = item.newMods.filter(mod =>

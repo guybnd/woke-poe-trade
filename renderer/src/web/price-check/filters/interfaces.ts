@@ -179,6 +179,8 @@ export interface FilterGroup {
 
 export interface StatFilter {
   group?: never
+  /** woke: taken off the item by the row menu's "Remove from item" (price-insight/remove-mod.ts): off, struck through, its slot searched as open. */
+  removedMod?: boolean
   tradeId: string[]
   statRef: string
   text: string

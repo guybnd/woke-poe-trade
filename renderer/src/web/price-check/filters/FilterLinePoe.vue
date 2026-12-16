@@ -1,8 +1,8 @@
 <template>
   <!-- woke: PoE mode (window-style.ts). An unpicked stat row drawn as a tooltip line;
        clicking anywhere on it, empty space too, picks it, and FiltersBlock then draws it as a FilterModifier row. -->
-  <div class="w-poe-line" :class="{ 'w-poe-child': isChild, 'w-poe-dimmed': isSplit, 'w-poe-hybrid': hybrid, 'w-poe-hybrid-first': hybrid?.first, 'w-poe-hybrid-last': hybrid?.last }"
-    :title="hybrid ? 'One hybrid mod. Click to search it: each of its lines at the bottom of its tier.' : filter.itemTip ? undefined : look.label"
+  <div class="w-poe-line" :class="{ 'w-poe-child': isChild, 'w-poe-dimmed': isSplit, 'w-poe-hybrid': hybrid, 'w-poe-hybrid-first': hybrid?.first, 'w-poe-hybrid-last': hybrid?.last, 'w-mod-removed': filter.removedMod }"
+    :title="hybrid ? 'One hybrid mod. Click to search it: each of its lines at the bottom of its tier.' : undefined"
     @click="onClick">
     <!-- A total opens from its tier (Guy's pick "tier opens it"), so no tag squeezes the text. -->
     <button v-if="canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': isTopTier(tier) }"
@@ -85,8 +85,10 @@ function onClick (e: MouseEvent) {
 }
 
 function pick () {
+  // A mod taken off the item comes back on a click.
+  if (props.filter.removedMod) actions!.restoreMod(props.filter)
   // A line of a hybrid's box searches the whole mod.
-  if (hybrid.value) actions!.searchMod(props.filter)
+  else if (hybrid.value) actions!.searchMod(props.filter)
   else {
     // A total that's open shows its mods instead; picking it folds them back first.
     if (isSplit.value) actions!.toggleSplit(props.filter)

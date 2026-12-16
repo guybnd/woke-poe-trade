@@ -254,7 +254,16 @@ export default defineComponent({
     const { t } = useI18n()
     const actions = useStatActions()
     // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
-    const slots = computed(() => affixSlots(props.item))
+    // A mod taken off by "Remove from item" frees its slot (Guy, 2026-12-17).
+    const slots = computed(() => {
+      const s = affixSlots(props.item)
+      if (!s) return s
+      for (const side of ['prefix', 'suffix'] as const) {
+        const n = props.stats.filter(f => !f.group && f.removedMod && sideOf(f) === side).length
+        s[side] = { ...s[side], used: s[side].used - n, open: s[side].open + n }
+      }
+      return s
+    })
 
     // PoE mode's weapon/armour header (stat-header.ts) and the property filters it draws.
     const statHeader = computed(() => (poeMode.value && poeKit.value)

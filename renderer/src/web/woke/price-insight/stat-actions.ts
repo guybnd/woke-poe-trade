@@ -53,6 +53,8 @@ export interface StatActions {
   toggleExclude: (filter: StatFilter) => void
   canExclude: (filter: StatFilter) => boolean
   menu: (e: MouseEvent, filter: StatFilter) => Promise<void>
+  /** Puts a mod taken off by "Remove from item" back (a click on its struck row). */
+  restoreMod: (filter: StatFilter) => void
 }
 
 const KEY: InjectionKey<StatActions> = Symbol('woke-stat-actions')
@@ -263,7 +265,7 @@ export function provideStatActions (
     const at = { x: e.clientX, y: e.clientY, from: e.target instanceof Element ? e.target : null }
     const shownItem = item.value
     // Loaded on the first right-click, not with the price check.
-    const [tiers, { setTickPref, tickPref }, frac] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo')])
+    const [tiers, { setTickPref, tickPref }, frac, rm] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo'), import('./remove-mod')])
     // The tiers' data, read once; the menu doesn't wait long for it.
     const tierData = (f.roll && f.sources.length === 1) ? await tiers.tierDataSoon() : null
     // A new price check, or this one closed, while it waited: no menu.
@@ -284,6 +286,8 @@ export function provideStatActions (
     }
     // A lone fractured mod's total, on demand (Guy's pick 2026-12-16).
     items.push(...frac.pseudoMenu(f, stats.value, item.value, percent()))
+    // Search as if this mod weren't there, its slot open (Guy, 2026-12-17).
+    items.push(...rm.removeMenu(f, stats.value, item.value))
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })
     }
@@ -359,7 +363,11 @@ export function provideStatActions (
     openMenu(e, items)
   }
 
-  const actions: StatActions = { canSplit, isSplit, isChild, toggleSplit, hybridPart, searchMod, searchOnly, toggleExclude, canExclude, menu }
+  function restoreMod (f: StatFilter) {
+    import('./remove-mod').then(rm => rm.restoreMod(f, stats.value, item.value)).catch(() => {})
+  }
+
+  const actions: StatActions = { canSplit, isSplit, isChild, toggleSplit, hybridPart, searchMod, searchOnly, toggleExclude, canExclude, menu, restoreMod }
   provide(KEY, actions)
   return actions
 }
