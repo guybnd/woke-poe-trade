@@ -5,13 +5,18 @@
 // (price-check-poe-mode.spec.ts). Checked on a PoE 1 and a PoE 2 item.
 import { test, expect } from './harness'
 
+// The Rows layout (the default is Tooltip lines).
+const rows = (config: any) => {
+  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'standard'
+}
+
 test('PoE 1, Standard: the fractured tag switches the fracture, not the row', async ({ overlay, fakeApp }) => {
-  await overlay.boot()
+  await overlay.boot({ patch: rows })
   await overlay.copyItem('items/rare-ring-fractured.txt')
   const win = overlay.page.locator('#price-window')
   const tag = win.locator('[data-frac-tag]').first()
   await expect(tag).toHaveText('fractured')
-  const row = win.locator('[data-pc-mod]', { has: tag })
+  const row = win.locator('[data-pc-mod]').filter({ has: overlay.page.locator('[data-frac-tag]') })
   await expect(row.locator('.w-pc-check .fa-check-square')).toBeVisible()
 
   await tag.click()
@@ -31,12 +36,12 @@ test('PoE 1, Standard: the fractured tag switches the fracture, not the row', as
 })
 
 test('PoE 2, Standard: the fractured tag switches the fracture, not the row', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2' })
+  await overlay.boot({ game: 'poe2', patch: rows })
   await overlay.copyItem('poe2/FracturedFireResBody.txt')
   const win = overlay.page.locator('#price-window')
   const tag = win.locator('[data-frac-tag]').first()
   await expect(tag).toHaveText('fractured')
-  const row = win.locator('[data-pc-mod]', { has: tag })
+  const row = win.locator('[data-pc-mod]').filter({ has: overlay.page.locator('[data-frac-tag]') })
   await expect(row).toContainText('Fire Resistance')
   await tag.click()
   await expect(tag).toHaveText('explicit')
