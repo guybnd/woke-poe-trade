@@ -117,8 +117,9 @@
             </div>
           </div>
           <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
+            <input v-model="essQuery" class="w-input" :class="$style.search" placeholder="Search essences or their mod…" data-craft-essence-search>
             <button
-              v-for="e in essenceList" :key="e.essence"
+              v-for="e in shownEssences" :key="e.essence"
               v-item-tip="{ name: e.essence }"
               :class="[$style.essence, { [$style.on]: essence?.essence === e.essence }]"
               :data-craft-essence="e.essence"
@@ -160,6 +161,7 @@
             <div :class="$style.filters">
               <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="{ on: filter === f.value }" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
               <span class="grow" />
+              <input v-model="modQuery" class="w-input" :class="[$style.search, $style.modSearch]" placeholder="Search mods…" data-craft-mod-search>
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
             <div :class="$style.sides">
@@ -473,6 +475,8 @@ function reset () {
 const shown = () => !!item.value && !!document.querySelector('[data-craft]')?.getClientRects().length
 function keys (e: KeyboardEvent) {
   if (!e.ctrlKey || !shown()) return
+  // Typing in a search box: its own undo.
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
 }
@@ -843,13 +847,23 @@ const GROUP_LOOK: Record<RowState, [string, string]> = {
   special: ['Special: an essence\'s only', '#c98bff'],
   blocked: ['Blocked right now', 'var(--w-text-dim)']
 }
+// Search: every word must appear (case ignored), in a mod's text or an essence's name.
+const modQuery = ref('')
+const essQuery = ref('')
+const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
+const hasAll = (text: string, ws: string[]) => { const t = text.toLowerCase(); return ws.every(w => t.includes(w)) }
+const matches = (text: string) => hasAll(text, words(modQuery.value))
+const shownEssences = computed(() => {
+  const ws = words(essQuery.value)
+  return ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text}`, ws)) : essenceList.value
+})
 const groupsOf = (rows: ModRow[]) => (['on', 'can', 'special', 'blocked'] as RowState[])
   .filter(s => filter.value === 'all' || filter.value === s)
   .map(s => ({
     state: s,
     title: GROUP_LOOK[s][0],
     colour: GROUP_LOOK[s][1],
-    rows: rows.filter(r => r.state === s).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0))
+    rows: rows.filter(r => r.state === s && matches(r.text)).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0))
   }))
   .filter(g => g.rows.length)
 const groups = computed(() => ({ prefix: groupsOf(prefixRows.value), suffix: groupsOf(suffixRows.value) }))
@@ -931,6 +945,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .pickedTop { display: flex; gap: var(--w-s2); align-items: center; }
 .help { display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; border-radius: 50%; border: 1px solid var(--w-border); color: var(--w-text-dim); font-style: normal; font-size: 0.75em; font-weight: 700; cursor: help; vertical-align: middle; }
 .help:hover { color: var(--w-text); border-color: var(--w-text-dim); }
+.search { width: 100%; padding: 3px var(--w-s2); font-size: var(--w-fs-md); }
+.modSearch { width: 16rem; flex: none; }
 .pickedName { font-size: var(--w-fs-md); font-weight: 600; display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
 .omens { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .omen { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }

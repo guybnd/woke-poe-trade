@@ -42,6 +42,11 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   // Prefixes and suffixes side by side, each with its own groups.
   await expect(win.locator('[data-craft-side="prefix"]')).toBeVisible()
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')).toContainText('Only from Essence of')
+  // Search narrows both columns to the mods with every word.
+  await win.locator('[data-craft-mod-search]').fill('cold resistance')
+  await expect(win.locator('[data-craft-row]').first()).toContainText('Cold')
+  for (const t of await win.locator('[data-craft-row] [class*="rowText"]').allTextContents()) expect(t.toLowerCase()).toContain('cold')
+  await win.locator('[data-craft-mod-search]').fill('')
   // Every section folds from its header, and opens again.
   const special = win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')
   await special.locator('[data-craft-fold]').click()
@@ -76,6 +81,8 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 
   // An essence: its guaranteed mod.
   await win.locator('[data-craft-essences]').click()
+  await win.locator('[data-craft-essence-search]').fill('screaming greed')
+  await expect(win.locator('[data-craft-essence]')).toHaveCount(1)
   await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
   await expect(win.locator('[data-craft-forced]')).toContainText('maximum Life')
 })
