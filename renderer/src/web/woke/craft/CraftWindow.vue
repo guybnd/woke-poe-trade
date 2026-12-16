@@ -557,10 +557,16 @@ function slam () {
   setTimeout(() => { if (fx.value && Date.now() - fx.value.key >= 500) fx.value = null }, 520)
   use()
 }
+let lastShownCheck = 0
 function track (e: MouseEvent) {
   // Closed or hidden (another tool, back to the game): nothing stays on the mouse.
-  if (held.value && !shown()) { drop(); return }
   trackMouse(e)
+  // Closed or hidden: checked at most a few times a second (it asks for layout).
+  const now = e.timeStamp
+  if (held.value && now - lastShownCheck > 250) {
+    lastShownCheck = now
+    if (!shown()) drop()
+  }
 }
 function escape (e: KeyboardEvent) {
   if (e.key === 'Escape') drop()

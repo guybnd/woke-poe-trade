@@ -27,31 +27,27 @@ import { hideTip } from '../ui/tooltip/tooltip'
 defineProps<{ name: string }>()
 const el = ref<HTMLElement | null>(null)
 
-let frame = 0
+// Moved in the event itself, not a frame later: it keeps up with the pointer.
 function move (e: MouseEvent) {
   trackMouse(e)
-  if (frame) return
-  frame = requestAnimationFrame(() => {
-    frame = 0
-    if (el.value) el.value.style.transform = `translate(${lastMouse.x}px, ${lastMouse.y}px) translate(-40%, -40%)`
-  })
+  if (el.value) el.value.style.transform = `translate3d(${lastMouse.x}px, ${lastMouse.y}px, 0)`
 }
 onMounted(() => {
   // While it's held, rows don't pop tooltips at the mouse (the rail's currencies still do).
   document.body.setAttribute('data-tips-quiet', '')
   hideTip()
   uiScale = scale()
-  if (el.value) el.value.style.transform = `translate(${lastMouse.x}px, ${lastMouse.y}px) translate(-40%, -40%)`
+  if (el.value) el.value.style.transform = `translate3d(${lastMouse.x}px, ${lastMouse.y}px, 0)`
   window.addEventListener('mousemove', move, { passive: true })
 })
 onBeforeUnmount(() => {
   document.body.removeAttribute('data-tips-quiet')
   window.removeEventListener('mousemove', move)
-  cancelAnimationFrame(frame)
 })
 </script>
 
 <style module>
-.cursor { position: fixed; left: 0; top: 0; z-index: 1002; pointer-events: none; zoom: var(--w-ui-scale, 1); will-change: transform; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)); }
+.cursor { position: fixed; left: -18px; top: -18px; z-index: 1002; pointer-events: none; zoom: var(--w-ui-scale, 1); will-change: transform; contain: strict; width: 44px; height: 44px; }
+/* No filter: a shadow re-rendered on every move is what made it lag. */
 .cursor img { width: 44px; height: 44px; object-fit: contain; }
 </style>
