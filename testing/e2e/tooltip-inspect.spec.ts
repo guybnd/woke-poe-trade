@@ -63,6 +63,10 @@ test('PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past t
     await expect(word).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Inspect')
+  // Earthshatter's picture, top right behind the text, as the game's skill tooltip.
+  const art = tip.locator('[data-tip-art]')
+  await expect(art).toBeVisible()
+  await expect.poll(() => art.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none')
 
   // Alt held: pinned. It takes the mouse and stays when the pointer leaves the row.

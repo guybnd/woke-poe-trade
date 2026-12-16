@@ -8,6 +8,7 @@
     :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined" :data-tip-frame="shown.frame"
     :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="onWheel"
   >
+    <img v-if="poe2 && model.art" :src="model.art" alt="" :class="$style.skillArt" data-tip-art>
     <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: poe2 && !!shown.icon && shown.frame.startsWith('gem-') }]" :style="headArt">
       <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
       <span v-if="poe2 && model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(shown.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in model.sockets" :key="n" /></span>
@@ -70,6 +71,9 @@ function onWheel (e: WheelEvent) {
 .tip {
   --tip: var(--w-r-normal);
   --tip-rgb: 200, 200, 200;
+  /* The skill picture sits behind the text, inside it. */
+  position: relative;
+  isolation: isolate;
   margin: var(--w-s2) auto 0;
   width: max-content;
   max-width: 100%;
@@ -84,6 +88,9 @@ function onWheel (e: WheelEvent) {
 .normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; }
 .unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
 .currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; }
+/* A PoE 2 skill's picture, as the game's skill tooltip: top right, behind the
+ * text, fading out to the left (the fade is in the art). */
+.skillArt { position: absolute; top: 0; right: 0; z-index: -1; width: 72%; height: auto; opacity: .6; pointer-events: none; }
 .card { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
 .quest { --tip: var(--w-r-quest); --tip-rgb: 74, 230, 58; }
 .art { display: block; margin: 0 auto var(--w-s2); max-height: 96px; }

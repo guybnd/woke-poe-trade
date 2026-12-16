@@ -121,6 +121,14 @@ describe("PoE 2's full gem tooltip", () => {
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
 
+  // Guy (17 Dec): the game's skill tooltip has the skill's picture top right.
+  it("gives Sunder the game's skill picture, and a gem without one (Incendiary Shot) none", () => {
+    const art = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).art
+    expect(art).toBe('/images/poe2-gem-art/Sunder.webp')
+    expect(fs.existsSync(path.join(POE2_DATA, '../../images/poe2-gem-art/Sunder.webp'))).toBe(true)
+    expect(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).art).toBeUndefined()
+  })
+
   // Guy (17 Dec): the game shows each tab's own Attack Damage; Sunder's
   // Shockwave hits for less than its Wave.
   it("gives each of Sunder's tabs its own Attack Damage", () => {
@@ -153,7 +161,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
   })
 
-  it("shows what quality also adds for a Gemling with Advanced Thaumaturgy, under the normal quality line (Guy: Incendiary Shot)", () => {
+  it('shows what quality also adds for a Gemling with Advanced Thaumaturgy, under the normal quality line (Guy: Incendiary Shot)', () => {
     // The game files' second quality stats (GrantedEffectQualityStats.AltStats).
     expect(gems['Incendiary Shot'].altQuality).toBe('Fires +4 fragments per shot')
     expect(gems.Fireball.altQuality).toBe('+10% chance to fire 8 additional Projectiles in a circle')

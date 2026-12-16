@@ -32,6 +32,8 @@ export interface TipModel {
   left?: number[]
   // The item's icon in the header's corner, as the game draws a PoE 2 gem.
   icon?: string
+  // A PoE 2 skill's picture, top right behind the text, as the game's skill tooltip.
+  art?: string
   // A listed PoE 2 skill gem's support sockets: a ring each, top right, as the game draws them.
   sockets?: number
 }

@@ -10,6 +10,7 @@ import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 import { gemAttributes } from './gem-attributes'
 import { ITEM_BY_REF } from '@/assets/data'
+import { POE2_GEM_ART } from '@/assets/data/poe2/gem-art'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -109,6 +110,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     base: kind,
     // Its icon in the header's corner, as the game draws a gem.
     ...gemIcon(name),
+    // Its picture, as the game's skill tooltip draws it (about 100 skills have one).
+    ...(POE2_GEM_ART[name] ? { art: `/images/poe2-gem-art/${POE2_GEM_ART[name]}` } : {}),
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
     ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
     // PoE 2 has no gem vendors: the uncut gem that makes it, as a badge in the header's corner.

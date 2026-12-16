@@ -1,6 +1,7 @@
 <template>
   <Teleport to="body">
     <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+      <img v-if="poe2 && lookup?.model.art" :src="lookup.model.art" alt="" :class="$style.skillArt" data-tip-art>
       <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="closeTip">×</button>
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
@@ -706,6 +707,9 @@ onUnmounted(() => {
 }
 .art.double { min-height: 54px; padding: 2px 46px; }
 .sub { color: var(--tt-sub, inherit); font-size: var(--w-fs-lg); }
+/* A PoE 2 skill's picture, as the game's skill tooltip: top right, behind the
+ * text, fading out to the left (the fade is in the art). */
+.skillArt { position: absolute; top: 0; right: 0; z-index: -1; width: 72%; height: auto; opacity: .6; pointer-events: none; }
 /* A PoE 2 gem's icon, over the header's left end as the game draws it. */
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 /* A PoE 2 gem, as the game's skill tooltip: its icon framed on the left, the
