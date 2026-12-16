@@ -60,12 +60,40 @@ export function readBases (all, known, mods) {
     const lines = mods ? (b.implicits ?? []).flatMap(id => mods[id]?.text ? mods[id].text.split('\n').map(plain).filter(Boolean) : []) : []
     if (lines.length) implicits[b.name] = lines
     else delete implicits[b.name]
-    // A weapon's base numbers: [damage min, max, attack time (ms), crit (hundredths of a %)].
+    // A weapon's base numbers: [physical min, max, attack time (ms), crit (hundredths
+    // of a %)], then { fire: [min, max], ... } when a hidden implicit makes part of
+    // its base damage elemental or chaos (Molten Hammer: half is fire) or adds some.
     const p = b.properties ?? {}
-    if (p.attack_time) weapons[b.name] = [p.physical_damage_min ?? 0, p.physical_damage_max ?? 0, p.attack_time, p.critical_strike_chance ?? 0]
-    else delete weapons[b.name]
+    if (p.attack_time) {
+      const [lo, hi] = [p.physical_damage_min ?? 0, p.physical_damage_max ?? 0]
+      const ele = mods ? splitOf((b.implicits ?? []).flatMap(id => mods[id]?.stats ?? []), lo, hi) : {}
+      const phys = Object.values(ele).reduce(([a, z], e) => [a - (e.of?.[0] ?? 0), z - (e.of?.[1] ?? 0)], [lo, hi])
+      const out = Object.fromEntries(Object.entries(ele).map(([k, e]) => [k, [e.min, e.max]]))
+      weapons[b.name] = [Math.max(0, phys[0]), Math.max(0, phys[1]), p.attack_time, p.critical_strike_chance ?? 0, ...(Object.keys(out).length ? [out] : [])]
+    } else Reflect.deleteProperty(weapons, b.name)
   }
   return { drops: sorted(drops), reqs: sorted(reqs), implicits: sorted(implicits), weapons: sorted(weapons) }
+}
+
+// The hidden implicits that turn part of a weapon's base damage into another
+// type (local_weapon_implicit_hidden_%_base_damage_is_fire) or add some
+// (..._hidden_added_minimum_lightning_damage). of: the physical it takes.
+export function splitOf (stats, lo, hi) {
+  const out = {}
+  for (const st of stats) {
+    let m = /^local_weapon_implicit_hidden_%_base_damage_is_(\w+)$/.exec(st.id)
+    if (m) {
+      const e = [Math.round(lo * st.max / 100), Math.round(hi * st.max / 100)]
+      out[m[1]] = { min: (out[m[1]]?.min ?? 0) + e[0], max: (out[m[1]]?.max ?? 0) + e[1], of: e }
+      continue
+    }
+    m = /^local_weapon_implicit_hidden_added_(minimum|maximum)_(\w+)_damage$/.exec(st.id)
+    if (m) {
+      const e = out[m[2]] ??= { min: 0, max: 0, of: [0, 0] }
+      e[m[1] === 'minimum' ? 'min' : 'max'] += st.max
+    }
+  }
+  return out
 }
 
 export const readDrops = (all, known) => readBases(all, known).drops

@@ -51,7 +51,7 @@ describe('PoE 1', () => {
     expect(plate.level).toBe(62)
     expect(plate.rank).toBe(782)
     const claw = bases.find(b => b.name === 'Imperial Claw')!
-    expect(claw.weapon).toEqual({ min: 25, max: 65, aps: 1.6, crit: 7, dps: 72 })
+    expect(claw.weapon).toEqual({ min: 25, max: 65, aps: 1.6, crit: 7, dps: 72, ele: [], edps: 0 })
     expect(claw.implicits.join()).toMatch(/Life/)
     // The toggles: Armour + Energy Shield is the hybrid only.
     const body = bases.filter(b => b.category === 'Body Armour')
@@ -121,10 +121,14 @@ describe('PoE 2', () => {
     expect(bases.find(b => b.category === 'Warstaff')!.itemClass).toBe('Quarterstaves')
     expect(types.some(t => t.category === 'Active Skill Gem')).toBe(false)
     // Runeforged bases are unique-only: not in the list.
-    expect(bases.some(b => b.name.startsWith('Runeforged '))).toBe(false)
+    expect(bases.some(b => /^Rune(?:forged|mastered) /.test(b.name))).toBe(false)
+    // Molten Hammer's base damage is half fire: ranked by its physical half.
+    const molten = bases.find(b => b.name === 'Molten Hammer')!.weapon!
+    expect([molten.min, molten.max, molten.ele]).toEqual([37, 61, [{ type: 'fire', min: 37, max: 62 }]])
+    expect(molten.dps).toBe(68.6)
     expect(bases.some(b => b.name === 'Anchorite Garb')).toBe(true)
     const xbow = bases.find(b => b.name === 'Flexed Crossbow')!
-    expect(xbow.weapon).toEqual({ min: 24, max: 111, aps: 1.6, crit: 5, dps: 108 })
+    expect(xbow.weapon).toEqual({ min: 24, max: 111, aps: 1.6, crit: 5, dps: 108, ele: [], edps: 0 })
     expect(xbow.level).toBe(67)
     expect(weaponBaseOf(baseCopy(xbow, 82), [])).not.toBeNull()
     expect(bases.find(b => b.name === 'Ruby Ring')!.implicits).toEqual(['+(20-30)% to Fire Resistance'])

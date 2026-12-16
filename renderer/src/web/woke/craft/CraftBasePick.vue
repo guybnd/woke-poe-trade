@@ -30,9 +30,11 @@
         <span :class="$style.stats" class="w-num">
           <template v-if="b.weapon">
             <span>{{ b.weapon.min }}–{{ b.weapon.max }}</span>
+            <span v-for="e in b.weapon.ele" :key="e.type" :class="$style[`dmg_${e.type}`]" :title="`${e.type[0].toUpperCase() + e.type.slice(1)} damage: part of the base's damage`">+{{ e.min }}–{{ e.max }}</span>
             <span class="w-dim">{{ b.weapon.aps.toFixed(2) }}/s</span>
             <span class="w-dim">{{ b.weapon.crit }}% crit</span>
             <b>{{ b.weapon.dps }} pDPS</b>
+            <span v-if="b.weapon.edps" class="w-dim" data-craft-base-edps>+{{ b.weapon.edps }} {{ b.weapon.ele.length === 1 ? b.weapon.ele[0].type : 'ele' }}</span>
           </template>
           <template v-else-if="b.defences.length">
             <span v-for="d in b.defences" :key="d" :class="$style.dstat"><i :class="$style[d]" />{{ statOf(b, d) }}</span>
@@ -54,7 +56,7 @@ const props = defineProps<{ bases: CraftBase[], modelValue?: string | null, focu
 const emit = defineEmits<{ pick: [CraftBase] }>()
 
 const SORTS = [
-  { id: 'best', label: 'Best', title: 'Highest physical DPS or defences first' },
+  { id: 'best', label: 'Best', title: 'Highest physical DPS (base, before mods) or defences first' },
   { id: 'level', label: 'Level', title: 'Highest drop level first' }
 ] as const
 const query = ref('')
@@ -103,6 +105,10 @@ onMounted(() => { if (props.focus) box.value?.focus() })
 .lvl { font-size: var(--w-fs-sm); text-align: right; }
 .stats { display: inline-flex; gap: var(--w-s2); font-size: var(--w-fs-sm); white-space: nowrap; }
 .dstat { display: inline-flex; align-items: center; gap: 4px; }
+.dmg_fire { color: var(--w-mod-fire, #e0703a); }
+.dmg_cold { color: var(--w-mod-cold, #5aa6e0); }
+.dmg_lightning { color: var(--w-mod-lightning, #e8d04a); }
+.dmg_chaos { color: var(--w-mod-chaos, #c45ad0); }
 .imp { font-size: var(--w-fs-sm); color: var(--w-mod-implicit, #8888ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .none { padding: var(--w-s2); font-size: var(--w-fs-sm); }
 </style>

@@ -43,7 +43,7 @@ const clamp = (n: number) => Math.max(1, Math.min(100, Math.round(Number(n)) || 
 <style module>
 .start { display: flex; flex-direction: column; gap: var(--w-s2); padding: var(--w-s2); }
 .hint { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; font-size: var(--w-fs-sm); }
-.row { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s1) var(--w-s2); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
 .lab { font-family: var(--w-head); color: var(--w-text-dim); font-size: var(--w-fs-sm); white-space: nowrap; }
 .num { width: 4rem; text-align: center; }
 .quick { display: inline-flex; gap: 2px; }

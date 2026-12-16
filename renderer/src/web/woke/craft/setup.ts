@@ -23,13 +23,15 @@ export interface CraftBase {
   // ("+(20-30)% to Fire Resistance"), and a number to rank it by among its type
   // (physical DPS, or its defences added up).
   level: number
-  weapon?: { min: number, max: number, aps: number, crit: number, dps: number }
+  // min/max/dps: physical; ele: the rest of its base damage (Molten Hammer's fire).
+  weapon?: { min: number, max: number, aps: number, crit: number, dps: number, ele: Array<{ type: string, min: number, max: number }>, edps: number }
   implicits: string[]
   rank: number
 }
 
 /** What the data says of a base beyond the item list: level, weapon, implicits. */
-export interface BaseStats { level?: number, weapon?: [min: number, max: number, attackMs: number, critHundredths: number], implicits?: string[] }
+export type WeaponNumbers = [min: number, max: number, attackMs: number, critHundredths: number, ele?: Record<string, [number, number]>]
+export interface BaseStats { level?: number, weapon?: WeaponNumbers, implicits?: string[] }
 export type StatsOf = (name: string) => BaseStats | undefined
 const own = <T>(o: Record<string, T> | undefined, k: string) => o && Object.hasOwn(o, k) ? o[k] : undefined
 /** PoE 1: tips/bases.json (ph, at, cr, l) and tips/base-extras.json (im). */
@@ -42,7 +44,7 @@ export function poe1StatsOf (bases: Record<string, { ph?: [number, number], at?:
   }
 }
 /** PoE 2: base-drops.json (drops, implicits, weapons). */
-export function poe2StatsOf (f: { drops?: Record<string, number>, implicits?: Record<string, string[]>, weapons?: Record<string, [number, number, number, number]> }): StatsOf {
+export function poe2StatsOf (f: { drops?: Record<string, number>, implicits?: Record<string, string[]>, weapons?: Record<string, WeaponNumbers> }): StatsOf {
   return name => ({ level: own(f.drops, name), weapon: own(f.weapons, name), implicits: own(f.implicits, name) })
 }
 export type Defence = 'ar' | 'ev' | 'es' | 'ward'
@@ -86,16 +88,18 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
   for (const b of items) {
     const category = b.craftable?.category
     if (b.namespace !== 'ITEM' || !category || b.craftable?.uniqueOnly || seen.has(b.refName)) continue
-    // PoE 2's Runeforged bases only come as uniques (Guy, 16 Dec): not a base to craft on.
-    if (game === 'poe2' && b.refName.startsWith('Runeforged ')) continue
+    // PoE 2's Runeforged and Runemastered bases only come as uniques (Guy, 16 Dec): not a base to craft on.
+    if (game === 'poe2' && /^Rune(?:forged|mastered) /.test(b.refName)) continue
     const itemClass = itemClassOf(game, category)
     if (!has(itemClass)) continue
     seen.add(b.refName)
     const defs = DEFENCES.filter(([k]) => b.armour?.[k])
     const st = statsOf(b.refName)
     const w = st?.weapon
-    const weapon = w && w[2] > 0 ? { min: w[0], max: w[1], aps: Math.round(100000 / w[2]) / 100, crit: w[3] / 100, dps: 0 } : undefined
-    if (weapon) weapon.dps = Math.round((weapon.min + weapon.max) / 2 * weapon.aps * 10) / 10
+    const aps = w && w[2] > 0 ? Math.round(100000 / w[2]) / 100 : 0
+    const dps = (lo: number, hi: number) => Math.round((lo + hi) / 2 * aps * 10) / 10
+    const ele = Object.entries(w?.[4] ?? {}).map(([type, [lo, hi]]) => ({ type, min: lo, max: hi }))
+    const weapon = w && aps ? { min: w[0], max: w[1], aps, crit: w[3] / 100, dps: dps(w[0], w[1]), ele, edps: Math.round(ele.reduce((n, e) => n + dps(e.min, e.max), 0) * 10) / 10 } : undefined
     const crit = game === 'poe2' ? 'Critical Hit Chance' : 'Critical Strike Chance'
     out.push({
       name: b.refName,
