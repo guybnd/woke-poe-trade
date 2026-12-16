@@ -50,8 +50,8 @@ test('Alt+F head in PoE 1: unique art, one path, help behind a switch', async ({
     await expect(panel.locator('[data-altf-name]')).toHaveText('Studded Belt')
     await crumbsOnce(card)
     // The Can be list: every row has its art's box, 28px (art isn't fetched in tests).
-    const art = card.locator('[data-currency-card-uniques] label').first().locator(':scope > :nth-child(2)')
-    await expect.poll(async () => Math.round((await art.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(26)
+    const artCol = () => card.locator('[data-currency-card-uniques] label').first().evaluate(el => parseFloat(getComputedStyle(el).gridTemplateColumns.split(' ')[1]))
+    await expect.poll(artCol).toBeGreaterThanOrEqual(26)
     await helpSwitch(panel)
     await overlay.snap('alt f head poe1 unique')
   } finally {
@@ -81,9 +81,21 @@ test('Alt+F head in PoE 2: unique name over its base, art, help behind a switch'
 // "D should definitely allow me to change the RANK").
 async function rankFromRare (overlay: Overlay, name: string, shot: string) {
   const page = overlay.page
-  const strip = page.locator('[data-weight-rank-unscored]')
-  await expect(strip).toBeVisible({ timeout: 30_000 })
-  const panel = page.locator('[data-w-panel]').filter({ has: strip }).first()
+  const name = page.locator('[data-altf-name]')
+  const score = page.locator('[data-score-card]')
+  await expect(name.or(score)).toBeVisible({ timeout: 30_000 })
+  // With the mod table loaded Rare weights scores an identified rare by its
+  // mods: the Score card, whose rank row changes the base's rank.
+  if (await score.isVisible()) {
+    const pick = score.locator('[data-score-rank][aria-pressed="false"]').first()
+    const key = await pick.getAttribute('data-score-rank')
+    await pick.click()
+    await expect(score.locator(`[data-score-rank="${key}"]`)).toHaveAttribute('aria-pressed', 'true')
+    await overlay.snap(`${shot} (score card)`)
+    return
+  }
+  const panel = page.locator('[data-w-panel]').filter({ has: name }).first()
+  await expect(panel.locator('[data-weight-rank-unscored]')).toBeVisible()
   await expect(panel.locator('[data-altf-name]')).toHaveText(name)
   const lanes = panel.locator('[data-weight-rank-lane]')
   const other = lanes.and(page.locator('[aria-pressed="false"]')).first()

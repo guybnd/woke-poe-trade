@@ -53,7 +53,8 @@
             <i aria-hidden="true" :class="open.rule ? 'fas fa-chevron-up' : 'fas fa-chevron-down'" />
           </button>
         </div>
-        <div v-if="!match.final || verdict.source === 'safety' || verdict.source === 'none'" class="text-xs w-dim">{{ whyLine }}</div>
+        <!-- The why line says more than the rule button (NeverSink's "hidden from Very strict up", the safety net); a woke or own rule's is the button's words. -->
+        <div v-if="verdict.source !== 'woke' && verdict.source !== 'own'" class="text-xs w-dim">{{ whyLine }}</div>
         <template v-if="match.final && open.rule">
           <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
           <div v-if="match.layers.length" class="text-xs w-dim">
@@ -117,7 +118,6 @@
             <div class="text-xs w-faint">● shows · ○ hidden · – rule off at that level.{{ verdict.source === 'safety' ? ' Your safety net shows it at every level.' : '' }}</div>
           </template>
         </div>
-
 
         <div v-if="specialRows.length" :class="$style.fold">
           <WFoldHead fold="alt-f.special" :class="$style.foldHead"><span>Special rules ({{ specialRows.length }})</span></WFoldHead>
