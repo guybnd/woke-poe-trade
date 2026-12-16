@@ -120,6 +120,9 @@ describe('PoE 2', () => {
     expect(types.find(t => t.category === 'TrapTool')?.label ?? 'Trap').toBe('Trap')
     expect(bases.find(b => b.category === 'Warstaff')!.itemClass).toBe('Quarterstaves')
     expect(types.some(t => t.category === 'Active Skill Gem')).toBe(false)
+    // Runeforged bases are unique-only: not in the list.
+    expect(bases.some(b => b.name.startsWith('Runeforged '))).toBe(false)
+    expect(bases.some(b => b.name === 'Anchorite Garb')).toBe(true)
     const xbow = bases.find(b => b.name === 'Flexed Crossbow')!
     expect(xbow.weapon).toEqual({ min: 24, max: 111, aps: 1.6, crit: 5, dps: 108 })
     expect(xbow.level).toBe(67)

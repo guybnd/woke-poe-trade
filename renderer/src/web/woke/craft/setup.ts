@@ -86,6 +86,8 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
   for (const b of items) {
     const category = b.craftable?.category
     if (b.namespace !== 'ITEM' || !category || b.craftable?.uniqueOnly || seen.has(b.refName)) continue
+    // PoE 2's Runeforged bases only come as uniques (Guy, 16 Dec): not a base to craft on.
+    if (game === 'poe2' && b.refName.startsWith('Runeforged ')) continue
     const itemClass = itemClassOf(game, category)
     if (!has(itemClass)) continue
     seen.add(b.refName)
