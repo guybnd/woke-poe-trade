@@ -302,7 +302,7 @@
                         <span :class="$style.rowText">
                           <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
                           <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
-                          <span v-if="poolRune(ps.pool)" v-item-tip="{ name: poolRune(ps.pool)! }" :class="[$style.chip, $style.badge, $style.runeChip]" style="--tone: #8fd8ff" data-craft-pool-rune><WIcon :item="poolRune(ps.pool)!" size="xs" fallback="fas fa-gem" title="" /> Needs {{ poolRune(ps.pool) }}</span>
+                          <span v-if="poolRune(ps.pool)" v-item-tip="{ name: poolRune(ps.pool)! }" :class="[$style.chip, $style.badge, $style.runeChip]" style="--tone: #8fd8ff" data-craft-pool-rune><WIcon :item="poolRune(ps.pool)!" size="sm" fallback="fas fa-gem" title="" /> Needs {{ poolRune(ps.pool) }}</span>
                         </span>
                         <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
                       </div>
@@ -334,7 +334,7 @@
                       data-craft-blood
                       @click="free.suffix > 0 && !item.corrupted && addBlood(b.text)">
                       <span />
-                      <span :class="$style.vials"><span v-for="v in b.vials" :key="v" v-item-tip="{ name: v }" :class="$style.vial" :data-craft-vial="v"><WIcon :item="v" size="xs" fallback="fas fa-tint" title="" /></span></span>
+                      <span :class="$style.vials"><span v-for="v in b.vials" :key="v" v-item-tip="{ name: v }" :class="$style.vial" :data-craft-vial="v"><WIcon :item="v" size="sm" fallback="fas fa-tint" title="" /></span></span>
                       <span :class="$style.rowText"><span v-for="(t, j) in b.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span></span>
                       <span class="w-num" :class="[$style.chance, heldVial && b.vials.includes(heldVial) && $style.pill]">{{ heldVial && b.vials.includes(heldVial) ? pct(1 / bloodRows.filter(x => x.vials.includes(heldVial!)).length) : '' }}</span>
                     </div>
