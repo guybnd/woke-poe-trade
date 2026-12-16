@@ -7,8 +7,8 @@ const SLOW = { timeout: 20_000 }
 const CRAFT = { wmType: 'woke-craft', wmWants: 'show' as const }
 
 for (const [game, type, sub, base, other, wording] of [
-  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /increased Energy Shield$/],
-  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /increased Evasion and Energy Shield$/]
+  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /% increased Energy Shield(?! Recharge)/],
+  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /% increased Evasion and Energy Shield/]
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
