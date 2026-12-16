@@ -2995,6 +2995,19 @@
        ]
       },
       {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
        "type": "count",
        "value": {
         "min": 1
@@ -4949,6 +4962,19 @@
        ]
       },
       {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
        "type": "count",
        "value": {
         "min": 1
@@ -5196,6 +5222,19 @@
        ]
       },
       {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
        "type": "count",
        "value": {
         "min": 1
@@ -5396,6 +5435,19 @@
          "id": "explicit.stat_1509134228",
          "value": {
           "min": 155
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -5624,6 +5676,19 @@
          "id": "explicit.stat_2891184298",
          "value": {
           "min": 25
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -5875,6 +5940,19 @@
          "id": "explicit.stat_1263695895",
          "value": {
           "min": 15
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -7424,6 +7502,19 @@
        ]
       },
       {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
        "type": "count",
        "value": {
         "min": 1
@@ -8406,6 +8497,19 @@
          "id": "explicit.stat_1263695895",
          "value": {
           "min": 5
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -9501,6 +9605,19 @@
          "id": "explicit.stat_3653794255",
          "value": {
           "min": 30
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
@@ -11594,6 +11711,19 @@
          "id": "explicit.stat_3639275092",
          "value": {
           "max": -20
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "value": {
+          "min": 1
          },
          "disabled": false
         }
