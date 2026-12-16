@@ -29,10 +29,26 @@ async function captionFits (panel: Locator, chip: Locator) {
   const capTop = await chip.evaluate(el => {
     const r = el.getBoundingClientRect()
     const cs = getComputedStyle(el, '::before')
-    return r.top - parseFloat(cs.height) - 2
+    return r.top - parseFloat(cs.fontSize) - 2
   })
   expect(capTop).toBeGreaterThanOrEqual(name.y + name.height - 1)
   expect(box.y).toBeGreaterThan(capTop)
+  // The caption is no wider than its chip, so it never runs into the next chip's
+  // ("CORRUPTEDRARITY" over a short "Not", Guy 16 Dec).
+  const { cap, chipWidth } = await chip.evaluate(el => {
+    const cs = getComputedStyle(el, '::before')
+    const probe = document.createElement('span')
+    probe.textContent = cs.content.replace(/^"|"$/g, '')
+    for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform'] as const) probe.style[k] = cs[k]
+    probe.style.position = 'absolute'
+    probe.style.whiteSpace = 'nowrap'
+    document.body.append(probe)
+    const cap = probe.getBoundingClientRect().width
+    probe.remove()
+    return { cap, chipWidth: el.getBoundingClientRect().width }
+  })
+  expect(cap).toBeGreaterThan(10)
+  expect(cap).toBeLessThanOrEqual(chipWidth)
 }
 
 test('PoE 1: the league is in the middle of the bar, and captions name the corrupted and rarity chips', async ({ overlay }) => {
