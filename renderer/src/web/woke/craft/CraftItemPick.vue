@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { WIcon } from '../ui'
 import CraftBasePick from './CraftBasePick.vue'
 import CraftTypePick from './CraftTypePick.vue'
@@ -45,17 +45,18 @@ function pickType (t: string) {
   chosen.value = t
   menu.value = 'bases'
 }
-const close = () => { menu.value = null }
+// Closed without a base, or another item: the Type button goes back to the base's.
+const close = () => { menu.value = null; chosen.value = null }
+watch(() => props.base, () => { chosen.value = null })
 onMounted(() => window.addEventListener('click', close))
 onBeforeUnmount(() => window.removeEventListener('click', close))
 </script>
 
 <style module>
 .pick { display: inline-flex; gap: var(--w-s1); min-width: 0; }
-.pop { position: relative; min-width: 0; }
+.pop { min-width: 0; }
 .btn { display: inline-flex; align-items: center; gap: var(--w-s1); max-width: 12rem; }
 .baseBtn { max-width: 17rem; min-width: 11rem; justify-content: space-between; }
-.menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; padding: var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: var(--w-surface, #15120d); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
-.types { width: min(46rem, 90vw); }
-.bases { width: min(52rem, 90vw); }
+/* Anchored to the row it sits in (that row is position: relative), as wide as it: never past the window's edge. */
+.menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; padding: var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: var(--w-surface, #15120d); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
 </style>

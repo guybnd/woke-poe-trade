@@ -101,6 +101,11 @@ describe('PoE 1', () => {
     expect(magic.item.mods.length + magic.gone.length).toBe(item.mods.length)
     expect(magic.item.name).toBe(item.base)
     expect(withRarity(item, 'normal').item.mods).toEqual([])
+    // A fractured mod stays, wherever it sits on its side (as Back to white keeps it).
+    const prefixes = item.mods.filter(m => m.gen === 'prefix')
+    const frac = { ...item, mods: item.mods.map(m => m === prefixes[1] ? { ...m, fractured: true } : m) }
+    expect(withRarity(frac, 'magic').item.mods.filter(m => m.gen === 'prefix').map(m => m.fractured)).toEqual([true])
+    expect(withRarity(frac, 'normal').item.mods.map(m => m.fractured)).toEqual([true])
   })
 })
 

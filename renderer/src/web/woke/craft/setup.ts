@@ -188,9 +188,11 @@ export function withRarity<T extends CraftItem> (item: T, rarity: Rarity): { ite
   const used = { prefix: 0, suffix: 0 }
   const kept: ItemMod[] = []
   const gone: ItemMod[] = []
-  for (const m of item.mods) {
-    if (m.unique || used[m.gen] < room[m.gen]) { used[m.gen]++; kept.push(m) } else gone.push(m)
+  // Fractured mods first: they stay whatever happens, as Back to white keeps them.
+  for (const m of [...item.mods.filter(m => m.fractured), ...item.mods.filter(m => !m.fractured)]) {
+    if (m.unique || m.fractured || used[m.gen] < room[m.gen]) { used[m.gen]++; kept.push(m) } else gone.push(m)
   }
+  kept.sort((a, b) => item.mods.indexOf(a) - item.mods.indexOf(b))
   // A rare made here has no name of its own yet: it shows its base.
   return { item: { ...item, rarity, name: rarity === 'rare' && item.rarity === 'rare' ? item.name : item.base, mods: kept }, gone }
 }

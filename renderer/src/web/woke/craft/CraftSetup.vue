@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import CraftItemPick from './CraftItemPick.vue'
 import type { CraftBase } from './setup'
 import type { CraftItem, Rarity } from './item'
@@ -57,12 +57,15 @@ function wheel (e: WheelEvent) {
   if (!e.deltaY) return
   slide(shown.value + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1))
 }
+// Another item (undo, a new press, a new base) drops a slide still resting:
+// its level was for the item before.
+watch(() => props.item, () => { clearTimeout(rest); live.value = null })
 onBeforeUnmount(() => clearTimeout(rest))
 </script>
 
 <style module>
 .strip { display: flex; flex-direction: column; gap: var(--w-s1); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
-.row { display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
+.row { position: relative; display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
 .lab { font-family: var(--w-head); color: var(--w-text-dim); font-size: var(--w-fs-sm); white-space: nowrap; }
 .num { width: 4rem; text-align: center; }
 .range { flex: 0 1 7rem; min-width: 3rem; accent-color: var(--w-accent); }

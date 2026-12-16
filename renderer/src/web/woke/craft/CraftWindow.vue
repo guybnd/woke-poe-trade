@@ -542,6 +542,8 @@ onMounted(() => { if (!props.press) load() })
 interface BaseCtx { pool: ModPool, copy: string, weapon: WeaponBase | null, defence: DefenceBase | null, itemClass: string }
 const ctxs = new Map<string, BaseCtx>()
 let extrasClass = ''
+// The copy last pressed: Alt + V on it again carries on, even after a base change.
+let lastPress = ''
 function applyCtx (c: BaseCtx) {
   pool.value = c.pool
   copy.value = c.copy
@@ -552,7 +554,7 @@ function applyCtx (c: BaseCtx) {
 
 async function read (p: CraftPress) {
   // The same item again (Alt + V after closing): carry on where it was left.
-  if (p.clipboard === copy.value && steps.value.length) return
+  if (p.clipboard === lastPress && steps.value.length) return
   loadError.value = false
   notCraftable.value = null
   if (!await load() || !file.value || !kindOf) return
@@ -588,6 +590,7 @@ async function read (p: CraftPress) {
   extrasClass = ''
   ctxs.set(start.base, { pool: pl, copy: p.clipboard, weapon, defence, itemClass: raw.itemClass })
   begin(start, 'Your item', 'The item as you copied it')
+  lastPress = p.clipboard
 }
 
 // A new first step: the hovered item, or a base started from scratch.
@@ -646,6 +649,7 @@ async function startFrom (b: CraftBase, level: number) {
   const start = readBase(b, level)
   if (!start) { notCraftable.value = `No mod list for ${b.name} yet.`; return }
   copy.value = ''
+  lastPress = ''
   remember(b.name, level)
   begin(start, 'New', `A white ${b.name}, item level ${level}`)
 }
@@ -695,12 +699,16 @@ function toWhite () {
 watch(() => props.press, (p) => { if (p) read(p) }, { immediate: true })
 
 async function loadPoe2Extras (itemClass: string) {
-  runes.value = (await import('./poe2/runes')).runesFor(itemClass)
+  // A quick undo and redo across classes: only the latest class's lists land.
+  const stale = () => extrasClass !== itemClass
+  const r = (await import('./poe2/runes')).runesFor(itemClass)
+  if (stale()) return
+  runes.value = r
   try {
     const f = await (await fetch(dataFileUrl('poe2/corruption.json'))).json() as { enchants: Array<{ text: string, on: Record<string, string | null> }> }
     const cls = gameClassOf(itemClass)
-    enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
-  } catch { enchants.value = [] }
+    if (!stale()) enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
+  } catch { if (!stale()) enchants.value = [] }
   try {
     special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
   } catch { special.value = null }
@@ -743,7 +751,8 @@ function keys (e: KeyboardEvent) {
   // Another window's undo (or a note's) took this press first.
   if (!e.ctrlKey || e.defaultPrevented || !shown()) return
   // Typing in a search box: its own undo.
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+  // (Not the item level's slider or number box: Ctrl+Z there undoes the step.)
+  if ((e.target instanceof HTMLInputElement && !['range', 'number'].includes(e.target.type)) || e.target instanceof HTMLTextAreaElement) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
 }
@@ -1282,16 +1291,30 @@ const showAll = ref(false)
 const focusKeys = computed<string[] | null>(() => {
   const o = outcome.value
   if (!held.value || !o) return null
-  const both = (k: string) => SIDES.map(s => k.replace('#', s))
-  const keys = new Set(lit.value)
-  if (hasChances(o)) for (const k of both('m|#|can')) keys.add(k)
-  if (o.removes.length) for (const k of both('m|#|on')) keys.add(k)
+  // Per side: what it can roll there (an omen may keep it to one side), and
+  // the item's mods there when it may take one off.
+  const lands = (s: Gen) => o.adds[s].length > 0 || (sideChance.value[s] ?? 0) > 0
+  // A bone's list only on a side it can land on.
+  const keys = new Set(lit.value.filter(k => !k.startsWith('b|') || lands(k.split('|')[1] as Gen)))
+  for (const s of SIDES) {
+    if (hasChances(o) && lands(s)) keys.add(`m|${s}|can`)
+    if (o.removes.some(r => r.mod.gen === s)) keys.add(`m|${s}|on`)
+  }
   return keys.size ? [...keys] : null
 })
 const focusOn = computed(() => !!focusKeys.value && !showAll.value)
 watch(() => action.value?.id, () => { showAll.value = false })
 const inFocus = (k: string) => !focusOn.value || focusKeys.value!.includes(k)
-const sideInFocus = (side: Gen) => !focusOn.value || focusKeys.value!.some(k => k.split('|')[1] === side)
+// A side shows while focused only when one of its sections would show there.
+function sideInFocus (side: Gen) {
+  if (!focusOn.value) return true
+  const all = filter.value === 'all'
+  return groups.value[side].some(g => inFocus(`m|${side}|${g.state}`)) ||
+    (all && ((essenceSides.value[side].length > 0 && inFocus(`x|${side}|ess`)) ||
+      (bones.value[side].length > 0 && inFocus(`b|${side}`)) ||
+      pools.value[side].some(x => inFocus(`p|${side}|${x.pool}`)) ||
+      (side === 'suffix' && bloodRows.value.length > 0 && inFocus('x|suffix|blood'))))
+}
 const isLit = (k: string) => lit.value.includes(k) || (!!hoverRune.value?.effect.unlocks && k.startsWith('p|') && k.endsWith(`|${hoverRune.value.effect.unlocks}`))
 function unfoldLit () {
   nextTick(() => {
