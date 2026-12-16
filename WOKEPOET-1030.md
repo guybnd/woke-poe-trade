@@ -14,6 +14,17 @@ history:
     user: Agent
     date: '2026-12-16T12:51:51.740Z'
     comment: Created ticket.
+    id: a-2026-12-16t12-51-51-740z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy 2026-12-16: PoE 2 has no links. "Try a drop" lists only the terms the
+      game's own Rare weights rows score: PoE 2 swaps Links for Extra socket
+      (WeightItem.extraSocket) and drops PoE 1-only flags (influence, eldritch,
+      synthesised etc.). Mock E shows PoE 1.
+    date: '2026-12-16T12:57:37.971Z'
+    selfAttested: true
+    id: c-2026-12-16t12-57-37-971z
 ---
 > **TL;DR:** On the rare card, a switch "This item / As unidentified" that shows the base as an unidentified drop you set up yourself (drop tier, item level, links, influence and other scored flags), with base rank, a draggable bias needle and the score vs the line. Trying a drop saves nothing; rank and bias do.
 
