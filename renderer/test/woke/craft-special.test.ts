@@ -98,7 +98,8 @@ describe('PoE 2 special corruptions', () => {
     const { item, pool } = load('poe2/RareRingResLife.txt')
     const ring: SimItem = { ...item, corrupted: true, enchant: '(10-15)% increased Rarity of Items found' }
     expect(outcomeOf(ring, pool, act('sacrifice-kopec')).ok).toBe(false)
-    expect(outcomeOf({ ...ring, enchant: null }, pool, act('sacrifice-kamasa')).ok).toBe(false)
+    const bare: SimItem = { ...ring, enchant: null }
+    expect(outcomeOf(bare, pool, act('sacrifice-kamasa')).ok).toBe(false)
     expect(outcomeOf(ring, pool, act('sacrifice-kamasa')).ok).toBe(true)
     const up = upgradeOf(special, ring.enchant!, 'Rings')
     expect(up).toMatch(/increased Rarity of Items found$/)
