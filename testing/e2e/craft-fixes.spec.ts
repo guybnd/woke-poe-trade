@@ -41,6 +41,17 @@ for (const [game, fixture, unid] of [
     }, SLOW).toBe(true)
   })
 
+  if (game === 'poe2') {
+    test('Craft, poe2: omens show their tooltip while a currency is held', async ({ overlay }) => {
+      const win = await open(overlay, fixture, game)
+      await win.locator('[data-craft-action="exalt"]').click()
+      await expect(overlay.page.locator('[data-craft-held]')).toHaveCount(1)
+      const omen = win.locator('[data-craft-omen]').first()
+      await omen.hover()
+      await expect(overlay.page.getByRole('tooltip')).toBeVisible()
+    })
+  }
+
   test(`Craft, ${game}: undo leaves another window's press alone; a mod's menu closes on undo`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game)
     const mods = win.locator('[data-craft-card] [data-craft-mod]')

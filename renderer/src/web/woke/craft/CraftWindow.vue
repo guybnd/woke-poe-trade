@@ -126,7 +126,8 @@
               <span v-if="action.op === 'forgemark'" class="w-dim" :class="$style.small" data-craft-use-hint>Click a modifier on the item</span>
               <button v-else class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @click="use()">Use {{ shortName(action) }}</button>
             </div>
-            <div v-if="omenChoices.length" :class="$style.omens">
+            <!-- Omens keep their tooltips while a currency is held: you pick them with it in hand. -->
+            <div v-if="omenChoices.length" :class="$style.omens" data-tip-while-quiet>
               <span class="w-dim" :class="$style.small">Omens:</span>
               <button
                 v-for="o in omenChoices" :key="o.name"
