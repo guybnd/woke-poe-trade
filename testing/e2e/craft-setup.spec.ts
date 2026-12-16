@@ -13,9 +13,11 @@ for (const [game, type, sub, base, other, wording] of [
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
     // The config has its own (hidden) Craft window too: take the one shown.
-    const craft = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.locator('[data-craft-scratch]') })
+    const shown = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.locator('[data-craft-scratch]') })
+    await expect(shown).toHaveCount(1, SLOW)
+    const craft = overlay.page.locator(`#${await shown.getAttribute('id')}`)
     const start = craft.locator('[data-craft-scratch]')
-    await expect(start).toBeVisible(SLOW)
+    await expect(start).toBeVisible()
     await start.locator(`[data-craft-scratch-type="${type}"]`).click()
     await start.locator(`[data-craft-subtype="${sub}"]`).click()
     await expect(start.locator('[data-craft-base]').first()).toBeVisible()
