@@ -19,8 +19,6 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openGame } from '../../scripts/game-data/game-data.mjs'
-import { parseStatDescriptions } from '../../scripts/game-data/stat-descriptions.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = { poe1: join(RENDERER, 'public/data/tips/keywords.json'), poe2: join(RENDERER, 'public/data/poe2/keywords.json') }
@@ -83,7 +81,11 @@ export function keywordData (keywords, texts) {
   return { k, p: phrases }
 }
 
+// The game-data reader is loaded only to build: the tests import keywordData
+// without its packages (scripts/game-data has its own node_modules).
 async function build (g) {
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { parseStatDescriptions } = await import('../../scripts/game-data/stat-descriptions.mjs')
   const game = await openGame(g)
   const dir = g === 'poe1' ? 'Metadata/StatDescriptions' : 'data/statdescriptions'
   const texts = []

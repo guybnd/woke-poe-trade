@@ -145,20 +145,7 @@
 
       <template v-else-if="lookup">
         <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
-        <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block" :data-tip-tabs="lookup.model.tabs?.at === s || undefined">
-          <!-- A skill's stat sets as the game's tabs; pinned (Alt), a click picks one. -->
-          <div v-if="lookup.model.tabs?.at === s" :class="$style.tabs" role="tablist">
-            <button
-              v-for="(t, n) in lookup.model.tabs.list" :key="n" type="button" role="tab"
-              :aria-selected="n === tabAt" :class="[$style.tab, { [$style.tabOn]: n === tabAt }]"
-              data-no-item-tip="a skill's tab, not an item"
-              @click="tabAt = n"
-            >{{ t.name }}</button>
-          </div>
-          <div v-for="(line, l) in (lookup.model.tabs?.at === s ? lookup.model.tabs.list[tabAt]?.lines ?? lines : lines)" :key="l">
-            <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'label' && p.tone !== 'value'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
-          </div>
-        </section>
+        <TipSections :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
           <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
@@ -222,7 +209,7 @@
         <WKbd keys="Right-click" /><span>wiki, trade, copy, price check</span>
       </footer>
     </div>
-    <KeywordTips v-if="tip && tipPinned" :zoom="scale()" />
+    <KeywordTips v-if="keywordStack.length" :zoom="tip ? scale() : 1" />
   </Teleport>
 </template>
 
@@ -250,7 +237,8 @@ import { closeTip, hideTipOnScroll, pinTip, tip, tipPinned } from './tooltip'
 import KwText from './KwText.vue'
 import KeywordTips from './KeywordTips.vue'
 import { keywords, loadKeywords } from './keywords'
-import { closeKeywords } from './keyword-stack'
+import { closeKeywords, keywordStack } from './keyword-stack'
+import TipSections from './TipSections.vue'
 import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
@@ -367,9 +355,6 @@ const smallUnit = computed(() => exaltChaos.value && exaltChaos.value > 0 ? ' ex
 // Cheap currency the way traders say it: 1 / price, "5.4 per c".
 const perChaos = (chaos: number) => { const n = 1 / chaos; return n >= 10 ? Math.round(n).toString() : n.toFixed(1) }
 const lookup = computed<LookupTip | null>(() => tip.value?.content.kind === 'lookup' ? tip.value.content : null)
-// The tab shown of a skill with tabs: the first, until one is picked.
-const tabAt = ref(0)
-watch(() => lookup.value?.model.name, () => { tabAt.value = 0 })
 // Live: the divine rate can arrive after the tooltip opens.
 const { xchgRate } = usePoeninja()
 const MAX_UNIQUES = 12
@@ -719,19 +704,6 @@ onUnmounted(() => {
 .p-lightning { color: #ffd700; }
 .p-chaos { color: #d02090; }
 
-.t-label { color: var(--w-faint); }
-.t-value { color: #fff; }
-.t-text { color: var(--w-r-normal); }
-.t-mod { color: var(--w-r-magic); }
-.t-dim { color: var(--w-dim); }
-.t-gem { color: var(--w-r-gem); }
-.t-flavour { color: var(--w-r-unique); font-style: italic; }
-.t-corrupted { color: var(--w-down); }
-.t-mutated { color: var(--w-corrupt); }
-.t-unique { color: var(--w-r-unique); }
-.t-rare { color: var(--w-r-rare); }
-.t-currency { color: var(--w-r-currency); }
-.t-card { color: var(--w-r-divination); }
 
 /* What a base in a unique tier can drop as, most valuable first. */
 .uniques {
@@ -784,19 +756,6 @@ onUnmounted(() => {
   border-top: 1px solid rgba(var(--tip-rgb), 0.4);
 }
 .span { margin-left: auto; }
-/* A skill's tabs, as the game draws them: small framed labels, the shown one lit. */
-.tabs { display: flex; justify-content: center; gap: 4px; margin: 0 0 6px; }
-.tab {
-  padding: 1px 10px;
-  font: inherit;
-  font-size: var(--w-fs-sm);
-  color: var(--w-dim);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(var(--tip-rgb), 0.35);
-  border-radius: 2px;
-  cursor: pointer;
-}
-.tabOn { color: #fff; background: rgba(var(--tip-rgb), 0.18); border-color: rgba(var(--tip-rgb), 0.8); }
 .keyLine {
   display: flex;
   align-items: center;

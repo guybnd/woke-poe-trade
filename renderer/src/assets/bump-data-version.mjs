@@ -13,11 +13,11 @@ const MANIFEST = path.join(DATA, 'data-version.json')
 // Item tooltips and the passive tree: one copy for every language. Keep the
 // list the same as SHARED_FILES in main/src/woke/live-data.ts.
 export const SHARED = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.json', 'tips/gems.json', 'tips/items.json', 'tips/uniques.json', 'tips/unique-extras.json', 'tips/vestigial.json',
-  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json']
+  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json', 'tips/keywords.json']
 
 // PoE 2's own tables and the patch list. Keep the list the same as POE2_FILES there.
 export const POE2 = ['poe2/areas.json', 'poe2/base-drops.json', 'poe2/bosses.json', 'poe2/campaign-route.json', 'poe2/corruption.json', 'poe2/forgemarks.json', 'poe2/corruption-special.json', 'poe2/expedition-mods.json', 'poe2/filter-names.json', 'poe2/gem-levels.json', 'poe2/item-text.json',
-  'poe2/maps.json', 'poe2/mod-tiers.json', 'poe2/passive-tree.json', 'poe2/trials.json', 'poe2/uniques.json', 'poe2/waystone-mods.json', 'league/patches.json', 'poe2/day1-prices.json', 'poe2/exchange-groups.json', 'poe2/unique-no-trade.json', 'poe2/quest-items.json']
+  'poe2/maps.json', 'poe2/mod-tiers.json', 'poe2/passive-tree.json', 'poe2/trials.json', 'poe2/uniques.json', 'poe2/waystone-mods.json', 'league/patches.json', 'poe2/day1-prices.json', 'poe2/exchange-groups.json', 'poe2/unique-no-trade.json', 'poe2/quest-items.json', 'poe2/keywords.json']
 // Raise when PoE 2's data needs a newer app (POE2_FORMAT there, in the same release).
 export const FORMATS = { poe2: 1 }
 

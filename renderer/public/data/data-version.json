@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 83,
+  "version": 84,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -43,6 +43,7 @@
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
     "league/patches.json": "81e6958c280b1c9feebb7aaa8d8694ee4b39d5544e08487ee6b2f6b5f09e2eab",
+    "tips/keywords.json": "bd6be60d2c46b60d20c4373bd880589c05581ab2abffb6f5f4095749265933ee",
     "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
     "poe2/base-drops.json": "b15502ee4401d746dc479f3f5ce808d78fab934535155aba47df6a9028845229",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
@@ -52,7 +53,7 @@
     "poe2/corruption-special.json": "2bc1750b54c5374831a13f6333eda5d0d692b89fac4853ca442ba393a6fe30bf",
     "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
     "poe2/filter-names.json": "91cd6247bc3a2af001bb7e43cc15908cf18fd046990bc494414fa75d455b8cb3",
-    "poe2/gem-levels.json": "57e22186e9e34cdfe3c5d8cda3ba55b3887e4cc275aea20f2cd3473acf137631",
+    "poe2/gem-levels.json": "cee72c2472045f3d9b9fdd6bc0edbd8388b0256cbef7119feb833fe177f472f5",
     "poe2/item-text.json": "3486016e1d2e622007ee1e3da05f2dc0069a0f0b72ebb2401e5c167789f080a3",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
     "poe2/mod-tiers.json": "0d4c78f6004dba24f217eea32c5524241034c50cfe7e06de891454d37caf4560",
@@ -63,7 +64,8 @@
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "471d022da81d7bb8229fbc9ce540c3b819dff59117bfc389dd2c029bf9fce193",
     "poe2/unique-no-trade.json": "96f53463e25a3e2d51d10876bf9bba796bb92d8932a4fbdba73cdb80e098b216",
-    "poe2/quest-items.json": "e4004321fdd741d1f886cb8e42616fc05aa535d6977f2e660d7261b3ec4a4774"
+    "poe2/quest-items.json": "e4004321fdd741d1f886cb8e42616fc05aa535d6977f2e660d7261b3ec4a4774",
+    "poe2/keywords.json": "f66c07d6b4a7182b9da01c13f943b875269d0eb58389b8be38323b5e26026102"
   },
   "formats": {
     "poe2": 1

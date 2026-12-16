@@ -13,7 +13,8 @@
 
 <script setup lang="ts">
 // A tooltip line with the game's keywords underlined (keywords.ts). While the
-// tooltip is pinned (Alt), hovering one opens its keyword tooltip.
+// tooltip is pinned (Alt), or drawn in a panel (live), hovering one opens its
+// keyword tooltip.
 import { computed } from 'vue'
 import { keywords } from './keywords'
 import { openKeyword } from './keyword-stack'
@@ -23,13 +24,16 @@ const props = defineProps<{
   text: string
   // The tooltip it's in: -1 the item's own, n the keyword tooltip at level n.
   level?: number
+  // Opens on hover without Alt: drawn in a panel that takes the mouse (TipInline.vue).
+  live?: boolean
 }>()
 
 const pieces = computed(() => keywords.value.split(props.text))
 
 function enter (e: MouseEvent, id: string) {
-  // Unpinned, the tooltip takes no mouse; a keyword tooltip is always over a pin.
-  if (!tipPinned.value) return
+  // Unpinned, the hover tooltip takes no mouse. A keyword tooltip's own words
+  // (level 0 and up) are always live.
+  if (!tipPinned.value && !props.live && (props.level ?? -1) < 0) return
   openKeyword((props.level ?? -1) + 1, id, e.currentTarget as HTMLElement)
 }
 </script>

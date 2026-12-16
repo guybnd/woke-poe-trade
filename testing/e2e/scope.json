@@ -1035,6 +1035,13 @@
    "renderer/src/web/woke/market/",
    "renderer/src/web/woke/mechanics/"
   ],
+  "tooltip-inspect.spec.ts": [
+   "renderer/public/data/poe2/gem-levels.json",
+   "renderer/public/data/poe2/keywords.json",
+   "renderer/public/data/tips/keywords.json",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
   "trade-allowance.spec.ts": [
    "main/src/woke/trade-allowance.ts",
    "main/src/woke/trade-traffic.ts",

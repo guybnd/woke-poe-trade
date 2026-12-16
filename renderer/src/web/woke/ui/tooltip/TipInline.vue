@@ -10,11 +10,7 @@
       <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
     </header>
     <TipLevelBar v-if="shown.level" :level="shown.level" />
-    <section v-for="(lines, s) in shown.sections" :key="s" :class="$style.block">
-      <div v-for="(line, l) in lines" :key="l">
-        <span v-for="(p, i) in line" :key="i" v-item-tip="p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
-      </div>
-    </section>
+    <TipSections :model="shown" :block-class="$style.block" live item-links />
     <img v-if="shown.art" :src="shown.art" alt="" :class="$style.art">
   </div>
 </template>
@@ -25,7 +21,8 @@ import type { TipModel } from './tip-content'
 import TipLevelBar from './TipLevelBar.vue'
 import TipSourceBadge from './TipSourceBadge.vue'
 import { hasBadge } from './tip-content'
-import { vItemTip } from './item-tip'
+import TipSections from './TipSections.vue'
+import { loadKeywords } from './keywords'
 import { levelWheel } from './level-wheel'
 import type { LevelWheel } from './level-wheel'
 
@@ -40,6 +37,7 @@ watch(() => props.model.name, () => { level.value = null })
 const emit = defineEmits<{ (e: 'level', level: number | null): void }>()
 watch(level, l => emit('level', l))
 const shown = computed(() => level.value != null && props.at ? props.at(level.value) : props.model)
+loadKeywords()
 
 // level-wheel.ts: at either end the wheel isn't taken, so the pane scrolls on
 // to the level table under it.
@@ -90,17 +88,4 @@ function onWheel (e: WheelEvent) {
 }
 .block { padding: 5px 14px; }
 .block + .block { background: linear-gradient(90deg, transparent, rgba(var(--tip-rgb), 0.6), transparent) top / 80% 1px no-repeat; }
-.t-label { color: var(--w-faint); }
-.t-value { color: #fff; }
-.t-text { color: var(--w-r-normal); }
-.t-mod { color: var(--w-r-magic); }
-.t-dim { color: var(--w-dim); }
-.t-gem { color: var(--w-r-gem); }
-.t-flavour { color: var(--w-r-unique); font-style: italic; }
-.t-corrupted { color: var(--w-down); }
-.t-mutated { color: var(--w-corrupt); }
-.t-unique { color: var(--w-r-unique); }
-.t-rare { color: var(--w-r-rare); }
-.t-currency { color: var(--w-r-currency); }
-.t-card { color: var(--w-r-divination); }
 </style>
