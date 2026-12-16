@@ -14,7 +14,7 @@
 import fs from 'fs'
 import path from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { defaultWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
+import { TIER_KEPT_FROM, defaultWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
 import type { RankKey, WeightItem } from '@/web/woke/loot-filter/weights'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { LootGame } from '@/web/woke/loot-filter/loot-game'
@@ -138,7 +138,8 @@ describe('rare gear by stage', () => {
         for (const y of RARITIES) {
           for (const r of RANKS) {
             const shown = TIERS.filter((_, i) => l.steps[y][r][i] > 0)
-            expect(shown, `${s.stage} level ${level} ${y} ${r}`).toEqual(TIERS.filter(x => x >= RULE[level][r]!))
+            // Guy 2026-12-16: rares of drop tier 3+ and magic of 4+ show through Very strict whatever the rank.
+            expect(shown, `${s.stage} level ${level} ${y} ${r}`).toEqual(TIERS.filter(x => x >= Math.min(RULE[level][r]!, TIER_KEPT_FROM[y])))
           }
         }
       }

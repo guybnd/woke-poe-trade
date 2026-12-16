@@ -30,6 +30,13 @@ export interface Tuning {
   // Through this level every currency item and fragment shows (bar shards,
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
+  // Through this level every stack of league-mechanic currency shows:
+  // splinters, lifeforce, Expedition currency, PoE 2's Verisium (Guy
+  // 2026-12-16: cheap each, but they drop in heaps in their mechanic).
+  mechanicKeptUntil: number
+  // Through this level unidentified rares of drop tier 3+ and magic items
+  // of drop tier 4+ show at least Small (Guy 2026-12-16).
+  tierKeptUntil: number
   // By game, then level: at these levels a Currency page item (not
   // fragments) is kept only when one is worth this much, in the Loot tab's
   // unit (exalts in PoE 2, chaos in PoE 1); cheaper ones go by price. It
@@ -68,6 +75,8 @@ const WOKE: Tuning = {
   kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
   fragmentsAlways: false,
   currencyKeptUntil: 3,
+  mechanicKeptUntil: 4,
+  tierKeptUntil: 4,
   // Guy 2026-12-15: on Strict keep currency, but only from 0.2 ex each
   // (Regal and Greater Augmentation stay; Wisdom and shards go by price).
   // PoE 2 only: PoE 1 keeps every currency item through Strict (its
@@ -99,6 +108,8 @@ const STD: Tuning = {
   kindMin: { cards: [0, 0, 0, 0, 0, 0, 0], uniques: [0, 0, 0, 0, 0, 0, 0] },
   fragmentsAlways: true,
   currencyKeptUntil: 4,
+  mechanicKeptUntil: 4,
+  tierKeptUntil: 4,
   currencyKeptMin: {},
   softCards: true,
   softShowsAll: false,

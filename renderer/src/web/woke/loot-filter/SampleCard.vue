@@ -2,6 +2,8 @@
   <WPanel ref="panel" :keys="windowKeys.help" title="Filter rule for this item" size-key="sample" width="27rem" max-height="85vh">
     <template #actions>
       <span class="w-faint text-xs">{{ store.doc.value?.version ?? '' }}</span>
+      <!-- One switch for every (i) on the card, off by default (Guy 2026-12-16). -->
+      <button type="button" class="w-icon-btn" :class="{ [$style.helpOn]: helpOn }" :aria-pressed="helpOn" :title="helpOn ? 'Hide the help icons' : 'Show a help icon on each part'" aria-label="Help icons" data-altf-help @click="helpOn = !helpOn"><i class="fas fa-info-circle" aria-hidden="true" /></button>
     </template>
 
     <template v-if="store.wrongFilterInGame.value" #banner>
@@ -20,16 +22,22 @@
 
     <!-- The first Alt+F's three cards (filter-tour.ts, Guy's F1). -->
     <TourCard v-if="altfTour" :steps="ALTF_TOUR_STEPS" :tour="ALTF_TOUR" label="Alt+F tour" :scope="`#widget-${config.wmId} `" need-first data-altf-tour @end="altfTour = false" />
-    <div :class="$style.body">
+    <div :class="$style.body" :data-altf-help-on="helpOn ? '' : undefined">
       <div class="flex items-center gap-2">
-        <span :class="$style.itemName" class="w-trunc grow" data-no-item-tip="the item the player is checking, which they are hovering in game">{{ facts.name || facts.baseType }}</span>
-        <button v-if="cardRow && canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" data-currency-card-goto @click="goToRule">
+        <!-- The item: its art, its name in its rarity's colour, its base under it (Guy 2026-12-16). -->
+        <WIcon :item="iconName" :ns="iconNs" size="lg" :class="$style.itemIcon" data-altf-icon />
+        <span class="grow min-w-0 flex flex-col" data-no-item-tip="the item the player is checking, which they are hovering in game">
+          <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" class="w-trunc" data-altf-name>{{ titleName }}</span>
+          <span v-if="subName" class="text-xs w-dim w-trunc" data-altf-base>{{ subName }}</span>
+        </span>
+        <!-- Area level: small, beside Go to rule (Guy's D, 2026-12-16). -->
+        <label v-if="!cardRow" class="flex items-center gap-1 text-xs w-dim" title="Area level: AreaLevel conditions use it. It follows the last map or zone you entered.">
+          AL
+          <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num" aria-label="Area level">
+        </label>
+        <button v-if="canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" :data-currency-card-goto="cardRow ? '' : undefined" @click="goToRule">
           <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
         </button>
-        <label v-else class="flex items-center gap-1 text-xs w-dim" title="AreaLevel conditions use this. It follows the last map or zone you entered.">
-          Area lvl
-          <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num">
-        </label>
       </div>
 
       <!-- A Loot tab row's card says all of this itself (Guy's M4). -->
@@ -39,20 +47,37 @@
           <span v-else :class="verdict.shown ? 'w-up' : 'w-down'" :style="{ fontSize: 'var(--w-fs-lg)' }">{{ verdict.shown ? '✓ Shows' : '✗ Hidden' }}</span>
           <LabelPreview :text="facts.baseType ?? facts.name" :actions="match.actions" :visibility="match.visibility" :scale="1.15" />
           <span class="grow" />
-          <button v-if="canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" @click="goToRule">
-            <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
+          <!-- The rule that decides, once: it opens on its conditions and the other rules listing the base (Guy's D). -->
+          <button v-if="match.final" type="button" :class="$style.ruleBtn" class="w-focusable" :aria-expanded="open.rule" :title="whyLine" data-altf-rule @click="open.rule = !open.rule">
+            <span class="w-faint">{{ ruleWho }}</span> <span class="w-trunc">{{ rulePlace }}</span> <span class="w-faint">{{ final.added ? 'added' : `l.${final.line}` }}</span>
+            <i aria-hidden="true" :class="open.rule ? 'fas fa-chevron-up' : 'fas fa-chevron-down'" />
           </button>
         </div>
-        <div class="text-xs w-dim">{{ whyLine }}</div>
-        <div v-for="u in match.uncertain.slice(0, 2)" :key="u.block.index" class="text-xs" style="color: var(--w-warn);">
-          Might be caught earlier by {{ placeOf(u.block) }} (can't tell {{ unknownKeys(u).join(', ') }} from the copy).
-        </div>
+        <!-- The why line says more than the rule button (NeverSink's "hidden from Very strict up", the safety net); a woke or own rule's is the button's words. -->
+        <div v-if="verdict.source !== 'woke' && verdict.source !== 'own'" class="text-xs w-dim">{{ whyLine }}</div>
+        <template v-if="match.final && open.rule">
+          <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
+          <div v-if="match.layers.length" class="text-xs w-dim">
+            Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
+          </div>
+          <WButton v-if="final.type && final.tier && !final.tier.startsWith('#')" size="sm" variant="ghost" icon="fas fa-external-link-alt" style="align-self: flex-start;"
+            @click="emit('open-editor', { type: final.type, tier: final.tier })">Show this rule in the editor</WButton>
+          <div v-if="alsoIn.length" class="flex flex-wrap items-center gap-1 text-xs" data-altf-also>
+            <span class="w-dim">Also lists this base</span>
+            <WChip v-for="a in alsoIn" :key="a.type + a.tier" clickable @click="emit('open-editor', { type: a.type, tier: a.tier })">{{ placeOf(a) }}</WChip>
+          </div>
+        </template>
       </div>
-      <template v-else>
-        <div v-for="u in match.uncertain.slice(0, 2)" :key="u.block.index" class="text-xs" style="color: var(--w-warn);">
-          Might be caught earlier by {{ placeOf(u.block) }} (can't tell {{ unknownKeys(u).join(', ') }} from the copy).
-        </div>
-      </template>
+
+      <!-- Rules above that may catch it first, when the copy doesn't say (Vaal...): one chip, the rules on click (Guy 2026-12-16). -->
+      <div v-if="match.uncertain.length" :class="$style.maybe" data-altf-maybe>
+        <button type="button" :class="$style.maybeChip" :aria-expanded="maybeOpen" :title="maybeTip" data-altf-maybe-chip @click="maybeOpen = !maybeOpen">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true" /> {{ maybeLabel }}
+        </button>
+        <template v-if="maybeOpen">
+          <WChip v-for="u in match.uncertain" :key="u.block.index" clickable :title="`Open ${placeOf(u.block)}`" @click="openBlock(u.block)">{{ placeOf(u.block) }}</WChip>
+        </template>
+      </div>
 
       <CurrencyCard v-if="isCurrency" :store="store" :config="config" :name="facts.baseType ?? facts.name" :stack="facts.stackSize ?? 1"
         :gem="/ Gems$/.test(facts.itemClass ?? '') ? { level: facts.gemLevel ?? 1, quality: facts.quality ?? 0, corrupted: !!facts.corrupted } : null" :rule="match.final?.block.conditions ?? null" :facts="facts"
@@ -94,10 +119,6 @@
           </template>
         </div>
 
-        <div v-if="!ladderRows.length && !isOwn && !final.tier?.startsWith('#') && final.type !== SAFETY_RULE_TYPE && final.type !== WEIGHT_TYPE && !isCurrency" class="text-xs w-dim">
-          This rule doesn't list items by name, so it can't move tiers. Change its look, or give the item its own rule.
-        </div>
-
         <div v-if="specialRows.length" :class="$style.fold">
           <WFoldHead fold="alt-f.special" :class="$style.foldHead"><span>Special rules ({{ specialRows.length }})</span></WFoldHead>
           <template v-if="open.special">
@@ -111,30 +132,11 @@
           </template>
         </div>
 
-        <div v-if="!cardRow" :class="$style.fold">
-          <WFoldHead fold="alt-f.rule" :class="$style.foldHead">
-            <span>Rule: {{ final.type?.startsWith('woke->') || isOwn ? placeOf(final) : `${groupName(final.type)} › ${currentLabel}` }}</span><span class="w-faint ml-auto">{{ final.added ? 'added' : `line ${final.line}` }}</span>
-          </WFoldHead>
-          <template v-if="open.rule">
-            <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
-            <div v-if="match.layers.length" class="text-xs w-dim">
-              Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
-            </div>
-            <WButton v-if="final.type && final.tier && !final.tier.startsWith('#')" size="sm" variant="ghost" icon="fas fa-external-link-alt" style="align-self: flex-start;"
-              @click="emit('open-editor', { type: final.type, tier: final.tier })">Show this rule in the editor</WButton>
-          </template>
-        </div>
-
-        <div v-if="alsoIn.length && !cardRow" :class="$style.fold">
-          <WFoldHead fold="alt-f.also" :class="$style.foldHead"><span>Also listed in {{ alsoIn.length }} other {{ alsoIn.length === 1 ? 'rule' : 'rules' }}</span></WFoldHead>
-          <div v-if="open.also" class="flex flex-wrap items-center gap-1">
-            <WChip v-for="a in alsoIn" :key="a.type + a.tier" clickable @click="emit('open-editor', { type: a.type, tier: a.tier })">{{ placeOf(a) }}</WChip>
-          </div>
-        </div>
-
         <div v-if="!isCurrency" ref="lookSection" :class="$style.section">
-          <div class="w-group-label" :class="$style.label">Change the look</div>
-          <WSegmented v-if="!isOwn" v-model="scope" :options="scopeOptions" />
+          <div class="flex items-center gap-2">
+            <span class="w-group-label" :class="$style.label">Look</span>
+            <WSegmented v-if="!isOwn" v-model="scope" :options="scopeOptions" />
+          </div>
           <template v-if="scope === 'tier' && !isOwn && tierBases.length">
             <div class="text-xs w-dim">Items in this tier · {{ tierBases.length }}</div>
             <TierItemChips :items="tierBases" :picked="picked" :price-of="priceOf" :min-chaos="config.safetyNet.minChaos" :tip="baseTip" :current="base"
@@ -149,7 +151,7 @@
           </template>
           <StyleEditor :source="origin.type && origin.tier ? store.sourceLook(origin.type, origin.tier) : null" :look="editLook" :visibility="editVisibility" :preview-text="facts.baseType ?? facts.name"
             :copy-from="scope === 'tier' ? [] : copyRows"
-            @patch="onPatch" @visibility="onVisibility" />
+            compact @patch="onPatch" @visibility="onVisibility" />
           <WButton v-if="isOwn" size="sm" variant="ghost" icon="fas fa-undo" @click="removeOwnRule">Remove my own rule for this item</WButton>
         </div>
       </template>
@@ -186,7 +188,7 @@ import { useCardUndo } from './card-undo'
 import { cardShown, runCardKey, useCardKeys } from './card-keys'
 import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
-import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
+import { WPanel, WBanner, WButton, WSegmented, WChip, WIcon, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
 import { basePrice } from './economy'
 import { baseTipRef } from './base-tip'
@@ -196,7 +198,7 @@ import { hasSpecialLabel, hideFromLabel, isPlainTier, levelStates, ladderLabel, 
 import LabelPreview from './LabelPreview.vue'
 import CondList from './CondList.vue'
 import LevelGrid from './LevelGrid.vue'
-import { unknownKeys } from './rule-conds'
+import { maybeLabel as maybeLabelOf, unknownKeys } from './rule-conds'
 import DropUniques from './DropUniques.vue'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
@@ -299,6 +301,38 @@ const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 const altfTour = ref(!hintsOff() && !isHintDone(ALTF_TOUR))
 const base = computed(() => props.facts.baseType ?? '')
 
+// ---- the item head ----
+// "Briskwrap Rhoahide Coat": the name on top, the base under it.
+const named = computed(() => {
+  const f = props.facts
+  const full = f.name || f.baseType || ''
+  if ((f.rarity === 'Unique' || f.rarity === 'Rare') && f.baseType && full.endsWith(` ${f.baseType}`)) return { title: full.slice(0, -f.baseType.length - 1), sub: f.baseType }
+  return { title: full, sub: '' }
+})
+const titleName = computed(() => named.value.title)
+const subName = computed(() => named.value.sub)
+// An identified unique has its own art; anything else (an unidentified unique too) its base's.
+const uniqueArt = computed(() => props.facts.rarity === 'Unique' && !!named.value.sub)
+const iconName = computed(() => uniqueArt.value ? named.value.title : (props.facts.baseType || props.facts.name))
+const iconNs = computed(() => uniqueArt.value ? 'UNIQUE' as const : 'ITEM' as const)
+const rarityKey = computed(() => ({ Unique: 'unique', Rare: 'rare', Magic: 'magic' } as Record<string, string>)[props.facts.rarity ?? ''] ?? '')
+const helpOn = useFold('alt-f.help')
+// The rule button: whose rule, and where.
+const ruleWho = computed(() => {
+  const s = verdict.value.source
+  return s === 'own' ? 'Yours' : s === 'woke' ? 'Woke' : s === 'safety' ? 'Safety net' : 'NeverSink'
+})
+const rulePlace = computed(() => final.value.type?.startsWith('woke->') || isOwn.value ? placeOf(final.value) : `${groupName(final.value.type)} › ${currentLabel.value}`)
+
+// ---- rules above that may catch it first ----
+const maybeOpen = ref(false)
+const maybeLabel = computed(() => maybeLabelOf(props.match.uncertain))
+const maybeTip = computed(() => props.match.uncertain.map(u => `Might be caught earlier by ${placeOf(u.block)} (the copy doesn't say ${unknownKeys(u).join(', ')})`).join('\n'))
+function openBlock (b: { type: string | null, tier: string | null }) {
+  if (b.type && b.tier && !b.tier.startsWith('#')) emit('open-editor', { type: b.type, tier: b.tier })
+  else emit('open-editor')
+}
+
 // The NeverSink rule behind an own rule, so moves and tier edits still work.
 const ownEdit = computed(() => props.config.edits.find(e => e.kind === 'item' && e.id === final.value.editId) as Extract<typeof props.config.edits[number], { kind: 'item' }> | undefined)
 // Says which block of the tier this item hit, for the own rule to copy.
@@ -350,7 +384,7 @@ const verdict = computed(() => verdictOf(props.match, level.value))
 // Hidden by the rule we're sure of, but a showing rule above might catch it
 // first (its item tier isn't in the copy): never claim "Hidden" then.
 const maybeShown = computed(() => !verdict.value.shown && props.match.uncertain.some(u => u.block.visibility !== 'Hide'))
-const open = reactive({ special: useFold('alt-f.special'), rule: useFold('alt-f.rule'), also: useFold('alt-f.also'), grid: useFold('alt-f.grid') })
+const open = reactive({ special: useFold('alt-f.special'), rule: useFold('alt-f.rule'), grid: useFold('alt-f.grid') })
 
 type Row = ReturnType<typeof tierInfo> & { label: string, note: string, needs: string, current: boolean, status: string, statusClass: string }
 
@@ -579,6 +613,7 @@ const baseQuick = computed(() => {
     {
       key: '2',
       label: 'Lower',
+      arrow: 'fas fa-arrow-down',
       title: lower ? `Move to ${labelOf(lower)}${lower.off ? ' (off at this strictness, so it goes where that tier\'s items go, usually hidden)' : ''}` : (split.value.outside ? 'Not on a value tier: pick one in the list' : 'Already in the lowest tier, or this rule doesn\'t list items by name'),
       disabled: !lower,
       run: () => lower && afterFix(`${name.value}: ${currentLabel.value} → ${labelOf(lower)}${lower.off ? ' (off at this strictness)' : ''}`, props.store.editWithUndo({ kind: 'move', type: origin.value.type, base: base.value, from: final.value.tier ?? '', to: lower.tier }))
@@ -586,6 +621,7 @@ const baseQuick = computed(() => {
     {
       key: '3',
       label: 'Raise',
+      arrow: 'fas fa-arrow-up',
       title: higher ? `Move to ${labelOf(higher)}${higher.off ? ' (off at this strictness, so it goes where that tier\'s items go, usually hidden)' : ''}` : (split.value.outside ? 'Not on a value tier: pick one in the list' : 'Already in the top tier, or this rule doesn\'t list items by name'),
       disabled: !higher,
       run: () => higher && afterFix(`${name.value}: ${currentLabel.value} → ${labelOf(higher)}${higher.off ? ' (off at this strictness)' : ''}`, props.store.editWithUndo({ kind: 'move', type: origin.value.type, base: base.value, from: final.value.tier ?? '', to: higher.tier }))
@@ -677,6 +713,22 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
 .itemName {
   font-family: var(--w-head);
   font-size: var(--w-fs-lg);
+  line-height: 1.15;
+}
+.unique { color: #af6025; }
+.rare { color: #ffff77; }
+.magic { color: #8888ff; }
+.itemIcon { --w-icon-lg: 40px; flex: none; object-fit: contain; }
+/* The (i) icons show only while the title's help switch is on. */
+.body:not([data-altf-help-on]) :global(.w-info) { display: none; }
+.helpOn { color: var(--w-accent); }
+.maybe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: -4px; }
+.maybeChip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--w-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--w-warn) 12%, transparent);
+  color: var(--w-warn); font-size: var(--w-fs-xs); font-weight: 600; cursor: pointer;
 }
 .section {
   display: flex;
@@ -749,6 +801,12 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   font-size: var(--w-fs-xs);
   line-height: 1.15;
 }
+.ruleBtn {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 60%;
+  padding: 3px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm);
+  background: var(--w-panel-3); color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer;
+}
+.ruleBtn:hover { border-color: var(--w-line-strong); }
 .goTo {
   display: inline-flex;
   align-items: center;

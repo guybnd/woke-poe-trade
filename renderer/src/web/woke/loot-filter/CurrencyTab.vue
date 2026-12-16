@@ -52,6 +52,8 @@
         @look="setStepPatch" @faint="setFaint" @set="(i, v) => setOwn(kind, i, v)" @toggle="togglePageOff" @strictness="backToStrictness(kind)" />
     </div>
 
+    <ExceptionalUniques v-if="showExceptional && !onlyCat" :c="c" />
+
     <!-- Gold has no price: its page's ruler steps piles by size. -->
     <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
       <StepRuler gold toggles page-name="Gold" :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" @toggle="toggleGoldOff" />
@@ -228,6 +230,7 @@
 
 <script setup lang="ts">
 import { isPoe2Loot, lootPriceText } from './loot-game'
+import ExceptionalUniques from './ExceptionalUniques.vue'
 import { LEVEL_NAMES } from './strictness'
 import { defineAsyncComponent } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
@@ -319,6 +322,8 @@ ${props.kind === 'currency' || props.kind === 'fragments' || props.kind === 'car
 Only this profile. Your own rules, build rules and presets still win.`
 
 const c = computed(() => props.config.presets.currency)
+// PoE 2's Uniques page: the exceptional unique multipliers.
+const showExceptional = computed(() => props.kind === 'uniques' && isPoe2Loot())
 // Pages and sections whose steps or ruler win over All loot (Guy's K2): said
 // on the All loot line, a click opens Always on.
 const ownAll = computed(() => alwaysLists(c.value, props.store.currencyItems.value).shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
