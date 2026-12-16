@@ -24,7 +24,8 @@ function fakeGame (files: Record<string, string>) {
       { Id: 'Metadata/Items/Armours/BodyArmours/FourBodyStr1', Name: 'Rusted Cuirass', ItemClass: 0, Width: 2, Height: 3, Tags: [0], InheritsFrom: 'Metadata/Items/Armours/BodyArmours/AbstractBodyArmour', DropLevel: 1, ModDomain: 1, Implicit_Mods: [2] },
       { Id: 'Metadata/Items/SoulCores/RuneLife', Name: 'Body Rune', ItemClass: 1, Width: 1, Height: 1, Tags: [1], InheritsFrom: '' },
       { Id: 'Metadata/Items/Currency/Hidden', Name: '[DNT] Not Shown To Players', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' },
-      { Id: 'Metadata/Items/Nothing', Name: '', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' }
+      { Id: 'Metadata/Items/Nothing', Name: '', ItemClass: 1, Width: 1, Height: 1, Tags: [], InheritsFrom: '' },
+      { Id: 'Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbow8', Name: 'Flexed Crossbow', ItemClass: 1, Width: 2, Height: 4, Tags: [], InheritsFrom: '', DropLevel: 67, ModDomain: 1 }
     ]),
     ItemClasses: rows([{ Id: 'Body Armour', ItemClassCategory: 0 }, { Id: 'SoulCore', ItemClassCategory: 1 }, { Id: 'DONOTUSE5', ItemClassCategory: null }]),
     ItemClassCategories: rows([{ Id: 'BodyArmour' }, { Id: 'SoulCore' }]),
@@ -35,7 +36,8 @@ function fakeGame (files: Record<string, string>) {
       { SoulCore: 0, StatCategory: 0, Stats: [1], StatsValues: [45] }
     ]),
     SoulCoreStatCategories: rows([{ Id: 'Armour' }, { Id: 'Martial Weapon Wand or Staff' }]),
-    AttributeRequirements: rows([{ BaseItemType: 0, ReqStr: 7, ReqDex: 0, ReqInt: 0 }])
+    AttributeRequirements: rows([{ BaseItemType: 0, ReqStr: 7, ReqDex: 0, ReqInt: 0 }]),
+    WeaponTypes: rows([{ BaseItemType: 4, CritChance: 500, Speed: 625, DamageMin: 24, DamageMax: 111 }])
   }
   return {
     game: 'poe2',
@@ -88,6 +90,11 @@ describe('poe2Sources', async () => {
     })
     // A base with no AttributeRequirements row needs no attributes.
     expect(src.baseItems['Metadata/Items/SoulCores/RuneLife'].requirements).toEqual({ level: undefined, strength: 0, dexterity: 0, intelligence: 0 })
+  })
+
+  it('gives a weapon its damage, attack time and crit (WeaponTypes), as RePoE names them', () => {
+    expect(src.baseItems['Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbow8'].properties).toEqual({ physical_damage_min: 24, physical_damage_max: 111, attack_time: 625, critical_strike_chance: 500 })
+    expect(src.baseItems['Metadata/Items/Armours/BodyArmours/FourBodyStr1'].properties).not.toHaveProperty('attack_time')
   })
 
   it('keeps placeholder bases the trade site may list, but not nameless ones', () => {

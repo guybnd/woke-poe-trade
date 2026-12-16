@@ -7,13 +7,17 @@
       <button class="w-icon-btn" title="Close" @click="drop(); emit('close')"><i class="fas fa-times" /></button>
     </template>
 
-    <WEmpty v-if="!item" :art="{ mechanic: 'essence' }">
+    <!-- No item: craft from scratch, with a line on why when a hovered one couldn't be read -->
+    <CraftScratch v-if="!item && !loadError && bases.length" :game="game" :bases="bases" :last-base="config.lastBase" :last-level="config.lastLevel" :hotkey="config.hotkey" :why="notCraftable" @start="startFrom" />
+    <WEmpty v-else-if="!item" :art="{ mechanic: 'essence' }">
       <template v-if="loadError">Couldn't load the mod list. Press <WKbd :keys="config.hotkey" /> again to retry.</template>
       <template v-else-if="notCraftable">{{ notCraftable }}</template>
       <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it.</template>
     </WEmpty>
 
-    <div v-else :class="$style.page" @contextmenu.prevent="drop">
+    <div v-if="item" :class="$style.page" @contextmenu.prevent="drop">
+      <!-- The item's own controls: type, base, item level, rarity, back to white -->
+      <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" />
       <!-- Undo, redo, and every step so far -->
       <div :class="$style.bar">
         <div class="w-actions">
@@ -123,7 +127,8 @@
               <span v-if="action.op === 'forgemark'" class="w-dim" :class="$style.small" data-craft-use-hint>Click a modifier on the item</span>
               <button v-else class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @click="use()">Use {{ shortName(action) }}</button>
             </div>
-            <div v-if="omenChoices.length" :class="$style.omens">
+            <!-- Omens keep their tooltips while a currency is held: you pick them with it in hand. -->
+            <div v-if="omenChoices.length" :class="$style.omens" data-tip-while-quiet>
               <span class="w-dim" :class="$style.small">Omens:</span>
               <button
                 v-for="o in omenChoices" :key="o.name"
@@ -157,13 +162,15 @@
           <template v-if="tab === 'mods'">
             <div :class="$style.filters">
               <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="{ on: filter === f.value }" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
+              <!-- While a currency is held, only what it touches shows (Guy, 16 Dec) -->
+              <button v-if="focusKeys && action" class="w-chip" :class="{ on: focusOn }" :aria-pressed="focusOn" :title="focusOn ? 'Showing only what it touches: click to show every list' : 'Click to show only what it touches'" data-craft-focus @click="showAll = !showAll"><i class="fas fa-crosshairs" /> Only what {{ shortName(action) }} touches</button>
               <span class="grow" />
               <input v-model="modQuery" class="w-input" :class="[$style.search, $style.modSearch]" placeholder="Search mods or essences…" data-craft-mod-search>
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
 
             <!-- Implicits: the base's lines, its corruption, and what a Vaal Orb can do -->
-            <div :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
+            <div v-if="inFocus('imp')" :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
               <div :class="$style.sideHead" data-craft-fold @click="flip('imp')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('imp')" /></span>Implicits</span><span :class="$style.use">{{ implicitCount }}</span></div>
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
@@ -194,9 +201,9 @@
 
             <!-- Prefixes and suffixes, side by side when there's room -->
             <div v-if="item.rarity !== 'unique'" :class="$style.sides">
-              <div v-for="side in SIDES" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut]" :data-craft-side="side">
+              <div v-for="side in SIDES.filter(sideInFocus)" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut]" :data-craft-side="side">
                 <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="[$style.chance, $style.pill]" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
-                <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, isShut(`m|${side}|${g.state}`) && $style.shut, isLit(`m|${side}|${g.state}`) && $style.lit]" :data-craft-group="g.state">
+                <section v-for="g in groups[side].filter(g => inFocus(`m|${side}|${g.state}`))" :key="g.state" :class="[$style.group, isShut(`m|${side}|${g.state}`) && $style.shut, isLit(`m|${side}|${g.state}`) && $style.lit]" :data-craft-group="g.state">
                   <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`m|${side}|${g.state}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour, free[side]]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
@@ -220,6 +227,7 @@
                         :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade, [$style.addTier]: tierAddable(r, t) }]"
                         :title="tierAddable(r, t) ? 'Click to add this tier to the item' : undefined"
                         data-craft-tier
+                        :data-craft-tier-add="tierAddable(r, t) ? '' : undefined"
                         @click="tierAddable(r, t) && addMod(t.mod)">
                         <span class="w-num">T{{ t.tier }}</span>
                         <span class="w-num w-dim">lvl {{ t.level }}</span>
@@ -236,7 +244,7 @@
 
                 <template v-if="filter === 'all'">
                   <!-- Essences that add a mod on this side -->
-                  <section v-if="essenceSides[side].length" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
+                  <section v-if="essenceSides[side].length && inFocus(`x|${side}|ess`)" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
                     <div :class="$style.groupHead" style="--tone: #c98bff" data-craft-fold @click="flip(`x|${side}|ess`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`x|${side}|ess`)" /></span><b>Essence</b><span :class="$style.count">{{ essenceSides[side].length }}</span><span :class="$style.headNote">click one to hold it</span></div>
                     <template v-for="eg in essenceSides[side]" :key="eg.type">
                       <div :class="$style.essRow" :data-craft-essence-group="eg.type">
@@ -269,7 +277,7 @@
                   </section>
 
                   <!-- PoE 2: the desecrated mods a bone can add -->
-                  <section v-if="bones[side].length" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
+                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
                     <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
                     <div
                       v-for="r in bones[side]" :key="r.key"
@@ -285,7 +293,7 @@
                   </section>
 
                   <!-- PoE 2: the mods a rune unlocks (Soul, Decay ...), with the rune that does it -->
-                  <section v-for="ps in pools[side]" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
+                  <section v-for="ps in pools[side].filter(x => inFocus(`p|${side}|${x.pool}`))" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
                     <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`p|${side}|${ps.pool}`)">
                       <span :class="$style.fold"><WFoldCaret :open="!isShut(`p|${side}|${ps.pool}`)" /></span><b>{{ ps.pool }}</b><span :class="$style.count">{{ ps.rows.length }}</span>
                       <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="`Only with a rune that says “Can roll ${ps.pool} modifiers” in a socket. The game gives each the same weight.`" @click.stop>?</i></span>
@@ -325,7 +333,7 @@
                   </section>
 
                   <!-- PoE 2: the Bloodforged suffixes a Bloodmark becomes -->
-                  <section v-if="side === 'suffix' && bloodRows.length" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
+                  <section v-if="side === 'suffix' && bloodRows.length && inFocus('x|suffix|blood')" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
                     <div :class="$style.groupHead" style="--tone: #d0605a" data-craft-fold @click="flip('x|suffix|blood')"><span :class="$style.fold"><WFoldCaret :open="!isShut('x|suffix|blood')" /></span><b>Bloodforged</b><span :class="$style.count">{{ bloodRows.length }}</span><span :class="$style.headNote">{{ heldVial ? `from ${heldVial}, each as likely` : 'from a Bloodmark at the Reforging Bench' }}</span></div>
                     <div
                       v-for="b in bloodRows" :key="b.text"
@@ -345,7 +353,7 @@
             </div>
 
             <!-- PoE 2: what the sockets can hold -->
-            <div v-if="game === 'poe2' && item.sockets" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
+            <div v-if="game === 'poe2' && item.sockets && !focusOn" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
               <div :class="$style.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="$style.use">{{ item.sockets - freeRuneSockets }}/{{ item.sockets }}</span></div>
               <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
               <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, isShut(`r|${g.id}`) && $style.shut]" data-craft-rune-group>
@@ -437,7 +445,7 @@ const foldState = reactive<Record<string, boolean>>({})
 <script setup lang="ts">
 import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
-import { isPoe2Data } from '@/assets/data'
+import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
 import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, WInfo, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
@@ -458,6 +466,10 @@ import type { ItemMod } from './item'
 import type { Rune, RuneGroup } from './poe2/runes'
 import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
+import CraftSetup from './CraftSetup.vue'
+import CraftScratch from './CraftScratch.vue'
+import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
+import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 
 const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
@@ -510,19 +522,42 @@ let kindOf: KindOf | null = null
 
 const modLines = (i: SimItem) => i.mods.filter(m => !m.unrevealed).flatMap(m => m.lines.map(cleanLine))
 
-async function read (p: CraftPress) {
-  // The same item again (Alt + V after closing): carry on where it was left.
-  if (p.clipboard === copy.value && steps.value.length) return
-  loadError.value = false
-  notCraftable.value = null
+// The mod list, and how an item finds its kind, loaded once.
+async function load () {
   try {
     file.value ??= await loadCraftModFile(game)
     kindOf ??= game === 'poe2' ? (await import('./poe2/kind')).poe2KindOf : poe1KindOf
+    if (!statsOf.value) loadStats().catch(() => {})
+    return true
   } catch {
     loadError.value = true
     steps.value = []
-    return
+    return false
   }
+}
+onMounted(() => { if (!props.press) load() })
+
+// What a base brings beyond its mods: its mod list, its copy (implicits) and
+// its weapon or defence numbers. By base, so undo across a base change gets them back.
+interface BaseCtx { pool: ModPool, copy: string, weapon: WeaponBase | null, defence: DefenceBase | null, itemClass: string }
+const ctxs = new Map<string, BaseCtx>()
+let extrasClass = ''
+// The copy last pressed: Alt + V on it again carries on, even after a base change.
+let lastPress = ''
+function applyCtx (c: BaseCtx) {
+  pool.value = c.pool
+  copy.value = c.copy
+  weaponBase.value = c.weapon
+  defenceBase.value = c.defence
+  if (game === 'poe2' && c.itemClass !== extrasClass) { extrasClass = c.itemClass; runes.value = []; enchants.value = []; loadPoe2Extras(c.itemClass) }
+}
+
+async function read (p: CraftPress) {
+  // The same item again (Alt + V after closing): carry on where it was left.
+  if (p.clipboard === lastPress && steps.value.length) return
+  loadError.value = false
+  notCraftable.value = null
+  if (!await load() || !file.value || !kindOf) return
   const parsed = parseClipboard(p.clipboard).unwrapOr(null)
   if (!parsed) {
     steps.value = []
@@ -542,8 +577,6 @@ async function read (p: CraftPress) {
     return
   }
   const pl = new ModPool(game, raw.kind ?? '', file.value)
-  pool.value = pl
-  copy.value = p.clipboard
   const start = simItemOf(matchMods(raw, pl), game === 'poe2' ? parsed.runeSockets ?? 0 : 0, parsed.runeMods ?? [])
   // A corrupted copy's enchantments: two make it twice corrupted.
   if (game === 'poe2' && raw.corrupted) {
@@ -551,9 +584,19 @@ async function read (p: CraftPress) {
     start.enchant = e1 ?? null
     start.enchant2 = e2 ?? null
   }
-  weaponBase.value = weaponBaseOf(p.clipboard, [...modLines(start), ...start.runeLines])
-  defenceBase.value = weaponBase.value ? null : defenceBaseOf(p.clipboard, [...modLines(start), ...start.runeLines], implicitLines(p.clipboard))
-  steps.value = [{ item: start, label: 'Your item', note: 'The item as you copied it', odds: '' }]
+  const weapon = weaponBaseOf(p.clipboard, [...modLines(start), ...start.runeLines])
+  const defence = weapon ? null : defenceBaseOf(p.clipboard, [...modLines(start), ...start.runeLines], implicitLines(p.clipboard))
+  ctxs.clear()
+  extrasClass = ''
+  ctxs.set(start.base, { pool: pl, copy: p.clipboard, weapon, defence, itemClass: raw.itemClass })
+  begin(start, 'Your item', 'The item as you copied it')
+  lastPress = p.clipboard
+}
+
+// A new first step: the hovered item, or a base started from scratch.
+function begin (start: SimItem, label: string, note: string) {
+  applyCtx(ctxs.get(start.base)!)
+  steps.value = [{ item: start, label, note, odds: '' }]
   pos.value = 0
   fresh.value = false
   essence.value = null
@@ -563,19 +606,109 @@ async function read (p: CraftPress) {
   tab.value = start.rarity === 'unique' ? 'rolls' : 'mods'
   held.value = false
   menu.value = null
-  runes.value = []
-  enchants.value = []
-  if (game === 'poe2') loadPoe2Extras(raw.itemClass)
 }
+
+// The item setup (Guy, 16 Dec)
+// Each base's level, weapon numbers and implicits, for the base list and a
+// base started from scratch (PoE 1: the tooltip files; PoE 2: base-drops.json).
+const statsOf = shallowRef<StatsOf | undefined>(undefined)
+async function loadStats () {
+  try {
+    if (game === 'poe2') {
+      statsOf.value = poe2StatsOf(await (await fetch(dataFileUrl('poe2/base-drops.json'))).json())
+    } else {
+      const [b, e] = await Promise.all(['tips/bases.json', 'tips/base-extras.json'].map(async f => await (await fetch(dataFileUrl(f))).json()))
+      statsOf.value = poe1StatsOf(b, e)
+    }
+  } catch { statsOf.value = () => undefined }
+}
+const bases = computed<CraftBase[]>(() => file.value && statsOf.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value, statsOf.value) : [])
+/** A white item of this base, read from a made-up copy like any hovered one. */
+function readBase (b: CraftBase, itemLevel: number): SimItem | null {
+  if (!file.value || !kindOf) return null
+  const text = baseCopy(b, itemLevel)
+  const parsed = parseClipboard(text).unwrapOr(null)
+  if (!parsed) return null
+  const raw = readCraftItem(game, text, parsed, file.value, kindOf)
+  if (!raw.kind) return null
+  if (!ctxs.has(b.name)) {
+    const weapon = weaponBaseOf(text, [])
+    ctxs.set(b.name, { pool: new ModPool(game, raw.kind, file.value), copy: text, weapon, defence: weapon ? null : defenceBaseOf(text, [], implicitLines(text)), itemClass: raw.itemClass })
+  }
+  return simItemOf(matchMods(raw, ctxs.get(b.name)!.pool), 0, [])
+}
+const modText = (m: ItemMod) => m.lines.map(cleanLine).join(' / ')
+function remember (b: string, level: number) {
+  props.config.lastBase = b
+  props.config.lastLevel = level
+}
+async function startFrom (b: CraftBase, level: number) {
+  if (!await load()) return
+  ctxs.clear()
+  extrasClass = ''
+  const start = readBase(b, level)
+  if (!start) { notCraftable.value = `No mod list for ${b.name} yet.`; return }
+  copy.value = ''
+  lastPress = ''
+  remember(b.name, level)
+  begin(start, 'New', `A white ${b.name}, item level ${level}`)
+}
+function setBase (b: CraftBase) {
+  const i = item.value
+  if (!i || b.name === i.base) return
+  const white = readBase(b, i.itemLevel)
+  if (!white) return
+  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
+  const sameClass = white.itemClass === i.itemClass
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0 }) }
+  remember(b.name, i.itemLevel)
+  push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
+}
+function setLevel (level: number) {
+  const cur = item.value
+  const p = pool.value
+  if (!cur || !p) return
+  // Item level changes in a row (dragging the slider) are one step: it moves
+  // as you drag, and one Undo takes it all back.
+  const last = steps.value[pos.value]
+  const again = pos.value > 0 && pos.value === steps.value.length - 1 && last.label.startsWith('ilvl ')
+  const i = again ? steps.value[pos.value - 1].item : cur
+  const lo = Math.min(level, i.itemLevel)
+  const hi = Math.max(level, i.itemLevel)
+  const moved = p.mods.filter(m => m.level > lo && m.level <= hi).length
+  remember(i.base, level)
+  if (again && level === i.itemLevel) { go(pos.value - 1); steps.value = steps.value.slice(0, pos.value + 1); return }
+  const step: Step = { item: { ...cur, itemLevel: level }, label: `ilvl ${level}`, note: `Item level ${i.itemLevel} → ${level}: ${moved} tier${moved === 1 ? '' : 's'} ${level > i.itemLevel ? 'open up' : 'out of reach'}`, odds: 'Your change, not a currency' }
+  if (again) steps.value = [...steps.value.slice(0, pos.value), step]
+  else push(step)
+}
+function setRarity (r: Rarity) {
+  const i = item.value
+  if (!i || r === i.rarity) return
+  const { item: next, gone } = withRarity(i, r)
+  push({ item: next, label: r[0].toUpperCase() + r.slice(1), note: `Made ${r}${gone.length ? `: no room for ${gone.map(modText).join(', ')}` : ''}`, odds: 'Your change, not a currency' })
+}
+function toWhite () {
+  const i = item.value
+  if (!i) return
+  // As an Orb of Scouring: fractured mods stay.
+  const mods = i.mods.filter(m => m.fractured)
+  push({ item: { ...i, rarity: 'normal', name: i.base, mods }, label: 'White', note: `Back to white${mods.length ? `, ${mods.length} fractured mod${mods.length === 1 ? '' : 's'} kept` : ''}`, odds: 'Your change, not a currency' })
+}
+
 watch(() => props.press, (p) => { if (p) read(p) }, { immediate: true })
 
 async function loadPoe2Extras (itemClass: string) {
-  runes.value = (await import('./poe2/runes')).runesFor(itemClass)
+  // A quick undo and redo across classes: only the latest class's lists land.
+  const stale = () => extrasClass !== itemClass
+  const r = (await import('./poe2/runes')).runesFor(itemClass)
+  if (stale()) return
+  runes.value = r
   try {
     const f = await (await fetch(dataFileUrl('poe2/corruption.json'))).json() as { enchants: Array<{ text: string, on: Record<string, string | null> }> }
     const cls = gameClassOf(itemClass)
-    enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
-  } catch { enchants.value = [] }
+    if (!stale()) enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
+  } catch { if (!stale()) enchants.value = [] }
   try {
     special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
   } catch { special.value = null }
@@ -586,6 +719,8 @@ async function loadPoe2Extras (itemClass: string) {
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
 const prevItem = computed(() => fresh.value && pos.value > 0 ? steps.value[pos.value - 1].item : null)
+// Undo and redo across a base change: the lists follow the item's base.
+watch(() => item.value?.base, (b) => { const c = b ? ctxs.get(b) : null; if (c && c.pool !== pool.value) applyCtx(c) })
 
 // History
 function push (step: Step) {
@@ -616,7 +751,8 @@ function keys (e: KeyboardEvent) {
   // Another window's undo (or a note's) took this press first.
   if (!e.ctrlKey || e.defaultPrevented || !shown()) return
   // Typing in a search box: its own undo.
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+  // (Not the item level's slider or number box: Ctrl+Z there undoes the step.)
+  if ((e.target instanceof HTMLInputElement && !['range', 'number'].includes(e.target.type)) || e.target instanceof HTMLTextAreaElement) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
 }
@@ -1149,6 +1285,36 @@ const lit = computed<string[]>(() => {
   if (a.op === 'values') return both('m|#|on')
   return hasChances(outcome.value) ? both('m|#|can') : []
 })
+// Held, the lists narrow to what it touches: what it rolls (Can roll), the item's
+// own mods when it may take some off, and what lights up. Show all undoes it.
+const showAll = ref(false)
+const focusKeys = computed<string[] | null>(() => {
+  const o = outcome.value
+  if (!held.value || !o) return null
+  // Per side: what it can roll there (an omen may keep it to one side), and
+  // the item's mods there when it may take one off.
+  const lands = (s: Gen) => o.adds[s].length > 0 || (sideChance.value[s] ?? 0) > 0
+  // A bone's list only on a side it can land on.
+  const keys = new Set(lit.value.filter(k => !k.startsWith('b|') || lands(k.split('|')[1] as Gen)))
+  for (const s of SIDES) {
+    if (hasChances(o) && lands(s)) keys.add(`m|${s}|can`)
+    if (o.removes.some(r => r.mod.gen === s)) keys.add(`m|${s}|on`)
+  }
+  return keys.size ? [...keys] : null
+})
+const focusOn = computed(() => !!focusKeys.value && !showAll.value)
+watch(() => action.value?.id, () => { showAll.value = false })
+const inFocus = (k: string) => !focusOn.value || focusKeys.value!.includes(k)
+// A side shows while focused only when one of its sections would show there.
+function sideInFocus (side: Gen) {
+  if (!focusOn.value) return true
+  const all = filter.value === 'all'
+  return groups.value[side].some(g => inFocus(`m|${side}|${g.state}`)) ||
+    (all && ((essenceSides.value[side].length > 0 && inFocus(`x|${side}|ess`)) ||
+      (bones.value[side].length > 0 && inFocus(`b|${side}`)) ||
+      pools.value[side].some(x => inFocus(`p|${side}|${x.pool}`)) ||
+      (side === 'suffix' && bloodRows.value.length > 0 && inFocus('x|suffix|blood'))))
+}
 const isLit = (k: string) => lit.value.includes(k) || (!!hoverRune.value?.effect.unlocks && k.startsWith('p|') && k.endsWith(`|${hoverRune.value.effect.unlocks}`))
 function unfoldLit () {
   nextTick(() => {

@@ -241,16 +241,18 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(rows.every(x => x.badge)).toBe(true)
   })
 
-  it('each kind of rare with room takes its own bone (Jawbone weapons, Rib armour)', () => {
+  it('each kind of rare takes its own bone (Jawbone weapons, Rib armour); a full one has a mod replaced', () => {
     Data.useGameData('poe2')
     for (const rel of ['poe2/HighDamageRareItem.txt', 'poe2/RareFlail.txt', 'poe2/ArmourHighValueRareItem.txt', 'poe2/RareBuckler.txt', 'poe2/RareFocus.txt']) {
       const { item, pool } = read('poe2', poe2File, rel)
       const b = POE2_ACTIONS.find(a => a.op === 'desecrate' && a.name.startsWith('Preserved') && a.classes!.test(item.itemClass))!
-      const free = freeOf(item)
       const o = outcomeOf(item, pool, b)
-      // Greyed only for a real reason: no room (or no mod at this item level).
-      if (free.prefix + free.suffix > 0) expect(o.ok, `${rel}: ${o.why}`).toBe(true)
-      else expect(o.why).toMatch(/No free/)
+      expect(o.ok, `${rel}: ${o.why}`).toBe(true)
+      // No room on its side: it replaces one of that side's mods.
+      const free = freeOf(item)
+      const sides = (['prefix', 'suffix'] as const).filter(g => pool.desecrated.some(d => d.gen === g))
+      if (sides.every(g => free[g] < 1)) expect(o.removes.length).toBeGreaterThan(0)
+      else expect(o.removes).toEqual([])
     }
   })
 
@@ -263,10 +265,13 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(outcomeOf({ ...item, itemLevel: 80 }, pool, gnawed).why).toMatch(/level 64 or lower/)
   })
 
-  it('a bone needs room: none on a ring with both sides full', () => {
+  it('a bone on a ring with both sides full replaces a mod: still six, one unrevealed', () => {
     const { item, pool } = p2.ring
     const full = press(item, pool, act(POE2_ACTIONS, 'exalt'), [], seeded(14), { game: 'poe2' })!.item
-    expect(press(full, pool, bone(), [], seeded(15), { game: 'poe2' })).toBeNull()
+    const r = press(full, pool, bone(), [], seeded(15), { game: 'poe2' })!
+    expect(r.item.mods).toHaveLength(full.mods.length)
+    expect(r.item.mods.filter(m => m.unrevealed)).toHaveLength(1)
+    expect(r.note).toMatch(/^Replaced /)
   })
 })
 
