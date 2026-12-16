@@ -112,10 +112,10 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
 // each tooltip by itself, to lay over the game's. A gem is the game's skill
 // tooltip (icon and name on the left, "Level:" first, no bar); the others the
 // game's own header art per rarity.
-const LOOKS: Array<{ query: string, name: string, frame: string }> = [
+const LOOKS: Array<{ query: string, name: string, frame: string, has?: string }> = [
   { query: 'sunder', name: 'Sunder', frame: 'gem-' },
-  { query: 'briskwrap', name: 'Briskwrap', frame: 'unique' },
-  { query: 'crown mace', name: 'Crown Mace', frame: 'normal' },
+  { query: 'briskwrap', name: 'Briskwrap', frame: 'unique', has: 'Body Armour' },
+  { query: 'crown mace', name: 'Crown Mace', frame: 'normal', has: 'One Hand Mace' },
   { query: "glassblower's bauble", name: "Glassblower's Bauble", frame: 'currency' }
 ]
 test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async ({ overlay }) => {
@@ -133,6 +133,8 @@ test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async
       tip = hover
     }).toPass({ timeout: 20_000 })
     await test.info().attach(`poe2 look ${look.name}`, { body: await tip.screenshot(), contentType: 'image/png' })
+    // The item class the game names first.
+    if (look.has) await expect(tip).toContainText(look.has)
     if (look.frame.startsWith('gem-')) {
       // The skill tooltip: "Level:" in its lines, and no level bar.
       await expect(tip).toContainText('Level:')

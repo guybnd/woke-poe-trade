@@ -39,6 +39,9 @@ export interface ListingItem {
   influences?: Record<string, boolean>
   implicitMods?: ListingMod[]
   enchantMods?: ListingMod[]
+  // PoE 2: what its runes and soul cores add ("18% increased Physical Damage"),
+  // drawn above the implicits in the game's pale blue, as an enchant is.
+  runeMods?: ListingMod[]
   utilityMods?: ListingMod[]
   fracturedMods?: ListingMod[]
   explicitMods?: ListingMod[]

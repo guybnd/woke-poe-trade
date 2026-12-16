@@ -36,7 +36,7 @@
       </template>
       <template v-else-if="item && listing">
         <section v-if="listing.props.length" :class="$style.block">
-          <div v-for="(line, l) in listing.props" :key="l"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]">{{ p.text }}</span></div>
+          <div v-for="(line, l) in listing.props" :key="l"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]"><KwText v-if="p.tone === 'label'" :text="p.text" /><template v-else>{{ p.text }}</template></span></div>
         </section>
         <section v-if="listing.requires.length" :class="$style.block">
           <div><span v-for="(p, i) in listing.requires" :key="i" :class="$style[`p-${p.tone}`]">{{ p.text }}</span></div>
@@ -714,9 +714,9 @@ onUnmounted(() => {
 }
 .wide { max-width: 736px; --tip-range: #d9c48f; }
 .modGap { height: 8px; }
-.p-label { color: var(--w-faint); }
-.p-value { color: #fff; }
-.p-aug { color: var(--w-r-magic); }
+.p-label { color: var(--tt-label, var(--w-faint)); }
+.p-value { color: var(--tt-value, #fff); }
+.p-aug { color: var(--tt-mod, var(--w-r-magic)); }
 /* The game's damage colours, cold and fire lifted to read on the dark tooltip. */
 .p-fire { color: #d9543f; }
 .p-cold { color: #6a9fd8; }

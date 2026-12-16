@@ -56,7 +56,9 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   // 1.0 words it "Attack Damage: 127%".
   if (attack && row?.damage != null) figures.push(pair('Attack Damage', `${row.damage}%`))
   // A support's cast time is the skill it triggers (Overchannel's), not its own.
-  if (L?.cast && g.class !== 'support') figures.push(pair('Cast Time', `${L.cast} sec`))
+  // An attack shows no Cast Time in game (its "Added Attack Time" comes from
+  // the skill's animation, which the data doesn't hold).
+  if (L?.cast && g.class !== 'support' && !attack) figures.push(pair('Cast Time', `${L.cast} sec`))
   if (row?.cooldown) figures.push(pair('Cooldown Time', `${row.cooldown} sec`))
   if (L?.crit) figures.push(pair('Critical Hit Chance', `${L.crit}%`))
   const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]

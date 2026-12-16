@@ -132,7 +132,7 @@ function rollColour (quality: number) {
 .mod { color: var(--w-r-magic); }
 .crafted { color: var(--w-mod-crafted); }
 .fractured { color: var(--w-mod-fractured); }
-.enchant { color: var(--w-mod-enchant); }
+.enchant { color: var(--tt-rune, var(--w-mod-enchant)); }
 .scourge { color: var(--w-mod-scourge); }
 .vestigial { color: var(--w-mod-vestigial); }
 /* Before the line, outside it, so the text stays centred. */

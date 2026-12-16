@@ -439,7 +439,8 @@ function implicitLine (item: ListingItem, mod: ListingMod, catalyst: Catalyst | 
 export function listingDetail (item: ListingItem): ListingDetail {
   const listed = item.explicitMods ?? []
   const ofDomain = (domain: string) => listed.filter(m => modDomain(m) === domain)
-  const enchants = [...(item.enchantMods ?? []), ...ofDomain('enchant')]
+  // Rune and soul core lines first, then enchants: both pale blue, above the implicits.
+  const enchants = [...(item.runeMods ?? []), ...(item.enchantMods ?? []), ...ofDomain('enchant')]
   const implicitMods = [...(item.implicitMods ?? []), ...ofDomain('implicit')]
   const tail: ListingDetail['tail'] = []
   if (item.fractured) tail.push({ text: 'Fractured Item', kind: 'fractured' })

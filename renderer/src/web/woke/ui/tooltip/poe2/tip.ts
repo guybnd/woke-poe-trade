@@ -44,6 +44,7 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
     base: u.base || undefined,
     frame: 'unique',
     sections: present([
+      classLines(u.base),
       u.level && u.level > 1 ? [[{ text: 'Requires: ', tone: 'label' }, { text: `Level ${u.level}`, tone: 'value' }]] : [],
       (u.implicit ?? []).map(m => line(modText(m), 'mod')),
       (u.explicit ?? []).map(m => line(modText(m), 'mod')),
@@ -185,6 +186,12 @@ export interface Poe2BaseFacts {
   flask?: Poe2Flask
 }
 
+/** "One Hand Mace", "Body Armour": the item class the game names first, from its base. */
+export function classLines (base: string | undefined): TipLine[] {
+  const cls = base ? ITEM_BY_REF('ITEM', base)?.find(r => r.craftable?.category)?.craftable?.category : undefined
+  return cls ? [line(cls, 'label')] : []
+}
+
 /** A gear base's tooltip, in the game's order: its defences, what it needs,
  *  its implicits, a trap's skill, then the item level its top tiers need.
  *  Its uniques go in the tooltip's list (poe2BaseUniques). */
@@ -197,7 +204,7 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
     name,
     frame: 'normal',
     sections: present([
-      [...defences, ...weaponLines(facts.weapon)],
+      [...classLines(name), ...defences, ...weaponLines(facts.weapon)],
       // A flask or charm says these in its own lines (flaskSections).
       need && !facts.flask ? [need] : [],
       !facts.flask ? (facts.implicits ?? []).map(t => line(t, 'mod')) : [],
