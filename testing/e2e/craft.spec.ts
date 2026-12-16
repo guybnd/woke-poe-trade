@@ -228,6 +228,12 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toBeVisible()
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'destroyed' })).toBeVisible()
   await overlay.snap('craft-poe2-unique-architect')
+  // Pressed until it survives: the card then says Twice Corrupted.
+  for (let i = 0; i < 12 && !(await card.textContent())?.includes('Twice Corrupted'); i++) {
+    await win.locator('[data-craft-use]').click()
+    if (await card.locator('[data-craft-destroyed]').count()) await overlay.page.keyboard.press('Control+z')
+  }
+  await expect(card.locator('[data-craft-corrupted]')).toHaveText('Twice Corrupted')
 })
 
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {

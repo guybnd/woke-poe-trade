@@ -50,7 +50,7 @@
     </div>
 
     <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
-    <div v-if="item.corrupted" :class="$style.corrupted">Corrupted</div>
+    <div v-if="item.corrupted" :class="$style.corrupted" data-craft-corrupted>{{ item.enchant2 ? 'Twice Corrupted' : 'Corrupted' }}</div>
     <div v-else-if="item.rarity !== 'unique'" :class="[$style.block, $style.dim]">{{ openText }}</div>
 
     <div v-if="stats" :class="$style.dps">
