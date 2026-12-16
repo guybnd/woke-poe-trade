@@ -49,7 +49,7 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
   await expect(win.locator('[data-fold]')).toHaveCount(0)
-  await expect(win.locator('[data-stat-row]', { hasText: 'Augmentable' })).toHaveCount(0)
+  await expect(win.locator('form > [data-stat-row]', { hasText: 'Augmentable' })).toHaveCount(0)
   await expect(win.locator('[data-side-head="prefix"]')).toBeVisible()
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
 

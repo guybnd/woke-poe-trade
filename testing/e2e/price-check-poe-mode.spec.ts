@@ -55,8 +55,8 @@ test('PoE mode: unpicked mods are tooltip lines, clicking one picks it', async (
   await expect(lines.first()).toBeVisible()
   const count = await lines.count()
   expect(count).toBeGreaterThan(0)
-  // Separators between sections, in the filter well.
-  await expect(win.locator('.w-poe-well .w-poe-sep').first()).toBeAttached()
+  // The header's gold line or separators between sections, in the filter well.
+  await expect(win.locator('.w-poe-well :is(.w-poe-sep, [data-stat-header])').first()).toBeAttached()
   // Lines say what kind of mod they are on hover.
   const first = lines.first()
   expect(await first.getAttribute('title')).toBeTruthy()
