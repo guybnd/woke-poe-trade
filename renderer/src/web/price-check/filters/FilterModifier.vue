@@ -1,5 +1,5 @@
 <template>
-  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-poe-child': poe && (splitChild || hybridPart) }]">
+  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-poe-off': poe && isDisabled, 'w-poe-child': poe && (splitChild || hybridPart) }]">
     <div class="flex flex-col min-w-0 flex-1">
       <div class="flex items-baseline">
         <div class="flex items-baseline min-w-0 mr-2">
@@ -77,10 +77,14 @@
             :filter="filter" />
         </slot>
       </div>
-      <!-- woke: Tooltip lines keeps a picked row to one line; its slider and Any / Near / Top
-           open over the list on hover or a click into it (Guy's pick 2026-12-16). A fractured
-           chip, options or a hidden-filter eye keep the line on show. -->
+      <!-- woke: Tooltip lines keeps a picked row to one line; on hover or a click into it its
+           slider and Any / Near / Top take the text's place on that line, after the text's first
+           words (Guy's pick A, 2026-12-17). A fractured chip, options or a hidden-filter eye
+           keep the line on show. -->
       <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
+        <span v-if="poe" class="w-poe-more-name" :class="poeKind && `w-poe-k-${poeKind.kind}`" aria-hidden="true">
+          <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" />
+        </span>
         <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window" append-to="#price-window">
             <template #target>

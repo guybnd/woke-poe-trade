@@ -4,7 +4,7 @@
 // every picked row's slider and Any / Near / Top open on hover, only the
 // Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
 // Checked in PoE 1 and PoE 2.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 
 const lines = (config: any) => {
@@ -63,7 +63,7 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
 
   // A picked mod row is one line; its slider opens on hover.
   await overlay.page.mouse.move(0, 0)
-  const row = win.locator('form > .w-poe-row', { has: overlay.page.locator('.w-poe-more') }).first()
+  const row = win.locator('form > .w-poe-row:not(.w-poe-off)', { has: overlay.page.locator('.w-poe-more') }).first()
   await expect(row).toBeVisible()
   const more = row.locator('.w-poe-more')
   await expect(more).toBeHidden()
@@ -73,6 +73,14 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expect(more).toBeVisible()
   await expect(more.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe2 tidy row hover')
+  await expectInLine(row)
+
+  // An unpicked row isn't searched: no slider on hover.
+  const off = win.locator('form > .w-poe-row.w-poe-off', { has: overlay.page.locator('.w-poe-more') }).first()
+  if (await off.count()) {
+    await off.hover()
+    await expect(off.locator('.w-poe-more')).toBeHidden()
+  }
 
   // A click unpicks it (no row), again picks it (its row comes back).
   await sockets.click()
@@ -111,6 +119,7 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
   await row.hover()
   await expect(row.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe1 tidy header hover')
+  await expectInLine(row)
 
   // Unpicking the number takes its row away.
   await es.click()
@@ -144,3 +153,23 @@ for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text:
     await expect(tip.locator('[data-mod-ladder]')).toContainText('T1')
   })
 }
+
+// Guy's pick A (2026-12-17): the slider takes the text's place on the row's own line, after
+// its first words, so it covers nothing below and the next row can be hovered straight away.
+async function expectInLine (row: Locator) {
+  const more = row.locator('.w-poe-more')
+  const r = (await row.boundingBox())!
+  const m = (await more.boundingBox())!
+  expect(m.y).toBeGreaterThanOrEqual(r.y - 1)
+  expect(m.y + m.height).toBeLessThanOrEqual(r.y + r.height + 1)
+  const name = more.locator('.w-poe-more-name')
+  await expect(name).toBeVisible()
+  expect(await name.evaluate(el => el.textContent!.trim().length)).toBeGreaterThan(3)
+  // The pointer moves just below the row: it lands on what's there, not on the slider.
+  const below = await row.page().evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)
+    return el ? !el.closest('.w-poe-more') : true
+  }, { x: m.x + m.width / 2, y: r.y + r.height + 4 })
+  expect(below).toBe(true)
+}
+
