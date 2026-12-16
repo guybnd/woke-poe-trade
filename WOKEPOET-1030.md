@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1030
 title: 'Alt+F rare card: "As unidentified" view to try a drop, rank and bias (mock E)'
-status: In Progress
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -55,11 +55,37 @@ history:
       cloud check running. Bias = the base rank (the needle drags through
       ranks); Rare weights has no separate per-base bias %.
     id: a-2026-12-16t13-08-38-102z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T13:35:17.702Z'
+    comment: Updated implementation link.
+    id: a-2026-12-16t13-35-17-702z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1633 (squash fb61b5b522): Alt+F identified rare gets This
+      item / As unidentified tabs. As unidentified tries the base as a drop
+      (drop tier, ilvl, quality + links in PoE 1, extra socket in PoE 2, each
+      game's marks) with score vs line, a needle that drags through base ranks,
+      and rank lanes. Tests: rare-try.test.ts 4/4 (PoE 1 + PoE 2),
+      altf-rare-try.spec.ts fake game; CI run 49808189642 green. What's new line
+      loot-filter-altf-try-unid (1.330.42).
+    date: '2026-12-16T13:35:19.884Z'
+    completionComment: true
+    id: c-2026-12-16t13-35-19-884z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-16T13:35:19.884Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-16T13:35:21.455Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-16T13:06:41.590Z'
-  expiresAt: '2026-12-16T13:38:38.522Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1633'
+reviewState: null
 ---
 > **TL;DR:** On the rare card, a switch "This item / As unidentified" that shows the base as an unidentified drop you set up yourself (drop tier, item level, links, influence and other scored flags), with base rank, a draggable bias needle and the score vs the line. Trying a drop saves nothing; rank and bias do.
 
