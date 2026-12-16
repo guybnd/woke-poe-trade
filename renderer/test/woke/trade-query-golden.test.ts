@@ -3,6 +3,8 @@
 // came from how this query is built (bottom of tier on totals, catalysed
 // rows, fractured mods, local stats), so any change to it shows up here as a
 // diff to look over. After a deliberate change: npx vitest run -u trade-query-golden
+import fs from 'fs'
+import path from 'path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixture, fixtureFiles, loadGameData, parseItem } from '../helpers/game-data'
 
@@ -17,7 +19,13 @@ import { createFilters } from '@/web/price-check/filters/create-item-filters'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { FilterOrGroup } from '@/web/price-check/filters/interfaces'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
+import { setWantedMods } from '@/web/price-check/filters/wanted-mods'
 /* eslint-enable import-x/first */
+
+// The list the app fetches at startup (public/data/wanted-mods.json).
+export function useShippedWantedMods () {
+  setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')))
+}
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
 
@@ -42,7 +50,7 @@ function queries (file: string): unknown {
 }
 
 describe('trade queries for every copied item', () => {
-  beforeAll(loadGameData)
+  beforeAll(async () => { await loadGameData(); useShippedWantedMods() })
 
   it('match testing/fixtures/trade-queries.json', async () => {
     const all = Object.fromEntries(fixtureFiles('items', '.txt').map(f => [f, queries(f)]))

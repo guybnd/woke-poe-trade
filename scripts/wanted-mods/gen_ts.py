@@ -1,5 +1,5 @@
 import json, sys
-# Writes renderer/src/web/price-check/filters/wanted-mods-data.ts from curated.json (+ Guy's
+# Writes renderer/public/data/wanted-mods.json from curated.json (+ Guy's
 # picks from the tuning page, picks.json: {"poe1-boots": {"mods": {text: "W"|"-"|"N"}}}) and pools.json.
 import re
 pools = json.load(open('pools.json', encoding='utf8'))
@@ -21,13 +21,6 @@ for game in ('poe1', 'poe2'):
             'never': [t for t, s in st.items() if s == 'N'],
             'share': {r['text']: r['share'] for r in rows},
         }
-ts = '''// Generated from the wanted-mods tuning page (Guy, 2026-12-16): for each kind of
-// rare gear, the mods buyers search for (wanted), the ones nobody does (never),
-// and every mod's spawn weight share in % (low = rare), which breaks ties among
-// the rest. Texts are stat refs without a leading "+". See wanted-mods.ts.
-/* eslint-disable */
-import type { WantedModTable } from './wanted-mods'
-
-export const WANTED_MODS: WantedModTable = ''' + json.dumps(out, indent=1, ensure_ascii=False) + '\n'
-open(sys.argv[1], 'w', encoding='utf8', newline='\n').write(ts)
-print('ok', len(ts))
+doc = {'built': '2026-12-16', 'note': 'Wanted / never mods per kind of rare gear, and each mod spawn weight share in %. Written by scripts/wanted-mods/gen_ts.py; read by renderer/src/web/price-check/filters/wanted-mods.ts.', **out}
+open(sys.argv[1], 'w', encoding='utf8', newline='\n').write(json.dumps(doc, ensure_ascii=False, separators=(',', ':')) + '\n')
+print('ok')

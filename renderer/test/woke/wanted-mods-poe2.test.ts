@@ -1,5 +1,7 @@
 // PoE 2's rares tick from PoE 2's own wanted list (filters/wanted-mods.ts):
 // stun threshold and thorns are never ticked, movement speed on boots is.
+import fs from 'fs'
+import path from 'path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'
@@ -21,7 +23,13 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import '@/web/woke/price-insight/tick-prefs'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import { setWantedMods } from '@/web/price-check/filters/wanted-mods'
 /* eslint-enable import-x/first */
+
+// The list the app fetches at startup (public/data/wanted-mods.json).
+export function useShippedWantedMods () {
+  setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')))
+}
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
 
@@ -52,6 +60,7 @@ describe('rare ticks follow the wanted list (PoE 2)', () => {
     Data.useGameData('poe2')
     await Data.init('en')
     useGameReader(POE2_READER)
+    useShippedWantedMods()
   })
   afterAll(async () => {
     Data.useGameData('poe1')

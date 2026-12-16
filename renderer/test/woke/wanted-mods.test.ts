@@ -1,6 +1,8 @@
 // A rare's first search ticks the mods buyers look for on that kind of gear
 // (filters/wanted-mods.ts), not just the best tiers: T1 accuracy or stun
 // recovery no longer beats a T3 life roll. PoE 2: wanted-mods-poe2.test.ts.
+import fs from 'fs'
+import path from 'path'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadGameData, parseItem } from '../helpers/game-data'
 
@@ -16,10 +18,16 @@ vi.mock('@/web/Config', () => ({
 import { createPresets } from '@/web/price-check/filters/create-presets'
 // Plugs the (mocked) settings into new price checks, as the app does.
 import '@/web/woke/price-insight/tick-prefs'
-import { WANTED_MODS } from '@/web/price-check/filters/wanted-mods-data'
+import type { WantedModTable } from '@/web/price-check/filters/wanted-mods'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import { setWantedMods } from '@/web/price-check/filters/wanted-mods'
 /* eslint-enable import-x/first */
+
+// The list the app fetches at startup (public/data/wanted-mods.json).
+export function useShippedWantedMods () {
+  setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')))
+}
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
 
@@ -48,7 +56,7 @@ const T2_RARITY = '{ Suffix Modifier "of Raiding" (Tier: 2) — Drop }\n+20(19-2
 const T3_FIRE = '{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }\n+38(36-41)% to Fire Resistance'
 
 describe('rare ticks follow the wanted list (PoE 1)', () => {
-  beforeAll(loadGameData)
+  beforeAll(async () => { await loadGameData(); useShippedWantedMods() })
   beforeEach(() => { for (const k of Object.keys(widget)) delete widget[k] })
 
   it('tick a wanted T3 resistance, not T1 accuracy, on gloves', () => {
@@ -80,7 +88,8 @@ describe('rare ticks follow the wanted list (PoE 1)', () => {
 
   it('name only mods its game can roll in each list', () => {
     for (const game of ['poe1', 'poe2'] as const) {
-      for (const [group, list] of Object.entries(WANTED_MODS[game])) {
+      const table = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')) as WantedModTable
+      for (const [group, list] of Object.entries(table[game])) {
         expect(list.wanted.filter(t => list.never.includes(t)), `${game} ${group}`).toEqual([])
         expect(list.wanted.length, `${game} ${group}`).toBeGreaterThan(0)
       }
