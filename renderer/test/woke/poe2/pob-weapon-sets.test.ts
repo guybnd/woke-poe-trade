@@ -253,6 +253,8 @@ describe("PoE 2's full gem tooltip", () => {
     const m = poe2GemTip('Cyclone', text.gem('Cyclone')!, { levels: gems.Cyclone, variant: '1' })
     const req = m.sections.flat().find(l => l[0]?.text === 'Requires: ')
     expect(req?.[1].text).toBe('Dual Swords, Two Hand Sword')
+    // Guy's screenshot: a requirement with no string of its own names its classes.
+    expect(gems.Earthshatter.weapons).toEqual(['One Hand Mace, Two Hand Mace'])
   })
 
   // Guy's Rapid Attacks III (12 Dec): a gem Ctrl+Space offers with only its

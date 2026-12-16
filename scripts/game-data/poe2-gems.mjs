@@ -49,11 +49,18 @@ export async function poe2Gems (game, levels) {
     game.table('Stats', ['Id']),
     game.table('ItemExperiencePerLevel', ['ItemExperienceType', 'ItemCurrentLevel', 'Level'])
   ])
-  // The weapons a skill needs, as its tooltip words them ("One Hand Mace").
-  const [weaponReqs, clientStrings] = await Promise.all([
-    game.table('ActiveSkillWeaponRequirement', ['String']),
-    game.table('ClientStrings', ['Text'])
+  // The weapons a skill needs, as its tooltip words them: the requirement's
+  // own string ("Dual Swords, Two Hand Sword"), else its item classes' names
+  // ("One Hand Mace, Two Hand Mace").
+  const [weaponReqs, clientStrings, wieldable, itemClasses] = await Promise.all([
+    game.table('ActiveSkillWeaponRequirement', ['String', 'WieldableClasses']),
+    game.table('ClientStrings', ['Text']),
+    game.table('WieldableClasses', ['ItemClass']),
+    game.table('ItemClasses', ['Name'])
   ])
+  // The class names are plural ("One Hand Maces"); the tooltip's are not.
+  const one = n => n.replace(/staves$/i, 'staff').replace(/s$/, '')
+  const weaponText = (r) => r && (clientStrings[r.String]?.Text || (r.WieldableClasses ?? []).map(k => itemClasses[wieldable[k]?.ItemClass]?.Name).filter(Boolean).map(one).join(', '))
   const want = lvl => !levels || levels.includes(lvl)
   const statId = k => stats[k].Id
 
@@ -124,7 +131,7 @@ export async function poe2Gems (game, levels) {
     const e = effects[i]
     const desc = active[e.ActiveSkill]?.StatDescription
     const skill = { is_support: Boolean(e.IsSupport), cast_time: e.IsSupport ? undefined : e.CastTime, per_level: {}, stat_sets: [] }
-    const weapons = [active[e.ActiveSkill]?.WeaponRequirements].flat().filter(k => k != null).map(k => clientStrings[weaponReqs[k]?.String]?.Text).filter(Boolean)
+    const weapons = [active[e.ActiveSkill]?.WeaponRequirements].flat().filter(k => k != null).map(k => weaponText(weaponReqs[k])).filter(Boolean)
     if (weapons.length) skill.weapons = weapons
     for (const r of perLevelOf.get(i) ?? []) {
       const row = {}
