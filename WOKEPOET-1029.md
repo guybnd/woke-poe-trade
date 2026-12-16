@@ -7,7 +7,7 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Guy
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -22,6 +22,26 @@ history:
     date: '2026-12-16T12:51:27.806Z'
     selfAttested: true
     id: c-2026-12-16t12-51-27-806z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T13:07:28.241Z'
+    comment: >-
+      Branch game-tooltips (wt\game-tooltips), 4 commits: (1) keyword data from
+      the game files for both games (scripts/build-keywords.mjs →
+      tips/keywords.json, poe2/keywords.json), KwText underlines in every
+      tooltip kind (lookup, item, passive, listing), Alt pins (tooltip.ts
+      tipPinned), nested keyword tooltips (KeywordTips.vue); (2) PoE 2 gem tabs
+      from stat sets (GrantedEffectLabels.Text), weapon requirement line,
+      "Attack Damage: 127%"; (3) fake-game spec tooltip-inspect.spec.ts (PoE 1
+      Kongor's / PoE 2 Earthshatter), What's new + release note; (4) weapon
+      classes when the game gives no string. Unit: keywords.test.ts 12/12,
+      pob-weapon-sets 24/24, related suites pass. CI cloud check running. Not
+      done yet: pixel polish vs in-game (fonts/header/tag line), PoE 1 has no
+      tabs in game data, level breakdown lines (need character context).
+    summary: >-
+      4 commits on game-tooltips: keywords + Alt pin (both games), PoE 2 gem
+      tabs + weapons, e2e spec, news. CI running; polish pending.
+    id: a-2026-12-16t13-07-28-241z
 ---
 > **TL;DR:** Make our tooltips look and behave like the game's: Alt pins a tooltip on screen, gems show the full stat block, underlined keywords open their own tooltip, and skills with secondary effects get tabs (Slam / Explosion). Both PoE 1 and PoE 2.
 

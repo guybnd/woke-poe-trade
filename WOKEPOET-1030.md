@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1030
 title: 'Alt+F rare card: "As unidentified" view to try a drop, rank and bias (mock E)'
-status: Todo
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -34,6 +34,21 @@ history:
     date: '2026-12-16T12:58:23.512Z'
     selfAttested: true
     id: c-2026-12-16t12-58-23-512z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-16T13:06:41.590Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-16t13-06-41-590z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-16T13:06:41.590Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-16T13:06:41.590Z'
+  expiresAt: '2026-12-16T13:36:41.590Z'
 ---
 > **TL;DR:** On the rare card, a switch "This item / As unidentified" that shows the base as an unidentified drop you set up yourself (drop tier, item level, links, influence and other scored flags), with base rank, a draggable bias needle and the score vs the line. Trying a drop saves nothing; rank and bias do.
 
