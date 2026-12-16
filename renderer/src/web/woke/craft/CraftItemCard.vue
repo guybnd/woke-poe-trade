@@ -130,6 +130,8 @@ const modRows = computed(() => {
   if (prev) {
     for (const p of prev.mods) {
       if (props.item.mods.some(m => m === p || (m.mod && m.mod === p.mod && m.gen === p.gen))) continue
+      // A reveal swaps the unrevealed line for its mod: nothing was taken off.
+      if (p.unrevealed && props.item.mods.length === prev.mods.length) continue
       rows.push({ gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
     }
   }
