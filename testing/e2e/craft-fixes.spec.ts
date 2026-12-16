@@ -14,6 +14,8 @@ async function open (overlay: Overlay, fixture: string, game: 'poe1' | 'poe2') {
   await overlay.copyItem(fixture, 'Alt + V')
   const win = overlay.widget('woke-craft')
   await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
+  // The card, not just the window: tests count its mods next.
+  await expect(win.locator('[data-craft-card] [data-craft-mod]').first()).toBeVisible(SLOW)
   return win
 }
 // The cursor sheets CraftHeld put in the page's head.

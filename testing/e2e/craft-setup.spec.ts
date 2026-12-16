@@ -11,7 +11,7 @@ for (const [game, type, sub, base, other, wording] of [
   ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /increased Evasion and Energy Shield$/]
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
-    await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT] } : { widgets: [CRAFT] })
+    await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
     const craft = overlay.widget('woke-craft')
     const start = craft.locator('[data-craft-scratch]')
     await expect(start).toBeVisible(SLOW)
