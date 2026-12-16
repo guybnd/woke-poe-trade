@@ -287,7 +287,9 @@ describe("PoE 2's full gem tooltip", () => {
     const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast })
     expect(tip.level).toEqual({ at: 13, min: 13, max: 40 })
     expect(lines(tip)).toContain('Deals 90 to 134 Fire Damage')
-    expect(lines(tip).join('\n')).not.toMatch(/Numbers at level|Level:/)
+    expect(lines(tip).join('\n')).not.toMatch(/Numbers at level/)
+    // "Level: 13" in its lines, as the game's skill tooltip has it.
+    expect(lines(tip)).toContain('Level: 13')
     // A support whose numbers never change: no level bar, no level line.
     const daze = poe2GemTip('Daze', text.gem('Daze')!, { levels: gems.Daze, variant: '1' })
     expect(daze.level).toBeUndefined()
@@ -316,14 +318,14 @@ describe("PoE 2's full gem tooltip", () => {
     const levels = { ...gems.Spark, requires: file.requires }
     // With its Int, as the game words it (an early access Spark said 155 at 90,
     // testing/fixtures/poe2/SkillGemSockets.txt; 1.0's is 157).
-    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '20' }))).toContain('Requires Level 90, 157 Int')
-    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '10' }))).toContain('Requires Level 36, 65 Int')
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '20' }))).toContain('Requires: Level 90, 157 Int')
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '10' }))).toContain('Requires: Level 36, 65 Int')
     // A corrupted 21 needs what 20 does (the table ends at 20).
-    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '21c' }))).toContain('Requires Level 90, 157 Int')
+    expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '21c' }))).toContain('Requires: Level 90, 157 Int')
     // A lineage support needs only its level, though the game files give it a
     // split: "Requires: Level 65" (testing/fixtures/poe2/LineageSupportGem.txt).
     expect(gems["Ahn's Citadel"].attributes?.some(Boolean)).toBe(true)
-    expect(lines(poe2GemTip("Ahn's Citadel", text.gem("Ahn's Citadel")!, { levels: gems["Ahn's Citadel"] })).filter(l => l.startsWith('Requires'))).toEqual(['Requires Level 65'])
+    expect(lines(poe2GemTip("Ahn's Citadel", text.gem("Ahn's Citadel")!, { levels: gems["Ahn's Citadel"] })).filter(l => l.startsWith('Requires'))).toEqual(['Requires: Level 65'])
     // Level 1 needs no level.
     expect(lines(poe2GemTip('Spark', text.gem('Spark')!, { levels, variant: '1' })).some(l => l.startsWith('Requires'))).toBe(false)
   })

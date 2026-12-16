@@ -57,14 +57,14 @@ describe('PoE 2 base tooltip', () => {
       'Lasts 3 Seconds',
       'Consumes 30 of 40 Charges on use',
       'Immune to Ignite',
-      'Requires Level 32',
+      'Requires: Level 32',
       'Used when you become Ignited'
     ])
     expect(lines(baseTip('Ruby Charm'))).toContain('+25% to Fire Resistance')
   })
 
   it('a life and a mana flask: what a use recovers and over how long', () => {
-    expect(lines(baseTip('Ultimate Life Flask')).slice(0, 3)).toEqual(['Recovers 920 Life over 3 Seconds', 'Consumes 10 of 75 Charges on use', 'Requires Level 60'])
+    expect(lines(baseTip('Ultimate Life Flask')).slice(0, 3)).toEqual(['Recovers 920 Life over 3 Seconds', 'Consumes 10 of 75 Charges on use', 'Requires: Level 60'])
     expect(lines(baseTip('Lesser Mana Flask')).slice(0, 2)).toEqual(['Recovers 50 Mana over 2 Seconds', 'Consumes 10 of 60 Charges on use'])
   })
 
@@ -87,7 +87,7 @@ describe('PoE 2 base tooltip', () => {
     expect(lines(tip).slice(0, 3)).toEqual([
       'Evasion Rating: 158',
       // Its drop level is the level it needs: said once.
-      'Requires Level 33, 48 Dex',
+      'Requires: Level 33, 48 Dex',
       'Top tier needs'
     ])
     expect(lines(tip).slice(3).every(l => /^[A-Z][\w %,+]*: item level \d+$/.test(l))).toBe(true)
@@ -100,7 +100,7 @@ describe('PoE 2 base tooltip', () => {
     expect(lines(baseTip('Conjurer Mantle'))).toEqual([
       'Armour: 273',
       'Energy Shield: 76',
-      'Requires Level 70, 67 Str, 67 Int',
+      'Requires: Level 70, 67 Str, 67 Int',
       '+(20-30) to Spirit',
       'Top tier needs',
       'Resistances: item level 82',
@@ -122,16 +122,16 @@ describe('PoE 2 base tooltip', () => {
   })
 
   it('jewellery: its implicit, no attributes', () => {
-    expect(lines(baseTip('Gold Ring')).slice(0, 2)).toEqual(['Requires Level 40', '(6-15)% increased Rarity of Items found'])
-    expect(lines(baseTip('Stellar Amulet')).slice(0, 2)).toEqual(['Requires Level 25', '+(5-7) to all Attributes'])
-    expect(lines(baseTip('Heavy Belt')).slice(0, 2)).toEqual(['Requires Level 50', '(20-30)% increased Stun Threshold'])
+    expect(lines(baseTip('Gold Ring')).slice(0, 2)).toEqual(['Requires: Level 40', '(6-15)% increased Rarity of Items found'])
+    expect(lines(baseTip('Stellar Amulet')).slice(0, 2)).toEqual(['Requires: Level 25', '+(5-7) to all Attributes'])
+    expect(lines(baseTip('Heavy Belt')).slice(0, 2)).toEqual(['Requires: Level 50', '(20-30)% increased Stun Threshold'])
   })
 
   it('a shield needs two attributes; a charm says its level and implicit once', () => {
-    expect(lines(baseTip('Polished Targe'))).toContain('Requires Level 54, 42 Str, 42 Dex')
+    expect(lines(baseTip('Polished Targe'))).toContain('Requires: Level 54, 42 Str, 42 Dex')
     const charm = lines(baseTip('Dousing Charm'))
     expect(charm.filter(l => l === 'Used when you become Ignited')).toHaveLength(1)
-    expect(charm.filter(l => l.startsWith('Requires'))).toEqual(['Requires Level 32'])
+    expect(charm.filter(l => l.startsWith('Requires'))).toEqual(['Requires: Level 32'])
   })
 
   it('most gear bases have requirements, and the implicit lines carry no game markup', () => {
@@ -156,7 +156,7 @@ describe('PoE 2 base tooltip', () => {
 
   it('a ring: no defences, what it needs, its implicit and top tiers', () => {
     const got = lines(baseTip('Gold Ring'))
-    expect(got[0]).toBe('Requires Level 40')
+    expect(got[0]).toBe('Requires: Level 40')
     expect(got[2]).toBe('Top tier needs')
     expect(got.slice(3).join('\n')).toContain('Resistances: item level')
   })
@@ -168,7 +168,7 @@ describe('PoE 2 base tooltip', () => {
     expect(all).toContain('Attacks per Second: 1.75')
     const got = all.slice(all.findIndex(l => l.startsWith('Requires')))
     expect(got.slice(0, 4)).toEqual([
-      'Requires Level 72, 79 Dex, 79 Int',
+      'Requires: Level 72, 79 Dex, 79 Int',
       'Grants Skill: Release Toxins',
       'Releases a cloud of Poisonous gas when a Trap is Triggered. The cloud will explode if hit by a Detonator Skill, creating a fiery blast.',
       'Top tier needs'
@@ -242,7 +242,7 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
     const traps = items.filter(i => i.craftable?.category === 'TrapTool').map(i => i.name)
     expect(traps).toHaveLength(22)
     expect(traps.filter(n => text.stackable(n)?.stats?.length).sort()).toEqual(['Amphora Trap', 'Conduit Trap', 'Urn Trap', 'Voltaic Trap'])
-    for (const n of traps) expect(lines(baseTip(n)).some(l => l.startsWith('Requires Level ') || l.startsWith('Drops from item level')), n).toBe(true)
+    for (const n of traps) expect(lines(baseTip(n)).some(l => l.startsWith('Requires: Level ') || l.startsWith('Drops from item level')), n).toBe(true)
   })
 
   it('the Ctrl+Space card shows a rune\'s slot lines when the item list has none, and a signet\'s use', () => {

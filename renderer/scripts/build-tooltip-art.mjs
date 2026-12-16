@@ -66,7 +66,8 @@ async function build (game) {
   const text = (raw[0] === 0xff && raw[1] === 0xfe ? raw.subarray(2) : raw).toString('utf16le')
   const out = game === 'poe2' ? path.join(FRAME_DIR, 'poe2') : FRAME_DIR
   fs.mkdirSync(out, { recursive: true })
-  const pieces = piecesFrom(text, game === 'poe2' ? Object.keys(FRAMES) : ['Gem'])
+  // PoE 2 draws a gem as its skill tooltip, with no bar; PoE 1 needs only the gem bar.
+  const pieces = piecesFrom(text, game === 'poe2' ? Object.keys(FRAMES).filter(f => f !== 'Gem') : ['Gem'])
   for (const p of pieces) {
     const buf = Buffer.from(await g.file(p.art))
     const img = crop(bcFormat(buf) ? decodeBcDds(buf) : decodeDds(buf), p.box)

@@ -1,28 +1,38 @@
 /* A tooltip's text colours, as the game draws them. The tones (TipSections.vue,
  * GameTooltip.vue) read --tt-*; with none set they keep the app's colours.
- * PoE 2's were measured from the game (Guy's Earthshatter, 17 Dec 2026). */
+ * PoE 2's were measured from the game (Guy's Earthshatter, Sunder, Briskwrap,
+ * Kraken Roar and Glassblower's Bauble, 17 Dec 2026). */
 [data-tip-game="poe2"] {
   --tt-label: #858585;
-  --tt-faint: #a3a3a3;
-  --tt-value: #dfddd9;
-  --tt-text: #dfddd9;
-  --tt-mod: #8c8cf0;
-  --tt-desc: #b3b0a6;
-  --tt-desc-style: italic;
-  --tt-desc-font: Fontin, Georgia, serif;
-  --tt-dim: #858585;
-  --tt-corrupted: #c26666;
-  --tt-tab: #526460;
-  --tt-tab-on: #8fb3ae;
-  --tt-tab-bg: #121514;
-  --tt-tab-edge: #2c3634;
-  --tt-tab-edge-on: #5d7a76;
-  --w-tip-bg: rgba(8, 8, 8, 0.93);
-  border-color: rgba(255, 255, 255, 0.07) !important;
+  --tt-faint: #858585;
+  --tt-value: #dedcd8;
+  --tt-text: #dedcd8;
+  --tt-mod: #8e8cf0;
+  --tt-desc: #b9af9c;
+  --tt-italic: italic;
+  --tt-italic-font: Fontin, Georgia, serif;
+  --tt-help: #7f7f7f;
+  --tt-flavour: #9b6b42;
+  --tt-dim: #848484;
+  --tt-corrupted: #bf6669;
+  --tt-tab: #54625f;
+  --tt-tab-on: #7a9993;
+  --tt-tab-bg: #111313;
+  --tt-tab-edge: #2a3432;
+  --tt-tab-edge-on: #55716c;
+  --w-tip-bg: rgba(10, 10, 10, 0.9);
+  line-height: 1.45;
+  border-color: rgba(255, 255, 255, 0.06) !important;
 }
-/* A gem's labels are the game's grey teal; its name its gem teal. */
+[data-tip-game="poe2"][data-tip-frame="unique"] { --tip: #cf7745; }
+[data-tip-game="poe2"][data-tip-frame="rare"] { --tip: #eedc99; }
+[data-tip-game="poe2"][data-tip-frame="currency"] { --tip: #aa9e81; }
+/* A gem as the game's skill tooltip draws it: grey teal labels, its name in
+ * gem teal, its tags and requirements lighter grey, plain lines between sections. */
 [data-tip-game="poe2"][data-tip-gem] {
-  --tip: #8cc1bd;
-  --tt-label: #7e9795;
-  --tt-sub: #7e9795;
+  --tip: #84c5bf;
+  --tt-label: #7a9a95;
+  --tt-sub: #7a9a95;
+  --tt-faint: #a3a3a3;
+  --tt-sep: rgba(255, 255, 255, 0.1);
 }

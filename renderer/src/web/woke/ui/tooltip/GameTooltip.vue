@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined">
-      <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt }]" :style="headArt">
+    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+      <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
         <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }">{{ l }}</div>
@@ -145,7 +145,7 @@
       </template>
 
       <template v-else-if="lookup">
-        <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
+        <TipLevelBar v-if="lookup.model.level && !poe2" :level="lookup.model.level" />
         <TipSections :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
@@ -665,6 +665,22 @@ onUnmounted(() => {
 .sub { color: var(--tt-sub, inherit); font-size: var(--w-fs-lg); }
 /* A PoE 2 gem's icon, over the header's left end as the game draws it. */
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
+/* A PoE 2 gem, as the game's skill tooltip: its icon framed on the left, the
+ * name and kind beside it, left-aligned. */
+.gemHead {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 14px 4px;
+  text-align: left;
+  background: none;
+  border-bottom: 0;
+}
+.gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
+.gemHead > .sub { align-self: start; }
+.gemHead > :not(.headIcon):not(.sub) { align-self: end; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
 .right { right: 5px; }
@@ -672,7 +688,7 @@ onUnmounted(() => {
 .block { padding: 5px 14px; }
 /* A line that fades out at both ends, as between the game's tooltip sections. */
 .block + .block {
-  background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), var(--sep-line, 0.6)), transparent) top / 80% 1px no-repeat;
+  background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat;
 }
 .label { color: var(--tt-label, var(--w-faint)); }
 .value { color: var(--tt-value, #fff); }

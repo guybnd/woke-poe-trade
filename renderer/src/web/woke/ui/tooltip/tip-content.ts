@@ -4,7 +4,7 @@
 // the result, item-tip.ts loads the data and adds the price.
 import { dataUniqueName } from '../../shared/item-identity'
 
-export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'desc' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
+export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'help' | 'gem' | 'desc' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
 // `item`: the part names an item, whose tooltip it shows where it's hoverable
 // (TipInline.vue).
 export interface TipPart { text: string, tone: TipTone, item?: string }

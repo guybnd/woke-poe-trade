@@ -5,16 +5,17 @@
        so it's no item-tip target of its own. -->
   <div
     :class="[$style.tip, $style[shown.frame]]" data-no-item-tip="the item's own tooltip, drawn in place"
-    :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined"
+    :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined" :data-tip-frame="shown.frame"
     :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="onWheel"
   >
-    <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base }]" :style="headArt">
+    <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: poe2 && !!shown.icon && shown.frame.startsWith('gem-') }]" :style="headArt">
       <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
       <div>{{ shown.name }}</div>
       <div v-if="shown.base" :class="$style.sub">{{ shown.base }}</div>
       <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
     </header>
-    <TipLevelBar v-if="shown.level" :level="shown.level" />
+    <!-- PoE 2 says "Level: 7" in its lines, as the game does; the wheel still moves it. -->
+    <TipLevelBar v-if="shown.level && !poe2" :level="shown.level" />
     <TipSections :model="shown" :block-class="$style.block" live item-links />
     <img v-if="shown.art" :src="shown.art" alt="" :class="$style.art">
   </div>
@@ -98,7 +99,7 @@ function onWheel (e: WheelEvent) {
   border-bottom: 1px solid rgba(var(--tip-rgb), 0.7);
 }
 .block { padding: 5px 14px; }
-.block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), var(--sep-line, 0.6)), transparent) top / 80% 1px no-repeat; }
+.block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat; }
 /* The game's header art (tip-art.ts): ends fixed, the middle repeats. */
 .headArt {
   display: flex;
@@ -113,5 +114,21 @@ function onWheel (e: WheelEvent) {
 }
 .headArt.double { min-height: 54px; padding: 2px 46px; }
 .sub { color: var(--tt-sub, inherit); font-size: var(--w-fs-lg); }
+/* A PoE 2 gem, as the game's skill tooltip: its icon framed on the left, the
+ * name and kind beside it, left-aligned. */
+.gemHead {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 14px 4px;
+  text-align: left;
+  background: none;
+  border-bottom: 0;
+}
+.gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
+.gemHead > .sub { align-self: start; }
+.gemHead > :not(.headIcon):not(.sub) { align-self: end; }
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 </style>

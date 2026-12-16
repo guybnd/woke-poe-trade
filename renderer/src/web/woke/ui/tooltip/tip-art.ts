@@ -9,7 +9,9 @@ const POE1 = {
   double: new Set(['rare', 'unique', 'relic']),
   separator: new Set(['normal', 'magic', 'rare', 'unique', 'currency', 'gem'])
 }
-const POE2_ALL = new Set(['normal', 'magic', 'rare', 'unique', 'currency', 'relic', 'gem', 'quest'])
+// A PoE 2 gem has no bar: the game draws it as its skill tooltip (gemHead in
+// GameTooltip.vue), its icon and name on the left, plain lines between sections.
+const POE2_ALL = new Set(['normal', 'magic', 'rare', 'unique', 'currency', 'relic', 'quest'])
 const POE2 = { single: POE2_ALL, double: POE2_ALL, separator: POE2_ALL }
 
 /** The art's name for a tooltip frame: every gem colour shares the gem bar. */

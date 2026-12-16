@@ -304,8 +304,9 @@ describe('PoE 2 cards with the wiki text', () => {
     expect(tip).toMatchObject({ name: 'Spark', base: 'Spell', frame: 'gem-b', left: [0] })
     const lines = tip.sections.flatMap(s => s.map(l => l.map(p => p.text).join('')))
     expect(lines[0]).toBe('Projectile, Lightning, Duration, Repeatable')
-    // No level line: the level is the wheel's level bar, once its numbers are in.
-    expect(lines.some(l => l.startsWith('Level:'))).toBe(false)
+    // "Level: N" under its tags, as the game's skill tooltip has it (the wheel moves it).
+    if (tip.level) expect(lines[1]).toBe(`Level: ${tip.level.at}`)
+    else expect(lines.some(l => l.startsWith('Level:'))).toBe(false)
     expect(lines.some(l => l.startsWith('Launch a spray'))).toBe(true)
     expect(tip.source).toMatchObject({ text: 'Uncut Skill Gem', item: 'Uncut Skill Gem' })
     // No Tags, Attribute, Gem tier or Requires level rows: they're in the tooltip.

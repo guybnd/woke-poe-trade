@@ -14,8 +14,10 @@ describe('tooltip art per game', () => {
     expect(artName('unique', true)).toBe('relic')
   })
 
-  it('PoE 2: its own art for gems, uniques, rares and the rest, one line and two', () => {
-    for (const frame of ['gem-b', 'unique', 'rare', 'magic', 'normal', 'currency', 'quest']) {
+  it('PoE 2: its own art for uniques, rares and the rest, one line and two; a gem has none (the skill tooltip)', () => {
+    expect(headerArt('gem-b', false, { poe2: true })).toBeUndefined()
+    expect(separatorArt('gem-b', { poe2: true })).toBeUndefined()
+    for (const frame of ['unique', 'rare', 'magic', 'normal', 'currency', 'quest']) {
       for (const double of [false, true]) {
         const art = headerArt(frame, double, { poe2: true })!
         expect(art, `${frame} ${double}`).toBeDefined()

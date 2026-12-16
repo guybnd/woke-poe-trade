@@ -10,7 +10,7 @@
       >{{ t.name }}</button>
     </div>
     <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines)" :key="l">
-      <span v-for="(p, i) in line" :key="i" v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'label' && p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span>
+      <span v-for="(p, i) in line" :key="i" v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span>
     </div>
   </section>
 </template>
@@ -63,8 +63,9 @@ watch(() => props.model.name, () => { tabAt.value = 0 })
 .t-mod { color: var(--tt-mod, var(--w-r-magic)); }
 .t-dim { color: var(--tt-dim, var(--w-dim)); }
 .t-gem { color: var(--w-r-gem); }
-.t-desc { color: var(--tt-desc, var(--w-r-gem)); font-style: var(--tt-desc-style, normal); font-family: var(--tt-desc-font, inherit); }
-.t-flavour { color: var(--w-r-unique); font-style: italic; }
+.t-desc { color: var(--tt-desc, var(--w-r-gem)); font-style: var(--tt-italic, normal); font-family: var(--tt-italic-font, inherit); }
+.t-help { color: var(--tt-help, var(--w-dim)); font-style: var(--tt-italic, normal); font-family: var(--tt-italic-font, inherit); }
+.t-flavour { color: var(--tt-flavour, var(--w-r-unique)); font-style: italic; }
 .t-corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .t-mutated { color: var(--w-corrupt); }
 .t-unique { color: var(--w-r-unique); }

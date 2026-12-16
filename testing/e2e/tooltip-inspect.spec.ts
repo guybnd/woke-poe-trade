@@ -107,3 +107,39 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   await expect(tip).toHaveCount(0)
   expect(overlay.errors).toEqual([])
 })
+
+// PoE 2's look, item by item, against Guy's in-game screenshots (17 Dec):
+// each tooltip by itself, to lay over the game's. A gem is the game's skill
+// tooltip (icon and name on the left, "Level:" first, no bar); the others the
+// game's own header art per rarity.
+const LOOKS: Array<{ query: string, name: string, frame: string }> = [
+  { query: 'sunder', name: 'Sunder', frame: 'gem-' },
+  { query: 'briskwrap', name: 'Briskwrap', frame: 'unique' },
+  { query: 'crown mace', name: 'Crown Mace', frame: 'normal' },
+  { query: "glassblower's bauble", name: "Glassblower's Bauble", frame: 'currency' }
+]
+test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe2')
+  for (const look of LOOKS) {
+    await box.fill(look.query)
+    // The picked row draws its tooltip in place; another row's opens on hover.
+    const inline = panel.locator(`[data-tip-game="poe2"][data-tip-frame^="${look.frame}"]`).filter({ hasText: look.name }).first()
+    const hover = overlay.page.locator(`[role="tooltip"][data-tip-game="poe2"][data-tip-frame^="${look.frame}"]`).filter({ hasText: look.name }).first()
+    let tip = inline
+    await expect(async () => {
+      if (await inline.isVisible()) { tip = inline; return }
+      await panel.getByText(look.name, { exact: true }).first().hover({ timeout: 1000 })
+      await expect(hover).toBeVisible({ timeout: 2000 })
+      tip = hover
+    }).toPass({ timeout: 20_000 })
+    await test.info().attach(`poe2 look ${look.name}`, { body: await tip.screenshot(), contentType: 'image/png' })
+    if (look.frame.startsWith('gem-')) {
+      // The skill tooltip: "Level:" in its lines, and no level bar.
+      await expect(tip).toContainText('Level:')
+      expect(await tip.evaluate(el => getComputedStyle(el.querySelector('header')!).textAlign)).toBe('left')
+    } else {
+      expect(await tip.evaluate(el => getComputedStyle(el.querySelector('header')!).backgroundImage)).toContain('/images/item-frame/poe2/')
+    }
+  }
+  expect(overlay.errors).toEqual([])
+})

@@ -43,7 +43,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   const req = shownLevel != null && g.class !== 'support' && L?.requires ? (L.requires[Math.min(shownLevel, L.requires.length - 1)] ?? 0) : g.level
   const figures: TipLine[] = []
   // The level bar shows the level; a support in 1.0 has none.
-  if (shownLevel != null && !range && more.variant && g.class !== 'support') figures.push(pair('Level', String(shownLevel)))
+  // "Level: 7" first, as the game's skill tooltip has it (the wheel still moves it).
+  if (shownLevel != null && g.class !== 'support') figures.push(pair('Level', String(shownLevel)))
   // Quality right under the level, its value augmented blue, as the game draws it.
   if (quality) figures.push(pair('Quality', `+${quality}%`, 'mod'))
   if (row?.reserve) figures.push(pair('Reservation', row.reserve))
@@ -74,9 +75,9 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   // The game's header says what kind of skill it is (its first tag: Attack,
   // Spell, Buff…); the rest are the tags line over its properties.
   const [kind, ...tags] = g.tags ?? []
-  // "Requires Level 31, 57 Int", as the game words it. A support needs no
+  // "Requires: Level 31, 57 Int", as the game words it. A support needs no
   // attributes (a lineage support: "Requires: Level 65" only).
-  const requires: TipLine[] = req && req > 1 ? [[{ text: 'Requires ', tone: 'faint' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, g.class === 'support' ? undefined : L?.attributes).flatMap(a => [{ text: ', ', tone: 'faint' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'faint' as const }])]] : []
+  const requires: TipLine[] = req && req > 1 ? [[{ text: 'Requires: ', tone: 'faint' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, g.class === 'support' ? undefined : L?.attributes).flatMap(a => [{ text: ', ', tone: 'faint' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'faint' as const }])]] : []
   // The tags, figures and requirements are one left-aligned block, as in game.
   const properties: TipLine[] = [...(tags.length ? [line(tags.join(', '), 'faint')] : []), ...figures, ...requires, ...weapons]
   const sections = present([
