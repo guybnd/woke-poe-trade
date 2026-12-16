@@ -93,14 +93,17 @@
         <div class="min-w-0 flex items-start gap-x-2" :class="showSlider ? 'flex-initial overflow-hidden' : 'flex-1'">
           <span v-if="filter.not"
             :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-          <button v-if="poe && fracIds" type="button" class="w-poe-chip" :class="{ on: fracOnly }"
-            title="Search only items where this mod is fractured"
-            @click="toggleFractured">Fractured only</button>
+          <!-- woke (Guy's pick 2026-12-16): the chip reads "fractured", struck through when off. -->
+          <button v-if="poe && fracIds" type="button" class="w-poe-chip w-poe-frac-chip" :class="{ on: fracOnly }" data-frac-chip
+            :title="fracTitle"
+            @click="toggleFractured">fractured</button>
           <template v-if="poe" />
-          <button v-else-if="showTag && canSplit" type="button"
+          <!-- woke: a total's tag splits it; a fractured mod's tag switches only the
+               fracture, the row keeping its tick and roll (Guy's pick 2026-12-16). -->
+          <button v-else-if="showTag && (canSplit || fracToggle)" type="button" :data-frac-tag="fracToggle ? '' : null"
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
-            @click="actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></button>
+            :title="fracToggle ? fracTitle : isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
+            @click="fracToggle ? toggleFractured() : actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}<template v-if="!fracToggle">{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></template></button>
           <!-- woke (PoE 2): a desecrated, crafted or rune row says so (filters/poe2/rows.ts). -->
           <span v-else-if="originTag" data-origin-tag
             :class="[$style['tag'], $style[`tag-${originTag.cls}`]]" :title="originTag.label">{{ originTag.word }}</span>
@@ -158,7 +161,7 @@ import WokeRollPick from '@/web/woke/price-insight/RollPick.vue'
 import { canPickRoll, isOpenBound } from '@/web/woke/price-insight/roll-presets'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
-import { isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
+import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
 import { tagQuality, useCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { onlyCatalysed } from '@/web/ui/catalyst-zone'
 import { AppConfig } from '@/web/Config'
@@ -361,6 +364,12 @@ export default defineComponent({
     const fracOnly = computed(() => !props.filter.group && isFracturedOnly(props.filter, props.item))
     // None on a Harvest swap pick: its search would mix fractured and any-copy ids.
     const fracIds = computed(() => props.filter.swapPick ? undefined : kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
+    // Standard mode: the tag of a fractured mod's row (or a row the menu made
+    // fractured only) is the switch, as PoE mode's chip is.
+    const fracToggle = computed(() => !props.poe && !props.filter.group && !props.filter.swapPick && (fracOnly.value ||
+      (props.filter.sources.length === 1 && props.filter.sources[0].modifier.info.type === ModifierType.Fractured &&
+        fracturedOnlyIds(props.filter, props.item) != null)))
+    const fracTitle = computed(() => fracOnly.value ? 'Fractured copies only: click for any copy' : 'Any copy: click for fractured only')
     function toggleFractured () {
       setFracturedOnly(props.filter, props.item, !fracOnly.value)
     }
@@ -407,6 +416,8 @@ export default defineComponent({
       fracIds,
       fracOnly,
       toggleFractured,
+      fracToggle,
+      fracTitle,
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
       originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),
@@ -421,7 +432,7 @@ export default defineComponent({
       actions,
       canSplit,
       fracInside,
-      FRAC_INSIDE: '. One of them is fractured: its row has Fractured only.',
+      FRAC_INSIDE: '. One of them is fractured: its row has the fractured switch.',
       isSplit,
       splitChild,
       hybridPart,

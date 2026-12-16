@@ -209,15 +209,16 @@ export default defineComponent({
       return prefsRev.value >= 0 && Boolean(magicGroup.value && relaxed?.disabled && startsOnBase(magicGroup.value))
     })
     const magicPinTitle = computed(() => (prefsRev.value >= 0 && magicBasePrefs().mode === 'always')
-      ? 'All magic gear starts on its base type. Click to change.'
-      : 'Remembered: magic items like this start on their base type. Click to change.')
+      ? 'Magic items always use their base type.\nClick to change.'
+      : 'Remembered: magic items like this use their base type.\nClick to change.')
     const scopeTitle = computed(() => {
       const relaxed = props.filters.searchRelaxed!
-      const click = `${label.value}. Click to search ${relaxed.disabled ? 'any item of this category' : 'only this base type'}`
-      if (!magicGroup.value) return `${click}.`
+      const now = relaxed.disabled ? 'Searching this base type only.' : 'Searching any item of this category.'
+      const click = `Click: search ${relaxed.disabled ? 'any item of this category' : 'this base type only'}`
+      if (!magicGroup.value) return `${now}\n${click}.`
       return (prefsRev.value >= 0 && magicBasePrefs().mode === 'group')
-        ? `${click}, and remember it for magic items like this. Right-click for every group.`
-        : `${click}, this check only. Right-click to change what magic gear starts on.`
+        ? `${now}\n${click}, and remember it for magic items like this.\nRight-click: when magic items use the base type.`
+        : `${now}\n${click} (this check only).\nRight-click: when magic items use the base type.`
     })
     const menuModule = () => import('@/web/woke/price-insight/magic-base-menu')
     function swapScope () {

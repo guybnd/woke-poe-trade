@@ -1,0 +1,396 @@
+// The Craft tool's simulator: press a currency and get one real result, drawn
+// with the same chances the lists show (engine.ts), so you can try a craft,
+// undo, and go on. Pure: the item, the data and a random source in, the next
+// item out. Both games; PoE 2's bones, the Well of Souls and runes included.
+import type { CraftAction, CraftOmen } from './actions'
+import { essenceOutcome, limitsFor, outcomeOf } from './engine'
+import type { CraftItem, ItemMod } from './item'
+import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
+import { familyParts } from './pool'
+
+export type Random = () => number
+
+// The lord a Necromancy-style omen narrows a bone to.
+export type Lord = 'Ulaman' | 'Amanamu' | 'Kurgal'
+
+export interface SimItem extends CraftItem {
+  // Runes socketed here (their names), in order.
+  runes: string[]
+  // Runes the copy already had: their lines (sockets with them count as full).
+  runeLines: string[]
+  sockets: number
+  // Corrupted enchantment added by a Vaal Orb here.
+  enchant: string | null
+}
+
+export interface Step {
+  item: SimItem
+  // What was pressed, for the steps strip ("Exalted Orb", "Rune", "Reveal").
+  label: string
+  // What changed ("Added +34 to maximum Life"), and how likely that was.
+  note: string
+  odds: string
+  // The currency's name (for its icon), when one was used.
+  used?: string
+}
+
+/** A mod line with a PoE 2 Aldur rune's transform on it: "Adds 3 to 5 Fire Damage" -> "... Cold Damage". */
+export function transformLine (line: string, t: Record<string, string> | undefined) {
+  if (!t) return line
+  return line.replace(/\b(Fire|Cold|Lightning)\b/g, w => t[w] ?? w)
+}
+
+/** A rolled line: every "(a-b)" range in the data's text replaced by a number in it. */
+export function rollText (text: string, rnd: Random): string {
+  return text.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, (_, a: string, b: string) => {
+    const lo = Number(a)
+    const hi = Number(b)
+    const dp = Math.max((a.split('.')[1] ?? '').length, (b.split('.')[1] ?? '').length)
+    if (!dp) return String(Math.min(lo, hi) + Math.floor(rnd() * (Math.abs(hi - lo) + 1)))
+    const f = 10 ** dp
+    return String(Math.round((Math.min(lo, hi) + rnd() * Math.abs(hi - lo)) * f) / f)
+  })
+}
+
+const COPY_RANGE = /-?[\d.]+(\(-?[\d.]+--?[\d.]+\))/g
+
+/**
+ * A mod's lines with new numbers in their tier's ranges. A line from an
+ * advanced copy carries its own range ("177(170-179)%"): that one is used and
+ * kept; otherwise the data's tier text gives it.
+ */
+export function rerolled (m: ItemMod, rnd: Random): string[] {
+  const data = m.mod?.text.split('\n') ?? []
+  const count = Math.max(m.lines.length, data.length)
+  return Array.from({ length: count }, (_, j) => {
+    const line = m.lines[j]
+    if (line && COPY_RANGE.test(line)) {
+      COPY_RANGE.lastIndex = 0
+      return line.replace(COPY_RANGE, (_, r: string) => `${rollText(r, rnd).replace(/^\(|\)$/g, '')}${r}`)
+    }
+    COPY_RANGE.lastIndex = 0
+    return data[j] != null ? rollText(data[j], rnd) : line ?? ''
+  })
+}
+
+/** A mod from the data as an item mod, numbers rolled. */
+export function rolledMod (mod: CraftMod, rnd: Random, extra: Partial<ItemMod> = {}): ItemMod {
+  return {
+    gen: mod.gen,
+    name: mod.name,
+    tier: mod.tier,
+    lines: mod.text.split('\n').map(l => rollText(l, rnd)),
+    tags: [],
+    fractured: false,
+    crafted: false,
+    desecrated: false,
+    unrevealed: false,
+    mod,
+    ...extra
+  }
+}
+
+/** An essence's guaranteed mod as an item mod. */
+function essenceMod (e: EssenceMod, rnd: Random): ItemMod {
+  return {
+    gen: e.gen,
+    name: e.essence,
+    lines: e.text.split('\n').map(l => rollText(l, rnd)),
+    tags: [],
+    fractured: false,
+    crafted: false,
+    desecrated: false,
+    unrevealed: false,
+    mod: { name: e.essence, gen: e.gen, family: e.family, level: e.level, text: e.text, weight: 0, tier: 1, tiers: 1 }
+  }
+}
+
+export const modText = (m: ItemMod) => m.unrevealed ? `Unrevealed desecrated ${m.gen}` : m.lines.join(' / ')
+
+const pct = (p: number) => p >= 0.1 ? `${(p * 100).toFixed(0)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
+
+/** One pick, weighted. */
+function weighted<T> (list: Array<{ x: T, w: number }>, rnd: Random): T | null {
+  const total = list.reduce((n, e) => n + e.w, 0)
+  if (!(total > 0)) return null
+  let r = rnd() * total
+  for (const e of list) { r -= e.w; if (r <= 0) return e.x }
+  return list[list.length - 1].x
+}
+
+const one = <T>(list: readonly T[], rnd: Random): T => list[Math.floor(rnd() * list.length)]
+
+/** Adds one mod the way `action` does (its minimum level, an omen's side). */
+function addOne (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random): { item: SimItem, mod: ItemMod, chance: number, line: number } | null {
+  const single = omens.filter(o => !o.count)
+  const out = outcomeOf(item, pool, { ...action, op: 'add', takes: ['normal', 'magic', 'rare'], becomes: undefined, count: 1, minMods: undefined }, single)
+  if (!out.ok) return null
+  const tiers = [...out.adds.prefix, ...out.adds.suffix].flatMap(l => l.tiers.map(t => ({ x: { t, l }, w: t.chance ?? 0 })))
+  let got = weighted(tiers, rnd)
+  // No weights known (PoE 2's flasks and jewels): every mod as likely.
+  if (!got) {
+    const all = tiers.map(e => e.x)
+    if (!all.length) return null
+    got = one(all, rnd)
+  }
+  const mod = rolledMod(got.t.mod, rnd)
+  return { item: { ...item, mods: [...item.mods, mod] }, mod, chance: got.t.chance ?? 0, line: got.l.chance ?? 0 }
+}
+
+/** Mods a removal can take (fractured ones never; an omen narrows it). */
+function removable (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[]): ItemMod[] {
+  const out = outcomeOf(item, pool, { ...action, op: 'remove', count: 1 }, omens)
+  return out.ok ? out.removes.map(r => r.mod) : []
+}
+
+export interface PressResult { item: SimItem, note: string, odds: string }
+
+/** One press of `action` on the item: a real result, drawn at random. null when it can't be used. */
+export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2' }): PressResult | null {
+  if (item.corrupted) return null
+  const check = outcomeOf(item, pool, action, omens)
+  if (!check.ok) return null
+  const becomes = action.becomes ?? item.rarity
+  switch (action.op) {
+    case 'add': {
+      const count = Math.max(1, omens.find(o => o.count)?.count ?? action.count ?? 1)
+      let next: SimItem = { ...item, rarity: becomes }
+      const notes: string[] = []
+      let odds = ''
+      for (let i = 0; i < count; i++) {
+        const r = addOne(next, pool, action, omens, rnd)
+        if (!r) break
+        next = r.item
+        notes.push(modText(r.mod))
+        if (!odds) odds = `This tier: ${pct(r.chance)} · this line: ${pct(r.line)}`
+      }
+      if (!notes.length) return null
+      return { item: next, note: `Added ${notes.join(', and ')}`, odds }
+    }
+    case 'swap': {
+      const out = removable(item, pool, action, omens)
+      if (!out.length) return null
+      const gone = one(out, rnd)
+      const rest: SimItem = { ...item, mods: item.mods.filter(m => m !== gone) }
+      const r = addOne(rest, pool, { ...action, op: 'add' }, omens.filter(o => !o.side && !o.lowest), rnd)
+      if (!r) return { item: rest, note: `Removed ${modText(gone)}; nothing could be added`, odds: `Each of ${out.length} could go` }
+      return { item: r.item, note: `Removed ${modText(gone)}, added ${modText(r.mod)}`, odds: `Removed: 1 in ${out.length} · added tier: ${pct(r.chance)}` }
+    }
+    case 'remove': {
+      let next = item
+      const gone: ItemMod[] = []
+      const count = omens.find(o => o.count)?.count ?? action.count ?? 1
+      let pool1 = 0
+      for (let i = 0; i < count; i++) {
+        const out = removable(next, pool, action, omens)
+        if (!out.length) break
+        pool1 ||= out.length
+        const g = one(out, rnd)
+        gone.push(g)
+        next = { ...next, mods: next.mods.filter(m => m !== g) }
+      }
+      if (!gone.length) return null
+      return { item: next, note: `Removed ${gone.map(modText).join(', and ')}`, odds: `Each of ${pool1} could go` }
+    }
+    case 'reroll': {
+      // Fractured mods stay; the rest roll anew, lo to hi mods.
+      let next: SimItem = { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }
+      const [lo, hi] = action.rolls ?? [1, 1]
+      const n = lo + Math.floor(rnd() * (hi - lo + 1))
+      const most = omens.find(o => o.most)?.most
+      const added: string[] = []
+      for (let i = next.mods.length; i < n; i++) {
+        const side = most && freeOf(next)[most] > 0 ? [{ name: 'most', on: [], side: most, text: '' } as CraftOmen] : []
+        const r = addOne(next, pool, { ...action, op: 'add' }, side, rnd)
+        if (!r) break
+        next = r.item
+        added.push(modText(r.mod))
+      }
+      return { item: next, note: `Rolled ${added.length} new modifier${added.length === 1 ? '' : 's'}`, odds: `${lo === hi ? lo : `${lo} to ${hi}`} modifiers, each by its weight` }
+    }
+    case 'clear':
+      return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
+    case 'values':
+      return {
+        item: { ...item, mods: item.mods.map(m => m.mod && !m.unrevealed ? { ...m, lines: rerolled(m, rnd) } : m) },
+        note: 'Rerolled every number within its tier',
+        odds: 'Each number anywhere in its tier'
+      }
+    case 'fracture': {
+      const out = item.mods.filter(m => !m.fractured)
+      const f = one(out, rnd)
+      return { item: { ...item, fractured: true, mods: item.mods.map(m => m === f ? { ...m, fractured: true } : m) }, note: `Fractured ${modText(f)}`, odds: `1 in ${out.length}` }
+    }
+    case 'desecrate': {
+      const side = omens.find(o => o.side)?.side
+      const free = freeOf(item)
+      const sides = (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && free[g] > 0)
+      if (!sides.length) return null
+      const g = one(sides, rnd)
+      const lord = omens.find(o => o.lord)
+      const veiled: ItemMod = {
+        gen: g,
+        name: '',
+        lines: [],
+        tags: [],
+        fractured: false,
+        crafted: false,
+        desecrated: true,
+        unrevealed: true,
+        veil: { lord: lord?.lord, minLevel: action.minLevel }
+      }
+      return {
+        item: { ...item, mods: [...item.mods, veiled] },
+        note: `Added an unrevealed desecrated ${g}${lord ? ` (${lord.lord} only)` : ''}`,
+        odds: side ? 'Side set by the omen' : sides.length > 1 ? 'Prefix or suffix: 1 in 2' : `Only a ${g} had room`
+      }
+    }
+    case 'corrupt':
+      return corrupt(item, pool, rnd, extra)
+  }
+  return null
+}
+
+/** The free prefix and suffix slots, with a rune's extra room. */
+export function freeOf (item: CraftItem): Record<Gen, number> {
+  const l = limitsFor(item)
+  const used = { prefix: 0, suffix: 0 }
+  for (const m of item.mods) used[m.gen]++
+  return { prefix: Math.max(0, l.prefix - used.prefix), suffix: Math.max(0, l.suffix - used.suffix) }
+}
+
+/** The Vaal Orb's outcomes, as the window lists them. Their odds aren't in our data. */
+export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[]): Array<{ id: string, label: string, list?: string[] }> {
+  if (game === 'poe2') {
+    return [
+      { id: 'none', label: 'No change: only Corrupted' },
+      { id: 'enchant', label: 'Gains a corrupted enchantment', list: enchants },
+      { id: 'reroll', label: 'Up to half of its modifiers rerolled' },
+      { id: 'socket', label: 'Gains a rune socket' }
+    ]
+  }
+  return [
+    { id: 'none', label: 'No change: only Corrupted' },
+    { id: 'implicit', label: 'Gains a corrupted implicit (the list is not in our data)' },
+    { id: 'sockets', label: 'Sockets and links reroll' },
+    { id: 'brick', label: 'Rerolled as a rare with new modifiers' }
+  ]
+}
+
+function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2' }): PressResult {
+  const odds = 'Which outcome: not in our data, each taken as equally likely'
+  const list = corruptOutcomes(extra.game, extra.corruptions ?? []).filter(o => o.id !== 'enchant' || o.list?.length)
+  const o = one(list, rnd)
+  const done: SimItem = { ...item, corrupted: true }
+  switch (o.id) {
+    case 'enchant': {
+      const e = one(o.list!, rnd)
+      return { item: { ...done, enchant: rollText(e, rnd) }, note: `Corrupted: gained ${rollText(e, rnd)}`, odds }
+    }
+    case 'reroll': {
+      // Up to half of the explicit mods replaced by new ones (fractured ones stay).
+      const can = item.mods.filter(m => !m.fractured && !m.unrevealed)
+      const k = Math.max(1, 1 + Math.floor(rnd() * Math.max(1, Math.floor(can.length / 2))))
+      let next: SimItem = { ...item }
+      const gone: ItemMod[] = []
+      for (let i = 0; i < k && can.length; i++) gone.push(can.splice(Math.floor(rnd() * can.length), 1)[0])
+      next = { ...next, mods: next.mods.filter(m => !gone.includes(m)) }
+      for (let i = 0; i < gone.length; i++) {
+        const r = addOne(next, pool, { id: 'vaal', name: 'Vaal Orb', game: extra.game, group: 'other', takes: ['rare'], op: 'add', text: '' }, [], rnd)
+        if (!r) break
+        next = r.item
+      }
+      return { item: { ...next, corrupted: true }, note: `Corrupted: ${gone.length} modifier${gone.length === 1 ? '' : 's'} rerolled`, odds }
+    }
+    case 'socket':
+      return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained a rune socket', odds }
+    case 'brick': {
+      let next: SimItem = { ...done, corrupted: false, mods: item.mods.filter(m => m.fractured) }
+      for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
+        const r = addOne(next, pool, { id: 'chaos', name: 'Chaos Orb', game: 'poe1', group: 'basic', takes: ['rare'], op: 'add', text: '' }, [], rnd)
+        if (!r) break
+        next = r.item
+      }
+      return { item: { ...next, corrupted: true }, note: 'Corrupted: rerolled as a rare', odds }
+    }
+    case 'implicit':
+      return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }
+    case 'sockets':
+      return { item: done, note: 'Corrupted: sockets and links rerolled', odds }
+  }
+  return { item: done, note: 'Corrupted: no other change', odds }
+}
+
+/** An essence on the item: its mod added (and, for some, one removed first). */
+export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod, action: CraftAction, omens: CraftOmen[], rnd: Random): PressResult | null {
+  const out = essenceOutcome(item, pool, essence, action, omens)
+  if (!out.ok) return null
+  const forced = essenceMod(essence, rnd)
+  if (item.game === 'poe2') {
+    let mods = item.mods
+    let note = `Added ${modText(forced)}`
+    if (out.removes.length) {
+      // The removed one must leave room for the essence's mod.
+      const fits = out.removes.map(r => r.mod).filter(g => {
+        const rest = mods.filter(m => m !== g)
+        const free = freeOf({ ...item, rarity: 'rare', mods: rest })
+        return free[essence.gen] > 0 && !rest.some(m => m.mod && familyParts(m.mod.family).some(f => familyParts(essence.family).includes(f)))
+      })
+      const gone = one(fits.length ? fits : out.removes.map(r => r.mod), rnd)
+      mods = mods.filter(m => m !== gone)
+      note = `Removed ${modText(gone)}, added ${modText(forced)}`
+    }
+    return { item: { ...item, rarity: 'rare', mods: [...mods, forced] }, note, odds: out.removes.length ? `Removed: 1 in ${out.removes.length}` : 'The essence\'s modifier: always' }
+  }
+  // PoE 1: reforged as rare, the guaranteed mod and random ones (4 to 6 in all).
+  let next: SimItem = { ...item, rarity: 'rare', mods: [...item.mods.filter(m => m.fractured), forced] }
+  for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
+    const r = addOne(next, pool, { ...action, op: 'add' }, [], rnd)
+    if (!r) break
+    next = r.item
+  }
+  return { item: next, note: `Reforged with ${modText(forced)}`, odds: 'The essence\'s modifier: always; the rest by weight' }
+}
+
+/** The desecrated mods a veiled mod can be revealed as. */
+export function revealPool (item: SimItem, pool: ModPool, veiled: ItemMod): CraftMod[] {
+  const veil = veiled.veil
+  const taken = new Set(item.mods.filter(m => m !== veiled && m.mod).flatMap(m => familyParts(m.mod!.family)))
+  return pool.desecrated.filter(d =>
+    d.gen === veiled.gen && d.level <= item.itemLevel && d.level >= (veil?.minLevel ?? 0) &&
+    (!veil?.lord || lordOf(d) === veil.lord) &&
+    !familyParts(d.family).some(f => taken.has(f)))
+}
+
+/** The lord a desecrated mod's name says ("Kurgal's", "of Ulaman"); null for the Abyss's own. */
+export function lordOf (mod: CraftMod): Lord | null {
+  const m = /\b(Ulaman|Amanamu|Kurgal)\b/.exec(mod.name)
+  return m ? m[1] as Lord : null
+}
+
+/** The Well of Souls: three to pick from (fewer if the pool is smaller). Equal odds: the data has no weights. */
+export function drawReveal (choices: CraftMod[], rnd: Random, count = 3): CraftMod[] {
+  const left = [...choices]
+  const out: CraftMod[] = []
+  while (out.length < count && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0])
+  return out
+}
+
+/** The veiled mod replaced by the one picked at the Well. */
+export function reveal (item: SimItem, veiled: ItemMod, picked: CraftMod, rnd: Random): SimItem {
+  return { ...item, mods: item.mods.map(m => m === veiled ? rolledMod(picked, rnd, { desecrated: true }) : m) }
+}
+
+/** A rune socketed: its name kept, its extra room added. */
+export function socket (item: SimItem, rune: { name: string, effect: { extra?: Partial<Record<Gen, number>> } }): SimItem {
+  const x = rune.effect.extra
+  const extraSlots = x ? { prefix: (item.extraSlots?.prefix ?? 0) + (x.prefix ?? 0), suffix: (item.extraSlots?.suffix ?? 0) + (x.suffix ?? 0) } : item.extraSlots
+  return { ...item, runes: [...item.runes, rune.name], extraSlots }
+}
+
+/** Free rune sockets. A copy with rune lines has its sockets full: it doesn't say which runes, or how many. */
+export const freeSockets = (item: SimItem) => item.runeLines.length ? 0 : Math.max(0, item.sockets - item.runes.length)
+
+export function simItemOf (item: CraftItem, sockets: number, runeLines: string[]): SimItem {
+  return { ...item, runes: [], runeLines, sockets, enchant: null }
+}

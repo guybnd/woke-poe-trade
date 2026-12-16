@@ -65,6 +65,10 @@ export interface CraftOmen {
   desecratedOnly?: true
   // Alchemy: the side that gets the most mods.
   most?: Gen
+  // A bone: only this Abyss lord's modifiers at the Well of Souls.
+  lord?: string
+  // The Well of Souls shows a second set of three, once.
+  echo?: true
   text: string
 }
 
@@ -139,7 +143,11 @@ export const POE2_OMENS: CraftOmen[] = [
   { name: 'Omen of Sinistral Crystallisation', on: ['essence'], side: 'prefix', text: 'A Perfect or corrupted essence removes only a prefix' },
   { name: 'Omen of Dextral Crystallisation', on: ['essence'], side: 'suffix', text: 'A Perfect or corrupted essence removes only a suffix' },
   { name: 'Omen of Sinistral Necromancy', on: ['bone'], side: 'prefix', text: 'An abyssal bone adds only a prefix' },
-  { name: 'Omen of Dextral Necromancy', on: ['bone'], side: 'suffix', text: 'An abyssal bone adds only a suffix' }
+  { name: 'Omen of Dextral Necromancy', on: ['bone'], side: 'suffix', text: 'An abyssal bone adds only a suffix' },
+  // Which lord each guarantees: the omens' own text (poe2db, 1.0).
+  { name: 'Omen of the Sovereign', on: ['bone'], lord: 'Ulaman', text: 'A bone on a weapon or jewellery reveals only Ulaman modifiers' },
+  { name: 'Omen of the Liege', on: ['bone'], lord: 'Amanamu', text: 'A bone on a weapon or jewellery reveals only Amanamu modifiers' },
+  { name: 'Omen of the Blackblooded', on: ['bone'], lord: 'Kurgal', text: 'A bone on a weapon or jewellery reveals only Kurgal modifiers' }
 ]
 
 export const POE1_ACTIONS: CraftAction[] = [

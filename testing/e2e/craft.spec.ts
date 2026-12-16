@@ -1,71 +1,168 @@
-// Craft (Alt + V): a hovered item's prefixes and suffixes with tiers, and what
-// a picked currency can add or remove, with chances. One real item per game.
-import { test, expect } from './harness'
+// Craft (Alt + V): the hovered item as a game tooltip, every mod its kind of
+// gear has (on it, can roll with chances, blocked with why), and pressing a
+// currency for one real result, with undo. Real items from each game.
+import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
 
-test('Craft, PoE 1: a rare body armour, Exalted Orb adds suffixes and the free prefix', async ({ overlay }) => {
-  await overlay.boot()
+// Opens big and in the middle, and a row's text has its column (a caret that
+// rendered as two nodes once pushed it into the 3.4rem chance column).
+async function roomy (overlay: Overlay, win: ReturnType<Overlay['widget']>) {
+  const vw = overlay.page.viewportSize()!.width
+  const box = (await win.locator('[data-craft]').boundingBox())!
+  expect(box.width).toBeGreaterThan(vw * 0.6)
+  expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(vw * 0.05)
+  const text = (await win.locator('[data-craft-row] > span:nth-child(3)').first().boundingBox())!
+  expect(text.width).toBeGreaterThan(180)
+}
+
+async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
+  await overlay.boot(game ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem('items/rare-body-armour-tiers.txt', 'Alt + V')
+  await overlay.copyItem(fixture, 'Alt + V')
   const win = overlay.widget('woke-craft')
   await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
-  await expect(win).toContainText('Doom Shell')
-  await expect(win.locator('[data-craft-side="prefix"]')).toContainText('Prefixes 2/3')
-  await expect(win.locator('[data-craft-side="suffix"]')).toContainText('Suffixes 1/3')
-  await expect(win.locator('[data-craft-side="suffix"]')).toContainText('2 free')
+  return win
+}
+
+test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed and undone', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
+  await expect(win.locator('[data-craft-card]')).toContainText('Doom Shell')
+  await expect(win.locator('[data-craft-slots]')).toContainText('Prefixes 2/3 · Suffixes 1/3')
+  await roomy(overlay, win)
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
-  // Life is on the item: the plain life prefix can't come again.
-  const prefixAdds = win.locator('[data-craft-side="prefix"] [data-craft-add]')
-  await expect(prefixAdds.first()).toBeVisible()
-  await expect(prefixAdds.filter({ hasText: /^T\d+(–T\d+)?\s*[\d.<]+%\+\(\d+-\d+\) to maximum Life$/ })).toHaveCount(0)
-  await expect(win.locator('[data-craft-side="suffix"] [data-craft-add]', { hasText: 'Cold Resistance' })).toBeVisible()
-  await overlay.snap('craft-poe1-exalt')
+  // Prefixes: what's on it, what can roll with its chance, what's blocked and why.
+  await expect(win.locator('[data-craft-group="on"] [data-craft-row]').first()).toBeVisible()
+  await expect(win.locator('[data-craft-group="can"] [data-craft-row]').first()).toContainText('%')
+  // A line opens to its tiers, each with its own chance.
+  await win.locator('[data-craft-group="can"] [data-craft-row]').first().click()
+  await expect(win.locator('[data-craft-tiers]').first()).toContainText('T1')
+  // Prefixes and suffixes side by side, each with its own groups.
+  await expect(win.locator('[data-craft-side="prefix"]')).toBeVisible()
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')).toContainText('Only from Essence of')
+  const [pre, suf] = [(await win.locator('[data-craft-side="prefix"]').boundingBox())!, (await win.locator('[data-craft-side="suffix"]').boundingBox())!]
+  expect(Math.abs(pre.y - suf.y)).toBeLessThan(4)
+  await overlay.snap('craft-poe1-lists')
 
-  // Chaos Orb rerolls: the add list turns into what it can roll.
-  await win.locator('[data-craft-action="chaos"]').click()
-  await expect(win.locator('[data-craft-side="prefix"]')).toContainText('Can roll')
+  // Press it: one more mod on the card, a step in the strip; undo takes it back.
+  const mods = win.locator('[data-craft-card] [data-craft-mod]')
+  await expect(mods).toHaveCount(3)
+  await win.locator('[data-craft-use]').click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+  await expect(win.locator('[data-craft-last]')).toContainText('Added ')
+  await expect(mods).toHaveCount(4)
+  await overlay.snap('craft-poe1-exalted')
+  await win.locator('[data-craft-undo]').click()
+  await expect(mods).toHaveCount(3)
+  await win.locator('[data-craft-redo]').click()
+  await expect(mods).toHaveCount(4)
 
-  // An essence: the list for this kind of gear, its guaranteed mod.
+  // An essence: its guaranteed mod.
   await win.locator('[data-craft-essences]').click()
-  const greed = win.locator('[data-craft-essence="Screaming Essence of Greed"]')
-  await expect(greed).toBeVisible()
-  await greed.click()
+  await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
   await expect(win.locator('[data-craft-forced]')).toContainText('maximum Life')
-  await overlay.snap('craft-poe1-essence')
 })
 
-test('Craft, PoE 2: a rare ring, Greater Exalted Orb and an omen', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2' })
-  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + V')
-  const win = overlay.widget('woke-craft')
-  await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
-  await expect(win).toContainText('Glyph Turn')
-  await expect(win.locator('[data-craft-side="prefix"]')).toContainText('1 free')
-  await expect(win.locator('[data-craft-side="suffix"]')).toContainText('full')
+test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change one, and what a Divine does', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
+  await expect(win.locator('[data-craft-art] img')).toBeVisible()
+  await expect(win.locator('[data-craft-defence]')).toContainText('Energy Shield: 10')
+
+  // Pick an orb up and slam it on the item.
+  await win.locator('[data-craft-action="exalt"]').click()
+  await expect(overlay.page.locator('[data-craft-held]')).toBeVisible()
+  await win.locator('[data-craft-drop]').click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+  // Right-click puts it down.
+  await win.locator('[data-craft-tabs]').click({ button: 'right' })
+  await expect(overlay.page.locator('[data-craft-held]')).toHaveCount(0)
+
+  // A mod on the card: click opens its line and tiers; right-click changes it.
+  await win.locator('[data-craft-card] [data-craft-mod="prefix"]').first().click()
+  await expect(win.locator('[data-craft-group="on"] [data-craft-tiers]').first()).toBeVisible()
+  const mods = win.locator('[data-craft-card] [data-craft-mod]')
+  const before = await mods.count()
+  // A suffix: the Energy Shield prefix stays for the Divine view below.
+  await win.locator('[data-craft-card] [data-craft-mod="suffix"]').last().click({ button: 'right' })
+  await expect(overlay.page.locator('[data-craft-menu]')).toBeVisible()
+  await overlay.snap('craft-poe1-mod-menu')
+  await overlay.page.locator('[data-craft-menu-remove]').click()
+  await expect(mods).toHaveCount(before - 1)
+  await expect(win.locator('[data-craft-last]')).toContainText('Removed ')
+
+  // The Divine Orb opens the rolls: each number in its range, and the totals.
+  await win.locator('[data-craft-action="divine"]').click()
+  await expect(win.locator('[data-craft-divine]')).toContainText('Energy Shield')
+  await expect(win.locator('[data-craft-roll]').first()).toBeVisible()
+  await overlay.snap('craft-poe1-divine')
+})
+
+test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-sword-local-phys.txt')
+  await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 200-400')
+  await expect(win.locator('[data-craft-card]')).toContainText('DPS')
+})
+
+test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone revealed at the Well of Souls', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await expect(win.locator('[data-craft-card]')).toContainText('Glyph Turn')
+  await roomy(overlay, win)
+  // A rare: no Regal Orb or Augmentation on the rail.
+  await expect(win.locator('[data-craft-action="regal"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-action="aug"]')).toHaveCount(0)
 
   await win.locator('[data-craft-action="exalt"]').click()
-  const prefixAdds = win.locator('[data-craft-side="prefix"] [data-craft-add]')
-  await expect(prefixAdds.first()).toBeVisible()
-  await expect(win.locator('[data-craft-side="suffix"] [data-craft-add]')).toHaveCount(0)
-  // Greater: level 35+ only.
-  await win.locator('[data-craft-picked]').getByText('Greater', { exact: true }).click()
+  await win.locator('[data-craft-grade="exalt:greater"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Greater Exalted Orb')
-  await expect(win).toContainText('level 35 or more')
-  await overlay.snap('craft-poe2-greater-exalt')
-
+  await expect(win.locator('[data-craft-picked]')).toContainText('level 35 or more')
   // Dextral Exaltation: suffixes only, and the ring has no room for one.
   await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
   await expect(win.locator('[data-craft-why]')).toContainText('No free suffix slot')
+  await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
+  await overlay.snap('craft-poe2-greater-exalt')
 
-  // Chaos Orb: every mod may go, the list turns red.
-  await win.locator('[data-craft-action="chaos"]').click()
-  await expect(win.locator('[data-craft-side="suffix"]')).toContainText('Can add')
-  await expect(win.locator('[data-craft-side="suffix"]')).toContainText('−20%')
-  await overlay.snap('craft-poe2-chaos')
+  // A bone: an unrevealed prefix, then the Well shows three from the real pool.
+  await win.locator('[data-craft-action="bone"]').click()
+  await win.locator('[data-craft-omen="Omen of the Blackblooded"]').click()
+  await expect(win.locator('[data-craft-bones="prefix"] [data-craft-bone]').first()).toBeVisible()
+  await win.locator('[data-craft-use]').click()
+  await expect(win.locator('[data-craft-card]')).toContainText('Unrevealed Desecrated Prefix (Kurgal)')
+  await win.locator('[data-craft-reveal]').click()
+  const opts = win.locator('[data-craft-reveal-opt]')
+  await expect(opts.first()).toContainText('Kurgal')
+  await overlay.snap('craft-poe2-well')
+  await opts.first().click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(3)
+  await expect(win.locator('[data-craft-card]')).not.toContainText('Unrevealed')
+  await expect(win.locator('[data-craft-last]')).toContainText('Revealed ')
+})
+
+test('Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/FracturedCraftedDagger.txt', 'poe2')
+  await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage')
+  await win.locator('[data-craft-tabs]').getByText('Runes').click()
+  const rune = win.locator('[data-craft-rune]', { hasText: 'Perfect Iron Rune' })
+  await rune.hover()
+  await expect(win.locator('[data-craft-preview]').first()).toContainText('Physical Damage')
+  await expect(win.locator('[data-craft-dps-preview]')).toBeVisible()
+  await overlay.snap('craft-poe2-rune-hover')
+  await rune.locator('[data-craft-socket]').click()
+  await expect(win.locator('[data-craft-last]')).toContainText('Socketed Perfect Iron Rune')
+
+  // The Divine Orb: the dagger's DPS at the worst, typical and best rolls.
+  await win.locator('[data-craft-action="divine"]').click()
+  await expect(win.locator('[data-craft-divine]')).toContainText('Total DPS')
+  await overlay.snap('craft-poe2-divine')
+  await overlay.page.keyboard.press('Escape')
+
+  // The Vaal Orb opens its outcomes, the dagger's enchantments already unfolded.
+  await win.locator('[data-craft-action="vaal"]').click()
+  await expect(win.locator('[data-craft-corrupt]').first()).toContainText('No change')
+  await expect(win.locator('[data-craft-vaal-list]')).toBeVisible()
+  await overlay.snap('craft-poe2-vaal')
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'corrupted enchantment' })).toBeVisible()
 })
 
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
@@ -74,7 +171,7 @@ test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }
   await overlay.copyItem('poe2/RareMap.txt', 'Alt + V')
   const win = overlay.widget('woke-craft')
   await expect(win).toContainText('No mod list for Waystones yet.', SLOW)
-  await expect(win.locator('[data-craft-side]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-card]')).toHaveCount(0)
 })
 
 test('Craft, PoE 1: a rare map has no mod list, and says so', async ({ overlay }) => {
@@ -83,5 +180,5 @@ test('Craft, PoE 1: a rare map has no mod list, and says so', async ({ overlay }
   await overlay.copyItem('items/map-rare-t16.txt', 'Alt + V')
   const win = overlay.widget('woke-craft')
   await expect(win).toContainText('No mod list for Maps yet.', SLOW)
-  await expect(win.locator('[data-craft-side]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-card]')).toHaveCount(0)
 })

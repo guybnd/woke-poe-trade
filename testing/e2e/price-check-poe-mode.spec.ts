@@ -136,22 +136,26 @@ test('PoE mode: a pseudo total splits into its mods and folds back', async ({ ov
   expect(await win.locator('.w-poe-line, .w-poe-row').count()).toBe(lines)
 })
 
-test('PoE mode: a fractured item\'s fractured mod leads with "Fractured only" on', async ({ overlay, fakeApp }) => {
+test('PoE mode: a fractured item\'s fractured mod leads with its "fractured" chip on', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-ring-fractured.txt')
   const win = overlay.page.locator('#price-window')
   const frac = win.locator('.w-poe-line .w-poe-k-fractured, .w-poe-row .w-poe-k-fractured').first()
   await expect(frac).toBeVisible()
   // Its row leads, ticked, searching the fractured copy.
-  const chip = win.locator('.w-poe-chip', { hasText: 'Fractured only' }).first()
+  const chip = win.locator('[data-frac-chip]').first()
+  await expect(chip).toHaveText('fractured')
   await expect(chip).toBeVisible()
   await expect(chip).toHaveClass(/\bon\b/)
   await win.locator('.btn.w-pc-primary').click()
   await expect.poll(() => fakeApp.requests.some(r => r.url.includes('/api/trade/search') && r.body.includes('fractured.stat_'))).toBe(true)
   await overlay.snap('poe mode fractured only')
-  // A click switches it back to any copy.
+  // A click switches it back to any copy: struck through, the row still ticked.
   await chip.click()
   await expect(chip).not.toHaveClass(/\bon\b/)
+  await expect(chip).toHaveCSS('text-decoration-line', 'line-through')
+  // Still a picked row (an unticked one goes back to a tooltip line).
+  await expect(win.locator('.w-poe-row').filter({ has: overlay.page.locator('[data-frac-chip]') })).toHaveCount(1)
 })
 
 test('PoE mode: the catalyst Q tag shows on picked rows and unpicked lines, and searches only on a click', async ({ overlay, fakeApp }) => {

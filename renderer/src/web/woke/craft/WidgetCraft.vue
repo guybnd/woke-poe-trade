@@ -53,21 +53,14 @@ watch(() => props.config.pinned, (pinned) => {
 
 const press = shallowRef<CraftPress | null>(null)
 
-// Next to the stash or inventory, on the side away from the hovered item, as
-// the map check and APT's item info place themselves.
-function place (position: { x: number, y: number }) {
-  const width = wm.size.value.width
-  const panel = wm.poePanelWidth.value
-  const side = position.x > (window.screenX + width / 2) ? 'inventory' : 'stash'
-  props.config.anchor = {
-    pos: side === 'stash' ? 'cl' : 'cr',
-    y: 50,
-    x: side === 'stash' ? (panel / width) * 100 : ((width - panel) / width) * 100
-  }
+// In the middle of the screen: the card, the rail and the lists need the room,
+// and beside the stash they were squeezed into a third of it.
+function place () {
+  props.config.anchor = { pos: 'cc', x: 50, y: 50 }
 }
 
 function open (e: CraftPress) {
-  if (!props.config.moved) place(e.position)
+  if (!props.config.moved) place()
   press.value = { ...e, at: Date.now() }
   opened.value = true
   wm.show(props.config.wmId)

@@ -612,6 +612,11 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-check-frac-tag.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/"
+  ],
   "price-check-poe-mode.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

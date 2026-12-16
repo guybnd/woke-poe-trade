@@ -22,8 +22,9 @@ export interface WeaponStats {
 const NUM = '(\\d+(?:\\.\\d+)?)'
 // Local on a weapon: no "to Attacks", no "to Spells".
 const RE_ADDS = new RegExp(`^Adds ${NUM} to ${NUM} (Physical|Fire|Cold|Lightning|Chaos) Damage$`)
-const RE_INC = new RegExp(`^${NUM}% (increased|reduced) (Physical Damage|Attack Speed|Critical Strike Chance)$`)
-const RE_CRIT_FLAT = new RegExp(`^\\+${NUM}% to Critical Strike Chance$`)
+const RE_INC = new RegExp(`^${NUM}% (increased|reduced) (Physical Damage|Attack Speed|Critical (?:Strike|Hit) Chance)$`)
+// PoE 1 says Critical Strike, PoE 2 Critical Hit.
+const RE_CRIT_FLAT = new RegExp(`^\\+${NUM}% to Critical (?:Strike|Hit) Chance$`)
 
 // The weapon base inside a magic or "Superior" item's name ("Heavy Rusted
 // Sword of Needling"): the longest weapon base name it contains.

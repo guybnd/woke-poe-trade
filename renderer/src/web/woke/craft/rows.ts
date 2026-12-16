@@ -1,0 +1,134 @@
+// The Craft tool's full mod lists, as Craft of Exile shows them: every mod
+// this kind of gear has, grouped as on the item, can roll, special (an
+// essence's or a bone's only) and blocked, with why it's blocked and each
+// tier's chance for the picked currency. Pure, both games.
+import type { CraftAction } from './actions'
+import { linesOf, outcomeOf, type Outcome } from './engine'
+import type { CraftItem, ItemMod } from './item'
+import { familyParts, template, type CraftMod, type Gen, type ModPool } from './pool'
+import { lordOf, revealPool, freeOf } from './sim'
+
+export type RowState = 'on' | 'can' | 'special' | 'blocked'
+
+export interface TierRow { tier: number, level: number, text: string, chance: number | null, tooHigh: boolean, onItem: boolean, belowGrade: boolean }
+
+export interface ModRow {
+  key: string
+  gen: Gen
+  state: RowState
+  // The line as it reads: the item's roll when on it, else the best tier's range it can have.
+  text: string
+  badge: string
+  why: string
+  // The picked currency's chance of adding it (any tier); null: it can't, or no weights.
+  chance: number | null
+  tiers: TierRow[]
+  // A desecrated mod's lord.
+  lord?: string | null
+}
+
+// What "could it roll at all" means: a plain add, any level.
+const PLAIN: CraftAction = { id: 'plain', name: 'plain', game: 'poe2', group: 'basic', takes: ['normal', 'magic', 'rare'], op: 'add', count: 1, text: '' }
+
+const shown = (m: ItemMod) => m.lines.map(l => l.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1').replace(/ \((?:desecrated|fractured|crafted)\)$/, '')).join('\n')
+
+/** Every mod of one side, grouped and explained. `outcome`: the picked currency's (chances). */
+export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Outcome | null, action: CraftAction | null): ModRow[] {
+  const chance = new Map<CraftMod, number>()
+  if (outcome?.ok) for (const l of [...outcome.adds.prefix, ...outcome.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
+  const plain = outcomeOf({ ...item, rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
+  const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
+  const free = freeOf(item)
+  const min = action?.minLevel ?? 0
+  const rows: ModRow[] = []
+  for (const l of linesOf(pool.mods.filter(m => m.gen === side), null)[side]) {
+    const on = item.mods.find(m => m.mod && l.tiers.some(t => t.mod === m.mod))
+    const fit = l.tiers.filter(t => t.mod.level <= item.itemLevel)
+    const best = fit[0]?.mod ?? l.tiers[l.tiers.length - 1].mod
+    const p = l.tiers.reduce<number | null>((n, t) => chance.has(t.mod) ? (n ?? 0) + chance.get(t.mod)! : n, null)
+    const tiers: TierRow[] = l.tiers.map(t => ({
+      tier: t.mod.tier,
+      level: t.mod.level,
+      text: t.mod.text,
+      chance: chance.get(t.mod) ?? null,
+      tooHigh: t.mod.level > item.itemLevel,
+      onItem: on?.mod === t.mod,
+      belowGrade: t.mod.level < min
+    }))
+    const row: ModRow = { key: `${side}|${l.family}|${template(l.text)}`, gen: side, state: 'can', text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [best]), badge: '', why: '', chance: p, tiers }
+    if (on) {
+      row.state = 'on'
+      row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'
+    } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
+      // Rolls here, just not with this grade of orb.
+      row.state = 'blocked'
+      row.badge = `Below level ${min}`
+      row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
+    } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
+      // Which tiers this press can give: "T4-T7", or "T3".
+      const can = fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)
+      row.badge = can.length ? (can.length > 1 ? `T${Math.min(...can)}–T${Math.max(...can)}` : `T${can[0]}`) : 'Can roll'
+    } else {
+      row.state = 'blocked'
+      const by = item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))
+      if (!fit.length) { row.badge = `Level ${l.tiers[l.tiers.length - 1].mod.level}`; row.why = `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` } else if (by) { row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (free[side] <= 0) { row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'; row.why = `Room opens if a ${side} is removed` } else { row.badge = 'Not now'; row.why = 'Not on this item now' }
+    }
+    rows.push(row)
+  }
+  // Essence-only mods: what no orb rolls here.
+  const normal = new Set(pool.mods.filter(m => m.gen === side).map(m => template(m.text)))
+  const essences = new Map<string, { text: string, names: string[] }>()
+  for (const e of pool.essences) {
+    if (e.gen !== side || normal.has(template(e.text))) continue
+    const k = template(e.text)
+    const had = essences.get(k)
+    // "Screaming Essence of Greed" and its other tiers are one essence here.
+    const name = e.essence.replace(/^(?:Muttering|Weeping|Wailing|Screaming|Shrieking|Deafening|Lesser|Greater|Perfect) /, '')
+    if (had) { if (!had.names.includes(name)) had.names.push(name) } else essences.set(k, { text: e.text, names: [name] })
+  }
+  for (const [k, e] of essences) {
+    const on = item.mods.some(m => m.mod && template(m.mod.text) === k)
+    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [] })
+  }
+  return rows
+}
+
+/** "+(30-49) to maximum Life" from tiers: the lowest low to the highest high. */
+export function rangeText (mods: CraftMod[]): string {
+  const lines = mods.map(m => m.text.split('\n'))
+  return lines[0].map((first, i) => {
+    let k = 0
+    return first.replace(/\((-?[\d.]+)-(-?[\d.]+)\)|-?\d+(?:\.\d+)?/g, (whole) => {
+      const at = k++
+      const vals = lines.map(ls => [...(ls[i] ?? '').matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g)][at]).filter(Boolean)
+      if (!vals.length) return whole
+      const lo = Math.min(...vals.map(v => Number(v![3] ?? v![1])))
+      const hi = Math.max(...vals.map(v => Number(v![3] ?? v![2])))
+      return lo === hi ? String(lo) : `(${lo}-${hi})`
+    })
+  }).join('\n')
+}
+
+/** PoE 2's desecrated pool, by side: on the item, blocked, and the chance to be among the Well's three. */
+export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
+  const veiled = item.mods.find(m => m.unrevealed && m.gen === side)
+  const can = veiled ? revealPool({ ...item, runes: [], runeLines: [], sockets: 0, enchant: null }, pool, veiled) : []
+  return pool.desecrated.filter(d => d.gen === side).map(d => {
+    const on = item.mods.find(m => m.mod === d)
+    const by = !on && item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(d.family).includes(f)))
+    const inWell = can.includes(d)
+    const lord = lordOf(d)
+    const row: ModRow = {
+      key: `${side}|des|${d.name}|${d.text}`,
+      gen: side,
+      lord,
+      state: on ? 'on' : inWell || !veiled ? 'can' : 'blocked',
+      text: on ? shown(on) : d.text,
+      badge: lord ?? 'Abyss',
+      why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? (d.level > item.itemLevel ? `Needs item level ${d.level}` : 'Not allowed by this bone or omen') : `Level ${d.level}`,
+      chance: inWell ? Math.min(1, 3 / can.length) : null,
+      tiers: []
+    }
+    return row
+  }).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || String(a.lord).localeCompare(String(b.lord)))
+}

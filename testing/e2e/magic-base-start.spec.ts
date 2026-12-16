@@ -55,10 +55,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Per group' })).toHaveAttribute('aria-checked', 'true')
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Rings (this item)' })).toHaveAttribute('aria-checked', 'true')
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Boots' })).toHaveAttribute('aria-checked', 'false')
+    // The heading says what the menu is about, and each group has its game art.
+    await expect(menu.getByRole('separator').filter({ hasText: 'Magic items: use base type?' })).toBeVisible()
+    await expect(menu.getByRole('menuitemcheckbox', { name: 'Rings (this item)' }).locator('img.w-game-icon')).toHaveCount(1)
+    await expect(menu.getByRole('menuitemcheckbox', { name: 'Per group' }).locator('i.fa-list-check')).toHaveCount(1)
     await overlay.snap(`${game} magic base menu`)
 
-    // Never the base type: this check goes back to the category, no pin.
-    await menu.getByRole('menuitemcheckbox', { name: 'Never the base type' }).click()
+    // Never: this check goes back to the category, no pin.
+    await menu.getByRole('menuitemcheckbox', { name: 'Never: any item of the category' }).click()
     await expect(name).not.toHaveText(new RegExp(base))
     await expect(pin).toHaveCount(0)
 
@@ -68,12 +72,12 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.copyItem(ring)
     await expect(name).not.toHaveText(new RegExp(base))
 
-    // Always the base type: the groups grey out, the ring starts on its base.
+    // Always: the groups grey out, the ring starts on its base.
     await name.click({ button: 'right' })
     await expect(menu.getByRole('menuitemcheckbox', { name: 'Rings (this item)' })).toBeDisabled()
-    await menu.getByRole('menuitemcheckbox', { name: 'Always the base type' }).click()
+    await menu.getByRole('menuitemcheckbox', { name: 'Always: this exact base type' }).click()
     await expect(name).toHaveText(new RegExp(base))
-    await expect(pin).toHaveAttribute('title', /All magic gear starts on its base type/)
+    await expect(pin).toHaveAttribute('title', /Magic items always use their base type/)
   })
 }
 

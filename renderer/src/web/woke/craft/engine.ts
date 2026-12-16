@@ -17,9 +17,17 @@ export function limitsOf (rarity: Rarity, kind: string | null): Limits {
   return { prefix: 0, suffix: 0 }
 }
 
+/** The item's room for this rarity, with any extra a rune gives. */
+export function limitsFor (item: CraftItem, rarity: Rarity = item.rarity): Limits {
+  const l = limitsOf(rarity, item.kind)
+  const x = item.extraSlots
+  if (!x) return l
+  return { prefix: l.prefix ? l.prefix + (x.prefix ?? 0) : 0, suffix: l.suffix ? l.suffix + (x.suffix ?? 0) : 0 }
+}
+
 /** How many mods of each side the item has, and how many more it can take. */
 export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
-  const limits = limitsOf(rarity, item.kind)
+  const limits = limitsFor(item, rarity)
   const used = { prefix: 0, suffix: 0 }
   for (const m of item.mods) used[m.gen]++
   return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
@@ -190,7 +198,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   const side = omens.find(o => o.side)?.side
   const count = omens.find(o => o.count)?.count ?? action.count ?? 1
   const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side }
-  const limits = limitsOf(o.rarity, item.kind)
+  const limits = limitsFor(item, o.rarity)
   if (side) o.notes.push(`Only ${side}es (${omens.find(x => x.side)!.name}).`)
   if (action.minLevel) o.notes.push(`Only modifiers of level ${action.minLevel} or more.`)
 
@@ -307,7 +315,7 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
     const takes: Rarity = swap ? 'rare' : 'magic'
     if (item.rarity !== takes) return refuse(o, `${essence.essence} takes a ${RARITY_NAME[takes]} item.`)
     o.rarity = 'rare'
-    const limits = limitsOf('rare', item.kind)
+    const limits = limitsFor(item, 'rare')
     if (swap) {
       o.destructive = true
       const out = removable(item, omens)
@@ -333,7 +341,7 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   o.rarity = 'rare'
   o.destructive = item.mods.some(m => !m.fractured)
   const kept = item.mods.filter(m => m.fractured)
-  const s = stateOf(kept, limitsOf('rare', item.kind))
+  const s = stateOf(kept, limitsFor(item, 'rare'))
   if (s.free[essence.gen] <= 0) return refuse(o, `No free ${essence.gen} slot (fractured modifiers stay).`)
   const after = { free: { ...s.free, [essence.gen]: s.free[essence.gen] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
   const f: Filter = { itemLevel: item.itemLevel, minLevel: 0 }
