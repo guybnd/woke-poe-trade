@@ -9611,19 +9611,6 @@
        ]
       },
       {
-       "type": "and",
-       "disabled": false,
-       "filters": [
-        {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
-         "value": {
-          "min": 1
-         },
-         "disabled": false
-        }
-       ]
-      },
-      {
        "type": "count",
        "value": {
         "min": 1
