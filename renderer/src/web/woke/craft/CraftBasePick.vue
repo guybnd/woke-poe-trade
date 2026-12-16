@@ -40,7 +40,7 @@
             <span v-for="d in b.defences" :key="d" :class="$style.dstat"><i :class="$style[d]" />{{ statOf(b, d) }}</span>
           </template>
         </span>
-        <span :class="$style.imp" :title="b.implicits.join('\n')">{{ b.implicits.join(' · ') }}</span>
+        <span :class="$style.imp" :title="b.implicits.join('\n')">{{ short(b.implicits.join(' · ')) }}</span>
       </button>
       <div v-if="!shown.length" class="w-dim" :class="$style.none">No base matches. Turn a toggle off.</div>
     </div>
@@ -72,6 +72,8 @@ function flip (d: Defence) {
   else next.add(d)
   on.value = next
 }
+// A long implicit is cut in the row (its title has it whole): the row stays inside a narrow window.
+const short = (t: string) => t.length > 44 ? `${t.slice(0, 43).trimEnd()}…` : t
 const LINE: Record<Defence, string> = { ar: 'Armour:', ev: 'Evasion Rating:', es: 'Energy Shield:', ward: 'Ward:' }
 const statOf = (b: CraftBase, d: Defence) => b.props.find(p => p.startsWith(LINE[d]))?.slice(LINE[d].length).trim() ?? ''
 const shown = computed(() => {
