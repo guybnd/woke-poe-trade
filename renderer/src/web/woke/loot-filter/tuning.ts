@@ -69,9 +69,10 @@ export interface Tuning {
 
 const WOKE: Tuning = {
   slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
+  // Very strict's line 31, between Strict and Uber (Guy 2026-12-17: 44 was too big a step).
   // Guy's picks 2026-12-02: Standard's Small line (B), every rare through Semi-strict (C),
   // 6-sockets through Strict (B), Soft not showing all (B), newest flasks through Regular.
-  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [44, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
+  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [31, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
   kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
   fragmentsAlways: false,
   currencyKeptUntil: 3,
@@ -104,7 +105,7 @@ const STD: Tuning = {
   // Price floors as Woke tuned's: the search's stricter ones hid cards and
   // cluster jewels NeverSink calls valuable (filter-own-proof.test.ts).
   slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
-  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [44, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
+  gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [31, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
   kindMin: { cards: [0, 0, 0, 0, 0, 0, 0], uniques: [0, 0, 0, 0, 0, 0, 0] },
   fragmentsAlways: true,
   currencyKeptUntil: 4,

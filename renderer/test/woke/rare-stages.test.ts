@@ -126,10 +126,11 @@ describe('rare gear by stage', () => {
   // Guy's rule (2026-12-15), for a 2x2 rare or magic with nothing else, in
   // early and yellow/red maps (item level 82 adds its own bonus):
   // Strict: rank 2 and up at any drop tier, rank 3 from Tier 3, any rank at
-  // Tier 4 and 5. Very strict: rank 1 and up at any tier, rank 2 from Tier 3.
+  // Tier 4 and 5. Very strict: rank 1 and up at any tier, rank 2 from Tier 2
+  // (Guy 2026-12-17: from Tier 3 was too big a step from Strict).
   const RULE: Record<number, Partial<Record<RankKey, number>>> = {
     3: { x1: 1, x2: 1, r1: 1, r2: 1, r3: 3, r0: 4 },
-    4: { x1: 1, x2: 1, r1: 1, r2: 3, r3: 6, r0: 6 }
+    4: { x1: 1, x2: 1, r1: 1, r2: 2, r3: 6, r0: 6 }
   }
   it.each(TUNING_IDS)('PoE 2, %s: Strict and Very strict show what Guy asked for', t => {
     for (const s of now[`poe2/${t}`].filter(s => s.stage !== 'high')) {
@@ -161,8 +162,9 @@ describe('rare gear by stage', () => {
           }
         }
       }
-      // The Large row still costs at Very strict: a rank 1, tier 1 body armour hides.
-      expect(stepFor(rare('r1', 1, 68, 2, 3), { ...withLine(w, 4), level: 4 })).toBe(0)
+      // The Large row still costs at Very strict: a rank 1, tier 2 body armour is a step smaller than the helmet.
+      expect(stepFor(rare('r1', 2, 68), { ...withLine(w, 4), level: 4 })).toBe(2)
+      expect(stepFor(rare('r1', 2, 68, 2, 3), { ...withLine(w, 4), level: 4 })).toBe(1)
     } finally {
       lootGame.value = 'poe1'
       setTuning(null)
