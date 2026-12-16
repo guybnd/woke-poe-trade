@@ -1,0 +1,1 @@
+- PoE 2 price check: every rare with an open prefix or suffix shows the "1 Empty Modifier" row (unticked, set to the open side), not only one with a single slot open and not folded away with the hidden rows.

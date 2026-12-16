@@ -700,7 +700,9 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
       text,
       statRef: text,
       disabled: true,
-      hidden: 'filters.hide_empty_mod',
+      // PoE 2 (player request, 2026-12-16): shown, not folded away, so a
+      // search for a copy with room to craft is one tick.
+      hidden: isPoe2Data() ? undefined : 'filters.hide_empty_mod',
       tag: FilterTag.Pseudo,
       sources: [],
       option: {
@@ -948,6 +950,18 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
     mod.info.type === ModifierType.Fractured ||
     mod.info.type === ModifierType.Veiled ||
     mod.info.type === ModifierType.Crafted)
+
+  // woke: PoE 2 (player request, 2026-12-16): any rare with an open slot gets
+  // the row, two or more open too: the side that's open if only one is, else
+  // either. Its search is "at least one empty".
+  if (isPoe2Data()) {
+    if (randomMods.length >= 6 || randomMods.some(mod => mod.info.generation == null)) return false
+    const prefixes = randomMods.filter(mod => mod.info.generation === 'prefix').length
+    const suffixes = randomMods.length - prefixes
+    if (prefixes < 3 && suffixes >= 3) return ItemHasEmptyModifier.Prefix
+    if (suffixes < 3 && prefixes >= 3) return ItemHasEmptyModifier.Suffix
+    return ItemHasEmptyModifier.Any
+  }
 
   // A PoE 2 crafted mod (an essence's) can't be taken off: it fills its slot.
   const craftedMod = isPoe2Data() ? undefined : randomMods.find(mod => mod.info.type === ModifierType.Crafted)
