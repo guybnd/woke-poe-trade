@@ -35,13 +35,23 @@ test("PoE 2: a gem's tooltip has the game's tabs and keywords", async ({ overlay
   await expect(card).toContainText('Attack Damage:')
   await overlay.snap('poe2 earthshatter card, Slam tab')
 
-  // A keyword opens its own tooltip, with the game's definition.
-  await card.locator('[data-keyword]', { hasText: /^Slam$/ }).first().hover()
+  // Without Alt a keyword opens nothing, as in the game.
+  const slam = card.locator('[data-keyword]', { hasText: /^Slam$/ }).first()
+  await slam.hover()
+  await overlay.page.waitForTimeout(150)
+  await expect(overlay.page.locator('[data-keyword-tip]')).toHaveCount(0)
+  // Held Alt: a keyword opens its own tooltip, with the game's definition.
+  await overlay.page.keyboard.down('Alt')
+  await overlay.page.mouse.move(4, 4)
+  await slam.hover()
   const kw = overlay.page.locator('[data-keyword-tip]')
   await expect(kw).toHaveCount(1)
   await expect(kw).toBeVisible()
   await expect(kw.locator('header')).toContainText('Slam')
   await overlay.snap('poe2 earthshatter card, Slam keyword open')
+  // Let go: it closes.
+  await overlay.page.keyboard.up('Alt')
+  await expect(kw).toHaveCount(0)
 
   // The Explosion tab shows its own lines.
   await tabs.filter({ hasText: 'Explosion' }).click()
