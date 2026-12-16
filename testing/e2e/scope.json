@@ -74,6 +74,12 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-entry.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft.spec.ts": [
    "renderer/public/data/craft-mods.json",
    "renderer/public/data/poe2/mod-tiers.json",
