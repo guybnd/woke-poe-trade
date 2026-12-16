@@ -43,7 +43,8 @@
         <div :class="$style.rail" data-craft-rail>
           <div v-for="a in railActions" :key="a.id" :class="$style.railItem">
             <button
-              v-item-tip="{ name: a.name }"
+              v-item-tip="{ name: a.name, delay: 500 }"
+              data-tip-while-quiet
               :class="[$style.orb, { [$style.on]: family(a) === family(action) && !essence, [$style.off]: !usable(a) }]"
               :data-craft-action="family(a)"
               @click="pickUp(a.id)">

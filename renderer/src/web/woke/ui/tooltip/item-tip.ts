@@ -48,6 +48,8 @@ export interface ItemTipRef {
   fallback?: TipContent
   // The right-click menu's item, when it differs from the tooltip's.
   menu?: ItemMenuRef
+  // How long the pointer rests before it shows (ms); a short wait by default.
+  delay?: number
   // How many of it (a stack, a stash line): the price strip adds their value.
   count?: number
   // The row's right-click is its own (the drop counter's take-one-back): no item menu.
@@ -523,14 +525,17 @@ function enter (el: HTMLElement) {
   hovered = el
   watchHovered()
   if (!ref?.name) { hideTip(); return }
+  // Something held on the mouse (Craft's currency): only rows marked for it tip.
+  if (document.body.hasAttribute('data-tips-quiet') && !el.closest('[data-tip-while-quiet]')) { hideTip(); return }
   cancel()
+  const wait = ref.delay ?? SHOW_DELAY_MS
   live = el
   const mine = seq
   const own = ref.content
   // Its right-click opens the item's menu: the tooltip's key line says so.
   const opts = { menu: menuOwner(el) != null }
   if (own) {
-    timer = setTimeout(() => { if (mine === seq && el.isConnected) showTipAt(el, own, opts) }, SHOW_DELAY_MS)
+    timer = setTimeout(() => { if (mine === seq && el.isConnected) showTipAt(el, own, opts) }, wait)
     return
   }
   timer = setTimeout(() => {
@@ -548,7 +553,7 @@ function enter (el: HTMLElement) {
       if (ref.fallback && el.isConnected) showTipAt(el, ref.fallback, opts)
       else hideTip()
     })
-  }, SHOW_DELAY_MS)
+  }, wait)
 }
 
 // One pair of listeners for the whole page, not three per row: the innermost

@@ -22,6 +22,7 @@ export function trackMouse (e: MouseEvent) {
 // following the mouse never re-renders the Craft window.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { WIcon } from '../ui'
+import { hideTip } from '../ui/tooltip/tooltip'
 
 defineProps<{ name: string }>()
 const el = ref<HTMLElement | null>(null)
@@ -36,11 +37,15 @@ function move (e: MouseEvent) {
   })
 }
 onMounted(() => {
+  // While it's held, rows don't pop tooltips at the mouse (the rail's currencies still do).
+  document.body.setAttribute('data-tips-quiet', '')
+  hideTip()
   uiScale = scale()
   if (el.value) el.value.style.transform = `translate(${lastMouse.x}px, ${lastMouse.y}px) translate(-40%, -40%)`
   window.addEventListener('mousemove', move, { passive: true })
 })
 onBeforeUnmount(() => {
+  document.body.removeAttribute('data-tips-quiet')
   window.removeEventListener('mousemove', move)
   cancelAnimationFrame(frame)
 })
