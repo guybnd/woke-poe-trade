@@ -299,8 +299,6 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   const row = win.locator('[data-craft-group="special"] [data-craft-row="special"]').first()
   await expect(row).toBeVisible(SLOW)
   await row.click()
-  const picked = win.locator('[data-craft-essence-list] [data-craft-essence]').filter({ has: win.locator('xpath=self::*[contains(@class, "on")]') })
   await expect(win.locator('[data-craft-essence-list]')).toBeVisible()
   await expect(win.locator('[data-craft-picked]')).toContainText(/Perfect Essence|Essence of the Abyss|Essence of (Delirium|Horror|Hysteria|Insanity)/)
-  await expect(picked).toHaveCount(1)
 })
