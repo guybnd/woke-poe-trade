@@ -1,1 +1,2 @@
 - PoE 2 price check: every rare with an open prefix or suffix shows the "1 Empty Modifier" row (unticked, set to the open side), not only one with a single slot open and not folded away with the hidden rows.
+- Price check (Standard mode): click a fractured mod's "fractured" tag to search any copy of the mod instead, keeping the row ticked; click again for fractured copies only (PoE 1 + PoE 2).

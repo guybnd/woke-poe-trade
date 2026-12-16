@@ -97,6 +97,11 @@
             title="Search only items where this mod is fractured"
             @click="toggleFractured">Fractured only</button>
           <template v-if="poe" />
+          <!-- woke: the fractured tag switches only the fracture: the row keeps its tick and roll. -->
+          <button v-else-if="showTag && fracToggle" type="button" data-frac-tag
+            :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
+            :title="fracOnly ? 'Fractured only. Click to search any copy of this mod' : 'Any copy. Click to search only fractured copies'"
+            @click="toggleFractured">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}</button>
           <button v-else-if="showTag && canSplit" type="button"
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
             :title="isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
@@ -158,7 +163,7 @@ import WokeRollPick from '@/web/woke/price-insight/RollPick.vue'
 import { canPickRoll, isOpenBound } from '@/web/woke/price-insight/roll-presets'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
-import { isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
+import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
 import { tagQuality, useCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { onlyCatalysed } from '@/web/ui/catalyst-zone'
 import { AppConfig } from '@/web/Config'
@@ -361,6 +366,11 @@ export default defineComponent({
     const fracOnly = computed(() => !props.filter.group && isFracturedOnly(props.filter, props.item))
     // None on a Harvest swap pick: its search would mix fractured and any-copy ids.
     const fracIds = computed(() => props.filter.swapPick ? undefined : kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
+    // Standard mode: the tag of a fractured mod's row (or a row the menu made
+    // fractured only) is the switch, as PoE mode's chip is.
+    const fracToggle = computed(() => !props.poe && !props.filter.group && !props.filter.swapPick && (fracOnly.value ||
+      (props.filter.sources.length === 1 && props.filter.sources[0].modifier.info.type === ModifierType.Fractured &&
+        fracturedOnlyIds(props.filter, props.item) != null)))
     function toggleFractured () {
       setFracturedOnly(props.filter, props.item, !fracOnly.value)
     }
@@ -407,6 +417,7 @@ export default defineComponent({
       fracIds,
       fracOnly,
       toggleFractured,
+      fracToggle,
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
       originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),
