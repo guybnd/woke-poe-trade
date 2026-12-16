@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1027
 title: 'Alt+F card redesign: price card (uniques, currency) and rare card'
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -38,11 +38,17 @@ history:
       altf-card-head.spec.ts (PoE 1 Studded Belt, PoE 2 Eternal Spark). CI
       running. Rare card mock D waiting on Guy.
     id: a-2026-12-16t12-34-14-197z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-16T12:59:32.503Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-16t12-59-32-503z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-16T12:59:32.508Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-16T12:28:45.500Z'
-  expiresAt: '2026-12-16T12:58:45.500Z'
 ---
 > **TL;DR:** Clean up the Alt+F "Filter rule for this item" card: item icon, one rule path, a Vaal chip instead of two yellow lines, one ? toggle for the (i) buttons, a needle knob for bias, bigger drop-list icons, Average row only when it averages. Same for the rare card (Flanged Mace): one rule line, compact keys, compact look editor. Every current feature stays.
 
