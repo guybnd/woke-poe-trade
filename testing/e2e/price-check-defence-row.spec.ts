@@ -34,8 +34,6 @@ for (const c of CASES) {
     if (!/sel/.test(await es.getAttribute('class') ?? '')) await es.click()
     await expect(es).toHaveClass(/sel/)
 
-    // The picked number's row opens over the list on hover (Guy's pick 2026-12-16).
-    await es.hover()
     const row = win.locator('[data-pc-mod]', { hasText: 'Energy Shield:' }).first()
     await expect(row).toBeVisible()
     // A picked header number keeps its range bar (DPS is always picked).

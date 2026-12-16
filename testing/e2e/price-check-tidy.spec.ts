@@ -1,7 +1,7 @@
-// Guy's picks (2026-12-16): a shorter mod list in Tooltip lines, so the listings
-// get the room. The item's numbers are only the header (a picked one gets a min
-// box in it), sockets, runes and a granted skill are chips beside it, a picked
-// row is one line whose slider and Any / Near / Top open on hover, only the
+// Guy's picks (2026-12-16/17): a shorter mod list in Tooltip lines, so the listings
+// get the room. The item's numbers sit on one header line, sockets, runes and a
+// granted skill are chips beside them, a picked number or chip is a one-line row,
+// every picked row's slider and Any / Near / Top open on hover, only the
 // Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
 // Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
@@ -48,14 +48,16 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
-  // One line: the chips sit on the armour number's line, the rune's words in full.
-  const armour = (await top.locator('[data-cell="armour"]').boundingBox())!
-  const r = (await rune.boundingBox())!
-  expect(Math.abs((r.y + r.height / 2) - (armour.y + armour.height / 2))).toBeLessThan(8)
+  // The chips' words in full: on the number's line when they fit, else under it, never squeezed.
   await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  expect(await sockets.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
-  await expect(win.locator('form > [data-stat-row]', { hasText: 'Augmentable' })).toHaveCount(0)
+  // A third socket is one past the base, so it starts picked: lit, and a one-line row in the list.
+  await expect(sockets).toHaveAttribute('aria-pressed', 'true')
+  const socketRow = win.locator('form > .w-poe-row', { hasText: 'Augmentable Sockets' })
+  await expect(socketRow).toBeVisible()
+  expect((await socketRow.boundingBox())!.height).toBeLessThan(44)
   await expect(win.locator('[data-side-head="prefix"]')).toBeVisible()
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
 
@@ -72,18 +74,20 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expect(more.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe2 tidy row hover')
 
-  // A chip searches it, lit when on; its row opens over the list on hover.
+  // A click unpicks it (no row), again picks it (its row comes back).
+  await sockets.click()
+  await expect(sockets).toHaveAttribute('aria-pressed', 'false')
+  await expect(socketRow).toHaveCount(0)
   await sockets.click()
   await expect(sockets).toHaveAttribute('aria-pressed', 'true')
-  await top.hover()
-  await expect(win.locator('[data-pick-panel] [data-pc-mod]', { hasText: 'Sockets' })).toBeVisible()
+  await expect(socketRow).toBeVisible()
   await overlay.snap('poe2 tidy chip picked')
   await search(overlay.page)
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('rune_sockets')
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 1 rare armour: a picked number is one line in the header, its row on hover', async ({ overlay }) => {
+test('PoE 1 rare armour: a picked number is lit in the header and a one-line row in the list', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
   await overlay.boot({ patch: lines })
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -93,24 +97,29 @@ test('PoE 1 rare armour: a picked number is one line in the header, its row on h
   if (!/sel/.test(await es.getAttribute('class') ?? '')) await es.click()
   await expect(es).toHaveClass(/sel/)
 
-  // One line: the number, its low, bar and high. No Item section, no row in the list.
+  // One line: the number, its low, bar and high. No Item section; its row is one line in the list.
   expect((await es.boundingBox())!.height).toBeLessThan(36)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
-  await expect(win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })).toHaveCount(0)
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
   await overlay.page.mouse.move(0, 0)
-  const panelRow = win.locator('[data-pick-panel] [data-pc-mod]', { hasText: 'Energy Shield' })
-  await expect(panelRow).toBeHidden()
+  const row = win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })
+  await expect(row).toBeVisible()
+  expect((await row.boundingBox())!.height).toBeLessThan(44)
   await overlay.snap('poe1 tidy header')
 
-  // Hover: its row with the slider and Any / Near / Top.
-  await es.hover()
-  await expect(panelRow).toBeVisible()
-  await expect(panelRow.locator('.w-rollpick')).toBeVisible()
+  // Hover: its slider and Any / Near / Top, like any picked row.
+  await row.hover()
+  await expect(row.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe1 tidy header hover')
 
-  // Its min box, in the row on hover, sets the search's min.
-  const min = panelRow.locator('input').first()
+  // Unpicking the number takes its row away.
+  await es.click()
+  await expect(row).toHaveCount(0)
+  await es.click()
+  await expect(row).toBeVisible()
+
+  // Its min box sets the search's min.
+  const min = row.locator('input').first()
   await min.fill('777')
   await min.press('Tab')
   await search(overlay.page)
@@ -121,6 +130,7 @@ test('PoE 1 rare armour: a picked number is one line in the header, its row on h
 // Hovering a row opens its slider, so its tier ladder opens from the tier only (Guy, 2026-12-17).
 for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text: /maximum Life/i }, { game: 'poe2', item: 'poe2/ArmourHighValueRareItem.txt', text: /Strength/i }] as const) {
   test(`${c.game}: a row's tier ladder opens from its tier, not its text`, async ({ overlay }) => {
+    await fakeTrade(overlay.page, c.game === 'poe2' ? 'trade2' : 'trade')
     await overlay.boot(c.game === 'poe2' ? { game: 'poe2', patch: lines } : { patch: lines })
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')

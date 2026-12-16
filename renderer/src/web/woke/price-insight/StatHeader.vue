@@ -1,7 +1,7 @@
 <template>
   <!-- woke: Guy's pick F1. The weapon's or armour's numbers at the top of PoE mode's well.
        Clicking a number picks its filter (gold outline); clicking it again
-       unpicks it. Its row, with the slider and Any / Near / Top, opens on hover (FiltersBlock).
+       unpicks it. A picked number is a one-line row at the top of the list (FiltersBlock).
        Never searches: Search stays manual. One click listener for the whole header. -->
   <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
     <div :class="$style.top">
@@ -114,8 +114,9 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 .top {
   display: flex;
   align-items: center;
-  /* One line: the numbers keep their size, the chips give way (cut short, whole on hover). */
-  flex-wrap: nowrap;
+  /* One line when the chips fit in full; in a narrow window they move under the numbers
+     whole rather than squeezed (Guy, 2026-12-17). */
+  flex-wrap: wrap;
   gap: 6px 10px;
 }
 .hit { cursor: pointer; border-radius: var(--w-r-sm, 2px); }
@@ -167,7 +168,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .ends .hi { color: var(--w-dim); }
 .ends .atmax { color: var(--w-gold-hi); }
-.chips { margin-left: auto; min-width: 0; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.chips { margin-left: auto; min-width: 0; max-width: 100%; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .chips > .chip { flex-shrink: 0; }
 .chip {
   display: flex;

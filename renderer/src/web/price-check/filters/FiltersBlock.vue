@@ -37,8 +37,8 @@
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
       <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
         <!-- woke: weapon/armour numbers (stat-header.ts) with sockets, runes and a granted skill as
-             chips beside them (item-chips.ts). A picked number's or chip's row, with its slider and
-             Any / Near / Top, opens over the list on hover (Guy's picks 2026-12-16). -->
+             chips beside them (item-chips.ts). A picked number or chip is a one-line row at the top of
+             the list, like any picked mod (Guy's picks 2026-12-16 and 17). -->
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
           <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader">
             <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
@@ -53,13 +53,6 @@
               :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
               data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
               @click="c.filter.disabled = !c.filter.disabled"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span>{{ c.text }}</button>
-          </div>
-          <div v-if="panelRows.length" :class="$style.panel" data-pick-panel>
-            <filter-modifier v-for="f of panelRows" :key="`panel_${f.tag}_${f.text}`"
-              :data-stat-row="filteredStats.indexOf(f)"
-              :filter="f"
-              :item="item"
-              :poe="true" />
           </div>
         </div>
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
@@ -312,22 +305,19 @@ export default defineComponent({
         return { filter, i, section }
       })
       if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
-      // The header and its chips stand for their rows; a picked one's row opens on hover (panelRows).
+      // The header and its chips stand for their unpicked rows; picked ones are rows at the top,
+      // those picked by default first, then the clicked ones in the order they were clicked.
       const sorted = rows
-        .filter(r => !atTop(r.filter))
-        .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.i - b.i)
+        .filter(r => !(atTop(r.filter) && (r.filter as StatFilter).disabled))
+        .sort((a, b) => Number(atTop(b.filter)) - Number(atTop(a.filter)) ||
+          SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
+          headerPickOrder(a.filter) - headerPickOrder(b.filter) || a.i - b.i)
       return groupBySide(sorted, Boolean(slots.value))
     })
-    // The chips beside the header, and the rows of its picked numbers and chips: those picked
-    // by default first, then the clicked ones in the order they were clicked.
+    // The chips beside the header.
     const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
-    const panelRows = computed(() => poeMode.value
-      ? filteredStats.value
-          .filter((s): s is StatFilter => atTop(s) && !(s as StatFilter).disabled)
-          .sort((a, b) => headerPickOrder(a) - headerPickOrder(b))
-      : [])
     function chipTitle (c: ItemChip): string {
-      return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search; hover for its min and range.`
+      return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search.`
     }
     // "Mod details": each mod once, under the first line it feeds, so a hybrid
     // or a mod in a total isn't listed again under every line it adds to.
@@ -455,7 +445,6 @@ export default defineComponent({
       poeKit,
       statHeader,
       chips,
-      panelRows,
       chipTitle,
       shownStats,
       foldRows,
@@ -590,12 +579,13 @@ export default defineComponent({
 }
 .emptyChip:hover { color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
 .emptyChip.emptyOn { border-style: solid; color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
-/* The header with its chips; a picked number's or chip's row opens over the list on hover. */
+/* The header with its chips. */
 .top { position: relative; }
 .chipStrip { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 6px 4px; padding-bottom: 6px; border-bottom: 1px solid var(--w-gold-fade, var(--w-line)); }
 .itemChip {
   min-width: 3em;
   flex-shrink: 1;
+  /* Sockets and a skill keep their words; only a long rune line gives way. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -608,24 +598,6 @@ export default defineComponent({
 }
 .itemChip:hover { color: var(--w-fg); }
 .chipKind { margin-right: 4px; opacity: .75; }
-.panel {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 0;
-  right: 0;
-  z-index: 30;
-  padding: 2px 0;
-  background: var(--w-bg, #0c0905);
-  border: 1px solid var(--w-gold-hi);
-  border-radius: var(--w-r-sm, 2px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, .7);
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity .12s, visibility 0s .12s;
-}
-/* A blink of a wait on hover (Guy: .3s felt like a second), so a pass over the header doesn't flash it. */
-.top:hover > .panel { visibility: visible; opacity: 1; transition: opacity .06s .08s, visibility 0s .08s; }
-.top:focus-within > .panel { visibility: visible; opacity: 1; transition: none; }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }
 .hiddenRow:hover { opacity: .85; }
