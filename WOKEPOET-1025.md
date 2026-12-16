@@ -15,6 +15,13 @@ history:
     user: Agent
     date: '2026-12-16T11:19:02.779Z'
     comment: Created ticket.
+    id: a-2026-12-16t11-19-02-779z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T11:28:18.695Z'
+    comment: Updated implementation link.
+    id: a-2026-12-16t11-28-18-695z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1627'
 ---
 > **TL;DR:** Three gaps in what the loot filter shows at stricter levels. Mechanic stackables (splinters, lifeforce, Expedition, Verisium) show through Very strict. Rares of drop tier 3+ and magic items of drop tier 4+ show through Very strict. Exceptional uniques (PoE 2) count as their price × a multiplier, with a floor of Small through Uber strict.
 
