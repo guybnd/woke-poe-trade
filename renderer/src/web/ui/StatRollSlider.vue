@@ -1,6 +1,5 @@
 <template>
   <div :class="[$style.root, $style[state.mode]]"
-    title="Left-click sets min, right-click sets max"
     @contextmenu.prevent>
     <span :class="[$style.bound, { [$style.inclusive]: state.minInclusive }]">{{ bounds.min }}</span>
     <div :class="$style.track" ref="rootEl" @mousedown="handleMousedown">
