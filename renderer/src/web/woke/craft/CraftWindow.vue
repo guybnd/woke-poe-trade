@@ -430,6 +430,11 @@ async function read (p: CraftPress) {
     notCraftable.value = "Couldn't read that item."
     return
   }
+  if (parsed.isUnidentified) {
+    steps.value = []
+    notCraftable.value = 'Identify it first: Craft needs its modifiers.'
+    return
+  }
   const raw = readCraftItem(game, p.clipboard, parsed, file.value, kindOf)
   // A unique has no mod list (its mods are its own): Divine, Vaal and the like still work.
   if (!raw.kind && raw.rarity !== 'unique') {
@@ -498,6 +503,8 @@ function go (i: number) {
   pos.value = i
   fresh.value = false
   well.value = null
+  // A mod's menu belongs to the step it opened on.
+  menu.value = null
 }
 function reset () {
   steps.value = steps.value.slice(0, 1)
@@ -507,14 +514,18 @@ function reset () {
 // Ctrl+Shift+Z, and the mouse's Back and Forward buttons.
 const shown = () => !!item.value && !!document.querySelector('[data-craft]')?.getClientRects().length
 function keys (e: KeyboardEvent) {
-  if (!e.ctrlKey || !shown()) return
+  // Another window's undo (or a note's) took this press first.
+  if (!e.ctrlKey || e.defaultPrevented || !shown()) return
   // Typing in a search box: its own undo.
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
 }
 function mouseKeys (e: MouseEvent) {
-  if ((e.button !== 3 && e.button !== 4) || !shown()) return
+  if ((e.button !== 3 && e.button !== 4) || e.defaultPrevented || !shown()) return
+  // A press on another window is that window's Back (mouse-nav.ts), not Craft's.
+  const win = (e.target as Element | null)?.closest?.('[id^="widget-"]')
+  if (win && !win.querySelector('[data-craft]')) return
   e.preventDefault()
   go(pos.value + (e.button === 3 ? -1 : 1))
 }
@@ -892,16 +903,18 @@ const previewDps = computed(() => {
 })
 
 const free = computed(() => item.value ? freeOf(item.value) : { prefix: 0, suffix: 0 })
+// Slots at the rarity the picked currency leaves it (an essence or Regal: Rare).
+const slotRarity = computed(() => outcome.value?.ok ? outcome.value.rarity : item.value?.rarity)
 const slotText = computed(() => {
   const i = item.value
   if (!i) return ''
-  const s = slotsOf(i)
+  const s = slotsOf(i, slotRarity.value)
   return `Prefixes ${s.used.prefix}/${s.limits.prefix} · Suffixes ${s.used.suffix}/${s.limits.suffix}`
 })
 const sideUse = computed(() => {
   const i = item.value
   if (!i) return { prefix: '', suffix: '' }
-  const s = slotsOf(i)
+  const s = slotsOf(i, slotRarity.value)
   return { prefix: `${s.used.prefix}/${s.limits.prefix}`, suffix: `${s.used.suffix}/${s.limits.suffix}` }
 })
 

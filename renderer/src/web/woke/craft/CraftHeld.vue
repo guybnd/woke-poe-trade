@@ -20,7 +20,7 @@ export function trackMouse (e: MouseEvent) {
 <script setup lang="ts">
 // The currency on the mouse in Craft. It moves itself straight in the DOM, so
 // following the mouse never re-renders the Craft window.
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { WIcon } from '../ui'
 import { hideTip } from '../ui/tooltip/tooltip'
 import { gameIcon } from '../ui/game-icons'
@@ -43,12 +43,15 @@ function useCursor (url: string) {
   document.head.appendChild(sheet)
   native.value = true
 }
+let wanted = ''
 function loadCursor (src: string) {
+  wanted = src
   // The CDN sends no CORS header, so the picture can't be redrawn on a canvas
   // (a cross-origin request only logs an error): it is used as it is (64 px,
   // under the 128 px a cursor may be).
   const img = new Image()
-  img.onload = () => { if (img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src) }
+  // Only the currency still held: another picked meanwhile loads its own.
+  img.onload = () => { if (wanted === src && img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src) }
   img.src = src
 }
 
@@ -65,6 +68,15 @@ onMounted(() => {
   if (el.value) el.value.style.transform = `translate3d(${lastMouse.x}px, ${lastMouse.y}px, 0)`
   window.addEventListener('mousemove', move, { passive: true })
   const src = gameIcon(props.name)
+  if (src) loadCursor(src)
+})
+// Another currency picked while one is held: the cursor becomes that one.
+watch(() => props.name, (name) => {
+  sheet?.remove()
+  sheet = null
+  native.value = false
+  wanted = ''
+  const src = gameIcon(name)
   if (src) loadCursor(src)
 })
 onBeforeUnmount(() => {
