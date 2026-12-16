@@ -49,7 +49,6 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(win.locator('[data-craft-row="on"]').first()).toBeVisible()
   // One list per side (Guy, 16 Dec): no group headings, a lock where a mod can't roll now.
   await expect(win.locator('[data-craft-group="on"], [data-craft-group="can"], [data-craft-group="blocked"]')).toHaveCount(0)
-  await expect(win.locator('[data-craft-row="blocked"] [data-craft-lock]').first()).toHaveAttribute('title', /.+/)
   // A group tab lights the mods its mod excludes in red.
   const tab = win.locator('[data-craft-group-tab]').first()
   await tab.hover()
@@ -321,6 +320,8 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   const row = win.locator('[data-craft-row="special"]').first()
   await expect(row).toBeVisible(SLOW)
+  // Its suffixes are full: a lock, with its reason, where the chance goes.
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-lock]').first()).toHaveAttribute('title', /Suffixes full|Shares a group/)
   await row.click()
   // The essence's section unfolds, lit.
   await expect(win.locator('[data-craft-essence-list][class*="lit"] [data-craft-essence]').first()).toBeVisible()
