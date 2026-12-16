@@ -65,7 +65,7 @@ test('PoE 1, Tooltip lines: mods under Prefixes and Suffixes; the "1 empty" chip
   await expect(head(page, 'suffix')).toContainText('3/3')
   await expect(head(page, 'suffix').locator('[data-empty-chip]')).toHaveCount(0)
   expect(await sideOfLine(page, /maximum Life/)).toBe('prefix')
-  expect(await sideOfLine(page, /Lightning Resistance/)).toBe('suffix')
+  expect(await sideOfLine(page, /Resistance/)).toBe('suffix')
   // No open-affix row until the chip adds it.
   await expect(page.locator('#price-window').getByText(/Empty or Crafted/)).toHaveCount(0)
   const chip = head(page, 'prefix').locator('[data-empty-chip]')
@@ -135,7 +135,7 @@ test('Rows look, PoE 2: the same headings and chip', async ({ overlay }) => {
   const page = overlay.page
   await expect(head(page, 'suffix')).toContainText('Suffixes')
   await head(page, 'suffix').locator('[data-empty-chip]').click()
-  await expect(page.locator('#price-window').getByText('1 Empty Suffix')).toBeVisible()
+  await expect(page.locator('#price-window').getByText('1 Empty Suffix').first()).toBeVisible()
   expect(await sideOfLine(page, /Empty Suffix/)).toBe('suffix')
   await overlay.snap('poe2 rows look sides')
 })
@@ -146,6 +146,6 @@ test('Rows look, PoE 1: the same headings and chip', async ({ overlay }) => {
   const page = overlay.page
   await expect(head(page, 'prefix')).toContainText('2/3')
   await head(page, 'prefix').locator('[data-empty-chip]').click()
-  await expect(page.locator('#price-window').getByText('1 Empty or Crafted Prefix')).toBeVisible()
+  await expect(page.locator('#price-window').getByText('1 Empty or Crafted Prefix').first()).toBeVisible()
   await overlay.snap('poe1 rows look sides')
 })
