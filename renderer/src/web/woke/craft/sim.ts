@@ -289,9 +289,13 @@ export interface CorruptShape {
 }
 // Maxroll's 1.0 corruption page: caster weapons, flasks and charms get quality, not a socket.
 const QUALITY_UP = /^(?:Wands|Staves|Life Flasks|Mana Flasks|Flasks|Charms)$/
+// Armour, shields, foci and martial weapons gain a socket; jewellery, jewels and quivers never.
+const NO_SOCKET = /^(?:Rings|Amulets|Belts|Jewels|Quivers|Waystones|Tablets|Relics)$/
 export function corruptShape (itemClass: string, rarity: string, hasRunes: boolean): CorruptShape {
   const qualityUp = QUALITY_UP.test(itemClass)
-  return { socketable: hasRunes && !qualityUp, qualityUp, unique: rarity === 'unique' }
+  // A unique has no mod list, so no rune list either: its class decides.
+  const socketable = !qualityUp && !NO_SOCKET.test(itemClass) && (hasRunes || rarity === 'unique')
+  return { socketable, qualityUp, unique: rarity === 'unique' }
 }
 
 /** The Vaal Orb's outcomes, as the window lists them. Their odds aren't published. */

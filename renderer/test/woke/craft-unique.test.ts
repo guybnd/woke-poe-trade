@@ -66,9 +66,12 @@ describe('Craft on uniques (PoE 2)', () => {
 
   it('a Vaal Orb on a unique multiplies its values instead of rerolling mods', () => {
     const { item, pool } = load('poe2', 'poe2/UniqueItem.txt')
-    const shape = corruptShape(item.itemClass, item.rarity, true)
+    const shape = corruptShape(item.itemClass, item.rarity, false)
     const ids = corruptOutcomes('poe2', ['x'], shape).map(o => o.id)
     expect(ids).toContain('multiply')
+    // A unique focus (no rune list of its own) still gains a socket.
+    expect(ids).toContain('socket')
+    expect(corruptOutcomes('poe2', [], corruptShape('Rings', 'unique', false)).map(o => o.id)).not.toContain('socket')
     expect(ids).not.toContain('reroll')
     const seen = new Set<string>()
     for (let s = 1; s < 60; s++) {
