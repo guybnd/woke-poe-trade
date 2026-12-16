@@ -10,10 +10,13 @@
     <WEmpty v-if="!item" :art="{ mechanic: 'essence' }">
       <template v-if="loadError">Couldn't load the mod list. Press <WKbd :keys="config.hotkey" /> again to retry.</template>
       <template v-else-if="notCraftable">{{ notCraftable }}</template>
-      <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it.</template>
+      <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it, or start from a base below.</template>
     </WEmpty>
+    <CraftScratch v-if="!item && !loadError && bases.length" :bases="bases" :last-base="config.lastBase" :last-level="config.lastLevel" @start="startFrom" />
 
-    <div v-else :class="$style.page" @contextmenu.prevent="drop">
+    <div v-if="item" :class="$style.page" @contextmenu.prevent="drop">
+      <!-- The item's own controls: type, base, item level, rarity, back to white -->
+      <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :item="item" :bases="bases" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" />
       <!-- Undo, redo, and every step so far -->
       <div :class="$style.bar">
         <div class="w-actions">
@@ -220,6 +223,7 @@
                         :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade, [$style.addTier]: tierAddable(r, t) }]"
                         :title="tierAddable(r, t) ? 'Click to add this tier to the item' : undefined"
                         data-craft-tier
+                        :data-craft-tier-add="tierAddable(r, t) ? '' : undefined"
                         @click="tierAddable(r, t) && addMod(t.mod)">
                         <span class="w-num">T{{ t.tier }}</span>
                         <span class="w-num w-dim">lvl {{ t.level }}</span>
@@ -437,7 +441,7 @@ const foldState = reactive<Record<string, boolean>>({})
 <script setup lang="ts">
 import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
-import { isPoe2Data } from '@/assets/data'
+import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
 import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, WInfo, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
@@ -458,6 +462,10 @@ import type { ItemMod } from './item'
 import type { Rune, RuneGroup } from './poe2/runes'
 import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
+import CraftSetup from './CraftSetup.vue'
+import CraftScratch from './CraftScratch.vue'
+import { craftBases, baseCopy, carryMods, withRarity, type CraftBase } from './setup'
+import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 
 const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
@@ -510,19 +518,39 @@ let kindOf: KindOf | null = null
 
 const modLines = (i: SimItem) => i.mods.filter(m => !m.unrevealed).flatMap(m => m.lines.map(cleanLine))
 
+// The mod list, and how an item finds its kind, loaded once.
+async function load () {
+  try {
+    file.value ??= await loadCraftModFile(game)
+    kindOf ??= game === 'poe2' ? (await import('./poe2/kind')).poe2KindOf : poe1KindOf
+    return true
+  } catch {
+    loadError.value = true
+    steps.value = []
+    return false
+  }
+}
+onMounted(() => { if (!props.press) load() })
+
+// What a base brings beyond its mods: its mod list, its copy (implicits) and
+// its weapon or defence numbers. By base, so undo across a base change gets them back.
+interface BaseCtx { pool: ModPool, copy: string, weapon: WeaponBase | null, defence: DefenceBase | null, itemClass: string }
+const ctxs = new Map<string, BaseCtx>()
+let extrasClass = ''
+function applyCtx (c: BaseCtx) {
+  pool.value = c.pool
+  copy.value = c.copy
+  weaponBase.value = c.weapon
+  defenceBase.value = c.defence
+  if (game === 'poe2' && c.itemClass !== extrasClass) { extrasClass = c.itemClass; runes.value = []; enchants.value = []; loadPoe2Extras(c.itemClass) }
+}
+
 async function read (p: CraftPress) {
   // The same item again (Alt + V after closing): carry on where it was left.
   if (p.clipboard === copy.value && steps.value.length) return
   loadError.value = false
   notCraftable.value = null
-  try {
-    file.value ??= await loadCraftModFile(game)
-    kindOf ??= game === 'poe2' ? (await import('./poe2/kind')).poe2KindOf : poe1KindOf
-  } catch {
-    loadError.value = true
-    steps.value = []
-    return
-  }
+  if (!await load() || !file.value || !kindOf) return
   const parsed = parseClipboard(p.clipboard).unwrapOr(null)
   if (!parsed) {
     steps.value = []
@@ -542,8 +570,6 @@ async function read (p: CraftPress) {
     return
   }
   const pl = new ModPool(game, raw.kind ?? '', file.value)
-  pool.value = pl
-  copy.value = p.clipboard
   const start = simItemOf(matchMods(raw, pl), game === 'poe2' ? parsed.runeSockets ?? 0 : 0, parsed.runeMods ?? [])
   // A corrupted copy's enchantments: two make it twice corrupted.
   if (game === 'poe2' && raw.corrupted) {
@@ -551,9 +577,18 @@ async function read (p: CraftPress) {
     start.enchant = e1 ?? null
     start.enchant2 = e2 ?? null
   }
-  weaponBase.value = weaponBaseOf(p.clipboard, [...modLines(start), ...start.runeLines])
-  defenceBase.value = weaponBase.value ? null : defenceBaseOf(p.clipboard, [...modLines(start), ...start.runeLines], implicitLines(p.clipboard))
-  steps.value = [{ item: start, label: 'Your item', note: 'The item as you copied it', odds: '' }]
+  const weapon = weaponBaseOf(p.clipboard, [...modLines(start), ...start.runeLines])
+  const defence = weapon ? null : defenceBaseOf(p.clipboard, [...modLines(start), ...start.runeLines], implicitLines(p.clipboard))
+  ctxs.clear()
+  extrasClass = ''
+  ctxs.set(start.base, { pool: pl, copy: p.clipboard, weapon, defence, itemClass: raw.itemClass })
+  begin(start, 'Your item', 'The item as you copied it')
+}
+
+// A new first step: the hovered item, or a base started from scratch.
+function begin (start: SimItem, label: string, note: string) {
+  applyCtx(ctxs.get(start.base)!)
+  steps.value = [{ item: start, label, note, odds: '' }]
   pos.value = 0
   fresh.value = false
   essence.value = null
@@ -563,10 +598,74 @@ async function read (p: CraftPress) {
   tab.value = start.rarity === 'unique' ? 'rolls' : 'mods'
   held.value = false
   menu.value = null
-  runes.value = []
-  enchants.value = []
-  if (game === 'poe2') loadPoe2Extras(raw.itemClass)
 }
+
+// The item setup (Guy, 16 Dec)
+const bases = computed<CraftBase[]>(() => file.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value) : [])
+/** A white item of this base, read from a made-up copy like any hovered one. */
+function readBase (b: CraftBase, itemLevel: number): SimItem | null {
+  if (!file.value || !kindOf) return null
+  const text = baseCopy(b, itemLevel)
+  const parsed = parseClipboard(text).unwrapOr(null)
+  if (!parsed) return null
+  const raw = readCraftItem(game, text, parsed, file.value, kindOf)
+  if (!raw.kind) return null
+  if (!ctxs.has(b.name)) {
+    const weapon = weaponBaseOf(text, [])
+    ctxs.set(b.name, { pool: new ModPool(game, raw.kind, file.value), copy: text, weapon, defence: weapon ? null : defenceBaseOf(text, [], implicitLines(text)), itemClass: raw.itemClass })
+  }
+  return simItemOf(matchMods(raw, ctxs.get(b.name)!.pool), 0, [])
+}
+const modText = (m: ItemMod) => m.lines.map(cleanLine).join(' / ')
+function remember (b: string, level: number) {
+  props.config.lastBase = b
+  props.config.lastLevel = level
+}
+async function startFrom (b: CraftBase, level: number) {
+  if (!await load()) return
+  ctxs.clear()
+  extrasClass = ''
+  const start = readBase(b, level)
+  if (!start) { notCraftable.value = `No mod list for ${b.name} yet.`; return }
+  copy.value = ''
+  remember(b.name, level)
+  begin(start, 'New', `A white ${b.name}, item level ${level}`)
+}
+function setBase (b: CraftBase) {
+  const i = item.value
+  if (!i || b.name === i.base) return
+  const white = readBase(b, i.itemLevel)
+  if (!white) return
+  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
+  const sameClass = white.itemClass === i.itemClass
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0 }) }
+  remember(b.name, i.itemLevel)
+  push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
+}
+function setLevel (level: number) {
+  const i = item.value
+  const p = pool.value
+  if (!i || !p) return
+  const lo = Math.min(level, i.itemLevel)
+  const hi = Math.max(level, i.itemLevel)
+  const moved = p.mods.filter(m => m.level > lo && m.level <= hi).length
+  remember(i.base, level)
+  push({ item: { ...i, itemLevel: level }, label: `ilvl ${level}`, note: `Item level ${i.itemLevel} → ${level}: ${moved} tier${moved === 1 ? '' : 's'} ${level > i.itemLevel ? 'open up' : 'out of reach'}`, odds: 'Your change, not a currency' })
+}
+function setRarity (r: Rarity) {
+  const i = item.value
+  if (!i || r === i.rarity) return
+  const { item: next, gone } = withRarity(i, r)
+  push({ item: next, label: r[0].toUpperCase() + r.slice(1), note: `Made ${r}${gone.length ? `: no room for ${gone.map(modText).join(', ')}` : ''}`, odds: 'Your change, not a currency' })
+}
+function toWhite () {
+  const i = item.value
+  if (!i) return
+  // As an Orb of Scouring: fractured mods stay.
+  const mods = i.mods.filter(m => m.fractured)
+  push({ item: { ...i, rarity: 'normal', name: i.base, mods }, label: 'White', note: `Back to white${mods.length ? `, ${mods.length} fractured mod${mods.length === 1 ? '' : 's'} kept` : ''}`, odds: 'Your change, not a currency' })
+}
+
 watch(() => props.press, (p) => { if (p) read(p) }, { immediate: true })
 
 async function loadPoe2Extras (itemClass: string) {
@@ -586,6 +685,8 @@ async function loadPoe2Extras (itemClass: string) {
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
 const prevItem = computed(() => fresh.value && pos.value > 0 ? steps.value[pos.value - 1].item : null)
+// Undo and redo across a base change: the lists follow the item's base.
+watch(() => item.value?.base, (b) => { const c = b ? ctxs.get(b) : null; if (c && c.pool !== pool.value) applyCtx(c) })
 
 // History
 function push (step: Step) {

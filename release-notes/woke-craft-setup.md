@@ -1,0 +1,1 @@
+- Craft: an item strip to change the type, base, item level and rarity, and Back to white. A new base drops the mods it can't roll (Undo brings them back). With nothing hovered, Craft starts from any base you pick.

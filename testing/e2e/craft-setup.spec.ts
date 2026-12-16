@@ -1,0 +1,79 @@
+// Craft's item setup (Guy, 16 Dec): start from a base with no hovered item,
+// then change the item level, rarity and base and go back to white. Both games.
+import { test, expect } from './harness'
+
+test.describe.configure({ mode: 'parallel' })
+const SLOW = { timeout: 20_000 }
+const CRAFT = { wmType: 'woke-craft', wmWants: 'show' as const }
+
+for (const [game, type, sub, base, other, wording] of [
+  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /increased Energy Shield$/],
+  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /increased Evasion and Energy Shield$/]
+] as const) {
+  test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
+    await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT] } : { widgets: [CRAFT] })
+    const craft = overlay.widget('woke-craft')
+    const start = craft.locator('[data-craft-scratch]')
+    await expect(start).toBeVisible(SLOW)
+    await start.locator(`[data-craft-scratch-type="${type}"]`).click()
+    await start.locator(`[data-craft-subtype="${sub}"]`).click()
+    await expect(start.locator('[data-craft-base]').first()).toBeVisible()
+    await start.locator(`[data-craft-base="${base}"]`).click()
+    await start.locator('[data-craft-scratch-ilvl]').fill('75')
+    await overlay.snap(`craft-scratch-${game}`)
+    await start.locator('[data-craft-scratch-go]').click()
+
+    const card = craft.locator('[data-craft-card]')
+    const mods = card.locator('[data-craft-mod]')
+    const steps = craft.locator('[data-craft-steps]')
+    await expect(card).toContainText(base, SLOW)
+    const setup = craft.locator('[data-craft-setup]')
+    await expect(setup.locator('[data-craft-ilvl]')).toHaveValue('75')
+    await expect(setup.locator('[data-craft-rarity="normal"]')).toHaveAttribute('aria-pressed', 'true')
+
+    // Item level 86: one undoable step.
+    await setup.locator('[data-craft-ilvl-set="86"]').click()
+    await expect(setup.locator('[data-craft-ilvl]')).toHaveValue('86')
+    await expect(steps).toContainText('ilvl 86')
+
+    // Rare, then add a mod only this kind of base rolls, from its row.
+    await setup.locator('[data-craft-rarity="rare"]').click()
+    await expect(setup.locator('[data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
+    const wrap = craft.locator('[data-craft-key]').filter({ has: craft.locator('[data-craft-row="can"]', { hasText: wording }) }).first()
+    await wrap.locator('[data-craft-row]').click()
+    if (await wrap.locator('[data-craft-tier-add]').count()) await wrap.locator('[data-craft-tier-add]').first().click()
+    await expect(mods).toHaveCount(1, SLOW)
+
+    // Another base of the type: it can't roll that mod, so it comes off.
+    await setup.locator('[data-craft-base-open]').click()
+    await setup.locator(`[data-craft-base="${other}"]`).click()
+    await expect(card).toContainText(other, SLOW)
+    await expect(mods).toHaveCount(0)
+    await expect(steps).toContainText('Base')
+    await overlay.snap(`craft-setup-base-${game}`)
+    // Undo brings the base and its mod back.
+    await craft.locator('[data-craft-undo]').click()
+    await expect(card).toContainText(base)
+    await expect(mods).toHaveCount(1)
+
+    // Back to white.
+    await setup.locator('[data-craft-white]').click()
+    await expect(mods).toHaveCount(0)
+    await expect(setup.locator('[data-craft-rarity="normal"]')).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+test('Craft setup on a hovered PoE 1 rare: Magic drops mods, Back to my item undoes it', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-body-armour-tiers.txt', 'Alt + V')
+  const craft = overlay.widget('woke-craft')
+  const card = craft.locator('[data-craft-card]')
+  await expect(card).toContainText('Doom Shell', SLOW)
+  const before = await card.locator('[data-craft-mod]').count()
+  await craft.locator('[data-craft-setup] [data-craft-rarity="magic"]').click()
+  await expect(card).not.toContainText('Doom Shell')
+  expect(await card.locator('[data-craft-mod]').count()).toBeLessThan(before)
+  await craft.locator('[data-craft-reset]').click()
+  await expect(card).toContainText('Doom Shell')
+  await expect(card.locator('[data-craft-mod]')).toHaveCount(before)
+})

@@ -1,0 +1,76 @@
+<template>
+  <!-- The item's own controls (Guy, 16 Dec): type, base, item level, rarity, back to white. -->
+  <div :class="$style.strip" data-craft-setup>
+    <span :class="$style.lab">Item</span>
+    <select class="w-input" :class="$style.type" :value="type" title="Type of item" data-craft-type @click.stop @change="pickType(($event.target as HTMLSelectElement).value)">
+      <option v-for="t in types" :key="t.category" :value="t.category">{{ t.category }}</option>
+    </select>
+    <span :class="$style.pop">
+      <button class="w-btn" :class="$style.baseBtn" :title="`Base: ${item.base}`" data-craft-base-open @click.stop="open = !open">
+        <WIcon :item="item.base" size="sm" fallback="fas fa-cube" title="" /><span class="w-trunc" data-no-item-tip="the item's own base, its card shows the item">{{ item.base }}</span><i class="fas fa-caret-down" />
+      </button>
+      <div v-if="open" :class="$style.menu" data-craft-base-menu @click.stop>
+        <CraftBasePick :bases="typeBases" :model-value="item.base" focus @pick="b => { open = false; emit('base', b) }" />
+      </div>
+    </span>
+    <span :class="$style.lab">Item level</span>
+    <input class="w-input" :class="$style.num" type="number" min="1" :max="MAX_LEVEL" :value="item.itemLevel" data-craft-ilvl @change="level(($event.target as HTMLInputElement).value)">
+    <input type="range" min="1" :max="MAX_LEVEL" :value="item.itemLevel" :class="$style.range" data-craft-ilvl-range @change="level(($event.target as HTMLInputElement).value)">
+    <span :class="$style.quick">
+      <button v-for="n in QUICK" :key="n" class="w-chip" :class="{ on: n === item.itemLevel }" :data-craft-ilvl-set="n" @click="level(n)">{{ n }}</button>
+    </span>
+    <span :class="$style.rarity">
+      <button v-for="r in RARITIES" :key="r" class="w-btn" :class="[$style[r], { [$style.rOn]: item.rarity === r }]" :disabled="item.rarity === 'unique' || item.corrupted" :aria-pressed="item.rarity === r" :data-craft-rarity="r" @click="emit('rarity', r)">{{ r[0].toUpperCase() + r.slice(1) }}</button>
+    </span>
+    <button class="w-btn" :disabled="item.corrupted || item.rarity === 'unique' || (item.rarity === 'normal' && !item.mods.some(m => !m.fractured))" title="Takes every mod off but fractured ones, as an Orb of Scouring" data-craft-white @click="emit('white')">Back to white</button>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { WIcon } from '../ui'
+import CraftBasePick from './CraftBasePick.vue'
+import { craftTypes, type CraftBase } from './setup'
+import type { CraftItem, Rarity } from './item'
+
+const props = defineProps<{ item: CraftItem, bases: CraftBase[] }>()
+const emit = defineEmits<{ base: [CraftBase], level: [number], rarity: [Rarity], white: [] }>()
+
+const MAX_LEVEL = 100
+const QUICK = [68, 75, 82, 84, 86]
+const RARITIES: Rarity[] = ['normal', 'magic', 'rare']
+
+const open = ref(false)
+const types = computed(() => craftTypes(props.bases))
+const own = computed(() => props.bases.find(b => b.name === props.item.base))
+const chosen = ref<string | null>(null)
+const type = computed(() => chosen.value ?? own.value?.category ?? '')
+const typeBases = computed(() => props.bases.filter(b => b.category === type.value))
+function pickType (t: string) {
+  chosen.value = t
+  open.value = true
+}
+function level (v: string | number) {
+  const n = Math.max(1, Math.min(MAX_LEVEL, Math.round(Number(v)) || 1))
+  if (n !== props.item.itemLevel) emit('level', n)
+}
+const close = () => { open.value = false; chosen.value = null }
+onMounted(() => window.addEventListener('click', close))
+onBeforeUnmount(() => window.removeEventListener('click', close))
+</script>
+
+<style module>
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
+.lab { font-family: var(--w-head); color: var(--w-text-dim); font-size: var(--w-fs-sm); }
+.type { width: auto; max-width: 12rem; }
+.pop { position: relative; }
+.baseBtn { display: inline-flex; align-items: center; gap: var(--w-s1); max-width: 16rem; }
+.menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 24rem; padding: var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: var(--w-surface, #15120d); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+.num { width: 4rem; text-align: center; }
+.range { width: 7rem; accent-color: var(--w-accent); }
+.quick { display: inline-flex; gap: 2px; }
+.rarity { display: inline-flex; gap: 2px; }
+.normal.rOn { color: var(--w-rarity-normal, #c8c8c8); border-color: currentColor; }
+.magic.rOn { color: var(--w-rarity-magic, #8888ff); border-color: currentColor; }
+.rare.rOn { color: var(--w-rarity-rare, #ffff77); border-color: currentColor; }
+</style>

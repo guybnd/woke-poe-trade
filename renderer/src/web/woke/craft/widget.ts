@@ -18,6 +18,9 @@ export interface CraftWidget extends Widget {
   action: string | null
   // Active omens, by name.
   omens: string[]
+  // The base and item level last set up or started from scratch.
+  lastBase: string | null
+  lastLevel: number | null
 }
 
 export function initCraftWidget (wmId: number): CraftWidget {
@@ -33,6 +36,8 @@ export function initCraftWidget (wmId: number): CraftWidget {
     hotkey: CRAFT_DEFAULT_KEY,
     pinned: false,
     action: null,
-    omens: []
+    omens: [],
+    lastBase: null,
+    lastLevel: null
   }
 }
