@@ -133,15 +133,15 @@
           <div v-if="veiled && !item.corrupted" :class="$style.well" data-craft-well>
             <div :class="$style.wellTop">
               <b :class="$style.wellName">Well of Souls</b>
-              <span class="w-dim grow" :class="$style.small">{{ wellText }}</span>
+              <span class="w-dim grow" :class="$style.small">{{ well ? 'Keep one' : '' }} <i :class="$style.help" :title="wellText">?</i></span>
               <button v-if="!well" class="w-btn w-btn--primary" :disabled="!wellPool.length" data-craft-reveal @click="drawWell(false)">Reveal: show three</button>
               <button v-else-if="!well.echoed" v-item-tip="{ name: 'Omen of Abyssal Echoes' }" class="w-btn" data-craft-echo @click="drawWell(true)">Reroll the three (Abyssal Echoes)</button>
             </div>
             <div v-if="well" :class="$style.wellOpts">
               <button v-for="m in well.opts" :key="m.name + m.text" :class="$style.wellOpt" data-craft-reveal-opt @click="pickReveal(m)">
-                <span :class="$style.lord" :style="{ color: lordColour(m) }">{{ lordName(m) }} · {{ m.gen }}</span>
-                <CraftText :text="m.text.replace(/\n/g, ' / ')" />
-                <span class="w-dim" :class="$style.small">Keep this one</span>
+                <span :class="[$style.chip, $style.badge]" :style="{ '--tone': lordColour(m) }">{{ lordName(m) }}</span>
+                <span :class="$style.wellText"><span v-for="(l, j) in m.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
+                <span :class="$style.keep">Keep</span>
               </button>
             </div>
           </div>
@@ -557,6 +557,7 @@ function slam () {
   fx.value = { x: lastMouse.x, y: lastMouse.y, key: Date.now(), name: a.name }
   setTimeout(() => { if (fx.value && Date.now() - fx.value.key >= 500) fx.value = null }, 520)
   use()
+  if (a.op === 'desecrate') drop()
 }
 let lastShownCheck = 0
 function track (e: MouseEvent) {
@@ -972,9 +973,13 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }
 .wellName { font-family: var(--w-head); color: var(--w-mod-desecrated); }
-.wellOpts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--w-s2); }
-.wellOpt { text-align: left; display: flex; flex-direction: column; gap: var(--w-s1); padding: var(--w-s2); border: 1px solid var(--w-border); border-radius: var(--w-r-md); font-size: var(--w-fs-sm); overflow-wrap: anywhere; animation: rise 0.4s ease-out; }
-.wellOpt:hover { border-color: var(--w-mod-desecrated); }
+.wellOpts { display: flex; flex-direction: column; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+.wellOpt { text-align: left; display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: var(--w-s2); font-size: var(--w-fs-md); animation: rise 0.4s ease-out; }
+.wellOpt + .wellOpt { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.wellOpt:hover { background: rgba(197, 139, 255, 0.12); }
+.wellText { min-width: 0; text-align: center; }
+.keep { font-size: var(--w-fs-xs); font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--w-mod-desecrated); color: var(--w-mod-desecrated); }
+.wellOpt:hover .keep { background: var(--w-mod-desecrated); color: #1a1222; }
 .lord { font-weight: 700; font-size: var(--w-fs-xs); }
 .filters { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-s2) var(--w-s4); align-items: start; }
