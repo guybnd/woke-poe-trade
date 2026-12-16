@@ -36,6 +36,8 @@ test('PoE 1, Standard: the fractured tag switches the fracture, not the row', as
 })
 
 test('PoE 2, Standard: the fractured tag switches the fracture, not the row', async ({ overlay }) => {
+  // PoE 2's league list, or the price check stops at "Failed to load leagues".
+  await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
   await overlay.boot({ game: 'poe2', patch: rows })
   await overlay.copyItem('poe2/FracturedFireResBody.txt')
   const win = overlay.page.locator('#price-window')
