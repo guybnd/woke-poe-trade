@@ -1,0 +1,1 @@
+- Craft's essence list shows each essence type once, at the best rank your item takes, with the other ranks folded under it. Every essence says whether it adds a prefix or a suffix.
