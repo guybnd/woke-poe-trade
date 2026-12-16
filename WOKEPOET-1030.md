@@ -44,11 +44,22 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-16T13:06:41.590Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-16T13:08:38.102Z'
+    comment: >-
+      Built on branch rare-unid-view (wt\rare-unid-view): rare-try.ts +
+      RareTryCard.vue, This item / As unidentified tabs on SampleCard, What's
+      new line, release note. rare-try.test.ts 4/4 (PoE 1 + PoE 2), news.test
+      15/15, ci-scope 14/14. New fake-game spec altf-rare-try.spec.ts; first
+      cloud check running. Bias = the base rank (the needle drags through
+      ranks); Rare weights has no separate per-base bias %.
+    id: a-2026-12-16t13-08-38-102z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-16T13:06:41.590Z'
-  expiresAt: '2026-12-16T13:36:41.590Z'
+  expiresAt: '2026-12-16T13:38:38.522Z'
 ---
 > **TL;DR:** On the rare card, a switch "This item / As unidentified" that shows the base as an unidentified drop you set up yourself (drop tier, item level, links, influence and other scored flags), with base rank, a draggable bias needle and the score vs the line. Trying a drop saves nothing; rank and bias do.
 
