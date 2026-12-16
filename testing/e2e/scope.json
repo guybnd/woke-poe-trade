@@ -80,6 +80,10 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-fixes.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/woke/craft/"
+  ],
   "craft.spec.ts": [
    "renderer/public/data/craft-mods.json",
    "renderer/public/data/poe2/mod-tiers.json",
