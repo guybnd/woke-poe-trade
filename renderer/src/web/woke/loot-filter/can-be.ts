@@ -36,6 +36,9 @@ export function canBeRows (list: readonly DropUnique[], avg: number, mult: numbe
   // then the rest); the rest by price, the average among them.
   const drops = rows.filter(u => !u.noDrop).sort((a, b) => b.chaos - a.chaos)
   const rest = rows.filter(u => u.noDrop).sort((a, b) => Number(Boolean(b.boss)) - Number(Boolean(a.boss)) || b.chaos - a.chaos)
+  // One unique in the average is its own price: no Average row to repeat it
+  // (Guy 2026-12-16, the Briskwrap card).
+  if (rows.filter(r => r.counted && !r.noDrop).length === 1) return [...drops, ...rest]
   const at = drops.findIndex(u => u.chaos < avg)
   drops.splice(at < 0 ? drops.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg), chance: '', counted: true, chase: false, out: false })
   return [...drops, ...rest]

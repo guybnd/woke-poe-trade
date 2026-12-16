@@ -11,8 +11,11 @@
          lands, the price. -->
     <div :class="$style.crumb" role="group" aria-label="What your changes cover" data-currency-card-rule>
       <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab" data-currency-card-level="all"><i class="fas fa-lock" aria-hidden="true" /> All loot</span>
+      <!-- A page and section of one name (Uniques › Uniques) read once (Guy 2026-12-16). -->
+      <template v-if="pageName !== catName || pageCustom">
       <span class="w-faint">›</span>
       <span :class="[$style.cr, $style.ro]" :title="`${pageName}: its steps change on the Loot tab${pageCustom ? ' (Custom)' : ''}`" data-currency-card-level="page">{{ pageName }}<i v-if="pageCustom" :class="$style.dot" aria-label="Custom" /></span>
+      </template>
       <span class="w-faint">›</span>
       <button type="button" :class="[$style.cr, { [$style.on]: level === 'sec' }]" :aria-pressed="level === 'sec'" :title="`Change every item in ${catName}${secCustom ? ' (Custom)' : ''}`" data-currency-card-level="sec" @click="level = 'sec'">{{ catName }}<i v-if="secCustom" :class="$style.dot" aria-label="Custom" /></button>
       <span class="w-faint">›</span>

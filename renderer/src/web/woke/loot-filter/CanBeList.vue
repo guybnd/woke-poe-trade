@@ -8,7 +8,7 @@
     <template v-for="u in rows" :key="u.key">
       <div v-if="u.avg" :class="[$style.uqRow, $style.avg]" data-currency-card-avg>
         <span /><span />
-        <span :class="$style.uqName">Average drop (what the filter uses)</span>
+        <span :class="$style.uqName" title="The average drop: what the filter prices the base by">Average</span>
         <span :class="$style.uqNum" />
         <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
         <span :class="$style.uqStep">{{ CSTEP_NAMES[u.step] }}</span>
@@ -16,7 +16,7 @@
       <label v-else-if="u.noDrop && u.boss" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop data-currency-card-boss
         title="Only a boss drops it, so it's left out of the average. Tick it while you farm that boss to count it in this base's price.">
         <input type="checkbox" :checked="Boolean(u.bossIn)" :aria-label="`Count ${u.name} in the average while you farm its boss`" data-loot-boss-in @change="emit('bossIn', u.name)">
-        <WIcon :item="u.name" ns="UNIQUE" size="sm" />
+        <WIcon :item="u.name" ns="UNIQUE" size="md" />
         <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
         <span :class="[$style.uqNum, $style.boss]"><i class="fas fa-skull" aria-hidden="true" /> boss only</span>
         <span :class="$style.uqNum">{{ u.chaos > 0 ? chaosText(u.chaos) : '–' }}</span>
@@ -24,7 +24,7 @@
       </label>
       <div v-else-if="u.noDrop" :class="[$style.uqRow, $style.noDrop]" data-currency-card-no-drop>
         <span />
-        <WIcon :item="u.name" ns="UNIQUE" size="sm" />
+        <WIcon :item="u.name" ns="UNIQUE" size="md" />
         <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
         <span :class="$style.uqNum"><span :class="$style.chip" title="Drops only from a special source, never at random, so it's not in the average">can't drop</span></span>
         <span :class="$style.uqNum">{{ u.chaos > 0 ? chaosText(u.chaos) : '–' }}</span>
@@ -33,7 +33,7 @@
       <label v-else :class="[$style.uqRow, { [$style.uqOut]: !u.counted }]" :title="u.bossIn ? 'A boss drop you count in while you farm that boss' : u.chase ? 'Chase (T0): never in the average, the base shows in Chase uniques' : u.out ? 'Left out of the average' : 'Counted in the average'">
         <input v-if="u.bossIn" type="checkbox" :checked="true" :aria-label="`Stop counting ${u.name}, a boss drop, in the average`" data-loot-boss-in @change="emit('bossIn', u.name)">
         <input v-else type="checkbox" :checked="!u.out" :disabled="u.chase && !u.out" :aria-label="`Count ${u.name} in the average`" data-loot-not-avg @change="emit('notAvg', u.name)">
-        <WIcon :item="u.name" ns="UNIQUE" size="sm" />
+        <WIcon :item="u.name" ns="UNIQUE" size="md" />
         <span v-item-tip="{ name: u.name }" :class="$style.uqName">{{ u.name }}</span>
         <span :class="[$style.uqNum, { [$style.boss]: u.bossIn }]"><template v-if="u.bossIn"><i class="fas fa-skull" aria-hidden="true" /> </template>{{ u.chase ? 'chase' : u.out ? 'left out' : u.chance }}</span>
         <span :class="$style.uqNum">{{ chaosText(u.chaos) }}</span>
@@ -60,8 +60,9 @@ const HELP = `Every unique this base can drop as, with its chance, price and the
 </script>
 
 <style module>
-.uq { display: flex; flex-direction: column; gap: 1px; font-size: var(--w-fs-sm); }
-.uqRow { display: grid; grid-template-columns: 16px var(--w-icon-sm) minmax(0, 1fr) auto 3.6em 3.6em; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; }
+/* Unique art is tall: a bigger box so it reads (Guy 2026-12-16). */
+.uq { --w-icon-md: 28px; display: flex; flex-direction: column; gap: 1px; font-size: var(--w-fs-sm); }
+.uqRow { display: grid; grid-template-columns: 16px var(--w-icon-md) minmax(0, 1fr) auto 3.6em 3.6em; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; }
 .uqRow input { accent-color: #c8a565; margin: 0; }
 .head { display: inline-flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); cursor: default; }
 .uqName { color: #af6025; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,6 +2,8 @@
   <WPanel ref="panel" :keys="windowKeys.help" title="Filter rule for this item" size-key="sample" width="27rem" max-height="85vh">
     <template #actions>
       <span class="w-faint text-xs">{{ store.doc.value?.version ?? '' }}</span>
+      <!-- One switch for every (i) on the card, off by default (Guy 2026-12-16). -->
+      <button type="button" class="w-icon-btn" :class="{ [$style.helpOn]: helpOn }" :aria-pressed="helpOn" :title="helpOn ? 'Hide the help icons' : 'Show a help icon on each part'" aria-label="Help icons" data-altf-help @click="helpOn = !helpOn"><i class="fas fa-info-circle" aria-hidden="true" /></button>
     </template>
 
     <template v-if="store.wrongFilterInGame.value" #banner>
@@ -20,9 +22,14 @@
 
     <!-- The first Alt+F's three cards (filter-tour.ts, Guy's F1). -->
     <TourCard v-if="altfTour" :steps="ALTF_TOUR_STEPS" :tour="ALTF_TOUR" label="Alt+F tour" :scope="`#widget-${config.wmId} `" need-first data-altf-tour @end="altfTour = false" />
-    <div :class="$style.body">
+    <div :class="[$style.body, { [$style.noHelp]: !helpOn }]">
       <div class="flex items-center gap-2">
-        <span :class="$style.itemName" class="w-trunc grow" data-no-item-tip="the item the player is checking, which they are hovering in game">{{ facts.name || facts.baseType }}</span>
+        <!-- The item: its art, its name in its rarity's colour, its base under it (Guy 2026-12-16). -->
+        <WIcon :item="iconName" :ns="iconNs" size="lg" :class="$style.itemIcon" data-altf-icon />
+        <span class="grow min-w-0 flex flex-col" data-no-item-tip="the item the player is checking, which they are hovering in game">
+          <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" class="w-trunc" data-altf-name>{{ titleName }}</span>
+          <span v-if="subName" class="text-xs w-dim w-trunc" data-altf-base>{{ subName }}</span>
+        </span>
         <button v-if="cardRow && canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" data-currency-card-goto @click="goToRule">
           <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
         </button>
@@ -44,15 +51,17 @@
           </button>
         </div>
         <div class="text-xs w-dim">{{ whyLine }}</div>
-        <div v-for="u in match.uncertain.slice(0, 2)" :key="u.block.index" class="text-xs" style="color: var(--w-warn);">
-          Might be caught earlier by {{ placeOf(u.block) }} (can't tell {{ unknownKeys(u).join(', ') }} from the copy).
-        </div>
       </div>
-      <template v-else>
-        <div v-for="u in match.uncertain.slice(0, 2)" :key="u.block.index" class="text-xs" style="color: var(--w-warn);">
-          Might be caught earlier by {{ placeOf(u.block) }} (can't tell {{ unknownKeys(u).join(', ') }} from the copy).
-        </div>
-      </template>
+
+      <!-- Rules above that may catch it first, when the copy doesn't say (Vaal...): one chip, the rules on click (Guy 2026-12-16). -->
+      <div v-if="match.uncertain.length" :class="$style.maybe" data-altf-maybe>
+        <button type="button" :class="$style.maybeChip" :aria-expanded="maybeOpen" :title="maybeTip" data-altf-maybe-chip @click="maybeOpen = !maybeOpen">
+          <i class="fas fa-exclamation-triangle" aria-hidden="true" /> {{ maybeLabel }}
+        </button>
+        <template v-if="maybeOpen">
+          <WChip v-for="u in match.uncertain" :key="u.block.index" clickable :title="`Open ${placeOf(u.block)}`" @click="openBlock(u.block)">{{ placeOf(u.block) }}</WChip>
+        </template>
+      </div>
 
       <CurrencyCard v-if="isCurrency" :store="store" :config="config" :name="facts.baseType ?? facts.name" :stack="facts.stackSize ?? 1"
         :gem="/ Gems$/.test(facts.itemClass ?? '') ? { level: facts.gemLevel ?? 1, quality: facts.quality ?? 0, corrupted: !!facts.corrupted } : null" :rule="match.final?.block.conditions ?? null" :facts="facts"
@@ -186,7 +195,7 @@ import { useCardUndo } from './card-undo'
 import { cardShown, runCardKey, useCardKeys } from './card-keys'
 import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
-import { WPanel, WBanner, WButton, WSegmented, WChip, WKbd, openMenu, toast } from '../ui'
+import { WPanel, WBanner, WButton, WSegmented, WChip, WIcon, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
 import { basePrice } from './economy'
 import { baseTipRef } from './base-tip'
@@ -196,7 +205,7 @@ import { hasSpecialLabel, hideFromLabel, isPlainTier, levelStates, ladderLabel, 
 import LabelPreview from './LabelPreview.vue'
 import CondList from './CondList.vue'
 import LevelGrid from './LevelGrid.vue'
-import { unknownKeys } from './rule-conds'
+import { maybeLabel as maybeLabelOf, unknownKeys } from './rule-conds'
 import DropUniques from './DropUniques.vue'
 import StyleEditor from './StyleEditor.vue'
 import type { LootFilterStore } from './store'
@@ -298,6 +307,32 @@ const TourCard = defineAsyncComponent(() => import('../shared/TourCard.vue'))
 // The first Alt+F's cards (Guy's F1): once, then never again.
 const altfTour = ref(!hintsOff() && !isHintDone(ALTF_TOUR))
 const base = computed(() => props.facts.baseType ?? '')
+
+// ---- the item head ----
+// "Briskwrap Rhoahide Coat": the name on top, the base under it.
+const named = computed(() => {
+  const f = props.facts
+  const full = f.name || f.baseType || ''
+  if ((f.rarity === 'Unique' || f.rarity === 'Rare') && f.baseType && full.endsWith(` ${f.baseType}`)) return { title: full.slice(0, -f.baseType.length - 1), sub: f.baseType }
+  return { title: full, sub: '' }
+})
+const titleName = computed(() => named.value.title)
+const subName = computed(() => named.value.sub)
+// An identified unique has its own art; anything else (an unidentified unique too) its base's.
+const uniqueArt = computed(() => props.facts.rarity === 'Unique' && !!named.value.sub)
+const iconName = computed(() => uniqueArt.value ? named.value.title : (props.facts.baseType || props.facts.name))
+const iconNs = computed(() => uniqueArt.value ? 'UNIQUE' as const : 'ITEM' as const)
+const rarityKey = computed(() => ({ Unique: 'unique', Rare: 'rare', Magic: 'magic' } as Record<string, string>)[props.facts.rarity ?? ''] ?? '')
+const helpOn = useFold('alt-f.help')
+
+// ---- rules above that may catch it first ----
+const maybeOpen = ref(false)
+const maybeLabel = computed(() => maybeLabelOf(props.match.uncertain))
+const maybeTip = computed(() => props.match.uncertain.map(u => `Might be caught earlier by ${placeOf(u.block)} (the copy doesn't say ${unknownKeys(u).join(', ')})`).join('\n'))
+function openBlock (b: { type: string | null, tier: string | null }) {
+  if (b.type && b.tier && !b.tier.startsWith('#')) emit('open-editor', { type: b.type, tier: b.tier })
+  else emit('open-editor')
+}
 
 // The NeverSink rule behind an own rule, so moves and tier edits still work.
 const ownEdit = computed(() => props.config.edits.find(e => e.kind === 'item' && e.id === final.value.editId) as Extract<typeof props.config.edits[number], { kind: 'item' }> | undefined)
@@ -677,6 +712,22 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
 .itemName {
   font-family: var(--w-head);
   font-size: var(--w-fs-lg);
+  line-height: 1.15;
+}
+.unique { color: #af6025; }
+.rare { color: #ffff77; }
+.magic { color: #8888ff; }
+.itemIcon { --w-icon-lg: 40px; flex: none; object-fit: contain; }
+/* The (i) icons show only while the title's help switch is on. */
+.noHelp :global(.w-info) { display: none; }
+.helpOn { color: var(--w-accent); }
+.maybe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: -4px; }
+.maybeChip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--w-warn) 55%, transparent);
+  background: color-mix(in srgb, var(--w-warn) 12%, transparent);
+  color: var(--w-warn); font-size: var(--w-fs-xs); font-weight: 600; cursor: pointer;
 }
 .section {
   display: flex;
