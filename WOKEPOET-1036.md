@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-16T14:35:41.981Z'
     comment: Created ticket.
+    id: a-2026-12-16t14-35-41-981z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T14:38:27.082Z'
+    comment: Updated implementation link.
+    id: a-2026-12-16t14-38-27-082z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1636'
 ---
 > **TL;DR:** From Strict up, white and magic flasks, charms and tinctures under 20% quality hide from area level 75. Quality ones and uniques still show.
 
