@@ -213,7 +213,13 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
         o.mode = 'none'
         o.adds = linesOf(list, null)
         o.notes.push('Desecrated modifiers have no published weights: no chances.')
-        if (!list.length) return refuse(o, 'No desecrated modifier fits this item.')
+        if (!list.length) {
+          // Usually the item level: every desecrated mod for this gear starts higher.
+          const low = Math.min(...candidates(pool.desecrated, s, { ...f, itemLevel: 100 }).map(m => m.level))
+          return refuse(o, Number.isFinite(low) && low > item.itemLevel
+            ? `Desecrated modifiers need item level ${low}; this one is ${item.itemLevel}.`
+            : 'No desecrated modifier fits this item.')
+        }
         return o
       }
       const all = candidates(pool.mods, s, f)

@@ -241,6 +241,19 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(rows.every(x => x.badge)).toBe(true)
   })
 
+  it('each kind of rare with room takes its own bone (Jawbone weapons, Rib armour)', () => {
+    Data.useGameData('poe2')
+    for (const rel of ['poe2/HighDamageRareItem.txt', 'poe2/RareFlail.txt', 'poe2/ArmourHighValueRareItem.txt', 'poe2/RareBuckler.txt', 'poe2/RareFocus.txt']) {
+      const { item, pool } = read('poe2', poe2File, rel)
+      const b = POE2_ACTIONS.find(a => a.op === 'desecrate' && a.name.startsWith('Preserved') && a.classes!.test(item.itemClass))!
+      const free = freeOf(item)
+      const o = outcomeOf(item, pool, b)
+      // Greyed only for a real reason: no room (or no mod at this item level).
+      if (free.prefix + free.suffix > 0) expect(o.ok, `${rel}: ${o.why}`).toBe(true)
+      else expect(o.why).toMatch(/No free/)
+    }
+  })
+
   it('a bone needs room: none on a ring with both sides full', () => {
     const { item, pool } = p2.ring
     const full = press(item, pool, act(POE2_ACTIONS, 'exalt'), [], seeded(14), { game: 'poe2' })!.item

@@ -60,6 +60,12 @@ function loadCursor (src: string) {
       if (img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src)
     }
   }
+  // The CDN sends no CORS header: use the picture as it is (64 px, under the 128 px limit).
+  img.onerror = () => {
+    const plain = new Image()
+    plain.onload = () => { if (plain.naturalWidth <= 128 && plain.naturalHeight <= 128) useCursor(src) }
+    plain.src = src
+  }
   img.src = src
 }
 
