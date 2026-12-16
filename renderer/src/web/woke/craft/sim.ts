@@ -6,7 +6,7 @@ import type { CraftAction, CraftOmen } from './actions'
 import { essenceOutcome, limitsFor, outcomeOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
-import { familyParts } from './pool'
+import { familyParts, template } from './pool'
 
 export type Random = () => number
 
@@ -21,6 +21,10 @@ export interface SimItem extends CraftItem {
   sockets: number
   // Corrupted enchantment added by a Vaal Orb here.
   enchant: string | null
+  // A second one, from an Architect's Orb (PoE 2).
+  enchant2?: string | null
+  // An Architect's Orb that failed: the item is gone.
+  destroyed?: boolean
 }
 
 export interface Step {
@@ -151,7 +155,17 @@ function removable (item: SimItem, pool: ModPool, action: CraftAction, omens: Cr
 export interface PressResult { item: SimItem, note: string, odds: string }
 
 /** One press of `action` on the item: a real result, drawn at random. null when it can't be used. */
-export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2', socketable?: boolean }): PressResult | null {
+export interface PressExtra {
+  corruptions?: string[]
+  game: 'poe1' | 'poe2'
+  socketable?: boolean
+  // The Vaal Orb's outcomes for this item (corruptShape).
+  shape?: CorruptShape
+}
+
+export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: PressExtra): PressResult | null {
+  if (item.destroyed) return null
+  if (action.op === 'architect') return architect(item, rnd, extra)
   if (item.corrupted) return null
   const check = outcomeOf(item, pool, action, omens)
   if (!check.ok) return null
@@ -217,7 +231,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
     case 'values':
       return {
-        item: { ...item, mods: item.mods.map(m => m.mod && !m.unrevealed ? { ...m, lines: rerolled(m, rnd) } : m) },
+        item: { ...item, mods: item.mods.map(m => (m.mod || m.unique) && !m.unrevealed ? { ...m, lines: rerolled(m, rnd) } : m) },
         note: 'Rerolled every number within its tier',
         odds: 'Each number anywhere in its tier'
       }
@@ -264,15 +278,34 @@ export function freeOf (item: CraftItem): Record<Gen, number> {
   return { prefix: Math.max(0, l.prefix - used.prefix), suffix: Math.max(0, l.suffix - used.suffix) }
 }
 
-/** The Vaal Orb's outcomes, as the window lists them. Their odds aren't in our data. */
-export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], socketable = true): Array<{ id: string, label: string, list?: string[] }> {
+/** What a Vaal Orb can do to this item (PoE 2, 1.0; see scratch research). */
+export interface CorruptShape {
+  // Armour, shields, foci and martial weapons: +1 augment socket past the limit.
+  socketable: boolean
+  // Wands, staves, flasks and charms: quality up to 23% instead.
+  qualityUp: boolean
+  // A unique: its values multiplied (×0.78–1.22) instead of mods rerolled.
+  unique: boolean
+}
+// Maxroll's 1.0 corruption page: caster weapons, flasks and charms get quality, not a socket.
+const QUALITY_UP = /^(?:Wands|Staves|Life Flasks|Mana Flasks|Flasks|Charms)$/
+export function corruptShape (itemClass: string, rarity: string, hasRunes: boolean): CorruptShape {
+  const qualityUp = QUALITY_UP.test(itemClass)
+  return { socketable: hasRunes && !qualityUp, qualityUp, unique: rarity === 'unique' }
+}
+
+/** The Vaal Orb's outcomes, as the window lists them. Their odds aren't published. */
+export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape | boolean = true): Array<{ id: string, label: string, list?: string[] }> {
   if (game === 'poe2') {
-    // A socket only where runes go: not on flasks, charms, jewels or jewellery.
+    const sh: CorruptShape = typeof shape === 'boolean' ? { socketable: shape, qualityUp: false, unique: false } : shape
     return [
       { id: 'none', label: 'No change: only Corrupted' },
       { id: 'enchant', label: 'Gains a corrupted enchantment', list: enchants },
-      { id: 'reroll', label: 'Up to half of its modifiers rerolled' },
-      ...(socketable ? [{ id: 'socket', label: 'Gains a rune socket' }] : [])
+      sh.unique
+        ? { id: 'multiply', label: 'Each modifier\'s values ×0.78–1.22 (can pass its range)' }
+        : { id: 'reroll', label: '1 to 3 modifiers rerolled' },
+      ...(sh.socketable ? [{ id: 'socket', label: 'Gains an augment socket, past the limit' }] : []),
+      ...(sh.qualityUp ? [{ id: 'quality', label: 'Quality raised, up to 23%' }] : [])
     ]
   }
   return [
@@ -283,9 +316,36 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], sock
   ]
 }
 
-function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruptions?: string[], game: 'poe1' | 'poe2', socketable?: boolean }): PressResult {
-  const odds = 'Which outcome: not in our data, each taken as equally likely'
-  const list = corruptOutcomes(extra.game, extra.corruptions ?? [], extra.socketable ?? true).filter(o => o.id !== 'enchant' || o.list?.length)
+/** Architect's Orb (PoE 2): on a corrupted item, a second corruption
+ *  enchantment or the item destroyed. Guides give 50/50 (unpublished). */
+function architect (item: SimItem, rnd: Random, extra: PressExtra): PressResult | null {
+  if (!item.corrupted || item.enchant2) return null
+  const odds = 'Half the time each, by guides (GGG publishes no odds)'
+  if (rnd() < 0.5) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
+  const list = (extra.corruptions ?? []).filter(e => template(e) !== template(item.enchant ?? ''))
+  if (!list.length) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
+  const e = rollText(one(list, rnd), rnd)
+  return { item: { ...item, enchant2: e }, note: `Architect's Orb: gained ${e}`, odds }
+}
+
+/** A unique's values after the Vaal outcome: each number times one factor per mod, its range kept. */
+export function multiplied (m: ItemMod, k: number): ItemMod {
+  const times = (v: string) => {
+    const n = Number(v)
+    const out = Math.abs(n) >= 10 || Number.isInteger(n) ? Math.round(n * k) : Math.round(n * k * 10) / 10
+    // A 1 never drops to 0 (0.2.0).
+    return String(Math.abs(n) >= 1 && out === 0 ? Math.sign(n) : out)
+  }
+  return {
+    ...m,
+    lines: m.lines.map(l => l.replace(/(-?\d+(?:\.\d+)?)(\(-?[\d.]+-?-?[\d.]+\))?/g, (all, v: string, range?: string) => `${times(v)}${range ?? ''}`))
+  }
+}
+
+function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra): PressResult {
+  const odds = 'Which outcome: not published, each taken as equally likely'
+  const shape = extra.shape ?? { socketable: extra.socketable ?? true, qualityUp: false, unique: item.rarity === 'unique' }
+  const list = corruptOutcomes(extra.game, extra.corruptions ?? [], shape).filter(o => o.id !== 'enchant' || o.list?.length)
   const o = one(list, rnd)
   const done: SimItem = { ...item, corrupted: true }
   switch (o.id) {
@@ -293,10 +353,18 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruption
       const e = one(o.list!, rnd)
       return { item: { ...done, enchant: rollText(e, rnd) }, note: `Corrupted: gained ${rollText(e, rnd)}`, odds }
     }
+    case 'multiply': {
+      const mods = item.mods.map(m => m.unrevealed ? m : multiplied(m, 0.78 + rnd() * 0.44))
+      return { item: { ...done, mods }, note: 'Corrupted: each modifier\'s values multiplied (×0.78–1.22)', odds }
+    }
+    case 'quality': {
+      const q = Math.min(23, Math.max(item.quality, 20) + 1 + Math.floor(rnd() * 3))
+      return { item: { ...done, quality: q }, note: `Corrupted: quality to ${q}%`, odds }
+    }
     case 'reroll': {
-      // Up to half of the explicit mods replaced by new ones (fractured ones stay).
+      // 1 to 3 of the explicit mods replaced by new ones (fractured ones stay).
       const can = item.mods.filter(m => !m.fractured && !m.unrevealed)
-      const k = Math.max(1, 1 + Math.floor(rnd() * Math.max(1, Math.floor(can.length / 2))))
+      const k = 1 + Math.floor(rnd() * 3)
       let next: SimItem = { ...item }
       const gone: ItemMod[] = []
       for (let i = 0; i < k && can.length; i++) gone.push(can.splice(Math.floor(rnd() * can.length), 1)[0])
@@ -309,7 +377,7 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: { corruption
       return { item: { ...next, corrupted: true }, note: `Corrupted: ${gone.length} modifier${gone.length === 1 ? '' : 's'} rerolled`, odds }
     }
     case 'socket':
-      return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained a rune socket', odds }
+      return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained an augment socket', odds }
     case 'brick': {
       let next: SimItem = { ...done, corrupted: false, mods: item.mods.filter(m => m.fractured) }
       for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {

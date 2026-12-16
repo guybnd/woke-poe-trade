@@ -186,6 +186,13 @@ function removable (item: CraftItem, omens: readonly CraftOmen[]): ItemMod[] {
 export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, omens: CraftOmen[] = []): Outcome {
   const o = blank(action, omens, item)
   if (item.rarity === 'unique' && !action.takes.includes('unique')) return refuse(o, "Can't be used on a Unique item.")
+  if (action.op === 'architect') {
+    if (!item.corrupted) return refuse(o, 'Takes a corrupted item.')
+    if ((item as { enchant2?: string | null }).enchant2) return refuse(o, 'Already corrupted twice.')
+    o.mode = 'none'
+    o.notes.push('Half the time a second corruption enchantment, half the time the item is destroyed (guides; GGG publishes no odds).')
+    return o
+  }
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)

@@ -23,6 +23,8 @@ export interface ItemMod {
   unrevealed: boolean
   // The data's mod, when found: its family keeps others of the family out.
   mod?: CraftMod
+  // A unique's own modifier ("{ Unique Modifier }"): fixed, no tier, no side.
+  unique?: boolean
   // An unrevealed mod the Craft tool's simulator added: what the bone allows at the Well.
   veil?: { lord?: string, minLevel?: number }
 }
@@ -37,6 +39,8 @@ export interface CraftItem {
   corrupted: boolean
   mirrored: boolean
   fractured: boolean
+  // Quality in %, as the copy shows it.
+  quality: number
   mods: ItemMod[]
   // The data's kind of gear ("Helmets_str_int"), null for one it has no list for.
   kind: string | null
@@ -54,7 +58,7 @@ const RARITY: Partial<Record<ItemRarity, Rarity>> = {
 // { Fractured Crafted Suffix Modifier "of Calamity" (Tier: 3) — Attack, Critical }
 // { Master Crafted Prefix Modifier "Upgraded" (Rank: 2) — Life }
 // { Desecrated Prefix Modifier "Abyssal" (Tier: 1) }, { Unrevealed Desecrated Suffix Modifier }
-const HEADER = /^\{ (?<kinds>[^"{}]*?)\b(?<gen>Prefix|Suffix) Modifier(?: "(?<name>[^"]*)")?(?: \((?:Tier|Rank): (?<tier>\d+)\))?(?: [—-] (?<tags>[^}]*))? \}$/
+const HEADER = /^\{ (?<kinds>[^"{}]*?)\b(?<gen>Prefix|Suffix|Unique) Modifier(?: "(?<name>[^"]*)")?(?: \((?:Tier|Rank): (?<tier>\d+)\))?(?: [—-] (?<tags>[^}]*))? \}$/
 
 // The copy's "Item Class:" -> the game's class name the data uses (PoE 2's runes, corruption list).
 const CLASS_NAMES: Record<string, string> = {
@@ -74,7 +78,8 @@ export function readItemMods (text: string): ItemMod[] {
       if (!m?.groups) continue
       const kinds = m.groups.kinds.toLowerCase()
       current = {
-        gen: m.groups.gen === 'Prefix' ? 'prefix' : 'suffix',
+        gen: m.groups.gen === 'Suffix' ? 'suffix' : 'prefix',
+        ...(m.groups.gen === 'Unique' ? { unique: true } : {}),
         name: m.groups.name ?? '',
         tier: m.groups.tier ? Number(m.groups.tier) : undefined,
         lines: [],
@@ -129,6 +134,7 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
     corrupted: item.isCorrupted,
     mirrored: item.isMirrored ?? false,
     fractured: item.isFractured ?? false,
+    quality: Number(/^Quality: \+(\d+)%/m.exec(text)?.[1] ?? 0),
     mods: readItemMods(text),
     kind: kindOf(item, file)
   }

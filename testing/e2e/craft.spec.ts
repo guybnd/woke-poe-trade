@@ -196,6 +196,31 @@ test('Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'corrupted enchantment' })).toBeVisible()
 })
 
+test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an Architect\'s Orb', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/UniqueItem.txt', 'poe2')
+  const card = win.locator('[data-craft-card]')
+  await expect(card).toContainText('The Eternal Spark')
+  await expect(card.locator('[data-craft-mod]')).toHaveCount(5)
+  await expect(card).toContainText('increased Energy Shield')
+  // Only what takes a unique is on the rail; no Architect's Orb before corruption.
+  await expect(win.locator('[data-craft-action="divine"]')).toBeVisible()
+  await expect(win.locator('[data-craft-action="exalt"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-action="architect"]')).toHaveCount(0)
+
+  await win.locator('[data-craft-action="divine"]').click()
+  await expect(win.locator('[data-craft-divine]')).toBeVisible()
+  await overlay.page.keyboard.press('Escape')
+
+  // The Vaal Orb on a unique: its values multiplied, not mods rerolled.
+  await win.locator('[data-craft-action="vaal"]').click()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: '×0.78' })).toBeVisible()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'rerolled' })).toHaveCount(0)
+  await overlay.snap('craft-poe2-unique-vaal')
+  await win.locator('[data-craft-drop]').click()
+  await expect(card).toContainText('Corrupted')
+  await expect(win.locator('[data-craft-action="architect"]')).toBeVisible()
+})
+
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2' })
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)

@@ -13,6 +13,7 @@
     <div v-if="defenceProps.length" :class="$style.block" data-craft-defence>
       <div v-for="p in defenceProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
     </div>
+    <div v-if="item.quality" :class="$style.block" data-craft-quality>Quality: <b class="w-num" :style="{ color: AUG }">+{{ item.quality }}%</b></div>
     <div :class="[$style.block, $style.dim]"><span>{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></span></div>
 
     <div v-if="item.sockets" :class="[$style.block, $style.sockets]">
@@ -20,9 +21,11 @@
       <span v-for="(s, i) in socketList" :key="i" :class="[$style.socket, s.fresh && $style.pop]" :style="{ background: s.colour }" :title="s.name" />
     </div>
 
+    <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>Destroyed</div>
     <div v-if="implicits.length || item.enchant" :class="$style.block">
       <div v-for="(l, i) in implicits" :key="i" :class="$style.implicit"><CraftText :text="l" /></div>
       <div v-if="item.enchant" :class="[$style.enchant, fresh && !prev?.enchant && $style.new]"><CraftText :text="item.enchant" /></div>
+      <div v-if="item.enchant2" :class="[$style.enchant, fresh && !prev?.enchant2 && $style.new]" data-craft-enchant2><CraftText :text="item.enchant2" /></div>
     </div>
 
     <div v-if="runeLines.length" :class="$style.block">
@@ -133,6 +136,7 @@ const runeLines = computed(() => {
 })
 
 const tierTag = (m: ItemMod) => {
+  if (m.unique) return ''
   const side = m.gen === 'prefix' ? 'P' : 'S'
   if (m.unrevealed) return `${side} ?`
   if (m.desecrated) return `${side} Des`
@@ -148,7 +152,7 @@ const modRows = computed(() => {
       mod: m as ItemMod | null,
       gen: m.gen,
       tag: tierTag(m),
-      tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
+      tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.unique ? 'var(--w-r-unique, #af6025)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
       state: m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
       anim,
       lines: m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform))
@@ -205,6 +209,7 @@ const openText = computed(() => {
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
 .preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
 .corrupted { color: var(--w-mod-corrupted); font-weight: 600; }
+.destroyed { position: absolute; inset: 40% 10% auto; z-index: 3; padding: var(--w-s2); text-align: center; font-family: var(--w-head); font-size: 1.6em; color: #ff5a4a; border: 2px solid #ff5a4a; background: rgba(20, 0, 0, 0.85); transform: rotate(-6deg); pointer-events: none; }
 .dps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--w-s1) var(--w-s3); border-top: 1px solid var(--w-border); padding-top: var(--w-s1); color: var(--w-text-dim); position: relative; font-size: var(--w-fs-sm); }
 .dps b { color: var(--w-text); }
 .total { font-size: var(--w-fs-md); }

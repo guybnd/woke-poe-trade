@@ -24,6 +24,8 @@ export type Op =
   | 'corrupt'
   // Fractures one random mod (Fracturing Orb).
   | 'fracture'
+  // Architect's Orb: a corrupted item gets a second enchantment or is destroyed (PoE 2).
+  | 'architect'
   // An essence: its guaranteed mod (engine.ts essenceOutcome).
   | 'essence'
   // An abyssal bone: adds an unrevealed desecrated mod (PoE 2).
@@ -95,6 +97,7 @@ export const POE2_ACTIONS: CraftAction[] = [
   { id: 'divine', name: 'Divine Orb', game: 'poe2', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'values', text: 'Randomises the numeric values of the random modifiers on an item' },
   { id: 'fracture', name: 'Fracturing Orb', game: 'poe2', group: 'other', takes: ['rare'], op: 'fracture', minMods: 4, text: 'Fractures a random modifier on a Rare item with at least 4 modifiers, locking it in place' },
   { id: 'vaal', name: 'Vaal Orb', game: 'poe2', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' },
+  { id: 'architect', name: "Architect's Orb", game: 'poe2', group: 'other', takes: ['normal', 'magic', 'rare', 'unique'], op: 'architect', text: 'Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it' },
   // Abyssal bones: a bone per kind of gear, Ancient ones roll level 40+ mods.
   ...bones()
 ]
