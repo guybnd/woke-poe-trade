@@ -9,6 +9,7 @@ import { readCraftItem, matchMods, poe1KindOf, type KindOf } from '@/web/woke/cr
 import { POE1_ACTIONS, POE2_ACTIONS } from '@/web/woke/craft/actions'
 import { press, simItemOf, corruptOutcomes, corruptShape, multiplied, type SimItem } from '@/web/woke/craft/sim'
 import { outcomeOf } from '@/web/woke/craft/engine'
+import { rollRows, divineOutcome, lineTotals } from '@/web/woke/craft/divine'
 
 const DATA = join(__dirname, '../../public/data')
 const poe1File = JSON.parse(readFileSync(join(DATA, 'craft-mods.json'), 'utf8')) as CraftModFile
@@ -52,6 +53,15 @@ describe('Craft on uniques (PoE 2)', () => {
     expect(es).toBeLessThanOrEqual(70)
     // A fixed line stays as it is.
     expect(r.item.mods[1].lines[0]).toBe('40% increased Mana Regeneration Rate while stationary')
+  })
+
+  it('the Divine view lists a unique\'s ranged numbers and the resistance they move', () => {
+    const { item } = load('poe2', 'poe2/UniqueItem.txt')
+    expect(rollRows(item).length).toBeGreaterThanOrEqual(2)
+    const stats = divineOutcome(item, i => lineTotals(i.mods.flatMap(m => m.lines.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '')))), seeded(5), 100)
+    const res = stats.find(s => s.key === 'res')!
+    expect(res.worst).toBe(20)
+    expect(res.best).toBe(30)
   })
 
   it('a Vaal Orb on a unique multiplies its values instead of rerolling mods', () => {

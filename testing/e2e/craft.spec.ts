@@ -207,8 +207,10 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   await expect(win.locator('[data-craft-action="exalt"]')).toHaveCount(0)
   await expect(win.locator('[data-craft-action="architect"]')).toHaveCount(0)
 
+  // The Divine Orb: each ranged number on the unique, and the totals it moves.
   await win.locator('[data-craft-action="divine"]').click()
-  await expect(win.locator('[data-craft-divine]')).toBeVisible()
+  await expect(win.locator('[data-craft-roll]').first()).toBeVisible()
+  await expect(win.locator('[data-craft-divine]')).toContainText('Elemental resistance')
   await overlay.page.keyboard.press('Escape')
 
   // The Vaal Orb on a unique: its values multiplied, not mods rerolled.
