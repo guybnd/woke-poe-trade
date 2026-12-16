@@ -535,7 +535,7 @@ export default defineComponent({
   font-size: var(--w-fs-xs);
   color: var(--w-dim);
 }
-.sideCount { font-family: var(--w-num-face, inherit); font-size: .92em; opacity: .8; }
+.sideCount { font-family: var(--w-num-face, inherit); opacity: .8; }
 .sideLine { flex: 1; border-top: 1px solid var(--w-line); }
 .emptyChip {
   font-family: var(--w-caps-face, inherit);
