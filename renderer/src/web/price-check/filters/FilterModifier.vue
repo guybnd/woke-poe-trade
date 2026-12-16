@@ -22,7 +22,7 @@
             <span v-if="filter.not && miniFilter"
               :class="[$style.tag, $style['tag-not']]">{{ t('filters.tag_not') }}</span>
             <!-- woke: PoE mode wraps long mods in the game's colours, never cut short. -->
-            <span v-if="poeKind" class="w-poe-row-text" :class="`w-poe-k-${poeKind.kind}`" :title="filter.itemTip || filter.tag === 'property' ? undefined : poeKind.label">
+            <span v-if="poeKind" class="w-poe-row-text" :class="`w-poe-k-${poeKind.kind}`">
               <img v-if="poeKind.icon" class="w-poe-icon" :src="poeKind.icon" alt="">
               <span v-else-if="poeKind.corrupted" class="w-poe-corrupt" />
               <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" :ranges="poeRanges?.ranges" :top="poeRanges?.top" />

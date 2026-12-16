@@ -328,7 +328,8 @@ test('a foulborn mod shows in its own colour among the explicit mods', async ({ 
   const foul = win.locator('.w-poe-k-foulborn', { hasText: 'Corrupted Item' })
   await expect(foul).toBeVisible()
   await expect(foul).toHaveCSS('color', 'rgb(232, 136, 156)')
-  await expect(foul).toHaveAttribute('title', 'Foulborn modifier')
+  // Its colour says it; no hover card naming the kind (Guy, 2026-12-17).
+  await expect(foul).not.toHaveAttribute('title')
   await overlay.snap('foulborn mod in poe mode')
 })
 
