@@ -24,7 +24,8 @@ import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
 import { affixTable, idGroups, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
-import { loadBaseRanks } from './base-ranks'
+import { baseRankTable, loadBaseRanks } from './base-ranks'
+import { defaultsStamp } from './defaults-stamp'
 import { gemLinesOf } from './gem-classes'
 import type { FilterDoc, Visibility } from './parse'
 import { addEdit, blocksOf, nextEditId, readStyle } from './edits'
@@ -141,6 +142,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const clusterSig = ref('')
   // The Loot tab's rules, hashed (compose.ts lootSig): prices step these.
   const lootSig = ref('')
+  // The app's shipped defaults (defaults-stamp.ts): an update that changes
+  // them writes the file again by itself. Read after the base ranks load.
+  const defaultsSig = () => defaultsStamp(baseRankTable(), hash)
   // The last build had everything the Loot tab's steps need (compose).
   const lootReady = ref(false)
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
@@ -1296,7 +1300,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (opts.noReload && ((!dirty.value && !sourceChanged.value && !opts.follow) || !mayAutoSave())) return false
     // A follow-up write another one already made (the Loot tab, cluster
     // prices and the net can all ask in one go).
-    if (opts.follow && !dirty.value && !sourceChanged.value && lootSig.value === (cfg().savedLootSig ?? '') && clusterSig.value === (cfg().savedClusterSig ?? '')) return false
+    if (opts.follow && !dirty.value && !sourceChanged.value && lootSig.value === (cfg().savedLootSig ?? '') && clusterSig.value === (cfg().savedClusterSig ?? '') && defaultsSig() === cfg().savedDefaultsSig) return false
     problems.value = validateFilter(doc.value)
     if (problems.value.length) {
       error.value = `Not saved, the game would reject it: ${describeProblem(problems.value[0])}${problems.value.length > 1 ? ` (and ${problems.value.length - 1} more)` : ''}`
@@ -1323,6 +1327,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         user: userSig(),
         cluster: clusterSig.value,
         loot: lootSig.value,
+        defaults: defaultsSig(),
         source: sourceStamp(baseText.value),
         edits: cfg().edits,
         moves: cfg().priceTiers.moves,
@@ -1357,6 +1362,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedExtraSig = written.extra
       cfg().savedClusterSig = written.cluster
       cfg().savedLootSig = written.loot
+      cfg().savedDefaultsSig = written.defaults
       cfg().savedUserSig = written.user
       cfg().savedSettings = written.settings
       cfg().savedStepTs = written.stepTs
@@ -1498,6 +1504,20 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Only on live prices with sticky steps in: before that the Loot tab runs
     // on guesses, or on today's prices with no hold (or review) applied.
     if (!cfg().presets.currency.on || !lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value) return
+    if (!outputSaved.value || dirty.value || !mayAutoSave()) return
+    save({ noReload: true, follow: true }).catch(() => {})
+  }, { flush: 'post' })
+
+  // An update shipped new defaults (base ranks, tuning): they reach the file
+  // by themselves, as prices do, when nothing of yours is unsaved. What you
+  // set stays: the file is built from your settings. A config from before
+  // this (no stamp yet) takes the first one, so today's update reaches it too.
+  // Not before the prices are in: a write then would leave the Loot tab's
+  // rules out (the same wait as the Loot tab's own writes above).
+  watch(() => [doc.value, loading.value, lootReady.value] as const, ([d, busy]) => {
+    if (!d || busy || baseText.value == null) return
+    if (!baseRankTable().r1.length || defaultsSig() === cfg().savedDefaultsSig) return
+    if (cfg().presets.currency.on && (!lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value)) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
     save({ noReload: true, follow: true }).catch(() => {})
   }, { flush: 'post' })

@@ -132,6 +132,8 @@ export interface LootFilterWidget extends Widget {
   savedClusterSig?: string
   // The Loot tab's rules at the last save (store.ts lootSig).
   savedLootSig?: string
+  // The app's shipped defaults at the last save (defaults-stamp.ts).
+  savedDefaultsSig?: string
   // The same without the net's list: your changes, as last saved.
   savedUserSig?: string
   // The poe.ninja snapshot the saved file was built from: its time and league
