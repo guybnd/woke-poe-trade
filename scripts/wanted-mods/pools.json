@@ -1,0 +1,3657 @@
+{
+ "poe1": {
+  "Helmet": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 9.58
+   },
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "suffix",
+    "share": 8.84
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 7.37
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 6.63
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.9
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.9
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.9
+   },
+   {
+    "text": "#% to Item Rarity",
+    "gen": "suffix",
+    "share": 5.16
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 5.16
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 4.13
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 3.69
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 2.95
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 2.95
+   },
+   {
+    "text": "#% increased Global Accuracy Rating",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "Reflects # Physical Damage to Melee Attackers",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Life Regeneration rate",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% chance to Suppress Spell Damage",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.11
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "# to Level of all Minion Skill Gems",
+    "gen": "prefix",
+    "share": 0.2
+   }
+  ],
+  "Body Armour": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 13.21
+   },
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "suffix",
+    "share": 9.61
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 8.81
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 6.43
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 6.41
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 6.41
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 6.41
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 5.47
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 4.54
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 4.54
+   },
+   {
+    "text": "Reflects # Physical Damage to Melee Attackers",
+    "gen": "prefix",
+    "share": 3.2
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 2.57
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 2.4
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 2.4
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour, Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.49
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 1.36
+   },
+   {
+    "text": "#% additional Physical Damage Reduction",
+    "gen": "suffix",
+    "share": 1.32
+   },
+   {
+    "text": "#% chance to Suppress Spell Damage",
+    "gen": "suffix",
+    "share": 1.32
+   },
+   {
+    "text": "#% faster start of Energy Shield Recharge",
+    "gen": "suffix",
+    "share": 1.32
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.2
+   }
+  ],
+  "Gloves": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 8.1
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 7.36
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.89
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.89
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 5.89
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.89
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 4.91
+   },
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "prefix",
+    "share": 4.42
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 4.12
+   },
+   {
+    "text": "#% to Item Rarity",
+    "gen": "suffix",
+    "share": 2.94
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.94
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 2.82
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 2.33
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 2.33
+   },
+   {
+    "text": "Adds # to # Cold Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.21
+   },
+   {
+    "text": "Adds # to # Fire Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.21
+   },
+   {
+    "text": "Adds # to # Lightning Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.21
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.6
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Life Regeneration rate",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% chance to Suppress Spell Damage",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 1.23
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.1
+   },
+   {
+    "text": "Gain # Life per Enemy Hit with Attacks",
+    "gen": "suffix",
+    "share": 0.74
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 0.74
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.74
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 0.66
+   }
+  ],
+  "Boots": [
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "suffix",
+    "share": 10.77
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 9.87
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 7.18
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 7.18
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 7.18
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 7.18
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 5.98
+   },
+   {
+    "text": "#% increased Movement Speed",
+    "gen": "prefix",
+    "share": 5.38
+   },
+   {
+    "text": "#% to Item Rarity",
+    "gen": "suffix",
+    "share": 3.59
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 3.44
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 2.84
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 2.84
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 2.69
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 2.69
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 2.69
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.94
+   },
+   {
+    "text": "#% increased Life Regeneration rate",
+    "gen": "suffix",
+    "share": 1.5
+   },
+   {
+    "text": "#% chance to Suppress Spell Damage",
+    "gen": "suffix",
+    "share": 1.5
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 1.5
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.35
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 0.99
+   }
+  ],
+  "Shield": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 8.49
+   },
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "suffix",
+    "share": 7.28
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 6.07
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 4.85
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 4.85
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 4.85
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 4.25
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 3.64
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 3.64
+   },
+   {
+    "text": "#% increased Chance to Block",
+    "gen": "prefix",
+    "share": 3.54
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 3.03
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 3.03
+   },
+   {
+    "text": "Reflects # Physical Damage to Melee Attackers",
+    "gen": "prefix",
+    "share": 2.43
+   },
+   {
+    "text": "#% Chance to Block Spell Damage",
+    "gen": "prefix",
+    "share": 2.43
+   },
+   {
+    "text": "#% chance to Avoid Elemental Ailments",
+    "gen": "suffix",
+    "share": 2.43
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 1.82
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 1.82
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 1.82
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 1.82
+   },
+   {
+    "text": "#% increased Spell Critical Strike Chance",
+    "gen": "suffix",
+    "share": 1.82
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "You take #% reduced Extra Damage from Critical Strikes",
+    "gen": "suffix",
+    "share": 1.21
+   },
+   {
+    "text": "Minions have #% increased Critical Strike Chance",
+    "gen": "suffix",
+    "share": 1.21
+   },
+   {
+    "text": "Minions have #% increased maximum Life",
+    "gen": "suffix",
+    "share": 1.21
+   },
+   {
+    "text": "Minions deal #% increased Damage",
+    "gen": "prefix",
+    "share": 1.15
+   },
+   {
+    "text": "# to Level of Socketed Melee Gems",
+    "gen": "prefix",
+    "share": 1.01
+   },
+   {
+    "text": "#% additional Physical Damage Reduction",
+    "gen": "suffix",
+    "share": 1.01
+   },
+   {
+    "text": "#% chance to Suppress Spell Damage",
+    "gen": "suffix",
+    "share": 1.01
+   },
+   {
+    "text": "#% faster start of Energy Shield Recharge",
+    "gen": "suffix",
+    "share": 1.01
+   },
+   {
+    "text": "Minions have +#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 1.01
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.91
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 0.91
+   },
+   {
+    "text": "#% increased Spell Damage",
+    "gen": "prefix",
+    "share": 0.83
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 0.61
+   },
+   {
+    "text": "#% to maximum Cold Resistance",
+    "gen": "suffix",
+    "share": 0.45
+   },
+   {
+    "text": "#% to maximum Fire Resistance",
+    "gen": "suffix",
+    "share": 0.45
+   },
+   {
+    "text": "#% to maximum Lightning Resistance",
+    "gen": "suffix",
+    "share": 0.45
+   },
+   {
+    "text": "#% increased Fire Damage",
+    "gen": "prefix",
+    "share": 0.27
+   },
+   {
+    "text": "#% increased Cold Damage",
+    "gen": "prefix",
+    "share": 0.27
+   },
+   {
+    "text": "#% increased Lightning Damage",
+    "gen": "prefix",
+    "share": 0.27
+   },
+   {
+    "text": "#% to maximum Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.23
+   },
+   {
+    "text": "#% to all maximum Resistances",
+    "gen": "suffix",
+    "share": 0.15
+   },
+   {
+    "text": "Minions have +#% to all maximum Elemental Resistances",
+    "gen": "suffix",
+    "share": 0.15
+   },
+   {
+    "text": "Minions have #% additional Physical Damage Reduction",
+    "gen": "suffix",
+    "share": 0.15
+   },
+   {
+    "text": "Grants Level # Convocation",
+    "gen": "suffix",
+    "share": 0.1
+   },
+   {
+    "text": "# to Level of all Minion Skill Gems",
+    "gen": "prefix",
+    "share": 0.04
+   },
+   {
+    "text": "# to Level of all Fire Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.03
+   },
+   {
+    "text": "# to Level of all Cold Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.03
+   },
+   {
+    "text": "# to Level of all Lightning Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.03
+   },
+   {
+    "text": "# to Level of all Chaos Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.02
+   },
+   {
+    "text": "# to Level of all Physical Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.02
+   }
+  ],
+  "Belt": [
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 10.12
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 9.28
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 8.44
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 8.44
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 7.59
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 6.75
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 6.75
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 6.75
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 6.75
+   },
+   {
+    "text": "#% increased Stun and Block Recovery",
+    "gen": "suffix",
+    "share": 5.06
+   },
+   {
+    "text": "#% increased Stun Duration on Enemies",
+    "gen": "suffix",
+    "share": 4.22
+   },
+   {
+    "text": "#% reduced Enemy Stun Threshold",
+    "gen": "suffix",
+    "share": 4.22
+   },
+   {
+    "text": "#% increased Flask Life Recovery rate",
+    "gen": "prefix",
+    "share": 2.53
+   },
+   {
+    "text": "#% increased Flask Mana Recovery rate",
+    "gen": "prefix",
+    "share": 2.53
+   },
+   {
+    "text": "#% increased Flask Charges gained",
+    "gen": "suffix",
+    "share": 2.53
+   },
+   {
+    "text": "#% increased Flask Effect Duration",
+    "gen": "suffix",
+    "share": 2.11
+   },
+   {
+    "text": "Reflects # Physical Damage to Melee Attackers",
+    "gen": "prefix",
+    "share": 1.69
+   },
+   {
+    "text": "#% increased Elemental Damage with Attack Skills",
+    "gen": "prefix",
+    "share": 1.52
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.27
+   },
+   {
+    "text": "#% reduced Flask Charges used",
+    "gen": "suffix",
+    "share": 0.84
+   },
+   {
+    "text": "Flasks applied to you have #% increased Effect",
+    "gen": "prefix",
+    "share": 0.63
+   }
+  ],
+  "Amulet": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 6.08
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 5.61
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 4.21
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 4.21
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 4.21
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 4.21
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 4.21
+   },
+   {
+    "text": "#% to Item Rarity",
+    "gen": "suffix",
+    "share": 3.74
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 3.74
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 3.74
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 3.74
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 3.74
+   },
+   {
+    "text": "# to all Attributes",
+    "gen": "suffix",
+    "share": 3.37
+   },
+   {
+    "text": "#% increased maximum Energy Shield",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 2.81
+   },
+   {
+    "text": "#% increased Global Critical Strike Chance",
+    "gen": "suffix",
+    "share": 2.81
+   },
+   {
+    "text": "#% to Global Critical Strike Multiplier",
+    "gen": "suffix",
+    "share": 2.81
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 2.81
+   },
+   {
+    "text": "#% increased Spell Damage",
+    "gen": "prefix",
+    "share": 2.34
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 2.15
+   },
+   {
+    "text": "Adds # to # Cold Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.99
+   },
+   {
+    "text": "Adds # to # Fire Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.99
+   },
+   {
+    "text": "Adds # to # Lightning Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.99
+   },
+   {
+    "text": "#% increased Cast Speed",
+    "gen": "suffix",
+    "share": 1.5
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "Gain # Life per Enemy Hit with Attacks",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "#% increased Cold Damage",
+    "gen": "suffix",
+    "share": 1.17
+   },
+   {
+    "text": "#% increased Fire Damage",
+    "gen": "suffix",
+    "share": 1.17
+   },
+   {
+    "text": "#% increased Lightning Damage",
+    "gen": "suffix",
+    "share": 1.17
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.94
+   },
+   {
+    "text": "#% increased Elemental Damage with Attack Skills",
+    "gen": "prefix",
+    "share": 0.84
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 0.82
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.7
+   },
+   {
+    "text": "#% to Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.7
+   },
+   {
+    "text": "# to Level of all Fire Skill Gems",
+    "gen": "prefix",
+    "share": 0.09
+   },
+   {
+    "text": "# to Level of all Cold Skill Gems",
+    "gen": "prefix",
+    "share": 0.09
+   },
+   {
+    "text": "# to Level of all Lightning Skill Gems",
+    "gen": "prefix",
+    "share": 0.09
+   },
+   {
+    "text": "# to Level of all Physical Skill Gems",
+    "gen": "prefix",
+    "share": 0.09
+   },
+   {
+    "text": "# to Level of all Chaos Skill Gems",
+    "gen": "prefix",
+    "share": 0.09
+   },
+   {
+    "text": "# to Level of all Skill Gems",
+    "gen": "prefix",
+    "share": 0.02
+   }
+  ],
+  "Ring": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 6.25
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 5.29
+   },
+   {
+    "text": "Minions have +#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 4.81
+   },
+   {
+    "text": "Minions have #% increased Movement Speed",
+    "gen": "suffix",
+    "share": 4.81
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 4.32
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 4.32
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 4.32
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 3.84
+   },
+   {
+    "text": "#% to Item Rarity",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "Minions have #% increased Attack and Cast Speed",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "Minions have #% increased maximum Life",
+    "gen": "suffix",
+    "share": 3.84
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 3.36
+   },
+   {
+    "text": "Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 3.36
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.88
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 2.88
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 2.4
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 2.21
+   },
+   {
+    "text": "Adds # to # Cold Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.56
+   },
+   {
+    "text": "Adds # to # Fire Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.56
+   },
+   {
+    "text": "Adds # to # Lightning Damage to Attacks",
+    "gen": "prefix",
+    "share": 1.56
+   },
+   {
+    "text": "Minions deal #% increased Damage",
+    "gen": "prefix",
+    "share": 1.44
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.44
+   },
+   {
+    "text": "#% increased Global Accuracy Rating",
+    "gen": "suffix",
+    "share": 1.44
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 1.44
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.44
+   },
+   {
+    "text": "#% increased Cast Speed",
+    "gen": "suffix",
+    "share": 1.15
+   },
+   {
+    "text": "# to Level of Socketed Gems",
+    "gen": "prefix",
+    "share": 1.08
+   },
+   {
+    "text": "#% increased Cold Damage",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% of Damage taken Recouped as Life",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% increased Fire Damage",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% increased Lightning Damage",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "# to all Attributes",
+    "gen": "suffix",
+    "share": 0.77
+   },
+   {
+    "text": "#% increased Elemental Damage with Attack Skills",
+    "gen": "prefix",
+    "share": 0.72
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.72
+   },
+   {
+    "text": "Gain # Life per Enemy Hit with Attacks",
+    "gen": "suffix",
+    "share": 0.48
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 0.48
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.48
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 0.24
+   }
+  ],
+  "Quiver": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 9.72
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 9.72
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 7.78
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 7.78
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 7.78
+   },
+   {
+    "text": "#% increased Critical Strike Chance with Bows",
+    "gen": "suffix",
+    "share": 6.81
+   },
+   {
+    "text": "#% increased Damage with Bow Skills",
+    "gen": "prefix",
+    "share": 5.83
+   },
+   {
+    "text": "#% to Critical Strike Multiplier with Bows",
+    "gen": "suffix",
+    "share": 5.83
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 5.44
+   },
+   {
+    "text": "#% increased Projectile Speed",
+    "gen": "suffix",
+    "share": 4.86
+   },
+   {
+    "text": "#% increased Stun Duration on Enemies",
+    "gen": "suffix",
+    "share": 4.86
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 4.38
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.92
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.92
+   },
+   {
+    "text": "Adds # to # Cold Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.07
+   },
+   {
+    "text": "Adds # to # Fire Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.07
+   },
+   {
+    "text": "Adds # to # Lightning Damage to Attacks",
+    "gen": "prefix",
+    "share": 2.07
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 1.94
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.46
+   },
+   {
+    "text": "#% to Damage over Time Multiplier with Attack Skills",
+    "gen": "suffix",
+    "share": 1.46
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 0.97
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.97
+   },
+   {
+    "text": "Bow Attacks fire an additional Arrow",
+    "gen": "suffix",
+    "share": 0.24
+   },
+   {
+    "text": "Adds # to # Chaos Damage to Attacks",
+    "gen": "prefix",
+    "share": 0.12
+   }
+  ],
+  "Attack weapon": [
+   {
+    "text": "Adds # to # Cold Damage",
+    "gen": "prefix",
+    "share": 7.58
+   },
+   {
+    "text": "Adds # to # Fire Damage",
+    "gen": "prefix",
+    "share": 7.58
+   },
+   {
+    "text": "Adds # to # Lightning Damage",
+    "gen": "prefix",
+    "share": 7.58
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 7.35
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 6.33
+   },
+   {
+    "text": "#% increased Physical Damage",
+    "gen": "prefix",
+    "share": 6.26
+   },
+   {
+    "text": "Adds # to # Physical Damage",
+    "gen": "prefix",
+    "share": 5.81
+   },
+   {
+    "text": "#% increased Critical Strike Chance",
+    "gen": "suffix",
+    "share": 4.98
+   },
+   {
+    "text": "#% to Global Critical Strike Multiplier",
+    "gen": "suffix",
+    "share": 4.98
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 3.39
+   },
+   {
+    "text": "#% increased Stun Duration on Enemies",
+    "gen": "suffix",
+    "share": 3.39
+   },
+   {
+    "text": "Grants # Life per Enemy Hit",
+    "gen": "suffix",
+    "share": 3.32
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 3.05
+   },
+   {
+    "text": "#% reduced Enemy Stun Threshold",
+    "gen": "suffix",
+    "share": 3.02
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.49
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 2.49
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 2.44
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 1.66
+   },
+   {
+    "text": "# to Level of Socketed Melee Gems",
+    "gen": "prefix",
+    "share": 1.51
+   },
+   {
+    "text": "#% increased Elemental Damage with Attack Skills",
+    "gen": "prefix",
+    "share": 1.49
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 1.39
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 1.36
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 1.36
+   },
+   {
+    "text": "#% to Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 1.24
+   },
+   {
+    "text": "#% increased Global Accuracy Rating",
+    "gen": "suffix",
+    "share": 1.24
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 1.24
+   },
+   {
+    "text": "# to Level of Socketed Gems",
+    "gen": "prefix",
+    "share": 0.83
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.83
+   },
+   {
+    "text": "#% Chance to Block Attack Damage",
+    "gen": "suffix",
+    "share": 0.45
+   },
+   {
+    "text": "Adds # to # Chaos Damage",
+    "gen": "prefix",
+    "share": 0.43
+   },
+   {
+    "text": "#% increased Projectile Speed",
+    "gen": "suffix",
+    "share": 0.38
+   },
+   {
+    "text": "# to Level of Socketed Fire Gems",
+    "gen": "prefix",
+    "share": 0.3
+   },
+   {
+    "text": "# to Level of Socketed Cold Gems",
+    "gen": "prefix",
+    "share": 0.3
+   },
+   {
+    "text": "# to Level of Socketed Lightning Gems",
+    "gen": "prefix",
+    "share": 0.3
+   },
+   {
+    "text": "# to Level of Socketed Chaos Gems",
+    "gen": "prefix",
+    "share": 0.3
+   },
+   {
+    "text": "#% Chance to Block Spell Damage",
+    "gen": "suffix",
+    "share": 0.23
+   },
+   {
+    "text": "#% chance to Freeze",
+    "gen": "suffix",
+    "share": 0.19
+   },
+   {
+    "text": "#% chance to Ignite",
+    "gen": "suffix",
+    "share": 0.19
+   },
+   {
+    "text": "#% chance to Shock",
+    "gen": "suffix",
+    "share": 0.19
+   },
+   {
+    "text": "#% to Chaos Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.16
+   },
+   {
+    "text": "# to Level of Socketed Bow Gems",
+    "gen": "prefix",
+    "share": 0.15
+   },
+   {
+    "text": "#% to Fire Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.08
+   },
+   {
+    "text": "#% to Physical Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.08
+   },
+   {
+    "text": "Bow Attacks fire an additional Arrow",
+    "gen": "suffix",
+    "share": 0.08
+   },
+   {
+    "text": "Bow Attacks fire # additional Arrows",
+    "gen": "suffix",
+    "share": 0.01
+   }
+  ],
+  "Caster weapon": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 8.84
+   },
+   {
+    "text": "#% increased Spell Damage",
+    "gen": "prefix",
+    "share": 6.35
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 4.62
+   },
+   {
+    "text": "#% increased Physical Damage",
+    "gen": "prefix",
+    "share": 3.87
+   },
+   {
+    "text": "Adds # to # Physical Damage",
+    "gen": "prefix",
+    "share": 3.58
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 3.58
+   },
+   {
+    "text": "#% increased Cast Speed",
+    "gen": "suffix",
+    "share": 3.58
+   },
+   {
+    "text": "Adds # to # Cold Damage",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "Adds # to # Fire Damage",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "Adds # to # Lightning Damage",
+    "gen": "prefix",
+    "share": 3.27
+   },
+   {
+    "text": "#% increased Critical Strike Chance",
+    "gen": "suffix",
+    "share": 3.07
+   },
+   {
+    "text": "#% to Global Critical Strike Multiplier",
+    "gen": "suffix",
+    "share": 3.07
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 3.07
+   },
+   {
+    "text": "#% increased Spell Critical Strike Chance",
+    "gen": "suffix",
+    "share": 3.07
+   },
+   {
+    "text": "Adds # to # Lightning Damage to Spells",
+    "gen": "prefix",
+    "share": 3.03
+   },
+   {
+    "text": "Adds # to # Fire Damage to Spells",
+    "gen": "prefix",
+    "share": 3.02
+   },
+   {
+    "text": "Adds # to # Cold Damage to Spells",
+    "gen": "prefix",
+    "share": 3.02
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 2.69
+   },
+   {
+    "text": "Minions deal #% increased Damage",
+    "gen": "prefix",
+    "share": 2.6
+   },
+   {
+    "text": "Grants # Life per Enemy Hit",
+    "gen": "suffix",
+    "share": 2.05
+   },
+   {
+    "text": "Gain # Life per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.54
+   },
+   {
+    "text": "Gain # Mana per Enemy Killed",
+    "gen": "suffix",
+    "share": 1.54
+   },
+   {
+    "text": "Minions have #% increased Critical Strike Chance",
+    "gen": "suffix",
+    "share": 1.54
+   },
+   {
+    "text": "Minions have +#% to Critical Strike Multiplier",
+    "gen": "suffix",
+    "share": 1.54
+   },
+   {
+    "text": "Minions have #% increased Attack and Cast Speed",
+    "gen": "suffix",
+    "share": 1.47
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 1.15
+   },
+   {
+    "text": "#% increased Fire Damage",
+    "gen": "prefix",
+    "share": 1.04
+   },
+   {
+    "text": "#% increased Cold Damage",
+    "gen": "prefix",
+    "share": 1.04
+   },
+   {
+    "text": "#% increased Lightning Damage",
+    "gen": "prefix",
+    "share": 1.04
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 1.02
+   },
+   {
+    "text": "#% chance to Freeze",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% chance to Ignite",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% chance to Shock",
+    "gen": "suffix",
+    "share": 0.96
+   },
+   {
+    "text": "#% increased Elemental Damage with Attack Skills",
+    "gen": "prefix",
+    "share": 0.92
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Life",
+    "gen": "suffix",
+    "share": 0.8
+   },
+   {
+    "text": "# to Level of Socketed Melee Gems",
+    "gen": "prefix",
+    "share": 0.77
+   },
+   {
+    "text": "#% to Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.77
+   },
+   {
+    "text": "#% increased Global Accuracy Rating",
+    "gen": "suffix",
+    "share": 0.77
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 0.77
+   },
+   {
+    "text": "#% Chance to Block Spell Damage",
+    "gen": "suffix",
+    "share": 0.77
+   },
+   {
+    "text": "#% increased Projectile Speed",
+    "gen": "suffix",
+    "share": 0.64
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 0.58
+   },
+   {
+    "text": "#% of Physical Attack Damage Leeched as Mana",
+    "gen": "suffix",
+    "share": 0.51
+   },
+   {
+    "text": "#% to Cold Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.43
+   },
+   {
+    "text": "#% to Chaos Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.4
+   },
+   {
+    "text": "#% Chance to Block Attack Damage",
+    "gen": "suffix",
+    "share": 0.38
+   },
+   {
+    "text": "# to Level of all Fire Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.37
+   },
+   {
+    "text": "# to Level of all Cold Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.37
+   },
+   {
+    "text": "# to Level of all Lightning Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.37
+   },
+   {
+    "text": "#% to Fire Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.33
+   },
+   {
+    "text": "# to Level of all Physical Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.28
+   },
+   {
+    "text": "# to Level of all Chaos Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.26
+   },
+   {
+    "text": "#% to Physical Damage over Time Multiplier",
+    "gen": "suffix",
+    "share": 0.23
+   },
+   {
+    "text": "Adds # to # Chaos Damage",
+    "gen": "prefix",
+    "share": 0.2
+   },
+   {
+    "text": "# to Level of all Spell Skill Gems",
+    "gen": "prefix",
+    "share": 0.18
+   },
+   {
+    "text": "Grants Level # Convocation",
+    "gen": "suffix",
+    "share": 0.13
+   },
+   {
+    "text": "# to Level of all Minion Skill Gems",
+    "gen": "prefix",
+    "share": 0.05
+   }
+  ]
+ },
+ "poe2": {
+  "Helmet": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 11.58
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 11.58
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 6.66
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 6.51
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.79
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.79
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.79
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 5.79
+   },
+   {
+    "text": "#% increased Rarity of Items found",
+    "gen": "prefix",
+    "share": 4.34
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 2.89
+   },
+   {
+    "text": "#% increased Critical Hit Chance",
+    "gen": "suffix",
+    "share": 2.71
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 2.29
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 2.17
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 2.17
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 2.17
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 2.17
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 1.93
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 1.93
+   },
+   {
+    "text": "#% of Armour also applies to Elemental Damage",
+    "gen": "suffix",
+    "share": 1.21
+   },
+   {
+    "text": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "gen": "suffix",
+    "share": 1.21
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.09
+   },
+   {
+    "text": "# to Level of all Minion Skills",
+    "gen": "suffix",
+    "share": 0.54
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 0.24
+   }
+  ],
+  "Body Armour": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 13.57
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 7.86
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.71
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.71
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.71
+   },
+   {
+    "text": "# to Stun Threshold",
+    "gen": "suffix",
+    "share": 5.71
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 5.36
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 5.36
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 5.36
+   },
+   {
+    "text": "# to # Physical Thorns damage",
+    "gen": "prefix",
+    "share": 5.0
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 3.21
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 2.38
+   },
+   {
+    "text": "# to Spirit",
+    "gen": "prefix",
+    "share": 2.14
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 1.9
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 1.9
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 1.9
+   },
+   {
+    "text": "#% reduced Duration of Bleeding on You",
+    "gen": "suffix",
+    "share": 1.79
+   },
+   {
+    "text": "#% reduced Poison Duration on you",
+    "gen": "suffix",
+    "share": 1.79
+   },
+   {
+    "text": "#% reduced Ignite Duration on you",
+    "gen": "suffix",
+    "share": 1.79
+   },
+   {
+    "text": "#% of Armour also applies to Elemental Damage",
+    "gen": "suffix",
+    "share": 1.43
+   },
+   {
+    "text": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "gen": "suffix",
+    "share": 1.43
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.07
+   }
+  ],
+  "Gloves": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 10.21
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 6.12
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 6.12
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.44
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.44
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.44
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 5.31
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "prefix",
+    "share": 4.22
+   },
+   {
+    "text": "Gain # Life per enemy killed",
+    "gen": "suffix",
+    "share": 4.08
+   },
+   {
+    "text": "Gain # Mana per enemy killed",
+    "gen": "suffix",
+    "share": 4.08
+   },
+   {
+    "text": "Leech #% of Physical Attack Damage as Life",
+    "gen": "suffix",
+    "share": 2.72
+   },
+   {
+    "text": "Leech #% of Physical Attack Damage as Mana",
+    "gen": "suffix",
+    "share": 2.72
+   },
+   {
+    "text": "Gain # Life per Enemy Hit with Attacks",
+    "gen": "suffix",
+    "share": 2.72
+   },
+   {
+    "text": "Adds # to # Fire damage to Attacks",
+    "gen": "prefix",
+    "share": 2.65
+   },
+   {
+    "text": "Adds # to # Cold damage to Attacks",
+    "gen": "prefix",
+    "share": 2.65
+   },
+   {
+    "text": "Adds # to # Lightning damage to Attacks",
+    "gen": "prefix",
+    "share": 2.65
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 2.38
+   },
+   {
+    "text": "#% increased Rarity of Items found",
+    "gen": "suffix",
+    "share": 2.04
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 1.81
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 1.81
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 1.7
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 1.7
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 1.7
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.47
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 1.36
+   },
+   {
+    "text": "#% of Armour also applies to Elemental Damage",
+    "gen": "suffix",
+    "share": 1.13
+   },
+   {
+    "text": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "gen": "suffix",
+    "share": 1.13
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.02
+   },
+   {
+    "text": "# to Level of all Melee Skills",
+    "gen": "suffix",
+    "share": 0.51
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 0.23
+   }
+  ],
+  "Boots": [
+   {
+    "text": "# to Stun Threshold",
+    "gen": "suffix",
+    "share": 12.47
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 7.58
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 7.58
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 6.74
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 6.74
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 6.74
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 6.74
+   },
+   {
+    "text": "#% increased Movement Speed",
+    "gen": "prefix",
+    "share": 5.05
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 3.16
+   },
+   {
+    "text": "#% increased Rarity of Items found",
+    "gen": "suffix",
+    "share": 2.53
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 2.25
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 2.25
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 2.25
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 2.11
+   },
+   {
+    "text": "#% reduced Shock duration on you",
+    "gen": "suffix",
+    "share": 2.11
+   },
+   {
+    "text": "#% reduced Chill Duration on you",
+    "gen": "suffix",
+    "share": 2.11
+   },
+   {
+    "text": "#% reduced Freeze Duration on you",
+    "gen": "suffix",
+    "share": 2.11
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 2.11
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 2.11
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% increased Evasion and Energy Shield",
+    "gen": "prefix",
+    "share": 1.83
+   },
+   {
+    "text": "#% of Armour also applies to Elemental Damage",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "gen": "suffix",
+    "share": 1.4
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.26
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 0.28
+   }
+  ],
+  "Shield": [
+   {
+    "text": "# to Stun Threshold",
+    "gen": "suffix",
+    "share": 12.7
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 9.98
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 7.26
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 7.26
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 7.26
+   },
+   {
+    "text": "# to # Physical Thorns damage",
+    "gen": "prefix",
+    "share": 6.35
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 5.44
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 3.86
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 3.63
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 3.63
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 3.18
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 3.18
+   },
+   {
+    "text": "#% increased Armour and Evasion",
+    "gen": "prefix",
+    "share": 3.18
+   },
+   {
+    "text": "#% increased Armour and Energy Shield",
+    "gen": "prefix",
+    "share": 3.18
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 2.72
+   },
+   {
+    "text": "#% increased Block chance",
+    "gen": "prefix",
+    "share": 2.72
+   },
+   {
+    "text": "#% of Armour also applies to Elemental Damage",
+    "gen": "suffix",
+    "share": 2.72
+   },
+   {
+    "text": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "gen": "suffix",
+    "share": 2.04
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 1.59
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.36
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 1.09
+   },
+   {
+    "text": "#% additional Physical Damage Reduction",
+    "gen": "suffix",
+    "share": 0.91
+   },
+   {
+    "text": "Hits against you have #% reduced Critical Damage Bonus",
+    "gen": "suffix",
+    "share": 0.91
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 0.91
+   },
+   {
+    "text": "#% to Maximum Fire Resistance",
+    "gen": "suffix",
+    "share": 0.68
+   },
+   {
+    "text": "#% to Maximum Cold Resistance",
+    "gen": "suffix",
+    "share": 0.68
+   },
+   {
+    "text": "#% to Maximum Lightning Resistance",
+    "gen": "suffix",
+    "share": 0.68
+   },
+   {
+    "text": "#% to Maximum Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.34
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 0.34
+   },
+   {
+    "text": "#% to all Maximum Elemental Resistances",
+    "gen": "suffix",
+    "share": 0.23
+   }
+  ],
+  "Focus": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 16.27
+   },
+   {
+    "text": "#% increased Energy Shield",
+    "gen": "prefix",
+    "share": 12.44
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 9.57
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 7.66
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 7.66
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 7.66
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 7.66
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 5.74
+   },
+   {
+    "text": "#% increased Cast Speed",
+    "gen": "suffix",
+    "share": 5.26
+   },
+   {
+    "text": "#% more Spell Damage",
+    "gen": "prefix",
+    "share": 4.78
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 3.83
+   },
+   {
+    "text": "#% increased Critical Hit Chance for Spells",
+    "gen": "suffix",
+    "share": 3.59
+   },
+   {
+    "text": "#% increased Critical Spell Damage Bonus",
+    "gen": "suffix",
+    "share": 3.59
+   },
+   {
+    "text": "#% increased Energy Shield Recharge Rate",
+    "gen": "suffix",
+    "share": 2.87
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.44
+   }
+  ],
+  "Belt": [
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 8.31
+   },
+   {
+    "text": "# to Armour",
+    "gen": "prefix",
+    "share": 8.31
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 7.48
+   },
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 7.48
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 7.48
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 6.65
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 6.65
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 6.65
+   },
+   {
+    "text": "# to Stun Threshold",
+    "gen": "suffix",
+    "share": 6.65
+   },
+   {
+    "text": "# to # Physical Thorns damage",
+    "gen": "prefix",
+    "share": 5.82
+   },
+   {
+    "text": "#% increased Flask Life Recovery rate",
+    "gen": "prefix",
+    "share": 3.99
+   },
+   {
+    "text": "#% increased Flask Mana Recovery rate",
+    "gen": "prefix",
+    "share": 3.99
+   },
+   {
+    "text": "#% increased Flask Charges gained",
+    "gen": "suffix",
+    "share": 3.99
+   },
+   {
+    "text": "#% reduced Flask Charges used",
+    "gen": "suffix",
+    "share": 3.99
+   },
+   {
+    "text": "#% increased Charm Charges gained",
+    "gen": "suffix",
+    "share": 3.99
+   },
+   {
+    "text": "#% reduced Charm Charges used",
+    "gen": "suffix",
+    "share": 3.99
+   },
+   {
+    "text": "#% increased Charm Effect Duration",
+    "gen": "prefix",
+    "share": 3.33
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 1.25
+   }
+  ],
+  "Amulet": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 7.7
+   },
+   {
+    "text": "# to maximum Energy Shield",
+    "gen": "prefix",
+    "share": 5.92
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 5.92
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 5.33
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 4.74
+   },
+   {
+    "text": "# to all Attributes",
+    "gen": "suffix",
+    "share": 4.26
+   },
+   {
+    "text": "#% increased Armour",
+    "gen": "prefix",
+    "share": 4.15
+   },
+   {
+    "text": "#% increased Evasion Rating",
+    "gen": "prefix",
+    "share": 4.15
+   },
+   {
+    "text": "#% increased maximum Energy Shield",
+    "gen": "prefix",
+    "share": 4.15
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 3.55
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "prefix",
+    "share": 3.55
+   },
+   {
+    "text": "#% increased Rarity of Items found",
+    "gen": "prefix",
+    "share": 3.55
+   },
+   {
+    "text": "#% increased Spell Damage",
+    "gen": "prefix",
+    "share": 3.55
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 2.84
+   },
+   {
+    "text": "#% increased Critical Hit Chance",
+    "gen": "suffix",
+    "share": 2.29
+   },
+   {
+    "text": "#% increased Critical Damage Bonus",
+    "gen": "suffix",
+    "share": 2.29
+   },
+   {
+    "text": "#% of Damage taken Recouped as Life",
+    "gen": "suffix",
+    "share": 1.48
+   },
+   {
+    "text": "#% of Damage taken Recouped as Mana",
+    "gen": "suffix",
+    "share": 1.48
+   },
+   {
+    "text": "# to Spirit",
+    "gen": "prefix",
+    "share": 1.42
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.89
+   },
+   {
+    "text": "#% increased maximum Life",
+    "gen": "prefix",
+    "share": 0.53
+   },
+   {
+    "text": "#% increased maximum Mana",
+    "gen": "prefix",
+    "share": 0.53
+   },
+   {
+    "text": "# to Level of all Spell Skills",
+    "gen": "suffix",
+    "share": 0.5
+   },
+   {
+    "text": "# to Level of all Minion Skills",
+    "gen": "suffix",
+    "share": 0.5
+   },
+   {
+    "text": "# to Level of all Melee Skills",
+    "gen": "suffix",
+    "share": 0.5
+   },
+   {
+    "text": "# to Level of all Projectile Skills",
+    "gen": "suffix",
+    "share": 0.5
+   }
+  ],
+  "Ring": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 7.52
+   },
+   {
+    "text": "# to Evasion Rating",
+    "gen": "prefix",
+    "share": 5.64
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 5.64
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "#% to Fire Resistance",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "#% to Cold Resistance",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "#% to Lightning Resistance",
+    "gen": "suffix",
+    "share": 5.01
+   },
+   {
+    "text": "# to maximum Life",
+    "gen": "prefix",
+    "share": 5.01
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 4.89
+   },
+   {
+    "text": "# Life Regeneration per second",
+    "gen": "suffix",
+    "share": 4.39
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "prefix",
+    "share": 3.76
+   },
+   {
+    "text": "#% increased Rarity of Items found",
+    "gen": "prefix",
+    "share": 3.76
+   },
+   {
+    "text": "Gain # Life per enemy killed",
+    "gen": "suffix",
+    "share": 2.82
+   },
+   {
+    "text": "Gain # Mana per enemy killed",
+    "gen": "suffix",
+    "share": 2.82
+   },
+   {
+    "text": "#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 2.51
+   },
+   {
+    "text": "Adds # to # Fire damage to Attacks",
+    "gen": "prefix",
+    "share": 2.44
+   },
+   {
+    "text": "Adds # to # Cold damage to Attacks",
+    "gen": "prefix",
+    "share": 2.44
+   },
+   {
+    "text": "Adds # to # Lightning damage to Attacks",
+    "gen": "prefix",
+    "share": 2.44
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 1.88
+   },
+   {
+    "text": "#% increased Fire Damage",
+    "gen": "prefix",
+    "share": 1.88
+   },
+   {
+    "text": "#% increased Cold Damage",
+    "gen": "prefix",
+    "share": 1.88
+   },
+   {
+    "text": "#% increased Lightning Damage",
+    "gen": "prefix",
+    "share": 1.88
+   },
+   {
+    "text": "#% increased Chaos Damage",
+    "gen": "prefix",
+    "share": 1.88
+   },
+   {
+    "text": "Leech #% of Physical Attack Damage as Life",
+    "gen": "suffix",
+    "share": 1.25
+   },
+   {
+    "text": "Leech #% of Physical Attack Damage as Mana",
+    "gen": "suffix",
+    "share": 1.25
+   },
+   {
+    "text": "# to all Attributes",
+    "gen": "suffix",
+    "share": 1.0
+   },
+   {
+    "text": "#% to Chaos Resistance",
+    "gen": "suffix",
+    "share": 0.94
+   }
+  ],
+  "Quiver": [
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 12.73
+   },
+   {
+    "text": "Adds # to # Physical Damage to Attacks",
+    "gen": "prefix",
+    "share": 12.41
+   },
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "prefix",
+    "share": 9.86
+   },
+   {
+    "text": "#% increased Projectile Speed",
+    "gen": "prefix",
+    "share": 7.96
+   },
+   {
+    "text": "Gain # Life per enemy killed",
+    "gen": "suffix",
+    "share": 7.16
+   },
+   {
+    "text": "Gain # Mana per enemy killed",
+    "gen": "suffix",
+    "share": 7.16
+   },
+   {
+    "text": "#% increased Critical Hit Chance for Attacks",
+    "gen": "suffix",
+    "share": 6.17
+   },
+   {
+    "text": "#% increased Critical Damage Bonus for Attack Damage",
+    "gen": "suffix",
+    "share": 6.17
+   },
+   {
+    "text": "Adds # to # Fire damage to Attacks",
+    "gen": "prefix",
+    "share": 5.89
+   },
+   {
+    "text": "Adds # to # Cold damage to Attacks",
+    "gen": "prefix",
+    "share": 5.89
+   },
+   {
+    "text": "Adds # to # Lightning damage to Attacks",
+    "gen": "prefix",
+    "share": 5.89
+   },
+   {
+    "text": "#% increased Damage with Bow Skills",
+    "gen": "prefix",
+    "share": 4.77
+   },
+   {
+    "text": "#% Surpassing chance to Pierce a target",
+    "gen": "suffix",
+    "share": 3.98
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 3.18
+   },
+   {
+    "text": "# to Level of all Projectile Skills",
+    "gen": "suffix",
+    "share": 0.8
+   }
+  ],
+  "Attack weapon": [
+   {
+    "text": "# to Accuracy Rating",
+    "gen": "suffix",
+    "share": 12.63
+   },
+   {
+    "text": "#% increased Physical Damage",
+    "gen": "prefix",
+    "share": 8.17
+   },
+   {
+    "text": "Adds # to # Fire Damage",
+    "gen": "prefix",
+    "share": 6.61
+   },
+   {
+    "text": "Adds # to # Lightning Damage",
+    "gen": "prefix",
+    "share": 6.45
+   },
+   {
+    "text": "Adds # to # Physical Damage",
+    "gen": "prefix",
+    "share": 5.67
+   },
+   {
+    "text": "Adds # to # Cold Damage",
+    "gen": "prefix",
+    "share": 5.54
+   },
+   {
+    "text": "Gain # Life per enemy killed",
+    "gen": "suffix",
+    "share": 5.4
+   },
+   {
+    "text": "Gain # Mana per enemy killed",
+    "gen": "suffix",
+    "share": 5.4
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 4.5
+   },
+   {
+    "text": "#% increased Attack Speed",
+    "gen": "suffix",
+    "share": 4.3
+   },
+   {
+    "text": "Leeches #% of Physical Damage as Life",
+    "gen": "suffix",
+    "share": 3.6
+   },
+   {
+    "text": "Leeches #% of Physical Damage as Mana",
+    "gen": "suffix",
+    "share": 3.6
+   },
+   {
+    "text": "Grants # Life per Enemy Hit",
+    "gen": "suffix",
+    "share": 3.6
+   },
+   {
+    "text": "#% increased Critical Hit Chance",
+    "gen": "suffix",
+    "share": 3.49
+   },
+   {
+    "text": "#% to Critical Damage Bonus",
+    "gen": "suffix",
+    "share": 3.49
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 3.46
+   },
+   {
+    "text": "Causes #% increased Stun Buildup",
+    "gen": "suffix",
+    "share": 3.37
+   },
+   {
+    "text": "# to Dexterity",
+    "gen": "suffix",
+    "share": 3.15
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 2.7
+   },
+   {
+    "text": "#% increased Elemental Damage with Attacks",
+    "gen": "prefix",
+    "share": 2.7
+   },
+   {
+    "text": "# to Level of all Melee Skills",
+    "gen": "suffix",
+    "share": 0.81
+   },
+   {
+    "text": "# to Level of all Projectile Skills",
+    "gen": "suffix",
+    "share": 0.63
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 0.58
+   },
+   {
+    "text": "Bow Attacks have +#% Surpassing chance to fire an additional Projectile",
+    "gen": "suffix",
+    "share": 0.12
+   },
+   {
+    "text": "Loads an additional bolt",
+    "gen": "suffix",
+    "share": 0.03
+   },
+   {
+    "text": "Loads # additional bolts",
+    "gen": "suffix",
+    "share": 0.01
+   }
+  ],
+  "Caster weapon": [
+   {
+    "text": "# to maximum Mana",
+    "gen": "prefix",
+    "share": 15.38
+   },
+   {
+    "text": "#% increased Mana Regeneration Rate",
+    "gen": "suffix",
+    "share": 9.05
+   },
+   {
+    "text": "# to Intelligence",
+    "gen": "suffix",
+    "share": 7.37
+   },
+   {
+    "text": "#% more Spell Damage",
+    "gen": "prefix",
+    "share": 5.8
+   },
+   {
+    "text": "#% reduced Attribute Requirements",
+    "gen": "suffix",
+    "share": 5.03
+   },
+   {
+    "text": "Gain # Life per enemy killed",
+    "gen": "suffix",
+    "share": 4.02
+   },
+   {
+    "text": "Gain # Mana per enemy killed",
+    "gen": "suffix",
+    "share": 4.02
+   },
+   {
+    "text": "#% increased Cast Speed",
+    "gen": "suffix",
+    "share": 3.85
+   },
+   {
+    "text": "Allies in your Presence Regenerate # Life per second",
+    "gen": "suffix",
+    "share": 3.35
+   },
+   {
+    "text": "#% increased Light Radius",
+    "gen": "suffix",
+    "share": 3.02
+   },
+   {
+    "text": "#% increased Spirit",
+    "gen": "prefix",
+    "share": 2.9
+   },
+   {
+    "text": "#% increased Flammability Magnitude",
+    "gen": "suffix",
+    "share": 2.68
+   },
+   {
+    "text": "#% increased Freeze Buildup",
+    "gen": "suffix",
+    "share": 2.68
+   },
+   {
+    "text": "#% increased chance to Shock",
+    "gen": "suffix",
+    "share": 2.68
+   },
+   {
+    "text": "#% increased Critical Hit Chance for Spells",
+    "gen": "suffix",
+    "share": 2.6
+   },
+   {
+    "text": "#% increased Critical Spell Damage Bonus",
+    "gen": "suffix",
+    "share": 2.6
+   },
+   {
+    "text": "Minions have #% increased maximum Life",
+    "gen": "suffix",
+    "share": 2.01
+   },
+   {
+    "text": "Gain #% of Damage as Extra Fire Damage",
+    "gen": "prefix",
+    "share": 2.01
+   },
+   {
+    "text": "Gain #% of Damage as Extra Cold Damage",
+    "gen": "prefix",
+    "share": 2.01
+   },
+   {
+    "text": "Gain #% of Damage as Extra Lightning Damage",
+    "gen": "prefix",
+    "share": 2.01
+   },
+   {
+    "text": "Allies in your Presence have +#% to all Elemental Resistances",
+    "gen": "suffix",
+    "share": 1.61
+   },
+   {
+    "text": "Allies in your Presence deal #% increased Damage",
+    "gen": "prefix",
+    "share": 1.46
+   },
+   {
+    "text": "Allies in your Presence have #% increased Attack Speed",
+    "gen": "suffix",
+    "share": 1.34
+   },
+   {
+    "text": "Allies in your Presence have #% increased Cast Speed",
+    "gen": "suffix",
+    "share": 1.34
+   },
+   {
+    "text": "Allies in your Presence deal # to # added Attack Physical Damage",
+    "gen": "prefix",
+    "share": 1.31
+   },
+   {
+    "text": "Allies in your Presence deal # to # added Attack Fire Damage",
+    "gen": "prefix",
+    "share": 1.31
+   },
+   {
+    "text": "Allies in your Presence deal # to # added Attack Cold Damage",
+    "gen": "prefix",
+    "share": 1.31
+   },
+   {
+    "text": "Allies in your Presence deal # to # added Attack Lightning Damage",
+    "gen": "prefix",
+    "share": 1.31
+   },
+   {
+    "text": "Allies in your Presence have #% increased Critical Hit Chance",
+    "gen": "suffix",
+    "share": 1.3
+   },
+   {
+    "text": "Allies in your Presence have #% increased Critical Damage Bonus",
+    "gen": "suffix",
+    "share": 1.3
+   },
+   {
+    "text": "# to Strength",
+    "gen": "suffix",
+    "share": 0.67
+   },
+   {
+    "text": "#% increased Presence Area of Effect",
+    "gen": "suffix",
+    "share": 0.67
+   }
+  ]
+ }
+}
