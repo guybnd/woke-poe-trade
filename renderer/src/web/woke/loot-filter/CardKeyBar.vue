@@ -2,7 +2,7 @@
   <!-- An Alt+F card's quick fixes 1-5 (card-keys.ts), PoE 1's and PoE 2's. -->
   <div :class="$style.keys" role="toolbar" aria-label="Quick fixes">
     <button v-for="q in keys" :key="q.key" type="button" class="w-focusable" :class="[$style.key, { [$style.keyOff]: q.disabled }]"
-      :disabled="q.disabled" :title="q.title" :data-card-key="q.key" @click="q.run()">
+      :disabled="q.disabled" :title="q.title" :aria-label="`${q.key} ${q.label}`" :data-card-key="q.key" @click="q.run()">
       <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">{{ q.key }}</span>
       <span v-if="!q.disabled || !q.arrow">{{ q.label }}</span>
       <i v-else :class="q.arrow" aria-hidden="true" />

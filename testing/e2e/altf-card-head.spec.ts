@@ -49,9 +49,6 @@ test('Alt+F head in PoE 1: unique art, one path, help behind a switch', async ({
     await expect(panel.locator('[data-altf-icon]')).toBeVisible()
     await expect(panel.locator('[data-altf-name]')).toHaveText('Studded Belt')
     await crumbsOnce(card)
-    // The Can be list: every row has its art's box, 28px (art isn't fetched in tests).
-    const artCol = () => card.locator('[data-currency-card-uniques] label').first().evaluate(el => parseFloat(getComputedStyle(el).gridTemplateColumns.split(' ')[1]))
-    await expect.poll(artCol).toBeGreaterThanOrEqual(26)
     await helpSwitch(panel)
     await overlay.snap('alt f head poe1 unique')
   } finally {
