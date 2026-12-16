@@ -85,6 +85,22 @@
               @pick="m => !held && focusMod(m)"
               @menu="openMenu" />
           </div>
+          <!-- The Well of Souls: an unrevealed desecrated mod on the item -->
+          <div v-if="veiled && !item.corrupted" :class="$style.well" data-craft-well>
+            <div :class="$style.wellTop">
+              <b :class="$style.wellName">Well of Souls</b>
+              <span class="w-dim grow" :class="$style.small">{{ well ? 'Keep one' : '' }} <i :class="$style.help" :title="wellText">?</i></span>
+              <button v-if="!well" class="w-btn w-btn--primary" :disabled="!wellPool.length" data-craft-reveal @click="drawWell(false)">Reveal: show three</button>
+              <button v-else-if="!well.echoed" v-item-tip="{ name: 'Omen of Abyssal Echoes' }" class="w-btn" data-craft-echo @click="drawWell(true)">Reroll the three (Abyssal Echoes)</button>
+            </div>
+            <div v-if="well" :class="$style.wellOpts">
+              <button v-for="m in well.opts" :key="m.name + m.text" :class="$style.wellOpt" data-craft-reveal-opt @click="pickReveal(m)">
+                <span :class="[$style.chip, $style.badge]" :style="{ '--tone': lordColour(m) }">{{ lordName(m) }}</span>
+                <span :class="$style.wellText"><span v-for="(l, j) in m.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
+                <span :class="$style.keep">Keep</span>
+              </button>
+            </div>
+          </div>
           <div v-if="action && outcome" :class="$style.picked" data-craft-picked>
             <div :class="$style.pickedTop">
               <WIcon :item="action.name" size="lg" title="" />
@@ -128,22 +144,6 @@
               <span class="w-trunc">{{ e.essence }}</span>
               <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
             </button>
-          </div>
-          <!-- The Well of Souls: an unrevealed desecrated mod on the item -->
-          <div v-if="veiled && !item.corrupted" :class="$style.well" data-craft-well>
-            <div :class="$style.wellTop">
-              <b :class="$style.wellName">Well of Souls</b>
-              <span class="w-dim grow" :class="$style.small">{{ well ? 'Keep one' : '' }} <i :class="$style.help" :title="wellText">?</i></span>
-              <button v-if="!well" class="w-btn w-btn--primary" :disabled="!wellPool.length" data-craft-reveal @click="drawWell(false)">Reveal: show three</button>
-              <button v-else-if="!well.echoed" v-item-tip="{ name: 'Omen of Abyssal Echoes' }" class="w-btn" data-craft-echo @click="drawWell(true)">Reroll the three (Abyssal Echoes)</button>
-            </div>
-            <div v-if="well" :class="$style.wellOpts">
-              <button v-for="m in well.opts" :key="m.name + m.text" :class="$style.wellOpt" data-craft-reveal-opt @click="pickReveal(m)">
-                <span :class="[$style.chip, $style.badge]" :style="{ '--tone': lordColour(m) }">{{ lordName(m) }}</span>
-                <span :class="$style.wellText"><span v-for="(l, j) in m.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
-                <span :class="$style.keep">Keep</span>
-              </button>
-            </div>
           </div>
           <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" data-craft-last>
             <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds" @click.stop>?</i></div>
