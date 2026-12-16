@@ -4,7 +4,7 @@
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
-        <span v-if="poe2 && lookup?.model.sockets" :class="$style.sockets" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
+        <span v-if="poe2 && lookup?.model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
         <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }">{{ l }}</div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
@@ -685,6 +685,7 @@ onUnmounted(() => {
 
 /* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
 .sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+.besideBadge { right: 46px; }
 .sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
