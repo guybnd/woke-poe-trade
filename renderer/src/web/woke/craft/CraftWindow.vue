@@ -167,7 +167,7 @@
                 <div :class="$style.sideHead"><span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
                 <section v-for="g in groups[side]" :key="g.state" :class="$style.group" :data-craft-group="g.state">
                   <div :class="$style.groupHead" :style="{ '--tone': g.colour }"><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'" :class="$style.headNote">chance per {{ shortName(action!) }}</span></div>
-                  <div v-for="r in g.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
+                  <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
                       :data-craft-row="r.state"
@@ -288,10 +288,8 @@
           </template>
 
           <div class="w-faint" :class="$style.small">Data: {{ dataSource }}.</div>
+          <CraftHeld v-if="held && action" :name="action.name" />
           <Teleport to="body">
-            <div v-if="held && action && shown()" :class="$style.cursor" :style="{ left: `${mouse.x}px`, top: `${mouse.y}px` }" data-craft-held>
-              <WIcon :item="action.name" size="lg" fallback="fas fa-coins" />
-            </div>
             <div v-if="fx" :key="fx.key" :class="$style.slam" :style="{ left: `${fx.x}px`, top: `${fx.y}px` }">
               <WIcon :item="fx.name" size="lg" fallback="fas fa-coins" />
             </div>
@@ -341,6 +339,7 @@ import type { ItemMod } from './item'
 import type { Rune, RuneGroup } from './poe2/runes'
 import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
+import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 
 const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -526,7 +525,6 @@ function pick (id: string) {
 
 // Picking a currency puts it on the mouse; click the item to use it, as in game.
 const held = shallowRef(false)
-const mouse = ref({ x: 0, y: 0 })
 const fx = shallowRef<{ x: number, y: number, key: number, name: string } | null>(null)
 const scale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
 function pickUp (id: string) {
@@ -541,15 +539,14 @@ function drop () {
 function slam () {
   const a = action.value
   if (!a || !canUse.value) return
-  fx.value = { x: mouse.value.x, y: mouse.value.y, key: Date.now(), name: a.name }
+  fx.value = { x: lastMouse.x, y: lastMouse.y, key: Date.now(), name: a.name }
   setTimeout(() => { if (fx.value && Date.now() - fx.value.key >= 500) fx.value = null }, 520)
   use()
 }
 function track (e: MouseEvent) {
   // Closed or hidden (another tool, back to the game): nothing stays on the mouse.
   if (held.value && !shown()) { drop(); return }
-  const s = scale()
-  mouse.value = { x: e.clientX / s, y: e.clientY / s }
+  trackMouse(e)
 }
 function escape (e: KeyboardEvent) {
   if (e.key === 'Escape') drop()
@@ -559,7 +556,7 @@ function escape (e: KeyboardEvent) {
 const noNav = (e: MouseEvent) => { if ((e.button === 3 || e.button === 4) && shown()) e.preventDefault() }
 function closeMenu () { menu.value = null }
 onMounted(() => {
-  window.addEventListener('mousemove', track)
+  window.addEventListener('mousemove', track, { passive: true })
   window.addEventListener('keydown', escape)
   window.addEventListener('blur', drop)
   window.addEventListener('mouseup', mouseKeys)
@@ -971,8 +968,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .runeRow:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .drop { border-radius: var(--w-r-md); }
 .armed { cursor: none; box-shadow: 0 0 0 2px var(--w-accent), 0 0 18px rgba(226, 187, 94, 0.45); }
-.cursor { position: fixed; z-index: 1002; pointer-events: none; zoom: var(--w-ui-scale, 1); transform: translate(-40%, -40%); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)); }
-.cursor img, .slam img { width: 44px; height: 44px; object-fit: contain; }
+.slam img { width: 44px; height: 44px; object-fit: contain; }
 .slam { position: fixed; z-index: 1002; pointer-events: none; zoom: var(--w-ui-scale, 1); transform: translate(-40%, -40%); animation: slam 0.5s ease-in forwards; }
 .flash { animation: flash 1.4s ease-out; border-radius: var(--w-r-sm); }
 .menu { position: fixed; z-index: 1003; zoom: var(--w-ui-scale, 1); min-width: 16rem; max-width: 22rem; display: flex; flex-direction: column; gap: 2px; padding: var(--w-s2); background: var(--w-surface, #1a1611); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); font-size: var(--w-fs-md); }

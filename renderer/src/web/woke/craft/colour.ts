@@ -24,7 +24,20 @@ const TONES: Array<[RegExp, string]> = [
 const ROLLED = '([+-]?\\d[\\d,]*(?:\\.\\d+)?)\\((-?[\\d.]+)-(-?[\\d.]+)\\)(%?)'
 const WORDS = new RegExp(`${ROLLED}|` + /([+-]?\(?-?\d[\d,]*(?:\.\d+)?(?:--?\d+(?:\.\d+)?\))?%?)|(all Elemental Resistances|Elemental Damage|maximum Energy Shield|Energy Shield|maximum Life|maximum Mana|Evasion Rating|Attack Speed|Cast Speed|Movement Speed|Critical (?:Hit|Strike) (?:Chance|Multiplier)|Critical Damage Bonus|Rarity of Items found|all Attributes|Physical|Fire|Cold|Lightning|Chaos|Elemental|Life|Mana|Armour|Evasion|Strength|Dexterity|Intelligence)/.source, 'g')
 
+// The same lines show again on every press and hover: split each once.
+const cache = new Map<string, TextPart[]>()
+
 export function textParts (text: string): TextPart[] {
+  let hit = cache.get(text)
+  if (!hit) {
+    if (cache.size > 4000) cache.clear()
+    hit = split(text)
+    cache.set(text, hit)
+  }
+  return hit
+}
+
+function split (text: string): TextPart[] {
   const out: TextPart[] = []
   let at = 0
   for (const m of text.matchAll(WORDS)) {
