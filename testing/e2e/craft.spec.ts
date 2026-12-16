@@ -156,7 +156,10 @@ test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change o
 
 test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-sword-local-phys.txt')
-  await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 200-400')
+  // The base's own numbers first, then the totals; crit, unchanged, shows once.
+  await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 44-88 → 200-400')
+  await expect(win.locator('[data-craft-weapon]')).toContainText('Attacks per Second: 1.50 → 1.89')
+  await expect(win.locator('[data-craft-weapon]')).toContainText(/Critical Hit Chance: 5\.00%(?! →)/)
   await expect(win.locator('[data-craft-card]')).toContainText('DPS')
 })
 
