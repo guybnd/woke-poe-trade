@@ -3,7 +3,7 @@ id: WOKEPOET-1035
 title: >-
   Tooltips 1:1 with the game: art, icons, background, layout, colours (PoE 1 +
   PoE 2, all item kinds)
-status: In Progress
+status: Done
 priority: High
 effort: L
 assignee: unassigned
@@ -15,6 +15,48 @@ history:
     user: Agent
     date: '2026-12-16T14:21:37.500Z'
     comment: Created ticket.
+    id: a-2026-12-16t14-21-37-500z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T16:08:36.586Z'
+    comment: Updated implementation link.
+    id: a-2026-12-16t16-08-36-586z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1641 (merged e0ee619d).
+
+      - PoE 2 tooltips use the game's own header and separator art and the
+      measured colours.
+
+      - Gems draw as the game's skill tooltip: icon, kind, tags, "Level:" first,
+      "Requires:" wording, italic description, no Cast Time on attacks.
+
+      - Listed PoE 2 gems get a tooltip with a ring per support socket.
+
+      - Items name their class first; listing rune lines show in pale blue;
+      values raised by mods show in blue.
+
+      - PoE 1 gets the game's gem header.
+
+      - Left out because the data doesn't have them: Added Attack Time, the
+      culture word, and the level breakdown.
+    date: '2026-12-16T16:08:40.060Z'
+    completionComment: true
+    id: c-2026-12-16t16-08-40-060z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-16T16:08:40.060Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-16T16:08:41.486Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1641'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Make our tooltips look exactly like the game's: the game's own frame art, gem/item icons, background, layout and every colour (tabs included), for gems, uniques, rares, magic, bases, currency. Both games.
 
