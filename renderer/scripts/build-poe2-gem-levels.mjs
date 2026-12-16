@@ -153,6 +153,30 @@ export function setLines (skill, pick, { same = true } = {}) {
   return out
 }
 
+// A skill whose stat sets the game shows as tabs ("Slam", "Explosion" on
+// Earthshatter): each set's own lines, fixed and by level, under the name its
+// tab shows. Set 0 has no name when the game gives none: the tooltip calls it
+// by the gem's name. A Hidden set is never a tab. None for a one-set skill.
+export function gemTabs (skill) {
+  const sets = (skill.stat_sets ?? []).map((set, i) => ({ set, i })).filter(({ set, i }) => i === 0 || set.label?.[0] !== 'Hidden')
+  const one = set => ({ stat_sets: [set] })
+  const tabs = sets.map(({ set, i }) => {
+    const tab = {}
+    const name = set.label?.[1] || (i ? String(set.label?.[0] ?? '').replace(/([a-z])([A-Z])/g, '$1 $2') : '')
+    if (name) tab.name = name
+    const still = setLines(one(set), s => s.static?.stat_text)
+    if (still.length) tab.static = still
+    const levels = {}
+    for (const lvl of LEVELS) {
+      const lines = setLines(one(set), s => s.per_level?.[lvl]?.stat_text)
+      if (lines.length) levels[lvl] = lines
+    }
+    if (Object.keys(levels).length) tab.levels = levels
+    return tab
+  }).filter((t, n) => n === 0 || t.static || t.levels)
+  return tabs.length > 1 ? tabs : null
+}
+
 // One gem per name: the plain skill or support gem over a unique's or an
 // ascendancy's copy of it.
 const SIDE = /Unique|Ascendancy|PlayerDefault/
@@ -198,6 +222,10 @@ export function readGems (gems, skills, known) {
       const support = granted.find(s => s.is_support && s !== skill)
       const still = [...(support ? setLines(support, set => set.static?.stat_text, { same: false }) : []), ...setLines(skill, set => set.static?.stat_text, { same: false })]
       if (still.length) entry.static = still
+      // Its stat sets as the game's tabs, and the weapons it needs.
+      const tabs = gemTabs(skill)
+      if (tabs) entry.tabs = tabs
+      if (skill.weapons?.length) entry.weapons = skill.weapons.flatMap(w => cleanLines(w))
       // A level at exactly 100% has no multiplier: it shows 100.
       // Set 0's, else the first set that has one (Rolling Slam's impacts).
       const dmgSet = [0, ...(skill.stat_sets ?? []).keys()].find(k => LEVELS.some(l => skill.stat_sets?.[k]?.per_level?.[l]?.base_multiplier))

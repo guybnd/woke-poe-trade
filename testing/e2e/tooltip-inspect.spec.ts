@@ -1,0 +1,109 @@
+// The tooltip's Alt "Inspect", as the game's (Guy, 17 Dec: "make the various
+// tooltips look exactly like in game, with the tabs, alt to pin, keywords"):
+// Alt pins the tooltip, its underlined keywords then open their own tooltip,
+// a skill's stat sets are tabs, and Esc lets it go. PoE 2 with Earthshatter
+// (Guy's screenshot), PoE 1 with a unique that gives Onslaught.
+import { test, expect } from './harness'
+import type { Overlay } from './harness'
+
+test.describe.configure({ mode: 'parallel' })
+
+async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game, widgets: [] })
+  const panel = overlay.widget('woke-search')
+  const box = panel.getByRole('textbox', { name: 'Search', exact: true })
+  // The palette mounts lazily: a key pressed before it's there opens nothing.
+  await expect(async () => {
+    if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
+    await expect(box).toBeFocused({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  return { panel, box }
+}
+
+// Ctrl+Space draws the picked gem's tooltip beside the list, in the panel, so
+// its keywords open on hover there with no Alt.
+test("PoE 2: a gem's tooltip has the game's tabs and keywords", async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe2')
+  await box.fill('earthshatter')
+  const card = panel.locator('[data-tip-tabs]').first().locator('xpath=..')
+  const tabs = panel.locator('[data-tip-tabs] [role="tab"]')
+  await expect(tabs).toHaveText(['Slam', 'Explosion'], { timeout: 15_000 })
+  await expect(card).toContainText('Earthen Pillar duration')
+  await expect(card).toContainText('Requires: One Hand Mace, Two Hand Mace')
+  await expect(card).toContainText('Attack Damage:')
+  await overlay.snap('poe2 earthshatter card, Slam tab')
+
+  // A keyword opens its own tooltip, with the game's definition.
+  await card.locator('[data-keyword]', { hasText: /^Slam$/ }).first().hover()
+  const kw = overlay.page.locator('[data-keyword-tip]')
+  await expect(kw).toHaveCount(1)
+  await expect(kw).toBeVisible()
+  await expect(kw.locator('header')).toContainText('Slam')
+  await overlay.snap('poe2 earthshatter card, Slam keyword open')
+
+  // The Explosion tab shows its own lines.
+  await tabs.filter({ hasText: 'Explosion' }).click()
+  await expect(card).toContainText('Explosion radius is 2 metres')
+  await expect(card).not.toContainText('Earthen Pillar duration')
+  await overlay.snap('poe2 earthshatter card, Explosion tab')
+  expect(overlay.errors).toEqual([])
+})
+
+// A row that isn't the picked one opens the hover tooltip: Alt pins it.
+test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe2')
+  const tip = overlay.page.locator('[role="tooltip"]:not([data-keyword-tip])')
+  const word = tip.locator('[data-keyword]').first()
+  await expect(async () => {
+    await box.fill('earth')
+    await panel.locator('button:not([data-selected])').filter({ hasText: /^Earth/ }).first().hover({ timeout: 1000 })
+    await expect(word).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Inspect')
+  expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none')
+
+  // Alt: pinned. It takes the mouse and stays when the pointer leaves the row.
+  await overlay.page.keyboard.press('Alt')
+  await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
+  expect(await tip.evaluate(el => getComputedStyle(el).pointerEvents)).toBe('auto')
+  await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('Let go')
+  await word.hover()
+  await expect(overlay.page.locator('[data-keyword-tip]')).toBeVisible()
+  await overlay.snap('poe2 hover tooltip, pinned, keyword open')
+
+  // Esc lets it go; the palette stays open.
+  await overlay.page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(box).toBeVisible()
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinned', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe1')
+  const tip = overlay.page.locator('[role="tooltip"]:not([data-keyword-tip])')
+  await expect(async () => {
+    await box.fill("kongor's undying rage")
+    await panel.getByRole('button', { name: /^Kongor's Undying Rage/ }).first().hover({ timeout: 1000 })
+    await expect(tip).toContainText('Onslaught', { timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+  const word = tip.locator('[data-keyword]', { hasText: /^Onslaught$/ }).first()
+  await expect(word).toBeVisible()
+  // Not pinned: the keyword opens nothing (the tooltip takes no mouse).
+  await expect(overlay.page.locator('[data-keyword-tip]')).toHaveCount(0)
+
+  await overlay.page.keyboard.press('Alt')
+  await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
+  await word.hover()
+  const kw = overlay.page.locator('[data-keyword-tip]')
+  await expect(kw).toBeVisible()
+  await expect(kw).toContainText('increased Attack, Cast, and Movement Speed')
+  await overlay.snap('poe1 unique tooltip, pinned, Onslaught open')
+
+  // Alt again lets it go: the pointer is off its row, so it goes too.
+  await overlay.page.keyboard.press('Alt')
+  await expect(overlay.page.locator('[data-tip-pinned]')).toHaveCount(0)
+  await expect(kw).toHaveCount(0)
+  await expect(tip).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+})

@@ -1,0 +1,89 @@
+// The game's keywords: the underlined words in its tooltips ("Hits",
+// "Onslaught") and the tooltip each opens. From the game's own files
+// (scripts/build-keywords.mjs): public/data/tips/keywords.json for PoE 1,
+// public/data/poe2/keywords.json for PoE 2. Our item data has lost the game's
+// "[Hit|Hits]" markup, so a line is underlined where it has a phrase the game
+// links (the file lists only phrases the game links at least a quarter of the
+// times it writes them). Text that still has the markup keeps its own links.
+// Loaded on the first tooltip.
+import { shallowRef } from 'vue'
+import { isPoe2Data } from '@/assets/data'
+import { dataFileUrl } from '../../app/live-data'
+
+export interface KeywordFile {
+  v?: string
+  k: Record<string, [term: string, definition: string]>
+  p: Array<[phrase: string, id: string]>
+}
+
+/** A piece of text, and the keyword it links, if any. */
+export interface KeywordPiece { text: string, kw?: string }
+
+export interface Keywords {
+  /** The term and definition (with its own links) of a keyword. */
+  entry: (id: string) => { term: string, definition: string } | null
+  /** A text split where it names keywords. */
+  split: (text: string) => KeywordPiece[]
+}
+
+const MARKUP = /\[([^\]|\n]+)(?:\|([^\]\n]+))?\]/g
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export function keywordsFrom (file: KeywordFile): Keywords {
+  const byPhrase = new Map(file.p)
+  // Longest first, so "Critical Hit" wins over "Hit". Not inside a word or a
+  // hyphenated one ("Hit-based").
+  const phrases = [...byPhrase.keys()].sort((a, b) => b.length - a.length)
+  const match = phrases.length ? new RegExp(`(?<![\\w'-])(?:${phrases.map(escape).join('|')})(?![\\w'-])`, 'g') : null
+  const entry = (id: string) => {
+    const k = Object.prototype.hasOwnProperty.call(file.k, id) ? file.k[id] : undefined
+    return k ? { term: k[0], definition: k[1] } : null
+  }
+  const plain = (text: string): KeywordPiece[] => {
+    if (!match || !text) return text ? [{ text }] : []
+    const out: KeywordPiece[] = []
+    let last = 0
+    for (const m of text.matchAll(match)) {
+      const at = m.index ?? 0
+      if (at > last) out.push({ text: text.slice(last, at) })
+      out.push({ text: m[0], kw: byPhrase.get(m[0]) })
+      last = at + m[0].length
+    }
+    if (last < text.length) out.push({ text: text.slice(last) })
+    return out
+  }
+  const split = (text: string): KeywordPiece[] => {
+    // The game's own links, where the text kept them; the rest by phrase.
+    if (!text.includes('[')) return plain(text)
+    const out: KeywordPiece[] = []
+    let last = 0
+    for (const m of text.matchAll(MARKUP)) {
+      const at = m.index ?? 0
+      out.push(...plain(text.slice(last, at)))
+      const id = m[1].trim()
+      const shown = (m[2] ?? m[1]).trim()
+      out.push(entry(id) ? { text: shown, kw: id } : { text: shown })
+      last = at + m[0].length
+    }
+    out.push(...plain(text.slice(last)))
+    return out
+  }
+  return { entry, split }
+}
+
+const NONE: Keywords = { entry: () => null, split: text => text ? [{ text }] : [] }
+
+/** The keywords of the game the data is for, once loaded; none until then. */
+export const keywords = shallowRef<Keywords>(NONE)
+
+let asked: string | null = null
+/** Loads the game's keywords (once per game); a failed load leaves none. */
+export function loadKeywords (): void {
+  const file = isPoe2Data() ? 'poe2/keywords.json' : 'tips/keywords.json'
+  if (asked === file) return
+  asked = file
+  fetch(dataFileUrl(file))
+    .then(r => { if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r.json() as Promise<KeywordFile> })
+    .then((f) => { if (asked === file) keywords.value = keywordsFrom(f) })
+    .catch((e) => { console.warn('[tip] keywords', e); if (asked === file) asked = null })
+}

@@ -126,6 +126,8 @@ export const FILES = {
   // The trade site's exchange groups (scripts/poe2-exchange-groups.mjs, written by poe2-trade-sync.mjs).
   [`${P2}/exchange-groups.json`]: { maps: [], ids: j => ({ 'exchange groups': idList(j.groups.flatMap(g => g.names.map(n => [`${g.id}: ${n}`, g.label]))) }) },
   [`${P2}/gem-levels.json`]: { maps: ['gems'], ids: j => ({ 'gem levels': byKey(j.gems) }) },
+  // The game's keywords and the phrases it links (scripts/build-keywords.mjs).
+  [`${P2}/keywords.json`]: { maps: ['k'], ids: j => ({ keywords: byKey(j.k), 'linked phrases': idList(j.p) }), version: j => j.v },
   // Unique lines the trade site has no filter for (test/woke/unique-mod-sweep.test.ts).
   [`${P2}/unique-no-trade.json`]: { maps: [], ids: j => ({ 'unique lines with no trade filter': idList(j.lines.map(l => [l, true])) }) },
   // Quest items (scripts/build-quest-items.mjs).

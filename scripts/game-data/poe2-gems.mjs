@@ -41,14 +41,26 @@ export async function poe2Gems (game, levels) {
     game.table('GrantedEffectStatSets', ['Id', 'Label', 'ImplicitStats', 'ConstantStats', 'ConstantStatsValues', 'IgnoredStats']),
     game.table('GrantedEffectStatSetsPerLevel', ['StatSet', 'GemLevel', 'SpellCritChance', 'AttackCritChance', 'BaseResolvedValues', 'FloatStats', 'AdditionalStats', 'AdditionalStatsValues', 'AdditionalFlags', 'BaseMultiplier']),
     game.table('GrantedEffectQualityStats', ['GrantedEffect', 'Stats', 'StatsValuesPermille', 'ApplyToStatSets', 'AltStats', 'AltStatValuesPermille', 'AltApplyToStatSets']),
-    game.table('GrantedEffectLabels', ['Id']),
-    game.table('ActiveSkills', ['StatDescription']),
+    game.table('GrantedEffectLabels', ['Id', 'Text']),
+    game.table('ActiveSkills', ['StatDescription', 'WeaponRequirements']),
     game.table('CostTypes', ['Id']),
     game.table('SkillGemSupports', ['SkillGem', 'Supports']),
     game.table('BaseItemTypes', ['Id', 'Name']),
     game.table('Stats', ['Id']),
     game.table('ItemExperiencePerLevel', ['ItemExperienceType', 'ItemCurrentLevel', 'Level'])
   ])
+  // The weapons a skill needs, as its tooltip words them: the requirement's
+  // own string ("Dual Swords, Two Hand Sword"), else its item classes' names
+  // ("One Hand Mace, Two Hand Mace").
+  const [weaponReqs, clientStrings, wieldable, itemClasses] = await Promise.all([
+    game.table('ActiveSkillWeaponRequirement', ['String', 'WieldableClasses']),
+    game.table('ClientStrings', ['Text']),
+    game.table('WieldableClasses', ['ItemClass']),
+    game.table('ItemClasses', ['Name'])
+  ])
+  // The class names are plural ("One Hand Maces"); the tooltip's are not.
+  const one = n => n.replace(/staves$/i, 'staff').replace(/s$/, '')
+  const weaponText = (r) => r && (clientStrings[r.String]?.Text || (r.WieldableClasses ?? []).map(k => itemClasses[wieldable[k]?.ItemClass]?.Name).filter(Boolean).map(one).join(', '))
   const want = lvl => !levels || levels.includes(lvl)
   const statId = k => stats[k].Id
 
@@ -119,6 +131,8 @@ export async function poe2Gems (game, levels) {
     const e = effects[i]
     const desc = active[e.ActiveSkill]?.StatDescription
     const skill = { is_support: Boolean(e.IsSupport), cast_time: e.IsSupport ? undefined : e.CastTime, per_level: {}, stat_sets: [] }
+    const weapons = [active[e.ActiveSkill]?.WeaponRequirements].flat().filter(k => k != null).map(k => weaponText(weaponReqs[k])).filter(Boolean)
+    if (weapons.length) skill.weapons = weapons
     for (const r of perLevelOf.get(i) ?? []) {
       const row = {}
       const costs = {}
@@ -177,7 +191,8 @@ export async function poe2Gems (game, levels) {
       const constant = { ...add(inherit(base?.constant ?? {}), own.constant, steady), ...flags }
       const levelValues = levels.filter(([l]) => want(l)).map(([l, v]) => [l, Object.fromEntries(Object.entries(v).filter(([id]) => !(id in steady)))])
       const crit = own.first ? (own.first.SpellCritChance || own.first.AttackCritChance) : 0
-      const out = { id: set.Id, label: [labels[set.Label]?.Id ?? null], static: {}, per_level: {} }
+      // label: [its id, the name the game's tab shows ("Explosion")].
+      const out = { id: set.Id, label: labels[set.Label]?.Text ? [labels[set.Label].Id ?? null, labels[set.Label].Text] : [labels[set.Label]?.Id ?? null], static: {}, per_level: {} }
       if (crit) out.static.crit_chance = crit
       // A line that words a fixed stat with a per-level one ("10% more area
       // per 50 Blood Loss") belongs to each level, not the fixed text.

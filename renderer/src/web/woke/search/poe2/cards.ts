@@ -250,6 +250,7 @@ export function tradeQuery (entry: Pick<Poe2Entry, 'name' | 'kind'>): { name?: s
 
 // `damage` and `speed`: an attack's damage and speed as % of base.
 export interface Poe2GemLevel { cost?: string, reserve?: string, cooldown?: number, damage?: number, speed?: number, lines?: string[] }
+export interface Poe2GemTab { name?: string, static?: string[], levels?: Record<string, string[]> }
 export interface Poe2GemLevels {
   supports?: string[]
   // Seconds.
@@ -260,6 +261,11 @@ export interface Poe2GemLevels {
   // What quality also adds with the Gemling Legionnaire's Advanced Thaumaturgy.
   altQuality?: string
   static?: string[]
+  // Its stat sets as the game's tabs ("Slam", "Explosion"): each one's own
+  // lines, fixed and by level. Set 0's has no name when the game gives none.
+  tabs?: Poe2GemTab[]
+  // The weapons it needs, as its tooltip says ("Any Melee Martial Weapon").
+  weapons?: string[]
   // The character level each gem level needs (index = gem level, 0: none); a
   // gem without its own takes the file's shared table (see the tooltip loader).
   requires?: number[]
