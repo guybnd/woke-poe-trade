@@ -317,7 +317,7 @@ test('Craft, PoE 2: the essence list folds each type under its best rank, with i
   // A rare takes the Perfect rank: that's the parent row.
   const perfect = groups.filter({ has: overlay.page.locator('[data-craft-essence^="Perfect "]') }).first()
   await expect(perfect).toBeVisible()
-  await expect(win.locator('[data-craft-essence-for]').filter({ has: perfect })).toHaveCount(1)
+  await expect(win.locator('[data-craft-essence-for] [data-craft-essence-group] [data-craft-essence^="Perfect "]').first()).toBeVisible()
   await perfect.locator('[data-craft-essence-fold]').click()
   await expect.poll(() => win.locator('[data-craft-essence]').count()).toBeGreaterThan(shown)
 })

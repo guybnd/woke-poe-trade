@@ -435,7 +435,7 @@ const foldState = reactive<Record<string, boolean>>({})
 </script>
 
 <script setup lang="ts">
-import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount, useCssModule } from 'vue'
+import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
@@ -1150,7 +1150,6 @@ const lit = computed<string[]>(() => {
   return hasChances(outcome.value) ? both('m|#|can') : []
 })
 const isLit = (k: string) => lit.value.includes(k) || (!!hoverRune.value?.effect.unlocks && k.startsWith('p|') && k.endsWith(`|${hoverRune.value.effect.unlocks}`))
-const $s = useCssModule()
 function unfoldLit () {
   nextTick(() => {
     for (const k of lit.value) {
@@ -1158,7 +1157,6 @@ function unfoldLit () {
       const side = /^(?:m|x|b)\|(prefix|suffix)\|?/.exec(k)?.[1]
       if (side) shut[`side|${side}`] = false
     }
-    nextTick(() => document.querySelector(`[data-craft] .${$s.lit}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
   })
 }
 const essencesOpen = computed(() => SIDES.some(s => !isShut(`x|${s}|ess`)))
