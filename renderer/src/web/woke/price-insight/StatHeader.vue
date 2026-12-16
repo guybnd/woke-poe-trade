@@ -4,7 +4,7 @@
        unpicks it. A picked number is a one-line row at the top of the list (FiltersBlock).
        Never searches: Search stays manual. One click listener for the whole header. -->
   <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
-    <div :class="$style.top">
+    <div :class="$style.top" data-layout-ok="a narrow window puts the chips, or a second number, on a line under the first by design; never squeezed">
       <component :is="c.filter ? 'div' : 'span'" v-for="c of model.bigs" :key="c.key"
         :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
         :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
