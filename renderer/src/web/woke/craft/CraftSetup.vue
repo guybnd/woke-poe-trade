@@ -2,7 +2,7 @@
   <!-- The item's own controls (Guy, 16 Dec): type, base, item level, rarity, back to white. -->
   <div :class="$style.strip" data-craft-setup>
     <span :class="$style.lab">Item</span>
-    <select class="w-input" :class="$style.type" :value="type" title="Type of item" data-craft-type @click.stop @change="pickType(($event.target as HTMLSelectElement).value)">
+    <select class="w-input" :class="$style.type" :value="type" title="Type of item" data-no-item-tip="a type of item, not one item" data-craft-type @click.stop @change="pickType(($event.target as HTMLSelectElement).value)">
       <option v-for="t in types" :key="t.category" :value="t.category">{{ t.category }}</option>
     </select>
     <span :class="$style.pop">

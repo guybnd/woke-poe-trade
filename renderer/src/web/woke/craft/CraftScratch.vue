@@ -3,7 +3,7 @@
   <div :class="$style.start" data-craft-scratch>
     <b :class="$style.head">Craft from scratch</b>
     <div class="w-dim" :class="$style.small">1. Type</div>
-    <div :class="$style.types">
+    <div :class="$style.types" data-no-item-tip="types of item (Gloves, Rings), not one item: the bases under them have tooltips">
       <button
         v-for="t in types" :key="t.category"
         :class="[$style.type, { [$style.on]: t.category === type }]"
