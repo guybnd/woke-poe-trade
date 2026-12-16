@@ -1,5 +1,5 @@
 <template>
-  <section v-for="(lines, s) in model.sections" :key="s" :class="blockClass" :data-tip-tabs="model.tabs?.at === s || undefined">
+  <section v-for="(lines, s) in model.sections" :key="s" :class="[blockClass, { [$style.left]: model.left?.includes(s) }]" :data-tip-tabs="model.tabs?.at === s || undefined">
     <!-- A skill's stat sets as the game's tabs ("Slam", "Explosion"). -->
     <div v-if="model.tabs?.at === s" :class="$style.tabs" role="tablist">
       <button
@@ -41,26 +41,31 @@ watch(() => props.model.name, () => { tabAt.value = 0 })
 
 <style module>
 /* A skill's tabs, as the game draws them: small framed labels, the shown one lit. */
-.tabs { display: flex; justify-content: center; gap: 4px; margin: 0 0 6px; }
+.tabs { display: flex; justify-content: center; gap: 3px; margin: 0 0 6px; }
 .tab {
-  padding: 1px 10px;
+  padding: 0 9px;
   font: inherit;
   font-size: var(--w-fs-sm);
-  color: var(--w-dim);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(var(--tip-rgb, 200, 200, 200), 0.35);
-  border-radius: 2px;
+  line-height: 1.45;
+  color: var(--tt-tab, var(--w-dim));
+  background: var(--tt-tab-bg, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--tt-tab-edge, rgba(var(--tip-rgb, 200, 200, 200), 0.35));
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
   cursor: pointer;
 }
-.tabOn { color: #fff; background: rgba(var(--tip-rgb, 200, 200, 200), 0.18); border-color: rgba(var(--tip-rgb, 200, 200, 200), 0.8); }
-.t-label { color: var(--w-faint); }
-.t-value { color: #fff; }
-.t-text { color: var(--w-r-normal); }
-.t-mod { color: var(--w-r-magic); }
-.t-dim { color: var(--w-dim); }
+.tabOn { color: var(--tt-tab-on, #fff); border-color: var(--tt-tab-edge-on, rgba(var(--tip-rgb, 200, 200, 200), 0.8)); background: var(--tt-tab-bg, rgba(var(--tip-rgb, 200, 200, 200), 0.18)); }
+.left { text-align: left; }
+.t-label { color: var(--tt-label, var(--w-faint)); }
+.t-faint { color: var(--tt-faint, var(--w-faint)); }
+.t-value { color: var(--tt-value, #fff); }
+.t-text { color: var(--tt-text, var(--w-r-normal)); }
+.t-mod { color: var(--tt-mod, var(--w-r-magic)); }
+.t-dim { color: var(--tt-dim, var(--w-dim)); }
 .t-gem { color: var(--w-r-gem); }
+.t-desc { color: var(--tt-desc, var(--w-r-gem)); font-style: var(--tt-desc-style, normal); }
 .t-flavour { color: var(--w-r-unique); font-style: italic; }
-.t-corrupted { color: var(--w-down); }
+.t-corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .t-mutated { color: var(--w-corrupt); }
 .t-unique { color: var(--w-r-unique); }
 .t-rare { color: var(--w-r-rare); }

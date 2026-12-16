@@ -1,9 +1,10 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="pos" role="tooltip" :data-tip-pinned="tipPinned || undefined">
+    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined">
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
-        <div v-for="(l, i) in lines" :key="i">{{ l }}</div>
+        <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
+        <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }">{{ l }}</div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
 
@@ -239,6 +240,9 @@ import KeywordTips from './KeywordTips.vue'
 import { keywords, loadKeywords } from './keywords'
 import { closeKeywords, keywordStack } from './keyword-stack'
 import TipSections from './TipSections.vue'
+import { headerArt, separatorArt } from './tip-art'
+import { isPoe2Data } from '@/assets/data'
+import './tip-tones.css'
 import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
@@ -378,16 +382,12 @@ const lines = computed<string[]>(() => {
   return [item.value.name, item.value.base].filter(Boolean)
 })
 
-// The game's own header art. Other frames keep the plain colour band.
-const ART_SINGLE = new Set(['normal', 'magic', 'rare', 'unique', 'currency'])
-const ART_DOUBLE = new Set(['rare', 'unique'])
-const headArt = computed(() => {
-  const double = lines.value.length > 1
-  if (!(double ? ART_DOUBLE : ART_SINGLE).has(frameName.value)) return undefined
-  const name = item.value?.rarity === 'RELIC' ? 'relic' : frameName.value
-  const file = (side: string) => `url(/images/item-frame/header-${double ? 'double-' : ''}${name}-${side}.png)`
-  return { backgroundImage: `${file('left')}, ${file('right')}, ${file('middle')}` }
-})
+// The game's own header art and separators, per game (tip-art.ts). Frames
+// with none keep the plain colour band and fading line.
+const poe2 = isPoe2Data()
+const relic = computed(() => item.value?.rarity === 'RELIC')
+const headArt = computed(() => headerArt(frameName.value, lines.value.length > 1, { relic: relic.value }))
+const sepArt = computed(() => separatorArt(frameName.value, { relic: relic.value }))
 
 const influenceArt = computed(() => (item.value?.influences ?? []).slice(0, 2).map(i => `/images/influence-${i}.png`))
 
@@ -627,11 +627,11 @@ onUnmounted(() => {
 }
 /* Pinned (Alt): takes the mouse so its keywords open, and says so with a brighter edge. */
 .pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
-.normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; --sep: url(/images/item-frame/separator-normal.png); --sep-line: 0; }
-.magic { --tip: var(--w-r-magic); --tip-rgb: 136, 136, 255; --sep: url(/images/item-frame/separator-magic.png); --sep-line: 0; }
-.rare { --tip: var(--w-r-rare); --tip-rgb: 255, 255, 119; --sep: url(/images/item-frame/separator-rare.png); --sep-line: 0; }
-.unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; --sep: url(/images/item-frame/separator-unique.png); --sep-line: 0; }
-.currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; --sep: url(/images/item-frame/separator-currency.png); --sep-line: 0; }
+.normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; }
+.magic { --tip: var(--w-r-magic); --tip-rgb: 136, 136, 255; }
+.rare { --tip: var(--w-r-rare); --tip-rgb: 255, 255, 119; }
+.unique { --tip: var(--w-r-unique); --tip-rgb: 175, 96, 37; }
+.currency { --tip: var(--w-r-currency); --tip-rgb: 170, 158, 130; }
 .card { --tip: var(--w-r-divination); --tip-rgb: 127, 181, 214; }
 .quest { --tip: var(--w-r-quest); --tip-rgb: 74, 230, 58; }
 .lookupArt { display: block; margin: 0 auto var(--w-s2); max-height: 96px; }
@@ -662,6 +662,9 @@ onUnmounted(() => {
   border-bottom: 0;
 }
 .art.double { min-height: 54px; padding: 2px 46px; }
+.sub { color: var(--tt-sub, inherit); font-size: var(--w-fs-lg); }
+/* A PoE 2 gem's icon, over the header's left end as the game draws it. */
+.headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
 .right { right: 5px; }
@@ -671,13 +674,13 @@ onUnmounted(() => {
 .block + .block {
   background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), var(--sep-line, 0.6)), transparent) top / 80% 1px no-repeat;
 }
-.label { color: var(--w-faint); }
-.value { color: #fff; }
-.mod { color: var(--w-r-magic); }
+.label { color: var(--tt-label, var(--w-faint)); }
+.value { color: var(--tt-value, #fff); }
+.mod { color: var(--tt-mod, var(--w-r-magic)); }
 .crafted { color: var(--w-mod-crafted); }
 .fractured { color: var(--w-mod-fractured); }
 .vestigial { color: var(--w-mod-vestigial); }
-.corrupted { color: var(--w-down); }
+.corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .note { color: var(--w-dim); font-family: var(--w-body); font-size: var(--w-fs-sm); white-space: pre-line; }
 .sockets { display: flex; align-items: center; justify-content: center; gap: 8px; }
 /* Unlinked groups stand further apart. */

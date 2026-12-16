@@ -1,0 +1,1 @@
+- Tooltips look like the game's: PoE 2 tooltips use the game's own header art, separators and colours, and a PoE 2 gem shows its icon, its kind (Attack, Spell…) under the name, its tags and properties as in game, and the game's tabs. PoE 1 gems get the game's gem header.

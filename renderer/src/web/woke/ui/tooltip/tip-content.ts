@@ -4,7 +4,7 @@
 // the result, item-tip.ts loads the data and adds the price.
 import { dataUniqueName } from '../../shared/item-identity'
 
-export type TipTone = 'label' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
+export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'gem' | 'desc' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
 // `item`: the part names an item, whose tooltip it shows where it's hoverable
 // (TipInline.vue).
 export interface TipPart { text: string, tone: TipTone, item?: string }
@@ -26,6 +26,10 @@ export interface TipModel {
   // A skill's stat sets as the game's tabs ("Slam", "Explosion"): drawn in
   // place of section `at`, the first tab's lines shown until another is picked.
   tabs?: { at: number, list: Array<{ name: string, lines: TipLine[] }> }
+  // Sections drawn left-aligned, as the game draws a PoE 2 gem's properties.
+  left?: number[]
+  // The item's icon in the header's corner, as the game draws a PoE 2 gem.
+  icon?: string
 }
 
 // `item`: the uncut gem, for its art and tooltip; `level`: the lowest level

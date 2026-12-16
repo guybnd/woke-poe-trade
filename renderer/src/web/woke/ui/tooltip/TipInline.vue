@@ -3,10 +3,15 @@
        (GameTooltip.vue): a PoE 2 gem's side in Ctrl+Space shows its own
        tooltip instead of rows of labels. The name is already the card's title,
        so it's no item-tip target of its own. -->
-  <div :class="[$style.tip, $style[shown.frame]]" data-no-item-tip="the item's own tooltip, drawn in place" @wheel="onWheel">
-    <header :class="$style.head">
+  <div
+    :class="[$style.tip, $style[shown.frame]]" data-no-item-tip="the item's own tooltip, drawn in place"
+    :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined"
+    :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="onWheel"
+  >
+    <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base }]" :style="headArt">
+      <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
       <div>{{ shown.name }}</div>
-      <div v-if="shown.base">{{ shown.base }}</div>
+      <div v-if="shown.base" :class="$style.sub">{{ shown.base }}</div>
       <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
     </header>
     <TipLevelBar v-if="shown.level" :level="shown.level" />
@@ -22,6 +27,9 @@ import TipLevelBar from './TipLevelBar.vue'
 import TipSourceBadge from './TipSourceBadge.vue'
 import { hasBadge } from './tip-content'
 import TipSections from './TipSections.vue'
+import { headerArt, separatorArt } from './tip-art'
+import { isPoe2Data } from '@/assets/data'
+import './tip-tones.css'
 import { loadKeywords } from './keywords'
 import { levelWheel } from './level-wheel'
 import type { LevelWheel } from './level-wheel'
@@ -38,6 +46,9 @@ const emit = defineEmits<{ (e: 'level', level: number | null): void }>()
 watch(level, l => emit('level', l))
 const shown = computed(() => level.value != null && props.at ? props.at(level.value) : props.model)
 loadKeywords()
+const poe2 = isPoe2Data()
+const headArt = computed(() => headerArt(shown.value.frame, !!shown.value.base))
+const sepArt = computed(() => separatorArt(shown.value.frame))
 
 // level-wheel.ts: at either end the wheel isn't taken, so the pane scrolls on
 // to the level table under it.
@@ -87,5 +98,20 @@ function onWheel (e: WheelEvent) {
   border-bottom: 1px solid rgba(var(--tip-rgb), 0.7);
 }
 .block { padding: 5px 14px; }
-.block + .block { background: linear-gradient(90deg, transparent, rgba(var(--tip-rgb), 0.6), transparent) top / 80% 1px no-repeat; }
+.block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, rgba(var(--tip-rgb), var(--sep-line, 0.6)), transparent) top / 80% 1px no-repeat; }
+/* The game's header art (tip-art.ts): ends fixed, the middle repeats. */
+.headArt {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 34px;
+  padding: 2px 34px;
+  background-position: left center, right center, center;
+  background-size: auto 100%;
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  border-bottom: 0;
+}
+.headArt.double { min-height: 54px; padding: 2px 46px; }
+.sub { color: var(--tt-sub, inherit); font-size: var(--w-fs-lg); }
+.headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 </style>

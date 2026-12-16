@@ -9,6 +9,7 @@ import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 import { gemAttributes } from './gem-attributes'
+import { ITEM_BY_REF } from '@/assets/data'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -43,6 +44,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   const figures: TipLine[] = []
   // The level bar shows the level; a support in 1.0 has none.
   if (shownLevel != null && !range && more.variant && g.class !== 'support') figures.push(pair('Level', String(shownLevel)))
+  // Quality right under the level, its value augmented blue, as the game draws it.
+  if (quality) figures.push(pair('Quality', `+${quality}%`, 'mod'))
   if (row?.reserve) figures.push(pair('Reservation', row.reserve))
   if (row?.cost) figures.push(pair('Cost', row.cost))
   // An attack's speed and damage as the game words them ("Attack Damage: 60%
@@ -55,7 +58,6 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   if (L?.cast && g.class !== 'support') figures.push(pair('Cast Time', `${L.cast} sec`))
   if (row?.cooldown) figures.push(pair('Cooldown Time', `${row.cooldown} sec`))
   if (L?.crit) figures.push(pair('Critical Hit Chance', `${L.crit}%`))
-  if (quality) figures.push(pair('Quality', `+${quality}%`))
   const lines = [...(L?.static ?? []), ...(row?.lines ?? [])]
   // Past the game data's last level: the last level's numbers, and say so.
   const source = poe2GemSource(g)
@@ -68,13 +70,18 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   // A view that draws no tabs (Ctrl+Space's card) shows the first tab's lines.
   const statLines = tabList ? tabList[0].lines : lines.map(t => line(t, 'mod'))
   // "Requires: One Hand Mace, Two Hand Mace", the game's second Requires line.
-  const weapons: TipLine[] = L?.weapons?.length && g.class !== 'support' ? [[{ text: 'Requires: ', tone: 'label' }, { text: L.weapons.join(', '), tone: 'text' }]] : []
+  const weapons: TipLine[] = L?.weapons?.length && g.class !== 'support' ? [[{ text: 'Requires: ', tone: 'faint' }, { text: L.weapons.join(', '), tone: 'text' }]] : []
+  // The game's header says what kind of skill it is (its first tag: Attack,
+  // Spell, Buff…); the rest are the tags line over its properties.
+  const [kind, ...tags] = g.tags ?? []
+  // "Requires Level 31, 57 Int", as the game words it. A support needs no
+  // attributes (a lineage support: "Requires: Level 65" only).
+  const requires: TipLine[] = req && req > 1 ? [[{ text: 'Requires ', tone: 'faint' }, { text: `Level ${req}`, tone: 'value' }, ...gemAttributes(req, g.class === 'support' ? undefined : L?.attributes).flatMap(a => [{ text: ', ', tone: 'faint' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'faint' as const }])]] : []
+  // The tags, figures and requirements are one left-aligned block, as in game.
+  const properties: TipLine[] = [...(tags.length ? [line(tags.join(', '), 'faint')] : []), ...figures, ...requires, ...weapons]
   const sections = present([
-    figures,
-    // "Requires Level 31, 57 Int", as the game words it. A support needs no
-    // attributes (a lineage support: "Requires: Level 65" only).
-    [...(req && req > 1 ? [[{ text: 'Requires ', tone: 'label' as const }, { text: `Level ${req}`, tone: 'value' as const }, ...gemAttributes(req, g.class === 'support' ? undefined : L?.attributes).flatMap(a => [{ text: ', ', tone: 'label' as const }, { text: String(a.value), tone: 'value' as const }, { text: ` ${a.name}`, tone: 'label' as const }])]] : []), ...weapons],
-    g.text ? [line(g.text, 'gem')] : [],
+    properties,
+    g.text ? [line(g.text, 'desc')] : [],
     statLines,
     between ? [line(`Numbers at level ${at}: the game data stops there`, 'dim')] : [],
     L?.quality ? [line('Additional Effects From 20% Quality:', 'label'), line(L.quality, 'mod')] : [],
@@ -88,12 +95,15 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
   ])
   return {
     name,
-    base: g.tags?.length ? g.tags.join(', ') : undefined,
+    base: kind,
+    // Its icon in the header's corner, as the game draws a gem.
+    ...gemIcon(name),
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
     ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
     // PoE 2 has no gem vendors: the uncut gem that makes it, as a badge in the header's corner.
     source,
     sections,
+    ...(properties.length ? { left: [sections.indexOf(properties)] } : {}),
     ...(tabList ? { tabs: { at: sections.indexOf(statLines), list: tabList } } : {})
   }
 }
@@ -119,4 +129,9 @@ export function poe2GemSource (g: Poe2Gem): TipSource {
   return { text: u.kind === 'lineage' ? 'Lineage support' : 'Granted', title }
 }
 
-const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
+const pair = (label: string, value: string, tone: TipTone = 'value'): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone }]
+
+function gemIcon (name: string): { icon?: string } {
+  const icon = ITEM_BY_REF('GEM', name)?.find(r => r.icon && r.icon !== '%NOT_FOUND%')?.icon
+  return icon ? { icon } : {}
+}

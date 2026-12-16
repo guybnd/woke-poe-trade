@@ -300,8 +300,10 @@ describe('PoE 2 cards with the wiki text', () => {
     const card = wikiSearch('spark').find(c => c.name === 'Spark')!
     // Its tooltip in place of rows of labels (Guy: "why not show the actual gem tooltip").
     const tip = card.sections.find(s => s.tip)!.tip!
-    expect(tip).toMatchObject({ name: 'Spark', base: 'Spell, Projectile, Lightning, Duration, Repeatable', frame: 'gem-b' })
+    // The header says what kind of skill it is, as the game's does; the other tags are the first line.
+    expect(tip).toMatchObject({ name: 'Spark', base: 'Spell', frame: 'gem-b', left: [0] })
     const lines = tip.sections.flatMap(s => s.map(l => l.map(p => p.text).join('')))
+    expect(lines[0]).toBe('Projectile, Lightning, Duration, Repeatable')
     // No level line: the level is the wheel's level bar, once its numbers are in.
     expect(lines.some(l => l.startsWith('Level:'))).toBe(false)
     expect(lines.some(l => l.startsWith('Launch a spray'))).toBe(true)

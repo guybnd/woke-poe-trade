@@ -1061,6 +1061,7 @@
    "renderer/public/data/poe2/gem-levels.json",
    "renderer/public/data/poe2/keywords.json",
    "renderer/public/data/tips/keywords.json",
+   "renderer/public/images/item-frame/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/"
   ],
