@@ -18,7 +18,7 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { fracturedPseudo } from '@/web/woke/price-insight/pseudo-split'
+import { fracturedPseudo } from '@/web/woke/price-insight/fractured-pseudo'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 

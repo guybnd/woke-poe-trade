@@ -7,7 +7,7 @@ import { ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
-import { boundAt, exclude, fracturedOnlyIds, fracturedPseudo, include, isFracturedOnly, isHybrid, pickAtTier, setFracturedOnly, soleMod, splitByMod, splitFilters, tierBound } from './pseudo-split'
+import { boundAt, exclude, fracturedOnlyIds, include, isFracturedOnly, isHybrid, pickAtTier, setFracturedOnly, soleMod, splitByMod, splitFilters, tierBound } from './pseudo-split'
 import type { ParsedModifier } from '@/parser/advanced-mod-desc'
 import { poeOn } from './window-style'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
@@ -236,7 +236,7 @@ export function provideStatActions (
 
   // The fractured row each pseudo total from "Change to pseudo" replaced.
   const asPseudo = new WeakMap<StatFilter, StatFilter>()
-  function changeToPseudo (f: StatFilter) {
+  function changeToPseudo (f: StatFilter, fracturedPseudo: typeof import('./fractured-pseudo').fracturedPseudo) {
     const raw = toRaw(f)
     const total = fracturedPseudo(raw, stats.value, item.value, percent())
     const i = stats.value.findIndex(s => toRaw(s) === raw)
@@ -283,7 +283,7 @@ export function provideStatActions (
     const at = { x: e.clientX, y: e.clientY, from: e.target instanceof Element ? e.target : null }
     const shownItem = item.value
     // Loaded on the first right-click, not with the price check.
-    const [tiers, { setTickPref, tickPref }] = await Promise.all([import('./tier-ladder'), import('./tick-prefs')])
+    const [tiers, { setTickPref, tickPref }, { fracturedPseudo }] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo')])
     // The tiers' data, read once; the menu doesn't wait long for it.
     const tierData = (f.roll && f.sources.length === 1) ? await tiers.tierDataSoon() : null
     // A new price check, or this one closed, while it waited: no menu.
@@ -306,7 +306,7 @@ export function provideStatActions (
     if (asPseudo.has(toRaw(f))) {
       items.push({ label: 'Back to the fractured mod', action: () => backToFractured(f) })
     } else if (!f.swapPick && fracturedPseudo(toRaw(f), stats.value, item.value, percent())) {
-      items.push({ label: 'Change to pseudo', action: () => changeToPseudo(f) })
+      items.push({ label: 'Change to pseudo', action: () => changeToPseudo(f, fracturedPseudo) })
     }
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })

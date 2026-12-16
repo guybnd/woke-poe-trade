@@ -154,8 +154,8 @@ test('PoE mode: a fractured item\'s fractured mod leads with its "fractured" chi
   await chip.click()
   await expect(chip).not.toHaveClass(/\bon\b/)
   await expect(chip).toHaveCSS('text-decoration-line', 'line-through')
-  const row = win.locator('[data-pc-mod]').filter({ has: overlay.page.locator('[data-frac-chip]') })
-  await expect(row.locator('.w-pc-check .fa-check-square')).toBeVisible()
+  // Still a picked row (an unticked one goes back to a tooltip line).
+  await expect(win.locator('.w-poe-row').filter({ has: overlay.page.locator('[data-frac-chip]') })).toHaveCount(1)
 })
 
 test('PoE mode: the catalyst Q tag shows on picked rows and unpicked lines, and searches only on a click', async ({ overlay, fakeApp }) => {

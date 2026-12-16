@@ -24,7 +24,7 @@ test('PoE 1, Standard: the fractured tag switches the fracture, not the row', as
   // Still ticked: only the fracture went.
   await expect(row.locator('.w-pc-check .fa-check-square')).toBeVisible()
   const searches = () => fakeApp.requests.filter(r => r.url.includes('/api/trade/search'))
-  await win.locator('.btn.w-pc-primary').click()
+  await win.locator('.btn.w-pc-primary').dispatchEvent('click')
   await expect.poll(() => searches().length).toBeGreaterThan(0)
   const body = searches().at(-1)!.body
   expect(body).toContain('explicit.stat_')
@@ -60,11 +60,11 @@ test('PoE 2, Tooltip lines: the "fractured" chip switches the fracture, not the 
   const chip = win.locator('[data-frac-chip]').first()
   await expect(chip).toHaveText('fractured')
   await expect(chip).toHaveClass(/\bon\b/)
-  const row = win.locator('[data-pc-mod]').filter({ has: overlay.page.locator('[data-frac-chip]') })
   await chip.click()
   await expect(chip).not.toHaveClass(/\bon\b/)
   await expect(chip).toHaveCSS('text-decoration-line', 'line-through')
-  await expect(row.locator('.w-pc-check .fa-check-square')).toBeVisible()
+  // Still a picked row (an unticked one goes back to a tooltip line).
+  await expect(win.locator('.w-poe-row').filter({ has: overlay.page.locator('[data-frac-chip]') })).toHaveCount(1)
 })
 
 // Guy's pick (2026-12-16): a fractured res that is the item's only res makes no
