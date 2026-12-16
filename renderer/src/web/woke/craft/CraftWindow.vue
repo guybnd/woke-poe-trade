@@ -105,7 +105,7 @@
           <div v-if="marks.length && !item.corrupted" :class="$style.bench" data-craft-bench>
             <div :class="$style.wellTop">
               <b :class="$style.benchName">Reforging Bench</b>
-              <span class="w-dim grow" :class="$style.small">{{ marks.length }} mark{{ marks.length === 1 ? '' : 's' }}: {{ marks.map(markLabel).join(', ') }} <i :class="$style.help" :title="benchText">?</i></span>
+              <span class="w-dim grow" :class="$style.small">{{ marks.length }} mark{{ marks.length === 1 ? '' : 's' }}: {{ marks.map(markLabel).join(', ') }}</span><WInfo :text="benchText" />
               <button class="w-btn w-btn--primary" data-craft-reforge @click="reforgeNow">Reforge</button>
             </div>
           </div>
@@ -342,7 +342,7 @@ import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount 
 import { parseClipboard } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
-import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, vItemTip } from '../ui'
+import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, WInfo, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { usePrice } from '../shared/price'
 import type { CraftWidget } from './widget'
