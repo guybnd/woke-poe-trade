@@ -1,0 +1,1 @@
+- The overlay now uses its own game-style cursor: dark, gold over anything you can click, and the text cursor in text fields (not with the Classic theme).
