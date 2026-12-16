@@ -263,7 +263,7 @@ export function provideStatActions (
     const at = { x: e.clientX, y: e.clientY, from: e.target instanceof Element ? e.target : null }
     const shownItem = item.value
     // Loaded on the first right-click, not with the price check.
-    const [tiers, { setTickPref, tickPref }] = await Promise.all([import('./tier-ladder'), import('./tick-prefs')])
+    const [tiers, { setTickPref, tickPref }, frac] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo')])
     // The tiers' data, read once; the menu doesn't wait long for it.
     const tierData = (f.roll && f.sources.length === 1) ? await tiers.tierDataSoon() : null
     // A new price check, or this one closed, while it waited: no menu.
@@ -282,6 +282,8 @@ export function provideStatActions (
       // the mod on its own row (one line per mod) and switch that row.
       items.push({ label: 'Fractured only', checked: false, action: () => fracturedViaSplit(f) })
     }
+    // A lone fractured mod's total, on demand (Guy's pick 2026-12-16).
+    items.push(...frac.pseudoMenu(f, stats.value, item.value, percent()))
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })
     }
