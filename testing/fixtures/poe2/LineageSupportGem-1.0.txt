@@ -1,0 +1,22 @@
+Item Class: Support Gems
+Rarity: Gem
+Silas' Hunger
+--------
+Support, Lineage, Attack, Melee, Strike
+Category: Boosted Strike
+Cost Multiplier: 120%
+--------
+Requires: Level 65
+Support Requirements: +5 Dex
+--------
+Supports Strikes you use yourself, providing them a powerful Vampiric Boost at the cost of inflicting Corrupted Blood on you.
+Cannot Support Skills used by Minions.
+--------
+Supported Skills are Vampirically Boosted
+Gain Corrupted Blood equal to 10% of your maximum Life on Hit with Supported Skills
+--------
+Until the Flaw of Flesh is cured, the demand for
+blood will continue to rise. Though I may slumber,
+I lend my strength to my most loyal acolytes.
+--------
+Place into a Skill's Support Gem socket in the Skills Panel to apply its effects to that Skill. You cannot have multiple Support Gems of the same Category socketed within one Skill.

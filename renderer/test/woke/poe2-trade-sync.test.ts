@@ -100,6 +100,17 @@ describe('compare', () => {
     expect(compareStatic(entries, items).missingTags).toEqual([])
   })
 
+  // 1.0 took lineage supports off the exchange: trade2 refuses their tags, so
+  // an untagged one isn't missing a tag, and none ships with one.
+  it('tags no lineage support', () => {
+    const gem = { name: "Silas' Hunger", refName: "Silas' Hunger", namespace: 'GEM' }
+    expect(compareStatic([['LineageSupportGems', 'silas-hunger', "Silas' Hunger"]], [gem])).toEqual({ missingTags: [], unknownStatic: [] })
+    const lineage = new Set(readSnapshot().static.filter(r => r[0] === 'LineageSupportGems').map(r => r[2]))
+    expect(lineage.size).toBeGreaterThan(50)
+    const shipped = readNdjson('renderer/public/data/poe2/en/items.ndjson')
+    expect(shipped.filter(i => i.namespace === 'GEM' && lineage.has(i.name as string) && i.tradeTag).map(i => i.name)).toEqual([])
+  })
+
   it('reads trade texts as our matchers do', () => {
     expect(matcherText('+#% to Fire Resistance')).toBe('#% to Fire Resistance')
     expect(matcherText('#% increased Armour (Local)')).toBe('#% increased Armour')

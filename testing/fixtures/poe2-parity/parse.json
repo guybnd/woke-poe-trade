@@ -3521,12 +3521,55 @@
    }
   ]
  },
+ "LineageSupportGem-1.0.txt": {
+  "item": {
+   "namespace": "GEM",
+   "name": "Silas' Hunger",
+   "refName": "Silas' Hunger",
+   "tradeTag": null
+  },
+  "category": "Gem",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "gem_level": {}
+       }
+      }
+     },
+     "type": "Silas' Hunger"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "LineageSupportGem.txt": {
   "item": {
    "namespace": "GEM",
    "name": "Ahn's Citadel",
    "refName": "Ahn's Citadel",
-   "tradeTag": "ahns-citadel"
+   "tradeTag": null
   },
   "category": "Gem",
   "rarity": null,

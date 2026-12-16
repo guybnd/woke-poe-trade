@@ -12,6 +12,8 @@
 //
 // Pure functions only; refresh-poe2-data.mjs reads the sources and writes.
 
+import { STATIC_SKIPPED } from '../../scripts/poe2-trade-sync.mjs'
+
 // What a rune or soul core's category names, as item classes.
 const MARTIAL = ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff']
 const CASTER = ['Staff', 'Wand']
@@ -129,10 +131,10 @@ export function buildItems (src) {
 
   // Exchange tags and art for currency-like items, from the bulk exchange list.
   const statics = new Map()
-  for (const [, id, text, image] of src.tradeStatic ?? []) if (!statics.has(text)) statics.set(text, { id, image })
+  for (const [group, id, text, image] of src.tradeStatic ?? []) if (!statics.has(text)) statics.set(text, { id, image, group })
   for (const item of out) {
     const s = statics.get(item.refName)
-    if (s && item.namespace !== 'UNIQUE' && !NO_TRADE_TAG.test(s.id)) item.tradeTag = s.id
+    if (s && item.namespace !== 'UNIQUE' && !NO_TRADE_TAG.test(s.id) && !STATIC_SKIPPED.has(s.group)) item.tradeTag = s.id
     item.icon = prev.get(prevKey(item))?.icon ?? (s?.image ? `https://web.poecdn.com${s.image}` : '%NOT_FOUND%')
     item.localArt = prev.get(prevKey(item))?.localArt
   }

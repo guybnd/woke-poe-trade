@@ -63,8 +63,11 @@ export function compactStatic (groups) {
 
 // Exchange groups whose entries aren't one item each: a waystone is searched
 // as an item (its mods matter), its exchange entry picked by tier in
-// map-exchange.ts, so it keeps no tag.
-export const STATIC_SKIPPED = new Set(['Waystones'])
+// map-exchange.ts, so it keeps no tag. Lineage supports left the exchange in
+// 1.0: the site lists the group empty and its exchange refuses their tags
+// ("No valid exchange `want` tags", 17 Dec 2026), so they're searched as items.
+// The saved names still fill the Market's list (keepEmptyGroups).
+export const STATIC_SKIPPED = new Set(['Waystones', 'LineageSupportGems'])
 
 // Our items with no trade tag that the exchange lists by name, and exchange
 // entries we have no item for.

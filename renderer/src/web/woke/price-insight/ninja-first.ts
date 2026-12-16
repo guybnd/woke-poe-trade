@@ -73,7 +73,12 @@ export function fixedPriceItem (item: FixedItem): boolean {
  * targets, WOKEPOET-916; PoE 2's are its lineage supports, its uncut gems being currency).
  */
 export function instantCardKind (item: FixedItem & { category?: string, gemLevel?: number }, ninjaVariant?: string): boolean {
-  return !!item.info.tradeTag || fixedPriceItem(item) || (item.category === 'Gem' && gemRowIsOwn(item.gemLevel, ninjaVariant))
+  if (item.info.tradeTag || fixedPriceItem(item)) return true
+  if (item.category !== 'Gem') return false
+  // PoE 2's gem rows on poe.ninja are its lineage supports, one row each by name
+  // (1.0's copies show no level): the row is the gem's.
+  if (isPoe2Data() && ninjaVariant == null) return true
+  return gemRowIsOwn(item.gemLevel, ninjaVariant)
 }
 
 /**

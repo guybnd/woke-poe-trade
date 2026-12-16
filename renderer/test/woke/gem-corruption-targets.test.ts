@@ -211,6 +211,16 @@ describe('PoE 2 gems', () => {
     expect(itemGemTargets(item, rowsFrom([row("Ahn's Citadel", '1', 40), row("Ahn's Citadel", '2c', 400)]))).toEqual([])
   })
 
+  // 1.0's copy: a new lineage gem, no "Level:" line, and new Category/Cost
+  // Multiplier/Support Requirements lines.
+  it("a lineage support new in 1.0 (Silas' Hunger) parses and gets its card", () => {
+    const item = parseItem(fixture('poe2/LineageSupportGem-1.0.txt'))
+    expect(item.category).toBe('Gem')
+    expect(item.info.refName).toBe("Silas' Hunger")
+    expect(exactDetailsId(item)).toEqual({ ns: 'GEM', name: "Silas' Hunger", variant: undefined })
+    expect(instantCardKind(item, exactDetailsId(item)?.variant)).toBe(true)
+  })
+
   it('an uncut gem stays the currency card it was', () => {
     const item = parseItem(fixture('poe2/UncutSkillGem.txt'))
     expect(item.category).not.toBe('Gem')
