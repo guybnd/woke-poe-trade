@@ -1,0 +1,35 @@
+Item Class: Body Armours
+Rarity: Unique
+Briskwrap
+Rhoahide Coat
+--------
+Evasion Rating: 333 (augmented)
+--------
+Requires: Level 22, 37 Dex
+--------
+Sockets: S S S 
+--------
+Item Level: 70
+--------
+{ Unique Modifier — Evasion }
+98(60-100)% increased Evasion Rating
+{ Unique Modifier — Attribute }
++27(20-30) to Dexterity
+{ Unique Modifier — Elemental, Cold, Resistance }
++25(20-30)% to Cold Resistance
+{ Unique Modifier — Evasion }
+Gain Deflection Rating equal to 21(20-30)% of Evasion Rating
+{ Unique Modifier }
+Consume a Corpse in your Presence every 3 seconds
+{ Unique Modifier }
+25% chance to gain a Frenzy Charge when you Consume a Corpse
+{ Unique Modifier }
+Gain 3(1-3) Life Flask Charges when you Consume a Corpse
+{ Unique Modifier }
+Gain 1(1-3) Mana Flask Charges when you Consume a Corpse
+--------
+"I carry neither food nor drink. I rely on the charity
+of my fellow wayfarers. Dead men are generous men."
+- Taruk of the Wildmen
+--------
+Corrupted

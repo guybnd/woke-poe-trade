@@ -59,10 +59,10 @@ describe('exceptional uniques in PoE 2', () => {
     }
   })
 
-  it('one socket is the Focus\'s own roll, and a corruption\'s extra socket isn\'t exceptional', () => {
+  it('one socket is the Focus\'s own roll; a corruption\'s extra socket counts less (×12, Guy 2026-12-17)', () => {
     const doc = poe2Filter('5-UBER-STRICT')
     expect(verdict(doc, eternalSpark({ sockets: 1 }), IN_MAPS).note).not.toMatch(/exceptional/)
-    expect(verdict(doc, eternalSpark({ sockets: 2, corrupted: 'once' }), IN_MAPS).note).not.toMatch(/exceptional/)
+    expect(verdict(doc, eternalSpark({ sockets: 2, corrupted: 'once' }), IN_MAPS).note).toMatch(/extra socket, corrupted \(×12\)/)
   })
 
   it('an Off Uniques section or step doesn\'t hide them', () => {

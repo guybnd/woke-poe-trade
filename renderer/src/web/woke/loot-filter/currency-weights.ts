@@ -2486,6 +2486,9 @@ export const EXCEPTIONAL_KINDS: readonly ExceptionalKind[] = [
   // extra socket isn't one.
   { id: 'socket', label: 'extra socket', mult: 25, conds: OVERSOCKET.map(([n, cls]) => [c('Corrupted', '', ['False']), c('Sockets', '>=', [n]), c('Class', '==', [...cls])]) },
   { id: 'q28', label: '28%+ quality', mult: 20, conds: [[c('Quality', '>=', [28])]] },
+  // Corrupted with one socket more than the class rolls (Guy 2026-12-17: a
+  // corrupted 3-socket Briskwrap hid at 0.75 ex): often a Vaal Orb's, so less.
+  { id: 'socketc', label: 'extra socket, corrupted', mult: 12, conds: OVERSOCKET.map(([n, cls]) => [c('Corrupted', '', ['True']), c('Sockets', '>=', [n]), c('Class', '==', [...cls])]) },
   { id: 'q25', label: '25%+ quality', mult: 12, conds: [[c('Quality', '>=', [25])]] },
   { id: 'q23', label: '23%+ quality', mult: 8, conds: [[c('Quality', '>=', [23])]] },
   { id: 'q21', label: '21%+ quality', mult: 5, conds: [[c('Quality', '>=', [21])]] }

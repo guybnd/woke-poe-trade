@@ -21,7 +21,7 @@ test('PoE 2 Uniques page: set a multiplier, it stays, and undo puts the built-in
   await page.locator('[data-loot-class="uniques"]').click()
   const card = page.locator('[data-loot-exceptional]')
   await expect(card).toBeVisible()
-  await expect(card.locator('[data-loot-exceptional-row]')).toHaveCount(6)
+  await expect(card.locator('[data-loot-exceptional-row]')).toHaveCount(7)
   const socket = card.locator('[data-loot-exceptional-row="socket"]')
   const box = socket.getByRole('spinbutton')
   await expect(box).toHaveValue('25')
