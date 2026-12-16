@@ -1,0 +1,1 @@
+- Loot filter: rare rings, belts and amulets now show as Rank 1 bases in PoE 1 and PoE 2, since their mods are what matter. Iron Ring, Paua Ring and the regen amulets stay Rank 2.

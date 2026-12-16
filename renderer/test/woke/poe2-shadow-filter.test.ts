@@ -96,7 +96,7 @@ describe('PoE 2 shadow filter: our own filter', () => {
     const ranks = nsRanks(own(6))
     expect(ranks.get(BASE_RANKS2.r4[0])).toBe(4)
     expect(ranks.get(BASE_RANKS2.r2[0])).toBe(2)
-    expect(ranks.get(BASE_RANKS2.j3[0])).toBe(3)
+    expect(ranks.get(BASE_RANKS2.j2[0])).toBe(2)
   })
 
   it('shows exotic bases at any rarity in maps, as NeverSink does', () => {
@@ -122,11 +122,14 @@ describe('PoE 2 shadow filter: our own filter', () => {
     const buckler = rare('RareBuckler.txt')
     expect(matchItem2(own(3), buckler).visibility).toBe('Show')
     expect(matchItem2(own(4), buckler).visibility).toBe('Hide')
-    // Gold Ring, jewellery rank 2, item level 81: beams up to Uber strict.
+    // Gold Ring, jewellery rank 1 (Guy 2026-12-17: rings are worth their
+    // mods; NeverSink 2 has it rank 2), item level 81: beams at every
+    // strictness, where NeverSink hides it at the strictest.
     const ring = rare('RareRingResLife.txt')
     expect(bandOf(matchItem2(own(5), ring))).toBe('big')
-    expect(matchItem2(own(6), ring).visibility).toBe('Hide')
-    for (const [l, f] of [[3, spear], [4, spear], [3, buckler], [4, buckler], [5, ring], [6, ring]] as const) {
+    expect(bandOf(matchItem2(own(6), ring))).toBe('big')
+    expect(matchItem2(ns(6), ring).visibility).toBe('Hide')
+    for (const [l, f] of [[3, spear], [4, spear], [3, buckler], [4, buckler], [5, ring]] as const) {
       expect(bandOf(matchItem2(own(l), f)), `level ${l} ${f.baseType}`).toBe(bandOf(matchItem2(ns(l), f)))
     }
   })
