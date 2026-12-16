@@ -13,7 +13,7 @@
     <div v-if="defenceProps.length" :class="$style.block" data-craft-defence>
       <div v-for="p in defenceProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
     </div>
-    <div :class="[$style.block, $style.dim]">{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></div>
+    <div :class="[$style.block, $style.dim]"><span>{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></span></div>
 
     <div v-if="item.sockets" :class="[$style.block, $style.sockets]">
       <span :class="$style.dim">Sockets:</span>
@@ -66,6 +66,8 @@ import CraftText from './CraftText.vue'
 import { transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
+// The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
+const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
 import { DEFENCE_LABEL, type Defences, type DefenceKey } from './defence'
 
 export interface CardPreview { tag: string, text: string, colour: string }
@@ -148,7 +150,7 @@ const modRows = computed(() => {
       tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
       state: m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
       anim,
-      lines: m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(cleanLine(l), props.transform))
+      lines: m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform))
     }
   })
   // What the press took off: shown once, fading out.

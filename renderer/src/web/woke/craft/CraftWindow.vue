@@ -1,5 +1,5 @@
 <template>
-  <WPanel title="Craft" icon="essence" :hotkey="config.hotkey" :width="WIDTH" max-height="92vh" data-craft @keydown="keys">
+  <WPanel title="Craft" icon="essence" :hotkey="config.hotkey" :width="WIDTH" max-height="92vh" data-craft>
     <template #actions>
       <button class="w-icon-btn" :class="{ on: config.pinned }" :title="config.pinned ? 'Pinned: stays open. Click to unpin' : 'Pin: stay open when you go back to the game'" data-craft-pin @click="config.pinned = !config.pinned">
         <i class="fas fa-thumbtack" />
@@ -29,8 +29,8 @@
             :title="s.note"
             data-craft-step
             @click="go(i)">
-            <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" /><i v-else :class="i ? 'fas fa-gem' : 'fas fa-flag'" />
-            <span>{{ s.label }}</span>
+            <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
+            <span v-if="!s.used">{{ s.label }}</span>
           </button>
         </div>
         <div v-if="spent.count" class="w-dim" :class="$style.small" title="What the steps up to here used, at poe.ninja prices" data-craft-spent>
@@ -85,13 +85,15 @@
               @pick="m => !held && focusMod(m)"
               @menu="openMenu" />
           </div>
-          <div v-if="held && action" class="w-dim" :class="$style.small" data-craft-held-hint>Holding {{ action.name }}: click the item to use it. Right-click or Esc puts it down.</div>
           <div v-if="action && outcome" :class="$style.picked" data-craft-picked>
             <div :class="$style.pickedTop">
               <WIcon :item="action.name" size="lg" />
               <div class="grow min-w-0">
-                <div :class="$style.pickedName"><span v-item-tip="{ name: action.name }">{{ action.name }}</span></div>
-                <div class="w-dim" :class="$style.small">{{ action.text }}<template v-if="action.minLevel"> · modifiers of level {{ action.minLevel }} or more</template></div>
+                <div :class="$style.pickedName">
+                  <span v-item-tip="{ name: action.name }">{{ action.name }}</span>
+                  <span v-if="action.minLevel" :class="[$style.chip, $style.badge]" style="--tone: var(--w-accent)" :title="`Rolls only modifiers of level ${action.minLevel} or more`">lvl {{ action.minLevel }}+</span>
+                  <i v-if="outcome.notes.length" class="fas fa-info-circle w-dim" :title="outcome.notes.join('\n')" data-craft-notes />
+                </div>
               </div>
               <WPrice :chaos="price(action.name)" />
               <button class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @click="use">Use {{ shortName(action) }}</button>
@@ -113,7 +115,6 @@
             <div v-if="outcome.forced" :class="$style.small" data-craft-forced>
               <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
             </div>
-            <div v-for="n in outcome.notes" :key="n" class="w-dim" :class="$style.small">{{ n }}</div>
           </div>
           <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
             <button
@@ -143,10 +144,9 @@
               </button>
             </div>
           </div>
-          <div v-if="pos > 0" :class="$style.last" data-craft-last>
-            <div :class="$style.label">Last press</div>
-            <div>{{ steps[pos].note }}</div>
-            <div class="w-dim" :class="$style.small">{{ steps[pos].odds }}</div>
+          <div v-if="pos > 0" :class="$style.last" :title="steps[pos].odds" data-craft-last>
+            <div :class="$style.panelHead">Last press</div>
+            <div><CraftText :text="steps[pos].note" /></div>
           </div>
         </div>
 
@@ -164,9 +164,9 @@
             </div>
             <div :class="$style.sides">
               <div v-for="side in SIDES" :key="side" :class="$style.side" :data-craft-side="side">
-                <div :class="$style.sideHead">{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}<span class="w-dim">{{ sideUse[side] }}</span></div>
+                <div :class="$style.sideHead"><span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
                 <section v-for="g in groups[side]" :key="g.state" :class="$style.group" :data-craft-group="g.state">
-                  <div :class="$style.groupHead"><b :style="{ color: g.colour }">{{ g.title }}</b><span class="w-dim">{{ g.rows.length }}<template v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'"> · chance per {{ shortName(action!) }}</template></span></div>
+                  <div :class="$style.groupHead" :style="{ '--tone': g.colour }"><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'" :class="$style.headNote">chance per {{ shortName(action!) }}</span></div>
                   <div v-for="r in g.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                     <div
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
@@ -175,20 +175,23 @@
                       @mouseleave="hover = null"
                       @click="r.tiers.length > 1 && toggle(r.key)">
                       <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
-                      <span :class="$style.badge" :style="{ color: g.colour }">{{ r.badge }}</span>
+                      <span :class="[$style.badge, $style.chip]" :style="{ '--tone': g.colour }">{{ r.badge }}</span>
                       <span :class="$style.rowText">
                         <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
                         <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
                       </span>
-                      <span class="w-num" :class="$style.chance">{{ r.chance ? pct(r.chance) : '' }}</span>
+                      <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
                     </div>
                     <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
                       <div v-for="t in r.tiers" :key="t.tier" :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade }]">
                         <span class="w-num">T{{ t.tier }}</span>
                         <span class="w-num w-dim">lvl {{ t.level }}</span>
                         <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
-                        <span :class="$style.barCell"><span :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
-                        <span class="w-num" :class="$style.chance">{{ t.onItem ? 'on item' : t.tooHigh ? 'too high' : t.belowGrade ? 'below' : t.chance != null ? pct(t.chance) : '—' }}</span>
+                        <span :class="t.chance ? $style.barCell : undefined"><span v-if="t.chance" :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
+                        <span v-if="t.onItem" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)">on item</span>
+                        <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]" :title="`Needs item level ${t.level}`">too high</span>
+                        <span v-else-if="t.belowGrade" :class="[$style.chip, $style.badge]" title="Under this orb's minimum level">below</span>
+                        <span v-else class="w-num" :class="$style.chance">{{ t.chance != null ? pct(t.chance) : '' }}</span>
                       </div>
                     </div>
                   </div>
@@ -200,15 +203,14 @@
 
           <!-- PoE 2: the desecrated pool -->
           <template v-else-if="tab === 'bones'">
-            <div class="w-dim" :class="$style.small">Every desecrated modifier this kind of gear has, from the game's files. A bone adds one unrevealed; at the Well of Souls you see three and keep one. The data has which can show, not how likely each is: the chances take each as likely.</div>
             <div :class="$style.sides">
             <section v-for="side in SIDES" :key="side" :class="$style.group" :data-craft-bones="side">
-              <div :class="$style.groupHead"><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span class="w-dim">{{ bones[side].length }}</span></div>
+              <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)"><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote" title="A bone adds one unrevealed; the Well of Souls shows three and you keep one. No one publishes their odds, so each counts as equally likely.">chance to be shown · equal odds</span></div>
               <div v-for="r in bones[side]" :key="r.key" :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]" data-craft-bone>
                 <span />
-                <span :class="$style.badge" :style="{ color: lordColourOf(r.lord) }">{{ r.badge }}</span>
+                <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
                 <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
-                <span class="w-num" :class="$style.chance" :title="r.chance ? 'Chance to be one of the three shown' : ''">{{ r.chance ? pct(r.chance) : '' }}</span>
+                <span class="w-num" :class="[$style.chance, r.chance && $style.pill]" :title="r.chance ? 'Chance to be one of the three shown' : ''">{{ r.chance ? pct(r.chance) : '' }}</span>
               </div>
             </section>
             </div>
@@ -218,7 +220,7 @@
           <template v-else-if="tab === 'runes'">
             <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
             <section v-for="g in runeGroups" :key="g.id" :class="$style.group" data-craft-rune-group>
-              <div :class="$style.groupHead"><b>{{ g.title }}</b><span class="w-dim">{{ g.sub }}</span></div>
+              <div :class="$style.groupHead" style="--tone: #8fd8ff"><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
               <div :class="$style.runeGrid">
               <div
                 v-for="r in g.runes" :key="r.name"
@@ -240,8 +242,7 @@
 
           <!-- Divine Orb: each number's place in its range, and what a reroll does to the totals -->
           <template v-else-if="tab === 'rolls'">
-            <div class="w-dim" :class="$style.small">A Divine Orb rerolls every number within its tier. Worst and best are every number at its low or high end; typical is the middle of 600 tries.</div>
-            <table v-if="divineStats.length" :class="$style.divine" data-craft-divine>
+            <table v-if="divineStats.length" :class="$style.divine" title="Worst and best: every number at its low or high end. Typical: the middle of 600 Divines." data-craft-divine>
               <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th>A Divine beats now</th></tr></thead>
               <tbody>
                 <tr v-for="s in divineStats" :key="s.key">
@@ -255,9 +256,9 @@
               </tbody>
             </table>
             <section :class="$style.group">
-              <div :class="$style.groupHead"><b>Each number in its range</b><span class="w-dim">{{ rolls.length }}</span></div>
+              <div :class="$style.groupHead" style="--tone: var(--w-accent)"><b>Each number in its range</b><span :class="$style.count">{{ rolls.length }}</span></div>
               <div v-for="r in rolls" :key="r.key" :class="$style.roll" data-craft-roll>
-                <span :class="$style.badge">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
+                <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.gen === 'prefix' ? '#c9a45a' : '#7fb0c9' }">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
                 <span :class="$style.rowText"><CraftText :text="r.text" /></span>
                 <span :class="$style.rollBars">
                   <span v-for="(v, j) in r.values" :key="j" :class="$style.rollBar" :title="`${v.now} of ${v.lo} to ${v.hi}`">
@@ -272,11 +273,11 @@
 
           <!-- Vaal Orb -->
           <template v-else-if="tab === 'corrupt'">
-            <div class="w-dim" :class="$style.small">What a Vaal Orb can do here. The odds of each aren't published: the simulator takes each as likely.</div>
+            <div class="w-dim" :class="$style.small" title="The odds aren't published: the simulator takes each outcome as equally likely.">Equal odds (not published)</div>
             <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
               <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
                 <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
-                <span :class="$style.badge" style="color: var(--w-mod-corrupted)">Vaal</span>
+                <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
                 <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim"> ({{ o.list.length }})</span></span>
                 <span />
               </div>
@@ -458,9 +459,18 @@ function reset () {
   steps.value = steps.value.slice(0, 1)
   go(0)
 }
+// Undo and redo from anywhere while the window shows: Ctrl+Z, Ctrl+Y or
+// Ctrl+Shift+Z, and the mouse's Back and Forward buttons.
+const shown = () => !!item.value && !!document.querySelector('[data-craft]')?.getClientRects().length
 function keys (e: KeyboardEvent) {
-  if (!e.ctrlKey) return
-  if (e.key === 'z') { go(pos.value - 1); e.preventDefault() } else if (e.key === 'y') { go(pos.value + 1); e.preventDefault() }
+  if (!e.ctrlKey || !shown()) return
+  const k = e.key.toLowerCase()
+  if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
+}
+function mouseKeys (e: MouseEvent) {
+  if ((e.button !== 3 && e.button !== 4) || !shown()) return
+  e.preventDefault()
+  go(pos.value + (e.button === 3 ? -1 : 1))
 }
 
 // The rail: the orbs this item's rarity takes, Normal / Greater / Perfect under them.
@@ -539,16 +549,25 @@ function track (e: MouseEvent) {
   const s = scale()
   mouse.value = { x: e.clientX / s, y: e.clientY / s }
 }
-function escape (e: KeyboardEvent) { if (e.key === 'Escape') drop() }
+function escape (e: KeyboardEvent) {
+  if (e.key === 'Escape') drop()
+  else keys(e)
+}
+// Back/Forward also navigate the page in Chromium: stop that on mousedown.
+const noNav = (e: MouseEvent) => { if ((e.button === 3 || e.button === 4) && shown()) e.preventDefault() }
 function closeMenu () { menu.value = null }
 onMounted(() => {
   window.addEventListener('mousemove', track)
   window.addEventListener('keydown', escape)
+  window.addEventListener('mouseup', mouseKeys)
+  window.addEventListener('mousedown', noNav)
   window.addEventListener('click', closeMenu)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
+  window.removeEventListener('mouseup', mouseKeys)
+  window.removeEventListener('mousedown', noNav)
   window.removeEventListener('click', closeMenu)
 })
 
@@ -871,7 +890,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 </script>
 
 <style module>
-.page { display: flex; flex-direction: column; gap: var(--w-s2); }
+.page { display: flex; flex-direction: column; gap: var(--w-s2); padding: 0 var(--w-s3) var(--w-s3) var(--w-s1); }
 .bar { display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
 .steps { display: flex; gap: var(--w-s1); flex: 1; min-width: 0; overflow-x: auto; }
 .step { display: flex; align-items: center; gap: var(--w-s1); padding: 2px var(--w-s2); border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); font-size: var(--w-fs-sm); white-space: nowrap; }
@@ -880,7 +899,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .stepAfter { opacity: 0.5; }
 .layout { display: grid; grid-template-columns: auto minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
 .left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; }
-.last { border: 1px solid var(--w-border); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: 2px; font-size: var(--w-fs-md); overflow-wrap: anywhere; }
+.last { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: 2px; font-size: var(--w-fs-md); overflow-wrap: anywhere; background: rgba(0, 0, 0, 0.25); }
+.panelHead { margin: calc(-1 * var(--w-s2)) calc(-1 * var(--w-s2)) var(--w-s1); padding: 3px var(--w-s2); font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps, var(--w-fs-xs)); letter-spacing: 0.04em; color: var(--w-text-dim); background: rgba(255, 255, 255, 0.04); border-bottom: 1px solid var(--w-border); border-radius: var(--w-r-md) var(--w-r-md) 0 0; }
 .label { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps, var(--w-fs-xs)); color: var(--w-text-dim); }
 .small { font-size: var(--w-fs-sm); }
 .wrap { min-width: 0; overflow-wrap: anywhere; }
@@ -896,9 +916,9 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .on { opacity: 1; border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent) inset; }
 .off { opacity: 0.35; }
 .main { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; gap: var(--w-s2); }
-.picked { border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: var(--w-s1); }
+.picked { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s1); }
 .pickedTop { display: flex; gap: var(--w-s2); align-items: center; }
-.pickedName { font-size: var(--w-fs-md); font-weight: 600; }
+.pickedName { font-size: var(--w-fs-md); font-weight: 600; display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
 .omens { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .omen { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }
 .omen img { width: 24px; height: 24px; object-fit: contain; }
@@ -906,7 +926,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .essences { display: flex; flex-direction: column; gap: 2px; max-height: 16rem; overflow-y: auto; }
 .essence { display: grid; grid-template-columns: auto 12rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
 .essence:hover { border-color: var(--w-border); }
-.well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: var(--w-s2); }
+.well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }
 .wellName { font-family: var(--w-head); color: var(--w-mod-desecrated); }
 .wellOpts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--w-s2); }
@@ -916,24 +936,33 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .filters { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-s2) var(--w-s4); align-items: start; }
 @container (min-width: 50rem) { .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.side { display: flex; flex-direction: column; gap: var(--w-s1); min-width: 0; }
-.sideHead { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); border-bottom: 1px solid var(--w-frame, var(--w-border)); padding-bottom: 2px; }
-.runeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 2px var(--w-s3); }
-.group { display: flex; flex-direction: column; gap: 1px; }
-.groupHead { display: flex; gap: var(--w-s2); align-items: baseline; border-bottom: 1px solid var(--w-border); padding: var(--w-s1) 0 2px; font-size: var(--w-fs-md); }
+.side { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); padding: 0 var(--w-s2) var(--w-s2); }
+.sideHead { display: flex; justify-content: space-between; align-items: center; margin: 0 calc(-1 * var(--w-s2)); padding: var(--w-s1) var(--w-s3); font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); background: linear-gradient(180deg, rgba(226, 187, 94, 0.12), rgba(226, 187, 94, 0.03)); border-bottom: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md) var(--w-r-md) 0 0; }
+.use { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-sm); color: var(--w-text); padding: 0 var(--w-s2); border: 1px solid var(--w-border); border-radius: var(--w-r-pill, 999px); background: rgba(0, 0, 0, 0.3); }
+.runeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); column-gap: 1px; background: var(--w-border); }
+.runeGrid > .runeRow { background: var(--w-surface, #15120d); border-top: none; }
+.group { display: flex; flex-direction: column; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); overflow: hidden; }
+.groupHead { --tone: var(--w-text-dim); display: flex; gap: var(--w-s2); align-items: center; padding: 3px var(--w-s2); font-size: var(--w-fs-md); background: color-mix(in srgb, var(--tone) 12%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--tone) 35%, transparent); }
+.groupHead b { color: var(--tone); font-weight: 600; }
+.count { font-size: var(--w-fs-xs); line-height: 1.5; min-width: 1.6em; text-align: center; padding: 0 5px; border-radius: var(--w-r-pill, 999px); border: 1px solid color-mix(in srgb, var(--tone) 50%, transparent); color: var(--tone); }
+.headNote { margin-left: auto; font-size: var(--w-fs-sm); color: var(--w-text-dim); }
+.rowWrap + .rowWrap, .group > .row + .row, .runeRow + .runeRow, .roll + .roll { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.chip { --tone: var(--w-text-dim); justify-self: start; align-self: center; padding: 0 6px; border-radius: var(--w-r-pill, 999px); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }
 .rowWrap { display: flex; flex-direction: column; }
-.row { display: grid; grid-template-columns: 1em 4.6rem minmax(0, 1fr) 3rem; gap: var(--w-s2); align-items: baseline; font-size: var(--w-fs-md); padding: 2px var(--w-s1); border-radius: var(--w-r-sm); cursor: default; }
+.row { display: grid; grid-template-columns: 1em 5.4rem minmax(0, 1fr) 3.4rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 4px var(--w-s2); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
-.badge { font-size: var(--w-fs-xs); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.badge { font-size: var(--w-fs-xs); font-weight: 600; line-height: 1.5; }
 .rowText { min-width: 0; overflow-wrap: anywhere; }
 .chance { text-align: right; white-space: nowrap; font-size: var(--w-fs-sm); }
-.tiers { display: flex; flex-direction: column; gap: 1px; margin: 0 0 var(--w-s1) 22px; border-left: 2px solid var(--w-border); padding-left: var(--w-s2); }
-.tier { display: grid; grid-template-columns: 2rem 3.2rem minmax(0, 1fr) 3rem 3.6rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); }
+.tiers { display: flex; flex-direction: column; margin: 0 var(--w-s2) var(--w-s2) calc(1em + var(--w-s3)); padding: var(--w-s1) var(--w-s2); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--w-border); border-radius: var(--w-r-sm); }
+.tier + .tier { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.tier { display: grid; grid-template-columns: 2rem 3.2rem minmax(0, 1fr) 3rem 4.2rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); padding: 2px 0; }
 .tierOn { background: var(--w-chip-on, rgba(217, 178, 90, 0.12)); }
 .barCell { height: 6px; background: var(--w-well, rgba(255, 255, 255, 0.05)); border-radius: 3px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--w-accent); }
-.runeRow { display: grid; grid-template-columns: auto 9rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); font-size: var(--w-fs-md); }
+.runeRow { display: grid; grid-template-columns: auto 9rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 4px var(--w-s2); font-size: var(--w-fs-md); }
 .runeRow img { width: 20px; height: 20px; object-fit: contain; }
 .runeRow:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .drop { border-radius: var(--w-r-md); }
@@ -951,7 +980,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .divine th { text-align: right; font-weight: 400; color: var(--w-text-dim); font-size: var(--w-fs-sm); padding: 0 var(--w-s2); }
 .divine td { text-align: right; padding: 1px var(--w-s2); border-top: 1px solid var(--w-border); }
 .divine td:first-child, .divine th:first-child { text-align: left; }
-.roll { max-width: 60rem; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 2px var(--w-s1); }
+.roll { display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 4px var(--w-s2); }
 .rollBars { display: flex; flex-direction: column; gap: 2px; }
 .rollBar { display: grid; grid-template-columns: 7rem 3rem; gap: var(--w-s1); align-items: center; font-size: var(--w-fs-sm); text-align: right; }
 .track { position: relative; height: 6px; border-radius: 3px; background: var(--w-well, rgba(255, 255, 255, 0.08)); }

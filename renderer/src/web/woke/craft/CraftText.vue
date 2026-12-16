@@ -11,6 +11,8 @@ const parts = computed(() => textParts(props.text))
 </script>
 
 <style module>
+/* A rolled number's tier range: there, but quiet. */
+.range { color: var(--w-text-faint, #7d745f); font-weight: 400; font-size: 0.85em; }
 .num { color: var(--w-text, #f2ead8); font-weight: 600; }
 .physical { color: #d8cfbc; font-weight: 600; }
 .fire { color: #ff7a52; font-weight: 600; }

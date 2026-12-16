@@ -58,6 +58,15 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(mods).toHaveCount(3)
   await win.locator('[data-craft-redo]').click()
   await expect(mods).toHaveCount(4)
+  // Ctrl+Z and the mouse's Back button undo too; Ctrl+Y and Forward redo.
+  await overlay.page.keyboard.press('Control+z')
+  await expect(mods).toHaveCount(3)
+  await overlay.page.keyboard.press('Control+y')
+  await expect(mods).toHaveCount(4)
+  await overlay.page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3 })))
+  await expect(mods).toHaveCount(3)
+  await overlay.page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 4 })))
+  await expect(mods).toHaveCount(4)
 
   // An essence: its guaranteed mod.
   await win.locator('[data-craft-essences]').click()
@@ -116,7 +125,7 @@ test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone reveal
   await win.locator('[data-craft-action="exalt"]').click()
   await win.locator('[data-craft-grade="exalt:greater"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Greater Exalted Orb')
-  await expect(win.locator('[data-craft-picked]')).toContainText('level 35 or more')
+  await expect(win.locator('[data-craft-picked]')).toContainText('lvl 35+')
   // Dextral Exaltation: suffixes only, and the ring has no room for one.
   await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
   await expect(win.locator('[data-craft-why]')).toContainText('No free suffix slot')

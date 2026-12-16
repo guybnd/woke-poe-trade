@@ -69,8 +69,13 @@ export function rerolled (m: ItemMod, rnd: Random): string[] {
       return line.replace(COPY_RANGE, (_, r: string) => `${rollText(r, rnd).replace(/^\(|\)$/g, '')}${r}`)
     }
     COPY_RANGE.lastIndex = 0
-    return data[j] != null ? rollText(data[j], rnd) : line ?? ''
+    return data[j] != null ? rollKeep(data[j], rnd) : line ?? ''
   })
+}
+
+/** A rolled line that keeps each number's tier range, as an advanced copy shows it: "+10(6-10)% to X". */
+export function rollKeep (text: string, rnd: Random): string {
+  return text.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, (r: string) => `${rollText(r, rnd)}${r}`)
 }
 
 /** A mod from the data as an item mod, numbers rolled. */
@@ -79,7 +84,7 @@ export function rolledMod (mod: CraftMod, rnd: Random, extra: Partial<ItemMod> =
     gen: mod.gen,
     name: mod.name,
     tier: mod.tier,
-    lines: mod.text.split('\n').map(l => rollText(l, rnd)),
+    lines: mod.text.split('\n').map(l => rollKeep(l, rnd)),
     tags: [],
     fractured: false,
     crafted: false,
