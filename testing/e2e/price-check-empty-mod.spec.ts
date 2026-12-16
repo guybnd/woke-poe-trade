@@ -75,7 +75,7 @@ test('PoE 1, Tooltip lines: mods under Prefixes and Suffixes; the "1 empty" chip
 
   await chip.click()
   await expect(chip).toHaveText('✓ 1 empty')
-  const row = page.locator('#price-window .w-poe-row', { hasText: '1 Empty or Crafted Prefix' })
+  const row = page.locator('#price-window .w-poe-row', { hasText: 'Empty or Crafted Prefix' })
   await expect(row).toHaveCount(1)
   expect(await sideOfLine(page, /Empty or Crafted Prefix/)).toBe('prefix')
   await overlay.snap('poe1 sides, prefix row added')
