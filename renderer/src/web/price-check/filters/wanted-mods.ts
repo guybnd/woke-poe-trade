@@ -6,8 +6,6 @@
 // (price-insight/tick-prefs.ts) beats the list, and the setting can turn
 // auto-ticking on rares off.
 import { ItemCategory, ParsedItem } from '@/parser'
-import { AppConfig } from '@/web/Config'
-import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import { isPoe2Data } from '@/assets/data'
 import type { StatFilter } from './interfaces'
 import { WANTED_MODS } from './wanted-mods-data'
@@ -19,8 +17,6 @@ export interface WantedModList {
   share: Record<string, number>
 }
 export type WantedModTable = Record<'poe1' | 'poe2', Record<string, WantedModList>>
-
-export type RareAutoTick = 'wanted' | 'off'
 
 const ATTACK_WEAPONS = [
   ItemCategory.Claw, ItemCategory.Dagger, ItemCategory.OneHandedAxe, ItemCategory.OneHandedMace,
@@ -50,15 +46,6 @@ const GROUP = new Map<ItemCategory, string>([
 export function wantedListFor (item: ParsedItem): WantedModList | undefined {
   const group = item.category && GROUP.get(item.category)
   return group ? WANTED_MODS[isPoe2Data() ? 'poe2' : 'poe1'][group] : undefined
-}
-
-export function rareAutoTick (): RareAutoTick {
-  try {
-    return AppConfig<PriceCheckWidget>('price-check')?.wokeRareAutoTick ?? 'wanted'
-  } catch {
-    // No settings loaded (tests, first start).
-    return 'wanted'
-  }
 }
 
 const norm = (s: string) => s.replace(/^\+/, '').trim()

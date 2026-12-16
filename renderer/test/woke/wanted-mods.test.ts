@@ -14,6 +14,8 @@ vi.mock('@/web/Config', () => ({
 
 /* eslint-disable import-x/first */
 import { createPresets } from '@/web/price-check/filters/create-presets'
+// Plugs the (mocked) settings into new price checks, as the app does.
+import '@/web/woke/price-insight/tick-prefs'
 import { WANTED_MODS } from '@/web/price-check/filters/wanted-mods-data'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'

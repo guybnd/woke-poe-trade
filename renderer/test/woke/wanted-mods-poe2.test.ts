@@ -17,6 +17,8 @@ vi.mock('@/web/Config', () => ({
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { createPresets } from '@/web/price-check/filters/create-presets'
+// Plugs the (mocked) settings into new price checks, as the app does.
+import '@/web/woke/price-insight/tick-prefs'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */

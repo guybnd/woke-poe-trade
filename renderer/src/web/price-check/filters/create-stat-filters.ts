@@ -20,8 +20,8 @@ import { markClusterSpots } from '@/web/woke/cluster-type/spots'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { StatBetter, isPoe2Data } from '@/assets/data'
 import { eldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
-import { tickPref } from '@/web/woke/price-insight/tick-prefs'
-import { onList, rareAutoTick, shareOf, wantedListFor, type WantedModList } from './wanted-mods'
+import { tickKey, tickSettings } from './tick-settings'
+import { onList, shareOf, wantedListFor, type WantedModList } from './wanted-mods'
 
 export interface FiltersCreationContext {
   readonly item: ParsedItem
@@ -888,7 +888,8 @@ function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
   if (item.rarity !== ItemRarity.Rare || item.isVeiled || fracLead) return
 
   // Guy (2026-12-16): a setting to never tick anything on a rare.
-  if (rareAutoTick() === 'off') {
+  const settings = tickSettings()
+  if (settings.rareAutoTick === 'off') {
     for (const f of filters) f.disabled = true
     for (const g of ctx.groups) {
       g.meta.disabled = true
@@ -898,6 +899,7 @@ function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
   }
 
   const list = wantedListFor(item)
+  const tickPref = (f: StatFilter) => settings.prefs[tickKey(f)]
   // Rows ticked or unticked by the right-click menu's Always / Never tick
   // (tick-prefs.ts, applied later) take no slot from the list, or one each.
   const open = filters.filter(f => !f.hidden && tickPref(f) == null)
