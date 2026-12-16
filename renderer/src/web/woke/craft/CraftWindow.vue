@@ -903,18 +903,16 @@ const previewDps = computed(() => {
 })
 
 const free = computed(() => item.value ? freeOf(item.value) : { prefix: 0, suffix: 0 })
-// Slots at the rarity the picked currency leaves it (an essence or Regal: Rare).
-const slotRarity = computed(() => outcome.value?.ok ? outcome.value.rarity : item.value?.rarity)
 const slotText = computed(() => {
   const i = item.value
   if (!i) return ''
-  const s = slotsOf(i, slotRarity.value)
+  const s = slotsOf(i)
   return `Prefixes ${s.used.prefix}/${s.limits.prefix} · Suffixes ${s.used.suffix}/${s.limits.suffix}`
 })
 const sideUse = computed(() => {
   const i = item.value
   if (!i) return { prefix: '', suffix: '' }
-  const s = slotsOf(i, slotRarity.value)
+  const s = slotsOf(i)
   return { prefix: `${s.used.prefix}/${s.limits.prefix}`, suffix: `${s.used.suffix}/${s.limits.suffix}` }
 })
 

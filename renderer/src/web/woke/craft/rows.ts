@@ -39,17 +39,14 @@ export function hasChances (o: Outcome | null): o is Outcome {
 
 /** Every mod of one side, grouped and explained. `outcome`: the picked currency's (chances). */
 export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Outcome | null, action: CraftAction | null): ModRow[] {
-  // The rarity the picked currency leaves it at: an essence or Regal Orb makes
-  // a magic item Rare first, so its slots are a Rare's.
-  const at: CraftItem = outcome?.ok && outcome.rarity !== item.rarity ? { ...item, rarity: outcome.rarity } : item
-  const plain = outcomeOf({ ...item, rarity: at.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
+  const plain = outcomeOf({ ...item, rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
   // The picked currency's chances; with none (no currency, or one that adds
   // nothing weighted), each mod's share of the pool, as Craft of Exile shows.
   const chance = new Map<CraftMod, number>()
   const from = hasChances(outcome) ? outcome : plain.ok ? plain : null
   if (from) for (const l of [...from.adds.prefix, ...from.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
   const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
-  const free = freeOf(at)
+  const free = freeOf(item)
   const min = action?.minLevel ?? 0
   const rows: ModRow[] = []
   for (const l of linesOf(pool.mods.filter(m => m.gen === side), null)[side]) {
