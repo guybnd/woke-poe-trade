@@ -622,8 +622,8 @@ export default defineComponent({
   opacity: 0;
   transition: opacity .12s, visibility 0s .12s;
 }
-/* A short wait on hover, so passing over the header doesn't cover the list. */
-.top:hover > .panel { visibility: visible; opacity: 1; transition: opacity .12s .3s, visibility 0s .3s; }
+/* A blink of a wait on hover (Guy: .3s felt like a second), so a pass over the header doesn't flash it. */
+.top:hover > .panel { visibility: visible; opacity: 1; transition: opacity .06s .08s, visibility 0s .08s; }
 .top:focus-within > .panel { visibility: visible; opacity: 1; transition: none; }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }

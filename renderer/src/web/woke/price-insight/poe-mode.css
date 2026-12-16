@@ -441,7 +441,7 @@
   opacity: 0;
   transition: opacity .1s, visibility 0s .1s;
 }
-#price-window.w-poe .w-poe-row:hover .w-poe-more { visibility: visible; opacity: 1; transition: opacity .1s .35s, visibility 0s .35s; }
+#price-window.w-poe .w-poe-row:hover .w-poe-more { visibility: visible; opacity: 1; transition: opacity .06s .08s, visibility 0s .08s; }
 #price-window.w-poe .w-poe-row:focus-within .w-poe-more { visibility: visible; opacity: 1; transition: none; }
 #price-window.w-poe .w-poe-row:is(:hover, :focus-within) { z-index: 26; }
 /* inherit, not visible: a visible child of the hidden panel would still take clicks. */

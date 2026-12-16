@@ -1,6 +1,6 @@
 <template>
   <!-- woke: Guy's pick F1. The weapon's or armour's numbers at the top of PoE mode's well.
-       Clicking a number picks its filter (gold outline, a min box in it); clicking it again
+       Clicking a number picks its filter (gold outline); clicking it again
        unpicks it. Its row, with the slider and Any / Near / Top, opens on hover (FiltersBlock).
        Never searches: Search stays manual. One click listener for the whole header. -->
   <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
@@ -9,9 +9,12 @@
         :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
         :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
         <span><span :class="$style.v">{{ c.text }}</span> <span :class="$style.k">{{ c.label }}</span></span>
-        <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
-        <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
-        <span v-if="minOf(c)" :class="$style.min" data-cell-min>min <input type="number" class="w-roll-input" :value="c.filter!.roll!.min ?? ''" :data-wheel-from="c.filter!.roll!.default.min" :aria-label="`Least ${c.name ?? c.label}`" @input="setMin(c, $event)"></span>
+        <!-- One line (Guy, 2026-12-17): low, the bar with its mark, high, beside the number. -->
+        <span :class="$style.rng">
+          <span v-if="c.max" :class="$style.lo" data-range>{{ c.min }}</span>
+          <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
+          <span v-if="c.max" :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span>
+        </span>
       </component>
       <span v-if="model.chips.length || $slots.default" :class="$style.chips">
         <!-- Sockets, runes, a granted skill (FiltersBlock, item-chips.ts). -->
@@ -24,7 +27,6 @@
           <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
           <!-- woke: the bar's low and high under it, so it has a scale (Guy's compact pick B, Dec 12). -->
           <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
-          <span v-if="minOf(c)" :class="$style.min" data-cell-min>min <input type="number" class="w-roll-input" :value="c.filter!.roll!.min ?? ''" :data-wheel-from="c.filter!.roll!.default.min" :aria-label="`Least ${c.name ?? c.label}`" @input="setMin(c, $event)"></span>
         </component>
       </span>
     </div>
@@ -79,15 +81,6 @@ function barStyle (c: HeaderCell) {
   return { width: `${Math.round(c.fill * 100)}%`, ...(c.color ? { background: c.color } : {}) }
 }
 
-// A picked number with a roll has its min box in it.
-function minOf (c: HeaderCell): boolean {
-  return Boolean(c.filter && !c.filter.disabled && c.filter.roll)
-}
-function setMin (c: HeaderCell, e: Event) {
-  const v = (e.target as HTMLInputElement).value
-  c.filter!.roll!.min = v === '' ? undefined : Number(v)
-}
-
 function onKey (e: KeyboardEvent) {
   const t = e.target as HTMLElement
   if (t.closest('input') || !t.closest('[data-cell]')) return
@@ -113,14 +106,14 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 <style module>
 .head {
   user-select: none;
-  margin: 0 6px 4px;
-  padding: 2px 6px 8px;
+  margin: 0 6px 2px;
+  padding: 2px 6px 5px;
   border-bottom: 1px solid var(--w-gold-fade, var(--w-line));
   color: var(--w-fg);
 }
 .top {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
 }
@@ -129,14 +122,26 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 .sel, .sel:hover { box-shadow: inset 0 0 0 1px var(--w-gold-hi); background: var(--w-accent-soft); }
 .big {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 110px;
-  padding: 2px 4px;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px;
   text-align: left;
+  white-space: nowrap;
 }
+/* The roll range on the number's line: 940 ━━━|━━ 993. */
+.rng {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 var(--w-fs-xs) var(--w-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--w-faint);
+}
+.rng .track { width: 96px; }
+.rng .hi { color: var(--w-dim); }
+.rng .atmax { color: var(--w-gold-hi); }
 .v {
-  font: 500 calc(22px * var(--w-text-scale, 1)) var(--w-num);
+  font: 500 calc(20px * var(--w-text-scale, 1)) var(--w-num);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--w-gold-hi);
@@ -160,25 +165,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .ends .hi { color: var(--w-dim); }
 .ends .atmax { color: var(--w-gold-hi); }
-.chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 6px; }
-/* A picked number's min, in the number's box (Guy's pick 2026-12-16). */
-.min {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font: 500 var(--w-fs-xs) var(--w-small);
-  color: var(--w-dim);
-}
-.min input {
-  width: 4.2em;
-  padding: 0 3px;
-  font: 600 var(--w-fs-sm, var(--w-fs-xs)) var(--w-num);
-  font-variant-numeric: tabular-nums;
-  color: var(--w-fg);
-  background: #0f0b07;
-  border: 1px solid var(--w-chip-line);
-  border-radius: 2px;
-}
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .chip {
   display: flex;
   flex-direction: column;

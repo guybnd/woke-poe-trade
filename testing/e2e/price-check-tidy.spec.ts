@@ -77,7 +77,7 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 1 rare armour: a picked number has its min in the header, its row on hover', async ({ overlay }) => {
+test('PoE 1 rare armour: a picked number is one line in the header, its row on hover', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
   await overlay.boot({ patch: lines })
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -87,9 +87,8 @@ test('PoE 1 rare armour: a picked number has its min in the header, its row on h
   if (!/sel/.test(await es.getAttribute('class') ?? '')) await es.click()
   await expect(es).toHaveClass(/sel/)
 
-  // Its min box is in the number's box; no Item section, no row in the list.
-  const min = es.locator('[data-cell-min] input')
-  await expect(min).toBeVisible()
+  // One line: the number, its low, bar and high. No Item section, no row in the list.
+  expect((await es.boundingBox())!.height).toBeLessThan(36)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
   await expect(win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })).toHaveCount(0)
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
@@ -104,10 +103,10 @@ test('PoE 1 rare armour: a picked number has its min in the header, its row on h
   await expect(panelRow.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe1 tidy header hover')
 
-  // Typing in the header's min box sets the search's min.
+  // Its min box, in the row on hover, sets the search's min.
+  const min = panelRow.locator('input').first()
   await min.fill('777')
   await min.press('Tab')
-  await expect(panelRow.locator('input').first()).toHaveValue('777')
   await search(overlay.page)
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('777')
   expect(overlay.errors).toEqual([])
