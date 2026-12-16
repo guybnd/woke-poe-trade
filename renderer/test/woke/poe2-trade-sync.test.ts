@@ -105,7 +105,7 @@ describe('compare', () => {
   it('tags no lineage support', () => {
     const gem = { name: "Silas' Hunger", refName: "Silas' Hunger", namespace: 'GEM' }
     expect(compareStatic([['LineageSupportGems', 'silas-hunger', "Silas' Hunger"]], [gem])).toEqual({ missingTags: [], unknownStatic: [] })
-    const lineage = new Set(readSnapshot().static.filter(r => r[0] === 'LineageSupportGems').map(r => r[2]))
+    const lineage = new Set((readSnapshot().static as string[][]).filter(r => r[0] === 'LineageSupportGems').map(r => r[2]))
     expect(lineage.size).toBeGreaterThan(50)
     const shipped = readNdjson('renderer/public/data/poe2/en/items.ndjson')
     expect(shipped.filter(i => i.namespace === 'GEM' && lineage.has(i.name as string) && i.tradeTag).map(i => i.name)).toEqual([])

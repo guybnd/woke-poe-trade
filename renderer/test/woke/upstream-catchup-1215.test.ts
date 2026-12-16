@@ -104,7 +104,9 @@ You can apply 2 Maximum Impales on targets (fractured)
       ['Lesser Charging Rune', 'lesser-charging-rune'],
       ['Zarokh\'s Reliquary Key: Sandstorm Visage', 'sandstorm-visage']
     ]) expect(Data.ITEM_BY_REF('ITEM', name)?.[0]?.tradeTag, name).toBe(tag)
-    expect(Data.ITEM_BY_REF('GEM', 'Styrn\'s Anthem')?.[0]?.tradeTag).toBe('styrns-anthem')
+    // A lineage support is known, but untagged: 1.0's exchange refuses its tag
+    // (poe2-trade-sync.mjs STATIC_SKIPPED), so it's searched as an item.
+    expect(Data.ITEM_BY_REF('GEM', 'Styrn\'s Anthem')?.[0]?.tradeTag).toBeUndefined()
   })
 })
 
