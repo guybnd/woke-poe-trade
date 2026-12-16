@@ -277,8 +277,10 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       for (const r of out) {
         const rest = item.mods.filter(m => m !== r)
         const s = stateOf(rest, limits)
-        candidates(pool.mods, s, f).forEach(m => seen.add(m))
-        for (const [m, p] of drawOnce(pool.mods, s, f)) sum.set(m, (sum.get(m) ?? 0) + p / out.length)
+        // A side omen limits what goes, not what comes (sim.ts drops it for the add).
+        const fa: Filter = { ...f, side: undefined }
+        candidates(pool.mods, s, fa).forEach(m => seen.add(m))
+        for (const [m, p] of drawOnce(pool.mods, s, fa)) sum.set(m, (sum.get(m) ?? 0) + p / out.length)
       }
       const all = [...seen]
       o.unknown = all.filter(m => !(m.weight > 0)).length

@@ -1,0 +1,1 @@
+- Craft: a Vaal Orb takes white items and its "rerolled as a rare" outcome now makes the item rare; a Divine Orb leaves fractured mods alone; a Chaos Orb with an Erasure omen shows the other side can still be added; the Reforging Bench raises an Upgrading Forgemark's own stat, never another stat of its family; the Vaal enchantment note matches the item (PoE 1 + PoE 2).

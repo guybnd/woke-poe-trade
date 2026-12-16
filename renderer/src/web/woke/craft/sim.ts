@@ -131,6 +131,9 @@ function weighted<T> (list: Array<{ x: T, w: number }>, rnd: Random): T | null {
 
 const one = <T>(list: readonly T[], rnd: Random): T => list[Math.floor(rnd() * list.length)]
 
+/** A mod a Divine Orb rerolls: a rolled or unique mod, not a fractured one (locked, roll and all). */
+export const divinable = (m: ItemMod) => Boolean((m.mod || m.unique) && !m.unrevealed && !m.fractured)
+
 /** Adds one mod the way `action` does (its minimum level, an omen's side). */
 function addOne (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random): { item: SimItem, mod: ItemMod, chance: number, line: number } | null {
   const single = omens.filter(o => !o.count)
@@ -246,7 +249,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
     case 'values':
       return {
-        item: { ...item, mods: item.mods.map(m => (m.mod || m.unique) && !m.unrevealed ? { ...m, lines: rerolled(m, rnd) } : m) },
+        item: { ...item, mods: item.mods.map(m => divinable(m) ? { ...m, lines: rerolled(m, rnd) } : m) },
         note: 'Rerolled every number within its tier',
         odds: 'Each number anywhere in its tier'
       }
@@ -318,7 +321,8 @@ export function reforge (item: SimItem, pool: ModPool, forge: ForgeData | null, 
     const rest: SimItem = { ...next, mods: next.mods.filter(m => m !== mk) }
     let got: ItemMod | null = null
     if (mark.kind === 'upgrade') {
-      const better = mk.mod && pool.mods.find(m => m.family === mk.mod!.family && m.gen === mk.gen && m.tier === mk.mod!.tier - 1)
+      // The same stat one tier up: a family can hold several stats with their own tiers.
+      const better = mk.mod && pool.mods.find(m => m.family === mk.mod!.family && m.gen === mk.gen && m.tier === mk.mod!.tier - 1 && template(m.text) === template(mk.mod!.text))
       got = better ? rolledMod(better, rnd) : { ...mk }
       if (!better) notes.push(`${modText(mk)} was already its best tier`)
     } else if (mark.kind === 'blood') {
@@ -443,8 +447,8 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
   const done: SimItem = { ...item, corrupted: true }
   switch (o.id) {
     case 'enchant': {
-      const e = one(o.list!, rnd)
-      return { item: { ...done, enchant: rollText(e, rnd) }, note: `Corrupted: gained ${rollText(e, rnd)}`, odds }
+      const e = rollText(one(o.list!, rnd), rnd)
+      return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
     }
     case 'headhunter': {
       const e = rollText(one(o.list!, rnd), rnd)
@@ -478,7 +482,8 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
     case 'socket':
       return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained an augment socket', odds }
     case 'brick': {
-      let next: SimItem = { ...done, corrupted: false, mods: item.mods.filter(m => m.fractured) }
+      // Any rarity (white, magic, unique) comes out a rare.
+      let next: SimItem = { ...done, corrupted: false, rarity: 'rare', mods: item.mods.filter(m => m.fractured) }
       for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
         const r = addOne(next, pool, { id: 'chaos', name: 'Chaos Orb', game: 'poe1', group: 'basic', takes: ['rare'], op: 'add', text: '' }, [], rnd)
         if (!r) break

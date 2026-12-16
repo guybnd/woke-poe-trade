@@ -119,7 +119,7 @@ export const POE2_ACTIONS: CraftAction[] = [
   { id: 'annul', name: 'Orb of Annulment', game: 'poe2', group: 'other', takes: ['magic', 'rare'], op: 'remove', count: 1, text: 'Removes a random modifier from an item' },
   { id: 'divine', name: 'Divine Orb', game: 'poe2', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'values', text: 'Randomises the numeric values of the random modifiers on an item' },
   { id: 'fracture', name: 'Fracturing Orb', game: 'poe2', group: 'other', takes: ['rare'], op: 'fracture', minMods: 4, text: 'Fractures a random modifier on a Rare item with at least 4 modifiers, locking it in place' },
-  { id: 'vaal', name: 'Vaal Orb', game: 'poe2', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' },
+  { id: 'vaal', name: 'Vaal Orb', game: 'poe2', group: 'other', takes: ['normal', 'magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' },
   { id: 'architect', name: "Architect's Orb", game: 'poe2', group: 'other', takes: ['normal', 'magic', 'rare', 'unique'], op: 'architect', text: 'Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it' },
   { id: 'cultivate', name: 'Vaal Cultivation Orb', game: 'poe2', group: 'other', takes: ['unique'], op: 'cultivate', text: 'Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class' },
   ...Object.entries(SACRIFICE_CLASSES).map(([name, classes]): CraftAction => ({
@@ -221,7 +221,7 @@ export const POE1_ACTIONS: CraftAction[] = [
   { id: 'annul', name: 'Orb of Annulment', game: 'poe1', group: 'other', takes: ['magic', 'rare'], op: 'remove', count: 1, text: 'Removes a random modifier from an item' },
   { id: 'scour', name: 'Orb of Scouring', game: 'poe1', group: 'other', takes: ['magic', 'rare'], op: 'clear', becomes: 'normal', text: 'Removes all modifiers from an item' },
   { id: 'divine', name: 'Divine Orb', game: 'poe1', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'values', text: 'Randomises the numeric values of the random modifiers on an item' },
-  { id: 'vaal', name: 'Vaal Orb', game: 'poe1', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' }
+  { id: 'vaal', name: 'Vaal Orb', game: 'poe1', group: 'other', takes: ['normal', 'magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' }
 ]
 
 export const actionsFor = (game: CraftGame) => game === 'poe2' ? POE2_ACTIONS : POE1_ACTIONS
