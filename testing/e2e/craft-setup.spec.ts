@@ -52,7 +52,7 @@ for (const [game, type, sub, base, other, only] of [
     // essence puts flat Energy Shield on any body armour, so % increased it is).
     await setup.locator('[data-craft-rarity="rare"]').click()
     await expect(setup.locator('[data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
-    const wrap = craft.locator('[data-craft-side="prefix"] [data-craft-group="can"] [data-craft-key]').filter({ hasText: only }).first()
+    const wrap = craft.locator('[data-craft-side="prefix"] [data-craft-key]:has([data-craft-row="can"])').filter({ hasText: only }).first()
     await expect(wrap, 'an Energy Shield prefix this base rolls').toBeVisible(SLOW)
     await wrap.locator('[data-craft-row]').click()
     const tier = wrap.locator('[data-craft-tier-add]').first()

@@ -342,6 +342,22 @@ describe('the full mod lists', () => {
     expect(all.find(r => r.state === 'special' && /Dexterity/.test(r.text))?.why).toBe('Only from Essence of Sorrow')
   })
 
+  // One list per side (Guy, 16 Dec): each row carries its group, for the tabs
+  // that light excluded mods red, a steady weight order, and its tier range.
+  for (const [game, get] of [['PoE 1', () => p1.body], ['PoE 2', () => p2.ring]] as const) {
+    it(`${game}: rows carry their mod group, weight and tier range`, () => {
+      const { item, pool } = get()
+      const rows = [...modRows(item, pool, 'prefix', null, null), ...modRows(item, pool, 'suffix', null, null)].filter(r => !r.key.includes('|essence|'))
+      expect(rows.every(r => r.family && r.range && /^T\d+(–T\d+)?$/.test(r.range))).toBe(true)
+      expect(rows.some(r => (r.weight ?? 0) > 0)).toBe(true)
+      // A mod on the item locks the others of its group, and names it.
+      const on = rows.find(r => r.state === 'on')!
+      const parts = on.family!.split('+')
+      const mates = rows.filter(r => r !== on && r.gen === on.gen && r.family!.split('+').some(f => parts.includes(f)))
+      for (const m of mates.filter(r => r.state === 'blocked' && r.badge === 'Blocked')) expect(m.why).toMatch(/^Shares a group with: /)
+    })
+  }
+
   // Clicking an essence-only row picks the essence that adds it (Guy, 16 Dec).
   const ess = (e: { essence: string }) => ({ id: 'essence', name: e.essence, game: 'poe2' as const, group: 'other' as const, takes: ['normal', 'magic', 'rare'] as const, op: 'essence' as const, text: '' })
   it('PoE 1: an essence-only row leads to its essences, best first', () => {
