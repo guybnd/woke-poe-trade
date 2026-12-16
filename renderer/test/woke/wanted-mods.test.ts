@@ -57,7 +57,7 @@ const T3_FIRE = '{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fir
 
 describe('rare ticks follow the wanted list (PoE 1)', () => {
   beforeAll(async () => { await loadGameData(); useShippedWantedMods() })
-  beforeEach(() => { for (const k of Object.keys(widget)) delete widget[k] })
+  beforeEach(() => { widget.wokeRareAutoTick = undefined; widget.wokeTickPrefs = undefined })
 
   it('tick a wanted T3 resistance, not T1 accuracy, on gloves', () => {
     const t = ticked(rare('Gloves', 'Slink Gloves', `${T1_ACCURACY}\n${T3_FIRE}`))

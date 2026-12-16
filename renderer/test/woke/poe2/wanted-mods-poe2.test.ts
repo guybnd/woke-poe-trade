@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
-import { fixture, parseItem } from '../helpers/game-data'
+import { fixture, parseItem } from '../../helpers/game-data'
 
 const widget: Record<string, unknown> = {}
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -28,7 +28,7 @@ import { setWantedMods } from '@/web/price-check/filters/wanted-mods'
 
 // The list the app fetches at startup (public/data/wanted-mods.json).
 export function useShippedWantedMods () {
-  setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/wanted-mods.json'), 'utf8')))
+  setWantedMods(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/wanted-mods.json'), 'utf8')))
 }
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
@@ -67,7 +67,7 @@ describe('rare ticks follow the wanted list (PoE 2)', () => {
     await Data.init('en')
     useGameReader(null)
   })
-  beforeEach(() => { for (const k of Object.keys(widget)) delete widget[k] })
+  beforeEach(() => { widget.wokeRareAutoTick = undefined; widget.wokeTickPrefs = undefined })
 
   it('tick T3 movement speed on boots, and never T1 stun threshold', () => {
     const t = ticked(parseItem(BOOTS))

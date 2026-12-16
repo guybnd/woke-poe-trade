@@ -20,8 +20,7 @@ import { markClusterSpots } from '@/web/woke/cluster-type/spots'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { StatBetter, isPoe2Data } from '@/assets/data'
 import { eldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
-import { tickKey, tickSettings } from './tick-settings'
-import { onList, shareOf, wantedListFor, type WantedModList } from './wanted-mods'
+import { rarePicker, tickKey, tickSettings } from './tick-settings'
 
 export interface FiltersCreationContext {
   readonly item: ParsedItem
@@ -852,10 +851,10 @@ const CLUSTER_NOTABLE = '1 Added Passive Skill is '
 // Rolls no buyer searches for, whatever their tier: a T1 reflect is still filler.
 const FILLER_STAT = /^Reflects .+ to Melee Attackers$|^#% increased Light Radius$|^#% increased Stun Duration on Enemies$|^#% increased Attribute Requirements$|^#% increased Stun and Block Recovery$/
 
-function isTopTierSource (filter: StatFilter, source: StatFilter['sources'][number], maxTier = 2, list?: WantedModList) {
+function isTopTierSource (filter: StatFilter, source: StatFilter['sources'][number], maxTier = 2, item?: ParsedItem) {
   const { type, tier } = source.modifier.info
   if (FILLER_STAT.test(source.stat.stat.ref)) return false
-  if (list && onList(list.never, source)) return false
+  if (item && rarePicker()?.isNever(item, source)) return false
   if (!(type === ModifierType.Explicit || type === ModifierType.Fractured) || tier == null || tier > maxTier) return false
   // A hybrid's tier is about its main stat, not the one along for the ride.
   const { stats } = source.modifier
@@ -869,12 +868,8 @@ export function isTopTierFilter (filter: StatFilter, item: ParsedItem): boolean 
   if (filter.tag === FilterTag.Property) return false
   // A cluster jewel's worth is in its notables; its other rolls are filler.
   if (item.category === ItemCategory.ClusterJewel) return filter.statRef.startsWith(CLUSTER_NOTABLE)
-  const list = wantedListFor(item)
-  return filter.sources.some(source => isTopTierSource(filter, source, 2, list))
+  return filter.sources.some(source => isTopTierSource(filter, source, 2, item))
 }
-
-// A wanted mod ticks down to this tier; any other mod only at tier 1 or 2.
-export const WANTED_MAX_TIER = 3
 
 function bestTier (filter: StatFilter, ok: (s: StatFilter['sources'][number]) => boolean): number {
   return Math.min(9, ...filter.sources.filter(ok).map(s => s.modifier.info.tier ?? 9))
@@ -898,7 +893,6 @@ function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
     return
   }
 
-  const list = wantedListFor(item)
   const tickPref = (f: StatFilter) => settings.prefs[tickKey(f)]
   // Rows ticked or unticked by the right-click menu's Always / Never tick
   // (tick-prefs.ts, applied later) take no slot from the list, or one each.
@@ -906,25 +900,12 @@ function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
   const always = filters.filter(f => !f.hidden && f.tag !== FilterTag.Property && tickPref(f) === 'on').length
   const slots = Math.max(MAX_TICKED_ON_RARE - always, 0)
 
-  let picks: StatFilter[]
-  if (!list) {
-    picks = open
-      .filter(f => isTopTierFilter(f, item))
-      .sort((a, b) => (bestTier(a, s => isTopTierSource(a, s)) - bestTier(b, s => isTopTierSource(b, s))) || byGoodness(a, b))
-  } else {
-    // Wanted mods first, best tier first; then other tier 1-2 mods, rarest
-    // spawn first (a rare mod is less often filler).
-    const isWanted = (f: StatFilter) => (s: StatFilter['sources'][number]) =>
-      onList(list.wanted, s) && isTopTierSource(f, s, WANTED_MAX_TIER, list)
-    const wanted = open
-      .filter(f => f.tag !== FilterTag.Property && f.sources.some(isWanted(f)))
-      .sort((a, b) => (bestTier(a, isWanted(a)) - bestTier(b, isWanted(b))) || byGoodness(a, b))
-    const top = (f: StatFilter) => (s: StatFilter['sources'][number]) => isTopTierSource(f, s, 2, list)
-    const share = (f: StatFilter) => Math.min(Infinity, ...f.sources.filter(top(f)).map(s => shareOf(list, s)))
-    const rest = open
-      .filter(f => !wanted.includes(f) && isTopTierFilter(f, item))
-      .sort((a, b) => (share(a) - share(b)) || (bestTier(a, top(a)) - bestTier(b, top(b))) || byGoodness(a, b))
-    picks = [...wanted, ...rest]
+  // The gear's wanted list (wanted-mods.ts) when it has one, else best tier first.
+  const ranked = rarePicker()?.rank(open, item, (f, s, maxTier) => isTopTierSource(f, s, maxTier, item))
+  let picks = ranked ?? open
+    .filter(f => isTopTierFilter(f, item))
+    .sort((a, b) => (bestTier(a, s => isTopTierSource(a, s)) - bestTier(b, s => isTopTierSource(b, s))) || byGoodness(a, b))
+  if (ranked) {
     // Guy (2026-12-16): a PoE 2 belt with more than one charm slot sells on
     // it, so that implicit leads.
     const charms = open.find(f => f.tag === FilterTag.Implicit && isCharmSlots(f) && (f.roll?.value ?? 0) > 1)

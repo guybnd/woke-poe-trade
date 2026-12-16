@@ -7,7 +7,6 @@ import { AppConfig, saveConfigQuietly } from '@/web/Config'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { tickKey, useTickSettings } from '@/web/price-check/filters/tick-settings'
-import { loadWantedMods } from '@/web/price-check/filters/wanted-mods'
 
 export type TickPref = 'on' | 'off'
 
@@ -19,7 +18,7 @@ function widget (): PriceCheckWidget | undefined {
 
 // New price checks read these when they pick ticks (filters/tick-settings.ts),
 // and the wanted mods list, fetched now so the first price check has it.
-void loadWantedMods()
+import('@/web/price-check/filters/wanted-mods').then(m => m.loadWantedMods()).catch(() => {})
 useTickSettings(() => ({
   rareAutoTick: widget()?.wokeRareAutoTick ?? 'wanted',
   prefs: widget()?.wokeTickPrefs ?? {}

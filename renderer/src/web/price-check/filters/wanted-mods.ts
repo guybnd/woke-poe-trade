@@ -8,7 +8,8 @@
 import { ItemCategory, ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
-import type { StatFilter } from './interfaces'
+import { FilterTag, type StatFilter } from './interfaces'
+import { useRarePicker } from './tick-settings'
 
 export interface WantedModList {
   wanted: string[]
@@ -18,11 +19,12 @@ export interface WantedModList {
 }
 export type WantedModTable = Record<'poe1' | 'poe2', Record<string, WantedModList>>
 
-// A data file, not code: as code it put startup JS over its budget. Fetched at startup (tick-prefs.ts);
+// A data file, not code: as code it put startup JS over its budget. This
+// module loads after startup (tick-prefs.ts) and fetches it;
 // until it arrives a rare ticks by tier alone, as before.
 let table: WantedModTable | null = null
 let loading: Promise<void> | undefined
-onSharedDataChange(() => { loading = undefined; void loadWantedMods() })
+onSharedDataChange(() => { loading = undefined; loadWantedMods().catch(() => {}) })
 
 export function setWantedMods (t: WantedModTable | null) { table = t }
 
@@ -87,3 +89,33 @@ export function onList (list: string[], source: Source): boolean {
 export function shareOf (list: WantedModList, source: Source): number {
   return Math.min(Infinity, ...sourceTexts(source).map(t => list.share[t] ?? Infinity))
 }
+
+// A wanted mod ticks down to this tier; any other mod only at tier 1 or 2.
+export const WANTED_MAX_TIER = 3
+
+const bestTier = (f: StatFilter, ok: (s: Source) => boolean) =>
+  Math.min(9, ...f.sources.filter(ok).map(s => s.modifier.info.tier ?? 9))
+const byGoodness = (a: StatFilter, b: StatFilter) => (b.roll?.goodness ?? 1) - (a.roll?.goodness ?? 1)
+
+// Wanted mods first, best tier first; then other tier 1-2 mods, rarest spawn
+// first (a rare mod is less often filler). isTop already leaves never mods out.
+useRarePicker({
+  isNever: (item, source) => {
+    const list = wantedListFor(item)
+    return list != null && onList(list.never, source)
+  },
+  rank (open, item, isTop) {
+    const list = wantedListFor(item)
+    if (!list) return undefined
+    const isWanted = (f: StatFilter) => (s: Source) => onList(list.wanted, s) && isTop(f, s, WANTED_MAX_TIER)
+    const wanted = open
+      .filter(f => f.tag !== FilterTag.Property && f.sources.some(isWanted(f)))
+      .sort((a, b) => (bestTier(a, isWanted(a)) - bestTier(b, isWanted(b))) || byGoodness(a, b))
+    const top = (f: StatFilter) => (s: Source) => isTop(f, s, 2)
+    const share = (f: StatFilter) => Math.min(Infinity, ...f.sources.filter(top(f)).map(s => shareOf(list, s)))
+    const rest = open
+      .filter(f => !wanted.includes(f) && f.tag !== FilterTag.Property && f.sources.some(top(f)))
+      .sort((a, b) => (share(a) - share(b)) || (bestTier(a, top(a)) - bestTier(b, top(b))) || byGoodness(a, b))
+    return [...wanted, ...rest]
+  }
+})
