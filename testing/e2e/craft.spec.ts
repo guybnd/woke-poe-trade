@@ -62,6 +62,39 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(win.locator('[data-craft-forced]')).toContainText('maximum Life')
 })
 
+test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change one, and what a Divine does', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
+  await expect(win.locator('[data-craft-art] img')).toBeVisible()
+  await expect(win.locator('[data-craft-defence]')).toContainText('Energy Shield: 10')
+
+  // Pick an orb up and slam it on the item.
+  await win.locator('[data-craft-action="exalt"]').click()
+  await expect(overlay.page.locator('[data-craft-held]')).toBeVisible()
+  await win.locator('[data-craft-drop]').click()
+  await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+  // Right-click puts it down.
+  await win.locator('[data-craft-tabs]').click({ button: 'right' })
+  await expect(overlay.page.locator('[data-craft-held]')).toHaveCount(0)
+
+  // A mod on the card: click opens its line and tiers; right-click changes it.
+  await win.locator('[data-craft-card] [data-craft-mod="prefix"]').first().click()
+  await expect(win.locator('[data-craft-group="on"] [data-craft-tiers]').first()).toBeVisible()
+  const mods = win.locator('[data-craft-card] [data-craft-mod]')
+  const before = await mods.count()
+  await win.locator('[data-craft-card] [data-craft-mod="prefix"]').first().click({ button: 'right' })
+  await expect(overlay.page.locator('[data-craft-menu]')).toBeVisible()
+  await overlay.snap('craft-poe1-mod-menu')
+  await overlay.page.locator('[data-craft-menu-remove]').click()
+  await expect(mods).toHaveCount(before - 1)
+  await expect(win.locator('[data-craft-last]')).toContainText('Removed ')
+
+  // The Divine Orb opens the rolls: each number in its range, and the totals.
+  await win.locator('[data-craft-action="divine"]').click()
+  await expect(win.locator('[data-craft-divine]')).toContainText('Energy Shield')
+  await expect(win.locator('[data-craft-roll]').first()).toBeVisible()
+  await overlay.snap('craft-poe1-divine')
+})
+
 test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-sword-local-phys.txt')
   await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 200-400')
@@ -114,9 +147,17 @@ test('Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change
   await rune.locator('[data-craft-socket]').click()
   await expect(win.locator('[data-craft-last]')).toContainText('Socketed Perfect Iron Rune')
 
-  // Corruption: what a Vaal Orb can do, the dagger's own enchantments listed.
-  await win.locator('[data-craft-tabs]').getByText('Corruption').click()
+  // The Divine Orb: the dagger's DPS at the worst, typical and best rolls.
+  await win.locator('[data-craft-action="divine"]').click()
+  await expect(win.locator('[data-craft-divine]')).toContainText('Total DPS')
+  await overlay.snap('craft-poe2-divine')
+  await overlay.page.keyboard.press('Escape')
+
+  // The Vaal Orb opens its outcomes, the dagger's enchantments already unfolded.
+  await win.locator('[data-craft-action="vaal"]').click()
   await expect(win.locator('[data-craft-corrupt]').first()).toContainText('No change')
+  await expect(win.locator('[data-craft-vaal-list]')).toBeVisible()
+  await overlay.snap('craft-poe2-vaal')
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'corrupted enchantment' })).toBeVisible()
 })
 

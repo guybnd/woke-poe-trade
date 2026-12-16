@@ -1,6 +1,7 @@
 <template>
   <div :key="tick" :class="[$style.card, fresh && $style.thump]" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
+    <div :class="$style.art" data-craft-art><WIcon :item="item.base" size="lg" /></div>
     <div :class="$style.head">
       <div :class="[$style.name, `w-rarity-${item.rarity}`]" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
       <div v-if="item.base !== item.name" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
@@ -8,6 +9,9 @@
 
     <div v-if="stats" :class="$style.block" data-craft-weapon>
       <div v-for="p in weaponProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: p.colour }">{{ p.value }}</b></div>
+    </div>
+    <div v-if="defenceProps.length" :class="$style.block" data-craft-defence>
+      <div v-for="p in defenceProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: AUG }">{{ p.value }}</b><b v-if="p.delta" class="w-num" :class="$style.delta" :style="{ color: p.delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }"> {{ p.delta > 0 ? '+' : '' }}{{ p.delta }}</b></div>
     </div>
     <div :class="[$style.block, $style.dim]">{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></div>
 
@@ -26,7 +30,13 @@
     </div>
 
     <div :class="$style.block">
-      <div v-for="(m, i) in modRows" :key="i" :class="[$style.mod, $style[m.state], m.anim && $style[m.anim]]" :data-craft-mod="m.gen">
+      <div
+        v-for="(m, i) in modRows" :key="i"
+        :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live]"
+        :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
+        :title="m.mod ? 'Click: its line and tiers · Right-click: change it' : undefined"
+        @click.stop="m.mod && emit('pick', m.mod)"
+        @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
         <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
       </div>
@@ -50,12 +60,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { vItemTip } from '../ui'
+import { vItemTip, WIcon } from '../ui'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
 import CraftText from './CraftText.vue'
 import { transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
+import { DEFENCE_LABEL, type Defences, type DefenceKey } from './defence'
 
 export interface CardPreview { tag: string, text: string, colour: string }
 
@@ -75,7 +86,20 @@ const props = defineProps<{
   previewDps: number | null
   free: { prefix: number, suffix: number }
   burst: string
+  defence?: Defences | null
+  prevDefence?: Defences | null
 }>()
+const emit = defineEmits<{ pick: [ItemMod], menu: [ItemMod, MouseEvent] }>()
+
+const defenceProps = computed(() => {
+  const d = props.defence
+  if (!d) return []
+  return (['ar', 'ev', 'es'] as DefenceKey[]).filter(k => d[k]).map(k => ({
+    label: DEFENCE_LABEL[k],
+    value: d[k],
+    delta: props.fresh && props.prevDefence ? d[k] - props.prevDefence[k] : 0
+  }))
+})
 
 const ELE: Record<string, string> = { physical: '#d8cfbc', fire: '#ff7a52', cold: '#6cc0ff', lightning: '#ffd84a', chaos: '#d77bff' }
 const AUG = 'var(--w-mod-crafted)'
@@ -118,6 +142,7 @@ const modRows = computed(() => {
     const was = prev?.mods.find(p => p === m || (p.mod && p.mod === m.mod && p.gen === m.gen))
     const anim = prev ? (!was ? 'new' : was.lines.join() !== m.lines.join() ? 'rr' : '') : ''
     return {
+      mod: m as ItemMod | null,
       gen: m.gen,
       tag: tierTag(m),
       tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
@@ -132,7 +157,7 @@ const modRows = computed(() => {
       if (props.item.mods.some(m => m === p || (m.mod && m.mod === p.mod && m.gen === p.gen))) continue
       // A reveal swaps the unrevealed line for its mod: nothing was taken off.
       if (p.unrevealed && props.item.mods.length === prev.mods.length) continue
-      rows.push({ gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
+      rows.push({ mod: null, gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
     }
   }
   return rows.sort((a, b) => (a.gen === b.gen ? 0 : a.gen === 'prefix' ? -1 : 1))
@@ -149,6 +174,8 @@ const openText = computed(() => {
 
 <style module>
 .card { position: relative; border: 1px solid var(--w-frame, var(--w-border)); background: var(--w-well, rgba(0, 0, 0, 0.35)); padding: var(--w-s2) var(--w-s3); text-align: center; font-size: var(--w-fs-md); display: flex; flex-direction: column; gap: var(--w-s2); overflow: hidden; }
+.art { display: flex; justify-content: center; padding-top: var(--w-s1); }
+.art :global(img) { width: auto !important; height: 5.5rem !important; max-width: 60%; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7)); }
 .head { display: flex; flex-direction: column; border-bottom: 1px solid var(--w-border); padding-bottom: var(--w-s1); }
 .name { font-family: var(--w-head); font-size: var(--w-fs-lg); font-weight: 600; }
 .base { font-family: var(--w-head); }
@@ -163,6 +190,9 @@ const openText = computed(() => {
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
 .lines { min-width: 0; }
+.live { cursor: pointer; }
+.live:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.06)); }
+.delta { font-size: var(--w-fs-sm); }
 .magic { color: var(--w-r-magic, #8888ff); }
 .crafted { color: var(--w-mod-crafted); }
 .fractured { color: var(--w-mod-fractured); }

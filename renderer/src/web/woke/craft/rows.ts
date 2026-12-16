@@ -59,11 +59,15 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     if (on) {
       row.state = 'on'
       row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'
-    } else if (p != null && p > 0) {
-      row.badge = 'Can roll'
-    } else if (l.tiers.some(t => possible.has(t.mod))) {
-      row.badge = 'Can roll'
-      if (min && fit.every(t => t.mod.level < min)) row.why = `Below this orb's level ${min}`
+    } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
+      // Rolls here, just not with this grade of orb.
+      row.state = 'blocked'
+      row.badge = `Below level ${min}`
+      row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
+    } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
+      // Which tiers this press can give: "T4-T7", or "T3".
+      const can = fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)
+      row.badge = can.length ? (can.length > 1 ? `T${Math.min(...can)}–T${Math.max(...can)}` : `T${can[0]}`) : 'Can roll'
     } else {
       row.state = 'blocked'
       const by = item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))

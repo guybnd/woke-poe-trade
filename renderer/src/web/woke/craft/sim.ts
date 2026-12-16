@@ -52,6 +52,27 @@ export function rollText (text: string, rnd: Random): string {
   })
 }
 
+const COPY_RANGE = /-?[\d.]+(\(-?[\d.]+--?[\d.]+\))/g
+
+/**
+ * A mod's lines with new numbers in their tier's ranges. A line from an
+ * advanced copy carries its own range ("177(170-179)%"): that one is used and
+ * kept; otherwise the data's tier text gives it.
+ */
+export function rerolled (m: ItemMod, rnd: Random): string[] {
+  const data = m.mod?.text.split('\n') ?? []
+  const count = Math.max(m.lines.length, data.length)
+  return Array.from({ length: count }, (_, j) => {
+    const line = m.lines[j]
+    if (line && COPY_RANGE.test(line)) {
+      COPY_RANGE.lastIndex = 0
+      return line.replace(COPY_RANGE, (_, r: string) => `${rollText(r, rnd).replace(/^\(|\)$/g, '')}${r}`)
+    }
+    COPY_RANGE.lastIndex = 0
+    return data[j] != null ? rollText(data[j], rnd) : line ?? ''
+  })
+}
+
 /** A mod from the data as an item mod, numbers rolled. */
 export function rolledMod (mod: CraftMod, rnd: Random, extra: Partial<ItemMod> = {}): ItemMod {
   return {
@@ -191,7 +212,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
     case 'values':
       return {
-        item: { ...item, mods: item.mods.map(m => m.mod && !m.unrevealed ? { ...m, lines: m.mod.text.split('\n').map(l => rollText(l, rnd)) } : m) },
+        item: { ...item, mods: item.mods.map(m => m.mod && !m.unrevealed ? { ...m, lines: rerolled(m, rnd) } : m) },
         note: 'Rerolled every number within its tier',
         odds: 'Each number anywhere in its tier'
       }
