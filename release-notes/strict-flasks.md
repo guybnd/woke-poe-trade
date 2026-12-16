@@ -1,0 +1,1 @@
+- Loot filter: from Strict, white and magic flasks (PoE 2: life and mana flasks and charms) under 20% quality no longer show from area level 75. Quality ones and uniques still do.

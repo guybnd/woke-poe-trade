@@ -125,6 +125,13 @@ const c = (key: string, op: string, values: Array<string | number>): FilterCondi
 // 85 and up): one rule per band and step for the bases that land there; then
 // the rest hide. Maps only.
 export const FLASK_Q_BANDS = [0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+// From Strict, deep in maps, plain ones (white or magic, under 20% quality)
+// hide whatever their rank: everything drops at the top item level there, so
+// the item level bonus put every size over the line (Guy 2026-12-17). Special
+// bases stay on their points.
+export const PLAIN_FLASKS_OFF_FROM = 3
+export const PLAIN_FLASKS_AREA = 75
+const SPECIAL_FLASKS: readonly string[] = ['Anemic Flask']
 export function compileFlasks (w: WeightSettings, classic = true, level = REF_LEVEL): FilterBlock[] {
   const out: FilterBlock[] = []
   const top = flaskTopIlvl()
@@ -132,6 +139,10 @@ export function compileFlasks (w: WeightSettings, classic = true, level = REF_LE
   const maps = isPoe2Loot() ? 65 : 68
   for (const set of flaskSets()) {
     const base = [c('AreaLevel', '>=', [maps]), c('Class', '==', [...set.classes]), c('Rarity', '', ['Normal', 'Magic'])]
+    const plain = set.bases.filter(b => !SPECIAL_FLASKS.includes(b))
+    if (level >= PLAIN_FLASKS_OFF_FROM && plain.length) {
+      out.push(block(set.tier, 0, [c('AreaLevel', '>=', [PLAIN_FLASKS_AREA]), ...base.slice(1), c('BaseType', '==', plain), c('Quality', '<', [20])], `plain ${set.what} from area ${PLAIN_FLASKS_AREA}`, classic))
+    }
     for (const q of [...FLASK_Q_BANDS].reverse()) {
       for (const i of [top, 0]) {
         const by = new Map<Step, string[]>()
