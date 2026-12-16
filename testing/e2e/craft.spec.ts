@@ -426,3 +426,23 @@ test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tendi
   await expect(win.locator('[data-craft-outcomes]')).toContainText('No change')
   await overlay.snap('craft-poe2-vaal-implicits')
 })
+
+// The card as the game draws an item (Guy, 17 Dec): the rarity's header bar
+// with name and base first, the art under it, sections between separators.
+for (const [game, fixture, dir] of [['poe1', 'items/rare-body-armour-tiers.txt', '/images/item-frame/'], ['poe2', 'poe2/RareRingResLife.txt', '/images/item-frame/poe2/']] as const) {
+  test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: the card has the game's header bar, the art under it`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const card = win.locator('[data-craft-card]')
+    const head = card.locator('[data-craft-head]')
+    await expect(head).toHaveAttribute('style', new RegExp(`${dir.replace(/\//g, '\\/')}header-double-rare-left\\.png`))
+    await expect(card).toHaveAttribute('style', new RegExp(`separator-rare\\.png`))
+    const h = (await head.boundingBox())!
+    const art = (await card.locator('[data-craft-art]').boundingBox())!
+    expect(art.y).toBeGreaterThanOrEqual(h.y + h.height - 1)
+    // Mod lines centred: a line's middle is the card's.
+    const c = (await card.boundingBox())!
+    const line = (await card.locator('[data-craft-mod] > span:nth-child(2)').first().boundingBox())!
+    expect(Math.abs(line.x + line.width / 2 - (c.x + c.width / 2))).toBeLessThan(4)
+    await test.info().attach(`craft-card-${game}.png`, { body: await card.screenshot(), contentType: 'image/png' })
+  })
+}

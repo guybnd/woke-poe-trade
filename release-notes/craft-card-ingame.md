@@ -1,0 +1,1 @@
+- Craft: the item card now looks like the game's own item tooltip: the rarity's header bar with the name and base, the art under it, and centred lines between the game's separators (PoE 1 and PoE 2).

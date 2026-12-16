@@ -52,7 +52,7 @@ test('Search, PoE 2: Craft on a base opens it Normal at item level 82', async ({
   await button.click()
   const card = overlay.widget('woke-craft').locator('[data-craft-card]')
   await expect(card).toContainText('Gemini Crossbow', SLOW)
-  await expect(card).toContainText('Item Level 82')
+  await expect(card).toContainText('Item Level: 82')
 })
 
 test('Search, PoE 2: the Craft key opens Craft on the picked base', async ({ overlay }) => {
