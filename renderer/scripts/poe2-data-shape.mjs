@@ -118,6 +118,8 @@ export const FILES = {
   [`${P2}/corruption.json`]: { maps: [], ids: j => ({ 'vaal orb enchantments': byField(j.enchants, o => `${o.text} (${Object.keys(o.on).join(', ')})`) }) },
   // Special corruptions (Craft): built from saved poe2db pages, not by the refresh.
   [`${P2}/corruption-special.json`]: { maps: ['cultivation'], ids: j => ({ 'cultivated uniques': Object.fromEntries(Object.entries(j.cultivation).map(([k, v]) => [k, v.join(' / ')])), 'upgraded enchantments': byField(j.upgrades, o => `${o.text} (${o.on.join(', ')})`) }) },
+  // Forgemarks (Craft): the Bloodforged suffixes per class page, built from saved poe2db pages, not by the refresh.
+  [`${P2}/forgemarks.json`]: { maps: ['blood'], ids: j => ({ 'bloodforged mods': Object.fromEntries(Object.entries(j.blood).map(([k, v]) => [k, v.map(r => `${r.text} (${r.vials.join(', ')})`).join(' / ')])) }) },
   [`${P2}/base-drops.json`]: { maps: ['drops', 'reqs', 'implicits'], ids: j => ({ 'base drop levels': Object.fromEntries(Object.entries(j.drops).map(([k, v]) => [k, String(v)])) }) },
   // Day-one stand-in prices (scripts/gen-poe2-day1-prices.mjs), not built by the refresh.
   [`${P2}/day1-prices.json`]: { maps: [], ids: j => ({ 'day-one prices': idList(j.items.map(r => [`${r[0]}: ${r[1]}${r[2] ? ` (${r[2]})` : ''}`, String(r[3])])) }), version: j => j.league },

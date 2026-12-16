@@ -685,5 +685,16 @@
     "upgrades[].on[]: string",
     "upgrades[].text: string",
     "upgrades[]: object"
+  ],
+  "renderer/public/data/poe2/forgemarks.json": [
+    ".: object",
+    "blood.*: array",
+    "blood.*[].text: string",
+    "blood.*[].vials: array",
+    "blood.*[].vials[]: string",
+    "blood.*[]: object",
+    "blood: object",
+    "level: number",
+    "source: string"
   ]
 }

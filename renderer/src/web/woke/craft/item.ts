@@ -27,6 +27,9 @@ export interface ItemMod {
   unique?: boolean
   // An unrevealed mod the Craft tool's simulator added: what the bone allows at the Well.
   veil?: { lord?: string, minLevel?: number }
+  // A Forgemark (PoE 2): what the Reforging Bench turns it into. forge and blood
+  // replaced the mod (no lines); upgrade keeps it and raises its tier.
+  mark?: { kind: 'forge' | 'upgrade' | 'blood', grade?: 'Greater' | 'Perfect', minLevel?: number, vial?: string }
 }
 
 export interface CraftItem {

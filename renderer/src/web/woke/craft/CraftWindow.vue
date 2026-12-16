@@ -82,7 +82,7 @@
               :previews="previews" :preview-dps="previewDps"
               :free="free" :burst="burst"
               :defence="defence" :prev-defence="prevDefence"
-              @pick="m => held ? slam() : m && focusMod(m)"
+              @pick="m => held ? slam(m ?? undefined) : m && focusMod(m)"
               @menu="openMenu" />
           </div>
           <!-- The Well of Souls: an unrevealed desecrated mod on the item -->
@@ -101,6 +101,14 @@
               </button>
             </div>
           </div>
+          <!-- The Reforging Bench: the item's Forgemarks, all revealed at once -->
+          <div v-if="marks.length && !item.corrupted" :class="$style.bench" data-craft-bench>
+            <div :class="$style.wellTop">
+              <b :class="$style.benchName">Reforging Bench</b>
+              <span class="w-dim grow" :class="$style.small">{{ marks.length }} mark{{ marks.length === 1 ? '' : 's' }}: {{ marks.map(markLabel).join(', ') }} <i :class="$style.help" :title="benchText">?</i></span>
+              <button class="w-btn w-btn--primary" data-craft-reforge @click="reforgeNow">Reforge</button>
+            </div>
+          </div>
           <div v-if="action && outcome" :class="$style.picked" data-craft-picked>
             <div :class="$style.pickedTop">
               <WIcon :item="action.name" size="lg" title="" />
@@ -112,7 +120,8 @@
                 </div>
               </div>
               <WPrice :chaos="price(action.name)" />
-              <button class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @click="use">Use {{ shortName(action) }}</button>
+              <span v-if="action.op === 'forgemark'" class="w-dim" :class="$style.small" data-craft-use-hint>Click a modifier on the item</span>
+              <button v-else class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @click="use()">Use {{ shortName(action) }}</button>
             </div>
             <div v-if="omenChoices.length" :class="$style.omens">
               <span class="w-dim" :class="$style.small">Omens:</span>
@@ -130,6 +139,10 @@
             <div v-else-if="gradeWarn" class="w-down" :class="$style.small" data-craft-grade-warn>{{ gradeWarn }}</div>
             <div v-if="outcome.forced" :class="$style.small" data-craft-forced>
               <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
+            </div>
+            <div v-if="bloodList.length" :class="$style.small" data-craft-blood-list>
+              <span class="w-dim">Becomes one of {{ bloodList.length }} Bloodforged suffixes (each as likely):</span>
+              <span v-for="t in bloodList" :key="t" class="block"><CraftText :text="t" /></span>
             </div>
           </div>
           <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
@@ -338,7 +351,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type K
 import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
-import { press as pressOrb, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
+import { press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, type ModRow, type RowState, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
@@ -389,6 +402,8 @@ const runes = shallowRef<Rune[]>([])
 const enchants = shallowRef<string[]>([])
 // PoE 2's special corruption data (special.ts), loaded once.
 const special = shallowRef<SpecialData | null>(null)
+// PoE 2's Bloodforged suffixes (forgemarks.json), once loaded.
+const forge = shallowRef<ForgeData | null>(null)
 const weaponBase = shallowRef<WeaponBase | null>(null)
 const defenceBase = shallowRef<DefenceBase | null>(null)
 let kindOf: KindOf | null = null
@@ -459,6 +474,9 @@ async function loadPoe2Extras (itemClass: string) {
   try {
     special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
   } catch { special.value = null }
+  try {
+    forge.value ??= await (await fetch(dataFileUrl('poe2/forgemarks.json'))).json() as ForgeData
+  } catch { forge.value = null }
 }
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
@@ -512,6 +530,8 @@ const railActions = computed(() => {
     if (a.op === 'architect') return i.corrupted
     // The Vaal Cultivation Orb and the Orbs of Sacrifice: only on a corrupted item they take.
     if (a.op === 'cultivate' || a.op === 'sacrifice') return i.corrupted && a.takes.includes(i.rarity) && (!a.classes || a.classes.test(i.itemClass))
+    // Forgemarks: the metal, hide or gold for this gear (Crimson ones up to item level 35), its Bloodvials.
+    if (a.op === 'forgemark') return !a.id.includes(':') && !i.corrupted && a.takes.includes(i.rarity) && !!a.classes?.test(i.itemClass) && (!a.maxItemLevel || i.itemLevel <= a.maxItemLevel)
     return !a.id.includes(':') && a.takes.includes(i.rarity)
   })
 })
@@ -569,12 +589,14 @@ function drop () {
   held.value = false
   menu.value = null
 }
-function slam () {
+function slam (target?: ItemMod) {
   const a = action.value
   if (!a || !canUse.value) return
+  // A Forgemark goes on the mod you click, nowhere else.
+  if (a.op === 'forgemark' && !target) return
   fx.value = { x: lastMouse.x, y: lastMouse.y, key: Date.now(), name: a.name }
   setTimeout(() => { if (fx.value && Date.now() - fx.value.key >= 500) fx.value = null }, 520)
-  use()
+  use(target)
   if (a.op === 'desecrate') drop()
 }
 let lastShownCheck = 0
@@ -709,16 +731,31 @@ function usable (a: CraftAction) {
   return !!i && !!p && outcomeOf(i, p, a).ok
 }
 
-function use () {
+function use (target?: ItemMod) {
   const i = item.value
   const p = pool.value
   const a = action.value
   if (!i || !p || !a) return
   const r = essence.value
     ? pressEssence(i, p, essence.value, a, activeOmens.value, Math.random)
-    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, shape: shape.value, special: special.value })
+    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, shape: shape.value, special: special.value, target })
   if (!r) return
   push({ item: r.item, label: shortName(a), note: r.note, odds: r.odds, used: a.name })
+}
+
+// The Reforging Bench
+const bloodList = computed(() => {
+  const a = action.value
+  return a?.mark === 'blood' && pool.value ? (forge.value?.blood[pool.value.kind] ?? []).filter(r => r.vials.includes(a.vial ?? '')).map(r => r.text) : []
+})
+const marks = computed(() => item.value?.mods.filter(m => m.mark) ?? [])
+const benchText = 'Every mark becomes a fractured modifier at once: a Forgemark rolls a new one on its side by the usual weights (Greater: level 35+, Perfect: 50+), an Upgrading mark raises its modifier one tier, a Bloodmark becomes one of its vial\'s Bloodforged suffixes (each as likely). After that the item takes no more marks.'
+function reforgeNow () {
+  const i = item.value
+  const p = pool.value
+  if (!i || !p) return
+  const r = reforge(i, p, forge.value, Math.random)
+  if (r) push({ item: r.item, label: 'Reforge', note: r.note, odds: r.odds })
 }
 
 // The Well of Souls
@@ -1018,6 +1055,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }
 .wellName { font-family: var(--w-head); color: var(--w-mod-desecrated); }
+.bench { border: 1px solid #e0624f; border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(224, 98, 79, 0.1), rgba(0, 0, 0, 0.25)); }
+.benchName { font-family: var(--w-head); color: #e0624f; }
 .wellOpts { display: flex; flex-direction: column; border: 1px solid var(--w-border); border-radius: var(--w-r-sm); overflow: hidden; background: rgba(0, 0, 0, 0.35); }
 .wellOpt { text-align: left; display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: var(--w-s2); font-size: var(--w-fs-md); animation: rise 0.4s ease-out; }
 .wellOpt + .wellOpt { border-top: 1px solid rgba(255, 255, 255, 0.08); }

@@ -3,7 +3,7 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { essenceOutcome, limitsFor, outcomeOf } from './engine'
+import { essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
@@ -165,6 +165,14 @@ export interface PressExtra {
   shape?: CorruptShape
   // PoE 2's special corruption data (special.ts), once loaded.
   special?: SpecialData | null
+  // The mod a Forgemark goes on: the one clicked.
+  target?: ItemMod
+}
+
+/** public/data/poe2/forgemarks.json: the Bloodforged suffixes per class page. */
+export interface ForgeData {
+  level: number
+  blood: Record<string, Array<{ text: string, vials: string[] }>>
 }
 
 export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: PressExtra): PressResult | null {
@@ -175,6 +183,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
   if (item.corrupted) return null
   const check = outcomeOf(item, pool, action, omens)
   if (!check.ok) return null
+  if (action.op === 'forgemark') return forgemark(item, action, extra.target)
   const becomes = action.becomes ?? item.rarity
   switch (action.op) {
     case 'add': {
@@ -274,6 +283,67 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return corrupt(item, pool, rnd, extra)
   }
   return null
+}
+
+/** A Forgemark on the clicked mod: forge and blood marks take its place, an
+ *  Upgrading one sits on it. Nothing happens off a mod it can mark. */
+function forgemark (item: SimItem, action: CraftAction, target: ItemMod | undefined): PressResult | null {
+  if (!target || !markable(item, action).includes(target)) return null
+  const kind = action.mark ?? 'forge'
+  const grade = action.id.endsWith(':greater') ? 'Greater' : action.id.endsWith(':perfect') ? 'Perfect' : undefined
+  const mark: NonNullable<ItemMod['mark']> = { kind, ...(grade ? { grade } : {}), ...(action.minLevel ? { minLevel: action.minLevel } : {}), ...(action.vial ? { vial: action.vial } : {}) }
+  const marked: ItemMod = kind === 'upgrade'
+    ? { ...target, mark }
+    : { gen: target.gen, name: '', lines: [], tags: [], fractured: false, crafted: false, desecrated: false, unrevealed: false, mark }
+  const what = kind === 'upgrade' ? 'an Upgrading Forgemark on' : kind === 'blood' ? `a Bloodmark (${action.vial}) in place of` : `a${grade ? ` ${grade}` : ''} Forgemark in place of`
+  return { item: { ...item, mods: item.mods.map(m => m === target ? marked : m) }, note: `Put ${what} ${modText(target)}`, odds: 'Your pick' }
+}
+
+/** What a mark shows on the item. */
+export const markLabel = (m: ItemMod) => !m.mark
+  ? ''
+  : m.mark.kind === 'upgrade' ? 'Upgrading Forgemark' : m.mark.kind === 'blood' ? `Bloodmark (${m.mark.vial})` : `${m.mark.grade ? `${m.mark.grade} ` : ''}Forgemark`
+
+/** The Reforging Bench: every mark at once becomes a fractured mod. A forge mark
+ *  rolls a new mod on its side by the usual weights (Greater: level 35+,
+ *  Perfect: 50+); an Upgrading mark raises its mod one tier (past the item's
+ *  level); a Bloodmark becomes one of its vial's Bloodforged suffixes. */
+export function reforge (item: SimItem, pool: ModPool, forge: ForgeData | null, rnd: Random): PressResult | null {
+  const marks = item.mods.filter(m => m.mark)
+  if (!marks.length) return null
+  let next: SimItem = item
+  const notes: string[] = []
+  for (const mk of marks) {
+    const mark = mk.mark!
+    const rest: SimItem = { ...next, mods: next.mods.filter(m => m !== mk) }
+    let got: ItemMod | null = null
+    if (mark.kind === 'upgrade') {
+      const better = mk.mod && pool.mods.find(m => m.family === mk.mod!.family && m.gen === mk.gen && m.tier === mk.mod!.tier - 1)
+      got = better ? rolledMod(better, rnd) : { ...mk }
+      if (!better) notes.push(`${modText(mk)} was already its best tier`)
+    } else if (mark.kind === 'blood') {
+      const list = (forge?.blood[pool.kind] ?? []).filter(r => r.vials.includes(mark.vial ?? ''))
+      if (list.length) {
+        const r = one(list, rnd)
+        const level = forge?.level ?? 65
+        got = rolledMod({ name: 'of Blood', gen: 'suffix', family: `Bloodforged: ${r.text}`, level, text: r.text, weight: 0, tier: 1, tiers: 1 }, rnd)
+      }
+    } else {
+      const side = [{ name: 'mark', on: [], side: mk.gen, text: '' } as CraftOmen]
+      const base: CraftAction = { id: 'reforge', name: 'Reforging Bench', game: 'poe2', group: 'forge', takes: ['rare'], op: 'add', ...(mark.minLevel ? { minLevel: mark.minLevel } : {}), text: '' }
+      got = addOne(rest, pool, base, side, rnd)?.mod ?? null
+    }
+    if (!got) { notes.push(`a ${markLabel(mk)} found nothing to become`); next = rest; continue }
+    const fractured: ItemMod = { ...got, fractured: true }
+    delete fractured.mark
+    next = { ...next, mods: next.mods.map(m => m === mk ? fractured : m) }
+    if (mark.kind !== 'upgrade' || fractured.mod !== mk.mod) notes.push(modText(fractured))
+  }
+  return {
+    item: { ...next, fractured: true },
+    note: `Reforged ${marks.length} mark${marks.length === 1 ? '' : 's'}: ${notes.join(', ')}`,
+    odds: marks.some(m => m.mark!.kind === 'blood') ? 'Bloodforged: each as likely (no weights published)' : 'Each by its weight'
+  }
 }
 
 /** The free prefix and suffix slots, with a rune's extra room. */

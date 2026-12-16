@@ -34,13 +34,16 @@ export type Op =
   | 'essence'
   // An abyssal bone: adds an unrevealed desecrated mod (PoE 2).
   | 'desecrate'
+  // A Forgemark on the mod you click (PoE 2, Conquerors of Wraeclast): the
+  // Reforging Bench turns every mark into a fractured mod.
+  | 'forgemark'
 
 export interface CraftAction {
   id: string
   // The item's name, for its icon, price and tooltip.
   name: string
   game: CraftGame
-  group: 'basic' | 'other' | 'bone'
+  group: 'basic' | 'other' | 'bone' | 'forge'
   takes: Rarity[]
   op: Op
   becomes?: Rarity
@@ -55,6 +58,9 @@ export interface CraftAction {
   maxItemLevel?: number
   // Desecrate: the item classes it takes (by the copy's "Item Class:").
   classes?: RegExp
+  // Forgemark: what the mark becomes (forge: a new mod; upgrade: a tier up; blood: a Bloodforged suffix of this vial).
+  mark?: 'forge' | 'upgrade' | 'blood'
+  vial?: string
   // Its own words for it, shown under its name.
   text: string
 }
@@ -98,6 +104,11 @@ const SACRIFICE_CLASSES: Record<string, RegExp> = {
   "Yugul's Orb of Sacrifice": /^Jewels$/
 }
 
+// Forgemark item classes (see forgemarks() below).
+const WEAPONS = 'Bows|Crossbows|Wands|Staves|Sceptres|Quarterstaves|Flails|Daggers|Spears|Claws|Talismans|Traps|.*(?:Mace|Sword|Axe).*'
+const ARMOUR = 'Body Armours|Helmets|Gloves|Boots|Shields|Bucklers|Foci'
+const on = (classes: string) => new RegExp(`^(?:${classes})$`)
+
 export const POE2_ACTIONS: CraftAction[] = [
   ...tiered(basic2('transmute', 'Orb of Transmutation', ['normal'], 'add', 'Upgrades a Normal item to a Magic item with 1 modifier', { becomes: 'magic', count: 1 }), 44, 70),
   ...tiered(basic2('aug', 'Orb of Augmentation', ['magic'], 'add', 'Augments a Magic item with a new random modifier', { count: 1 }), 44, 70),
@@ -115,8 +126,34 @@ export const POE2_ACTIONS: CraftAction[] = [
     id: `sacrifice-${name.split("'")[0].toLowerCase()}`, name, game: 'poe2', group: 'other', takes: ['rare'], op: 'sacrifice', classes, text: 'Upgrades a Corruption Enchantment and removes a random Modifier'
   })),
   // Abyssal bones: a bone per kind of gear, Ancient ones roll level 40+ mods.
-  ...bones()
+  ...bones(),
+  ...forgemarks()
 ]
+
+// Conquerors of Wraeclast's metals, hides and gold, and the Bloodvials (poe2db, 1.0).
+// Greater marks reveal mods of level 35 or more, Perfect 50; the Crimson ones
+// (Upgrading) take items up to item level 35; a Bloodvial marks a suffix, one per item.
+function forgemarks (): CraftAction[] {
+  const kinds: Array<[string, string, string, [string, string, string], string]> = [
+    ['iron', `${WEAPONS}|Quivers`, 'a Weapon or Quiver', ['Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], 'Crimson Copper'],
+    ['hide', `${ARMOUR}|Belts`, 'an Armour or Belt', ['Scarlet Hide', 'Incurable Hide', 'Undying Hide'], 'Crimson Leather'],
+    ['gold', 'Amulets|Rings', 'an Amulet or Ring', ['Vermilion Gold', 'Auric Gold', 'Eternal Gold'], 'Crimson Silver']
+  ]
+  const out: CraftAction[] = []
+  const mark = (id: string, name: string, classes: string, extra: Partial<CraftAction>, text: string): CraftAction =>
+    ({ id, name, game: 'poe2', group: 'forge', takes: ['rare'], op: 'forgemark', classes: on(classes), mark: 'forge', ...extra, text })
+  for (const [id, classes, what, [low, greater, perfect], upgrade] of kinds) {
+    out.push(mark(`forge-${id}`, low, classes, {}, `Applies a Forgemark in place of a modifier of your choice on ${what}`))
+    out.push(mark(`forge-${id}:greater`, greater, classes, { minLevel: 35 }, `Applies a Greater Forgemark in place of a modifier of your choice on ${what}`))
+    out.push(mark(`forge-${id}:perfect`, perfect, classes, { minLevel: 50 }, `Applies a Perfect Forgemark in place of a modifier of your choice on ${what}`))
+    out.push(mark(`upgrade-${id}`, upgrade, classes, { mark: 'upgrade', maxItemLevel: 35 }, `Applies an Upgrading Forgemark to a modifier of your choice on ${what}: the Reforging Bench raises its tier by one`))
+  }
+  out.push(mark('forge-bloodstone', 'Raw Bloodstone', 'Jewels', {}, 'Applies a Forgemark in place of a modifier of your choice on a rare Jewel'))
+  for (const [vial, classes, what] of [['Komaki', WEAPONS, 'a Weapon'], ['Eldra', 'Body Armours|Helmets|Gloves|Boots', 'an Armour item'], ['Rithva', 'Amulets|Rings', 'an Amulet or Ring'], ['Sevira', 'Amulets|Belts', 'an Amulet or Belt']]) {
+    out.push(mark(`blood-${vial.toLowerCase()}`, `Bloodvial of ${vial}`, classes, { mark: 'blood', vial, minLevel: 65 }, `Applies a Bloodmark in place of a suffix of your choice on ${what}: it becomes an exclusive Bloodforged suffix`))
+  }
+  return out
+}
 
 function bones (): CraftAction[] {
   const kinds: Array<[string, RegExp, string]> = [

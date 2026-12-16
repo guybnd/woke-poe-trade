@@ -37,11 +37,13 @@
         v-for="(m, i) in modRows" :key="i"
         :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live, m.mod?.unique && $style.uniq]"
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
+        :data-craft-marked="m.mod?.mark?.kind"
         @click.stop="emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
         <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
         <span v-if="m.state === 'fractured'" :class="$style.fracChip" data-craft-fractured>Fractured</span>
+        <span v-if="m.mod?.mark?.kind === 'upgrade'" :class="$style.markChip" data-craft-mark="upgrade">Forgemarked</span>
       </div>
       <div v-for="(p, i) in previews" :key="`p${i}`" :class="$style.preview" :style="{ '--tone': p.colour }" data-craft-preview>
         <span :class="$style.tag">{{ p.tag }}</span><span>{{ p.text }}</span>
@@ -68,7 +70,7 @@ import { vItemTip, WIcon } from '../ui'
 import { gameIcon } from '../ui/game-icons'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
 import CraftText from './CraftText.vue'
-import { transformLine, type SimItem } from './sim'
+import { markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 // The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
@@ -139,6 +141,9 @@ const runeLines = computed(() => {
 // A unique's own art when the data has it, else its base's.
 const art = computed(() => props.item.rarity === 'unique' && gameIcon(props.item.name) ? props.item.name : props.item.base)
 
+// A Forgemark's crimson (the league's metals and Bloodvials).
+const MARK = '#e0624f'
+
 const tierTag = (m: ItemMod) => {
   if (m.unique) return ''
   const side = m.gen === 'prefix' ? 'P' : 'S'
@@ -156,10 +161,10 @@ const modRows = computed(() => {
       mod: m as ItemMod | null,
       gen: m.gen,
       tag: tierTag(m),
-      tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.unique ? 'var(--w-r-unique, #af6025)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
-      state: m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
+      tagColour: m.mark ? MARK : m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.unique ? 'var(--w-r-unique, #af6025)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
+      state: m.mark && m.mark.kind !== 'upgrade' ? 'marked' : m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
       anim,
-      lines: m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform))
+      lines: m.mark && m.mark.kind !== 'upgrade' ? [markLabel(m)] : m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform))
     }
   })
   // What the press took off: shown once, fading out.
@@ -168,6 +173,8 @@ const modRows = computed(() => {
       if (props.item.mods.some(m => m === p || (m.mod && m.mod === p.mod && m.gen === p.gen))) continue
       // A reveal swaps the unrevealed line for its mod: nothing was taken off.
       if (p.unrevealed && props.item.mods.length === prev.mods.length) continue
+      // So does the Reforging Bench for a mark.
+      if (p.mark) continue
       rows.push({ mod: null, gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
     }
   }
@@ -213,6 +220,8 @@ const openText = computed(() => {
 .fracturedItem { color: #d8c48c; font-weight: 600; }
 .desecrated { color: var(--w-mod-desecrated); }
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
+.marked { color: #e0624f; font-style: italic; box-shadow: inset 3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
+.markChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #f08a78; border: 1px solid rgba(224, 98, 79, 0.6); background: rgba(224, 98, 79, 0.15); }
 .preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
 .corrupted { color: var(--w-mod-corrupted); font-weight: 600; }
 .destroyed { position: absolute; inset: 40% 10% auto; z-index: 3; padding: var(--w-s2); text-align: center; font-family: var(--w-head); font-size: 1.6em; color: #ff5a4a; border: 2px solid #ff5a4a; background: rgba(20, 0, 0, 0.85); transform: rotate(-6deg); pointer-events: none; }

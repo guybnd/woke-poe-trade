@@ -183,6 +183,12 @@ function removable (item: CraftItem, omens: readonly CraftOmen[]): ItemMod[] {
 }
 
 /** The outcome of using `action` (with `omens` active) on `item`. */
+/** The mods a Forgemark can go on: not fractured, desecrated, a unique's own,
+ *  or marked already; a Bloodvial's only on a suffix. */
+export function markable (item: CraftItem, action: CraftAction): ItemMod[] {
+  return item.mods.filter(m => !m.fractured && !m.desecrated && !m.unrevealed && !m.unique && !m.mark && (action.mark !== 'blood' || m.gen === 'suffix'))
+}
+
 export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, omens: CraftOmen[] = []): Outcome {
   const o = blank(action, omens, item)
   if (item.rarity === 'unique' && !action.takes.includes('unique')) return refuse(o, "Can't be used on a Unique item.")
@@ -211,7 +217,20 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
   if (action.maxItemLevel && item.itemLevel > action.maxItemLevel) return refuse(o, `Takes items of level ${action.maxItemLevel} or lower; this one is ${item.itemLevel}.`)
   if (!item.kind) {
-    if (['add', 'reroll', 'swap', 'desecrate'].includes(action.op)) return refuse(o, 'No mod list for this kind of item yet.')
+    if (['add', 'reroll', 'swap', 'desecrate', 'forgemark'].includes(action.op)) return refuse(o, 'No mod list for this kind of item yet.')
+  }
+  if (action.op === 'forgemark') {
+    // poe2db: "you cannot Forgemark an item that already has a Fractured Modifier".
+    if (item.mods.some(m => m.fractured)) return refuse(o, "Has a fractured modifier: it can't be Forgemarked.")
+    if (action.mark === 'blood' && item.mods.some(m => m.mark?.kind === 'blood')) return refuse(o, 'Already has a Bloodmark (one per item).')
+    if (!markable(item, action).length) return refuse(o, action.mark === 'blood' ? 'No suffix it can mark.' : 'No modifier it can mark.')
+    o.mode = 'none'
+    o.notes.push(action.mark === 'upgrade'
+      ? 'The Reforging Bench raises the marked modifier by one tier and fractures it.'
+      : action.mark === 'blood'
+        ? 'The Reforging Bench turns the mark into a Bloodforged suffix of this vial (level 65; no weights published, so each as likely).'
+        : 'The Reforging Bench turns the mark into a new fractured modifier of the same side, by the usual weights.')
+    return o
   }
 
   const side = omens.find(o => o.side)?.side

@@ -1,0 +1,1128 @@
+{
+ "source": "poe2db.tw class pages and Bloodmarks, patch 1.0.0, 2026-12-16",
+ "level": 65,
+ "blood": {
+  "Amulets": [
+   {
+    "text": "Grants Skill: Unleash",
+    "vials": [
+     "Rithva",
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Grants Skill: Impurity",
+    "vials": [
+     "Rithva",
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Grants Skill: Spellslinger",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "Grants Skill: Sigil of Power",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "Skills which can be boosted by Elemental Ground Surfaces canalso be Boosted by Blood Ground",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Opening Blows Leech 1% of Physical Attack Damage as Life",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Warcries inflict Blind",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "Gain 1 Darkness on Hit with Chaos Skills",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "+(2-3) to Level of all Warcry Skill Gems",
+    "vials": [
+     "Rithva"
+    ]
+   }
+  ],
+  "Belts": [
+   {
+    "text": "Grants Skill: Purity of Fire",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Grants Skill: Purity of Ice",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Grants Skill: Purity of Lightning",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "(15-20)% increased bonuses gained from left Equipped Ring",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "(15-20)% increased bonuses gained from right Equipped Ring",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Legacy of Mage's Legacy",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "Trigger Blood Nova when you use a Life Flask",
+    "vials": [
+     "Sevira"
+    ]
+   },
+   {
+    "text": "+1 Charm Slots",
+    "vials": [
+     "Sevira"
+    ]
+   }
+  ],
+  "Body_Armours_dex": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(10-15)% of Evasion Rating also grants Elemental Damage reduction",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_dex_int": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(10-15)% of Evasion Rating also grants Elemental Damage reduction",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(15-20)% of Elemental Damage taken Recouped as Life",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_int": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(15-20)% of Elemental Damage taken Recouped as Life",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_str": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "100% reduced Armour Break taken",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_str_dex": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "100% reduced Armour Break taken",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(10-15)% of Evasion Rating also grants Elemental Damage reduction",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_str_dex_int": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "100% reduced Armour Break taken",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(10-15)% of Evasion Rating also grants Elemental Damage reduction",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(15-20)% of Elemental Damage taken Recouped as Life",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Body_Armours_str_int": [
+   {
+    "text": "Grants Skill: Withering Presence",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Grants Skill: Heart of Ice",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Corrupted Blood cannot be inflicted on you",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "100% reduced Armour Break taken",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(15-20)% of Elemental Damage taken Recouped as Life",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Gain (5-10)% of maximum Life as Extra maximum Energy Shield",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_dex": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_dex_int": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_int": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_str": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_str_dex": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Boots_str_int": [
+   {
+    "text": "Grants Skill: Decompose",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Immune to Chill",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Cannot be Frozen",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Bows": [
+   {
+    "text": "Always Poison on Hit with Attacks",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "(20-30)% chance to gain Nature's Archon when your Plants Overgrow",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Repeatable Attacks have (15-25)% chance to Repeat an additional time",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Toxic Pustule when you Poison an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Crossbows": [
+   {
+    "text": "(15-25)% chance to double Projectiles of Merging Skills",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "The final bolt of Crossbow Attacks inflicts Bleeding on Hit",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Daggers": [
+   {
+    "text": "Trigger Engulf In Darkness on Hit with Chaos Skills",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Ambushing Hits inflict Corrupted Blood equal to (30-50)% of Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Toxic Pustule when you Poison an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Gloves_dex": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Gloves_dex_int": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Gloves_int": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Gloves_str": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Gloves_str_dex": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Gloves_str_int": [
+   {
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Critical Strikes have Culling Strike",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Inflict Haunted for 6 seconds on Blinding an enemy",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(40-50)% increased Blind Effect",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_dex": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_dex_int": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_int": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_str": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_str_dex": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Helmets_str_int": [
+   {
+    "text": "Shrine Buffs you gain become Vampiric Shrine Buffs",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Skills generate (3-5) Glory when you Warcry",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "One_Hand_Maces": [
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "[Impales] (1-2) times on Hit with Slam Skills",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend an Endurance Charge if able when you Slam to Trigger Crater",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Skittering Stone on Slam",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "One_Hand_Swords": [
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Flesh Chunks on kill",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Quarterstaves": [
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Freeze you inflict can be Consumed +1 times before being removed",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "(10-20)% chance to Daze on Hit",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Skittering Stone on Slam",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Rings": [
+   {
+    "text": "+1 to Level of all Wind Skill Gems",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "Enemies in your Storms have (-25--15)% to all Elemental Resistances",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "(10-12)% increased Skill Speed while in Storm Skills you use yourself",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "Break (10-25)% of Armour on Heavy Stunning an Enemy",
+    "vials": [
+     "Rithva"
+    ]
+   },
+   {
+    "text": "(5-10)% increased Reservation Efficiency of Skills",
+    "vials": [
+     "Rithva"
+    ]
+   }
+  ],
+  "Spears": [
+   {
+    "text": "Inflicts Corrupted Blood equal to (25-35)% of Physical Hit Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Staves": [
+   {
+    "text": "Physical Spell Hits inflict Bleeding",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Talismans": [
+   {
+    "text": "Lunar Blessing remains active in Bear and Wyvern Forms",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Walking Calamity remains active in Werewolf and Wyvern Forms",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Flesh Chunks on kill",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend a Power Charge if able when you Hit an enemy to Trigger Moonbeams",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend an Endurance Charge if able when you Slam to Trigger Crater",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Skittering Stone on Slam",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Traps": [
+   {
+    "text": "(25-40)% Surpassing chance to extract an additional Impale",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Freeze you inflict can be Consumed +1 times before being removed",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Two_Hand_Maces": [
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "[Impales] (1-2) times on Hit with Slam Skills",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Spend an Endurance Charge if able when you Slam to Trigger Crater",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Skittering Stone on Slam",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Two_Hand_Swords": [
+   {
+    "text": "Your Sand Disks are VampiricTrigger Blood Pool when your Sand Disks expire",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Strikes deal Splash Damage",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Flesh Chunks on kill",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Wands": [
+   {
+    "text": "Physical Spell Hits inflict Bleeding",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Elemental Discharge when you Consume Ignite",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Accelerated Growth when you Drench an enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ]
+ }
+}
