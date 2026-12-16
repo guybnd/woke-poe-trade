@@ -6,9 +6,9 @@ test.describe.configure({ mode: 'parallel' })
 const SLOW = { timeout: 20_000 }
 const CRAFT = { wmType: 'woke-craft', wmWants: 'show' as const }
 
-for (const [game, type, sub, base, other, wording] of [
-  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate', /% increased Energy Shield(?! Recharge)/],
-  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass', /% increased Evasion and Energy Shield/]
+for (const [game, type, sub, base, other] of [
+  ['poe1', 'Body Armour', 'Energy Shield', 'Vaal Regalia', 'Astral Plate'],
+  ['poe2', 'Body Armour', 'Evasion / Energy Shield', 'Anchorite Garb', 'Soldier Cuirass']
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
@@ -42,9 +42,11 @@ for (const [game, type, sub, base, other, wording] of [
     // Rare, then add a mod only this kind of base rolls, from its row.
     await setup.locator('[data-craft-rarity="rare"]').click()
     await expect(setup.locator('[data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
-    const wrap = craft.locator('[data-craft-key]').filter({ has: craft.locator('[data-craft-row="can"]', { hasText: wording }) }).first()
+    const wrap = craft.locator('[data-craft-side="prefix"] [data-craft-group="can"] [data-craft-key]').filter({ hasText: /Energy Shield/ }).first()
+    await expect(wrap, 'an Energy Shield prefix this base rolls').toBeVisible(SLOW)
     await wrap.locator('[data-craft-row]').click()
-    if (await wrap.locator('[data-craft-tier-add]').count()) await wrap.locator('[data-craft-tier-add]').first().click()
+    const tier = wrap.locator('[data-craft-tier-add]').first()
+    if (await tier.count()) await tier.click()
     await expect(mods).toHaveCount(1, SLOW)
 
     // Another base of the type: it can't roll that mod, so it comes off.
