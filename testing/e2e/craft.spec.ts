@@ -63,9 +63,9 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(mods).toHaveCount(3)
   await overlay.page.keyboard.press('Control+y')
   await expect(mods).toHaveCount(4)
-  await overlay.page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3 })))
+  await overlay.page.evaluate(() => document.body.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true })))
   await expect(mods).toHaveCount(3)
-  await overlay.page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 4 })))
+  await overlay.page.evaluate(() => document.body.dispatchEvent(new MouseEvent('mouseup', { button: 4, bubbles: true })))
   await expect(mods).toHaveCount(4)
 
   // An essence: its guaranteed mod.
