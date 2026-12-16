@@ -7,7 +7,7 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -80,6 +80,16 @@ history:
       Question: merge PR 1634 now as step 1 and do the pixel match for gems,
       uniques, rares and bases in a second PR? Or keep it all on this branch
       until it's complete?
+  - type: comment
+    user: Guy
+    comment: >-
+      Merge PR 1634, then polish. PR 2 target: 1:1 with the game: proper art,
+      gem icon, background, layout, and all colours (tabs included). Reference
+      screenshot and measured palette are in
+      E:\Git\woke\scratch\game-tooltips\ref.
+    date: '2026-12-16T14:10:54.109Z'
+    selfAttested: true
+    id: c-2026-12-16t14-10-54-109z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1634'
 swimlane: require-input
 needsAction: null
