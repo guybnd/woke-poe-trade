@@ -97,7 +97,8 @@ export function readItemMods (text: string): ItemMod[] {
     if (current && !line.startsWith('(')) {
       if (/ \(fractured\)$/.test(line)) current.fractured = true
       if (/ \(desecrated\)$/.test(line)) current.desecrated = true
-      current.lines.push(line.replace(/ \((?:fractured|crafted|desecrated|augmented)\)$/, ''))
+      // "— Unscalable Value": the copy's note on a fixed unique line, not its text.
+      current.lines.push(line.replace(/ \((?:fractured|crafted|desecrated|augmented)\)$/, '').replace(/ — Unscalable Value$/, ''))
     }
   }
   return out
@@ -121,13 +122,15 @@ export const poe1KindOf: KindOf = (item, file) => {
 // The item's own name: the line after "Rarity:" ("Glyph Turn" on a rare,
 // "Crackling Temple Maul of the Brute" on a magic item).
 const nameOf = (text: string) => /^Rarity: .+\r?\n(.+)$/m.exec(text)?.[1]?.trim() ?? ''
+// A unique's base: the line under its name ("Edyrn's Tusks" / "Ironclad Vestments").
+const uniqueBaseOf = (text: string) => /^Rarity: Unique\r?\n.+\r?\n(.+)$/m.exec(text)?.[1]?.trim()
 const itemClassOf = (text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
   return {
     game,
     name: nameOf(text) || item.info.refName,
-    base: item.info.refName,
+    base: (item.rarity === ItemRarity.Unique ? uniqueBaseOf(text) : undefined) ?? item.info.refName,
     itemClass: itemClassOf(text) || (item.category ?? ''),
     rarity: (item.rarity && RARITY[item.rarity]) ?? 'normal',
     itemLevel: item.itemLevel ?? 1,

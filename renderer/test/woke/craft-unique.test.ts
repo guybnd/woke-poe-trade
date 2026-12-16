@@ -5,7 +5,7 @@ import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
-import { readCraftItem, matchMods, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
+import { readCraftItem, readItemMods, matchMods, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
 import { POE1_ACTIONS, POE2_ACTIONS } from '@/web/woke/craft/actions'
 import { press, simItemOf, corruptOutcomes, corruptShape, multiplied, type SimItem } from '@/web/woke/craft/sim'
 import { outcomeOf } from '@/web/woke/craft/engine'
@@ -42,6 +42,8 @@ describe('Craft on uniques (PoE 2)', () => {
     expect(item.mods.length).toBe(5)
     expect(item.mods.every(m => m.unique)).toBe(true)
     expect(item.mods[0].lines[0]).toBe('56(50-70)% increased Energy Shield')
+    expect(item.name).toBe('The Eternal Spark')
+    expect(item.base).toBe('Crystal Focus')
   })
 
   it('a Divine Orb rerolls a unique\'s numbers within their ranges', () => {
@@ -86,6 +88,12 @@ describe('Craft on uniques (PoE 2)', () => {
     const m = { gen: 'prefix' as const, name: '', lines: ['56(50-70)% increased Energy Shield', '+1 to Level of all Spell Skills'], tags: [], fractured: false, crafted: false, desecrated: false, unrevealed: false, unique: true }
     expect(multiplied(m, 1.22).lines[0]).toBe('68(50-70)% increased Energy Shield')
     expect(multiplied(m, 0.78).lines[1]).toBe('+1 to Level of all Spell Skills')
+  })
+
+  it('a fixed unique line drops the copy\'s "Unscalable Value" note', () => {
+    const mods = readItemMods('{ Unique Modifier }\nPossessed by Spirit Of The Boar — Unscalable Value')
+    expect(mods[0].lines).toEqual(['Possessed by Spirit Of The Boar'])
+    expect(mods[0].unique).toBe(true)
   })
 
   it('wands, staves, flasks and charms gain quality, not a socket', () => {

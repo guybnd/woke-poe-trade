@@ -1,7 +1,7 @@
 <template>
   <div :key="tick" :class="[$style.card, fresh && $style.thump]" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
-    <div :class="$style.art" data-craft-art><WIcon :item="item.base" size="lg" title="" /></div>
+    <div :class="$style.art" data-craft-art><WIcon :item="art" size="lg" title="" /></div>
     <div :class="$style.head">
       <div :class="[$style.name, `w-rarity-${item.rarity}`]" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
       <div v-if="item.base !== item.name" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
@@ -35,7 +35,7 @@
     <div :class="$style.block">
       <div
         v-for="(m, i) in modRows" :key="i"
-        :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live]"
+        :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live, m.mod?.unique && $style.uniq]"
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
         @click.stop="emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
@@ -51,7 +51,7 @@
 
     <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
     <div v-if="item.corrupted" :class="$style.corrupted">Corrupted</div>
-    <div v-else :class="[$style.block, $style.dim]">{{ openText }}</div>
+    <div v-else-if="item.rarity !== 'unique'" :class="[$style.block, $style.dim]">{{ openText }}</div>
 
     <div v-if="stats" :class="$style.dps">
       <span>Physical <b class="w-num">{{ stats.pdps.toFixed(1) }}</b></span>
@@ -65,6 +65,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { vItemTip, WIcon } from '../ui'
+import { gameIcon } from '../ui/game-icons'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
 import CraftText from './CraftText.vue'
 import { transformLine, type SimItem } from './sim'
@@ -135,6 +136,9 @@ const runeLines = computed(() => {
   return out
 })
 
+// A unique's own art when the data has it, else its base's.
+const art = computed(() => props.item.rarity === 'unique' && gameIcon(props.item.name) ? props.item.name : props.item.base)
+
 const tierTag = (m: ItemMod) => {
   if (m.unique) return ''
   const side = m.gen === 'prefix' ? 'P' : 'S'
@@ -195,6 +199,8 @@ const openText = computed(() => {
 .enchant { color: var(--w-mod-enchant); }
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; }
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) auto; align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+.mod.uniq { display: block; text-align: center; }
+.mod.uniq .tag { display: none; }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
 .lines { min-width: 0; }
 .live { cursor: pointer; }

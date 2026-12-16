@@ -275,11 +275,11 @@
 
           <!-- Vaal Orb -->
           <template v-else-if="tab === 'corrupt'">
-            <div class="w-dim" :class="$style.small">Equal odds <i :class="$style.help" title="Vaal outcome odds aren't published: each counts as equally likely.">?</i></div>
+            <div class="w-dim" :class="$style.small">{{ architectNow ? 'Half and half' : 'Equal odds' }} <i :class="$style.help" :title="architectNow ? 'GGG publishes no odds: guides give half and half.' : 'Vaal outcome odds aren\'t published: each counts as equally likely.'">?</i></div>
             <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
               <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
                 <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
-                <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
+                <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ corruptBadge }}</span>
                 <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim"> ({{ o.list.length }})</span></span>
                 <span />
               </div>
@@ -430,7 +430,8 @@ async function read (p: CraftPress) {
   essence.value = null
   well.value = null
   open.value = {}
-  tab.value = 'mods'
+  // A unique has no mod list: it opens on its rolls.
+  tab.value = start.rarity === 'unique' ? 'rolls' : 'mods'
   held.value = false
   menu.value = null
   runes.value = []
@@ -531,7 +532,7 @@ function pick (id: string) {
   props.config.action = id
   // Each currency opens what it does: the Vaal Orb its outcomes (unfolded), the
   // Divine Orb the rolls, a bone the desecrated pool; the rest the mod lists.
-  if (a?.op === 'corrupt') {
+  if (a?.op === 'corrupt' || a?.op === 'architect') {
     tab.value = 'corrupt'
     const next = { ...open.value }
     for (const o of corruptList.value) if (o.list) next[`vaal|${o.id}`] = true
@@ -893,14 +894,22 @@ const bones = computed(() => ({
 }))
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0))
-const corruptList = computed(() => corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length))
+// The Corruption tab: the Vaal Orb's outcomes, or once corrupted the Architect's Orb's.
+const architectNow = computed(() => action.value?.op === 'architect' || (!!item.value?.corrupted && game === 'poe2'))
+const corruptList = computed<Array<{ id: string, label: string, list?: string[] }>>(() => architectNow.value
+  ? [
+      { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: enchants.value.filter(e => e !== item.value?.enchant) },
+      { id: 'arch-destroy', label: 'The item is destroyed' }
+    ].filter(o => o.id !== 'arch-enchant' || o.list?.length)
+  : corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length))
+const corruptBadge = computed(() => architectNow.value ? 'Architect' : 'Vaal')
 
 const tabs = computed(() => {
   const i = item.value
   const p = pool.value
-  const out: Array<{ value: Tab, label: string, count?: number }> = [
-    { value: 'mods', label: 'Modifiers', count: prefixRows.value.length + suffixRows.value.length }
-  ]
+  const out: Array<{ value: Tab, label: string, count?: number }> = i?.rarity === 'unique'
+    ? []
+    : [{ value: 'mods', label: 'Modifiers', count: prefixRows.value.length + suffixRows.value.length }]
   if (game === 'poe2' && p?.desecrated.length) out.push({ value: 'bones', label: 'Bones', count: p.desecrated.length })
   if (game === 'poe2' && i?.sockets) out.push({ value: 'runes', label: 'Runes', count: runes.value.length })
   if (rolls.value.length) out.push({ value: 'rolls', label: 'Rolls', count: rolls.value.length })

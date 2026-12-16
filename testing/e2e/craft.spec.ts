@@ -200,6 +200,8 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   const win = await open(overlay, 'poe2/UniqueItem.txt', 'poe2')
   const card = win.locator('[data-craft-card]')
   await expect(card).toContainText('The Eternal Spark')
+  await expect(card).toContainText('Crystal Focus')
+  await expect(win.locator('[data-craft-art] img')).toBeVisible()
   await expect(card.locator('[data-craft-mod]')).toHaveCount(5)
   await expect(card).toContainText('increased Energy Shield')
   // Only what takes a unique is on the rail; no Architect's Orb before corruption.
@@ -221,7 +223,11 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   // Clicking a modifier on the card while holding the orb uses it.
   await card.locator('[data-craft-mod]').first().click()
   await expect(card).toContainText('Corrupted')
-  await expect(win.locator('[data-craft-action="architect"]')).toBeVisible()
+  // Corrupted: the Architect's Orb, with its two outcomes listed.
+  await win.locator('[data-craft-action="architect"]').click()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toBeVisible()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'destroyed' })).toBeVisible()
+  await overlay.snap('craft-poe2-unique-architect')
 })
 
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
