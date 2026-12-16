@@ -81,7 +81,8 @@ test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change o
   await expect(win.locator('[data-craft-group="on"] [data-craft-tiers]').first()).toBeVisible()
   const mods = win.locator('[data-craft-card] [data-craft-mod]')
   const before = await mods.count()
-  await win.locator('[data-craft-card] [data-craft-mod="prefix"]').first().click({ button: 'right' })
+  // A suffix: the Energy Shield prefix stays for the Divine view below.
+  await win.locator('[data-craft-card] [data-craft-mod="suffix"]').last().click({ button: 'right' })
   await expect(overlay.page.locator('[data-craft-menu]')).toBeVisible()
   await overlay.snap('craft-poe1-mod-menu')
   await overlay.page.locator('[data-craft-menu-remove]').click()
