@@ -25,6 +25,15 @@ history:
     date: '2026-12-16T12:57:37.971Z'
     selfAttested: true
     id: c-2026-12-16t12-57-37-971z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy 2026-12-16: quality is a slider (PoE 1 0–30, PoE 2 0–20), not a chip;
+      PoE 2's extra socket is a chip. Mock E has a PoE 1 / PoE 2 switch showing
+      both.
+    date: '2026-12-16T12:58:23.512Z'
+    selfAttested: true
+    id: c-2026-12-16t12-58-23-512z
 ---
 > **TL;DR:** On the rare card, a switch "This item / As unidentified" that shows the base as an unidentified drop you set up yourself (drop tier, item level, links, influence and other scored flags), with base rank, a draggable bias needle and the score vs the line. Trying a drop saves nothing; rank and bias do.
 
