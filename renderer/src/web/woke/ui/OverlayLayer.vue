@@ -22,10 +22,11 @@
       <div v-else-if="'separator' in item" :class="$style.sep" role="separator" />
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
         :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap }]"
-        @mouseenter="hl = i" @click="pick(item)">
+        :title="item.title" @mouseenter="hl = i" @click="pick(item)">
+        <!-- An on/off line keeps its ✓ column, and its icon or art after it when it has one. -->
+        <i v-if="item.checked !== undefined" :class="[item.checked ? 'fas fa-check' : '', $style.ic, $style.check]" />
         <img v-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" :class="$style.ic" alt="">
-        <i v-else-if="item.checked !== undefined" :class="[item.checked ? 'fas fa-check' : '', $style.ic, $style.check]" />
-        <i v-else :class="[item.icon, $style.ic]" />
+        <i v-else-if="item.icon || item.checked === undefined" :class="[item.icon, $style.ic]" />
         <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span></span>
         <WKbd v-if="item.keys" :keys="item.keys" :class="$style.keys" />
       </button>
