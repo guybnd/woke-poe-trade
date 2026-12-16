@@ -82,9 +82,11 @@ const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
 // The most item-levels the default tuning may be from NeverSink (see above).
 // +23 on purpose (Guy 2026-12-16, WOKEPOET-1025): mechanic splinters and
 // lifeforce, and drop tier 3+ rares, show through Very strict where NeverSink stops sooner.
-// +37 on purpose (Guy 2026-12-17): Very strict's gear line 44 -> 31, so magic gear
-// with marked mods and low-tier rares show one level longer than NeverSink.
-const STD_GAP_BUDGET = 6747
+// +98 on purpose (Guy 2026-12-17, WOKEPOET-1036): plain utility flasks in maps
+// 75+ hide from Strict where NeverSink shows them to Strict or Very strict.
+// +37 on purpose (Guy 2026-12-17, WOKEPOET-1037): Very strict's gear line 44 -> 31,
+// so magic gear with marked mods and low-tier rares show one level longer than NeverSink.
+const STD_GAP_BUDGET = 6845
 const LEVELS = LEVEL_IDS.length
 
 // Each level's filter, per tuning (Guy 2026-12-02: the default as close to

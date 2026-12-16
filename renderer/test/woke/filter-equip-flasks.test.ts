@@ -53,7 +53,9 @@ describe('flasks on the Equipment tab', () => {
     expect(hit(flask('Quicksilver Flask', 20, 85)).final?.block.type).toBe(WEIGHT_TYPE)
     expect(hit(flask('Quicksilver Flask', 20, 85)).visibility).toBe('Show')
     expect(hit(flask('Stibnite Flask', 0, 70)).visibility).toBe('Hide')
-    expect(hit(flask('Iron Flask', 0, 70)).visibility).toBe('Show')
+    expect(hit(flask('Iron Flask', 0, 70, 72)).visibility).toBe('Show')
+    // From area 75 at Strict, plain ones hide whatever their rank (Guy 2026-12-17).
+    expect(hit(flask('Iron Flask', 0, 70)).visibility).toBe('Hide')
     expect(hit(flask('Stibnite Flask', 0, 70, 40)).final?.block.type).not.toBe(WEIGHT_TYPE)
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
     expect(applyFlasks(parseFilter(SEMI), defaultWeights())).toEqual([])

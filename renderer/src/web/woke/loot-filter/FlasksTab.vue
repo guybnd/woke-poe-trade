@@ -76,7 +76,7 @@ import LabelPreview from './LabelPreview.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { isPoe2Loot } from './loot-game'
-import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, FLASK_SETS2, flaskTopIlvl, flaskActions, flaskLine, flaskRank, flaskStep, flaskWeight } from './flask-weights'
+import { FLASK_RANKS, FLASK_RANK_LABEL, FLASK_SETS, FLASK_SETS2, PLAIN_FLASKS_AREA, flaskTopIlvl, flaskActions, flaskLine, flaskRank, flaskStep, flaskWeight } from './flask-weights'
 import type { FlaskSetId } from './flask-weights'
 import { STEP_NAMES } from './weights'
 import type { Step } from './weights'
@@ -97,6 +97,7 @@ const SET_NAME: Record<FlaskSetId, string> = { flasks: 'Flasks', tinctures: 'Tin
 const SET_WHAT: Record<FlaskSetId, string> = { flasks: 'utility flasks', tinctures: 'tinctures', charms: 'charms', lifemana: 'life and mana flasks' }
 const INFO = computed(() => `In maps (area level ${MAPS}+), white and magic ${SET_WHAT[props.set]} get points: their base rank, quality from 20% and item level ${TOP}+.
 - Under the **line** they hide; Strictness moves the line, as on Rare gear.
+- From Strict, from area level ${PLAIN_FLASKS_AREA} on, ones under 20% quality hide whatever their points.
 - ${SET_NAME[props.set]} have their own settings.
 
 The same switch as Rare gear.`)
