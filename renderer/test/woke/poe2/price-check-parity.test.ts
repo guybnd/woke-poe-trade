@@ -86,9 +86,8 @@ describe('PoE 2 price check parity', () => {
 
   it('PC-4: a rare with an open prefix offers the open-affix row, sent as trade2\'s empty prefix count', () => {
     const { active } = presetsOf(fixture('poe2/TwoImplicitItem.txt'))
-    const open = statsOf(active).find(f => f.tradeId[0] === 'item.has_empty_modifier')!
-    expect(open.text).toBe('1 Empty Modifier')
-    expect(open.option?.value).toBe(1)
+    const open = statsOf(active).find(f => f.tradeId[0] === 'item.has_empty_modifier' && f.option?.value === 1)!
+    expect(open.text).toBe('1 Empty Prefix')
     open.disabled = false
     const req = toPoe2Request(createTradeRequest(active.filters, active.stats))
     const sent = req.query.stats.flatMap(g => g.filters).find(f => f.id === 'pseudo.pseudo_number_of_empty_prefix_mods')
@@ -137,7 +136,7 @@ describe('PoE 1 unchanged', () => {
   it('the open-affix row keeps its PoE 1 wording and crafted-mod search', () => {
     const { active } = presetsOf(fixture('items/rare-ring.txt'))
     const open = statsOf(active).find(f => f.tradeId[0] === 'item.has_empty_modifier')!
-    expect(open.text).toBe('1 Empty or Crafted Modifier')
+    expect(open.text).toBe('1 Empty or Crafted Prefix')
     open.disabled = false
     const req = createTradeRequest(active.filters, active.stats)
     const ids = req.query.stats.filter(g => g.type === 'count').flatMap(g => g.filters.map(f => f.id))

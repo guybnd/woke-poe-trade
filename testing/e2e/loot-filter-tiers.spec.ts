@@ -410,7 +410,8 @@ test('Alt + F: Show this rule in the editor lands on its tier row', async ({ ove
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem('items/currency-divine.txt', 'Alt + F')
   const page = overlay.page
-  await page.getByRole('button', { name: /^Rule:/ }).click()
+  // The rule button opens on its conditions (Guy's D, 2026-12-16: it was a "Rule:" fold).
+  await page.locator('[data-altf-rule]').click()
   await page.getByRole('button', { name: 'Show this rule in the editor' }).click()
   await expect(page.getByRole('tab', { name: 'Rules' })).toBeVisible()
   const row = page.locator('[data-tiers~="t1exalted"]').first()

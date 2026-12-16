@@ -168,7 +168,7 @@ import { onlyCatalysed } from '@/web/ui/catalyst-zone'
 import { AppConfig } from '@/web/Config'
 import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
 import { getTradeMaxQuality } from '@/parser/calc-q20.js'
-import { FilterTag, StatFilter, INTERNAL_TRADE_IDS, ItemHasEmptyModifier } from './interfaces'
+import { FilterTag, StatFilter, INTERNAL_TRADE_IDS } from './interfaces'
 import { SearchMode as MercSearchMode } from './pseudo/mercenary.js'
 import { ModifierType } from '@/parser/modifiers'
 import { poeKit } from '@/web/woke/price-insight/window-style'
@@ -475,13 +475,9 @@ export default defineComponent({
             { text: t('filters.option_merc_required'), value: MercSearchMode.Required },
             { text: t('filters.option_merc_optional'), value: MercSearchMode.Optional }
           ]
-        } else if (props.filter.tradeId[0] === 'item.has_empty_modifier') {
-          return [
-            { text: t('filters.option_empty_affix'), value: ItemHasEmptyModifier.Any },
-            { text: t('filters.option_empty_prefix'), value: ItemHasEmptyModifier.Prefix },
-            { text: t('filters.option_empty_suffix'), value: ItemHasEmptyModifier.Suffix }
-          ]
         }
+        // The open-affix rows are one per side (the Prefixes / Suffixes heading's
+        // "1 empty" chip adds each), so they offer no side to pick.
       }),
       fontSize: computed(() => AppConfig().fontSize),
       isDisabled: computed(() => props.filter.disabled),

@@ -241,16 +241,18 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(rows.every(x => x.badge)).toBe(true)
   })
 
-  it('each kind of rare with room takes its own bone (Jawbone weapons, Rib armour)', () => {
+  it('each kind of rare takes its own bone (Jawbone weapons, Rib armour); a full one has a mod replaced', () => {
     Data.useGameData('poe2')
     for (const rel of ['poe2/HighDamageRareItem.txt', 'poe2/RareFlail.txt', 'poe2/ArmourHighValueRareItem.txt', 'poe2/RareBuckler.txt', 'poe2/RareFocus.txt']) {
       const { item, pool } = read('poe2', poe2File, rel)
       const b = POE2_ACTIONS.find(a => a.op === 'desecrate' && a.name.startsWith('Preserved') && a.classes!.test(item.itemClass))!
-      const free = freeOf(item)
       const o = outcomeOf(item, pool, b)
-      // Greyed only for a real reason: no room (or no mod at this item level).
-      if (free.prefix + free.suffix > 0) expect(o.ok, `${rel}: ${o.why}`).toBe(true)
-      else expect(o.why).toMatch(/No free/)
+      expect(o.ok, `${rel}: ${o.why}`).toBe(true)
+      // No room on its side: it replaces one of that side's mods.
+      const free = freeOf(item)
+      const sides = (['prefix', 'suffix'] as const).filter(g => pool.desecrated.some(d => d.gen === g))
+      if (sides.every(g => free[g] < 1)) expect(o.removes.length).toBeGreaterThan(0)
+      else expect(o.removes).toEqual([])
     }
   })
 
@@ -263,10 +265,13 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(outcomeOf({ ...item, itemLevel: 80 }, pool, gnawed).why).toMatch(/level 64 or lower/)
   })
 
-  it('a bone needs room: none on a ring with both sides full', () => {
+  it('a bone on a ring with both sides full replaces a mod: still six, one unrevealed', () => {
     const { item, pool } = p2.ring
     const full = press(item, pool, act(POE2_ACTIONS, 'exalt'), [], seeded(14), { game: 'poe2' })!.item
-    expect(press(full, pool, bone(), [], seeded(15), { game: 'poe2' })).toBeNull()
+    const r = press(full, pool, bone(), [], seeded(15), { game: 'poe2' })!
+    expect(r.item.mods).toHaveLength(full.mods.length)
+    expect(r.item.mods.filter(m => m.unrevealed)).toHaveLength(1)
+    expect(r.note).toMatch(/^Replaced /)
   })
 })
 
@@ -336,6 +341,22 @@ describe('the full mod lists', () => {
     const all = [...rows, ...modRows(item, pool, 'prefix', o, act(POE1_ACTIONS, 'exalt'))]
     expect(all.find(r => r.state === 'special' && /Dexterity/.test(r.text))?.why).toBe('Only from Essence of Sorrow')
   })
+
+  // One list per side (Guy, 16 Dec): each row carries its group, for the tabs
+  // that light excluded mods red, a steady weight order, and its tier range.
+  for (const [game, get] of [['PoE 1', () => p1.body], ['PoE 2', () => p2.ring]] as const) {
+    it(`${game}: rows carry their mod group, weight and tier range`, () => {
+      const { item, pool } = get()
+      const rows = [...modRows(item, pool, 'prefix', null, null), ...modRows(item, pool, 'suffix', null, null)].filter(r => !r.key.includes('|essence|'))
+      expect(rows.every(r => r.family && r.range && /^T\d+(–T\d+)?$/.test(r.range))).toBe(true)
+      expect(rows.some(r => (r.weight ?? 0) > 0)).toBe(true)
+      // A mod on the item locks the others of its group, and names it.
+      const on = rows.find(r => r.state === 'on')!
+      const parts = on.family!.split('+')
+      const mates = rows.filter(r => r !== on && r.gen === on.gen && r.family!.split('+').some(f => parts.includes(f)))
+      for (const m of mates.filter(r => r.state === 'blocked' && r.badge === 'Blocked')) expect(m.why).toMatch(/^Shares a group with: /)
+    })
+  }
 
   // Clicking an essence-only row picks the essence that adds it (Guy, 16 Dec).
   const ess = (e: { essence: string }) => ({ id: 'essence', name: e.essence, game: 'poe2' as const, group: 'other' as const, takes: ['normal', 'magic', 'rare'] as const, op: 'essence' as const, text: '' })

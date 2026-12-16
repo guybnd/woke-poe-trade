@@ -218,6 +218,8 @@ const joinShown = computed(() => {
 /* Something to grab: a few px either side, a grab cursor. */
 .needle.grab { pointer-events: auto; cursor: grab; }
 .needle.grab::before { content: ''; position: absolute; top: 0; bottom: 0; left: -5px; width: 12px; }
+/* A needle you can drag wears a bigger knob: it reads as a handle (Guy 2026-12-16). */
+.needle.grab::after { top: -8px; left: -6px; width: 14px; height: 14px; }
 .ghost { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(255, 255, 255, .5); pointer-events: none; z-index: 2; }
 .drag { cursor: ew-resize; touch-action: none; user-select: none; }
 .joins, .ntags { position: relative; height: 16px; font-family: var(--w-body, inherit); font-variant-numeric: tabular-nums; }

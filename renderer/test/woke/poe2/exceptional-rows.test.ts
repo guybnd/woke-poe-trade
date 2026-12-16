@@ -1,6 +1,8 @@
 // The Uniques page's Exceptional uniques boxes (WOKEPOET-1026): a multiplier
 // set by hand is saved, checked, and the PoE 2 filter uses it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import fs from 'fs'
+import path from 'path'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { EXCEPTIONAL_KINDS, exceptionalKinds } from '@/web/woke/loot-filter/currency-weights'
@@ -39,5 +41,22 @@ describe('exceptional unique multipliers set by hand', () => {
     expect(low).toBe(plain)
     expect(stepOf(high)).toBeGreaterThan(plain)
     expect(high.note).toMatch(/extra socket \(×500\)/)
+  })
+
+  // Guy's corrupted 3-socket Briskwrap (2026-12-17) hid at 0.75 ex: a
+  // corrupted extra socket counts ×12, an uncorrupted one ×25.
+  it('a corrupted extra socket counts ×12 and shows through Uber strict', () => {
+    const lines = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/UniqueBriskwrapCorrupted3Sockets.txt'), 'utf8').replace(/\r\n/g, '\n').trimEnd().split('\n')
+    for (const lv of ['3-STRICT', '5-UBER-STRICT']) {
+      const doc = poe2Filter(lv)
+      const v = verdict(doc, lines, 80)
+      expect(v.visibility, lv).toBe('Show')
+      expect(v.note, lv).toMatch(/extra socket, corrupted \(×12\)/)
+      const clean = verdict(doc, lines.slice(0, lines.lastIndexOf('--------')), 80)
+      expect(clean.note, lv).toMatch(/extra socket \(×25\)/)
+    }
+    // Two sockets is a body armour's own roll, corrupted or not.
+    const two = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/UniqueBriskwrapCorrupted3Sockets.txt'), 'utf8').replace(/\r\n/g, '\n').replace('Sockets: S S S ', 'Sockets: S S ').trimEnd().split('\n')
+    expect(verdict(poe2Filter('5-UBER-STRICT'), two, 80).note).not.toMatch(/exceptional/)
   })
 })

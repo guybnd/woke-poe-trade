@@ -28,6 +28,14 @@ describe('Can be list', () => {
     expect(canBeRows(ticked, 18, 1, step)[0]).toMatchObject({ name: "Malachai's Mark", bossIn: true })
   })
 
+  it('no Average row when one unique makes the average (Briskwrap, PoE 2)', () => {
+    const rows = canBeRows([u('Briskwrap', 0.57)], 0.57, 1, step)
+    expect(rows.map(r => r.avg ? '~avg' : r.name)).toEqual(['Briskwrap'])
+    // A chase unique beside it isn't counted: still one in the average.
+    const withChase = canBeRows([u('Headhunter', 9800, { counted: false, chase: true }), u("Wurm's Molt", 2)], 2, 1, step)
+    expect(withChase.some(r => r.avg)).toBe(false)
+  })
+
   it('nothing to list when no unique drops at random', () => {
     expect(canBeRows([u('Voidforge', 30, { counted: false, noDrop: true, boss: true })], 30, 1, step)).toEqual([])
   })

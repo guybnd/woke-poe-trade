@@ -27,6 +27,14 @@ export interface ModRow {
   lord?: string | null
   // The mod a click adds (a desecrated one's; tiered rows add from their tiers).
   mod?: CraftMod
+  // Its mod group ("+"-joined families; '' for essence-only rows): rows sharing
+  // one exclude each other.
+  family?: string
+  // Its tiers' spawn weight that fits the item level: the list's order, steady
+  // whatever currency is held.
+  weight?: number
+  // The tiers it can have at this item level: "T1–T9", or "T3".
+  range?: string
 }
 
 // What "could it roll at all" means: a plain add, any level.
@@ -66,7 +74,8 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       onItem: on?.mod === t.mod,
       belowGrade: t.mod.level < min
     }))
-    const row: ModRow = { key: `${side}|${l.family}|${template(l.text)}`, gen: side, state: 'can', text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [best]), badge: '', why: '', chance: p, tiers }
+    const span = (ts: number[]) => ts.length ? (ts.length > 1 ? `T${Math.min(...ts)}–T${Math.max(...ts)}` : `T${ts[0]}`) : ''
+    const row: ModRow = { key: `${side}|${l.family}|${template(l.text)}`, gen: side, state: 'can', text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [best]), badge: '', why: '', chance: p, tiers, family: l.family, weight: fit.reduce((n, t) => n + (t.mod.weight || 0), 0), range: span(fit.map(t => t.mod.tier)) || `T${best.tier}` }
     if (on) {
       row.state = 'on'
       row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'

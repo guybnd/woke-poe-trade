@@ -19,14 +19,16 @@ export function emptyModCount (roll?: { min: number | '' | undefined }): number 
 }
 
 // The open-affix row says how many open slots it searches for, as its min box
-// does. PoE 2's row has its own text: PoE 2 has no bench crafts, so not the app
-// string's "Empty or Crafted".
+// does. A side's own row ("1 Empty Suffix", "1 Empty or Crafted Prefix") and
+// PoE 2's have their own text; the app string's "1 Empty or Crafted Modifier"
+// is for the either-side row.
 function emptyModLabel (i18n: I18nLike, text: string, roll?: { min: number | '' | undefined }): string {
-  const own = /^1 Empty Modifier$/.test(text)
+  const own = /^1 Empty (Modifier|(or Crafted )?(Prefix|Suffix))$/.test(text)
   const label = !own && (i18n.te('item.has_empty_modifier') || i18n.te('item.has_empty_modifier', 'en'))
     ? i18n.t('item.has_empty_modifier', ['#', '#'])
     : text
   const n = emptyModCount(roll)
   if (n === 1) return label
-  return label.replace(/(^|\s)1(\s|$)/, `$1${n}$2`).replace(/Modifier$/, 'Modifiers')
+  return label.replace(/(^|\s)1(\s|$)/, `$1${n}$2`)
+    .replace(/(Modifier|Prefix|Suffix)$/, w => w === 'Modifier' ? 'Modifiers' : `${w}es`)
 }

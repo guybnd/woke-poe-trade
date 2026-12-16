@@ -24,10 +24,10 @@ import { EXCEPTIONAL_KINDS } from './currency-weights'
 
 const props = defineProps<{ c: CurrencySettings }>()
 
-const NAMES: Record<ExceptionalId, string> = { twice: 'Twice corrupted', socket: 'Extra socket', q28: 'Quality 28%+', q25: 'Quality 25%+', q23: 'Quality 23%+', q21: 'Quality 21%+' }
+const NAMES: Record<ExceptionalId, string> = { twice: 'Twice corrupted', socket: 'Extra socket', socketc: 'Extra socket, corrupted', q28: 'Quality 28%+', q25: 'Quality 25%+', q23: 'Quality 23%+', q21: 'Quality 21%+' }
 const KINDS = EXCEPTIONAL_KINDS.map(k => ({ id: k.id, name: NAMES[k.id], dflt: k.mult }))
 const HELP = `An exceptional unique counts as the priciest unique on its base times its multiplier.
-- Exceptional: twice corrupted, a socket more than its class rolls, or over 20% quality.
+- Exceptional: twice corrupted, a socket more than its class rolls (less when corrupted), or over 20% quality.
 - Shows at least Small up to Uber strict; at Uber plus the multiplied price decides.
 - Off sections and steps on this page don't hide it.
 - An item of two kinds gets the bigger multiplier.`

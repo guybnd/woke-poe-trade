@@ -2,15 +2,16 @@
   <div v-if="got" :class="$style.strip">
     <div :class="$style.head">
       <span :class="$style.title">Rare weights</span>
-      <span :class="$style.sum">Score <b>{{ score }}</b> · line {{ pointsText(points(wl.need)) }} → <b>{{ stepName }}</b></span>
+      <span v-if="scored" :class="$style.sum">Score <b>{{ score }}</b> · line {{ pointsText(points(wl.need)) }} → <b>{{ stepName }}</b></span>
+      <span v-else :class="$style.sum" title="An identified rare isn't scored by its base: the rank sets its base for the unidentified drops" data-weight-rank-unscored>not scored · identified</span>
     </div>
     <div class="flex items-center gap-2">
-      <span class="text-xs w-dim grow">Base rank: lower it to care less about {{ got.row.name }}</span>
+      <span class="text-xs w-dim grow" :title="`Lower it to care less about ${got.row.name}`">Base rank</span>
       <button type="button" :class="$style.arrow" :disabled="!up" :title="up ? `Up to ${WEIGHT_LABEL[up]}` : 'Already at the top'" aria-label="Raise the base's rank" @click="up && setRank(up)">▲</button>
       <button type="button" :class="$style.arrow" :disabled="!down" :title="down ? `Down to ${WEIGHT_LABEL[down]}` : 'Already at the bottom'" aria-label="Lower the base's rank" @click="down && setRank(down)">▼</button>
     </div>
     <div class="flex flex-wrap gap-1">
-      <button v-for="r in RANK_KEYS" :key="r" type="button" :class="[$style.lane, got.row.rank === r && $style.laneOn]" :aria-pressed="got.row.rank === r"
+      <button v-for="r in RANK_KEYS" :key="r" type="button" :class="[$style.lane, got.row.rank === r && $style.laneOn]" :aria-pressed="got.row.rank === r" :data-weight-rank-lane="r"
         :title="got.row.rank === r ? `${got.row.name} is here now` : `${got.row.name}: ${WEIGHT_LABEL[r]} (${pointsText(points(w.mult[r]))})`" @click="setRank(r)">{{ WEIGHT_LABEL[r] }}</button>
     </div>
     <div v-if="got.row.was" class="text-xs w-faint">Your rank. The filter says {{ WEIGHT_LABEL[got.row.was] }}. <button type="button" :class="$style.link" @click="setRank(got.row.was)">Back to it</button></div>
@@ -37,7 +38,11 @@ const props = defineProps<{
 const w = computed(() => props.config.presets.weights)
 // The line where Strictness puts it (Guy's A, 2026-11-29).
 const wl = computed(() => ({ ...withLine(w.value, props.store.lineLevel.value), level: props.store.lineLevel.value }))
-const got = computed(() => weightRow(props.store, props.config, props.facts))
+// An identified rare isn't scored by its base, but its base's rank is still
+// yours to change from here (Guy 2026-12-16, a Hate Knell Flanged Mace).
+const plain = computed(() => weightRow(props.store, props.config, props.facts))
+const scored = computed(() => !!plain.value)
+const got = computed(() => plain.value ?? (props.facts.rarity === 'Rare' && props.facts.identified ? weightRow(props.store, props.config, props.facts, true) : null))
 const up = computed(() => got.value ? rankStep(got.value.row.rank, -1) : null)
 const down = computed(() => got.value ? rankStep(got.value.row.rank, 1) : null)
 const score = computed(() => got.value ? pointsText(points(weightOf(got.value.it, liveMult(wl.value)))) : '')

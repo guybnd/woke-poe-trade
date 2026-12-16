@@ -8,6 +8,8 @@ export interface CardKey {
   label: string
   title: string
   disabled: boolean
+  // An icon shown in place of the label while the key can't act (the bar shrinks it).
+  arrow?: string
   run: () => void
 }
 

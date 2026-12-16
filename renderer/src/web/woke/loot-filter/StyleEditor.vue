@@ -1,9 +1,12 @@
 <template>
-  <div :class="$style.editor">
-    <div :class="$style.preview">
-      <LabelPreview :text="previewText" :style-override="shown" :visibility="visibility" :scale="1.3" />
+  <div :class="[$style.editor, { [$style.compact]: compact }]">
+    <div :class="$style.top">
+      <WSegmented v-if="!lookOnly && compact" :model-value="visibility" :options="visibilityOptions" @update:model-value="emit('visibility', $event as Visibility)" />
+      <div :class="$style.preview">
+        <LabelPreview :text="previewText" :style-override="shown" :visibility="visibility" :scale="compact ? 1 : 1.3" />
+      </div>
     </div>
-    <WSegmented v-if="!lookOnly" :model-value="visibility" :options="visibilityOptions" @update:model-value="emit('visibility', $event as Visibility)" />
+    <WSegmented v-if="!lookOnly && !compact" :model-value="visibility" :options="visibilityOptions" @update:model-value="emit('visibility', $event as Visibility)" />
 
     <div :class="$style.grid">
       <template v-if="!markOnly">
@@ -27,7 +30,9 @@
       </span>
     </div>
 
-    <!-- One extra line at a time keeps the rest in view. -->
+    <!-- One extra line at a time keeps the rest in view. Compact: the three
+         side by side, the open one's line under them (Guy's D, 2026-12-16). -->
+    <div :class="$style.folds">
     <div :class="$style.foldRow">
       <button type="button" class="w-focusable" :class="$style.fold" :aria-expanded="open === 'sound'" @click="toggle('sound')">
         <i aria-hidden="true" :class="open === 'sound' ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" />Sound
@@ -117,6 +122,7 @@
         </template>
       </span>
     </div>
+    </div>
     <div v-if="copyFrom.length" class="flex items-center gap-2 text-xs">
       <span class="w-dim">Copy look from</span>
       <select class="w-select" :class="$style.select" value="" aria-label="Copy style from tier" @change="copy(($event.target as HTMLSelectElement).value)">
@@ -160,7 +166,10 @@ const props = withDefaults(defineProps<{
   // there and NeverSink's pack (copied there on pick), never PoE 1's filter
   // folder or its sound uses; no Sh sounds (NeverSink 2 never uses them).
   ownFolder?: boolean
-}>(), { copyFrom: () => [], source: null, lookOnly: false, markOnly: false, noColours: false, ownFolder: false })
+  // The Alt+F card: Show / Hide beside a smaller preview, and sound, beam and
+  // map icon side by side.
+  compact?: boolean
+}>(), { copyFrom: () => [], source: null, lookOnly: false, markOnly: false, noColours: false, ownFolder: false, compact: false })
 
 const emit = defineEmits<{
   (e: 'patch', patch: StylePatch): void
@@ -376,6 +385,13 @@ function copy (tier: string) {
   flex-direction: column;
   gap: 10px;
 }
+.top { display: contents; }
+.folds { display: contents; }
+.compact .top { display: flex; align-items: center; gap: 8px; }
+.compact .top .preview { flex: 1; min-height: 40px; padding: 6px; }
+.compact .folds { display: flex; flex-wrap: wrap; gap: 4px; }
+.compact .folds .foldRow { flex: 1 1 0; min-width: 0; }
+.compact .folds .foldBody { flex-basis: 100%; }
 .preview {
   display: flex;
   justify-content: center;

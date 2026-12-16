@@ -9,7 +9,7 @@ export const CURRENCY_TYPE = 'woke->currency'
 
 // PoE 2's exceptional unique kinds (currency-weights.ts EXCEPTIONAL_KINDS has
 // their rules and built-in multipliers), and how far a multiplier goes.
-export const EXCEPTIONAL_IDS = ['twice', 'socket', 'q28', 'q25', 'q23', 'q21'] as const
+export const EXCEPTIONAL_IDS = ['twice', 'socket', 'q28', 'socketc', 'q25', 'q23', 'q21'] as const
 export type ExceptionalId = typeof EXCEPTIONAL_IDS[number]
 export const EXCEPTIONAL_MIN = 1
 export const EXCEPTIONAL_MAX = 500

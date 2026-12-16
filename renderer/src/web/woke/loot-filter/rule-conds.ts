@@ -26,3 +26,12 @@ export function conditionText (c: FilterCondition, base: string): string {
 export function unknownKeys (m: BlockMatch): string[] {
   return [...new Set(m.conditions.filter(c => c.result === null).map(c => c.condition.key))]
 }
+
+// What the copy didn't say, in a player's words, for the Alt+F card's chip:
+// "If Vaal: 2 earlier rules" (Guy 2026-12-16; it was two lines of "can't tell
+// HasVaalUniqueMod from the copy").
+const KEY_WORD: Record<string, string> = { HasVaalUniqueMod: 'Vaal', IsVaalUnique: 'Vaal', Corrupted: 'corrupted', Mirrored: 'mirrored', Identified: 'identified', Scourged: 'scourged', Foulborn: 'Foulborn' }
+export function maybeLabel (matches: readonly BlockMatch[]): string {
+  const words = [...new Set(matches.flatMap(m => unknownKeys(m)).map(k => KEY_WORD[k] ?? k))]
+  return `If ${words.join(' / ')}: ${matches.length} earlier rule${matches.length === 1 ? '' : 's'}`
+}

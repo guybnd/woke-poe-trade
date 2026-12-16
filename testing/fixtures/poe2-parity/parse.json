@@ -2999,7 +2999,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -4966,7 +4979,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5226,7 +5252,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5445,7 +5484,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5686,7 +5738,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -7506,7 +7571,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -10300,6 +10378,287 @@
    }
   ]
  },
+ "UniqueBriskwrapCorrupted3Sockets.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Briskwrap",
+   "refName": "Briskwrap",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Unique",
+  "itemLevel": 70,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Evasion Rating",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_124859000",
+      "explicit.stat_2106365538"
+     ],
+     "fractured": [
+      "fractured.stat_124859000",
+      "fractured.stat_2106365538"
+     ],
+     "enchant": [
+      "enchant.stat_124859000",
+      "enchant.stat_2106365538"
+     ],
+     "desecrated": [
+      "desecrated.stat_124859000",
+      "desecrated.stat_2106365538"
+     ],
+     "sanctum": [
+      "sanctum.stat_3882471944"
+     ],
+     "crafted": [
+      "crafted.stat_124859000",
+      "crafted.stat_2106365538"
+     ]
+    },
+    "values": [
+     98
+    ]
+   },
+   {
+    "ref": "# to Dexterity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3261801346"
+     ],
+     "implicit": [
+      "implicit.stat_3261801346"
+     ],
+     "fractured": [
+      "fractured.stat_3261801346"
+     ],
+     "enchant": [
+      "enchant.stat_3261801346"
+     ],
+     "rune": [
+      "rune.stat_3261801346"
+     ],
+     "desecrated": [
+      "desecrated.stat_3261801346"
+     ],
+     "crafted": [
+      "crafted.stat_3261801346"
+     ]
+    },
+    "values": [
+     27
+    ]
+   },
+   {
+    "ref": "#% to Cold Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4220027924"
+     ],
+     "implicit": [
+      "implicit.stat_4220027924"
+     ],
+     "fractured": [
+      "fractured.stat_4220027924"
+     ],
+     "enchant": [
+      "enchant.stat_4220027924"
+     ],
+     "rune": [
+      "rune.stat_4220027924"
+     ],
+     "desecrated": [
+      "desecrated.stat_4220027924"
+     ],
+     "crafted": [
+      "crafted.stat_4220027924"
+     ]
+    },
+    "values": [
+     25
+    ]
+   },
+   {
+    "ref": "Gain Deflection Rating equal to #% of Evasion Rating",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3033371881"
+     ],
+     "implicit": [
+      "implicit.stat_3033371881"
+     ],
+     "fractured": [
+      "fractured.stat_3033371881"
+     ],
+     "rune": [
+      "rune.stat_3033371881"
+     ],
+     "desecrated": [
+      "desecrated.stat_3033371881"
+     ]
+    },
+    "values": [
+     21
+    ]
+   },
+   {
+    "ref": "Consume a Corpse in your Presence every # seconds",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1499447468"
+     ]
+    },
+    "values": [
+     3
+    ]
+   },
+   {
+    "ref": "#% chance to gain a Frenzy Charge when you Consume a Corpse",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1752964332"
+     ]
+    },
+    "values": [
+     25
+    ]
+   },
+   {
+    "ref": "Gain # Life Flask Charges when you Consume a Corpse",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2143941402"
+     ]
+    },
+    "values": [
+     3
+    ]
+   },
+   {
+    "ref": "Gain # Mana Flask Charges when you Consume a Corpse",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1270348759"
+     ]
+    },
+    "values": [
+     1
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_3261801346",
+         "value": {
+          "min": 26
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4220027924",
+         "value": {
+          "min": 24
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3033371881",
+         "value": {
+          "min": 20
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1499447468",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1752964332",
+         "value": {
+          "min": 25
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2143941402",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1270348759",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_124859000",
+         "value": {
+          "min": 94
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2106365538",
+         "value": {
+          "min": 94
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "equipment_filters": {
+       "filters": {
+        "ev": {
+         "min": 391
+        }
+       }
+      }
+     },
+     "name": "Briskwrap",
+     "type": "Rhoahide Coat"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "UniqueItem.txt": {
   "item": {
    "namespace": "UNIQUE",
@@ -11708,7 +12067,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },

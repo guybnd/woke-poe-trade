@@ -3,7 +3,7 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
+import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
@@ -261,7 +261,11 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
     case 'desecrate': {
       const side = omens.find(o => o.side)?.side
       const free = freeOf(item)
-      const sides = (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && free[g] > 0)
+      // No room on the side(s) its mods go on: it replaces one of those at random.
+      const full = boneReplaces(item, pool, limitsFor(item), side)
+      const gone = full?.out.length ? one(full.out, rnd) : null
+      if (full && !gone) return null
+      const sides = full ? [gone!.gen] : (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && free[g] > 0 && pool.desecrated.some(d => d.gen === g))
       if (!sides.length) return null
       const g = one(sides, rnd)
       const lord = omens.find(o => o.lord)
@@ -275,6 +279,13 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
         desecrated: true,
         unrevealed: true,
         veil: { lord: lord?.lord, minLevel: action.minLevel }
+      }
+      if (gone) {
+        return {
+          item: { ...item, mods: [...item.mods.filter(m => m !== gone), veiled] },
+          note: `Replaced ${modText(gone)} with an unrevealed desecrated ${g}${lord ? ` (${lord.lord} only)` : ''}`,
+          odds: `No room: 1 in ${full!.out.length} of the ${g}es replaced`
+        }
       }
       return {
         item: { ...item, mods: [...item.mods, veiled] },
