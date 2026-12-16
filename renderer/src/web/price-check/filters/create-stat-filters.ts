@@ -954,12 +954,10 @@ function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifie
   // the row, two or more open too: the side that's open if only one is, else
   // either. Its search is "at least one empty".
   if (isPoe2Data()) {
-    if (randomMods.length >= 6 || randomMods.some(mod => mod.info.generation == null)) return false
+    if (randomMods.length > 5 || randomMods.some(mod => mod.info.generation == null)) return false
     const prefixes = randomMods.filter(mod => mod.info.generation === 'prefix').length
-    const suffixes = randomMods.length - prefixes
-    if (prefixes < 3 && suffixes >= 3) return ItemHasEmptyModifier.Prefix
-    if (suffixes < 3 && prefixes >= 3) return ItemHasEmptyModifier.Suffix
-    return ItemHasEmptyModifier.Any
+    // Under six mods, three on one side means the other side is open.
+    return prefixes > 2 ? ItemHasEmptyModifier.Suffix : randomMods.length - prefixes > 2 ? ItemHasEmptyModifier.Prefix : ItemHasEmptyModifier.Any
   }
 
   // A PoE 2 crafted mod (an essence's) can't be taken off: it fills its slot.

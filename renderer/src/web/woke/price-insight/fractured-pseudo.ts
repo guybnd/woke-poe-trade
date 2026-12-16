@@ -39,7 +39,13 @@ export function fracturedPseudo (f: StatFilter, stats: FilterOrGroup[], item: Pa
 // The fractured row each pseudo total from "Change to pseudo" replaced.
 const asPseudo = new WeakMap<StatFilter, StatFilter>()
 
-export const isFracturedPseudo = (f: StatFilter) => asPseudo.has(toRaw(f))
+/** The row menu's line: "Change to pseudo" on a lone fractured mod, "Back to
+ *  the fractured mod" on the total it became. */
+export function pseudoMenu (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem, percent: number) {
+  if (asPseudo.has(toRaw(f))) return [{ label: 'Back to the fractured mod', action: () => backToFractured(f, stats) }]
+  if (!f.swapPick && fracturedPseudo(toRaw(f), stats, item, percent)) return [{ label: 'Change to pseudo', action: () => changeToPseudo(f, stats, item, percent) }]
+  return []
+}
 
 /** Swaps the row for its pseudo total in the list. */
 export function changeToPseudo (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem, percent: number) {

@@ -283,11 +283,7 @@ export function provideStatActions (
       items.push({ label: 'Fractured only', checked: false, action: () => fracturedViaSplit(f) })
     }
     // A lone fractured mod's total, on demand (Guy's pick 2026-12-16).
-    if (frac.isFracturedPseudo(f)) {
-      items.push({ label: 'Back to the fractured mod', action: () => frac.backToFractured(f, stats.value) })
-    } else if (!f.swapPick && frac.fracturedPseudo(toRaw(f), stats.value, item.value, percent())) {
-      items.push({ label: 'Change to pseudo', action: () => frac.changeToPseudo(f, stats.value, item.value, percent()) })
-    }
+    items.push(...frac.pseudoMenu(f, stats.value, item.value, percent()))
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })
     }

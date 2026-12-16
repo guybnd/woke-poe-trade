@@ -98,15 +98,12 @@
             :title="fracTitle"
             @click="toggleFractured">fractured</button>
           <template v-if="poe" />
-          <!-- woke: the fractured tag switches only the fracture: the row keeps its tick and roll. -->
-          <button v-else-if="showTag && fracToggle" type="button" data-frac-tag
+          <!-- woke: a total's tag splits it; a fractured mod's tag switches only the
+               fracture, the row keeping its tick and roll (Guy's pick 2026-12-16). -->
+          <button v-else-if="showTag && (canSplit || fracToggle)" type="button" :data-frac-tag="fracToggle ? '' : null"
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="fracTitle"
-            @click="toggleFractured">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}</button>
-          <button v-else-if="showTag && canSplit" type="button"
-            :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
-            @click="actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></button>
+            :title="fracToggle ? fracTitle : isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and ⇄'"
+            @click="fracToggle ? toggleFractured() : actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}<template v-if="!fracToggle">{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></template></button>
           <!-- woke (PoE 2): a desecrated, crafted or rune row says so (filters/poe2/rows.ts). -->
           <span v-else-if="originTag" data-origin-tag
             :class="[$style['tag'], $style[`tag-${originTag.cls}`]]" :title="originTag.label">{{ originTag.word }}</span>
