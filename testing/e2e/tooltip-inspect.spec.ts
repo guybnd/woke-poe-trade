@@ -87,6 +87,9 @@ test('PoE 2: Alt pins a hover tooltip, then its keywords open; Esc lets it go', 
   }
   await expect(kws.first().locator('[data-tip-close]')).toHaveCount(0)
   await expect(kws.first()).toContainText('click: keep open')
+  // Not kept, it closes the moment the pointer leaves, as the game's do (Guy, 17 Dec).
+  await overlay.page.mouse.move(4, 4)
+  await expect(kws).toHaveCount(0, { timeout: 150 })
   // Alt+click keeps it: it stays with the pointer gone, and gets an X.
   await word.hover()
   await word.click({ modifiers: ['Alt'] })

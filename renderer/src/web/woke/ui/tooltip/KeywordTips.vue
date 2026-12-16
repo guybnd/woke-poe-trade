@@ -89,26 +89,34 @@ function measure () {
 onMounted(measure)
 watch(keywordStack, measure, { flush: 'post' })
 
-// The open ones not kept and not under the pointer close: the top kept one,
-// or the top one the pointer is on (or on its word), and those under it stay.
-function closeLeft () {
+// The open ones not kept and not under the pointer close at once, as the
+// game's do: the top kept one, or the top one the pointer is on (its word, the
+// tooltip, or the strip between them, so moving up into it keeps it), and those
+// under it stay.
+const inside = (r: DOMRect, x: number, y: number) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+function closeLeft (x: number, y: number) {
   const stack = keywordStack.value
   let keep = 0
   for (let i = stack.length - 1; i >= 0; i--) {
-    if (stack[i].held || els[i]?.matches(':hover') || (stack[i].from.isConnected && stack[i].from.matches(':hover'))) { keep = i + 1; break }
+    if (stack[i].held) { keep = i + 1; break }
+    const tipBox = els[i]?.getBoundingClientRect()
+    const word = stack[i].from.isConnected ? stack[i].from.getBoundingClientRect() : null
+    if (!word || !tipBox) continue
+    // The gap between the word and its tooltip (above it, or below when there was no room).
+    const above = tipBox.bottom <= word.top
+    const gapTop = above ? tipBox.bottom : word.bottom
+    const gapBottom = above ? word.top : tipBox.top
+    const inGap = x >= word.left && x <= word.right && y >= gapTop - 1 && y <= gapBottom + 1
+    if (inside(word, x, y) || inside(tipBox, x, y) || inGap) { keep = i + 1; break }
   }
   closeKeywords(keep)
 }
-// After a moment, so crossing the gap between a word and its tooltip doesn't close it.
-let timer: ReturnType<typeof setTimeout> | undefined
-function onMove () {
-  clearTimeout(timer)
-  if (!keywordStack.value.length) return
-  timer = setTimeout(closeLeft, 250)
+function onMove (e: MouseEvent) {
+  if (keywordStack.value.length) closeLeft(e.clientX, e.clientY)
 }
 // Leaving the window (into the game) sends no more moves: close them then.
 function onOut (e: MouseEvent) {
-  if (e.relatedTarget == null) { clearTimeout(timer); timer = setTimeout(closeLeft, 250) }
+  if (e.relatedTarget == null) closeLeft(-1, -1)
 }
 function onBlur () { closeKeywords() }
 function listen (on: boolean) {
@@ -116,7 +124,6 @@ function listen (on: boolean) {
   window[how]('mousemove', onMove, true)
   document[how]('mouseout', onOut as EventListener, true)
   window[how]('blur', onBlur)
-  if (!on) clearTimeout(timer)
 }
 watch(() => keywordStack.value.length > 0, listen, { immediate: true })
 onUnmounted(() => {
