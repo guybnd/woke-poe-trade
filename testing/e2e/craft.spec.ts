@@ -328,6 +328,8 @@ test('Craft, PoE 2: a new item drops the Architect\'s Orb kept from a corrupted 
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toBeVisible()
   await overlay.page.keyboard.press('Escape')
   // Guy, 16 Dec: a new item opened on the Architect's outcomes until a Vaal Orb was pressed.
+  // Back in game, as closing the window would leave it.
+  overlay.app.focusGame(true)
   await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + V')
   await expect(card).toContainText('Glyph Turn', SLOW)
   await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
@@ -342,6 +344,8 @@ test('Craft, PoE 1: a new item drops a currency it doesn\'t take', async ({ over
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
   await overlay.page.keyboard.press('Escape')
+  // Back in game, as closing the window would leave it.
+  overlay.app.focusGame(true)
   await overlay.copyItem('items/magic-ring.txt', 'Alt + V')
   await expect(win.locator('[data-craft-card]')).toContainText('Ring', SLOW)
   await expect(win.locator('[data-craft-action="exalt"]')).toHaveCount(0)
