@@ -20,7 +20,7 @@ import { markClusterSpots } from '@/web/woke/cluster-type/spots'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { StatBetter, isPoe2Data } from '@/assets/data'
 import { eldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
-import { rarePicker, tickKey, tickSettings } from './tick-settings'
+import { rarePicker } from './tick-settings'
 
 export interface FiltersCreationContext {
   readonly item: ParsedItem
@@ -756,7 +756,7 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
   // A fractured mod with no trade stat (3.30 granted skills) leads nothing:
   // that item is picked like any other.
   const fracLead = ctx.filters.some(f => f.fracLead)
-  tickTopTierMods(ctx, fracLead)
+  tickTopTierMods(ctx.filters, ctx.groups, item, fracLead)
   if (isPoe2Data() && item.rarity === ItemRarity.Magic && (item.category as string) === POE2_TABLET) {
     tickMagicTabletMods(ctx.filters)
   }
@@ -854,6 +854,7 @@ const FILLER_STAT = /^Reflects .+ to Melee Attackers$|^#% increased Light Radius
 function isTopTierSource (filter: StatFilter, source: StatFilter['sources'][number], maxTier = 2, item?: ParsedItem) {
   const { type, tier } = source.modifier.info
   if (FILLER_STAT.test(source.stat.stat.ref)) return false
+  // woke: a mod its gear's wanted list says nobody searches for (wanted-mods.ts).
   if (item && rarePicker()?.isNever(item, source)) return false
   if (!(type === ModifierType.Explicit || type === ModifierType.Fractured) || tier == null || tier > maxTier) return false
   // A hybrid's tier is about its main stat, not the one along for the ride.
@@ -863,7 +864,6 @@ function isTopTierSource (filter: StatFilter, source: StatFilter['sources'][numb
   return !(/Life|Mana/.test(filter.statRef) && /Strength|Intelligence|Attributes/.test(source.stat.stat.ref))
 }
 
-/** A tier 1 or 2 mod worth ticking: not filler, not on its gear's never list. */
 export function isTopTierFilter (filter: StatFilter, item: ParsedItem): boolean {
   if (filter.tag === FilterTag.Property) return false
   // A cluster jewel's worth is in its notables; its other rolls are filler.
@@ -871,53 +871,26 @@ export function isTopTierFilter (filter: StatFilter, item: ParsedItem): boolean 
   return filter.sources.some(source => isTopTierSource(filter, source, 2, item))
 }
 
-function bestTier (filter: StatFilter, ok: (s: StatFilter['sources'][number]) => boolean): number {
-  return Math.min(9, ...filter.sources.filter(ok).map(s => s.modifier.info.tier ?? 9))
+function bestTier (filter: StatFilter): number {
+  return Math.min(9, ...filter.sources.filter(source => isTopTierSource(filter, source)).map(s => s.modifier.info.tier!))
 }
 
-const byGoodness = (a: StatFilter, b: StatFilter) => (b.roll?.goodness ?? 1) - (a.roll?.goodness ?? 1)
-
-function tickTopTierMods (ctx: FiltersCreationContext, fracLead: boolean) {
-  const { filters, item } = ctx
+function tickTopTierMods (filters: StatFilter[], groups: FilterGroup[], item: ParsedItem, fracLead: boolean) {
   // A fractured item starts as its fractured mod alone (untickBesideFractured).
   if (item.rarity !== ItemRarity.Rare || item.isVeiled || fracLead) return
+  // woke: the gear's wanted list and the setting (wanted-mods.ts), once loaded.
+  if (rarePicker()?.tick(filters, groups, item, (f, s, maxTier) => isTopTierSource(f, s, maxTier, item))) return
 
-  // Guy (2026-12-16): a setting to never tick anything on a rare.
-  const settings = tickSettings()
-  if (settings.rareAutoTick === 'off') {
-    for (const f of filters) f.disabled = true
-    for (const g of ctx.groups) {
-      g.meta.disabled = true
-      for (const f of g.stats) f.disabled = true
-    }
-    return
-  }
+  filters
+    .filter(f => !f.hidden && isTopTierFilter(f, item))
+    .sort((a, b) => (bestTier(a) - bestTier(b)) || ((b.roll?.goodness ?? 1) - (a.roll?.goodness ?? 1)))
+    .slice(0, MAX_TICKED_ON_RARE)
+    .forEach(f => { f.disabled = false })
 
-  const tickPref = (f: StatFilter) => settings.prefs[tickKey(f)]
-  // Rows ticked or unticked by the right-click menu's Always / Never tick
-  // (tick-prefs.ts, applied later) take no slot from the list, or one each.
-  const open = filters.filter(f => !f.hidden && tickPref(f) == null)
-  const always = filters.filter(f => !f.hidden && f.tag !== FilterTag.Property && tickPref(f) === 'on').length
-  const slots = Math.max(MAX_TICKED_ON_RARE - always, 0)
-
-  // The gear's wanted list (wanted-mods.ts) when it has one, else best tier first.
-  const ranked = rarePicker()?.rank(open, item, (f, s, maxTier) => isTopTierSource(f, s, maxTier, item))
-  let picks = ranked ?? open
-    .filter(f => isTopTierFilter(f, item))
-    .sort((a, b) => (bestTier(a, s => isTopTierSource(a, s)) - bestTier(b, s => isTopTierSource(b, s))) || byGoodness(a, b))
-  if (ranked) {
-    // Guy (2026-12-16): a PoE 2 belt with more than one charm slot sells on
-    // it, so that implicit leads.
-    const charms = open.find(f => f.tag === FilterTag.Implicit && isCharmSlots(f) && (f.roll?.value ?? 0) > 1)
-    if (charms && item.category === ItemCategory.Belt) picks.unshift(charms)
-  }
-  picks = picks.slice(0, slots)
-  picks.forEach(f => { f.disabled = false })
-
-  // Default totals give way to picked mods. Properties like DPS don't count.
-  const ticked = open.filter(f => !f.disabled && f.tag !== FilterTag.Property)
-  const extra = ticked.filter(f => f.tag === FilterTag.Pseudo && !picks.includes(f))
-  extra.slice(0, Math.max(ticked.length + always - MAX_TICKED_ON_RARE, 0)).forEach(f => { f.disabled = true })
+  // Default totals give way to top mods. Properties like DPS don't count.
+  const ticked = filters.filter(f => !f.disabled && !f.hidden && f.tag !== FilterTag.Property)
+  const extra = ticked.filter(f => f.tag === FilterTag.Pseudo && !isTopTierFilter(f, item))
+  extra.slice(0, Math.max(ticked.length - MAX_TICKED_ON_RARE, 0)).forEach(f => { f.disabled = true })
 }
 
 function applyClusterJewelRules (filters: StatFilter[], exact: boolean) {

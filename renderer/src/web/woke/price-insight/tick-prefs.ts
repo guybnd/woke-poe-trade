@@ -6,23 +6,20 @@
 import { AppConfig, saveConfigQuietly } from '@/web/Config'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
-import { tickKey, useTickSettings } from '@/web/price-check/filters/tick-settings'
 
 export type TickPref = 'on' | 'off'
 
-export { tickKey }
+// The row's kind and stat: a ring's life total and an explicit life line are
+// different rows.
+export const tickKey = (f: StatFilter) => `${f.tag}|${f.statRef}`
 
 function widget (): PriceCheckWidget | undefined {
   return AppConfig<PriceCheckWidget>('price-check')
 }
 
-// New price checks read these when they pick ticks (filters/tick-settings.ts),
-// and the wanted mods list, fetched now so the first price check has it.
+// woke: the wanted mods list (filters/wanted-mods.ts), loaded now so the
+// first price check has it; kept out of startup JS.
 import('@/web/price-check/filters/wanted-mods').then(m => m.loadWantedMods()).catch(() => {})
-useTickSettings(() => ({
-  rareAutoTick: widget()?.wokeRareAutoTick ?? 'wanted',
-  prefs: widget()?.wokeTickPrefs ?? {}
-}))
 
 export function tickPref (f: StatFilter): TickPref | undefined {
   return widget()?.wokeTickPrefs?.[tickKey(f)]

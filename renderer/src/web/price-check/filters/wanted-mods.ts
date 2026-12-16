@@ -7,6 +7,9 @@
 // auto-ticking on rares off.
 import { ItemCategory, ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
+import { AppConfig } from '@/web/Config'
+import type { PriceCheckWidget } from '@/web/overlay/widgets'
+import { tickKey } from '@/web/woke/price-insight/tick-prefs'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { FilterTag, type StatFilter } from './interfaces'
 import { useRarePicker } from './tick-settings'
@@ -19,8 +22,8 @@ export interface WantedModList {
 }
 export type WantedModTable = Record<'poe1' | 'poe2', Record<string, WantedModList>>
 
-// A data file, not code: as code it put startup JS over its budget. This
-// module loads after startup (tick-prefs.ts) and fetches it;
+// This module and its data file load just after startup (tick-prefs.ts),
+// out of startup JS, which has a strict budget;
 // until it arrives a rare ticks by tier alone, as before.
 let table: WantedModTable | null = null
 let loading: Promise<void> | undefined
@@ -97,16 +100,42 @@ const bestTier = (f: StatFilter, ok: (s: Source) => boolean) =>
   Math.min(9, ...f.sources.filter(ok).map(s => s.modifier.info.tier ?? 9))
 const byGoodness = (a: StatFilter, b: StatFilter) => (b.roll?.goodness ?? 1) - (a.roll?.goodness ?? 1)
 
-// Wanted mods first, best tier first; then other tier 1-2 mods, rarest spawn
-// first (a rare mod is less often filler). isTop already leaves never mods out.
+const MAX_TICKED = 4
+// Guy (2026-12-16): a PoE 2 belt with more than one charm slot sells on it.
+const CHARM_SLOTS = 'Has # Charm Slot'
+
+function settings () {
+  const w = AppConfig<PriceCheckWidget>('price-check')
+  return { off: w?.wokeRareAutoTick === 'off', prefs: w?.wokeTickPrefs ?? {} }
+}
+
 useRarePicker({
   isNever: (item, source) => {
     const list = wantedListFor(item)
     return list != null && onList(list.never, source)
   },
-  rank (open, item, isTop) {
+  tick (filters, groups, item, isTop) {
+    const { off, prefs } = settings()
+    // Settings › Price check › "Mods ticked on rares": None.
+    if (off) {
+      for (const f of filters) f.disabled = true
+      for (const g of groups) {
+        g.meta.disabled = true
+        for (const f of g.stats) f.disabled = true
+      }
+      return true
+    }
     const list = wantedListFor(item)
-    if (!list) return undefined
+    if (!list) return false
+
+    // Rows the right-click menu's Always / Never tick decides (tick-prefs.ts,
+    // applied later) take no slot from the list, or one each.
+    const pref = (f: StatFilter) => prefs[tickKey(f)]
+    const open = filters.filter(f => !f.hidden && pref(f) == null)
+    const always = filters.filter(f => !f.hidden && f.tag !== FilterTag.Property && pref(f) === 'on').length
+
+    // Wanted mods first, best tier first; then other tier 1-2 mods, rarest
+    // spawn first (a rare mod is less often filler). isTop leaves never mods out.
     const isWanted = (f: StatFilter) => (s: Source) => onList(list.wanted, s) && isTop(f, s, WANTED_MAX_TIER)
     const wanted = open
       .filter(f => f.tag !== FilterTag.Property && f.sources.some(isWanted(f)))
@@ -116,6 +145,16 @@ useRarePicker({
     const rest = open
       .filter(f => !wanted.includes(f) && f.tag !== FilterTag.Property && f.sources.some(top(f)))
       .sort((a, b) => (share(a) - share(b)) || (bestTier(a, top(a)) - bestTier(b, top(b))) || byGoodness(a, b))
-    return [...wanted, ...rest]
+    const picks = [...wanted, ...rest]
+    const charms = open.find(f => f.tag === FilterTag.Implicit && f.statRef === CHARM_SLOTS && (f.roll?.value ?? 0) > 1)
+    if (charms && item.category === ItemCategory.Belt && isPoe2Data()) picks.unshift(charms)
+    const ticked = picks.slice(0, Math.max(MAX_TICKED - always, 0))
+    ticked.forEach(f => { f.disabled = false })
+
+    // Default totals give way to picked mods. Properties like DPS don't count.
+    const on = open.filter(f => !f.disabled && f.tag !== FilterTag.Property)
+    const extra = on.filter(f => f.tag === FilterTag.Pseudo && !ticked.includes(f))
+    extra.slice(0, Math.max(on.length + always - MAX_TICKED, 0)).forEach(f => { f.disabled = true })
+    return true
   }
 })
