@@ -5,6 +5,22 @@
   "in-game.spec.ts"
  ],
  "specs": {
+  "altf-rare-try.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
+  "altf-card-head.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "app-colors.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],
@@ -74,6 +90,12 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-setup.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-entry.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

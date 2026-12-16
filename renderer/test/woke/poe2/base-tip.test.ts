@@ -44,7 +44,9 @@ const lineText = (l: TipLine) => l.map(p => p.text).join('')
 const lines = (m: TipModel) => m.sections.flat().map(lineText)
 const baseTip = (name: string) => {
   const rows = rowsOf(name)
-  return poe2BaseTip(name, rows, { drop: drops[name], needs: needs(name), implicits: baseFile.implicits[name], tiers: poe2TopTierLines(tiers, rows), text: text.stackable(name), flask: text.flask(name) })
+  const w = baseFile.weapons[name]
+  const weapon = w && { phys: [w[0], w[1]] as [number, number], attackMs: w[2], crit: w[3], ele: w[4] ?? {} }
+  return poe2BaseTip(name, rows, { drop: drops[name], needs: needs(name), implicits: baseFile.implicits[name], weapon, tiers: poe2TopTierLines(tiers, rows), text: text.stackable(name), flask: text.flask(name) })
 }
 
 describe('PoE 2 base tooltip', () => {
@@ -111,6 +113,14 @@ describe('PoE 2 base tooltip', () => {
     expect(tip.sections[2][0][0].tone).toBe('mod')
   })
 
+  // Guy (16 Dec): a weapon base's hover had no damage. Molten Hammer's base
+  // damage is half fire (a hidden implicit), so its physical is half its total.
+  it('a weapon: its physical damage, the fire a hidden implicit makes of half of it, crit and speed', () => {
+    expect(lines(baseTip('Molten Hammer')).slice(0, 4)).toEqual(['Physical Damage: 37-61', 'Fire Damage: 37-62', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.40'])
+    expect(lines(baseTip('Flexed Crossbow')).slice(0, 3)).toEqual(['Physical Damage: 24-111', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.60'])
+    expect(lines(baseTip('Fortified Hammer'))).toContain('Physical Damage: 70-86')
+  })
+
   it('jewellery: its implicit, no attributes', () => {
     expect(lines(baseTip('Gold Ring')).slice(0, 2)).toEqual(['Requires Level 40', '(6-15)% increased Rarity of Items found'])
     expect(lines(baseTip('Stellar Amulet')).slice(0, 2)).toEqual(['Requires Level 25', '+(5-7) to all Attributes'])
@@ -152,7 +162,11 @@ describe('PoE 2 base tooltip', () => {
   })
 
   it('a trap: the skill it grants, from the game files, as well as its drop level and tiers', () => {
-    const got = lines(baseTip('Amphora Trap'))
+    // A trap is an attack weapon: its damage block first (Guy, 16 Dec).
+    const all = lines(baseTip('Amphora Trap'))
+    expect(all[0]).toMatch(/^Physical Damage: \d+-\d+$/)
+    expect(all).toContain('Attacks per Second: 1.75')
+    const got = all.slice(all.findIndex(l => l.startsWith('Requires')))
     expect(got.slice(0, 4)).toEqual([
       'Requires Level 72, 79 Dex, 79 Int',
       'Grants Skill: Release Toxins',
@@ -257,7 +271,9 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
   })
 
   it("a trap's card and tooltip give its skill before what the skill does", () => {
-    const tip = lines(baseTip('Amphora Trap')).slice(1, 3)
+    const all = lines(baseTip('Amphora Trap'))
+    const at = all.findIndex(l => l.startsWith('Grants Skill'))
+    const tip = all.slice(at, at + 2)
     expect(cardTexts('Amphora Trap').filter(t => tip.includes(t))).toEqual(tip)
   })
 

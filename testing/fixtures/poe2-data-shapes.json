@@ -584,7 +584,19 @@
     "reqs.*: array",
     "reqs.*[]: number",
     "reqs: object",
-    "source: string"
+    "source: string",
+    "weapons.*: array",
+    "weapons.*[].chaos: array",
+    "weapons.*[].chaos[]: number",
+    "weapons.*[].cold: array",
+    "weapons.*[].cold[]: number",
+    "weapons.*[].fire: array",
+    "weapons.*[].fire[]: number",
+    "weapons.*[].lightning: array",
+    "weapons.*[].lightning[]: number",
+    "weapons.*[]: number",
+    "weapons.*[]: object",
+    "weapons: object"
   ],
   "renderer/public/data/poe2/gem-levels.json": [
     ".: object",

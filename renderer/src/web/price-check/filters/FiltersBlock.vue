@@ -38,9 +38,9 @@
       <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
         <!-- woke: weapon/armour numbers (stat-header.ts); its picked numbers are the rows under it. -->
         <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader" />
-        <template v-for="{ filter, i, fold, head } of foldRows">
+        <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
-          <div v-if="poeMode && sepBefore.has(i)" :key="`sep_${i}`" class="w-poe-sep" />
+          <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
           <!-- woke: a folding section's heading (folds.ts), with how many of its rows search. -->
           <button v-if="head" :key="`fold_${fold}`" type="button" :class="$style.foldHead" :data-fold="fold"
             :data-goto-spot="fold === 'skill' ? 'skill-fold' : undefined"
@@ -50,6 +50,19 @@
             <span :class="$style.foldCount">{{ foldCount(fold) }}</span>
           </button>
           <template v-if="!isOpen(fold)" />
+          <!-- woke: a rare's mods under Prefixes and Suffixes (Guy's pick 2026-12-16); a side
+               with room has a "1 empty" chip that adds or takes off its open-affix row. -->
+          <div v-else-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
+            <span>{{ SIDE_LABEL[sideHead] }}</span>
+            <span v-if="sideHead !== 'both' && slots" :class="$style.sideCount">{{ slots[sideHead].used }}/{{ slots[sideHead].max }}</span>
+            <span :class="$style.sideLine" />
+            <button v-if="sideHead !== 'both' && emptyRowOf(sideHead)" type="button" data-empty-chip
+              :data-goto-spot="sideHead === firstOpenSide ? 'empty-chip' : undefined"
+              :class="[$style.emptyChip, { [$style.emptyOn]: !emptyRowOf(sideHead)!.disabled }]"
+              :aria-pressed="!emptyRowOf(sideHead)!.disabled"
+              :title="emptyChipTitle(sideHead)"
+              @click="toggleEmpty(sideHead)">{{ emptyRowOf(sideHead)!.disabled ? '+' : '✓' }} {{ slots![sideHead].open }} empty</button>
+          </div>
           <filter-group v-else-if="filter.group" :key="`group_${filter.meta.tag}_${filter.meta.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :group="filter"
@@ -65,7 +78,7 @@
             :filter="filter"
             :item="item"
             :poe="poeMode" />
-          <filter-sources v-if="isOpen(fold) && !filter.group && sourcesShown.has(filter)"
+          <filter-sources v-if="isOpen(fold) && filter && !filter.group && sourcesShown.has(filter)"
             :key="`src_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :filter="filter"
@@ -108,6 +121,9 @@ import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
 import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
+import { affixSlots } from './create-stat-filters'
+import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
+import { isPoe2Data } from '@/assets/data'
 
 export default defineComponent({
   name: 'FiltersBlock',
@@ -177,14 +193,14 @@ export default defineComponent({
         const saved = clearedPicks.get(list)
         const back = saved
           ? saved.filter(s => props.stats.includes(s))
-          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal))
+          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s))
         back.filter(s => !isSplitTotal(s)).forEach(s => { setTicked(s, true) })
         clearedPicks.delete(list)
       }
     }
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
-      const shown = props.stats.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
+      const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
       const on = props.stats.filter(isTicked).length
       if (!on) return 'none'
       return shown.every(isTicked) ? 'all' : 'mixed'
@@ -217,6 +233,8 @@ export default defineComponent({
 
     const { t } = useI18n()
     const actions = useStatActions()
+    // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
+    const slots = computed(() => affixSlots(props.item))
 
     // PoE mode's weapon/armour header (stat-header.ts) and the property filters it draws.
     const statHeader = computed(() => (poeMode.value && poeKit.value)
@@ -237,15 +255,17 @@ export default defineComponent({
       if (!s.group && (headerOwned.value.has(s) || (!s.disabled && headerPicks.value.has(s)))) return false
       return isHiddenFilter(s)
     }
-    const hiddenCount = computed(() => props.stats.filter(isHiddenRow).length)
+    // An unticked open-affix row isn't listed: its side's heading chip stands for it.
+    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled)))
+    const hiddenCount = computed(() => listed.value.filter(isHiddenRow).length)
     // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
     // as they search too), and not a header number left unpicked, which the header draws instead.
-    const countedStats = computed(() => props.stats.filter(s =>
+    const countedStats = computed(() => listed.value.filter(s =>
       (showHidden.value || isTicked(s) || !isHiddenRow(s)) && (s.group || !s.disabled || !headerOwned.value.has(s))))
     // "Hidden filters" shows the hidden rows faded in their place among the rest.
     const filteredStats = computed(() => showHidden.value
-      ? props.stats
-      : props.stats.filter(s => !isHiddenRow(s)))
+      ? listed.value
+      : listed.value.filter(s => !isHiddenRow(s)))
 
     // PoE mode lists rows in the tooltip's order: properties, enchants, implicits, the rest.
     // `i` stays the row's place in filteredStats, which the right-click menu reads.
@@ -261,13 +281,14 @@ export default defineComponent({
           : (parent = kit.poeSection(filter.group ? filter.meta : filter))
         return { filter, i, section }
       })
-      if (!poeMode.value) return rows
+      if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
       // The header draws its unpicked numbers itself; picked ones follow it, those picked
       // by default first, then the clicked ones in the order they were clicked.
-      return rows
+      const sorted = rows
         .filter(r => r.filter.group || !(r.filter.disabled && headerOwned.value.has(r.filter)))
         .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
           headerPickOrder(a.filter) - headerPickOrder(b.filter) || a.i - b.i)
+      return groupBySide(sorted, Boolean(slots.value))
     })
     // "Mod details": each mod once, under the first line it feeds, so a hybrid
     // or a mod in a total isn't listed again under every line it adds to.
@@ -287,10 +308,49 @@ export default defineComponent({
     })
     // Folding sections (folds.ts). Headings only when the list has more than one section,
     // so an item with just mods looks as it did.
-    const foldRows = computed(() => shownStats.value.map((r, k, all) => {
-      const fold = foldOf(r.filter)
-      return { ...r, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
-    }))
+    const foldRows = computed(() => {
+      type Row = { filter: FilterOrGroup, i: number, fold: FoldKey, head: boolean, sideHead?: Side, sepAt?: number }
+      const rows: Row[] = shownStats.value.map((r, k, all) => {
+        const fold = foldOf(r.filter)
+        return { filter: r.filter, i: r.i, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
+      })
+      if (!slots.value) return rows
+      // Prefixes and Suffixes always get their heading (counts, the chip), a total
+      // of both sides only when it has rows. A heading goes before its first row,
+      // or where its rows would be when it has none.
+      const out: Row[] = []
+      // Only the first of headings in a row takes the gold line above it.
+      const heading = (side: Side, at: Row | undefined): Row =>
+        ({ filter: null as unknown as FilterOrGroup, i: -1, fold: 'mods', head: false, sideHead: side, sepAt: out.at(-1)?.sideHead ? undefined : at?.i })
+      const RANK: Side[] = ['prefix', 'suffix', 'both']
+      let done = -1
+      const headsUpTo = (rank: number, at: Row | undefined) => {
+        for (let r = done + 1; r <= rank; r++) {
+          if (r === rank || RANK[r] !== 'both') out.push(heading(RANK[r], at))
+        }
+        done = Math.max(done, rank)
+      }
+      let lastSide = -1
+      for (const row of rows) {
+        const side = row.filter.group ? null : sideOf(row.filter as StatFilter)
+        const rank = side ? RANK.indexOf(side) : -1
+        if (rank >= 0 && rank !== lastSide) headsUpTo(rank, row)
+        // The block has ended: the sides still without a heading go here.
+        if (rank < 0 && lastSide >= 0 && done < 1) headsUpTo(1, row)
+        if (rank >= 0) lastSide = rank
+        out.push(row)
+      }
+      // No side rows on show, or the block was last: the rest at the end of the mods.
+      if (done < 1) {
+        const lastMods = out.map(r => r.fold).lastIndexOf('mods')
+        const tail = out.splice(lastMods + 1)
+        headsUpTo(1, undefined)
+        out.push(...tail)
+      }
+      return out
+    })
+    // Rows right after a side heading: the gold line goes above the heading instead.
+    const afterHead = computed(() => new Set(foldRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
     const foldHeads = computed(() => new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
     // Sections with a row ticked: open, whatever was left folded. Set when the item (or preset)
     // loads, and grown when a row gets ticked later (a stat header click); never shrunk by an
@@ -328,9 +388,28 @@ export default defineComponent({
       return out
     })
 
+    const emptyRowOf = (side: 'prefix' | 'suffix') =>
+      props.stats.find((s): s is StatFilter => isEmptyRow(s) && sideOf(s) === side)
+    function toggleEmpty (side: 'prefix' | 'suffix') {
+      const row = emptyRowOf(side)
+      if (row) row.disabled = !row.disabled
+    }
+    function emptyChipTitle (side: 'prefix' | 'suffix'): string {
+      const n = slots.value?.[side].open ?? 1
+      const what = isPoe2Data() ? `open ${side}` : `open (or crafted) ${side}`
+      return `This item has ${n} ${what}${n > 1 ? ' slots' : ' slot'}. Click to search for copies with room for a ${side} too; click again to take that line off.`
+    }
+
     return {
       t,
       MOD_KEYS_HINT,
+      slots,
+      SIDE_LABEL,
+      emptyRowOf,
+      toggleEmpty,
+      emptyChipTitle,
+      afterHead,
+      firstOpenSide: computed(() => (['prefix', 'suffix'] as const).find(side => emptyRowOf(side))),
       hasActions: !!actions,
       anyExcludable: computed(() => !!actions && filteredStats.value.some(f => !f.group && actions.canExclude(f))),
       poeMode,
@@ -446,6 +525,29 @@ export default defineComponent({
 .foldHead:hover { color: var(--w-fg); }
 .foldHead i { width: 10px; font-size: .9em; }
 .foldCount { margin-left: auto; text-transform: none; }
+/* A rare's Prefixes / Suffixes heading, with its "1 empty" chip at the far end. */
+.sideHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 1px;
+  font-family: var(--w-caps-face, inherit);
+  font-size: var(--w-fs-xs);
+  color: var(--w-dim);
+}
+.sideCount { font-family: var(--w-num-face, inherit); opacity: .8; }
+.sideLine { flex: 1; border-top: 1px solid var(--w-line); }
+.emptyChip {
+  font-family: var(--w-caps-face, inherit);
+  line-height: 1.35;
+  padding: 0 6px;
+  border-radius: 2px;
+  border: 1px dashed var(--w-frame-hi, var(--w-line-strong));
+  color: var(--w-gold, var(--w-fg));
+  white-space: nowrap;
+}
+.emptyChip:hover { color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
+.emptyChip.emptyOn { border-style: solid; color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }
 .hiddenRow:hover { opacity: .85; }

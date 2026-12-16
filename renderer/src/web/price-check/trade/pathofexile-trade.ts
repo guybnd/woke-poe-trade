@@ -492,9 +492,13 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
         })
       }
     }
-    // woke: PoE 1, two or more: that many empty, or one fewer and a crafted mod
+    // woke: PoE 1's one-slot search below matches copies with exactly one open
+    // slot: right for an item with one open on that side, not for one with more.
+    const openOnItem = stat.roll?.default.max ?? 1
+    const atLeast = emptyCount > 1 || emptyMax != null || openOnItem > 1
+    // woke: PoE 1, at least N: that many empty, or one fewer and a crafted mod
     // to take off (a bench craft fills one slot, multimod aside).
-    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && (emptyCount > 1 || emptyMax != null)) {
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && atLeast) {
       const empty = pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0]
       const crafted = pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0]
       query.stats.push({
@@ -506,14 +510,17 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
           { id: crafted, value: { min: 1 }, disabled: stat.disabled }
         ]
       })
-      query.stats.push({
-        type: 'and',
-        disabled: stat.disabled,
-        filters: [{ id: empty, value: { min: emptyCount - 1 || undefined, max: emptyMax }, disabled: stat.disabled }]
-      })
+      // At least one: the count group above says it all.
+      if (emptyCount > 1 || emptyMax != null) {
+        query.stats.push({
+          type: 'and',
+          disabled: stat.disabled,
+          filters: [{ id: empty, value: { min: emptyCount - 1 || undefined, max: emptyMax }, disabled: stat.disabled }]
+        })
+      }
     }
     // woke: PoE 1's open-affix search for one slot (crafted and total mod counts).
-    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && emptyCount === 1 && emptyMax == null) {
+    if (stat.tradeId[0] === 'item.has_empty_modifier' && !isPoe2Data() && !atLeast) {
       const TARGET_ID = {
         CRAFTED_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.CRAFTED_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],
         EMPTY_MODIFIERS: pseudoStatByRef(TOTAL_MODS_TEXT.EMPTY_MODIFIERS[stat.option!.value])!.trade.ids[ModifierType.Pseudo][0],

@@ -33,27 +33,46 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
+  // Held, only what it touches shows (Guy, 16 Dec): an Exalted Orb only adds,
+  // so Can roll, with no item mods, implicits or essence-only lines in between.
+  const focus = win.locator('[data-craft-focus]')
+  await expect(focus).toHaveAttribute('aria-pressed', 'true')
+  await expect(win.locator('[data-craft-row="can"]').first()).toContainText('%')
+  await expect(win.locator('[data-craft-row="on"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-row="special"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-implicits]')).toHaveCount(0)
+  await overlay.snap('craft-poe1-held-focus')
+  // Its chip shows every list again.
+  await focus.click()
+  await expect(focus).toHaveAttribute('aria-pressed', 'false')
   // Prefixes: what's on it, what can roll with its chance, what's blocked and why.
-  await expect(win.locator('[data-craft-group="on"] [data-craft-row]').first()).toBeVisible()
-  await expect(win.locator('[data-craft-group="can"] [data-craft-row]').first()).toContainText('%')
+  await expect(win.locator('[data-craft-row="on"]').first()).toBeVisible()
+  // One list per side (Guy, 16 Dec): no group headings, a lock where a mod can't roll now.
+  await expect(win.locator('[data-craft-group="on"], [data-craft-group="can"], [data-craft-group="blocked"]')).toHaveCount(0)
+  // A group tab lights the mods its mod excludes in red.
+  const tab = win.locator('[data-craft-group-tab]').first()
+  await tab.hover()
+  await expect(win.locator('[data-craft-clash]').first()).toBeVisible()
+  await overlay.page.mouse.move(0, 0)
+  await expect(win.locator('[data-craft-clash]')).toHaveCount(0)
   // A line opens to its tiers, each with its own chance.
-  await win.locator('[data-craft-group="can"] [data-craft-row]').filter({ has: overlay.page.locator('.w-fold-caret') }).first().click()
+  await win.locator('[data-craft-row="can"]').filter({ has: overlay.page.locator('.w-fold-caret') }).first().click()
   await expect(win.locator('[data-craft-tiers]').first()).toContainText('T1')
   // The Exalted Orb lights the lines it can roll.
-  await expect(win.locator('[data-craft-side="prefix"] [data-craft-group="can"]')).toHaveClass(/lit/)
+  await expect(win.locator('[data-craft-side="prefix"] [data-craft-list]')).toHaveClass(/lit/)
   // Prefixes and suffixes side by side, each with its own groups.
   await expect(win.locator('[data-craft-side="prefix"]')).toBeVisible()
-  await expect(win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')).toContainText('Only from Essence of')
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="special"] [data-craft-row-essence]').first()).toBeVisible()
   // Search narrows both columns to the mods with every word.
   await win.locator('[data-craft-mod-search]').fill('cold resistance')
   await expect(win.locator('[data-craft-row]').first()).toContainText('Cold')
   for (const t of await win.locator('[data-craft-row] [class*="rowText"]').allTextContents()) expect(t.toLowerCase()).toContain('cold')
   await win.locator('[data-craft-mod-search]').fill('')
   // Every section folds from its header, and opens again.
-  const special = win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')
-  await special.locator('[data-craft-fold]').click()
+  const special = win.locator('[data-craft-side="suffix"]')
+  await special.locator('[data-craft-fold]').first().click()
   await expect(special.locator('[data-craft-row]').first()).toBeHidden()
-  await special.locator('[data-craft-fold]').click()
+  await special.locator('[data-craft-fold]').first().click()
   await expect(special.locator('[data-craft-row]').first()).toBeVisible()
   const [pre, suf] = [(await win.locator('[data-craft-side="prefix"]').boundingBox())!, (await win.locator('[data-craft-side="suffix"]').boundingBox())!]
   expect(Math.abs(pre.y - suf.y)).toBeLessThan(4)
@@ -106,7 +125,7 @@ test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change o
 
   // A mod on the card: click opens its line and tiers; right-click changes it.
   await win.locator('[data-craft-card] [data-craft-mod="prefix"]').first().click()
-  await expect(win.locator('[data-craft-group="on"] [data-craft-tiers]').first()).toBeVisible()
+  await expect(win.locator('[data-craft-key]:has([data-craft-row="on"]) [data-craft-tiers]').first()).toBeVisible()
   const mods = win.locator('[data-craft-card] [data-craft-mod]')
   const before = await mods.count()
   // A suffix: the Energy Shield prefix stays for the Divine view below.
@@ -299,8 +318,10 @@ test('Craft, PoE 1: no Forgemarks', async ({ overlay }) => {
 
 test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence that adds it', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
-  const row = win.locator('[data-craft-group="special"] [data-craft-row="special"]').first()
+  const row = win.locator('[data-craft-row="special"]').first()
   await expect(row).toBeVisible(SLOW)
+  // Its suffixes are full: a lock, with its reason, where the chance goes.
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-lock]').first()).toHaveAttribute('title', /Suffixes full|Shares a group/)
   await row.click()
   // The essence's section unfolds, lit.
   await expect(win.locator('[data-craft-essence-list][class*="lit"] [data-craft-essence]').first()).toBeVisible()
@@ -366,7 +387,7 @@ test('Craft, PoE 1: Implicits on top, a Vaal Orb lights them, a tier click adds 
   await expect(win.locator('[data-craft-implicits]')).toHaveClass(/lit/)
   await expect(win.locator('[data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
   await overlay.page.keyboard.press('Escape')
-  const row = win.locator('[data-craft-side="suffix"] [data-craft-group="can"] [data-craft-row]').filter({ has: overlay.page.locator('.w-fold-caret') }).first()
+  const row = win.locator('[data-craft-side="suffix"] [data-craft-row="can"]').filter({ has: overlay.page.locator('.w-fold-caret') }).first()
   await row.click()
   const tier = win.locator('[data-craft-side="suffix"] [data-craft-tier][class*="addTier"]').first()
   await tier.click()
@@ -388,6 +409,18 @@ test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tendi
   await expect(soul).toHaveClass(/lit/)
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-bones="suffix"]')).toBeVisible()
   await overlay.snap('craft-poe2-soul')
+  // A Chaos Orb held: the item's mods (one goes) and what can roll, on both sides; Soul, Desecrated and Implicits hide.
+  await win.locator('[data-craft-action="chaos"]').click()
+  await expect(win.locator('[data-craft-focus]')).toHaveAttribute('aria-pressed', 'true')
+  for (const side of ['prefix', 'suffix']) {
+    await expect(win.locator(`[data-craft-side="${side}"] [data-craft-row="on"]`).first()).toBeVisible()
+    await expect(win.locator(`[data-craft-side="${side}"] [data-craft-row="can"]`).first()).toBeVisible()
+  }
+  await expect(soul).toHaveCount(0)
+  await expect(win.locator('[data-craft-bones]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-implicits]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-socketed]')).toHaveCount(0)
+  await overlay.snap('craft-poe2-held-focus')
   // A Vaal Orb: its outcomes above the corruption enchantments.
   await win.locator('[data-craft-action="vaal"]').click()
   await expect(win.locator('[data-craft-outcomes]')).toContainText('No change')

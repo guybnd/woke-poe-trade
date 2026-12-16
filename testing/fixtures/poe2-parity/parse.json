@@ -2999,7 +2999,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -4966,7 +4979,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5226,7 +5252,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5445,7 +5484,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -5686,7 +5738,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -7506,7 +7571,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },
@@ -11989,7 +12067,20 @@
        "disabled": false,
        "filters": [
         {
-         "id": "pseudo.pseudo_number_of_empty_affix_mods",
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
          "value": {
           "min": 1
          },

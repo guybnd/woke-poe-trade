@@ -169,7 +169,7 @@ export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new
 export const loadPoe2ItemText = loader('item-text.json', (f: Poe2ItemTextFile) => new Poe2ItemText(f))
 export const loadPoe2Bosses = loader('bosses.json', (f: Poe2BossFile) => new Poe2Bosses(f))
 // reqs: [level, str, dex, int]; implicits: lines as the item shows them.
-interface Poe2BaseFile { drops: Record<string, number>, reqs?: Record<string, [number, number, number, number]>, implicits?: Record<string, string[]> }
+interface Poe2BaseFile { drops: Record<string, number>, reqs?: Record<string, [number, number, number, number]>, implicits?: Record<string, string[]>, weapons?: Record<string, [number, number, number, number, Record<string, [number, number]>?]> }
 const loadBaseFile = loader('base-drops.json', (f: Poe2BaseFile) => f)
 export const loadPoe2BaseDrops = () => loadBaseFile().then(f => (name: string): number | undefined => own(f.drops, name))
 export interface Poe2BaseNeeds { level: number, str: number, dex: number, int: number }
@@ -179,5 +179,11 @@ export const loadPoe2BaseReqs = () => loadBaseFile().then(f => ({
     const r = own(f.reqs ?? {}, name)
     return r ? { level: r[0], str: r[1], dex: r[2], int: r[3] } : undefined
   },
-  implicits: (name: string): string[] | undefined => own(f.implicits ?? {}, name)
+  implicits: (name: string): string[] | undefined => own(f.implicits ?? {}, name),
+  // A weapon's base numbers: physical [min, max], attack time (ms), crit (hundredths), other damage.
+  weapon: (name: string): Poe2BaseWeapon | undefined => {
+    const w = own(f.weapons ?? {}, name)
+    return w ? { phys: [w[0], w[1]], attackMs: w[2], crit: w[3], ele: w[4] ?? {} } : undefined
+  }
 }))
+export interface Poe2BaseWeapon { phys: [number, number], attackMs: number, crit: number, ele: Record<string, [number, number]> }

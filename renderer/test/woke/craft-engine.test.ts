@@ -183,7 +183,12 @@ describe('PoE 2 currencies', () => {
     expect(o.adds.prefix.length).toBeGreaterThan(0)
     expect(o.adds.suffix).toEqual([])
     for (const l of o.adds.prefix) for (const t of l.tiers) expect(t.mod.level).toBeGreaterThanOrEqual(40)
-    expect(outcomeOf(item, pool, act(POE2_ACTIONS, 'bone:ancient-jawbone'), [omen('Omen of Dextral Necromancy')]).ok).toBe(false)
+    // Dextral Necromancy (suffixes only) with the suffixes full: one of them is replaced.
+    const dextral = outcomeOf(item, pool, act(POE2_ACTIONS, 'bone:ancient-jawbone'), [omen('Omen of Dextral Necromancy')])
+    expect(dextral.ok).toBe(true)
+    expect(dextral.removes.length).toBeGreaterThan(0)
+    expect(dextral.removes.every(r => r.mod.gen === 'suffix')).toBe(true)
+    expect(dextral.adds.prefix).toEqual([])
   })
 
   it('a Rib is refused on a dagger', () => {

@@ -415,3 +415,7 @@
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn { font-family: var(--w-label); letter-spacing: .02em; }
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn { color: var(--w-dim); }
 #price-window.w-poe .w-pc-toolbar .w-pc-matched b { font-family: var(--w-num, inherit); }
+
+/* woke: Tooltip lines centres its mod lines, so the "Add a mod to search for"
+   line is centred with them (Guy, 2026-12-16). The + stays at the left edge. */
+#price-window.w-poe .w-add-main-search .w-add-input { text-align: center; padding-right: 20px; }

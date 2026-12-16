@@ -9,7 +9,7 @@
 import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
-import type { Poe2BaseNeeds, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
+import type { Poe2BaseNeeds, Poe2BaseWeapon, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { dropSource, randomDropsFirst } from '../tip-content'
@@ -175,6 +175,8 @@ export interface Poe2BaseFacts {
   // What it needs and its implicit lines (base-drops.json).
   needs?: Poe2BaseNeeds
   implicits?: readonly string[]
+  // A weapon's damage, crit and speed (base-drops.json weapons).
+  weapon?: Poe2BaseWeapon
   // "Top tier needs" and its lines (poe2TopTierLines), or null.
   tiers?: TipLine[] | null
   // A trap's granted skill and what it does (item-text.json).
@@ -195,7 +197,7 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
     name,
     frame: 'normal',
     sections: present([
-      defences,
+      [...defences, ...weaponLines(facts.weapon)],
       // A flask or charm says these in its own lines (flaskSections).
       need && !facts.flask ? [need] : [],
       !facts.flask ? (facts.implicits ?? []).map(t => line(t, 'mod')) : [],
@@ -206,6 +208,19 @@ export function poe2BaseTip (name: string, rows: readonly Poe2BaseRow[], facts: 
       facts.tiers ?? []
     ])
   }
+}
+
+/** A weapon base's block as the game shows it: Physical, then the damage a
+ *  hidden implicit makes another type (Molten Hammer's Fire), crit and speed. */
+export function weaponLines (w: Poe2BaseWeapon | undefined): TipLine[] {
+  if (!w) return []
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1)
+  return [
+    ...(w.phys[1] ? [pair('Physical Damage', `${w.phys[0]}-${w.phys[1]}`)] : []),
+    ...Object.entries(w.ele).map(([t, [lo, hi]]) => pair(`${cap(t)} Damage`, `${lo}-${hi}`)),
+    pair('Critical Hit Chance', `${(w.crit / 100).toFixed(2)}%`),
+    pair('Attacks per Second', (1000 / w.attackMs).toFixed(2))
+  ]
 }
 
 /** "Requires Level 70, 67 Str, 67 Int", as PoE 1's base tooltip words it. */
@@ -272,6 +287,7 @@ export async function loadPoe2BaseTip (name: string, chaos: (name: string) => nu
     drop: drops?.(name),
     needs: reqs?.needs(name),
     implicits: reqs?.implicits(name),
+    weapon: reqs?.weapon(name),
     tiers: tiers ? poe2TopTierLines(tiers, rows) : null,
     text: text?.stackable(name),
     flask: text?.flask(name)

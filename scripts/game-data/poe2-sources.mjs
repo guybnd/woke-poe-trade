@@ -25,7 +25,7 @@ const GENERATION = { 1: 'prefix', 2: 'suffix', 3: 'unique', 5: 'corrupted' }
  */
 export async function poe2Sources (game, statFiles) {
   if (game.game !== 'poe2') throw new Error('poe2Sources: PoE 2 only')
-  const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats, attrReqs] = await Promise.all([
+  const [mods, stats, tags, bases, classes, categories, armours, cores, coreStats, coreCats, attrReqs, weapons] = await Promise.all([
     game.table('Mods', ['Id', 'Domain', 'GenerationType', 'SpawnWeight_Tags', 'SpawnWeight_Values', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
     game.table('Stats', ['Id']),
     game.table('Tags', ['Id']),
@@ -36,7 +36,8 @@ export async function poe2Sources (game, statFiles) {
     game.table('SoulCores', ['BaseItemType']),
     game.table('SoulCoreStats', ['SoulCore', 'StatCategory', 'Stats', 'StatsValues']),
     game.table('SoulCoreStatCategories', ['Id']),
-    game.table('AttributeRequirements', ['BaseItemType', 'ReqStr', 'ReqDex', 'ReqInt'])
+    game.table('AttributeRequirements', ['BaseItemType', 'ReqStr', 'ReqDex', 'ReqInt']),
+    game.table('WeaponTypes', ['BaseItemType', 'CritChance', 'Speed', 'DamageMin', 'DamageMax'])
   ])
 
   const translations = await poe2StatFiles(game, statFiles)
@@ -88,6 +89,7 @@ export async function poe2Sources (game, statFiles) {
   }
   const armourOf = new Map(armours.map(a => [a.BaseItemType, a]))
   const attrOf = new Map(attrReqs.map(a => [a.BaseItemType, a]))
+  const weaponOf = new Map(weapons.map(w => [w.BaseItemType, w]))
   const range = v => ({ min: v, max: v })
   const baseItems = {}
   for (const b of bases) {
@@ -99,6 +101,9 @@ export async function poe2Sources (game, statFiles) {
     if (a?.Armour) properties.armour = range(a.Armour)
     if (a?.Evasion) properties.evasion = range(a.Evasion)
     if (a?.EnergyShield) properties.energy_shield = range(a.EnergyShield)
+    // A weapon's, as RePoE names them: attack time in ms, crit in hundredths of a %.
+    const w = weaponOf.get(b._index)
+    if (w) Object.assign(properties, { physical_damage_min: w.DamageMin, physical_damage_max: w.DamageMax, attack_time: w.Speed, critical_strike_chance: w.CritChance })
     baseItems[b.Id] = {
       name: b.Name,
       item_class: classes[b.ItemClass]?.Id ?? '',
