@@ -42,6 +42,47 @@ history:
       4 commits on game-tooltips: keywords + Alt pin (both games), PoE 2 gem
       tabs + weapons, e2e spec, news. CI running; polish pending.
     id: a-2026-12-16t13-07-28-241z
+  - type: activity
+    user: Agent
+    date: '2026-12-16T14:07:57.740Z'
+    comment: Updated implementation link.
+    id: a-2026-12-16t14-07-57-740z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR 1634 is green with proof in both games: Alt pins a tooltip, the game's
+      keywords open their own tooltips (stacked), PoE 2 skill tabs (Slam /
+      Explosion), PoE 2 weapon requirements, Attack Damage in 1.0's wording.
+      Ctrl+Space's card has all of it too. Still to come: pixel match with the
+      game (frame, fonts, tag line), the PoE 2 level breakdown, and a real-game
+      check of Alt while the game has focus.
+
+
+      Question: merge PR 1634 now as step 1 and do the pixel match for gems,
+      uniques, rares and bases in a second PR? Or keep it all on this branch
+      until it's complete?
+    date: '2026-12-16T14:08:00.219Z'
+    id: c-2026-12-16t14-08-00-219z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-16T14:08:00.219Z'
+    comment: >-
+      PR 1634 is green with proof in both games: Alt pins a tooltip, the game's
+      keywords open their own tooltips (stacked), PoE 2 skill tabs (Slam /
+      Explosion), PoE 2 weapon requirements, Attack Damage in 1.0's wording.
+      Ctrl+Space's card has all of it too. Still to come: pixel match with the
+      game (frame, fonts, tag line), the PoE 2 level breakdown, and a real-game
+      check of Alt while the game has focus.
+
+
+      Question: merge PR 1634 now as step 1 and do the pixel match for gems,
+      uniques, rares and bases in a second PR? Or keep it all on this branch
+      until it's complete?
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1634'
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** Make our tooltips look and behave like the game's: Alt pins a tooltip on screen, gems show the full stat block, underlined keywords open their own tooltip, and skills with secondary effects get tabs (Slam / Explosion). Both PoE 1 and PoE 2.
 
