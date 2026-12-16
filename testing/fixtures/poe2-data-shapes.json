@@ -671,5 +671,19 @@
     "items[].ways[]: object",
     "items[]: object",
     "patch: string"
+  ],
+  "renderer/public/data/poe2/corruption-special.json": [
+    ".: object",
+    "cultivation.*: array",
+    "cultivation.*[]: string",
+    "cultivation: object",
+    "headhunter: array",
+    "headhunter[]: string",
+    "source: string",
+    "upgrades: array",
+    "upgrades[].on: array",
+    "upgrades[].on[]: string",
+    "upgrades[].text: string",
+    "upgrades[]: object"
   ]
 }

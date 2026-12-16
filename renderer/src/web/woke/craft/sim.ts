@@ -7,6 +7,7 @@ import { essenceOutcome, limitsFor, outcomeOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
+import { cultivate, sacrifice, type SpecialData } from './special'
 
 export type Random = () => number
 
@@ -24,7 +25,8 @@ export interface SimItem extends CraftItem {
   // A second one, from an Architect's Orb (PoE 2).
   enchant2?: string | null
   // An Architect's Orb that failed: the item is gone.
-  destroyed?: boolean
+  // Gone: an Architect's Orb that failed (true), or a unique a Vaal Cultivation Orb replaced (its stamp).
+  destroyed?: boolean | string
 }
 
 export interface Step {
@@ -161,11 +163,15 @@ export interface PressExtra {
   socketable?: boolean
   // The Vaal Orb's outcomes for this item (corruptShape).
   shape?: CorruptShape
+  // PoE 2's special corruption data (special.ts), once loaded.
+  special?: SpecialData | null
 }
 
 export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: PressExtra): PressResult | null {
   if (item.destroyed) return null
   if (action.op === 'architect') return architect(item, rnd, extra)
+  if (action.op === 'cultivate') return item.corrupted ? cultivate(item, extra.special ?? null, rnd) : null
+  if (action.op === 'sacrifice') return item.corrupted ? sacrifice(item, extra.special ?? null, rnd) : null
   if (item.corrupted) return null
   const check = outcomeOf(item, pool, action, omens)
   if (!check.ok) return null
@@ -286,16 +292,27 @@ export interface CorruptShape {
   qualityUp: boolean
   // A unique: its values multiplied (×0.78–1.22) instead of mods rerolled.
   unique: boolean
+  // Headhunter's own corruption enchantments.
+  headhunter?: string[]
+  // Strugglescream: can be corrupted into a rare.
+  toRare?: boolean
 }
 // Maxroll's 1.0 corruption page: caster weapons, flasks and charms get quality, not a socket.
 const QUALITY_UP = /^(?:Wands|Staves|Life Flasks|Mana Flasks|Flasks|Charms)$/
 // Armour, shields, foci and martial weapons gain a socket; jewellery, jewels and quivers never.
 const NO_SOCKET = /^(?:Rings|Amulets|Belts|Jewels|Quivers|Waystones|Tablets|Relics)$/
-export function corruptShape (itemClass: string, rarity: string, hasRunes: boolean): CorruptShape {
+export function corruptShape (itemClass: string, rarity: string, hasRunes: boolean, name = '', special: SpecialData | null = null): CorruptShape {
   const qualityUp = QUALITY_UP.test(itemClass)
   // A unique has no mod list, so no rune list either: its class decides.
   const socketable = !qualityUp && !NO_SOCKET.test(itemClass) && (hasRunes || rarity === 'unique')
-  return { socketable, qualityUp, unique: rarity === 'unique' }
+  return {
+    socketable,
+    qualityUp,
+    unique: rarity === 'unique',
+    // 1.0: Headhunter can gain one of its own enchantments, Strugglescream can become a rare.
+    headhunter: rarity === 'unique' && name === 'Headhunter' ? special?.headhunter ?? [] : undefined,
+    toRare: rarity === 'unique' && name === 'Strugglescream'
+  }
 }
 
 /** The Vaal Orb's outcomes, as the window lists them. Their odds aren't published. */
@@ -309,7 +326,9 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
         ? { id: 'multiply', label: 'Each modifier\'s values ×0.78–1.22 (can pass its range)' }
         : { id: 'reroll', label: '1 to 3 modifiers rerolled' },
       ...(sh.socketable ? [{ id: 'socket', label: 'Gains an augment socket, past the limit' }] : []),
-      ...(sh.qualityUp ? [{ id: 'quality', label: 'Quality raised, up to 23%' }] : [])
+      ...(sh.qualityUp ? [{ id: 'quality', label: 'Quality raised, up to 23%' }] : []),
+      ...(sh.headhunter?.length ? [{ id: 'headhunter', label: 'Gains a Headhunter enchantment', list: sh.headhunter }] : []),
+      ...(sh.toRare ? [{ id: 'to-rare', label: "Becomes a Rare (what it rolls then isn't published)" }] : [])
     ]
   }
   return [
@@ -357,6 +376,12 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
       const e = one(o.list!, rnd)
       return { item: { ...done, enchant: rollText(e, rnd) }, note: `Corrupted: gained ${rollText(e, rnd)}`, odds }
     }
+    case 'headhunter': {
+      const e = rollText(one(o.list!, rnd), rnd)
+      return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
+    }
+    case 'to-rare':
+      return { item: { ...done, rarity: 'rare', mods: item.mods.map(m => ({ ...m, unique: false })) }, note: 'Corrupted: became a Rare', odds }
     case 'multiply': {
       const mods = item.mods.map(m => m.unrevealed ? m : multiplied(m, 0.78 + rnd() * 0.44))
       return { item: { ...done, mods }, note: 'Corrupted: each modifier\'s values multiplied (×0.78–1.22)', odds }

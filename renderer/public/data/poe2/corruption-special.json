@@ -1,0 +1,1322 @@
+{
+ "source": "poe2db.tw (Vaal Cultivation Orb, Orbs of Sacrifice, Headhunter pages), saved 2026-12-16",
+ "cultivation": {
+  "Greed's Embrace": [
+   "100% reduced Presence Area of Effect",
+   "(-40-40)% reduced Attack Damage while Surrounded"
+  ],
+  "Soul Tether": [
+   "(10-15)% increased Energy Shield Recovery rate",
+   "Lose (2.5-5)% of maximum Life per second",
+   "Leech Life (-25-25)% slower",
+   "Life Regeneration is applied to Energy Shield instead"
+  ],
+  "Idle Hands": [
+   "Leech (4-6)% of Physical Attack Damage as Mana",
+   "(10-20)% increased maximum Mana",
+   "25% increased Mana Cost Efficiency",
+   "Meta Skills gain 25% increased Energy while on Full Mana"
+  ],
+  "Demon Stitcher": [
+   "(20-30)% increased Cost Efficiency",
+   "(10-15)% of Maximum Life Converted to Energy Shield",
+   "(25-50)% of Spell Mana Cost Converted to Life Cost",
+   "(20-40)% increased effect of Arcane Surge on you"
+  ],
+  "Rearguard": [
+   "+(50-150) to Evasion Rating",
+   "(20-30)% increased Surrounded Area of Effect",
+   "25% increased Attack Speed",
+   "(15-25)% increased Deflection Rating"
+  ],
+  "Soul Mantle": [
+   "25% increased Attack and Cast Speed if you've summoned a Totem Recently",
+   "(10-20)% increased Totem Damage per Curse on you",
+   "(-30-30)% reduced Totem Duration",
+   "+(40-50) to Spirit",
+   "+(50-80) to maximum Energy Shield"
+  ],
+  "Corona of the Red Sun": [
+   "+(1-2) to Level of all Minion Skills",
+   "(25-50)% increased Presence Area of Effect",
+   "+(100-150) to Armour"
+  ],
+  "Rise of the Phoenix": [
+   "Burning Enemies you kill have a (5-10)% chance to Explode, dealing a\ntenth of their maximum Life as Fire Damage",
+   "25% increased Flammability Magnitude",
+   "+1 to Level of all Fire Skills",
+   "Regenerate 3% of maximum Life per second while Ignited"
+  ],
+  "Atziri's Disdain": [
+   "10% of Damage is taken from Mana before Life",
+   "(5-10)% increased maximum Life",
+   "(6-10)% of Damage taken Recouped as Mana"
+  ],
+  "Coward's Legacy": [
+   "Regenerate (2-3)% of maximum Life per second while on Low Life",
+   "(20-30)% increased Flask Charges gained",
+   "+(100-150) to Evasion Rating while on Low Life"
+  ],
+  "Glimpse of Chaos": [
+   "+(50-150) to maximum Energy Shield",
+   "(1-60)% increased Chaos Damage",
+   "(1-60)% increased Cold Damage",
+   "(1-60)% increased Lightning Damage",
+   "(1-60)% increased Fire Damage",
+   "+(1-60)% to Chaos Resistance"
+  ],
+  "Seed of Cataclysm": [
+   "(-15-15)% reduced Cast Speed if you've dealt a Critical Hit Recently",
+   "(30-50)% chance to grant Volatility on Critical Hit",
+   "(5-10)% chance for Spell Skills to fire 8 additional Projectiles in a circle"
+  ],
+  "Plaguefinger": [
+   "+1 to Level of all Chaos Skills",
+   "(5-10)% Global chance to Blind Enemies on Hit",
+   "(10-16)% increased Magnitude of Poison you inflict",
+   "(30-60)% increased Magnitude of Poison you inflict on targets that are not Poisoned"
+  ],
+  "Bloodbarrier": [
+   "(20-30)% increased Stun Threshold",
+   "(5-10)% of Damage taken Recouped as Life",
+   "(5-10)% increased maximum Life"
+  ],
+  "Serpent's Lesson": [
+   "+(60-100) to maximum Energy Shield",
+   "(5-10)% of Damage Taken Recouped as Life, Mana and Energy Shield"
+  ],
+  "Zerphi's Genesis": [
+   "(10-30)% increased Charm Charges gained",
+   "(10-30)% increased Life Recovery from Flasks",
+   "Charms gain 0.5 charges per Second",
+   "Remove Bleeding on you when you use a Life Flask"
+  ],
+  "Dream Fragments": [
+   "10% of Damage is taken from Mana before Life",
+   "(40-60)% increased Ice Crystal Life",
+   "Recover (1-2)% of maximum Mana on Kill",
+   "(50-100)% of Volatility Physical Damage Taken as Cold Damage"
+  ],
+  "Tetzlapokal's Desire": [
+   "1% increased Energy Shield Recharge Rate per 4 Strength",
+   "(10-15)% of Maximum Life Converted to Energy Shield",
+   "+(70-100) to maximum Life"
+  ],
+  "Mask of the Stitched Demon": [
+   "+(70-100) to maximum Energy Shield",
+   "+(60-80) to maximum Life",
+   "+(17-23) to all Attributes"
+  ],
+  "Atziri's Acuity": [
+   "+(100-150) to maximum Energy Shield",
+   "(5-10)% increased maximum Life",
+   "(30-50)% increased chance to inflict Bleeding"
+  ],
+  "Snakebite": [
+   "(30-40)% increased Duration of Poisons you inflict when you've consumed a Frenzy Charge Recently",
+   "(40-60)% reduced Poison Duration on you",
+   "Recover (0.5-1)% of maximum Life per Poison affecting Enemies you Kill"
+  ],
+  "Powertread": [
+   "(-60-60)% reduced Critical Damage Bonus if you've consumed a Power Charge Recently",
+   "(-60-60)% reduced Power Charge Duration",
+   "10% chance when you gain a Power Charge to gain an additional Power Charge"
+  ],
+  "Apep's Supremacy": [
+   "+(16-26)% to Chaos Resistance",
+   "Regenerate (1.5-3)% of maximum Life per second",
+   "(30-40)% increased Magnitude of Poison you inflict while Poisoned"
+  ],
+  "Saitha's Spear": [
+   "(30-50)% chance to inflict Exposure on Hit",
+   "(15-25)% increased Flammability Magnitude",
+   "(300-400)% increased Physical Damage",
+   "+1 to Level of all Fire Skills",
+   "Hits with this Weapon have Culling Strike against Bleeding Enemies"
+  ],
+  "Serpent's Egg": [
+   "50% chance to gain an additional random Charge when you gain a Charge",
+   "(-60-60)% reduced Endurance, Frenzy and Power Charge Duration",
+   "Skills have (10-15)% chance to not remove Charges but still count as consuming them"
+  ],
+  "Quatl's Molt": [
+   "(60-80)% increased Chaos Damage",
+   "(10-20)% of Damage taken from Deflected Hits Recouped as Life",
+   "Targets can be affected by +1 of your Poisons at the same time"
+  ],
+  "Doryani's Prototype": [
+   "Damage Penetrates (10-20)% Lightning Resistance",
+   "(-60-60)% to Lightning Resistance",
+   "Your Hits can Penetrate Elemental Resistances down to a minimum of -50%",
+   "+(260-400) to Armour"
+  ],
+  "Constricting Command": [
+   "(-40-40)% reduced Attack Damage while Surrounded",
+   "Regenerate (0.5-1.5)% of maximum Life per second while Surrounded",
+   "+(60-75) to Armour",
+   "(20-60)% increased Surrounded Area of Effect"
+  ],
+  "Quecholli": [
+   "(10-25)% increased Area of Effect if you've Killed Recently",
+   "(5-10)% Surpassing chance for Slam Skills you use yourself to cause an Aftershock",
+   "(5-10)% increased Strength",
+   "Adds (40-60) to (70-90) Physical Damage"
+  ],
+  "Snakepit": [
+   "(5-10)% chance for Spell Skills to fire 2 additional Projectiles",
+   "(-30-30)% reduced Mana Cost Efficiency",
+   "Meta Skills gain (-30-30)% reduced Energy",
+   "(-30-30)% reduced Projectile Speed for Spell Skills",
+   "Skills have (5-10)% chance to not remove Elemental Infusions but still count as consuming them"
+  ],
+  "The Vertex": [
+   "(5-10)% increased Attributes",
+   "(13-17)% increased Mana Cost Efficiency",
+   "(20-30)% increased chance to inflict Ailments",
+   "+(3-5) to Level of all Curse Skills"
+  ],
+  "Mahuxotl's Machination": [
+   "(33-66)% faster start of Energy Shield Recharge",
+   "+(33-66)% of Armour also applies to Elemental Damage"
+  ],
+  "Rathpith Globe": [
+   "(8-15)% increased Life Cost Efficiency",
+   "Non-Channelling Spells have 3% increased Magnitude of Ailments per 100 maximum Life",
+   "Non-Channelling Skills have 3% increased Spell Critical Hit Chance per 100 maximum Mana",
+   "Non-Channelling Skills deal 6% increased Spell Damage per 100 maximum Mana"
+  ],
+  "Drillneck": [
+   "(16-24)% increased Projectile Speed",
+   "(100-150)% increased Evasion Rating while Sprinting",
+   "Arrows Pierce 1 additional Targets"
+  ],
+  "Zerphi's Serape": [
+   "(15-30)% increased Presence Area of Effect",
+   "+(90-120) to maximum Energy Shield",
+   "Eat a Soul when you Hit a Unique Enemy, no more than once every 0.5 seconds",
+   "(-30-30)% reduced Cost Efficiency"
+  ],
+  "Belly of the Beast": [
+   "(15-30)% increased Life Flask Charges gained",
+   "(25-50)% increased Life Recovery from Flasks",
+   "(5-10)% of Thorns Damage Leeched as Life",
+   "+(220-320) to Armour"
+  ],
+  "The Covenant": [
+   "(10-25)% increased Life Cost Efficiency",
+   "(5-10)% increased maximum Life",
+   "Regenerate (1-3)% of maximum Life per second"
+  ],
+  "Cornathaum": [
+   "(100-150)% increased Armour and Energy Shield",
+   "(5-10)% increased Quantity of Gold Dropped by Slain Enemies",
+   "Increases and Reductions to Light Radius also apply to Area of Effect at (25-50)% of their value"
+  ],
+  "Atziri's Contempt": [
+   "(100-150)% increased Elemental Damage with Attacks",
+   "+(2-4)% to Critical Hit Chance",
+   "Hits have (15-30)% chance to treat Enemy Monster Elemental Resistance values as inverted",
+   "Projectiles have (50-75)% chance to Fork if you've dealt a Melee Hit in the past eight seconds"
+  ],
+  "Atziri's Splendour": [
+   "(10-20)% increased Cost Efficiency",
+   "(10-20)% increased effect of Socketed Soul Cores",
+   "+(100-200) to Armour",
+   "+(100-200) to Evasion Rating",
+   "+(66-100) to maximum Energy Shield",
+   "This item gains bonuses from Socketed Soul Cores as though it was also Boots",
+   "This item gains bonuses from Socketed Soul Cores as though it was also Gloves",
+   "This item gains bonuses from Socketed Soul Cores as though it was also a Helmet"
+  ],
+  "Shackles of the Wretched": [
+   "(10-20)% increased Curse Magnitudes",
+   "(10-20)% increased Freeze Duration on Enemies",
+   "(20-40)% increased Ignite Magnitude",
+   "(20-40)% increased Magnitude of Shock you inflict",
+   "(20-40)% increased Magnitude of Chill you inflict",
+   "(10-15)% increased Damage per Curse on you"
+  ],
+  "Redflare Conduit": [
+   "(150-300)% increased Evasion and Energy Shield",
+   "Recover (2-5)% of maximum Mana when you consume a Power Charge",
+   "Gain a Power Charge every Second if you haven't lost Power Charges Recently",
+   "(25-50)% reduced effect of Shock on you"
+  ],
+  "The Adorned": [
+   "(-30-30)% reduced Global Physical Damage",
+   "(3-29)% increased Effect of Jewel Socket Passive Skills\ncontaining Corrupted Rare Jewels",
+   "(-30-30)% reduced Fire Damage",
+   "(-30-30)% reduced Cold Damage",
+   "(-30-30)% reduced Lightning Damage",
+   "(-30-30)% reduced Chaos Damage",
+   "(-30-30)% reduced Armour",
+   "(-30-30)% reduced Evasion Rating",
+   "(-30-30) to maximum Energy Shield",
+   "Minions deal (-30-30)% reduced Damage"
+  ],
+  "Hateforge": [
+   "25% increased Attack Speed",
+   "+(8-10) maximum Rage if you've used a Skill that Requires Glory in the past 20 seconds",
+   "(12-16)% chance that if you would gain Rage on Hit, you instead gain up to your maximum Rage"
+  ],
+  "Atziri's Rule": [
+   "(10-25)% chance for Spell Skills to fire 2 additional Projectiles",
+   "(10-20)% increased Life Cost Efficiency",
+   "(10-15)% of Maximum Life Converted to Energy Shield",
+   "5% of Spell Damage Leeched as Life"
+  ],
+  "Atziri's Step": [
+   "(15-25)% increased Deflection Rating while moving",
+   "+(50-150) to Evasion Rating",
+   "Glancing Blows"
+  ],
+  "Flesh Crucible": [
+   "Random 1 Keystone Passive Skill [1,38]",
+   "(10-20)% less Damage",
+   "(10-20)% less Armour, Evasion and Energy Shield",
+   "(10-20)% less maximum Life",
+   "(10-20)% less maximum Mana",
+   "(10-20)% less Movement Speed",
+   "(10-20)% less Spirit"
+  ],
+  "The Flesh Poppet": [
+   "+(2-4)% to Critical Hit Chance",
+   "Adds (41-47) to (53-61) Physical Damage",
+   "Gain (25-40)% of Damage as Extra Fire Damage"
+  ]
+ },
+ "upgrades": [
+  {
+   "text": "Loads 2 additional bolts",
+   "on": [
+    "crossbow"
+   ]
+  },
+  {
+   "text": "Bow Attacks fire 2 additional Arrows",
+   "on": [
+    "bow"
+   ]
+  },
+  {
+   "text": "Projectiles have (20-40)% additional chance to Chain",
+   "on": []
+  },
+  {
+   "text": "Skills which create Fissures have a (20-40)% chance to create an additional Fissure",
+   "on": []
+  },
+  {
+   "text": "(6-9)% additional Physical Damage Reduction",
+   "on": [
+    "body_armour"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Damage",
+   "on": [
+    "ring",
+    "quiver"
+   ]
+  },
+  {
+   "text": "Allies in your Presence deal (50-75)% increased Damage",
+   "on": [
+    "sceptre"
+   ]
+  },
+  {
+   "text": "Allies in your Presence have (30-45)% increased Critical Damage Bonus",
+   "on": [
+    "sceptre"
+   ]
+  },
+  {
+   "text": "Allies in your Presence have (15-25)% increased Attack Speed",
+   "on": [
+    "sceptre"
+   ]
+  },
+  {
+   "text": "Allies in your Presence have (15-25)% increased Cast Speed",
+   "on": [
+    "sceptre"
+   ]
+  },
+  {
+   "text": "+(15-35)% to all Elemental Resistances",
+   "on": [
+    "ring",
+    "amulet"
+   ]
+  },
+  {
+   "text": "+(30-50)% of Armour also applies to Elemental Damage",
+   "on": []
+  },
+  {
+   "text": "Break (25-40)% increased Armour",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Magnitude of Bleeding you inflict",
+   "on": []
+  },
+  {
+   "text": "(30-50)% increased Blind Effect",
+   "on": []
+  },
+  {
+   "text": "Projectiles have (25-40)% chance to Chain an additional time from terrain",
+   "on": [
+    "quiver"
+   ]
+  },
+  {
+   "text": "Bolts fired by Crossbow Attacks have (10-20)% chance to not expend Ammunition",
+   "on": []
+  },
+  {
+   "text": "+(50-75)% Surpassing chance to Pierce a target",
+   "on": [
+    "quiver"
+   ]
+  },
+  {
+   "text": "+(31-47)% to Chaos Resistance",
+   "on": [
+    "body_armour",
+    "ring"
+   ]
+  },
+  {
+   "text": "Charms gain (0.33-0.58) charges per Second",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "(15-30)% increased Charm Charges gained",
+   "on": []
+  },
+  {
+   "text": "(15-30)% increased Duration",
+   "on": []
+  },
+  {
+   "text": "(25-50)% chance to inflict Exposure on Hit",
+   "on": []
+  },
+  {
+   "text": "Damage Penetrates (25-40)% Cold Resistance",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "+(50-75)% to Cold Resistance",
+   "on": [
+    "boots",
+    "belt"
+   ]
+  },
+  {
+   "text": "(30-50)% increased Critical Damage Bonus",
+   "on": [
+    "ring",
+    "quiver"
+   ]
+  },
+  {
+   "text": "(10-20)% of Damage is taken from Mana before Life",
+   "on": []
+  },
+  {
+   "text": "(10-20)% of Damage taken Recouped as Life",
+   "on": []
+  },
+  {
+   "text": "(25-35)% of Damage taken Recouped as Life",
+   "on": [
+    "body_armour"
+   ]
+  },
+  {
+   "text": "(25-35)% of Damage taken Recouped as Mana",
+   "on": [
+    "body_armour"
+   ]
+  },
+  {
+   "text": "(10-20)% of Damage Taken Recouped as Life, Mana and Energy Shield",
+   "on": []
+  },
+  {
+   "text": "Prevent +(2-3)% of Damage from Deflected Hits",
+   "on": []
+  },
+  {
+   "text": "(5-10)% of Damage taken from Deflected Hits Recouped as Life",
+   "on": []
+  },
+  {
+   "text": "+(35-50) to Dexterity",
+   "on": [
+    "belt",
+    "ring",
+    "amulet"
+   ]
+  },
+  {
+   "text": "(35-50)% faster start of Energy Shield Recharge",
+   "on": []
+  },
+  {
+   "text": "Gain Deflection Rating equal to (30-50)% of Evasion Rating",
+   "on": []
+  },
+  {
+   "text": "Damage Penetrates (25-40)% Fire Resistance",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "+(50-75)% to Fire Resistance",
+   "on": [
+    "boots",
+    "belt"
+   ]
+  },
+  {
+   "text": "(15-30)% increased Mana Recovery from Flasks",
+   "on": []
+  },
+  {
+   "text": "(50-75)% increased Freeze Buildup",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Freeze Duration on Enemies",
+   "on": []
+  },
+  {
+   "text": "(40-55) Life gained when you Block",
+   "on": [
+    "shield"
+   ]
+  },
+  {
+   "text": "(20-30) Mana gained when you Block",
+   "on": [
+    "shield"
+   ]
+  },
+  {
+   "text": "(30-50)% Global chance to Blind Enemies on Hit",
+   "on": []
+  },
+  {
+   "text": "+2 to Level of all Chaos Spell Skills",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "+2 to Level of all Cold Spell Skills",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Deflection Rating",
+   "on": []
+  },
+  {
+   "text": "+(1-2) to Level of all Elemental Skills",
+   "on": []
+  },
+  {
+   "text": "+2 to Level of all Fire Spell Skills",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(15-30)% increased Life Recovery from Flasks",
+   "on": []
+  },
+  {
+   "text": "+(2-3) to Level of all Cold Spell Skills",
+   "on": []
+  },
+  {
+   "text": "+(2-3) to Level of all Fire Spell Skills",
+   "on": []
+  },
+  {
+   "text": "+(2-3) to Level of all Lightning Spell Skills",
+   "on": []
+  },
+  {
+   "text": "+(2-3) to Level of all Physical Spell Skills",
+   "on": []
+  },
+  {
+   "text": "Equipment and Skill Gems have (10-20)% reduced Attribute Requirements",
+   "on": []
+  },
+  {
+   "text": "+2 to Level of all Lightning Spell Skills",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "Attacks have (30-50)% chance to Maim on Hit",
+   "on": []
+  },
+  {
+   "text": "+2 to Level of all Melee Skills",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "+2 to Level of all Minion Skills",
+   "on": [
+    "helmet"
+   ]
+  },
+  {
+   "text": "+2 to Level of all Physical Spell Skills",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "+2 to Level of all Skills",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "+10% to Quality of all Skills",
+   "on": []
+  },
+  {
+   "text": "(15-30)% increased Quantity of Gold Dropped by Slain Enemies",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Reservation Efficiency of Herald Skills",
+   "on": []
+  },
+  {
+   "text": "(45-65)% increased Ignite Magnitude",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Ignite Magnitude",
+   "on": []
+  },
+  {
+   "text": "+(150-300) to Accuracy Rating",
+   "on": [
+    "helmet",
+    "quiver"
+   ]
+  },
+  {
+   "text": "(20-35)% increased Cast Speed",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(40-60)% increased maximum Energy Shield",
+   "on": [
+    "belt"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Evasion Rating",
+   "on": [
+    "belt"
+   ]
+  },
+  {
+   "text": "(50-75)% increased Freeze Threshold",
+   "on": [
+    "boots"
+   ]
+  },
+  {
+   "text": "+(120-160) to maximum Life",
+   "on": [
+    "body_armour",
+    "belt"
+   ]
+  },
+  {
+   "text": "+(80-100) to maximum Mana",
+   "on": [
+    "focus",
+    "quiver",
+    "ring"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Armour",
+   "on": [
+    "belt"
+   ]
+  },
+  {
+   "text": "(8-16)% increased Skill Speed",
+   "on": [
+    "ring",
+    "quiver"
+   ]
+  },
+  {
+   "text": "+(40-50) to Spirit",
+   "on": [
+    "helmet"
+   ]
+  },
+  {
+   "text": "(50-75)% increased Stun Threshold",
+   "on": [
+    "boots"
+   ]
+  },
+  {
+   "text": "+(35-50) to Intelligence",
+   "on": [
+    "belt",
+    "ring",
+    "amulet"
+   ]
+  },
+  {
+   "text": "(25-35)% increased Rarity of Items found",
+   "on": [
+    "ring",
+    "amulet"
+   ]
+  },
+  {
+   "text": "+(10-13)% to Chaos Resistance",
+   "on": []
+  },
+  {
+   "text": "+(15-20)% to Cold Resistance",
+   "on": []
+  },
+  {
+   "text": "+(14-16) to Dexterity",
+   "on": []
+  },
+  {
+   "text": "+(15-20)% to Fire Resistance",
+   "on": []
+  },
+  {
+   "text": "+(14-16) to Intelligence",
+   "on": []
+  },
+  {
+   "text": "+(15-20)% to Lightning Resistance",
+   "on": []
+  },
+  {
+   "text": "+(14-16) to Strength",
+   "on": []
+  },
+  {
+   "text": "Life Flasks gain (0.33-0.58) charges per Second",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "Gain (40-55) Life per enemy killed",
+   "on": [
+    "wand",
+    "staff",
+    "quiver"
+   ]
+  },
+  {
+   "text": "Leech 9% of Physical Attack Damage as Life",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "(10-20)% increased Life Recovery rate",
+   "on": []
+  },
+  {
+   "text": "(35-50)% increased Life Regeneration rate",
+   "on": [
+    "helmet",
+    "ring"
+   ]
+  },
+  {
+   "text": "Damage Penetrates (25-40)% Lightning Resistance",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "+(50-75)% to Lightning Resistance",
+   "on": [
+    "boots",
+    "belt"
+   ]
+  },
+  {
+   "text": "Adds (27-31) to (42-48) Chaos damage",
+   "on": [
+    "bow",
+    "one_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (40-46) to (67-75) Chaos damage",
+   "on": [
+    "two_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (28-42) to (53-69) Cold Damage",
+   "on": [
+    "bow",
+    "one_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (51-57) to (88-96) Cold Damage",
+   "on": [
+    "two_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (30-44) to (55-72) Fire Damage",
+   "on": [
+    "bow",
+    "one_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (73-80) to (91-101) Fire Damage",
+   "on": [
+    "two_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (1-2) to (79-103) Lightning Damage",
+   "on": [
+    "bow",
+    "one_hand_weapon"
+   ]
+  },
+  {
+   "text": "Adds (1-3) to (131-141) Lightning Damage",
+   "on": [
+    "two_hand_weapon"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Block chance",
+   "on": [
+    "shield"
+   ]
+  },
+  {
+   "text": "(25-50)% chance to inflict Bleeding on Hit",
+   "on": []
+  },
+  {
+   "text": "(25-50)% chance to Blind Enemies on hit",
+   "on": []
+  },
+  {
+   "text": "(25-50)% chance to Maim on Hit",
+   "on": [
+    "bow",
+    "crossbow"
+   ]
+  },
+  {
+   "text": "(25-50)% chance to Poison on Hit with this weapon",
+   "on": []
+  },
+  {
+   "text": "+(15-25)% to Critical Damage Bonus",
+   "on": [
+    "weapon"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Armour and Energy Shield",
+   "on": [
+    "str_int_armour"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Armour and Evasion",
+   "on": [
+    "str_dex_armour"
+   ]
+  },
+  {
+   "text": "(12-16)% increased Attack Speed",
+   "on": [
+    "weapon"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Energy Shield",
+   "on": [
+    "int_armour"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Evasion and Energy Shield",
+   "on": [
+    "dex_int_armour"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Evasion Rating",
+   "on": [
+    "dex_armour"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Physical Damage",
+   "on": [
+    "weapon"
+   ]
+  },
+  {
+   "text": "(40-60)% increased Armour",
+   "on": [
+    "str_armour"
+   ]
+  },
+  {
+   "text": "(35-45)% increased Spirit",
+   "on": [
+    "sceptre"
+   ]
+  },
+  {
+   "text": "Grants (4-6) Rage on Hit",
+   "on": [
+    "mace",
+    "sword",
+    "axe",
+    "flail",
+    "warstaff",
+    "dagger",
+    "spear"
+   ]
+  },
+  {
+   "text": "Causes (50-75)% increased Stun Buildup",
+   "on": [
+    "mace",
+    "sword",
+    "axe",
+    "flail",
+    "warstaff",
+    "dagger",
+    "spear"
+   ]
+  },
+  {
+   "text": "(20-40)% increased Melee Strike Range with this weapon",
+   "on": [
+    "mace",
+    "sword",
+    "axe",
+    "flail",
+    "warstaff",
+    "dagger",
+    "spear"
+   ]
+  },
+  {
+   "text": "Mana Flasks gain (0.33-0.58) charges per Second",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "Gain (20-30) Mana per enemy killed",
+   "on": [
+    "wand",
+    "staff",
+    "quiver"
+   ]
+  },
+  {
+   "text": "Leech 6% of Physical Attack Damage as Mana",
+   "on": [
+    "amulet"
+   ]
+  },
+  {
+   "text": "(10-20)% increased Mana Recovery rate",
+   "on": []
+  },
+  {
+   "text": "(35-50)% increased Mana Regeneration Rate",
+   "on": [
+    "helmet",
+    "ring"
+   ]
+  },
+  {
+   "text": "+(4-5)% to maximum Block chance",
+   "on": [
+    "shield"
+   ]
+  },
+  {
+   "text": "+(1-3)% to Maximum Chaos Resistance",
+   "on": []
+  },
+  {
+   "text": "+(4-5)% to Maximum Cold Resistance",
+   "on": [
+    "helmet"
+   ]
+  },
+  {
+   "text": "+2% to all Maximum Elemental Resistances",
+   "on": [
+    "body_armour",
+    "amulet"
+   ]
+  },
+  {
+   "text": "+2 to Maximum Endurance Charges",
+   "on": [
+    "belt"
+   ]
+  },
+  {
+   "text": "+(4-5)% to Maximum Fire Resistance",
+   "on": [
+    "belt"
+   ]
+  },
+  {
+   "text": "+2 to Maximum Frenzy Charges",
+   "on": [
+    "gloves"
+   ]
+  },
+  {
+   "text": "(5-10)% of Maximum Life Converted to Energy Shield",
+   "on": []
+  },
+  {
+   "text": "+(4-5)% to Maximum Lightning Resistance",
+   "on": [
+    "boots"
+   ]
+  },
+  {
+   "text": "+2 to Maximum Power Charges",
+   "on": [
+    "helmet"
+   ]
+  },
+  {
+   "text": "+(5-10) to Maximum Rage",
+   "on": []
+  },
+  {
+   "text": "Strikes deal Splash Damage",
+   "on": []
+  },
+  {
+   "text": "Meta Skills have (20-30)% increased Reservation Efficiency",
+   "on": []
+  },
+  {
+   "text": "(20-40)% increased Minion Duration",
+   "on": []
+  },
+  {
+   "text": "(20-30)% increased Reservation Efficiency of Minion Skills",
+   "on": []
+  },
+  {
+   "text": "(10-15)% increased Movement Speed",
+   "on": [
+    "boots"
+   ]
+  },
+  {
+   "text": "Gain (20-35)% of Damage as Extra Chaos Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (20-35)% of Damage as Extra Cold Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (20-35)% of Damage as Extra Fire Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (20-35)% of Damage as Extra Lightning Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (20-35)% of Damage as Extra Physical Damage",
+   "on": []
+  },
+  {
+   "text": "+(1-2) to Level of all Spell Skills",
+   "on": []
+  },
+  {
+   "text": "(5-10)% increased Attributes",
+   "on": []
+  },
+  {
+   "text": "(3-6)% increased Attributes",
+   "on": []
+  },
+  {
+   "text": "(5-10)% increased Dexterity",
+   "on": []
+  },
+  {
+   "text": "(5-10)% increased Intelligence",
+   "on": []
+  },
+  {
+   "text": "(5-10)% increased Strength",
+   "on": []
+  },
+  {
+   "text": "(10-20)% of Damage taken Recouped as Mana",
+   "on": []
+  },
+  {
+   "text": "(10-20)% of Leech is Instant",
+   "on": []
+  },
+  {
+   "text": "(20-30)% reduced Physical Damage taken over time",
+   "on": []
+  },
+  {
+   "text": "(3-6)% of Physical Damage from Hits taken as Chaos Damage",
+   "on": []
+  },
+  {
+   "text": "(3-6)% of Physical Damage from Hits taken as Cold Damage",
+   "on": []
+  },
+  {
+   "text": "(3-6)% of Physical Damage from Hits taken as Fire Damage",
+   "on": []
+  },
+  {
+   "text": "(3-6)% of Physical damage from Hits taken as Lightning damage",
+   "on": []
+  },
+  {
+   "text": "(3-6)% of Physical Damage from Hits taken as Damage of a Random Element",
+   "on": []
+  },
+  {
+   "text": "(40-60)% increased Magnitude of Poison you inflict",
+   "on": []
+  },
+  {
+   "text": "(30-60)% increased Presence Area of Effect",
+   "on": []
+  },
+  {
+   "text": "(20-40)% increased Projectile Speed",
+   "on": []
+  },
+  {
+   "text": "(20-30)% reduced Chill Duration on you",
+   "on": []
+  },
+  {
+   "text": "(20-30)% reduced Magnitude of Ignite on you",
+   "on": []
+  },
+  {
+   "text": "(30-50)% reduced Attribute Requirements",
+   "on": [
+    "weapon",
+    "wand",
+    "staff",
+    "sceptre"
+   ]
+  },
+  {
+   "text": "(20-30)% reduced effect of Shock on you",
+   "on": []
+  },
+  {
+   "text": "(25-50)% increased Magnitude of Shock you inflict",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(20-30)% increased Magnitude of Shock you inflict",
+   "on": []
+  },
+  {
+   "text": "(10-20)% increased Slowing Potency of Debuffs on You",
+   "on": []
+  },
+  {
+   "text": "(40-50)% reduced Slowing Potency of Debuffs on You",
+   "on": [
+    "boots"
+   ]
+  },
+  {
+   "text": "(25-35)% chance for Spell Skills to fire 2 additional Projectiles",
+   "on": []
+  },
+  {
+   "text": "(50-75)% increased Critical Hit Chance for Spells",
+   "on": [
+    "wand",
+    "staff"
+   ]
+  },
+  {
+   "text": "(60-90)% increased Critical Spell Damage Bonus",
+   "on": []
+  },
+  {
+   "text": "(120-180)% increased Spell Damage",
+   "on": [
+    "staff"
+   ]
+  },
+  {
+   "text": "(60-90)% increased Spell Damage",
+   "on": [
+    "wand",
+    "focus"
+   ]
+  },
+  {
+   "text": "(30-50)% chance to Hinder Enemies on Hit with Spells",
+   "on": []
+  },
+  {
+   "text": "+(35-50) to Strength",
+   "on": [
+    "belt",
+    "ring",
+    "amulet"
+   ]
+  },
+  {
+   "text": "Temporary Minion Skills have +2 to Limit of Minions summoned",
+   "on": []
+  },
+  {
+   "text": "+(0.05-0.1)% to Thorns Critical Hit Chance",
+   "on": []
+  },
+  {
+   "text": "(100-150)% increased Thorns damage",
+   "on": [
+    "body_armour",
+    "shield"
+   ]
+  },
+  {
+   "text": "(100-150)% increased Thorns damage if you've Blocked Recently",
+   "on": []
+  },
+  {
+   "text": "Gain Physical Thorns damage equal to (0.05-0.1)% of Item Armour on Equipped Body Armour",
+   "on": []
+  },
+  {
+   "text": "Gain (35-50)% of Damage as Extra Chaos Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (35-50)% of Damage as Extra Cold Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (35-50)% of Damage as Extra Fire Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (35-50)% of Damage as Extra Lightning Damage",
+   "on": []
+  },
+  {
+   "text": "Gain (35-50)% of Damage as Extra Physical Damage",
+   "on": []
+  },
+  {
+   "text": "+(3-4) to Level of all Spell Skills",
+   "on": []
+  },
+  {
+   "text": "(60-90)% increased Elemental Damage with Attacks",
+   "on": [
+    "bow",
+    "one_hand_weapon"
+   ]
+  },
+  {
+   "text": "(120-150)% increased Elemental Damage with Attacks",
+   "on": [
+    "two_hand_weapon"
+   ]
+  }
+ ],
+ "headhunter": [
+  "When stealing (1-73), instead gain a random Abyss Modifier for 20 seconds",
+  "When stealing (1-73), instead become possessed by a random Azmerian Spirit for 20 seconds",
+  "When stealing (1-73), instead gain a random Rare Monster Modifier for 20 seconds",
+  "When stealing (1-73), instead gain a random Runic Modifier for 20 seconds",
+  "When stealing (1-73), instead gain a random Shrine buff for 20 seconds"
+ ]
+}

@@ -36,7 +36,7 @@ test("Maven's Orrery: hover and click a version to price it, and back", async ({
   const ground = () => uber.evaluate(el => getComputedStyle(el).backgroundColor)
   const before = await ground()
   await uber.hover()
-  await expect(uber).toHaveCSS('cursor', 'pointer')
+  await expect(uber).toHaveCSS('cursor', /pointer$/) // the overlay's own hand, or the plain one
   await expect.poll(ground).not.toBe(before)
   await overlay.snap('orrery uber hovered')
 

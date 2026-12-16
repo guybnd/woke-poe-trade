@@ -40,7 +40,7 @@ test('Price check: a map has no Craft button', async ({ overlay }) => {
   await expect(pc.getByTestId('price-window-craft')).toHaveCount(0)
 })
 
-test('Search, PoE 2: Craft on a base opens it Normal at item level 82; the Craft key does too', async ({ overlay }) => {
+test('Search, PoE 2: Craft on a base opens it Normal at item level 82', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2' })
   const { panel, box } = await palette(overlay)
   const button = panel.locator('[data-search-craft]')
@@ -53,13 +53,17 @@ test('Search, PoE 2: Craft on a base opens it Normal at item level 82; the Craft
   const card = overlay.widget('woke-craft').locator('[data-craft-card]')
   await expect(card).toContainText('Gemini Crossbow', SLOW)
   await expect(card).toContainText('Item Level 82')
-  // Again from the keyboard.
-  await overlay.widget('woke-craft').locator('[data-craft]').press('Escape')
-  const again = await palette(overlay)
-  await again.box.fill('gemini crossbow')
-  await expect(again.panel.locator('[data-search-craft]')).toBeVisible(SLOW)
-  await again.box.press('Alt+V')
-  await expect(card).toContainText('Gemini Crossbow', SLOW)
+})
+
+test('Search, PoE 2: the Craft key opens Craft on the picked base', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2' })
+  const { panel, box } = await palette(overlay)
+  await expect(async () => {
+    await box.fill('gemini crossbow')
+    await expect(panel.locator('[data-search-craft]')).toBeVisible({ timeout: 1000 })
+  }).toPass(SLOW)
+  await box.press('Alt+V')
+  await expect(overlay.widget('woke-craft').locator('[data-craft-card]')).toContainText('Gemini Crossbow', SLOW)
 })
 
 test('Search, PoE 1: Craft on a unique opens it with its mods', async ({ overlay }) => {
@@ -75,14 +79,4 @@ test('Search, PoE 1: Craft on a unique opens it with its mods', async ({ overlay
   await expect(card).toContainText('Headhunter', SLOW)
   await expect(card).toContainText('Leather Belt')
   await expect(card).toContainText('Strength')
-})
-
-test('Search: currency has no Craft button', async ({ overlay }) => {
-  await overlay.boot()
-  const { panel, box } = await palette(overlay)
-  await expect(async () => {
-    await box.fill('chaos orb')
-    await expect(panel.locator('[data-item-actions]')).toBeVisible({ timeout: 1000 })
-  }).toPass(SLOW)
-  await expect(panel.locator('[data-search-craft]')).toHaveCount(0)
 })

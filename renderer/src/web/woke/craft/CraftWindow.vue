@@ -334,7 +334,8 @@ import { usePrice } from '../shared/price'
 import type { CraftWidget } from './widget'
 import type { CraftPress } from './early'
 import { ModPool, loadCraftModFile, template, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen } from './pool'
-import { matchMods, poe1KindOf, readCraftItem, gameClassOf, type KindOf } from './item'
+import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type KindOf } from './item'
+import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { press as pressOrb, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
@@ -386,6 +387,8 @@ const hoverRune = shallowRef<Rune | null>(null)
 const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
 const runes = shallowRef<Rune[]>([])
 const enchants = shallowRef<string[]>([])
+// PoE 2's special corruption data (special.ts), loaded once.
+const special = shallowRef<SpecialData | null>(null)
 const weaponBase = shallowRef<WeaponBase | null>(null)
 const defenceBase = shallowRef<DefenceBase | null>(null)
 let kindOf: KindOf | null = null
@@ -422,6 +425,12 @@ async function read (p: CraftPress) {
   pool.value = pl
   copy.value = p.clipboard
   const start = simItemOf(matchMods(raw, pl), game === 'poe2' ? parsed.runeSockets ?? 0 : 0, parsed.runeMods ?? [])
+  // A corrupted copy's enchantments: two make it twice corrupted.
+  if (game === 'poe2' && raw.corrupted) {
+    const [e1, e2] = enchantLines(p.clipboard)
+    start.enchant = e1 ?? null
+    start.enchant2 = e2 ?? null
+  }
   weaponBase.value = weaponBaseOf(p.clipboard, [...modLines(start), ...start.runeLines])
   defenceBase.value = weaponBase.value ? null : defenceBaseOf(p.clipboard, [...modLines(start), ...start.runeLines], implicitLines(p.clipboard))
   steps.value = [{ item: start, label: 'Your item', note: 'The item as you copied it', odds: '' }]
@@ -447,6 +456,9 @@ async function loadPoe2Extras (itemClass: string) {
     const cls = gameClassOf(itemClass)
     enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
   } catch { enchants.value = [] }
+  try {
+    special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
+  } catch { special.value = null }
 }
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
@@ -498,6 +510,8 @@ const railActions = computed(() => {
     if (a.op === 'desecrate') return a.name.startsWith(i.itemLevel <= 64 ? 'Gnawed' : 'Preserved') && !!a.classes?.test(i.itemClass) && a.takes.includes(i.rarity)
     // Architect's Orb: only once the item is corrupted.
     if (a.op === 'architect') return i.corrupted
+    // The Vaal Cultivation Orb and the Orbs of Sacrifice: only on a corrupted item they take.
+    if (a.op === 'cultivate' || a.op === 'sacrifice') return i.corrupted && a.takes.includes(i.rarity) && (!a.classes || a.classes.test(i.itemClass))
     return !a.id.includes(':') && a.takes.includes(i.rarity)
   })
 })
@@ -532,7 +546,7 @@ function pick (id: string) {
   props.config.action = id
   // Each currency opens what it does: the Vaal Orb its outcomes (unfolded), the
   // Divine Orb the rolls, a bone the desecrated pool; the rest the mod lists.
-  if (a?.op === 'corrupt' || a?.op === 'architect') {
+  if (a?.op === 'corrupt' || a?.op === 'architect' || a?.op === 'cultivate' || a?.op === 'sacrifice') {
     tab.value = 'corrupt'
     const next = { ...open.value }
     for (const o of corruptList.value) if (o.list) next[`vaal|${o.id}`] = true
@@ -666,7 +680,7 @@ const outcome = computed<Outcome | null>(() => {
   if (essence.value) return essenceOutcome(i, p, essence.value, a, activeOmens.value)
   return outcomeOf(i, p, a, activeOmens.value)
 })
-const canUse = computed(() => !!outcome.value?.ok && !item.value?.destroyed && (!item.value?.corrupted || action.value?.op === 'architect'))
+const canUse = computed(() => !!outcome.value?.ok && !item.value?.destroyed && (!item.value?.corrupted || ['architect', 'cultivate', 'sacrifice'].includes(action.value?.op ?? '')))
 
 // A Greater or Perfect orb on a low item: how much is left for it to roll.
 const addsOf = (o: Outcome) => [...o.adds.prefix, ...o.adds.suffix].filter(l => l.tiers.some(t => t.chance))
@@ -702,7 +716,7 @@ function use () {
   if (!i || !p || !a) return
   const r = essence.value
     ? pressEssence(i, p, essence.value, a, activeOmens.value, Math.random)
-    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, shape: shape.value })
+    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, shape: shape.value, special: special.value })
   if (!r) return
   push({ item: r.item, label: shortName(a), note: r.note, odds: r.odds, used: a.name })
 }
@@ -893,16 +907,31 @@ const bones = computed(() => ({
   suffix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'suffix') : []
 }))
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
-const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0))
+const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
 // The Corruption tab: the Vaal Orb's outcomes, or once corrupted the Architect's Orb's.
 const architectNow = computed(() => action.value?.op === 'architect' || (!!item.value?.corrupted && game === 'poe2'))
-const corruptList = computed<Array<{ id: string, label: string, list?: string[] }>>(() => architectNow.value
-  ? [
-      { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: enchants.value.filter(e => e !== item.value?.enchant) },
-      { id: 'arch-destroy', label: 'The item is destroyed' }
-    ].filter(o => o.id !== 'arch-enchant' || o.list?.length)
-  : corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length))
-const corruptBadge = computed(() => architectNow.value ? 'Architect' : 'Vaal')
+const corruptList = computed<Array<{ id: string, label: string, list?: string[] }>>(() => {
+  const i = item.value
+  const op = action.value?.op
+  if (op === 'cultivate' && i) {
+    const own = special.value?.cultivation[i.name]
+    return own
+      ? [{ id: 'cult', label: '1 or 2 of its modifiers replaced from its own pool', list: own }]
+      : [{ id: 'cult-other', label: "Not a Vaal unique: replaced by another corrupted unique of its class (which one isn't in our data)" }]
+  }
+  if (op === 'sacrifice' && i) {
+    const up = (e: string | null | undefined) => e && special.value ? upgradeOf(special.value, e, i.itemClass) : null
+    const ups = [i.enchant, i.enchant2].filter((e): e is string => !!e).map(e => `${e}  →  ${up(e) ?? 'its upgrade (not in our data)'}`)
+    return [{ id: 'sac', label: 'Its corruption enchantment upgraded, and a random modifier removed', list: ups }]
+  }
+  return architectNow.value
+    ? [
+        { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: enchants.value.filter(e => e !== item.value?.enchant) },
+        { id: 'arch-destroy', label: 'The item is destroyed' }
+      ].filter(o => o.id !== 'arch-enchant' || o.list?.length)
+    : corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length)
+})
+const corruptBadge = computed(() => ({ cultivate: 'Cultivation', sacrifice: 'Sacrifice' } as Record<string, string>)[action.value?.op ?? ''] ?? (architectNow.value ? 'Architect' : 'Vaal'))
 
 const tabs = computed(() => {
   const i = item.value

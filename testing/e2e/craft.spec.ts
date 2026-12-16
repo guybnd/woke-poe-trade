@@ -236,6 +236,21 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   await expect(card.locator('[data-craft-corrupted]')).toHaveText('Twice Corrupted')
 })
 
+test('Craft, PoE 2: a corrupted unique takes a Vaal Cultivation Orb; one that is no Vaal unique is replaced', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/UniqueItem.txt', 'poe2')
+  const card = win.locator('[data-craft-card]')
+  await expect(win.locator('[data-craft-action="cultivate"]')).toHaveCount(0)
+  await win.locator('[data-craft-action="vaal"]').click()
+  await win.locator('[data-craft-use]').click()
+  await expect(card).toContainText('Corrupted')
+  await win.locator('[data-craft-action="cultivate"]').click()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'Not a Vaal unique' })).toBeVisible()
+  await win.locator('[data-craft-use]').click()
+  await expect(card.locator('[data-craft-destroyed]')).toHaveText('Replaced')
+  // The Orbs of Sacrifice take rares only: none on a unique.
+  await expect(win.locator('[data-craft-action^="sacrifice-"]')).toHaveCount(0)
+})
+
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2' })
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)

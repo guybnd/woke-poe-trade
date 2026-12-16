@@ -104,6 +104,13 @@ export function readItemMods (text: string): ItemMod[] {
   return out
 }
 
+/** The corruption enchantments on a copy: "(enchant)" lines, not an anointment's "Allocates". */
+export function enchantLines (text: string): string[] {
+  return text.split(/\r?\n/).map(l => l.trim())
+    .filter(l => / \(enchant\)$/.test(l) && !/^Allocates /.test(l))
+    .map(l => l.replace(/ \(enchant\)$/, ''))
+}
+
 /** An item's kind of gear in the data ("Helmets_str_int"), or null. PoE 2's
  *  is poe2/kind.ts, loaded on demand. */
 export type KindOf = (item: ParsedItem, file: CraftModFile) => string | null
