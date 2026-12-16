@@ -741,7 +741,8 @@ function totalsOf (i: SimItem) {
   if (d) for (const k of defenceBase.value!.has) out.push({ key: k, label: { ar: 'Armour', ev: 'Evasion', es: 'Energy Shield' }[k], value: d[k] })
   return [...out.filter(x => x.value), ...lineTotals(lines)]
 }
-const divineStats = computed(() => tab.value === 'rolls' && item.value ? divineOutcome(item.value, totalsOf, Math.random) : [])
+// Only the totals a Divine can move.
+const divineStats = computed(() => tab.value === 'rolls' && item.value ? divineOutcome(item.value, totalsOf, Math.random).filter(s => s.best - s.worst > 0.05) : [])
 const fmt = (key: string, v: number) => key.endsWith('dps') ? v.toFixed(1) : String(Math.round(v))
 const placeColour = (p: number) => p >= 0.8 ? 'var(--w-up)' : p <= 0.25 ? 'var(--w-down)' : 'var(--w-accent)'
 const implicits = computed(() => copy.value ? implicitLines(copy.value) : [])
