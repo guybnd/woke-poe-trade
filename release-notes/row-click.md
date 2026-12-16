@@ -1,1 +1,1 @@
-- Price check (Tooltip lines): click a picked mod to open its slider line under it (✕ unticks it); nothing opens on hover any more. Right-click a mod › Remove from item to search as if it weren't there: its slot is searched as an empty prefix or suffix.
+- Price check: right-click a mod › Remove from item to search as if it weren't there: it's struck through and its slot is searched as an empty prefix or suffix. Click it, or Put back on the item, to undo.

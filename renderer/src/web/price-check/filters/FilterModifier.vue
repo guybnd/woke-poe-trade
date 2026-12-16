@@ -1,5 +1,5 @@
 <template>
-  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-poe-open': poe && moreOpen, 'w-mod-removed': filter.removedMod, 'w-poe-child': poe && (splitChild || hybridPart) }]">
+  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-mod-removed': filter.removedMod, 'w-poe-child': poe && (splitChild || hybridPart) }]">
     <div class="flex flex-col min-w-0 flex-1">
       <div class="flex items-baseline">
         <div class="flex items-baseline min-w-0 mr-2">
@@ -77,8 +77,8 @@
             :filter="filter" />
         </slot>
       </div>
-      <!-- woke: Tooltip lines keeps a picked row to one line; a click on it opens this line
-           (slider, Any / Near / Top, ✕ to untick) under it (Guy, 2026-12-17). A fractured
+      <!-- woke: Tooltip lines keeps a picked row to one line; its slider and Any / Near / Top
+           open over the list on hover or a click into it (Guy's pick 2026-12-16). A fractured
            chip, options or a hidden-filter eye keep the line on show. -->
       <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
         <div class="w-5 flex flex-shrink-0 items-start">
@@ -129,7 +129,6 @@
           :plain="roll.plain"
         />
         <woke-roll-pick v-if="showRollPick" :filter="filter" />
-        <button v-if="poe" type="button" class="w-poe-untick" data-untick aria-label="Untick" @click="untick">✕</button>
         <div v-else style="width: calc(2*3rem + 1px)" />
       </div>
       <div v-if="filter.reminderText && !miniFilter" :class="$style.reminderText" data-reminder-text :data-layout-ok="filter.statRef.startsWith('Has Room: ') ? 'Temple room reminders are one line by design, the whole text shows on hover' : undefined">
@@ -344,24 +343,11 @@ export default defineComponent({
       ctx.emit('update:groupExpanded', !props.groupExpanded)
     }
 
-    // woke: Tooltip lines (Guy, 2026-12-17): a click on a picked row opens its slider line
-    // under it, a second click closes it; the line's ✕ unticks the row. No hover reveal.
-    const moreOpen = ref(false)
-    watch(() => props.filter.disabled, off => { if (off) moreOpen.value = false })
-    function untick () {
-      props.filter.disabled = true
-    }
-
     function smartToggle (e: MouseEvent) {
       if (e.detail === 0) return
       e.preventDefault()
       if (modClick(e)) return
       if (props.filter.removedMod) { actions?.restoreMod(props.filter); return }
-      const row = (e.currentTarget as HTMLElement).closest('[data-pc-mod]')
-      if (props.poe && !props.filter.disabled && row?.querySelector(':scope > div > .w-poe-more')) {
-        moreOpen.value = !moreOpen.value
-        return
-      }
 
       if (!props.filter.disabled && props.groupExpanded === true) {
         ctx.emit('update:groupExpanded', false)
@@ -424,8 +410,6 @@ export default defineComponent({
     const tierSpot = computed(() => props.filter.tradeId[0] === 'item.base_percentile' ? 'base-percentile' : mayHaveTiers(props.filter) ? 'mod-tiers' : undefined)
 
     return {
-      moreOpen,
-      untick,
       modTipEnter,
       modTipEnterNow,
       modTipLeave,
