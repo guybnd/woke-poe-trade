@@ -414,6 +414,12 @@
    "renderer/src/parser/",
    "renderer/src/web/price-check/"
   ],
+  "overlay-cursor.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/ui/theme.css"
+  ],
   "mod-tip.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
