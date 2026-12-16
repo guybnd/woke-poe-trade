@@ -35,10 +35,13 @@ export interface NewsItem {
 export type NewsTopic = 'Tooltips' | 'Maps' | 'Prices & search' | 'Related'
 
 export const NEWS: NewsItem[] = [
+  { id: 'map-mods-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'trials', name: 'Map mods', note: 'New: in PoE 2, a Trials tab: rate each trial modifier and affliction; Ctrl+Space shows your ratings' },
+  { id: 'map-mods-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-map-mods', goto: 'juice', name: 'Map mods', note: 'New: in PoE 2, a Juice tab: pick a goal (rarity, Breach) for the tablet and waystone mods that give it' },
   { id: 'search-atlas-progress-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "atlas" counts this league\'s maps, top waystone tier and the Precursor Towers run' },
   { id: 'search-juice-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "juice rarity" or "juice breach" lists the tablet and waystone mods that give it' },
   { id: 'search-trials-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a Trial of Chaos modifier or a Sekhemas affliction for every tier and its danger' },
   { id: 'search-instill-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "anoint life" lists the amulet notables that do it, cheapest Distilled Emotions first' },
+  { id: 'mechanics-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-mechanics', goto: 'breach', name: 'League mechanics', note: 'New: in PoE 2, Breach, Delirium, Ritual, Expedition, Abyss and Trials, priced' },
   { id: 'search-socketables-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, "boots runes" or "helmet mana" lists the socketables for a slot, priced, with what each gives' },
   { id: 'pob-character-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-pob-builds', name: 'PoB builds', goto: 'builds', note: "New: in PoE 2, a build's Character tab compares it with your character's PoB import" },
   { id: 'search-omen-guide-poe2', since: '1.330.26', games: ['poe2'], wmType: 'woke-search', name: 'Search', note: 'New: in PoE 2, type a craft (exalted, annul, desecrate) for its omens, priced, with what each does' },
@@ -96,6 +99,7 @@ export const NEWS: NewsItem[] = [
   { id: 'search-recent-queries', since: '1.330.20', wmType: 'woke-search', name: 'Search', note: 'New: your last 3 searches wait under Recent, even ones you only looked at. Enter or a click puts one back' },
   { id: 'price-check-related-upgrades', since: '1.330.20', wmType: 'price-check', name: 'Price check', topic: 'Related', note: 'New: beside a unique, its upgrade, where it drops and the cards that give it, with prices' },
   { id: 'price-check-unique-recipe', since: '1.330.20', wmType: 'price-check', name: 'Price check', topic: 'Related', note: 'New: a recipe part (Lost Unity rings) lists the other parts and what they make, with prices' },
+  { id: 'price-check-ninja-trust', since: '1.330.19', wmType: 'price-check', name: 'Price check', topic: 'Prices & search', note: 'New: the instant card says when poe.ninja\'s price looks fake, with the item\'s usual price' },
   { id: 'listed-still-cheapest', since: '1.330.19', wmType: 'woke-net-worth', name: 'Net worth', goto: 'listed', note: 'New: Check on a Listed row says if anyone sells it cheaper (one trade search)' },
   { id: 'div-card-map-chance', since: '1.330.19', wmType: 'woke-search', name: 'Search', note: 'New: type a map to see how likely each of its cards is, and what one is worth on average' },
   { id: 'atlas-planner-links', since: '1.330.18', wmType: 'woke-atlas-strategies', goto: 'strategies', name: 'Atlas strategies', note: 'New: imports poeatlasplanner.com links' },
