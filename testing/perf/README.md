@@ -35,7 +35,7 @@ intervals ticked, DOM elements per widget).
 - **An OCR worker before any scan**: something loads opencv + tesseract
   (100-200 MB) at startup. Load it on first use.
 - **All JS** (`bundle.allJs`): a fixed target (7000 KB; Guy raised it from 5120 on 2026-11-28 and from 5600 on 2026-11-30, the headroom for PoE 2's lazy chunks, which PoE 1 never loads). Don't raise it per
-  feature. Startup JS (`bundle.startupJs`) is the one that costs RAM: keep it strict.
+  feature. Startup JS (`bundle.startupJs`) is the one that costs RAM: keep it strict (1850 KB; Guy raised it from 1650 on 2026-12-16, when master sat at 1650.7).
 - **Heap and DOM nodes**: expected to grow a little with features. The heap
   budget is 30 MB (Guy raised it from 25 on 2026-12-13: the heap sat at 25 MB
   on every run, so normal growth failed master). It is there to catch a sudden
