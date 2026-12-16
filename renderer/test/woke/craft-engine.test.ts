@@ -223,4 +223,3 @@ describe('PoE 2 currencies', () => {
     for (const r of o.removes) expect(r.mod.mod!.level).toBe(low)
   })
 })
-

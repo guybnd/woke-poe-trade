@@ -23,6 +23,8 @@ export interface ItemMod {
   unrevealed: boolean
   // The data's mod, when found: its family keeps others of the family out.
   mod?: CraftMod
+  // An unrevealed mod the Craft tool's simulator added: what the bone allows at the Well.
+  veil?: { lord?: string, minLevel?: number }
 }
 
 export interface CraftItem {
@@ -38,6 +40,8 @@ export interface CraftItem {
   mods: ItemMod[]
   // The data's kind of gear ("Helmets_str_int"), null for one it has no list for.
   kind: string | null
+  // More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
+  extraSlots?: Partial<Record<Gen, number>>
 }
 
 const RARITY: Partial<Record<ItemRarity, Rarity>> = {
@@ -51,6 +55,12 @@ const RARITY: Partial<Record<ItemRarity, Rarity>> = {
 // { Master Crafted Prefix Modifier "Upgraded" (Rank: 2) — Life }
 // { Desecrated Prefix Modifier "Abyssal" (Tier: 1) }, { Unrevealed Desecrated Suffix Modifier }
 const HEADER = /^\{ (?<kinds>[^"{}]*?)\b(?<gen>Prefix|Suffix) Modifier(?: "(?<name>[^"]*)")?(?: \((?:Tier|Rank): (?<tier>\d+)\))?(?: [—-] (?<tags>[^}]*))? \}$/
+
+// The copy's "Item Class:" -> the game's class name the data uses (PoE 2's runes, corruption list).
+const CLASS_NAMES: Record<string, string> = {
+  Quarterstaves: 'Warstaff', Staves: 'Staff', Foci: 'Focus', Boots: 'Boots', Gloves: 'Gloves', Traps: 'TrapTool'
+}
+export const gameClassOf = (copyClass: string) => CLASS_NAMES[copyClass] ?? copyClass.replace(/s$/, '')
 
 /** The prefixes and suffixes in an advanced copy, in its order. */
 export function readItemMods (text: string): ItemMod[] {

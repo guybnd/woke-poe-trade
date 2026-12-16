@@ -1,0 +1,195 @@
+<template>
+  <div :key="tick" :class="[$style.card, fresh && $style.thump]" data-craft-card>
+    <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
+    <div :class="$style.head">
+      <div :class="[$style.name, `w-rarity-${item.rarity}`]" data-no-item-tip="the crafted item itself: its mods are listed below">{{ item.name }}</div>
+      <div v-if="item.base !== item.name" :class="$style.base"><span v-item-tip="{ name: item.base }">{{ item.base }}</span></div>
+    </div>
+
+    <div v-if="stats" :class="$style.block" data-craft-weapon>
+      <div v-for="p in weaponProps" :key="p.label">{{ p.label }}: <b class="w-num" :style="{ color: p.colour }">{{ p.value }}</b></div>
+    </div>
+    <div :class="[$style.block, $style.dim]">{{ item.itemClass }} · Item Level <b class="w-num">{{ item.itemLevel }}</b></div>
+
+    <div v-if="item.sockets" :class="[$style.block, $style.sockets]">
+      <span :class="$style.dim">Sockets:</span>
+      <span v-for="(s, i) in socketList" :key="i" :class="[$style.socket, s.fresh && $style.pop]" :style="{ background: s.colour }" :title="s.name" />
+    </div>
+
+    <div v-if="implicits.length || item.enchant" :class="$style.block">
+      <div v-for="(l, i) in implicits" :key="i" :class="$style.implicit"><CraftText :text="l" /></div>
+      <div v-if="item.enchant" :class="[$style.enchant, fresh && !prev?.enchant && $style.new]"><CraftText :text="item.enchant" /></div>
+    </div>
+
+    <div v-if="runeLines.length" :class="$style.block">
+      <div v-for="(l, i) in runeLines" :key="i" :class="[$style.rune, l.fresh && $style.new]"><span :class="$style.tag">Rune</span><CraftText :text="l.text" /></div>
+    </div>
+
+    <div :class="$style.block">
+      <div v-for="(m, i) in modRows" :key="i" :class="[$style.mod, $style[m.state], m.anim && $style[m.anim]]" :data-craft-mod="m.gen">
+        <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
+        <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
+      </div>
+      <div v-for="(p, i) in previews" :key="`p${i}`" :class="$style.preview" :style="{ '--tone': p.colour }" data-craft-preview>
+        <span :class="$style.tag">{{ p.tag }}</span><span>{{ p.text }}</span>
+      </div>
+      <div v-if="!modRows.length && !previews.length" :class="$style.dim">No modifiers</div>
+    </div>
+
+    <div v-if="item.corrupted" :class="$style.corrupted">Corrupted</div>
+    <div v-else :class="[$style.block, $style.dim]">{{ openText }}</div>
+
+    <div v-if="stats" :class="$style.dps">
+      <span>Physical <b class="w-num">{{ stats.pdps.toFixed(1) }}</b></span>
+      <span>Elemental <b class="w-num">{{ (stats.edps + stats.cdps).toFixed(1) }}</b></span>
+      <span>DPS <b class="w-num" :class="$style.total">{{ stats.dps.toFixed(1) }}</b><b v-if="previewDps != null" class="w-num" :style="{ color: previewDps >= stats.dps ? 'var(--w-up)' : 'var(--w-down)' }" data-craft-dps-preview> → {{ previewDps.toFixed(1) }}</b></span>
+      <span v-if="fresh && delta" :class="$style.float" :style="{ color: delta > 0 ? 'var(--w-up)' : 'var(--w-down)' }">{{ delta > 0 ? '+' : '' }}{{ delta.toFixed(1) }} DPS</span>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { vItemTip } from '../ui'
+import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
+import CraftText from './CraftText.vue'
+import { transformLine, type SimItem } from './sim'
+import type { ItemMod } from './item'
+import { cleanLine } from './weapon'
+
+export interface CardPreview { tag: string, text: string, colour: string }
+
+const props = defineProps<{
+  item: SimItem
+  // The item before the last press, when it was just pressed (for the animation).
+  prev: SimItem | null
+  fresh: boolean
+  tick: number
+  stats: WeaponStats | null
+  prevStats: WeaponStats | null
+  implicits: string[]
+  // Each socketed rune's lines, and the copy's own rune lines.
+  runeText: (name: string) => string[]
+  transform?: Record<string, string>
+  previews: CardPreview[]
+  previewDps: number | null
+  free: { prefix: number, suffix: number }
+  burst: string
+}>()
+
+const ELE: Record<string, string> = { physical: '#d8cfbc', fire: '#ff7a52', cold: '#6cc0ff', lightning: '#ffd84a', chaos: '#d77bff' }
+const AUG = 'var(--w-mod-crafted)'
+
+const weaponProps = computed(() => {
+  const s = props.stats
+  if (!s) return []
+  const out: Array<{ label: string, value: string, colour: string }> = []
+  for (const [type, hit] of Object.entries(s.damage)) {
+    if (!hit) continue
+    const aug = type === 'physical' ? s.aug.physical : true
+    out.push({ label: `${type[0].toUpperCase()}${type.slice(1)} Damage`, value: `${hit[0]}-${hit[1]}`, colour: type === 'physical' ? (aug ? AUG : 'inherit') : ELE[type] })
+  }
+  out.push({ label: 'Critical Hit Chance', value: `${s.crit.toFixed(2)}%`, colour: s.aug.crit ? AUG : 'inherit' })
+  out.push({ label: 'Attacks per Second', value: s.aps.toFixed(2), colour: s.aug.aps ? AUG : 'inherit' })
+  return out
+})
+const socketList = computed(() => Array.from({ length: props.item.sockets }, (_, i) => {
+  const name = props.item.runes[i]
+  const full = !!name || props.item.runeLines.length > 0
+  return { name: name ?? (full ? 'A rune (the copy doesn\'t say which)' : 'Empty socket'), colour: full ? 'linear-gradient(135deg, #bfe6ff, #1f5a8a)' : 'var(--w-well, #14120d)', fresh: props.fresh && !!name && i >= (props.prev?.runes.length ?? 0) }
+}))
+
+const runeLines = computed(() => {
+  const out = props.item.runeLines.map(text => ({ text, fresh: false }))
+  props.item.runes.forEach((r, i) => props.runeText(r).forEach(text => out.push({ text, fresh: props.fresh && i >= (props.prev?.runes.length ?? 0) })))
+  return out
+})
+
+const tierTag = (m: ItemMod) => {
+  const side = m.gen === 'prefix' ? 'P' : 'S'
+  if (m.unrevealed) return `${side} ?`
+  if (m.desecrated) return `${side} Des`
+  return m.tier ? `${side} T${m.tier}` : side
+}
+
+const modRows = computed(() => {
+  const prev = props.fresh ? props.prev : null
+  const rows = props.item.mods.map(m => {
+    const was = prev?.mods.find(p => p === m || (p.mod && p.mod === m.mod && p.gen === m.gen))
+    const anim = prev ? (!was ? 'new' : was.lines.join() !== m.lines.join() ? 'rr' : '') : ''
+    return {
+      gen: m.gen,
+      tag: tierTag(m),
+      tagColour: m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
+      state: m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
+      anim,
+      lines: m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(cleanLine(l), props.transform))
+    }
+  })
+  // What the press took off: shown once, fading out.
+  if (prev) {
+    for (const p of prev.mods) {
+      if (props.item.mods.some(m => m === p || (m.mod && m.mod === p.mod && m.gen === p.gen))) continue
+      rows.push({ gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
+    }
+  }
+  return rows.sort((a, b) => (a.gen === b.gen ? 0 : a.gen === 'prefix' ? -1 : 1))
+})
+
+const delta = computed(() => props.stats && props.prevStats ? Math.round((props.stats.dps - props.prevStats.dps) * 10) / 10 : 0)
+
+const openText = computed(() => {
+  const f = props.free
+  const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 'es'}`
+  return `Open: ${s(f.prefix, 'prefix')} · ${s(f.suffix, 'suffix')}`
+})
+</script>
+
+<style module>
+.card { position: relative; border: 1px solid var(--w-frame, var(--w-border)); background: var(--w-well, rgba(0, 0, 0, 0.35)); padding: var(--w-s2) var(--w-s3); text-align: center; font-size: var(--w-fs-md); display: flex; flex-direction: column; gap: var(--w-s2); overflow: hidden; }
+.head { display: flex; flex-direction: column; border-bottom: 1px solid var(--w-border); padding-bottom: var(--w-s1); }
+.name { font-family: var(--w-head); font-size: var(--w-fs-lg); font-weight: 600; }
+.base { font-family: var(--w-head); }
+.block { display: flex; flex-direction: column; gap: 2px; }
+.block + .block { border-top: 1px solid var(--w-border); padding-top: var(--w-s1); }
+.dim { color: var(--w-text-dim); font-size: var(--w-fs-sm); }
+.sockets { flex-direction: row; justify-content: center; align-items: center; gap: var(--w-s2); }
+.socket { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid var(--w-frame-hi, #8a6d33); display: inline-block; }
+.implicit { color: var(--w-r-magic, #8888ff); }
+.enchant { color: var(--w-mod-enchant); }
+.rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; }
+.mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: baseline; text-align: left; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+.tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
+.lines { min-width: 0; }
+.magic { color: var(--w-r-magic, #8888ff); }
+.crafted { color: var(--w-mod-crafted); }
+.fractured { color: var(--w-mod-fractured); }
+.desecrated { color: var(--w-mod-desecrated); }
+.veiled { color: var(--w-mod-desecrated); font-style: italic; }
+.preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); text-align: left; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
+.corrupted { color: var(--w-mod-corrupted); font-weight: 600; }
+.dps { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--w-s1) var(--w-s3); border-top: 1px solid var(--w-border); padding-top: var(--w-s1); color: var(--w-text-dim); position: relative; font-size: var(--w-fs-sm); }
+.dps b { color: var(--w-text); }
+.total { font-size: var(--w-fs-md); }
+.float { position: absolute; right: 0; top: -4px; font-weight: 700; animation: floatUp 1.4s var(--w-ease, ease-out) forwards; }
+
+.thump { animation: thump 0.32s var(--w-ease, ease-out); }
+.burst { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 40%, var(--burst), transparent 65%); animation: burst 0.7s ease-out forwards; }
+.new { animation: newLine 1.1s ease-out; }
+.rr { animation: reroll 0.9s ease-out; }
+.ghost { animation: ghost 1.2s ease-out forwards; text-decoration: line-through; }
+.pop { animation: pop 0.5s ease-out; }
+
+@keyframes thump { 0% { transform: scale(1); } 35% { transform: scale(1.015); } 100% { transform: scale(1); } }
+@keyframes burst { from { opacity: 0.9; } to { opacity: 0; } }
+@keyframes newLine { 0% { background: rgba(143, 224, 138, 0.35); transform: translateX(-6px); } 100% { background: transparent; transform: none; } }
+@keyframes reroll { 0% { background: rgba(255, 216, 74, 0.3); } 100% { background: transparent; } }
+@keyframes ghost { 0% { opacity: 0.8; } 70% { opacity: 0.5; max-height: 3em; } 100% { opacity: 0; max-height: 0; } }
+@keyframes pop { 0% { transform: rotate(45deg) scale(0.2); } 70% { transform: rotate(45deg) scale(1.4); } 100% { transform: rotate(45deg) scale(1); } }
+@keyframes floatUp { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .thump, .burst, .new, .rr, .ghost, .pop, .float { animation: none; }
+  .ghost { display: none; }
+}
+</style>
