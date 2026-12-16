@@ -40,6 +40,14 @@
         </button>
       </div>
 
+      <!-- An identified rare: this item, or its base as an unidentified drop to try (Guy's E, 2026-12-16). -->
+      <div v-if="canTry" :class="$style.tabs" role="tablist" aria-label="Which drop the card shows" data-altf-tabs>
+        <button type="button" role="tab" :aria-selected="!tryOn" data-altf-tab="item" @click="tryOn = false">This item <small>· {{ verdict.shown ? 'Shows' : 'Hidden' }}</small></button>
+        <button type="button" role="tab" :aria-selected="tryOn" data-altf-tab="unid" @click="tryOn = true">As unidentified</button>
+      </div>
+      <RareTryCard v-if="canTry && tryOn" :store="store" :config="config" :facts="facts" />
+
+      <template v-if="!(canTry && tryOn)">
       <!-- A Loot tab row's card says all of this itself (Guy's M4). -->
       <div v-if="!cardRow" :class="$style.verdict">
         <div class="flex items-center gap-2">
@@ -155,6 +163,7 @@
           <WButton v-if="isOwn" size="sm" variant="ghost" icon="fas fa-undo" @click="removeOwnRule">Remove my own rule for this item</WButton>
         </div>
       </template>
+      </template>
     </div>
 
     <template #footer>
@@ -187,6 +196,7 @@ import { hintsOff, isHintDone } from '../shared/hints'
 import { useCardUndo } from './card-undo'
 import { cardShown, runCardKey, useCardKeys } from './card-keys'
 import CardKeyBar from './CardKeyBar.vue'
+import RareTryCard from './RareTryCard.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WIcon, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
@@ -381,6 +391,11 @@ const alsoIn = computed(() => {
 
 const level = computed(() => levelOf(props.store.doc.value))
 const verdict = computed(() => verdictOf(props.match, level.value))
+// An identified rare whose base Rare weights ranks: it can be tried as an
+// unidentified drop (Guy's E). The card opens on the item itself.
+const canTry = computed(() => props.facts.rarity === 'Rare' && !!props.facts.identified && !!weightRow(props.store, props.config, props.facts, true))
+const tryOn = ref(false)
+watch(() => props.facts, () => { tryOn.value = false })
 // Hidden by the rule we're sure of, but a showing rule above might catch it
 // first (its item tier isn't in the copy): never claim "Hidden" then.
 const maybeShown = computed(() => !verdict.value.shown && props.match.uncertain.some(u => u.block.visibility !== 'Hide'))
@@ -693,6 +708,8 @@ function goToRule () {
 // A card key is the card's even when it can't act now (greyed out): it
 // mustn't fall through to typing a search (TabBar's type-to-search).
 const { focused } = useCardKeys(() => panel.value?.el, (key) => {
+  // As unidentified has no keys of its own: the item's 1-5 wait for its tab.
+  if (canTry.value && tryOn.value && key !== 'g' && key !== 'G') return /^[1-5]$/.test(key)
   if (key === 'g' || key === 'G') {
     if (canGoTo.value) goToRule()
     return true
@@ -848,4 +865,9 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   border-radius: var(--w-r-sm);
   padding: 1px 4px;
 }
+.tabs { display: flex; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
+.tabs button { flex: 1; height: 1.9rem; border: 0; background: transparent; color: var(--w-text-dim); font: inherit; font-size: var(--w-fs-sm, 13px); font-weight: 600; cursor: pointer; }
+.tabs button + button { border-left: 1px solid var(--w-line); }
+.tabs button small { font-weight: 400; color: var(--w-faint); }
+.tabs button[aria-selected='true'] { background: rgb(224 184 96 / 16%); color: #f3d48a; }
 </style>
