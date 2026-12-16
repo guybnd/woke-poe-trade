@@ -12,7 +12,8 @@ for (const [game, type, sub, base, other, wording] of [
 ] as const) {
   test(`Craft from scratch, ${game}: pick a type, a base and an item level, then set it up`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, widgets: [CRAFT], overlayActive: true } : { widgets: [CRAFT], overlayActive: true })
-    const craft = overlay.widget('woke-craft')
+    // The config has its own (hidden) Craft window too: take the one shown.
+    const craft = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.locator('[data-craft-scratch]') })
     const start = craft.locator('[data-craft-scratch]')
     await expect(start).toBeVisible(SLOW)
     await start.locator(`[data-craft-scratch-type="${type}"]`).click()
