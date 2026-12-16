@@ -685,6 +685,14 @@ function menuOwner (target: EventTarget | null): HTMLElement | null {
 
 // Marks an element that shows the item tooltip, for the e2e hover gate
 // (testing/e2e/tip-audit.ts): a row naming an item must be inside one.
+/** The tooltip v-item-tip would show for `ref`, for a row whose hover is its own
+ *  (a trade listing's): shown at `el` once loaded, if the pointer is still on it. */
+export async function showRefTipAt (el: HTMLElement, ref: ItemTipRef): Promise<void> {
+  const { model, market } = await tipFor(ref)
+  if (!model || !el.isConnected || !el.matches(':hover')) return
+  showTipAt(el, { kind: 'lookup', model, market })
+}
+
 function mark (el: HTMLElement, ref: ItemTipRef | null | undefined) {
   const on = !!ref?.name
   if (on !== el.hasAttribute('data-item-tip')) el.toggleAttribute('data-item-tip', on)

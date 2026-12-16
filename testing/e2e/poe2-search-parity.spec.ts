@@ -92,7 +92,7 @@ test('every PoE 2 example gives an answer', async ({ overlay }) => {
   expect(answered).toEqual(EXAMPLE_QUERIES)
 })
 
-test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40', async ({ overlay }) => {
+test('a gem\'s card: its tooltip, the wheel moves its level, numbers by level to 40', async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'fireball', 'Fireball')
   await panel.getByText('Fireball', { exact: true }).first().click()
@@ -104,12 +104,14 @@ test('a gem\'s card: its tooltip, a wheel level bar and numbers by level to 40',
   await expect(panel.getByText('3561–5342', { exact: true })).toHaveCount(0)
   await panel.getByRole('button', { name: /Levels 21 to 40/ }).click()
   await expect(panel.getByText('3561–5342', { exact: true }).first()).toBeAttached()
-  // The tooltip starts at the gem's lowest level; the wheel over it moves the level.
-  const bar = panel.locator('[data-tip="gem-level"]').first()
-  await expect(bar).toContainText('Level 3')
-  await bar.hover()
+  // The tooltip starts at the gem's lowest level, its "Level: 3" line as the
+  // game words it (no bar in PoE 2); the wheel over it moves the level.
+  const tip = panel.locator('[data-tip-frame^="gem-"]').first()
+  await expect(tip).toContainText('Level: 3')
+  await tip.hover()
   await overlay.page.mouse.wheel(0, -100)
-  await expect(bar).toContainText('Level 4')
+  await expect(tip).toContainText('Level: 4')
+  await expect(tip.locator('[data-tip="gem-level"]')).toHaveCount(0)
   // The table lights the row of the level the tooltip shows.
   await expect(panel.locator('tbody tr').filter({ has: overlay.page.locator('td:first-child', { hasText: /^4$/ }) }).first()).toHaveAttribute('data-at-level', '')
   // GGG's recommended supports are left out (Guy: redundant).

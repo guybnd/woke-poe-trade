@@ -137,7 +137,6 @@
               :style="sellerColour(row.lead) ? { '--w-seller': sellerColour(row.lead) } : undefined"
               :title="improved && !row.lead.tipItem && !gemTip(row.lead) ? rowTitle(row) : undefined"
               :data-item-tip="row.lead.tipItem || gemTip(row.lead) ? '' : undefined"
-              v-item-tip="row.lead.tipItem ? null : gemTip(row.lead)"
               @mouseenter="enterRow($event, row)"
               @mouseleave="leaveRow(row)"
               @contextmenu="row.lead.tipItem && openItemMenu($event, pobMenuRef(row.lead.tipItem))">
@@ -284,7 +283,7 @@ import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
 import { pobMenuRef } from '@/web/woke/pob-builds/item-menu-ref'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 import { gemListingTip } from '@/web/woke/price-insight/gem-listing-tip'
-import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
+import { showRefTipAt } from '@/web/woke/ui/tooltip/item-tip'
 import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import { requestTradeResultList, requestResults, createTradeRequest, clearTradeCache, PricingResult, SearchResult } from './pathofexile-trade'
@@ -597,7 +596,6 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 }
 
 export default defineComponent({
-  directives: { ItemTip: vItemTip },
   components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
   emits: ['reset', 'glow'],
   props: {
@@ -1094,8 +1092,16 @@ export default defineComponent({
       return tone
     })
     const litSeller = computed(() => sellerHover.value ?? rowHover.value?.account ?? null)
+    // PoE 2: a gem row's tooltip is the game's gem tooltip, with its sockets.
+    const gemTip = (lead: PricingResult) => isPoe2Data() ? gemListingTip(lead.listedItem, lead.level, lead.quality) : null
     const showRowTip = (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) => {
       if (row.lead.tipItem) showTip(e, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
+      else {
+        // PoE 2: a gem row gets the game's gem tooltip, with its sockets.
+        const gem = gemTip(row.lead)
+        const el = e.currentTarget
+        if (gem && el instanceof HTMLElement) showRefTipAt(el, gem).catch(() => {})
+      }
     }
 
     function refresh () {
@@ -1162,8 +1168,7 @@ export default defineComponent({
           showTipAt(tr, { kind: 'item', item: row.lead.tipItem, listing: row.lead.listedItem && listingDetail(row.lead.listedItem) })
         }
       },
-      // PoE 2: a gem row's tooltip is the game's gem tooltip, with its sockets.
-      gemTip: (lead: PricingResult) => isPoe2Data() ? gemListingTip(lead.listedItem, lead.level, lead.quality) : null,
+      gemTip,
       sellerShort: (lead: PricingResult) => lead.accountName.replace(/#\d+$/, ''),
       showSockets,
       strikesAsk,
