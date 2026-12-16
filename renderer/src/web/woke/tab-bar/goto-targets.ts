@@ -44,6 +44,8 @@ export const GOTO_SPOTS = {
 export const NEWS_SPOTS: Record<string, string> = {
   'regex-library-poe2-list': 'generate',
   'loot-always-show-pin': 'loot-pin',
+  'loot-strict-keeps': 'loot-strictness',
+  'loot-exceptional-uniques': 'poe2-pages',
   'loot-poe2-port': 'poe2-pages',
   'loot-filter-price-review': 'price-review',
   'loot-poe2-levelling': 'loot-levelling',
