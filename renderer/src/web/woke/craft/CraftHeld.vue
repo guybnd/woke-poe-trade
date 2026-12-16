@@ -34,7 +34,8 @@ const el = ref<HTMLElement | null>(null)
 const native = ref(false)
 let sheet: HTMLStyleElement | null = null
 let alive = true
-const SIZE = 48
+// The CDN's currency pictures are 64 px: the hotspot is their middle.
+const SIZE = 64
 function useCursor (url: string) {
   if (!alive) return
   sheet = document.createElement('style')
@@ -43,29 +44,11 @@ function useCursor (url: string) {
   native.value = true
 }
 function loadCursor (src: string) {
+  // The CDN sends no CORS header, so the picture can't be redrawn on a canvas
+  // (a cross-origin request only logs an error): it is used as it is (64 px,
+  // under the 128 px a cursor may be).
   const img = new Image()
-  img.crossOrigin = 'anonymous'
-  img.onload = () => {
-    try {
-      // Drawn at a fixed size: a cursor over 128 px is ignored.
-      const c = document.createElement('canvas')
-      c.width = SIZE
-      c.height = SIZE
-      const k = Math.min(SIZE / img.naturalWidth, SIZE / img.naturalHeight)
-      const w = img.naturalWidth * k
-      const h = img.naturalHeight * k
-      c.getContext('2d')!.drawImage(img, (SIZE - w) / 2, (SIZE - h) / 2, w, h)
-      useCursor(c.toDataURL('image/png'))
-    } catch {
-      if (img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src)
-    }
-  }
-  // The CDN sends no CORS header: use the picture as it is (64 px, under the 128 px limit).
-  img.onerror = () => {
-    const plain = new Image()
-    plain.onload = () => { if (plain.naturalWidth <= 128 && plain.naturalHeight <= 128) useCursor(src) }
-    plain.src = src
-  }
+  img.onload = () => { if (img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src) }
   img.src = src
 }
 
