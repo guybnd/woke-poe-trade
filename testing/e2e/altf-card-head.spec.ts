@@ -79,11 +79,11 @@ test('Alt+F head in PoE 2: unique name over its base, art, help behind a switch'
 // The rare card (Guy's D): an identified rare the Rare weights rules don't
 // score still shows its base's rank, and a click changes it (Guy 2026-12-16:
 // "D should definitely allow me to change the RANK").
-async function rankFromRare (overlay: Overlay, name: string, shot: string) {
+async function rankFromRare (overlay: Overlay, itemName: string, shot: string) {
   const page = overlay.page
-  const name = page.locator('[data-altf-name]')
+  const head = page.locator('[data-altf-name]')
   const score = page.locator('[data-score-card]')
-  await expect(name.or(score)).toBeVisible({ timeout: 30_000 })
+  await expect(head.or(score)).toBeVisible({ timeout: 30_000 })
   // With the mod table loaded Rare weights scores an identified rare by its
   // mods: the Score card, whose rank row changes the base's rank.
   if (await score.isVisible()) {
@@ -94,9 +94,9 @@ async function rankFromRare (overlay: Overlay, name: string, shot: string) {
     await overlay.snap(`${shot} (score card)`)
     return
   }
-  const panel = page.locator('[data-w-panel]').filter({ has: name }).first()
+  const panel = page.locator('[data-w-panel]').filter({ has: head }).first()
   await expect(panel.locator('[data-weight-rank-unscored]')).toBeVisible()
-  await expect(panel.locator('[data-altf-name]')).toHaveText(name)
+  await expect(panel.locator('[data-altf-name]')).toHaveText(itemName)
   const lanes = panel.locator('[data-weight-rank-lane]')
   const other = lanes.and(page.locator('[aria-pressed="false"]')).first()
   const to = await other.getAttribute('data-weight-rank-lane')
