@@ -35,13 +35,11 @@ const HELP = `An exceptional unique counts as the priciest unique on its base ti
 const c = computed(() => props.c)
 const multOf = (id: ExceptionalId) => c.value.exceptional?.[id] ?? KINDS.find(k => k.id === id)!.dflt
 function setMult (id: ExceptionalId, n: number | null) {
-  const next = { ...c.value.exceptional }
   const dflt = KINDS.find(k => k.id === id)!.dflt
-  if (n == null || Math.round(n * 100) / 100 === dflt) delete next[id]
-  else next[id] = Math.min(EXCEPTIONAL_MAX, Math.max(EXCEPTIONAL_MIN, Math.round(n * 100) / 100))
+  const v = n == null ? null : Math.min(EXCEPTIONAL_MAX, Math.max(EXCEPTIONAL_MIN, Math.round(n * 100) / 100))
+  const next = Object.fromEntries(Object.entries({ ...c.value.exceptional, [id]: v }).filter(([k, x]) => x != null && !(k === id && x === dflt))) as Partial<Record<ExceptionalId, number>>
   // The Loot settings save on change, as everywhere on this page.
-  if (Object.keys(next).length) c.value.exceptional = next
-  else delete c.value.exceptional
+  c.value.exceptional = Object.keys(next).length ? next : undefined
 }
 </script>
 

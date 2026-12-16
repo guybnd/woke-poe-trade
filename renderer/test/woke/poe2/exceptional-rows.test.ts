@@ -18,7 +18,7 @@ const stepOf = (v: { visibility: string, tier: string | null }) => v.visibility 
 
 describe('exceptional unique multipliers set by hand', () => {
   it('are saved when in range, dropped otherwise', () => {
-    const c = normalizeCurrency({ ...defaultCurrency(), exceptional: { socket: 3, twice: 0, q21: 'x', bogus: 9 } })
+    const c = normalizeCurrency({ ...defaultCurrency(), exceptional: { socket: 3, twice: 0, q21: 'x', bogus: 9 } as unknown as { socket: number } })
     expect(c.exceptional).toEqual({ socket: 3 })
     expect(normalizeCurrency({ ...defaultCurrency(), exceptional: { twice: 9999 } }).exceptional).toBeUndefined()
     expect(normalizeCurrency(defaultCurrency()).exceptional).toBeUndefined()
