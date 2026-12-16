@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1032
 title: 'Price check: shorter mod list, more room for listings'
-status: Require Input
+status: In Progress
 priority: Medium
 effort: L
 assignee: unassigned
@@ -14,6 +14,13 @@ history:
     user: Agent
     date: '2026-12-16T13:13:32.401Z'
     comment: Created ticket.
+    id: a-2026-12-16t13-13-32-401z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-12-16T14:10:18.911Z'
+needsAction: null
 ---
 > **TL;DR:** Guy (2026-12-17): the price check's mod list grew noisy and "barely leaves room for the listings". Pick page with five changes (item numbers in the header only, sockets/runes as chips, one-line picked rows, only Prefixes/Suffixes headings, drop Pre ≤ / Suf ≤): https://claude.ai/artifact/KpwDTEpUG2jyg4PT3jEbpS
 
