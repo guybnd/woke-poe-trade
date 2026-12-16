@@ -248,7 +248,13 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
         const controls = kids.filter(k => (k.matches(CONTROL) && named(k)) || field(k))
         if (controls.length >= 2) {
           const rects = controls.map(k => k.getBoundingClientRect())
-          const tops = new Set(rects.map(b => Math.round(b.top / (Math.min(...rects.map(x => x.height)) * 0.6))))
+          // Lines by overlap, not by a rounded top: a raised open tab sits 1px
+          // higher than its neighbours and once split one row into two.
+          const tops = new Set<number>()
+          let lineBottom = -Infinity
+          for (const b of [...rects].sort((x, y) => x.top - y.top)) {
+            if (b.top >= lineBottom - 2) { tops.add(b.top); lineBottom = b.bottom } else lineBottom = Math.min(lineBottom, b.bottom)
+          }
           // A cloud of chips (filters, tags) may wrap; a row of buttons may not.
           const chipsOnly = controls.every(k => !field(k) && k.matches('.w-chip, [role="checkbox"], [aria-pressed]'))
           if (cs.flexWrap !== 'nowrap' && tops.size > 1) {
