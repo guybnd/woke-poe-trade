@@ -82,7 +82,7 @@
               :previews="previews" :preview-dps="previewDps"
               :free="free" :burst="burst"
               :defence="defence" :prev-defence="prevDefence"
-              @pick="m => !held && focusMod(m)"
+              @pick="m => held ? slam() : m && focusMod(m)"
               @menu="openMenu" />
           </div>
           <!-- The Well of Souls: an unrevealed desecrated mod on the item -->

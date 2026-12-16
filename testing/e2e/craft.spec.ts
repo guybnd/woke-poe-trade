@@ -218,7 +218,8 @@ test('Craft, PoE 2: a unique opens, a Divine and a Vaal Orb work on it, then an 
   await expect(win.locator('[data-craft-corrupt]', { hasText: '×0.78' })).toBeVisible()
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'rerolled' })).toHaveCount(0)
   await overlay.snap('craft-poe2-unique-vaal')
-  await win.locator('[data-craft-use]').click()
+  // Clicking a modifier on the card while holding the orb uses it.
+  await card.locator('[data-craft-mod]').first().click()
   await expect(card).toContainText('Corrupted')
   await expect(win.locator('[data-craft-action="architect"]')).toBeVisible()
 })

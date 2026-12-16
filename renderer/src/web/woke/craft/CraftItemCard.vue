@@ -37,7 +37,7 @@
         v-for="(m, i) in modRows" :key="i"
         :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live]"
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
-        @click.stop="m.mod && emit('pick', m.mod)"
+        @click.stop="emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
         <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
@@ -95,7 +95,7 @@ const props = defineProps<{
   defence?: Defences | null
   prevDefence?: Defences | null
 }>()
-const emit = defineEmits<{ pick: [ItemMod], menu: [ItemMod, MouseEvent] }>()
+const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent] }>()
 
 const defenceProps = computed(() => {
   const d = props.defence
