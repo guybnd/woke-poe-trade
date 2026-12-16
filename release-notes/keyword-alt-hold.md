@@ -1,0 +1,1 @@
+- Keyword tooltips: hovering a keyword shows its tooltip above the word only while you're on it, Alt+click keeps it open (with an X to close it), and only a kept one opens more. They no longer pile up or stay on screen, and they're larger and use the game's tooltip art. A pinned tooltip has an X too.

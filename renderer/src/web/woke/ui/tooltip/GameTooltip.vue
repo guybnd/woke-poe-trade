@@ -1,6 +1,7 @@
 <template>
   <Teleport to="body">
     <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+      <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="closeTip">×</button>
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
@@ -564,19 +565,29 @@ const hasKeywords = computed(() => {
   return false
 })
 
-// Alt pins or lets go; Esc lets go.
+// Alt pins; Alt again lets go when it's released, unless the pointer
+// Alt+clicked in between (that keeps a keyword's tooltip, KeywordTips.vue);
+// Esc lets go.
+let unpinOnRelease = false
 function onKey (e: KeyboardEvent) {
   if (e.key === 'Alt' && !e.repeat && tip.value && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
     e.preventDefault()
-    pinTip()
+    if (tipPinned.value) unpinOnRelease = true
+    else pinTip(true)
   } else if (e.key === 'Escape' && tipPinned.value) {
     e.preventDefault()
     e.stopPropagation()
     closeTip()
   }
 }
+function onKeyUp (e: KeyboardEvent) {
+  if (e.key !== 'Alt') return
+  if (unpinOnRelease && tipPinned.value) pinTip(false)
+  unpinOnRelease = false
+}
 // A press outside it and its keyword tooltips lets a pinned one go.
 function onPress (e: MouseEvent) {
+  if (e.altKey) unpinOnRelease = false
   if (!tipPinned.value) return
   const t = e.target as Element | null
   if (t?.closest?.('[data-tip-pinned], [data-keyword-tip]')) return
@@ -584,6 +595,7 @@ function onPress (e: MouseEvent) {
 }
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
+  window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('mousedown', onPress, true)
   window.addEventListener('mousemove', onPointer, true)
   window.addEventListener('mouseover', onPointer, true)
@@ -594,6 +606,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey, true)
+  window.removeEventListener('keyup', onKeyUp, true)
   window.removeEventListener('mousedown', onPress, true)
   window.removeEventListener('mousemove', onPointer, true)
   window.removeEventListener('mouseover', onPointer, true)
@@ -628,6 +641,25 @@ onUnmounted(() => {
 }
 /* Pinned (Alt): takes the mouse so its keywords open, and says so with a brighter edge. */
 .pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
+/* Closes a kept tooltip: a small round button on its top right corner. */
+.close {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  font: 14px/1 var(--w-body);
+  color: #d8cfc0;
+  cursor: pointer;
+  background: #1a1612;
+  border: 1px solid rgba(200, 200, 200, 0.55);
+  border-radius: 50%;
+}
+.close:hover { color: #fff; background: #3a2c18; }
 .normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; }
 .magic { --tip: var(--w-r-magic); --tip-rgb: 136, 136, 255; }
 .rare { --tip: var(--w-r-rare); --tip-rgb: 255, 255, 119; }
