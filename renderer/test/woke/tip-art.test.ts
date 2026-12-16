@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { artName, headerArt, separatorArt } from '@/web/woke/ui/tooltip/tip-art'
-// @ts-expect-error a build script, plain JS
 import { piecesFrom } from '../../scripts/build-tooltip-art.mjs'
 
 const PUBLIC = path.resolve(__dirname, '../../public')
