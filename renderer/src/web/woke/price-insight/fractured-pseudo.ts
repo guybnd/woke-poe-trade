@@ -3,6 +3,7 @@
 
 import { ModifierType } from '@/parser/modifiers'
 import type { ParsedItem } from '@/parser'
+import { toRaw } from 'vue'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import { filterPseudo } from '@/web/price-check/filters/pseudo'
@@ -33,4 +34,30 @@ export function fracturedPseudo (f: StatFilter, stats: FilterOrGroup[], item: Pa
   total.hidden = undefined
   total.disabled = f.disabled
   return total
+}
+
+// The fractured row each pseudo total from "Change to pseudo" replaced.
+const asPseudo = new WeakMap<StatFilter, StatFilter>()
+
+export const isFracturedPseudo = (f: StatFilter) => asPseudo.has(toRaw(f))
+
+/** Swaps the row for its pseudo total in the list. */
+export function changeToPseudo (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem, percent: number) {
+  const raw = toRaw(f)
+  const total = fracturedPseudo(raw, stats, item, percent)
+  const i = stats.findIndex(s => toRaw(s) === raw)
+  if (!total || i < 0) return
+  stats.splice(i, 1, total)
+  asPseudo.set(total, raw)
+}
+
+/** Puts the fractured row back in its total's place, with the total's tick. */
+export function backToFractured (f: StatFilter, stats: FilterOrGroup[]) {
+  const raw = toRaw(f)
+  const row = asPseudo.get(raw)
+  const i = stats.findIndex(s => toRaw(s) === raw)
+  if (!row || i < 0) return
+  row.disabled = f.disabled
+  stats.splice(i, 1, row)
+  asPseudo.delete(raw)
 }

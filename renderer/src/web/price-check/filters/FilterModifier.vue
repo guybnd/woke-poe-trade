@@ -95,13 +95,13 @@
             :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
           <!-- woke (Guy's pick 2026-12-16): the chip reads "fractured", struck through when off. -->
           <button v-if="poe && fracIds" type="button" class="w-poe-chip w-poe-frac-chip" :class="{ on: fracOnly }" data-frac-chip
-            :title="fracOnly ? 'Fractured copies only. Click to search any copy of this mod' : 'Any copy of this mod. Click to search only fractured copies'"
+            :title="fracTitle"
             @click="toggleFractured">fractured</button>
           <template v-if="poe" />
           <!-- woke: the fractured tag switches only the fracture: the row keeps its tick and roll. -->
           <button v-else-if="showTag && fracToggle" type="button" data-frac-tag
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="fracOnly ? 'Fractured only. Click to search any copy of this mod' : 'Any copy. Click to search only fractured copies'"
+            :title="fracTitle"
             @click="toggleFractured">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}</button>
           <button v-else-if="showTag && canSplit" type="button"
             :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
@@ -372,6 +372,7 @@ export default defineComponent({
     const fracToggle = computed(() => !props.poe && !props.filter.group && !props.filter.swapPick && (fracOnly.value ||
       (props.filter.sources.length === 1 && props.filter.sources[0].modifier.info.type === ModifierType.Fractured &&
         fracturedOnlyIds(props.filter, props.item) != null)))
+    const fracTitle = computed(() => fracOnly.value ? 'Fractured copies only: click for any copy' : 'Any copy: click for fractured only')
     function toggleFractured () {
       setFracturedOnly(props.filter, props.item, !fracOnly.value)
     }
@@ -419,6 +420,7 @@ export default defineComponent({
       fracOnly,
       toggleFractured,
       fracToggle,
+      fracTitle,
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
       originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),

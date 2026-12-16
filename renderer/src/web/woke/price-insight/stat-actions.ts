@@ -234,26 +234,6 @@ export function provideStatActions (
     }
   }
 
-  // The fractured row each pseudo total from "Change to pseudo" replaced.
-  const asPseudo = new WeakMap<StatFilter, StatFilter>()
-  function changeToPseudo (f: StatFilter, fracturedPseudo: typeof import('./fractured-pseudo').fracturedPseudo) {
-    const raw = toRaw(f)
-    const total = fracturedPseudo(raw, stats.value, item.value, percent())
-    const i = stats.value.findIndex(s => toRaw(s) === raw)
-    if (!total || i < 0) return
-    stats.value.splice(i, 1, total)
-    asPseudo.set(total, raw)
-  }
-  function backToFractured (f: StatFilter) {
-    const raw = toRaw(f)
-    const row = asPseudo.get(raw)
-    const i = stats.value.findIndex(s => toRaw(s) === raw)
-    if (!row || i < 0) return
-    row.disabled = f.disabled
-    stats.value.splice(i, 1, row)
-    asPseudo.delete(raw)
-  }
-
   // Ticks this row and unticks every other (Ctrl + Click on its tick box).
   function searchOnly (f: StatFilter) {
     retireHint(MOD_KEYS_HINT)
@@ -283,7 +263,7 @@ export function provideStatActions (
     const at = { x: e.clientX, y: e.clientY, from: e.target instanceof Element ? e.target : null }
     const shownItem = item.value
     // Loaded on the first right-click, not with the price check.
-    const [tiers, { setTickPref, tickPref }, { fracturedPseudo }] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo')])
+    const [tiers, { setTickPref, tickPref }, frac] = await Promise.all([import('./tier-ladder'), import('./tick-prefs'), import('./fractured-pseudo')])
     // The tiers' data, read once; the menu doesn't wait long for it.
     const tierData = (f.roll && f.sources.length === 1) ? await tiers.tierDataSoon() : null
     // A new price check, or this one closed, while it waited: no menu.
@@ -303,10 +283,10 @@ export function provideStatActions (
       items.push({ label: 'Fractured only', checked: false, action: () => fracturedViaSplit(f) })
     }
     // A lone fractured mod's total, on demand (Guy's pick 2026-12-16).
-    if (asPseudo.has(toRaw(f))) {
-      items.push({ label: 'Back to the fractured mod', action: () => backToFractured(f) })
-    } else if (!f.swapPick && fracturedPseudo(toRaw(f), stats.value, item.value, percent())) {
-      items.push({ label: 'Change to pseudo', action: () => changeToPseudo(f, fracturedPseudo) })
+    if (frac.isFracturedPseudo(f)) {
+      items.push({ label: 'Back to the fractured mod', action: () => frac.backToFractured(f, stats.value) })
+    } else if (!f.swapPick && frac.fracturedPseudo(toRaw(f), stats.value, item.value, percent())) {
+      items.push({ label: 'Change to pseudo', action: () => frac.changeToPseudo(f, stats.value, item.value, percent()) })
     }
     if (canExclude(f)) {
       items.push({ label: 'Exclude it', keys: 'Alt + Click', checked: f.not === true, action: () => toggleExclude(f) })

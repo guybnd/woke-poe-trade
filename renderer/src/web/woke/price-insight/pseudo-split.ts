@@ -190,4 +190,3 @@ export function setFracturedOnly (f: StatFilter, item: ParsedItem, on: boolean) 
     beforeFractured.delete(raw)
   }
 }
-
