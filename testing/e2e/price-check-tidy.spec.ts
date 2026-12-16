@@ -63,9 +63,9 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
 
   // A picked mod row is one line; its slider opens on hover.
   await overlay.page.mouse.move(0, 0)
-  const row = win.locator('form > .w-poe-row:not(.w-poe-off)', { has: overlay.page.locator('.w-poe-more') }).first()
+  const row = win.locator('form > .w-poe-row:not(.w-poe-off)', { has: overlay.page.locator('.w-poe-swap') }).first()
   await expect(row).toBeVisible()
-  const more = row.locator('.w-poe-more')
+  const more = row.locator('.w-poe-swap')
   await expect(more).toBeHidden()
   expect((await row.boundingBox())!.height).toBeLessThan(44)
   await overlay.snap('poe2 tidy list')
@@ -76,10 +76,10 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expectInLine(row)
 
   // An unpicked row isn't searched: no slider on hover.
-  const off = win.locator('form > .w-poe-row.w-poe-off', { has: overlay.page.locator('.w-poe-more') }).first()
+  const off = win.locator('form > .w-poe-row.w-poe-off', { has: overlay.page.locator('.w-poe-swap') }).first()
   if (await off.count()) {
     await off.hover()
-    await expect(off.locator('.w-poe-more')).toBeHidden()
+    await expect(off.locator('.w-poe-swap')).toBeHidden()
   }
 
   // A click unpicks it (no row), again picks it (its row comes back).
@@ -157,18 +157,18 @@ for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text:
 // Guy's pick A (2026-12-17): the slider takes the text's place on the row's own line, after
 // its first words, so it covers nothing below and the next row can be hovered straight away.
 async function expectInLine (row: Locator) {
-  const more = row.locator('.w-poe-more')
+  const more = row.locator('.w-poe-swap')
   const r = (await row.boundingBox())!
   const m = (await more.boundingBox())!
   expect(m.y).toBeGreaterThanOrEqual(r.y - 1)
   expect(m.y + m.height).toBeLessThanOrEqual(r.y + r.height + 1)
-  const name = more.locator('.w-poe-more-name')
+  const name = more.locator('.w-poe-swap-name')
   await expect(name).toBeVisible()
   expect(await name.evaluate(el => el.textContent!.trim().length)).toBeGreaterThan(3)
   // The pointer moves just below the row: it lands on what's there, not on the slider.
   const below = await row.page().evaluate(({ x, y }) => {
     const el = document.elementFromPoint(x, y)
-    return el ? !el.closest('.w-poe-more') : true
+    return el ? !el.closest('.w-poe-swap') : true
   }, { x: m.x + m.width / 2, y: r.y + r.height + 4 })
   expect(below).toBe(true)
 }

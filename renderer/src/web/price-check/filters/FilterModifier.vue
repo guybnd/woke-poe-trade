@@ -32,6 +32,23 @@
               <span class="search-text-full whitespace-pre-wrap"><item-modifier-text :text="text" :roll="roll?.value" /></span>
             </div>
           </button>
+          <!-- woke: Tooltip lines (Guy's pick A, 2026-12-17): on hover, or a click into the row,
+               a picked row's slider and Any / Near / Top take its text's place on this line,
+               after the text's first words; nothing covers the next row. -->
+          <div v-if="poe && !fracIds && !rollOptions && !filter.not && !isHidden && ((roll?.bounds && showSlider) || showRollPick)" class="w-poe-swap">
+            <span class="w-poe-swap-name" :class="poeKind && `w-poe-k-${poeKind.kind}`" aria-hidden="true">
+              <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" />
+            </span>
+            <stat-roll-slider v-if="roll && roll.bounds && showSlider"
+              class="flex-1 min-w-0"
+              v-model="sliderValue"
+              :roll="roll.value"
+              :dp="roll.dp"
+              :bounds="roll.bounds"
+              :plain="roll.plain"
+            />
+            <woke-roll-pick v-if="showRollPick" :filter="filter" />
+          </div>
           <cluster-spot-tag v-if="filter.clusterSpot" :spot="filter.clusterSpot" />
           <button v-if="groupExpanded !== undefined"
             :class="$style.expandBtn" @click="toggleExpanded" type="button">
@@ -81,10 +98,7 @@
            slider and Any / Near / Top take the text's place on that line, after the text's first
            words (Guy's pick A, 2026-12-17). A fractured chip, options or a hidden-filter eye
            keep the line on show. -->
-      <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
-        <span v-if="poe" class="w-poe-more-name" :class="poeKind && `w-poe-k-${poeKind.kind}`" aria-hidden="true">
-          <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" />
-        </span>
+      <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? 'hidden' : ''" v-if="!miniFilter && !(poe && !fracIds && !rollOptions && !filter.not && !isHidden && ((roll?.bounds && showSlider) || showRollPick))">
         <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window" append-to="#price-window">
             <template #target>
