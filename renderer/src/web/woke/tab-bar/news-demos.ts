@@ -238,6 +238,10 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-uncut-gems-poe2': { search: 'uncut gems' },
   'search-gemling-quality-poe2': { search: 'Incendiary Shot' },
   'search-gem-uncut-chip-poe2': { search: 'Magnified Area I' },
+  // A tooltip with keywords to pin (Alt) and hover: a PoE 1 unique with
+  // Onslaught, a PoE 2 gem with tabs.
+  'tooltip-inspect': { search: "Kongor's Undying Rage" },
+  'tooltip-inspect-poe2': { search: 'Earthshatter' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
