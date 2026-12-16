@@ -121,6 +121,18 @@ describe("PoE 2's full gem tooltip", () => {
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
 
+  // Guy (17 Dec): the game shows each tab's own Attack Damage; Sunder's
+  // Shockwave hits for less than its Wave.
+  it("gives each of Sunder's tabs its own Attack Damage", () => {
+    const tip = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder, variant: '10' })
+    expect(lines(tip)).toContain('Attack Damage: 329%')
+    const tabs = tip.tabs!.list
+    expect(tabs.map(t => t.name)).toEqual(['Wave', 'Shockwave'])
+    const swapped = (n: number) => tabs[n].swap?.map(l => l.map(p => p.text).join(''))
+    expect(swapped(0)).toEqual(['Attack Damage: 329%'])
+    expect(swapped(1)).toEqual(['Attack Damage: 133%'])
+  })
+
   it("shows Flameblast's level, cost, cast time, crit, damage and quality, and no recommended supports", () => {
     const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '15/20' })
     const all = lines(tip)

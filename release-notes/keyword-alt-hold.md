@@ -1,1 +1,2 @@
 - Keyword tooltips: hovering a keyword shows its tooltip above the word only while you're on it, Alt+click keeps it open (with an X to close it), and only a kept one opens more. They no longer pile up or stay on screen, and they're larger and use the game's tooltip art. A pinned tooltip has an X too, and a gem's uncut-gem badge no longer covers its icon.
+- A PoE 2 skill's tabs show their own Attack Damage (Sunder's Shockwave, Earthshatter's Explosion), as in game, and holding Alt in Ctrl+Space's search no longer hides the overlay.
