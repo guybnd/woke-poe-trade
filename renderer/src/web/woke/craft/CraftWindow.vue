@@ -177,7 +177,7 @@
                     <span class="w-num">T{{ t.tier }}</span>
                     <span class="w-num w-dim">lvl {{ t.level }}</span>
                     <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
-                    <span :class="$style.barCell"><span :class="$style.bar" :style="{ width: barWidth(r, t.chance) }" /></span>
+                    <span :class="$style.barCell"><span :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
                     <span class="w-num" :class="$style.chance">{{ t.onItem ? 'on item' : t.tooHigh ? 'too high' : t.belowGrade ? 'below' : t.chance != null ? pct(t.chance) : '—' }}</span>
                   </div>
                 </div>
@@ -717,7 +717,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .tier { display: grid; grid-template-columns: 2.2rem 3.6rem minmax(0, 1fr) 4rem 3.6rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); }
 .tierOn { background: var(--w-chip-on, rgba(217, 178, 90, 0.12)); }
 .barCell { height: 6px; background: var(--w-well, rgba(255, 255, 255, 0.05)); border-radius: 3px; overflow: hidden; }
-.bar { display: block; height: 100%; background: var(--w-accent); }
+.fill { display: block; height: 100%; background: var(--w-accent); }
 .runeRow { display: grid; grid-template-columns: auto 13rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); font-size: var(--w-fs-md); }
 .runeRow img { width: 20px; height: 20px; object-fit: contain; }
 .runeRow:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
