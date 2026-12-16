@@ -363,7 +363,9 @@ export function revealPool (item: SimItem, pool: ModPool, veiled: ItemMod): Craf
   const veil = veiled.veil
   const taken = new Set(item.mods.filter(m => m !== veiled && m.mod).flatMap(m => familyParts(m.mod!.family)))
   return pool.desecrated.filter(d =>
-    d.gen === veiled.gen && d.level <= item.itemLevel && d.level >= (veil?.minLevel ?? 0) &&
+    // No item level check: every armour/weapon desecrated mod is level 65 in the
+    // data, yet Gnawed bones are made for items up to 64 (poe2db).
+    d.gen === veiled.gen && d.level >= (veil?.minLevel ?? 0) &&
     (!veil?.lord || lordOf(d) === veil.lord) &&
     !familyParts(d.family).some(f => taken.has(f)))
 }

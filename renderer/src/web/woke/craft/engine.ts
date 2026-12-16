@@ -191,6 +191,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)
   if (action.minMods && item.mods.length < action.minMods) return refuse(o, `Needs at least ${action.minMods} modifiers; this item has ${item.mods.length}.`)
   if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
+  if (action.maxItemLevel && item.itemLevel > action.maxItemLevel) return refuse(o, `Takes items of level ${action.maxItemLevel} or lower; this one is ${item.itemLevel}.`)
   if (!item.kind) {
     if (['add', 'reroll', 'swap', 'desecrate'].includes(action.op)) return refuse(o, 'No mod list for this kind of item yet.')
   }
@@ -209,16 +210,13 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       const open = side ? s.free[side] : s.free.prefix + s.free.suffix
       if (open < 1) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
       if (action.op === 'desecrate') {
-        const list = candidates(pool.desecrated, s, f)
+        // A bone ignores the mods' level against the item's (see sim.ts revealPool).
+        const list = candidates(pool.desecrated, s, { ...f, itemLevel: 100 })
         o.mode = 'none'
         o.adds = linesOf(list, null)
         o.notes.push('Desecrated modifiers have no published weights: no chances.')
         if (!list.length) {
-          // Usually the item level: every desecrated mod for this gear starts higher.
-          const low = Math.min(...candidates(pool.desecrated, s, { ...f, itemLevel: 100 }).map(m => m.level))
-          return refuse(o, Number.isFinite(low) && low > item.itemLevel
-            ? `Desecrated modifiers need item level ${low}; this one is ${item.itemLevel}.`
-            : 'No desecrated modifier fits this item.')
+          return refuse(o, 'No desecrated modifier fits this item.')
         }
         return o
       }

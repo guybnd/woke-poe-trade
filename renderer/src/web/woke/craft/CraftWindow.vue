@@ -166,7 +166,7 @@
             </div>
             <div :class="$style.sides">
               <div v-for="side in SIDES" :key="side" :class="[$style.side, shut[`side|${side}`] && $style.shut]" :data-craft-side="side">
-                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
+                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!shut[`side|${side}`]" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="[$style.chance, $style.pill]" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="$style.use">{{ sideUse[side] }}</span></div>
                 <section v-for="g in groups[side]" :key="g.state" :class="[$style.group, shut[`m|${side}|${g.state}`] && $style.shut]" :data-craft-group="g.state">
                   <div :class="$style.groupHead" :style="{ '--tone': g.colour }" data-craft-fold @click="flip(`m|${side}|${g.state}`)"><span :class="$style.fold"><WFoldCaret :open="!shut[`m|${side}|${g.state}`]" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.rows.length }}</span><span v-if="g.state === 'can'" :class="$style.headNote" >{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers." @click.stop>?</i></span></div>
                   <div v-for="r in g.rows" :key="r.key" v-memo="[r, flash === r.key, !!open[r.key], g.colour]" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
@@ -492,7 +492,8 @@ const railActions = computed(() => {
   const i = item.value
   if (!i) return []
   return ACTIONS.filter(a => {
-    if (a.op === 'desecrate') return a.name.startsWith('Preserved') && !!a.classes?.test(i.itemClass) && a.takes.includes(i.rarity)
+    // The bone that fits: Gnawed up to item level 64, Preserved above.
+    if (a.op === 'desecrate') return a.name.startsWith(i.itemLevel <= 64 ? 'Gnawed' : 'Preserved') && !!a.classes?.test(i.itemClass) && a.takes.includes(i.rarity)
     return !a.id.includes(':') && a.takes.includes(i.rarity)
   })
 })
@@ -872,6 +873,13 @@ const groupsOf = (rows: ModRow[]) => (['on', 'can', 'special', 'blocked'] as Row
     rows: rows.filter(r => r.state === s && matches(r.text)).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0))
   }))
   .filter(g => g.rows.length)
+// The new mod's chance of landing on each side: the two add up to 100%.
+const sideChance = computed(() => {
+  const sum = (rows: ModRow[]) => rows.reduce((n, r) => n + (r.state === 'can' ? r.chance ?? 0 : 0), 0)
+  const p = sum(prefixRows.value)
+  const q = sum(suffixRows.value)
+  return { prefix: p > 0 ? p : null, suffix: q > 0 ? q : null }
+})
 const groups = computed(() => ({ prefix: groupsOf(prefixRows.value), suffix: groupsOf(suffixRows.value) }))
 const bones = computed(() => ({
   prefix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'prefix') : [],
@@ -972,7 +980,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-s2) var(--w-s4); align-items: start; }
 @container (min-width: 50rem) { .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .side { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); padding: 0 var(--w-s2) var(--w-s2); }
-.sideHead { display: flex; justify-content: space-between; align-items: center; margin: 0 calc(-1 * var(--w-s2)); padding: var(--w-s1) var(--w-s3); font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); background: linear-gradient(180deg, rgba(226, 187, 94, 0.12), rgba(226, 187, 94, 0.03)); border-bottom: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md) var(--w-r-md) 0 0; }
+.sideHead { display: flex; align-items: center; gap: var(--w-s2); margin: 0 calc(-1 * var(--w-s2)); padding: var(--w-s1) var(--w-s3); font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); background: linear-gradient(180deg, rgba(226, 187, 94, 0.12), rgba(226, 187, 94, 0.03)); border-bottom: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md) var(--w-r-md) 0 0; }
+.sideHead > span:first-child { margin-right: auto; }
 .use { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-sm); color: var(--w-text); padding: 0 var(--w-s2); border: 1px solid var(--w-border); border-radius: var(--w-r-pill, 999px); background: rgba(0, 0, 0, 0.3); }
 .runeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); column-gap: 1px; background: var(--w-border); }
 .runeGrid > .runeRow { background: var(--w-surface, #15120d); border-top: none; }

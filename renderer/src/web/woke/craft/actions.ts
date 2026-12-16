@@ -45,6 +45,8 @@ export interface CraftAction {
   minLevel?: number
   // Needs this many mods on the item (Fracturing Orb: 4).
   minMods?: number
+  // The highest item level it takes (Gnawed bones: 64).
+  maxItemLevel?: number
   // Desecrate: the item classes it takes (by the copy's "Item Class:").
   classes?: RegExp
   // Its own words for it, shown under its name.
@@ -105,7 +107,8 @@ function bones (): CraftAction[] {
   ]
   const out: CraftAction[] = []
   for (const [bone, classes, what] of kinds) {
-    for (const [age, minLevel] of [['Gnawed', undefined], ['Preserved', undefined], ['Ancient', 40]] as const) {
+    // poe2db: Gnawed "Maximum Item Level: 64"; Ancient "Minimum Modifier Level: 40".
+    for (const [age, minLevel, maxItemLevel] of [['Gnawed', undefined, 64], ['Preserved', undefined, undefined], ['Ancient', 40, undefined]] as const) {
       out.push({
         id: `bone:${age.toLowerCase()}-${bone.toLowerCase()}`,
         name: `${age} ${bone}`,
@@ -116,6 +119,7 @@ function bones (): CraftAction[] {
         count: 1,
         classes,
         ...(minLevel ? { minLevel } : {}),
+        ...(maxItemLevel ? { maxItemLevel } : {}),
         text: `Desecrates a Rare ${what}: adds an unrevealed modifier you pick at the Well of Souls`
       })
     }

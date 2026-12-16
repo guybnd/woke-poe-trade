@@ -133,7 +133,7 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
       state: on ? 'on' : inWell || !veiled ? 'can' : 'blocked',
       text: on ? shown(on) : d.text,
       badge: lord ?? 'Abyss',
-      why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? (d.level > item.itemLevel ? `Needs item level ${d.level}` : 'Not allowed by this bone or omen') : `Level ${d.level}`,
+      why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? 'Not allowed by this bone or omen' : '',
       chance: inWell ? Math.min(1, 3 / can.length) : null,
       tiers: []
     }

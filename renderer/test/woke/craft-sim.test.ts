@@ -254,6 +254,15 @@ describe('PoE 2 bones and the Well of Souls', () => {
     }
   })
 
+  it('a Gnawed bone takes items up to level 64, and adds a mod there although desecrated mods are level 65', () => {
+    const { item, pool } = p2.flail
+    const gnawed = POE2_ACTIONS.find(a => a.id === 'bone:gnawed-jawbone')!
+    const low = { ...item, itemLevel: 49 }
+    expect(outcomeOf(low, pool, gnawed).ok).toBe(true)
+    expect(press(low, pool, gnawed, [], seeded(21), { game: 'poe2' })!.item.mods.some(m => m.unrevealed)).toBe(true)
+    expect(outcomeOf({ ...item, itemLevel: 80 }, pool, gnawed).why).toMatch(/level 64 or lower/)
+  })
+
   it('a bone needs room: none on a ring with both sides full', () => {
     const { item, pool } = p2.ring
     const full = press(item, pool, act(POE2_ACTIONS, 'exalt'), [], seeded(14), { game: 'poe2' })!.item
