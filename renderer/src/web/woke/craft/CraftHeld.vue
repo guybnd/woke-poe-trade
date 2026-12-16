@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div ref="el" :class="$style.cursor" data-craft-held>
+    <div ref="el" :class="[$style.cursor, native && $style.ghost]" data-craft-held>
       <WIcon :item="name" size="lg" fallback="fas fa-coins" title="" />
     </div>
   </Teleport>
@@ -23,9 +23,45 @@ export function trackMouse (e: MouseEvent) {
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { WIcon } from '../ui'
 import { hideTip } from '../ui/tooltip/tooltip'
+import { gameIcon } from '../ui/game-icons'
 
-defineProps<{ name: string }>()
+const props = defineProps<{ name: string }>()
 const el = ref<HTMLElement | null>(null)
+
+// The icon as the real mouse cursor: the system draws it, so it never trails
+// the pointer. Until its picture has loaded (or if it can't be used) the DOM
+// copy below follows the mouse instead.
+const native = ref(false)
+let sheet: HTMLStyleElement | null = null
+let alive = true
+const SIZE = 48
+function useCursor (url: string) {
+  if (!alive) return
+  sheet = document.createElement('style')
+  sheet.textContent = `* { cursor: url("${url}") ${SIZE / 2} ${SIZE / 2}, grabbing !important; }`
+  document.head.appendChild(sheet)
+  native.value = true
+}
+function loadCursor (src: string) {
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  img.onload = () => {
+    try {
+      // Drawn at a fixed size: a cursor over 128 px is ignored.
+      const c = document.createElement('canvas')
+      c.width = SIZE
+      c.height = SIZE
+      const k = Math.min(SIZE / img.naturalWidth, SIZE / img.naturalHeight)
+      const w = img.naturalWidth * k
+      const h = img.naturalHeight * k
+      c.getContext('2d')!.drawImage(img, (SIZE - w) / 2, (SIZE - h) / 2, w, h)
+      useCursor(c.toDataURL('image/png'))
+    } catch {
+      if (img.naturalWidth <= 128 && img.naturalHeight <= 128) useCursor(src)
+    }
+  }
+  img.src = src
+}
 
 // Moved in the event itself, not a frame later: it keeps up with the pointer.
 function move (e: MouseEvent) {
@@ -39,8 +75,12 @@ onMounted(() => {
   uiScale = scale()
   if (el.value) el.value.style.transform = `translate3d(${lastMouse.x}px, ${lastMouse.y}px, 0)`
   window.addEventListener('mousemove', move, { passive: true })
+  const src = gameIcon(props.name)
+  if (src) loadCursor(src)
 })
 onBeforeUnmount(() => {
+  alive = false
+  sheet?.remove()
   document.body.removeAttribute('data-tips-quiet')
   window.removeEventListener('mousemove', move)
 })
@@ -49,5 +89,6 @@ onBeforeUnmount(() => {
 <style module>
 .cursor { position: fixed; left: -18px; top: -18px; z-index: 1002; pointer-events: none; zoom: var(--w-ui-scale, 1); will-change: transform; contain: strict; width: 44px; height: 44px; }
 /* No filter: a shadow re-rendered on every move is what made it lag. */
+.ghost { opacity: 0; }
 .cursor img { width: 44px; height: 44px; object-fit: contain; }
 </style>
