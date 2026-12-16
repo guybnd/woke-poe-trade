@@ -123,10 +123,10 @@ describe("PoE 2's full gem tooltip", () => {
 
   // Guy (17 Dec): the game's skill tooltip has the skill's picture top right.
   it("gives Sunder the game's skill picture, and a gem without one (Incendiary Shot) none", () => {
-    const art = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).art
+    const art = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).skillArt
     expect(art).toBe('/images/poe2-gem-art/Sunder.webp')
     expect(fs.existsSync(path.join(POE2_DATA, '../../images/poe2-gem-art/Sunder.webp'))).toBe(true)
-    expect(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).art).toBeUndefined()
+    expect(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).skillArt).toBeUndefined()
   })
 
   // Guy (17 Dec): the game shows each tab's own Attack Damage; Sunder's

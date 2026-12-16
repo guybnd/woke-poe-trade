@@ -8,7 +8,7 @@
     :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined" :data-tip-frame="shown.frame"
     :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="onWheel"
   >
-    <img v-if="poe2 && model.art" :src="model.art" alt="" :class="$style.skillArt" data-tip-art>
+    <img v-if="poe2 && model.skillArt" :src="model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
     <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: poe2 && !!shown.icon && shown.frame.startsWith('gem-') }]" :style="headArt">
       <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
       <span v-if="poe2 && model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(shown.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in model.sockets" :key="n" /></span>

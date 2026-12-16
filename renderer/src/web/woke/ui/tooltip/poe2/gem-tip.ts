@@ -111,7 +111,7 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     // Its icon in the header's corner, as the game draws a gem.
     ...gemIcon(name),
     // Its picture, as the game's skill tooltip draws it (about 100 skills have one).
-    ...(POE2_GEM_ART[name] ? { art: `/images/poe2-gem-art/${POE2_GEM_ART[name]}` } : {}),
+    ...(POE2_GEM_ART[name] ? { skillArt: `/images/poe2-gem-art/${POE2_GEM_ART[name]}` } : {}),
     frame: g.attr ? GEM_FRAME[g.attr] : 'gem-w',
     ...(range && shownLevel != null ? { level: { at: shownLevel, ...range } } : {}),
     // PoE 2 has no gem vendors: the uncut gem that makes it, as a badge in the header's corner.
