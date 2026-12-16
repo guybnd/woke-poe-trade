@@ -1,0 +1,1 @@
+- Install: a Start menu or taskbar pin made from the running app now stays after updates. A pin made before this update may drop once more; pin it again and it sticks.

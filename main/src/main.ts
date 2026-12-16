@@ -31,6 +31,7 @@ import { appPrefs, setAppPrefs, restartApp, canRestartApp } from './woke/app-pre
 import { activeGame, GAMES, pathForActiveGame, pickGame, runningGames, setActiveGame, watchForOtherGame, windowTitleFor } from './woke/game'
 import { setRunAsAdminLog, startElevatedIfChosen } from './woke/run-as-admin'
 import { lockAfterWait } from './woke/wait-starter'
+import { appUserModelId } from './woke/app-id'
 
 // woke: an elevated copy (run-as-admin.ts) retries while the old one lets go.
 if (!lockAfterWait(() => app.requestSingleInstanceLock())) {
@@ -46,6 +47,11 @@ if (process.platform !== 'darwin' && !appPrefs().gpuDrawing) {
   app.disableHardwareAcceleration()
 }
 app.enableSandbox()
+
+// woke: run under the Start menu shortcut's app id, so a pin made from the
+// running window survives updates (app-id.ts).
+const appId = appUserModelId({ platform: process.platform, packaged: app.isPackaged, portable: !!process.env.PORTABLE_EXECUTABLE_DIR })
+if (appId) app.setAppUserModelId(appId)
 
 // woke: documents written on the way out (the loot filter's history) too.
 saveBeforeQuit(eventPipe, async () => { await Promise.all([configFlushed(), docWritesDone(), deathWritesDone()]) })
