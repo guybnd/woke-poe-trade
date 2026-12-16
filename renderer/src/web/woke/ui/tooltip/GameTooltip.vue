@@ -704,7 +704,6 @@ onUnmounted(() => {
 .p-lightning { color: #ffd700; }
 .p-chaos { color: #d02090; }
 
-
 /* What a base in a unique tier can drop as, most valuable first. */
 .uniques {
   padding: 6px 12px;

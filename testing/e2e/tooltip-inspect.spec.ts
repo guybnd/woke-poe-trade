@@ -98,9 +98,10 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   await expect(kw).toContainText('increased Attack, Cast, and Movement Speed')
   await overlay.snap('poe1 unique tooltip, pinned, Onslaught open')
 
-  // Alt again lets it go; hovering elsewhere then replaces it.
+  // Alt again lets it go: the pointer is off its row, so it goes too.
   await overlay.page.keyboard.press('Alt')
-  await expect(tip).not.toHaveAttribute('data-tip-pinned', 'true')
+  await expect(overlay.page.locator('[data-tip-pinned]')).toHaveCount(0)
   await expect(kw).toHaveCount(0)
+  await expect(tip).toHaveCount(0)
   expect(overlay.errors).toEqual([])
 })
