@@ -21,7 +21,7 @@
       <span v-for="(s, i) in socketList" :key="i" :class="[$style.socket, s.fresh && $style.pop]" :style="{ background: s.colour }" :title="s.name" />
     </div>
 
-    <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>Destroyed</div>
+    <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>{{ item.destroyed === true ? 'Destroyed' : item.destroyed }}</div>
     <div v-if="implicits.length || item.enchant" :class="$style.block">
       <div v-for="(l, i) in implicits" :key="i" :class="$style.implicit"><CraftText :text="l" /></div>
       <div v-if="item.enchant" :class="[$style.enchant, fresh && !prev?.enchant && $style.new]"><CraftText :text="item.enchant" /></div>

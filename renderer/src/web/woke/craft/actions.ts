@@ -26,6 +26,10 @@ export type Op =
   | 'fracture'
   // Architect's Orb: a corrupted item gets a second enchantment or is destroyed (PoE 2).
   | 'architect'
+  // Vaal Cultivation Orb: a corrupted Vaal unique's mods from its own pool (PoE 2).
+  | 'cultivate'
+  // Orb of Sacrifice: a corrupted rare's enchantment upgraded, a mod removed (PoE 2).
+  | 'sacrifice'
   // An essence: its guaranteed mod (engine.ts essenceOutcome).
   | 'essence'
   // An abyssal bone: adds an unrevealed desecrated mod (PoE 2).
@@ -86,6 +90,14 @@ const tiered = (a: CraftAction, greater: number, perfect: number): CraftAction[]
   { ...a, id: `${a.id}:perfect`, name: `Perfect ${a.name}`, minLevel: perfect }
 ]
 
+/** The Orbs of Sacrifice and the item classes each takes. */
+const SACRIFICE_CLASSES: Record<string, RegExp> = {
+  "Kamasa's Orb of Sacrifice": /^(?:Amulets|Rings|Belts)$/,
+  "Kopec's Orb of Sacrifice": /^(?:Body Armours|Helmets|Gloves|Boots|Shields|Bucklers|Foci)$/,
+  "Yaomac's Orb of Sacrifice": /^(?:Quivers|Bows|Crossbows|Wands|Staves|Sceptres|Quarterstaves|Flails|Daggers|Spears|Claws|Talismans|.*(?:Mace|Sword|Axe).*)$/,
+  "Yugul's Orb of Sacrifice": /^Jewels$/
+}
+
 export const POE2_ACTIONS: CraftAction[] = [
   ...tiered(basic2('transmute', 'Orb of Transmutation', ['normal'], 'add', 'Upgrades a Normal item to a Magic item with 1 modifier', { becomes: 'magic', count: 1 }), 44, 70),
   ...tiered(basic2('aug', 'Orb of Augmentation', ['magic'], 'add', 'Augments a Magic item with a new random modifier', { count: 1 }), 44, 70),
@@ -98,6 +110,10 @@ export const POE2_ACTIONS: CraftAction[] = [
   { id: 'fracture', name: 'Fracturing Orb', game: 'poe2', group: 'other', takes: ['rare'], op: 'fracture', minMods: 4, text: 'Fractures a random modifier on a Rare item with at least 4 modifiers, locking it in place' },
   { id: 'vaal', name: 'Vaal Orb', game: 'poe2', group: 'other', takes: ['magic', 'rare', 'unique'], op: 'corrupt', text: 'Corrupts an item, modifying it unpredictably' },
   { id: 'architect', name: "Architect's Orb", game: 'poe2', group: 'other', takes: ['normal', 'magic', 'rare', 'unique'], op: 'architect', text: 'Modifies a Corrupted Equipment or Jewel item unpredictably or destroys it' },
+  { id: 'cultivate', name: 'Vaal Cultivation Orb', game: 'poe2', group: 'other', takes: ['unique'], op: 'cultivate', text: 'Replaces up to 2 modifiers on a Corrupted Vaal Unique; replaces other Uniques with a Corrupted Unique of the same Item Class' },
+  ...Object.entries(SACRIFICE_CLASSES).map(([name, classes]): CraftAction => ({
+    id: `sacrifice-${name.split("'")[0].toLowerCase()}`, name, game: 'poe2', group: 'other', takes: ['rare'], op: 'sacrifice', classes, text: 'Upgrades a Corruption Enchantment and removes a random Modifier'
+  })),
   // Abyssal bones: a bone per kind of gear, Ancient ones roll level 40+ mods.
   ...bones()
 ]

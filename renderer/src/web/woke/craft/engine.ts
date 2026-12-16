@@ -193,6 +193,17 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
     o.notes.push('Half the time a second corruption enchantment, half the time the item is destroyed (guides; GGG publishes no odds).')
     return o
   }
+  if (action.op === 'cultivate' || action.op === 'sacrifice') {
+    if (!item.corrupted) return refuse(o, 'Takes a corrupted item.')
+    if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item.`)
+    if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
+    if (action.op === 'sacrifice' && !(item as { enchant?: string | null }).enchant) return refuse(o, 'Needs a corruption enchantment to upgrade.')
+    o.mode = 'none'
+    o.notes.push(action.op === 'cultivate'
+      ? 'A Vaal unique: 1 or 2 of its modifiers replaced from its own pool. Any other unique: replaced by another corrupted unique of its class.'
+      : 'Upgrades its corruption enchantment and removes a random modifier.')
+    return o
+  }
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)
