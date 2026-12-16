@@ -16,7 +16,7 @@ const isFilter = (s: FilterOrGroup): s is StatFilter => !('group' in s && s.grou
 
 /** The side a row's mod takes a slot on, if it can be removed: one side only, on a rare with sides. */
 export function removableSide (f: StatFilter, item: ParsedItem): AffixSide | null {
-  if (isEmptyRow(f) || !f.sources.length || !affixSlots(item)) return null
+  if (!f.sources.length || isEmptyRow(f) || !affixSlots(item)) return null
   const side = sideOf(f)
   return side === 'prefix' || side === 'suffix' ? side : null
 }

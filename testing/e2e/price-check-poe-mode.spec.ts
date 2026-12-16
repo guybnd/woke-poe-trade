@@ -57,9 +57,9 @@ test('PoE mode: unpicked mods are tooltip lines, clicking one picks it', async (
   expect(count).toBeGreaterThan(0)
   // The header's gold line or separators between sections, in the filter well.
   await expect(win.locator('.w-poe-well :is(.w-poe-sep, [data-stat-header])').first()).toBeAttached()
-  // Lines say what kind of mod they are on hover.
+  // No hover card naming the kind: the colour says it (Guy, 2026-12-17).
   const first = lines.first()
-  expect(await first.getAttribute('title')).toBeTruthy()
+  expect(await first.getAttribute('title')).toBeNull()
   // Header: the 2x2 grid, numbers as chips.
   await expect(win.locator('.w-poe-head')).toBeVisible()
   await overlay.snap('poe mode rare body armour')
