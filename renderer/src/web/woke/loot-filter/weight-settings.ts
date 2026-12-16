@@ -416,15 +416,17 @@ const pts = (x: number) => 10 * Math.log2(x)
 // PoE 2 has its own ladder, fitted to Guy's rule (2026-12-15) for a 2x2 rare
 // or magic with nothing else, before item level 82's bonus:
 // Strict shows rank 2 and up at any drop tier, rank 3 from Tier 3, any rank
-// at Tier 4 and 5; Very strict shows rank 1 and up at any tier, rank 2 from Tier 3.
+// at Tier 4 and 5; Very strict (Guy 2026-12-17: the step from Strict was too
+// big) shows rank 1 and up at any tier, rank 2 from Tier 2, rank 3 at Tier 4
+// and 5. Uber starts where Very strict did.
 // rare-stages.test.ts checks it.
 const POE2_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
   [-10, 20, 40, 70],
   [0, 25, 44, 70],
   [10, 30, 47, 70],
   [15, 34, 50, 70],
-  [34, 45, 58, 75],
-  [40, 50, 62, 78],
+  [24, 45, 58, 75],
+  [34, 50, 62, 78],
   [null, 55, 66, 80]
 ]
 const rung = (level: number): readonly [number | null, number, number, number] => {
