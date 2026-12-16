@@ -16,7 +16,7 @@
           <!-- woke: a tiered mod's ladder on hover (tooltip audit G5/I1, price-insight/mod-tip.ts). -->
           <!-- A PoE 2 granted skill's row shows its gem (filters/poe2/rows.ts). -->
           <button v-item-tip="filter.mercenary?.icon ? { name: filter.text } : filter.itemTip ? { name: filter.itemTip } : null" :class="$style.labelBtn" @click="smartToggle" type="submit"
-            @mouseenter="modTipEnter" @mouseleave="modTipLeave" :data-goto-spot="tierSpot">
+            @mouseenter="e => { if (!poe) modTipEnter(e) }" @mouseleave="modTipLeave" :data-goto-spot="tierSpot">
             <img v-if="filter.mercenary?.icon"
               :src="filter.mercenary.icon">
             <span v-if="filter.not && miniFilter"

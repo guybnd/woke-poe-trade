@@ -10,8 +10,9 @@
       @click="actions!.toggleSplit(filter)">{{ tier || `×${filter.sources.length}` }} {{ isSplit ? '▴' : '▾' }}</button>
     <span v-else-if="eldritch" class="w-poe-tier" @mouseenter="modTip.enterNow" @mouseleave="modTip.leave"><EldritchMark v-bind="eldritch" /></span>
     <span v-else class="w-poe-tier" :class="{ 'w-poe-t1': isTopTier(tier) }" @mouseenter="modTip.enterNow" @mouseleave="modTip.leave">{{ tier }}</span>
-    <!-- woke: a tiered mod's ladder on hover, as on the picked row (price-insight/mod-tip-hover.ts). -->
-    <button type="button" class="w-poe-line-text" :class="`w-poe-k-${look.kind}`" v-item-tip="filter.itemTip ? { name: filter.itemTip } : null" @mouseenter="modTip.enter" @mouseleave="modTip.leave">
+    <!-- woke: a tiered mod's ladder opens from its tier only (Guy, 2026-12-17): hovering a row
+         opens its slider, and two things at once felt awkward (price-insight/mod-tip-hover.ts). -->
+    <button type="button" class="w-poe-line-text" :class="`w-poe-k-${look.kind}`" v-item-tip="filter.itemTip ? { name: filter.itemTip } : null">
       <span v-if="look.corrupted" class="w-poe-corrupt" />
       <img v-else-if="look.icon" class="w-poe-icon" :src="look.icon" alt="">
       <img v-if="filter.mercenary?.icon" class="w-poe-icon" :src="filter.mercenary.icon" alt="">

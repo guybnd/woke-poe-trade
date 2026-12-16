@@ -111,3 +111,20 @@ test('PoE 1 rare armour: a picked number is one line in the header, its row on h
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('777')
   expect(overlay.errors).toEqual([])
 })
+
+// Hovering a row opens its slider, so its tier ladder opens from the tier only (Guy, 2026-12-17).
+for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text: /maximum Life/i }, { game: 'poe2', item: 'poe2/ArmourHighValueRareItem.txt', text: /Strength/i }] as const) {
+  test(`${c.game}: a row's tier ladder opens from its tier, not its text`, async ({ overlay }) => {
+    await overlay.boot(c.game === 'poe2' ? { game: 'poe2', patch: lines } : { patch: lines })
+    await overlay.copyItem(c.item)
+    const win = overlay.page.locator('#price-window')
+    const row = win.locator('form > :is(.w-poe-row, .w-poe-line)', { hasText: c.text }).first()
+    await expect(row).toBeVisible()
+    const tip = overlay.page.getByRole('tooltip')
+    await row.locator(':is(.w-poe-row-text, .w-poe-line-text)').first().hover()
+    await overlay.page.waitForTimeout(700)
+    await expect(tip.locator('[data-mod-ladder]')).toHaveCount(0)
+    await row.locator('.w-poe-tier').first().hover()
+    await expect(tip.locator('[data-mod-ladder]')).toContainText('T1')
+  })
+}
