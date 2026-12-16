@@ -393,19 +393,35 @@ export default defineComponent({
   gap: 6px;
 }
 .filter-name-chips:empty { display: none; }
-/* The caption over a chip (data-caption): small, quiet, above its left edge. */
+/* The caption over a chip (data-caption): small, quiet, centred above it (Guy's pick D+A, 16 Dec).
+   It sits in the chip's own grid, in a row with no height drawn above the border, so the chip
+   is at least as wide as its caption: "Corrupted" over a short "Not" ran into "Rarity". */
 /* The room goes on the whole line, so the number tiles stay level with the chips. */
 .filter-name-line2:has(> .filter-name-chips > [data-caption]) { padding-top: calc(11px * var(--w-text-scale, 1)); }
 .filter-name-chips:has(> [data-caption]) { row-gap: calc(15px * var(--w-text-scale, 1)); }
-.filter-name-chips > [data-caption] { position: relative; }
+.filter-name-chips > [data-caption] {
+  display: inline-grid;
+  /* The orb and the label keep to the middle when the caption is the wider. */
+  grid-template-columns: 1fr auto auto 1fr;
+  grid-template-rows: 0 auto;
+  align-items: center;
+  column-gap: 0;
+  row-gap: 0;
+}
+.filter-name-chips > [data-caption] > :first-child { grid-area: 2 / 2; }
+.filter-name-chips > [data-caption] > :nth-child(2) { grid-area: 2 / 3; margin-left: 5px; }
 .filter-name-chips > [data-caption]::before {
   content: attr(data-caption);
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 1px;
-  font-size: calc(11px * var(--w-text-scale, 1));
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: start;
+  justify-self: center;
+  height: 0;
+  /* It may use the chip's padding, and sits over the border with a 2px gap. */
+  margin: 0 -7px;
+  transform: translateY(calc(-1em - 3px));
+  font-size: calc(10px * var(--w-text-scale, 1));
   line-height: 1;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--w-faint);
   white-space: nowrap;
