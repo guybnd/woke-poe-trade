@@ -1,0 +1,1 @@
+- Craft (Alt + V) now opens large in the middle of the screen, so the item, the currencies and the mod lists all have room; the mod lists no longer squeeze their text into a narrow column.

@@ -5,6 +5,17 @@ import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
 
+// Opens big and in the middle, and a row's text has its column (a caret that
+// rendered as two nodes once pushed it into the 3.4rem chance column).
+async function roomy (overlay: Overlay, win: ReturnType<Overlay['widget']>) {
+  const vw = overlay.page.viewportSize()!.width
+  const box = (await win.locator('[data-craft]').boundingBox())!
+  expect(box.width).toBeGreaterThan(vw * 0.6)
+  expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(vw * 0.05)
+  const text = (await win.locator('[data-craft-row] > span:nth-child(3)').first().boundingBox())!
+  expect(text.width).toBeGreaterThan(200)
+}
+
 async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
   await overlay.boot(game ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
@@ -18,6 +29,7 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-card]')).toContainText('Doom Shell')
   await expect(win.locator('[data-craft-slots]')).toContainText('Prefixes 2/3 · Suffixes 1/3')
+  await roomy(overlay, win)
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
@@ -59,6 +71,7 @@ test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
 test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone revealed at the Well of Souls', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   await expect(win.locator('[data-craft-card]')).toContainText('Glyph Turn')
+  await roomy(overlay, win)
   // A rare: no Regal Orb or Augmentation on the rail.
   await expect(win.locator('[data-craft-action="regal"]')).toHaveCount(0)
   await expect(win.locator('[data-craft-action="aug"]')).toHaveCount(0)

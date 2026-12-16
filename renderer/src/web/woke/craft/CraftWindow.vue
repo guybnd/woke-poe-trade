@@ -1,5 +1,5 @@
 <template>
-  <WPanel title="Craft" icon="essence" :hotkey="config.hotkey" width="66rem" max-height="90vh" data-craft @keydown="keys">
+  <WPanel title="Craft" icon="essence" :hotkey="config.hotkey" :width="WIDTH" max-height="92vh" data-craft @keydown="keys">
     <template #actions>
       <button class="w-icon-btn" :class="{ on: config.pinned }" :title="config.pinned ? 'Pinned: stays open. Click to unpin' : 'Pin: stay open when you go back to the game'" data-craft-pin @click="config.pinned = !config.pinned">
         <i class="fas fa-thumbtack" />
@@ -163,8 +163,7 @@
                   @mouseenter="hover = r.state === 'can' ? r : null"
                   @mouseleave="hover = null"
                   @click="r.tiers.length > 1 && toggle(r.key)">
-                  <WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" />
-                  <span v-else />
+                  <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
                   <span :class="$style.badge" :style="{ color: g.colour }">{{ r.badge }}</span>
                   <span :class="$style.rowText">
                     <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
@@ -227,8 +226,7 @@
             <div class="w-dim" :class="$style.small">What a Vaal Orb can do here. The odds of each aren't published: the simulator takes each as likely.</div>
             <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
               <div :class="$style.row" @click="o.list && toggle(`vaal|${o.id}`)">
-                <WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" />
-                <span v-else />
+                <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
                 <span :class="$style.badge" style="color: var(--w-mod-corrupted)">Vaal</span>
                 <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim"> ({{ o.list.length }})</span></span>
                 <span />
@@ -271,6 +269,8 @@ const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const SIDES: Gen[] = ['prefix', 'suffix']
+// Big by default: most of the screen, up to 110rem on a wide one.
+const WIDTH = 'min(calc(94vw / var(--w-ui-scale, 1)), 110rem)'
 const game: CraftGame = isPoe2Data() ? 'poe2' : 'poe1'
 const ACTIONS = actionsFor(game)
 const OMENS = omensFor(game)
@@ -669,7 +669,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .step img { width: 16px; height: 16px; object-fit: contain; }
 .stepOn { border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent) inset; }
 .stepAfter { opacity: 0.5; }
-.layout { display: grid; grid-template-columns: 21rem auto minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(16rem, 0.75fr) auto minmax(22rem, 1.5fr); gap: var(--w-s3); align-items: start; }
 .left { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; }
 .last { border: 1px solid var(--w-border); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: 2px; font-size: var(--w-fs-md); overflow-wrap: anywhere; }
 .label { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps, var(--w-fs-xs)); color: var(--w-text-dim); }
@@ -707,7 +707,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .group { display: flex; flex-direction: column; gap: 1px; }
 .groupHead { display: flex; gap: var(--w-s2); align-items: baseline; border-bottom: 1px solid var(--w-border); padding: var(--w-s1) 0 2px; font-size: var(--w-fs-md); }
 .rowWrap { display: flex; flex-direction: column; }
-.row { display: grid; grid-template-columns: 14px 6.5rem minmax(0, 1fr) 3.4rem; gap: var(--w-s2); align-items: baseline; font-size: var(--w-fs-md); padding: 2px var(--w-s1); border-radius: var(--w-r-sm); cursor: default; }
+.row { display: grid; grid-template-columns: 1em 6.5rem minmax(0, 1fr) 3.4rem; gap: var(--w-s2); align-items: baseline; font-size: var(--w-fs-md); padding: 2px var(--w-s1); border-radius: var(--w-r-sm); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
 .badge { font-size: var(--w-fs-xs); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
