@@ -42,5 +42,20 @@ export function itemChip (f: StatFilter): ItemChip {
     return { key: `skill_${f.text}`, kind: 'Skill', text: `Lv ${rollText(f)} ${name}`, full: `Grants Skill: Level ${rollText(f)} ${name}`, filter: f, itemTip: f.itemTip }
   }
   const line = f.roll ? f.text.replace('#', String(f.roll.value)) : f.text
-  return { key: `rune_${f.text}`, kind: f.tag === FilterTag.Enchant ? 'Rune' : '', text: line, full: line, filter: f }
+  return { key: `rune_${f.text}`, kind: f.tag === FilterTag.Enchant ? 'Rune' : '', text: shortLine(line), full: line, filter: f }
+}
+
+// The chip's words, short enough to sit on the header's line (Guy, 2026-12-17); the whole line is its hover text.
+const SHORT: Array<[RegExp, string]> = [
+  [/\bincreased\b/g, 'inc'],
+  [/\breduced\b/g, 'red'],
+  [/\bEnergy Shield\b/g, 'ES'],
+  [/\bEvasion Rating\b/g, 'Evasion'],
+  [/\bmaximum\b/g, 'max'],
+  [/\bResistances?\b/g, 'Res'],
+  [/\bDamage\b/g, 'Dmg'],
+  [/, and |,? and /g, ', ']
+]
+export function shortLine (line: string): string {
+  return SHORT.reduce((s, [re, to]) => s.replace(re, to), line)
 }

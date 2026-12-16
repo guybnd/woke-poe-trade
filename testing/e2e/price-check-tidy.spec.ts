@@ -48,6 +48,12 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
+  // One line: the chips sit on the armour number's line, the rune's words in full.
+  const armour = (await top.locator('[data-cell="armour"]').boundingBox())!
+  const r = (await rune.boundingBox())!
+  expect(Math.abs((r.y + r.height / 2) - (armour.y + armour.height / 2))).toBeLessThan(8)
+  await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
+  expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
   await expect(win.locator('form > [data-stat-row]', { hasText: 'Augmentable' })).toHaveCount(0)
   await expect(win.locator('[data-side-head="prefix"]')).toBeVisible()

@@ -114,7 +114,8 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 .top {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  /* One line: the numbers keep their size, the chips give way (cut short, whole on hover). */
+  flex-wrap: nowrap;
   gap: 6px 10px;
 }
 .hit { cursor: pointer; border-radius: var(--w-r-sm, 2px); }
@@ -122,8 +123,9 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 .sel, .sel:hover { box-shadow: inset 0 0 0 1px var(--w-gold-hi); background: var(--w-accent-soft); }
 .big {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 2px 6px;
   text-align: left;
   white-space: nowrap;
@@ -137,7 +139,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   font-variant-numeric: tabular-nums;
   color: var(--w-faint);
 }
-.rng .track { width: 96px; }
+.rng .track { width: 64px; }
 .rng .hi { color: var(--w-dim); }
 .rng .atmax { color: var(--w-gold-hi); }
 .v {
@@ -165,7 +167,8 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .ends .hi { color: var(--w-dim); }
 .ends .atmax { color: var(--w-gold-hi); }
-.chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.chips { margin-left: auto; min-width: 0; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.chips > .chip { flex-shrink: 0; }
 .chip {
   display: flex;
   flex-direction: column;

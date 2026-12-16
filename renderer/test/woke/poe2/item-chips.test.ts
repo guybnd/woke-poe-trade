@@ -54,7 +54,8 @@ describe('PoE 2: sockets, runes and skills are chips', () => {
 
   it('rare armour: "3 sockets" (one past the base, so on) and its rune line, off', () => {
     const got = chips(fixture('poe2/ArmourHighValueRareItem.txt'))
-    expect(got.map(c => c.text)).toEqual(['3 sockets', '54% increased Armour, Evasion and Energy Shield'])
+    expect(got.map(c => c.text)).toEqual(['3 sockets', '54% inc Armour, Evasion, ES'])
+    expect(got[1].full).toBe('54% increased Armour, Evasion and Energy Shield')
     expect(got[1].kind).toBe('Rune')
     expect(got.map(c => c.filter.disabled)).toEqual([false, true])
   })

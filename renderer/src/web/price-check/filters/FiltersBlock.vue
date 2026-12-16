@@ -594,7 +594,8 @@ export default defineComponent({
 .top { position: relative; }
 .chipStrip { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 6px 4px; padding-bottom: 6px; border-bottom: 1px solid var(--w-gold-fade, var(--w-line)); }
 .itemChip {
-  max-width: 240px;
+  min-width: 3em;
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
