@@ -11,7 +11,7 @@
         <span :class="[$style.line, kindClass(line)]" :title="line.label">
           <span v-if="corrupt(line)" :class="$style.corrupt" title="Corruption implicit" />
           <img v-if="line.source && !chunk.heading" :src="line.source.icon" alt="" :class="$style.icon">
-          <template v-for="(p, i) in line.parts" :key="i"><span v-if="p.number" class="w-num" :class="$style.number">{{ p.text }}</span><span v-else-if="p.raw" class="w-num" :class="$style.raw" title="Rolled before catalyst quality">{{ p.text }}</span><span v-else-if="p.range" class="w-num" :class="$style.range">{{ p.text }}</span><span v-else><template v-for="(w, j) in elementParts(p.text)" :key="j"><span v-if="w.ele" class="w-ele" :data-ele="w.ele">{{ w.text }}</span><template v-else>{{ w.text }}</template></template></span></template>
+          <template v-for="(p, i) in line.parts" :key="i"><span v-if="p.number" class="w-num" :class="$style.number">{{ p.text }}</span><span v-else-if="p.raw" class="w-num" :class="$style.raw" title="Rolled before catalyst quality">{{ p.text }}</span><span v-else-if="p.range" class="w-num" :class="$style.range">{{ p.text }}</span><span v-else><template v-for="(w, j) in elementParts(p.text)" :key="j"><span v-if="w.ele" class="w-ele" :data-ele="w.ele">{{ w.text }}</span><KwText v-else :text="w.text" /></template></span></template>
           <span v-if="line.clusterSpot" :class="$style.spot"><ClusterSpotTag :spot="line.clusterSpot" /></span>
           <template v-if="line.quality != null">
             <i :class="$style.track" :style="{ '--q': line.quality, '--roll': rollColour(line.quality) }"><i :style="{ width: `${line.quality}%` }" /></i>
@@ -31,6 +31,7 @@
 import { computed, useCssModule } from 'vue'
 import type { ModGroup, ModLine } from '../../price-insight/listing-tip-detail'
 import { elementParts } from '../element-words'
+import KwText from './KwText.vue'
 import EldritchMark from '../../price-insight/EldritchMark.vue'
 import ClusterSpotTag from '../../cluster-type/ClusterSpotTag.vue'
 import { eldritchMark, implicitTable, isCorruption, loadImplicitTable } from '../../price-insight/eldritch-listing'

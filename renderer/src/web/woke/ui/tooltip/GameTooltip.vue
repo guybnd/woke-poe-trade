@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare }]" :style="pos" role="tooltip">
+    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="pos" role="tooltip" :data-tip-pinned="tipPinned || undefined">
       <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt }]" :style="headArt">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <div v-for="(l, i) in lines" :key="i">{{ l }}</div>
@@ -27,7 +27,7 @@
       </template>
       <template v-else-if="passive">
         <section v-if="passive.stats.length" :class="$style.block">
-          <div v-for="(line, i) in passive.stats" :key="i" :class="$style.mod">{{ line }}</div>
+          <div v-for="(line, i) in passive.stats" :key="i" :class="$style.mod"><KwText :text="line" /></div>
         </section>
         <section v-if="passive.note" :class="$style.block">
           <div :class="$style.label">{{ passive.note }}</div>
@@ -103,13 +103,13 @@
           <div><span :class="$style.label">Item Level: </span><span :class="$style.value">{{ item.itemLevel }}</span></div>
         </section>
         <section v-if="item.implicits.length" :class="$style.block">
-          <div v-for="(m, i) in item.implicits" :key="i" :class="item.implicitKinds?.[i] === 'vestigial' ? $style.vestigial : $style.mod">{{ m }}</div>
+          <div v-for="(m, i) in item.implicits" :key="i" :class="item.implicitKinds?.[i] === 'vestigial' ? $style.vestigial : $style.mod"><KwText :text="m" /></div>
         </section>
         <section v-if="tieredMods" :class="$style.block">
           <ListingModGroup :group="{ heading: '', lines: tieredMods }" />
         </section>
         <section v-else-if="item.mods.length" :class="$style.block">
-          <div v-for="(m, i) in item.mods" :key="i" :class="[$style.mod, kindClass(i)]">{{ m }}</div>
+          <div v-for="(m, i) in item.mods" :key="i" :class="[$style.mod, kindClass(i)]"><KwText :text="m" /></div>
         </section>
         <section v-if="item.corrupted || item.mirrored" :class="$style.block">
           <div v-if="item.mirrored" :class="$style.mod">Mirrored</div>
@@ -147,7 +147,7 @@
         <TipLevelBar v-if="lookup.model.level" :level="lookup.model.level" />
         <section v-for="(lines, s) in lookup.model.sections" :key="s" :class="$style.block">
           <div v-for="(line, l) in lines" :key="l">
-            <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
+            <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'label' && p.tone !== 'value'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
           </div>
         </section>
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
@@ -204,11 +204,16 @@
           <span class="w-dim">unidentified<template v-if="lookup.market.unid.at"> · {{ agoPhrase(lookup.market.unid.at) }}</template></span>
         </footer>
       </template>
+      <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open. -->
+      <footer v-if="hasKeywords || tipPinned" :class="$style.keyLine" data-tip="pin-hint">
+        <WKbd keys="Alt" /><span>{{ tipPinned ? 'let go' : 'pin, then hover a keyword' }}</span>
+      </footer>
       <!-- The right-click menu, until it's been used (shared/hints.ts). -->
       <footer v-if="menuHint.show.value" :class="$style.keyLine" data-tip="menu-hint">
         <WKbd keys="Right-click" /><span>wiki, trade, copy, price check</span>
       </footer>
     </div>
+    <KeywordTips v-if="tip && tipPinned" :zoom="scale()" />
   </Teleport>
 </template>
 
@@ -232,7 +237,11 @@ import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
 import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
-import { hideTip, hideTipOnScroll, tip } from './tooltip'
+import { closeTip, hideTipOnScroll, pinTip, tip, tipPinned } from './tooltip'
+import KwText from './KwText.vue'
+import KeywordTips from './KeywordTips.vue'
+import { keywords, loadKeywords } from './keywords'
+import { closeKeywords } from './keyword-stack'
 import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
@@ -503,10 +512,11 @@ function reposition () {
 
 function onPointer (e: MouseEvent) {
   pointer.value = { x: e.clientX, y: e.clientY }
-  if (tip.value && tip.value.content.kind !== 'gem') reposition()
+  if (tip.value && !tipPinned.value && tip.value.content.kind !== 'gem') reposition()
 }
 
 watch(tip, async (t) => {
+  if (t) loadKeywords()
   placed.value = null
   fit.value = 1
   fitPasses = 0
@@ -519,7 +529,7 @@ watch(tip, async (t) => {
 // Its content can grow after the first measure (async parts such as the
 // listing's mod groups load on first use): place it again whenever its size
 // changes, or a tall tooltip placed while short runs off the screen's bottom.
-const sized = new ResizeObserver(() => { if (tip.value) reposition() })
+const sized = new ResizeObserver(() => { if (tip.value && !tipPinned.value) reposition() })
 watch(el, (now, was) => {
   if (was) sized.unobserve(was)
   if (now) sized.observe(now)
@@ -538,23 +548,62 @@ const pos = computed(() => {
 // the overlay mid-hover would leave it over the game. A scroll moves the row
 // away from under it.
 const wm = inject<WidgetManager | undefined>('wm', undefined)
-watch(() => wm?.active.value, hideTip)
+watch(() => wm?.active.value, closeTip)
+watch(tipPinned, (on) => { if (!on) closeKeywords() })
+
+// Its lines name a keyword: the key line says Alt opens them.
+const hasKeywords = computed(() => {
+  const k = keywords.value
+  const has = (t: string) => k.split(t).some(p => p.kw)
+  const p = passive.value
+  if (p) return p.stats.some(has)
+  const i = item.value
+  if (i && !listing.value) return [...i.implicits, ...i.mods].some(has)
+  const d = listing.value
+  if (d) return [...d.implicits, ...d.groups.flatMap(g => g.lines)].some(line => line.parts.some(part => !part.number && !part.range && has(part.text)))
+  const l = lookup.value
+  if (l) return l.model.sections.some(s => s.some(line => line.some(part => part.tone !== 'label' && part.tone !== 'value' && has(part.text))))
+  return false
+})
+
+// Alt pins or lets go; Esc lets go.
+function onKey (e: KeyboardEvent) {
+  if (e.key === 'Alt' && !e.repeat && tip.value && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+    e.preventDefault()
+    pinTip()
+  } else if (e.key === 'Escape' && tipPinned.value) {
+    e.preventDefault()
+    e.stopPropagation()
+    closeTip()
+  }
+}
+// A press outside it and its keyword tooltips lets a pinned one go.
+function onPress (e: MouseEvent) {
+  if (!tipPinned.value) return
+  const t = e.target as Element | null
+  if (t?.closest?.('[data-tip-pinned], [data-keyword-tip]')) return
+  closeTip()
+}
 onMounted(() => {
+  window.addEventListener('keydown', onKey, true)
+  window.addEventListener('mousedown', onPress, true)
   window.addEventListener('mousemove', onPointer, true)
   window.addEventListener('mouseover', onPointer, true)
   // A drag sends no mouse events, so the tooltip would freeze over the targets.
-  window.addEventListener('dragstart', hideTip, true)
-  window.addEventListener('blur', hideTip)
+  window.addEventListener('dragstart', closeTip, true)
+  window.addEventListener('blur', closeTip)
   window.addEventListener('scroll', hideTipOnScroll, true)
 })
 onUnmounted(() => {
+  window.removeEventListener('keydown', onKey, true)
+  window.removeEventListener('mousedown', onPress, true)
   window.removeEventListener('mousemove', onPointer, true)
   window.removeEventListener('mouseover', onPointer, true)
-  window.removeEventListener('dragstart', hideTip, true)
-  window.removeEventListener('blur', hideTip)
+  window.removeEventListener('dragstart', closeTip, true)
+  window.removeEventListener('blur', closeTip)
   window.removeEventListener('scroll', hideTipOnScroll, true)
   sized.disconnect()
-  hideTip()
+  closeTip()
 })
 </script>
 
@@ -579,6 +628,8 @@ onUnmounted(() => {
   border: 1px solid rgba(var(--tip-rgb), 0.55);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7);
 }
+/* Pinned (Alt): takes the mouse so its keywords open, and says so with a brighter edge. */
+.pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
 .normal { --tip: var(--w-r-normal); --tip-rgb: 200, 200, 200; --sep: url(/images/item-frame/separator-normal.png); --sep-line: 0; }
 .magic { --tip: var(--w-r-magic); --tip-rgb: 136, 136, 255; --sep: url(/images/item-frame/separator-magic.png); --sep-line: 0; }
 .rare { --tip: var(--w-r-rare); --tip-rgb: 255, 255, 119; --sep: url(/images/item-frame/separator-rare.png); --sep-line: 0; }

@@ -125,7 +125,18 @@ export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | M
 // `zoom`: the tooltip's size, that of the window it came from (popup-zoom.ts).
 export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, menu?: boolean, zoom: number } | null>(null)
 
+// Alt pins the tooltip, as the game's Alt "Inspect" does: it stays where it is,
+// takes the mouse so its underlined keywords open their own tooltips, and
+// hovering other rows leaves it alone. Alt again, Esc or a click outside lets
+// it go (GameTooltip.vue).
+export const tipPinned = shallowRef(false)
+
+export function pinTip (on: boolean = !tipPinned.value) {
+  tipPinned.value = on && tip.value != null
+}
+
 export function showTipAt (target: HTMLElement, content: TipContent, opts: { menu?: boolean } = {}) {
+  if (tipPinned.value) return
   tip.value = { content, anchor: target.getBoundingClientRect(), menu: opts.menu, zoom: tipZoom(target) }
 }
 
@@ -140,15 +151,25 @@ export function onTipHide (fn: (scrolled: boolean) => void) {
   cancelPending = fn
 }
 
+// The pointer left its row: a pinned tooltip stays.
 export function hideTip () {
   cancelPending?.(false)
+  if (tipPinned.value) return
   tip.value = null
 }
 
+// Gone whether pinned or not: the overlay closed or lost focus, a drag began.
+export function closeTip () {
+  tipPinned.value = false
+  hideTip()
+}
+
 // A scroll moved the page under the tooltip. The hovered row may get it back
-// once the scroll stops (item-tip.ts).
+// once the scroll stops (item-tip.ts). A pinned one stays: it no longer
+// belongs to the row.
 export function hideTipOnScroll () {
   cancelPending?.(true)
+  if (tipPinned.value) return
   tip.value = null
 }
 
