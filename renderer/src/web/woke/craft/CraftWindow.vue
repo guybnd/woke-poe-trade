@@ -599,6 +599,17 @@ function pick (id: string) {
 
 // Picking a currency puts it on the mouse; click the item to use it, as in game.
 const held = shallowRef(false)
+// A new item keeps the last one's currency only if it takes it: an Architect's
+// Orb kept from a corrupted item made a new one's Corruption tab show its
+// outcomes instead of the Vaal Orb's.
+watch(() => steps.value[0]?.item, (start) => {
+  const a = ACTIONS.find(x => x.id === props.config.action)
+  if (start && a && !railActions.value.some(x => family(x) === family(a))) {
+    props.config.action = null
+    props.config.omens = []
+    held.value = false
+  }
+}, { immediate: true })
 const fx = shallowRef<{ x: number, y: number, key: number, name: string } | null>(null)
 const scale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
 function pickUp (id: string) {
@@ -987,7 +998,7 @@ const bones = computed(() => ({
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
 // The Corruption tab: the Vaal Orb's outcomes, or once corrupted the Architect's Orb's.
-const architectNow = computed(() => action.value?.op === 'architect' || (!!item.value?.corrupted && game === 'poe2'))
+const architectNow = computed(() => !!item.value?.corrupted && (action.value?.op === 'architect' || game === 'poe2'))
 const corruptList = computed<Array<{ id: string, label: string, list?: string[] }>>(() => {
   const i = item.value
   const op = action.value?.op

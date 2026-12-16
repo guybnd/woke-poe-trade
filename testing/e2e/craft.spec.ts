@@ -317,3 +317,33 @@ test('Craft, PoE 2: the essence list folds each type under its best rank, with i
   await perfect.locator('[data-craft-essence-fold]').click()
   await expect.poll(() => win.locator('[data-craft-essence]').count()).toBeGreaterThan(shown)
 })
+
+test('Craft, PoE 2: a new item drops the Architect\'s Orb kept from a corrupted one; its Corruption tab shows the Vaal Orb', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/UniqueItem.txt', 'poe2')
+  const card = win.locator('[data-craft-card]')
+  await win.locator('[data-craft-action="vaal"]').click()
+  await card.locator('[data-craft-mod]').first().click()
+  await expect(card).toContainText('Corrupted')
+  await win.locator('[data-craft-action="architect"]').click()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toBeVisible()
+  await overlay.page.keyboard.press('Escape')
+  // Guy, 16 Dec: a new item opened on the Architect's outcomes until a Vaal Orb was pressed.
+  await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + V')
+  await expect(card).toContainText('Glyph Turn', SLOW)
+  await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+  await win.locator('[data-craft-tabs]').getByText('Corruption').click()
+  await expect(win.locator('[data-craft-corrupt]').first()).toBeVisible()
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toHaveCount(0)
+  await expect(win.locator('[data-craft-corrupt]', { hasText: 'destroyed' })).toHaveCount(0)
+})
+
+test('Craft, PoE 1: a new item drops a currency it doesn\'t take', async ({ overlay }) => {
+  const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
+  await win.locator('[data-craft-action="exalt"]').click()
+  await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
+  await overlay.page.keyboard.press('Escape')
+  await overlay.copyItem('items/magic-ring.txt', 'Alt + V')
+  await expect(win.locator('[data-craft-card]')).toContainText('Ring', SLOW)
+  await expect(win.locator('[data-craft-action="exalt"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+})
