@@ -74,6 +74,11 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   await expect(more.locator('.w-rollpick')).toBeVisible()
   await overlay.snap('poe2 tidy row hover')
   await expectInLine(row)
+  // Its first words still untick it.
+  const picked = win.locator('form > .w-poe-row:not(.w-poe-off)')
+  const n = await picked.count()
+  await row.locator('[data-swap-name]').click()
+  await expect(picked).toHaveCount(n - 1)
 
   // An unpicked row isn't searched: no slider on hover.
   const off = win.locator('form > .w-poe-row.w-poe-off', { has: overlay.page.locator('.w-poe-swap') }).first()

@@ -36,9 +36,10 @@
                a picked row's slider and Any / Near / Top take its text's place on this line,
                after the text's first words; nothing covers the next row. -->
           <div v-if="poe && !fracIds && !rollOptions && !filter.not && !isHidden && ((roll?.bounds && showSlider) || showRollPick)" class="w-poe-swap">
-            <span class="w-poe-swap-name" :class="poeKind && `w-poe-k-${poeKind.kind}`" aria-hidden="true">
+            <!-- Its first words still untick it on a click, as the whole text does. -->
+            <button type="submit" class="w-poe-swap-name" :class="poeKind && `w-poe-k-${poeKind.kind}`" data-swap-name @click="smartToggle">
               <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" />
-            </span>
+            </button>
             <stat-roll-slider v-if="roll && roll.bounds && showSlider"
               class="flex-1 min-w-0"
               v-model="sliderValue"

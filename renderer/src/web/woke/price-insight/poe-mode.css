@@ -437,7 +437,10 @@
   font-family: var(--w-label);
   font-size: var(--w-fs-lg);
   line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
 }
+#price-window.w-poe .w-poe-row .w-poe-swap-name:hover { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 60%, transparent); }
 #price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within) > div > div:first-child { grid-template-columns: max-content minmax(0, 1fr) max-content; }
 #price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within) .w-poe-swap { display: flex; }
 #price-window.w-poe .w-poe-row:not(.w-poe-off):is(:hover, :focus-within):has(.w-poe-swap) button:has(> .w-poe-row-text) { visibility: hidden; }
