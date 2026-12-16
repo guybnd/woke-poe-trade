@@ -13,7 +13,7 @@ async function roomy (overlay: Overlay, win: ReturnType<Overlay['widget']>) {
   expect(box.width).toBeGreaterThan(vw * 0.6)
   expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(vw * 0.05)
   const text = (await win.locator('[data-craft-row] > span:nth-child(3)').first().boundingBox())!
-  expect(text.width).toBeGreaterThan(200)
+  expect(text.width).toBeGreaterThan(180)
 }
 
 async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
@@ -39,8 +39,11 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   // A line opens to its tiers, each with its own chance.
   await win.locator('[data-craft-group="can"] [data-craft-row]').first().click()
   await expect(win.locator('[data-craft-tiers]').first()).toContainText('T1')
-  await win.locator('[data-craft-tabs]').getByText('Suffixes').click()
-  await expect(win.locator('[data-craft-group="special"]')).toContainText('Only from Essence of')
+  // Prefixes and suffixes side by side, each with its own groups.
+  await expect(win.locator('[data-craft-side="prefix"]')).toBeVisible()
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-group="special"]')).toContainText('Only from Essence of')
+  const [pre, suf] = [(await win.locator('[data-craft-side="prefix"]').boundingBox())!, (await win.locator('[data-craft-side="suffix"]').boundingBox())!]
+  expect(Math.abs(pre.y - suf.y)).toBeLessThan(4)
   await overlay.snap('craft-poe1-lists')
 
   // Press it: one more mod on the card, a step in the strip; undo takes it back.

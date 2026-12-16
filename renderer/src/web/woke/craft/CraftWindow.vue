@@ -39,31 +39,6 @@
       </div>
 
       <div :class="$style.layout">
-        <!-- The item, as the game shows it -->
-        <div :class="$style.left">
-          <div
-            :class="[$style.drop, held && $style.armed]"
-            :title="held && action ? `Click to use ${action.name} · right-click or Esc to put it down` : undefined"
-            data-craft-drop
-            @click="held && slam()">
-            <CraftItemCard
-              :item="item" :prev="prevItem" :fresh="fresh" :tick="tick"
-              :stats="stats" :prev-stats="prevStats" :implicits="implicits"
-              :rune-text="runeText" :transform="transform"
-              :previews="previews" :preview-dps="previewDps"
-              :free="free" :burst="burst"
-              :defence="defence" :prev-defence="prevDefence"
-              @pick="m => !held && focusMod(m)"
-              @menu="openMenu" />
-          </div>
-          <div v-if="held && action" class="w-dim" :class="$style.small" data-craft-held-hint>Holding {{ action.name }}: click the item to use it. Right-click or Esc puts it down.</div>
-          <div v-if="pos > 0" :class="$style.last" data-craft-last>
-            <div :class="$style.label">Last press</div>
-            <div>{{ steps[pos].note }}</div>
-            <div class="w-dim" :class="$style.small">{{ steps[pos].odds }}</div>
-          </div>
-        </div>
-
         <!-- The currencies this item takes -->
         <div :class="$style.rail" data-craft-rail>
           <div v-for="a in railActions" :key="a.id" :class="$style.railItem">
@@ -93,8 +68,24 @@
           </button>
         </div>
 
-        <!-- What the picked currency does, and every mod there is -->
-        <div :class="$style.main">
+        <!-- The item as the game shows it, and the picked currency under it -->
+        <div :class="$style.left">
+          <div
+            :class="[$style.drop, held && $style.armed]"
+            :title="held && action ? `Click to use ${action.name} · right-click or Esc to put it down` : undefined"
+            data-craft-drop
+            @click="held && slam()">
+            <CraftItemCard
+              :item="item" :prev="prevItem" :fresh="fresh" :tick="tick"
+              :stats="stats" :prev-stats="prevStats" :implicits="implicits"
+              :rune-text="runeText" :transform="transform"
+              :previews="previews" :preview-dps="previewDps"
+              :free="free" :burst="burst"
+              :defence="defence" :prev-defence="prevDefence"
+              @pick="m => !held && focusMod(m)"
+              @menu="openMenu" />
+          </div>
+          <div v-if="held && action" class="w-dim" :class="$style.small" data-craft-held-hint>Holding {{ action.name }}: click the item to use it. Right-click or Esc puts it down.</div>
           <div v-if="action && outcome" :class="$style.picked" data-craft-picked>
             <div :class="$style.pickedTop">
               <WIcon :item="action.name" size="lg" />
@@ -124,8 +115,6 @@
             </div>
             <div v-for="n in outcome.notes" :key="n" class="w-dim" :class="$style.small">{{ n }}</div>
           </div>
-
-          <!-- Essences for this kind of gear -->
           <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
             <button
               v-for="e in essenceList" :key="e.essence"
@@ -138,7 +127,6 @@
               <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
             </button>
           </div>
-
           <!-- The Well of Souls: an unrevealed desecrated mod on the item -->
           <div v-if="veiled && !item.corrupted" :class="$style.well" data-craft-well>
             <div :class="$style.wellTop">
@@ -155,50 +143,65 @@
               </button>
             </div>
           </div>
+          <div v-if="pos > 0" :class="$style.last" data-craft-last>
+            <div :class="$style.label">Last press</div>
+            <div>{{ steps[pos].note }}</div>
+            <div class="w-dim" :class="$style.small">{{ steps[pos].odds }}</div>
+          </div>
+        </div>
+
+        <!-- Every mod there is -->
+        <div :class="$style.main">
 
           <WTabs v-model="tab" :options="tabs" data-craft-tabs />
 
-          <!-- Prefixes and suffixes -->
-          <template v-if="tab === 'prefix' || tab === 'suffix'">
+          <!-- Prefixes and suffixes, side by side when there's room -->
+          <template v-if="tab === 'mods'">
             <div :class="$style.filters">
               <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="{ on: filter === f.value }" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
               <span class="grow" />
               <span class="w-dim" :class="$style.small" data-craft-slots>{{ slotText }}</span>
             </div>
-            <section v-for="g in groups" :key="g.state" :class="$style.group" :data-craft-group="g.state">
-              <div :class="$style.groupHead"><b :style="{ color: g.colour }">{{ g.title }}</b><span class="w-dim">{{ g.rows.length }}<template v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'"> · chance per {{ shortName(action!) }}</template></span></div>
-              <div v-for="r in g.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
-                <div
-                  :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
-                  :data-craft-row="r.state"
-                  @mouseenter="hover = r.state === 'can' ? r : null"
-                  @mouseleave="hover = null"
-                  @click="r.tiers.length > 1 && toggle(r.key)">
-                  <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
-                  <span :class="$style.badge" :style="{ color: g.colour }">{{ r.badge }}</span>
-                  <span :class="$style.rowText">
-                    <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
-                    <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
-                  </span>
-                  <span class="w-num" :class="$style.chance">{{ r.chance ? pct(r.chance) : '' }}</span>
-                </div>
-                <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
-                  <div v-for="t in r.tiers" :key="t.tier" :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade }]">
-                    <span class="w-num">T{{ t.tier }}</span>
-                    <span class="w-num w-dim">lvl {{ t.level }}</span>
-                    <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
-                    <span :class="$style.barCell"><span :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
-                    <span class="w-num" :class="$style.chance">{{ t.onItem ? 'on item' : t.tooHigh ? 'too high' : t.belowGrade ? 'below' : t.chance != null ? pct(t.chance) : '—' }}</span>
+            <div :class="$style.sides">
+              <div v-for="side in SIDES" :key="side" :class="$style.side" :data-craft-side="side">
+                <div :class="$style.sideHead">{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}<span class="w-dim">{{ sideUse[side] }}</span></div>
+                <section v-for="g in groups[side]" :key="g.state" :class="$style.group" :data-craft-group="g.state">
+                  <div :class="$style.groupHead"><b :style="{ color: g.colour }">{{ g.title }}</b><span class="w-dim">{{ g.rows.length }}<template v-if="g.state === 'can' && outcome?.ok && outcome.mode !== 'none'"> · chance per {{ shortName(action!) }}</template></span></div>
+                  <div v-for="r in g.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
+                    <div
+                      :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]"
+                      :data-craft-row="r.state"
+                      @mouseenter="hover = r.state === 'can' ? r : null"
+                      @mouseleave="hover = null"
+                      @click="r.tiers.length > 1 && toggle(r.key)">
+                      <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
+                      <span :class="$style.badge" :style="{ color: g.colour }">{{ r.badge }}</span>
+                      <span :class="$style.rowText">
+                        <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
+                        <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
+                      </span>
+                      <span class="w-num" :class="$style.chance">{{ r.chance ? pct(r.chance) : '' }}</span>
+                    </div>
+                    <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
+                      <div v-for="t in r.tiers" :key="t.tier" :class="[$style.tier, { [$style.tierOn]: t.onItem, [$style.dimRow]: t.tooHigh || t.belowGrade }]">
+                        <span class="w-num">T{{ t.tier }}</span>
+                        <span class="w-num w-dim">lvl {{ t.level }}</span>
+                        <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
+                        <span :class="$style.barCell"><span :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
+                        <span class="w-num" :class="$style.chance">{{ t.onItem ? 'on item' : t.tooHigh ? 'too high' : t.belowGrade ? 'below' : t.chance != null ? pct(t.chance) : '—' }}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                </section>
+                <div v-if="!groups[side].length" class="w-dim" :class="$style.small">Nothing here with this filter.</div>
               </div>
-            </section>
-            <div v-if="!groups.length" class="w-dim" :class="$style.small">Nothing here with this filter.</div>
+            </div>
           </template>
 
           <!-- PoE 2: the desecrated pool -->
           <template v-else-if="tab === 'bones'">
             <div class="w-dim" :class="$style.small">Every desecrated modifier this kind of gear has, from the game's files. A bone adds one unrevealed; at the Well of Souls you see three and keep one. The data has which can show, not how likely each is: the chances take each as likely.</div>
+            <div :class="$style.sides">
             <section v-for="side in SIDES" :key="side" :class="$style.group" :data-craft-bones="side">
               <div :class="$style.groupHead"><b>Desecrated {{ side === 'prefix' ? 'prefixes' : 'suffixes' }}</b><span class="w-dim">{{ bones[side].length }}</span></div>
               <div v-for="r in bones[side]" :key="r.key" :class="[$style.row, { [$style.dimRow]: r.state === 'blocked' }]" data-craft-bone>
@@ -208,6 +211,7 @@
                 <span class="w-num" :class="$style.chance" :title="r.chance ? 'Chance to be one of the three shown' : ''">{{ r.chance ? pct(r.chance) : '' }}</span>
               </div>
             </section>
+            </div>
           </template>
 
           <!-- PoE 2: runes, soul cores, Legacy runes -->
@@ -215,6 +219,7 @@
             <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
             <section v-for="g in runeGroups" :key="g.id" :class="$style.group" data-craft-rune-group>
               <div :class="$style.groupHead"><b>{{ g.title }}</b><span class="w-dim">{{ g.sub }}</span></div>
+              <div :class="$style.runeGrid">
               <div
                 v-for="r in g.runes" :key="r.name"
                 :class="$style.runeRow"
@@ -228,6 +233,7 @@
                   <span v-if="runeNote(r)" class="block w-accent" :class="$style.small">{{ runeNote(r) }}</span>
                 </span>
                 <button class="w-btn" :disabled="!freeRuneSockets || item.corrupted" data-craft-socket @click="putRune(r)">Socket it</button>
+              </div>
               </div>
             </section>
           </template>
@@ -340,7 +346,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const SIDES: Gen[] = ['prefix', 'suffix']
 // Big by default: most of the screen, up to 110rem on a wide one.
-const WIDTH = 'min(calc(94vw / var(--w-ui-scale, 1)), 110rem)'
+const WIDTH = 'min(calc(94vw / var(--w-ui-scale, 1)), 100rem)'
 const game: CraftGame = isPoe2Data() ? 'poe2' : 'poe1'
 const ACTIONS = actionsFor(game)
 const OMENS = omensFor(game)
@@ -349,7 +355,7 @@ const FILTERS: Array<{ value: 'all' | RowState, label: string }> = [
 ]
 const LORDS: Record<string, string> = { Ulaman: '#7fd0ff', Amanamu: '#ff8a6a', Kurgal: '#c58bff' }
 
-type Tab = 'prefix' | 'suffix' | 'bones' | 'runes' | 'rolls' | 'corrupt'
+type Tab = 'mods' | 'bones' | 'runes' | 'rolls' | 'corrupt'
 
 const file = shallowRef<CraftModFile | null>(null)
 const loadError = shallowRef(false)
@@ -362,7 +368,7 @@ const fresh = shallowRef(false)
 const tick = shallowRef(0)
 const essence = shallowRef<EssenceMod | null>(null)
 const showEssences = shallowRef(false)
-const tab = shallowRef<Tab>('prefix')
+const tab = shallowRef<Tab>('mods')
 const filter = shallowRef<'all' | RowState>('all')
 const open = ref<Record<string, boolean>>({})
 const hover = shallowRef<ModRow | null>(null)
@@ -411,7 +417,7 @@ async function read (p: CraftPress) {
   essence.value = null
   well.value = null
   open.value = {}
-  if (tab.value !== 'prefix' && tab.value !== 'suffix') tab.value = 'prefix'
+  tab.value = 'mods'
   held.value = false
   menu.value = null
   runes.value = []
@@ -505,7 +511,7 @@ function pick (id: string) {
     open.value = next
   } else if (a?.op === 'values') tab.value = 'rolls'
   else if (a?.op === 'desecrate') tab.value = 'bones'
-  else if (tab.value !== 'prefix' && tab.value !== 'suffix') tab.value = 'prefix'
+  else tab.value = 'mods'
 }
 
 // Picking a currency puts it on the mouse; click the item to use it, as in game.
@@ -552,7 +558,7 @@ function focusMod (m: ItemMod) {
   const mod = m.mod
   if (!mod) return
   if (m.desecrated && tabs.value.some(t => t.value === 'bones') && !pool.value?.mods.includes(mod)) { tab.value = 'bones'; return }
-  tab.value = m.gen
+  tab.value = 'mods'
   filter.value = 'all'
   const rows = m.gen === 'prefix' ? prefixRows.value : suffixRows.value
   const key = `${m.gen}|${mod.family}|${template(mod.text)}`
@@ -781,6 +787,12 @@ const slotText = computed(() => {
   const s = slotsOf(i)
   return `Prefixes ${s.used.prefix}/${s.limits.prefix} · Suffixes ${s.used.suffix}/${s.limits.suffix}`
 })
+const sideUse = computed(() => {
+  const i = item.value
+  if (!i) return { prefix: '', suffix: '' }
+  const s = slotsOf(i)
+  return { prefix: `${s.used.prefix}/${s.limits.prefix}`, suffix: `${s.used.suffix}/${s.limits.suffix}` }
+})
 
 const BURST: Record<string, string> = { exalt: 'rgba(226,187,94,.85)', chaos: 'rgba(143,180,90,.85)', annul: 'rgba(185,200,216,.85)', divine: 'rgba(243,220,154,.85)', vaal: 'rgba(192,57,43,.85)', bone: 'rgba(197,139,255,.85)' }
 const burst = computed(() => {
@@ -801,19 +813,16 @@ const GROUP_LOOK: Record<RowState, [string, string]> = {
   special: ['Special: an essence\'s only', '#c98bff'],
   blocked: ['Blocked right now', 'var(--w-text-dim)']
 }
-const groups = computed(() => {
-  if (tab.value !== 'prefix' && tab.value !== 'suffix') return []
-  const rows = tab.value === 'prefix' ? prefixRows.value : suffixRows.value
-  return (['on', 'can', 'special', 'blocked'] as RowState[])
-    .filter(s => filter.value === 'all' || filter.value === s)
-    .map(s => ({
-      state: s,
-      title: GROUP_LOOK[s][0],
-      colour: GROUP_LOOK[s][1],
-      rows: rows.filter(r => r.state === s).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0))
-    }))
-    .filter(g => g.rows.length)
-})
+const groupsOf = (rows: ModRow[]) => (['on', 'can', 'special', 'blocked'] as RowState[])
+  .filter(s => filter.value === 'all' || filter.value === s)
+  .map(s => ({
+    state: s,
+    title: GROUP_LOOK[s][0],
+    colour: GROUP_LOOK[s][1],
+    rows: rows.filter(r => r.state === s).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0))
+  }))
+  .filter(g => g.rows.length)
+const groups = computed(() => ({ prefix: groupsOf(prefixRows.value), suffix: groupsOf(suffixRows.value) }))
 const bones = computed(() => ({
   prefix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'prefix') : [],
   suffix: tab.value === 'bones' && item.value && pool.value ? boneRows(item.value, pool.value, 'suffix') : []
@@ -824,8 +833,7 @@ const tabs = computed(() => {
   const i = item.value
   const p = pool.value
   const out: Array<{ value: Tab, label: string, count?: number }> = [
-    { value: 'prefix', label: 'Prefixes', count: prefixRows.value.length },
-    { value: 'suffix', label: 'Suffixes', count: suffixRows.value.length }
+    { value: 'mods', label: 'Modifiers', count: prefixRows.value.length + suffixRows.value.length }
   ]
   if (game === 'poe2' && p?.desecrated.length) out.push({ value: 'bones', label: 'Bones', count: p.desecrated.length })
   if (game === 'poe2' && i?.sockets) out.push({ value: 'runes', label: 'Runes', count: runes.value.length })
@@ -870,8 +878,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .step img { width: 16px; height: 16px; object-fit: contain; }
 .stepOn { border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent) inset; }
 .stepAfter { opacity: 0.5; }
-.layout { display: grid; grid-template-columns: minmax(16rem, 0.75fr) auto minmax(22rem, 1.5fr); gap: var(--w-s3); align-items: start; }
-.left { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; }
+.layout { display: grid; grid-template-columns: auto minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
+.left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; }
 .last { border: 1px solid var(--w-border); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: 2px; font-size: var(--w-fs-md); overflow-wrap: anywhere; }
 .label { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps, var(--w-fs-xs)); color: var(--w-text-dim); }
 .small { font-size: var(--w-fs-sm); }
@@ -887,7 +895,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .gradeOn { border-color: var(--w-accent); color: var(--w-text); background: var(--w-chip-on, rgba(255, 255, 255, 0.08)); }
 .on { opacity: 1; border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent) inset; }
 .off { opacity: 0.35; }
-.main { min-width: 0; display: flex; flex-direction: column; gap: var(--w-s2); }
+.main { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; gap: var(--w-s2); }
 .picked { border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); display: flex; flex-direction: column; gap: var(--w-s1); }
 .pickedTop { display: flex; gap: var(--w-s2); align-items: center; }
 .pickedName { font-size: var(--w-fs-md); font-weight: 600; }
@@ -906,21 +914,26 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .wellOpt:hover { border-color: var(--w-mod-desecrated); }
 .lord { font-weight: 700; font-size: var(--w-fs-xs); }
 .filters { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
+.sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-s2) var(--w-s4); align-items: start; }
+@container (min-width: 50rem) { .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.side { display: flex; flex-direction: column; gap: var(--w-s1); min-width: 0; }
+.sideHead { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); border-bottom: 1px solid var(--w-frame, var(--w-border)); padding-bottom: 2px; }
+.runeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 2px var(--w-s3); }
 .group { display: flex; flex-direction: column; gap: 1px; }
 .groupHead { display: flex; gap: var(--w-s2); align-items: baseline; border-bottom: 1px solid var(--w-border); padding: var(--w-s1) 0 2px; font-size: var(--w-fs-md); }
 .rowWrap { display: flex; flex-direction: column; }
-.row { display: grid; grid-template-columns: 1em 6.5rem minmax(0, 1fr) 3.4rem; gap: var(--w-s2); align-items: baseline; font-size: var(--w-fs-md); padding: 2px var(--w-s1); border-radius: var(--w-r-sm); cursor: default; }
+.row { display: grid; grid-template-columns: 1em 4.6rem minmax(0, 1fr) 3rem; gap: var(--w-s2); align-items: baseline; font-size: var(--w-fs-md); padding: 2px var(--w-s1); border-radius: var(--w-r-sm); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
-.badge { font-size: var(--w-fs-xs); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { font-size: var(--w-fs-xs); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .rowText { min-width: 0; overflow-wrap: anywhere; }
 .chance { text-align: right; white-space: nowrap; font-size: var(--w-fs-sm); }
 .tiers { display: flex; flex-direction: column; gap: 1px; margin: 0 0 var(--w-s1) 22px; border-left: 2px solid var(--w-border); padding-left: var(--w-s2); }
-.tier { display: grid; grid-template-columns: 2.2rem 3.6rem minmax(0, 1fr) 4rem 3.6rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); }
+.tier { display: grid; grid-template-columns: 2rem 3.2rem minmax(0, 1fr) 3rem 3.6rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); }
 .tierOn { background: var(--w-chip-on, rgba(217, 178, 90, 0.12)); }
 .barCell { height: 6px; background: var(--w-well, rgba(255, 255, 255, 0.05)); border-radius: 3px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--w-accent); }
-.runeRow { display: grid; grid-template-columns: auto 13rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); font-size: var(--w-fs-md); }
+.runeRow { display: grid; grid-template-columns: auto 9rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); font-size: var(--w-fs-md); }
 .runeRow img { width: 20px; height: 20px; object-fit: contain; }
 .runeRow:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .drop { border-radius: var(--w-r-md); }
@@ -934,11 +947,11 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .menuItem:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.08)); color: var(--w-accent); }
 .menuHead { padding-bottom: var(--w-s1); border-bottom: 1px solid var(--w-border); margin-bottom: var(--w-s1); font-size: var(--w-fs-sm); }
 .menuTiers { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding-top: var(--w-s1); }
-.divine { border-collapse: collapse; font-size: var(--w-fs-md); width: 100%; }
+.divine { border-collapse: collapse; font-size: var(--w-fs-md); width: 100%; max-width: 46rem; }
 .divine th { text-align: right; font-weight: 400; color: var(--w-text-dim); font-size: var(--w-fs-sm); padding: 0 var(--w-s2); }
 .divine td { text-align: right; padding: 1px var(--w-s2); border-top: 1px solid var(--w-border); }
 .divine td:first-child, .divine th:first-child { text-align: left; }
-.roll { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 2px var(--w-s1); }
+.roll { max-width: 60rem; display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 2px var(--w-s1); }
 .rollBars { display: flex; flex-direction: column; gap: 2px; }
 .rollBar { display: grid; grid-template-columns: 7rem 3rem; gap: var(--w-s1); align-items: center; font-size: var(--w-fs-sm); text-align: right; }
 .track { position: relative; height: 6px; border-radius: 3px; background: var(--w-well, rgba(255, 255, 255, 0.08)); }
