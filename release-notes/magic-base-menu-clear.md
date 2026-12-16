@@ -1,0 +1,1 @@
+- Price check: the magic base menu (right-click a magic item's name) is easier to read: it asks "Magic items: use base type?", each choice says what it does and shows on hover, and every group has its game art.

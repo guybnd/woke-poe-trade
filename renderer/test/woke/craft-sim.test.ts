@@ -16,6 +16,8 @@ import { modRows, boneRows, rangeText } from '@/web/woke/craft/rows'
 import { weaponBaseOf, weaponWith, cleanLine } from '@/web/woke/craft/weapon'
 import { runesFor } from '@/web/woke/craft/poe2/runes'
 import { outcomeOf } from '@/web/woke/craft/engine'
+import { defenceBaseOf, defenceWith } from '@/web/woke/craft/defence'
+import { rollRows, rollPlace, divineOutcome, lineTotals } from '@/web/woke/craft/divine'
 
 const DATA = join(__dirname, '../../public/data')
 const poe1File = JSON.parse(readFileSync(join(DATA, 'craft-mods.json'), 'utf8')) as CraftModFile
@@ -311,5 +313,49 @@ describe('the full mod lists', () => {
     expect(rows.find(r => r.state === 'on')?.text).toBe('+47% to Fire Resistance')
     const all = [...rows, ...modRows(item, pool, 'prefix', o, act(POE1_ACTIONS, 'exalt'))]
     expect(all.find(r => r.state === 'special' && /Dexterity/.test(r.text))?.why).toBe('Only from Essence of Sorrow')
+  })
+})
+
+describe('Defences and the Divine Orb', () => {
+  const allLines = (r: Read) => [...r.item.mods.filter(m => !m.unrevealed).flatMap(m => m.lines.map(cleanLine)), ...r.item.runeLines]
+
+  it('PoE 1: works a body armour\'s Energy Shield back from its copy and puts it back', () => {
+    const d = defenceBaseOf(p1.body.text, allLines(p1.body), [])!
+    expect(d.has).toEqual(['es'])
+    expect(Math.abs(defenceWith(d, allLines(p1.body)).es - 1050)).toBeLessThanOrEqual(1)
+    // Without its 96% increased Energy Shield the piece has less.
+    expect(defenceWith(d, allLines(p1.body).filter(l => !/increased Energy Shield/.test(l))).es).toBeLessThan(1050)
+  })
+
+  it('PoE 2: Armour with a rune\'s hybrid line, flat and increased Armour', () => {
+    const r = read('poe2', poe2File, 'poe2/ArmourHighValueRareItem.txt')
+    const d = defenceBaseOf(r.text, allLines(r), [])!
+    expect(d.has).toContain('ar')
+    expect(Math.abs(defenceWith(d, allLines(r)).ar - 3075)).toBeLessThanOrEqual(2)
+  })
+
+  it('PoE 1: each number\'s place in its tier, and what a Divine does to Energy Shield', () => {
+    const row = rollRows(p1.body.item).find(x => /increased Energy Shield/.test(x.text))!
+    expect(row.values[0]).toEqual({ now: 96, lo: 92, hi: 100 })
+    expect(rollPlace(row.values[0])).toBeCloseTo(0.5)
+    const d = defenceBaseOf(p1.body.text, allLines(p1.body), [])!
+    const out = divineOutcome(p1.body.item, i => [{ key: 'es', label: 'Energy Shield', value: defenceWith(d, allLines({ ...p1.body, item: i })).es }], seeded(4))
+    const es = out[0]
+    expect(es.worst).toBeLessThanOrEqual(es.typical)
+    expect(es.typical).toBeLessThanOrEqual(es.best)
+    expect(es.worst).toBeLessThan(1050)
+    expect(es.best).toBeGreaterThan(1050)
+    expect(es.beat).toBeGreaterThan(0)
+    expect(es.beat).toBeLessThan(1)
+  })
+
+  it('PoE 2: a crossbow\'s DPS after a Divine, and a ring\'s life and resistances', () => {
+    const w = weaponBaseOf(p2.xbow.text, allLines(p2.xbow))!
+    const out = divineOutcome(p2.xbow.item, i => [{ key: 'dps', label: 'DPS', value: weaponWith(w, allLines({ ...p2.xbow, item: i }))!.dps }], seeded(9))
+    expect(out[0].worst).toBeLessThanOrEqual(out[0].now + 0.01)
+    expect(out[0].best).toBeGreaterThanOrEqual(out[0].now - 0.01)
+    const totals = lineTotals(allLines(p2.ring))
+    expect(totals.find(t => t.key === 'res')!.value).toBeGreaterThan(0)
+    expect(totals.find(t => t.key === 'life')!.value).toBeGreaterThan(0)
   })
 })

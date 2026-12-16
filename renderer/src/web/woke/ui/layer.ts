@@ -13,7 +13,8 @@ export type MenuEntry =
     disabled?: boolean
     labelStyle?: Record<string, string> // draws the label as what it stands for
     wrap?: boolean // a long label wraps instead of being cut (a passive's effect)
-    checked?: boolean // an on/off line: a ✓ in the icon's place while on
+    checked?: boolean // an on/off line: a ✓ column, then its icon or art if it has one
+    title?: string // what the line does, on hover
   }
   // With a heading: a small title over the lines that follow it.
   | { separator: true, heading?: string }
