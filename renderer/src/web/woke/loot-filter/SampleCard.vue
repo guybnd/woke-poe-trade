@@ -42,7 +42,7 @@
 
       <!-- An identified rare: this item, or its base as an unidentified drop to try (Guy's E, 2026-12-16). -->
       <div v-if="canTry" :class="$style.tabs" role="tablist" aria-label="Which drop the card shows" data-altf-tabs>
-        <button type="button" role="tab" :aria-selected="!tryOn" data-altf-tab="item" @click="tryOn = false">This item <small>· {{ verdict.shown ? 'Shows' : 'Hidden' }}</small></button>
+        <button type="button" role="tab" :aria-selected="!tryOn" data-altf-tab="item" @click="tryOn = false">This item <span :class="$style.tabSub">· {{ verdict.shown ? 'Shows' : 'Hidden' }}</span></button>
         <button type="button" role="tab" :aria-selected="tryOn" data-altf-tab="unid" @click="tryOn = true">As unidentified</button>
       </div>
       <RareTryCard v-if="canTry && tryOn" :store="store" :config="config" :facts="facts" />
@@ -868,6 +868,6 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
 .tabs { display: flex; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
 .tabs button { flex: 1; height: 1.9rem; border: 0; background: transparent; color: var(--w-text-dim); font: inherit; font-size: var(--w-fs-sm, 13px); font-weight: 600; cursor: pointer; }
 .tabs button + button { border-left: 1px solid var(--w-line); }
-.tabs button small { font-weight: 400; color: var(--w-faint); }
+.tabSub { font-weight: 400; color: var(--w-dim); }
 .tabs button[aria-selected='true'] { background: rgb(224 184 96 / 16%); color: #f3d48a; }
 </style>
