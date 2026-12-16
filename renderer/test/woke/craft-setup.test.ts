@@ -13,7 +13,7 @@ import { readCraftItem, matchMods, poe1KindOf, type KindOf } from '@/web/woke/cr
 import { craftBases, craftTypes, baseCopy, carryMods, withRarity, itemClassOf } from '@/web/woke/craft/setup'
 import { outcomeOf } from '@/web/woke/craft/engine'
 import { POE2_ACTIONS } from '@/web/woke/craft/actions'
-import { rolledMod } from '@/web/woke/craft/sim'
+import { rolledMod, press, simItemOf } from '@/web/woke/craft/sim'
 
 const DATA = join(__dirname, '../../public/data')
 const poe1File = JSON.parse(readFileSync(join(DATA, 'craft-mods.json'), 'utf8')) as CraftModFile
@@ -107,19 +107,36 @@ describe('PoE 2', () => {
     expect(carryMods(item.mods, same.pool).gone.filter(m => m.mod && !m.desecrated)).toEqual([])
   })
 
-  it('a Rib on a helmet with full suffixes says armour takes desecrated suffixes only', () => {
+  it('a Rib on a helmet with full suffixes replaces one of them at random', () => {
     const w = white('poe2', poe2File, poe2KindOf, 'Cryptic Helm', 72)
     // The game's files give armour no desecrated prefix.
     expect(w.pool.desecrated.length).toBeGreaterThan(0)
     expect(w.pool.desecrated.every(d => d.gen === 'suffix')).toBe(true)
     const fams = new Set<string>()
     const suffixes = w.pool.mods.filter(m => m.gen === 'suffix' && m.level <= 72 && !fams.has(m.family) && fams.add(m.family)).slice(0, 3)
-    const item = { ...w.item, rarity: 'rare' as const, mods: suffixes.map(m => rolledMod(m, () => 0.5)) }
+    const prefix = w.pool.mods.find(m => m.gen === 'prefix' && m.level <= 72)!
+    const item = { ...w.item, rarity: 'rare' as const, mods: [prefix, ...suffixes].map(m => rolledMod(m, () => 0.5)) }
     const rib = POE2_ACTIONS.find(a => a.id === 'bone:preserved-rib')!
     const o = outcomeOf(item, w.pool, rib)
-    expect(o.ok).toBe(false)
-    expect(o.why).toBe('This item only takes desecrated suffixes, and its suffixes are full.')
-    // With a suffix open, it fits.
-    expect(outcomeOf({ ...item, mods: item.mods.slice(0, 2) }, w.pool, rib).ok).toBe(true)
+    expect(o.ok).toBe(true)
+    expect(o.destructive).toBe(true)
+    // Each suffix 1 in 3; the prefix stays.
+    expect(o.removes.map(r => r.mod.gen)).toEqual(['suffix', 'suffix', 'suffix'])
+    for (const r of o.removes) expect(r.chance).toBeCloseTo(1 / 3, 6)
+    expect(o.adds.suffix.length).toBeGreaterThan(0)
+    expect(o.adds.prefix).toEqual([])
+    // The press: still 3 suffixes, one of them now an unrevealed desecrated one.
+    const r = press(simItemOf(item, 0, []), w.pool, rib, [], () => 0, {})!
+    expect(r.item.mods.filter(m => m.gen === 'suffix')).toHaveLength(3)
+    expect(r.item.mods.filter(m => m.unrevealed && m.desecrated)).toHaveLength(1)
+    expect(r.item.mods.filter(m => m.gen === 'prefix')).toHaveLength(1)
+    expect(r.note).toMatch(/^Replaced .* with an unrevealed desecrated suffix/)
+    // Fractured suffixes are never replaced.
+    const frac = { ...item, mods: item.mods.map((m, i) => i === 1 ? { ...m, fractured: true } : m) }
+    expect(outcomeOf(frac, w.pool, rib).removes).toHaveLength(2)
+    // With a suffix open, it adds instead.
+    const open = outcomeOf({ ...item, mods: item.mods.slice(0, 3) }, w.pool, rib)
+    expect(open.ok).toBe(true)
+    expect(open.removes).toEqual([])
   })
 })

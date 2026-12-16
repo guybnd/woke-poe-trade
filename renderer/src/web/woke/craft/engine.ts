@@ -87,6 +87,15 @@ function stateOf (mods: readonly ItemMod[], limits: Limits): State {
 interface Filter { itemLevel: number, minLevel: number, side?: Gen }
 
 /** The mods the item could take now. */
+/** When a bone has no room: the sides its mods could go on (all full) and the
+ *  mods there it may replace. Null when there is room. */
+export function boneReplaces (item: CraftItem, pool: ModPool, limits: Limits, side?: Gen): { sides: Gen[], out: ItemMod[] } | null {
+  const s = stateOf(item.mods, limits)
+  const sides = (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && limits[g] > 0 && pool.desecrated.some(d => d.gen === g))
+  if (!sides.length || sides.some(g => s.free[g] > 0)) return null
+  return { sides, out: item.mods.filter(m => sides.includes(m.gen) && !m.fractured && !m.unique) }
+}
+
 function candidates (mods: readonly CraftMod[], s: State, f: Filter): CraftMod[] {
   return mods.filter(m =>
     m.level <= f.itemLevel && m.level >= f.minLevel &&
@@ -241,27 +250,35 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   if (action.minLevel) o.notes.push(`Only modifiers of level ${action.minLevel} or more.`)
 
   switch (action.op) {
-    case 'add':
     case 'desecrate': {
+      const s = stateOf(item.mods, limits)
+      // A bone on an item with no room on the side(s) its mods go on replaces
+      // one of that side's mods at random (never a fractured one).
+      const full = boneReplaces(item, pool, limits, side)
+      if (full) {
+        if (!full.out.length) return refuse(o, `Every ${full.sides.join(' and ')} is fractured: nothing it can replace.`)
+        const room: State = { ...s, free: { prefix: full.sides.includes('prefix') ? 1 : 0, suffix: full.sides.includes('suffix') ? 1 : 0 } }
+        const list = candidates(pool.desecrated, room, { ...f, itemLevel: 100 })
+        if (!list.length) return refuse(o, 'No desecrated modifier fits this item.')
+        o.mode = 'none'
+        o.destructive = true
+        o.adds = linesOf(list, null)
+        o.removes = full.out.map(m => ({ mod: m, chance: 1 / full.out.length }))
+        o.notes.push(`No room for it, so it replaces one of the ${full.sides.join(' or ')}es at random (1 in ${full.out.length} each; fractured ones stay).`)
+        o.notes.push('Desecrated modifiers have no published weights: no chances.')
+        return o
+      }
+      const list = candidates(pool.desecrated, s, { ...f, itemLevel: 100 })
+      o.mode = 'none'
+      o.adds = linesOf(list, null)
+      o.notes.push('Desecrated modifiers have no published weights: no chances.')
+      if (!list.length) return refuse(o, 'No desecrated modifier fits this item.')
+      return o
+    }
+    case 'add': {
       const s = stateOf(item.mods, limits)
       const open = side ? s.free[side] : s.free.prefix + s.free.suffix
       if (open < 1) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
-      if (action.op === 'desecrate') {
-        // A bone ignores the mods' level against the item's (see sim.ts revealPool).
-        const list = candidates(pool.desecrated, s, { ...f, itemLevel: 100 })
-        o.mode = 'none'
-        o.adds = linesOf(list, null)
-        o.notes.push('Desecrated modifiers have no published weights: no chances.')
-        if (!list.length) {
-          // Say why: armour takes desecrated suffixes only, so full suffixes mean none fits.
-          const sides = (['prefix', 'suffix'] as const).filter(g => pool.desecrated.some(d => d.gen === g))
-          if (sides.length === 1 && s.free[sides[0]] < 1) {
-            return refuse(o, `This item only takes desecrated ${sides[0]}es, and its ${sides[0]}es are full.`)
-          }
-          return refuse(o, 'No desecrated modifier fits this item.')
-        }
-        return o
-      }
       const all = candidates(pool.mods, s, f)
       if (!all.length) return refuse(o, 'No modifier can roll: every family is taken or the item level is too low.')
       const chances = drawMany(pool.mods, s, f, Math.min(count, open))
