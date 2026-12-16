@@ -1145,9 +1145,14 @@
    "renderer/src/web/woke/quest-items/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/"
+  ],
+  "loot-filter-exceptional.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
   ]
- },
- "loot-filter-exceptional.spec.ts": [
-  "renderer/src/web/woke/loot-filter/"
- ]
+ }
 }
