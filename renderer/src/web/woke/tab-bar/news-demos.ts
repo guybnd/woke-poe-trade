@@ -28,6 +28,24 @@ Item Level: 84
 { Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }
 +47(46-48)% to Fire Resistance`
 
+// PoE 2: three prefixes and one suffix, so its Suffixes heading offers "2 empty".
+const RARE_BOW_POE2 = `Item Class: Bows
+Rarity: Rare
+Oblivion Strike
+Rider Bow
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Shocking" (Tier: 4) — Damage, Elemental, Lightning, Attack }
+Adds 5(1-5) to 82(62-89) Lightning Damage
+{ Prefix Modifier "Scorching" (Tier: 5) — Damage, Elemental, Fire, Attack }
+Adds 27(20-30) to 36(31-46) Fire Damage
+{ Prefix Modifier "Icy" (Tier: 8) — Damage, Elemental, Cold, Attack }
+Adds 9(6-9) to 13(10-15) Cold Damage
+{ Suffix Modifier "of Radiance" (Tier: 1) — Attack }
++57(41-60) to Accuracy Rating
+15% increased Light Radius`
+
 // A clean 20/20 Cyclone as the game copies it: the Soul Core chip.
 // PoE 2: a unique whose Eternal Screams is at its cap, so its Grants skill section opens ticked.
 const SCREAMCATCHER = `Item Class: Staves
@@ -290,6 +308,10 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A base with no saved price: its Price check button leads.
   // A rare: the roll strip's Base step prices it as its base.
   'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
+  // A rare with room on both sides: the "1 empty" chip in its Prefixes heading.
+  'price-check-affix-sides': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'empty-chip' },
+  // PoE 2: a bow with its prefixes full and two suffixes open.
+  'price-check-affix-sides-poe2': { check: { name: 'Rider Bow', rarity: 'rare', base: 'Rider Bow', text: RARE_BOW_POE2 }, spot: 'empty-chip' },
   // A rare: the Added line under its mods, with "+ group" for Count, Not, Weighted sum.
   'price-check-added-groups': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'add-mod' },
   // Worth knowing lines (worth-knowing.ts).

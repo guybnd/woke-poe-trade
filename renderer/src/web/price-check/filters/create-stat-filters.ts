@@ -691,25 +691,28 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     applyFlaskHybridMod(ctx)
   }
 
-  // woke: the open-affix search. PoE 2 has no bench crafts, so there it's an
-  // open prefix or suffix alone (trade2's "# Empty Prefix Modifiers").
-  const hasEmptyModifier = showHasEmptyModifier(ctx)
-  if (hasEmptyModifier !== false) {
-    const text = isPoe2Data() ? '1 Empty Modifier' : '1 Empty or Crafted Modifier'
+  // woke: the open-affix search, one row per side with room (Guy's pick
+  // 2026-12-16: the "1 empty" chip in the Prefixes / Suffixes heading adds it).
+  // Unticked rows aren't listed: the heading's chip stands for them
+  // (FiltersBlock.vue). PoE 2 has no bench crafts; in PoE 1 a crafted mod
+  // counts as open, as the trade site's "Empty or Crafted" does.
+  const slots = item.isCorrupted || item.isMirrored ? null : affixSlots(item)
+  for (const side of ['prefix', 'suffix'] as const) {
+    if (!slots || slots[side].open < 1) continue
+    const Side = side === 'prefix' ? 'Prefix' : 'Suffix'
+    const text = isPoe2Data() ? `1 Empty ${Side}` : `1 Empty or Crafted ${Side}`
     ctx.filters.push({
       tradeId: ['item.has_empty_modifier'],
       text,
       statRef: text,
       disabled: true,
-      // Shown, not folded away (player request, Guy's pick 2026-12-16), so a
-      // search for a copy with room to craft is one tick. Both games.
       tag: FilterTag.Pseudo,
       sources: [],
       // How many open slots to search for: 1 to start, the player can raise it
       // (Guy, 2026-12-16: "doesnt let me change the number").
       roll: { value: 1, min: 1, max: undefined, default: { min: 1, max: 1 }, dp: false, isNegated: false },
       option: {
-        value: hasEmptyModifier
+        value: side === 'prefix' ? ItemHasEmptyModifier.Prefix : ItemHasEmptyModifier.Suffix
       }
     })
   }
@@ -940,63 +943,39 @@ function applyFlaskRules (filters: StatFilter[]) {
   }
 }
 
-// TODO
-// +1 Prefix Modifier allowed
-// -1 Suffix Modifier allowed
-function showHasEmptyModifier (ctx: FiltersCreationContext): ItemHasEmptyModifier | false {
-  const { item } = ctx
+// Rares whose mods aren't plain prefixes and suffixes to fill: maps and the
+// like (their mods are on the map strip), cluster jewels, heist and league items.
+const NO_SIDES = new Set<ItemCategory>([
+  ItemCategory.Map, ItemCategory.ClusterJewel, ItemCategory.HeistBlueprint, ItemCategory.HeistContract,
+  ItemCategory.ExpeditionLogbook, ItemCategory.Invitation, ItemCategory.Sentinel, ItemCategory.Chart,
+  ItemCategory.Idol, ItemCategory.Graft, ItemCategory.Viscera, ItemCategory.MercenaryWarrant,
+  ItemCategory.MemoryLine, ItemCategory.SanctumRelic, ItemCategory.Voidstone
+])
 
-  if (
-    item.rarity !== ItemRarity.Rare ||
-    item.isCorrupted ||
-    item.isMirrored
-  ) return false
+export interface SideSlots { used: number, max: number, open: number }
 
+// woke: a rare's prefix and suffix slots: how many are taken, of how many, and
+// how many are open to search for. Null when it isn't a rare with sides to
+// count, or a mod's side can't be told (a rare-only mod in a language that
+// writes both sides alike). A rare jewel or tablet holds two of each, other
+// rares three. In PoE 1 a crafted mod's slot counts as open (it can be taken
+// off); PoE 2's crafted mods (an essence's) can't, so there it fills its slot.
+export function affixSlots (item: ParsedItem): { prefix: SideSlots, suffix: SideSlots } | null {
+  if (item.rarity !== ItemRarity.Rare || NO_SIDES.has(item.category!)) return null
   const randomMods = item.newMods.filter(mod =>
     mod.info.type === ModifierType.Explicit ||
     mod.info.type === ModifierType.Fractured ||
     mod.info.type === ModifierType.Veiled ||
     mod.info.type === ModifierType.Crafted)
-
-  // woke: PoE 2 (player request, 2026-12-16): any rare with an open slot gets
-  // the row, two or more open too: the side that's open if only one is, else
-  // either. Its search is "at least one empty".
-  if (isPoe2Data()) {
-    // A rare jewel or tablet holds two of each, other rares three.
-    const side = item.category === ItemCategory.Jewel || (item.category as string) === POE2_TABLET ? 2 : 3
-    if (randomMods.length >= side * 2 || randomMods.some(mod => mod.info.generation == null)) return false
-    const prefixes = randomMods.filter(mod => mod.info.generation === 'prefix').length
-    // A full side means the other side is open.
-    return prefixes >= side ? ItemHasEmptyModifier.Suffix : randomMods.length - prefixes >= side ? ItemHasEmptyModifier.Prefix : ItemHasEmptyModifier.Any
+  if (randomMods.some(mod => mod.info.generation !== 'prefix' && mod.info.generation !== 'suffix')) return null
+  const max = item.category === ItemCategory.Jewel || item.category === ItemCategory.AbyssJewel ||
+    (item.category as string) === POE2_TABLET ? 2 : 3
+  const side = (gen: 'prefix' | 'suffix'): SideSlots => {
+    const mods = randomMods.filter(mod => mod.info.generation === gen)
+    const crafted = isPoe2Data() ? 0 : mods.filter(mod => mod.info.type === ModifierType.Crafted).length
+    return { used: mods.length, max, open: Math.max(0, max - mods.length + crafted) }
   }
-
-  // A PoE 2 crafted mod (an essence's) can't be taken off: it fills its slot.
-  const craftedMod = isPoe2Data() ? undefined : randomMods.find(mod => mod.info.type === ModifierType.Crafted)
-
-  if (
-    (randomMods.length === 5 && !craftedMod) ||
-    (randomMods.length === 6 && craftedMod)
-  ) {
-    // A rare-only mod in a language that writes both sides alike has no side,
-    // so the open one can't be told.
-    if (randomMods.some(mod => mod.info.generation == null)) return false
-
-    let prefixes = randomMods.filter(mod => mod.info.generation === 'prefix').length
-    let suffixes = randomMods.filter(mod => mod.info.generation === 'suffix').length
-
-    if (craftedMod) {
-      if (craftedMod.info.generation === 'prefix') {
-        prefixes -= 1
-      } else {
-        suffixes -= 1
-      }
-    }
-
-    if (prefixes === 2) return ItemHasEmptyModifier.Prefix
-    if (suffixes === 2) return ItemHasEmptyModifier.Suffix
-  }
-
-  return false
+  return { prefix: side('prefix'), suffix: side('suffix') }
 }
 
 // woke: a PoE 2 belt's "Has 3(1-3) Charm Slots" rolls on uniques too
