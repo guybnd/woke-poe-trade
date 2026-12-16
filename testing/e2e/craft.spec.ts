@@ -302,3 +302,19 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   await expect(win.locator('[data-craft-essence-list]')).toBeVisible()
   await expect(win.locator('[data-craft-picked]')).toContainText(/Perfect Essence|Essence of the Abyss|Essence of (Delirium|Horror|Hysteria|Insanity)/)
 })
+
+test('Craft, PoE 2: the essence list folds each type under its best rank, with its side', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await win.locator('[data-craft-essences]').click()
+  const groups = win.locator('[data-craft-essence-group]')
+  await expect(groups.first()).toBeVisible(SLOW)
+  const shown = await win.locator('[data-craft-essence]').count()
+  expect(shown).toBe(await groups.count())
+  // A rare takes the Perfect rank: that's the parent row.
+  const body = win.locator('[data-craft-essence-group="Essence of the Body"]')
+  await expect(body.locator('[data-craft-essence]')).toHaveAttribute('data-craft-essence', 'Perfect Essence of the Body')
+  await expect(body.locator('[data-craft-essence-side]')).toHaveText('Prefix')
+  await body.locator('[data-craft-essence-fold]').click()
+  await expect(win.locator('[data-craft-essence]')).toHaveCount(shown + (await win.locator('[data-craft-essence]').count()) - shown)
+  await expect(win.locator('[data-craft-essence="Lesser Essence of the Body"]')).toBeVisible()
+})

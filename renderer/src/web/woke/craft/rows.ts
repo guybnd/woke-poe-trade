@@ -91,7 +91,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     const k = template(e.text)
     const had = essences.get(k)
     // "Screaming Essence of Greed" and its other tiers are one essence here.
-    const name = e.essence.replace(/^(?:Muttering|Weeping|Wailing|Screaming|Shrieking|Deafening|Lesser|Greater|Perfect) /, '')
+    const name = essenceType(e.essence)
     if (had) { if (!had.names.includes(name)) had.names.push(name) } else essences.set(k, { text: e.text, names: [name] })
   }
   for (const [k, e] of essences) {
@@ -104,6 +104,32 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
 /** The essences that give an essence-only row's mod, best first. */
 export function essencesForRow (key: string, pool: ModPool): EssenceMod[] {
   return pool.essences.filter(e => `${e.gen}|essence|${template(e.text)}` === key).sort((a, b) => b.level - a.level)
+}
+
+/** An essence's type, its rank left off: "Screaming Essence of Greed" is "Essence of Greed". */
+export const essenceType = (name: string) => name.replace(/^(?:Muttering|Weeping|Wailing|Screaming|Shrieking|Deafening|Lesser|Greater|Perfect) /, '')
+
+export interface EssenceGroup {
+  type: string
+  // Every rank on this kind of item, best first.
+  ranks: EssenceMod[]
+  // The one the parent row shows: the best this item takes, else the best.
+  top: EssenceMod
+}
+
+/** The essence list folded by type (Guy, 16 Dec): one row per type showing
+ *  its best rank, the other ranks under it. `takes`: whether the item takes it now. */
+export function essenceGroups (list: EssenceMod[], takes: (e: EssenceMod) => boolean): EssenceGroup[] {
+  const by = new Map<string, EssenceMod[]>()
+  for (const e of list) {
+    const t = essenceType(e.essence)
+    const had = by.get(t)
+    if (had) had.push(e); else by.set(t, [e])
+  }
+  return [...by].map(([type, all]) => {
+    const ranks = all.sort((a, b) => b.level - a.level || a.essence.localeCompare(b.essence))
+    return { type, ranks, top: ranks.find(takes) ?? ranks[0] }
+  })
 }
 
 /** "+(30-49) to maximum Life" from tiers: the lowest low to the highest high. */

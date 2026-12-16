@@ -147,16 +147,37 @@
           </div>
           <div v-if="showEssences && pool" :class="$style.essences" data-craft-essence-list>
             <input v-model="essQuery" class="w-input" :class="$style.search" placeholder="Search essences or their mod…" data-craft-essence-search>
-            <button
-              v-for="e in shownEssences" :key="e.essence"
-              v-item-tip="{ name: e.essence }"
-              :class="[$style.essence, { [$style.on]: essence?.essence === e.essence }]"
-              :data-craft-essence="e.essence"
-              @click="pickEssence(e)">
-              <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
-              <span class="w-trunc">{{ e.essence }}</span>
-              <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
-            </button>
+            <!-- One row per essence type, its best rank this item takes; the other ranks fold under it. -->
+            <template v-for="g in shownEssences" :key="g.type">
+              <div :class="$style.essRow" :data-craft-essence-group="g.type">
+                <span :class="$style.essFold" :data-craft-essence-fold="g.type" @click="g.ranks.length > 1 && toggle(`ess|${g.type}`)"><WFoldCaret v-if="g.ranks.length > 1" :open="!!open[`ess|${g.type}`] || !!essQueryOn" /></span>
+                <button
+                  v-item-tip="{ name: g.top.essence }"
+                  :class="[$style.essence, { [$style.on]: essence?.essence === g.top.essence, [$style.dimRow]: !takesEssence(g.top) }]"
+                  :data-craft-essence="g.top.essence"
+                  @click="pickEssence(g.top)">
+                  <WIcon :item="g.top.essence" size="sm" fallback="fas fa-flask" title="" />
+                  <span class="w-trunc">{{ g.top.essence }}</span>
+                  <span :class="[$style.chip, $style.badge, $style.sideChip]" :data-craft-essence-side="g.top.gen">{{ g.top.gen === 'prefix' ? 'Prefix' : 'Suffix' }}</span>
+                  <span class="w-dim" :class="$style.wrap"><CraftText :text="g.top.text.replace(/\n/g, ' / ')" /></span>
+                </button>
+              </div>
+              <template v-if="open[`ess|${g.type}`] || essQueryOn">
+                <div v-for="e in g.ranks.filter(x => x !== g.top)" :key="e.essence" :class="[$style.essRow, $style.essRank]">
+                  <span />
+                  <button
+                    v-item-tip="{ name: e.essence }"
+                    :class="[$style.essence, { [$style.on]: essence?.essence === e.essence, [$style.dimRow]: !takesEssence(e) }]"
+                    :data-craft-essence="e.essence"
+                    @click="pickEssence(e)">
+                    <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
+                    <span class="w-trunc">{{ e.essence }}</span>
+                    <span :class="[$style.chip, $style.badge, $style.sideChip]" :data-craft-essence-side="e.gen">{{ e.gen === 'prefix' ? 'Prefix' : 'Suffix' }}</span>
+                    <span class="w-dim" :class="$style.wrap"><CraftText :text="e.text.replace(/\n/g, ' / ')" /></span>
+                  </button>
+                </div>
+              </template>
+            </template>
           </div>
           <div v-if="pos > 0" :class="[$style.last, shut.last && $style.shut]" data-craft-last>
             <div :class="$style.panelHead" data-craft-fold @click="flip('last')"><span :class="$style.fold"><WFoldCaret :open="!shut['last']" /></span>Last press <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds" @click.stop>?</i></div>
@@ -353,7 +374,7 @@ import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, essencesForRow, type ModRow, type RowState, hasChances } from './rows'
+import { modRows, boneRows, essencesForRow, essenceGroups, type ModRow, type RowState, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -930,9 +951,17 @@ const essQuery = ref('')
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
 const hasAll = (text: string, ws: string[]) => { const t = text.toLowerCase(); return ws.every(w => t.includes(w)) }
 const matches = (text: string) => hasAll(text, words(modQuery.value))
+const essQueryOn = computed(() => words(essQuery.value).length > 0)
+// Whether the item takes this essence now (a PoE 2 magic item no Perfect one, a rare only those).
+const takesEssence = (e: EssenceMod) => {
+  const i = item.value
+  const p = pool.value
+  return !!i && !!p && essenceOutcome(i, p, e, essenceActionOf(e), []).ok
+}
 const shownEssences = computed(() => {
   const ws = words(essQuery.value)
-  return ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text}`, ws)) : essenceList.value
+  const list = ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text} ${e.gen}`, ws)) : essenceList.value
+  return essenceGroups(list, takesEssence)
 })
 const groupsOf = (rows: ModRow[]) => (['on', 'can', 'special', 'blocked'] as RowState[])
   .filter(s => filter.value === 'all' || filter.value === s)
@@ -1062,9 +1091,13 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .omen img { width: 24px; height: 24px; object-fit: contain; }
 .omen:hover { opacity: 1; }
 .essences { display: flex; flex-direction: column; gap: 2px; max-height: 16rem; overflow-y: auto; }
-.essence { display: grid; grid-template-columns: auto 12rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
+.essence { display: grid; grid-template-columns: auto 12rem 3.5rem minmax(0, 1fr); gap: var(--w-s2); align-items: center; text-align: left; padding: 2px var(--w-s1); border-radius: var(--w-r-sm); border: 1px solid transparent; font-size: var(--w-fs-sm); }
 .pickRow { cursor: pointer; }
 .pickRow:hover { background: color-mix(in srgb, #c98bff 12%, transparent); }
+.essRow { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: center; }
+.essRank { padding-left: var(--w-s3); }
+.essFold { cursor: pointer; display: flex; justify-content: center; }
+.sideChip { justify-self: start; }
 .essence:hover { border-color: var(--w-border); }
 .well { border: 1px solid var(--w-mod-desecrated); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(197, 139, 255, 0.1), rgba(0, 0, 0, 0.25)); display: flex; flex-direction: column; gap: var(--w-s2); }
 .wellTop { display: flex; align-items: center; gap: var(--w-s2); }
