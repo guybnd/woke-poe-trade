@@ -77,7 +77,10 @@
             :filter="filter" />
         </slot>
       </div>
-      <div class="flex pt-px" v-if="!miniFilter">
+      <!-- woke: Tooltip lines keeps a picked row to one line; its slider and Any / Near / Top
+           open over the list on hover or a click into it (Guy's pick 2026-12-16). A fractured
+           chip, options or a hidden-filter eye keep the line on show. -->
+      <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
         <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window" append-to="#price-window">
             <template #target>

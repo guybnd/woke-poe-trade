@@ -419,3 +419,38 @@
 /* woke: Tooltip lines centres its mod lines, so the "Add a mod to search for"
    line is centred with them (Guy, 2026-12-16). The + stays at the left edge. */
 #price-window.w-poe .w-add-main-search .w-add-input { text-align: center; padding-right: 20px; }
+
+/* woke: a picked line is one line (Guy's pick 2026-12-16): its slider and Any / Near / Top
+   open over the rows under it after a short hover, or at once on a click into it. The
+   header's hover panel shows them as they are. */
+#price-window.w-poe .w-poe-row { position: relative; }
+#price-window.w-poe .w-poe-row:has(.w-poe-more) { padding-bottom: 4px; padding-top: 4px; }
+#price-window.w-poe .w-poe-row .w-poe-more {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: -1px;
+  right: -1px;
+  z-index: 25;
+  padding: 4px 8px 6px 4px;
+  background: #120d08;
+  border: 1px solid var(--w-gold-hi);
+  border-top: 0;
+  border-radius: 0 0 var(--w-r-sm) var(--w-r-sm);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .7);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .1s, visibility 0s .1s;
+}
+#price-window.w-poe .w-poe-row:hover .w-poe-more { visibility: visible; opacity: 1; transition: opacity .1s .35s, visibility 0s .35s; }
+#price-window.w-poe .w-poe-row:focus-within .w-poe-more { visibility: visible; opacity: 1; transition: none; }
+#price-window.w-poe .w-poe-row:is(:hover, :focus-within) { z-index: 26; }
+#price-window.w-poe [data-pick-panel] .w-poe-row .w-poe-more {
+  position: static;
+  visibility: visible;
+  opacity: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transition: none;
+}

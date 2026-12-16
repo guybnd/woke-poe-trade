@@ -102,12 +102,6 @@
         :title="exchangeTitle" @click="cancelSearchHover(); searchExchange()">Exchange</button>
       <!-- woke: TradeListing says here whether the old results were filtered here or need a search. -->
       <div ref="searchStatusSlot" class="w-pc-status-slot" />
-      <!-- woke: the prefix / suffix caps ride the results bar; here while it waits for Search,
-           at the same spot (the hidden refresh button keeps them there), so a scroll stays on them. -->
-      <template v-if="itemFilters.affixCaps && tradeAPI === 'trade'">
-        <filter-affix-caps class="ml-auto" style="margin-right: 5px;" :caps="itemFilters.affixCaps" />
-        <span class="w-icon-btn invisible" style="margin-right: 5px;" aria-hidden="true"><i class="fas fa-sync-alt text-xs" /></span>
-      </template>
       <trade-links v-if="tradeAPI === 'trade'"
         :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats)" />
     </div>
@@ -131,9 +125,6 @@
       :dim="resultsDimmed"
       @glow="searchGlow = $event"
       @reset="resetTradeResults">
-      <template v-if="itemFilters.affixCaps" #toolbar>
-        <filter-affix-caps class="w-pc-caps" :caps="itemFilters.affixCaps" />
-      </template>
       <template v-if="mapEx" #chips>
         <button type="button" class="w-pc-bulk ml-1" data-exchange-chip :title="exchangeTitle" @click="searchExchange">Exchange</button>
       </template>
@@ -173,7 +164,6 @@ import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
 import { apiToSatisfySearch, getTradeEndpoint } from './trade/common'
 import PriceTrend from './trends/PriceTrend.vue'
 import FiltersBlock from './filters/FiltersBlock.vue'
-import FilterAffixCaps from './filters/FilterAffixCaps.vue'
 import { createPresets } from './filters/create-presets'
 import PricePrediction from './price-prediction/PricePrediction.vue'
 import StackValue from './expected-value/StackValue.vue'
@@ -252,7 +242,6 @@ export default defineComponent({
     TradeLinks,
     PriceTrend,
     FiltersBlock,
-    FilterAffixCaps,
     FilterName,
     StackValue
   },

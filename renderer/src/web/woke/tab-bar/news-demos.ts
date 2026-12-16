@@ -29,6 +29,37 @@ Item Level: 84
 +47(46-48)% to Fire Resistance`
 
 // PoE 2: three prefixes and one suffix, so its Suffixes heading offers "2 empty".
+// PoE 2: a rare body armour with three sockets and a rune (item chips).
+const RUNE_ARMOUR_POE2 = `Item Class: Body Armours
+Rarity: Rare
+Hate Pelt
+Soldier Cuirass
+--------
+Quality: +20% (augmented)
+Armour: 3075 (augmented)
+--------
+Requires: Level 65, 121 (unmet) Str
+--------
+Sockets: S S S
+--------
+Item Level: 80
+--------
+54% increased Armour, Evasion and Energy Shield (rune)
+--------
+{ Prefix Modifier "Impenetrable" (Tier: 1) — Defences }
+103(101-110)% increased Armour
+{ Prefix Modifier "Hardened" (Tier: 1) — Defences }
++70(70-86) to Armour
+41(39-42)% increased Armour
+{ Prefix Modifier "Unmoving" (Tier: 2) — Defences }
++256(226-256) to Armour (desecrated)
+{ Suffix Modifier "of the Titan" (Tier: 1) — Attribute }
++32(31-33) to Strength
+{ Suffix Modifier "of Allaying" (Tier: 3) — Physical, Ailment }
+48(50-46)% reduced Duration of Bleeding on You
+{ Suffix Modifier "of the Essence" (Tier: 1) }
+Hits against you have 44(40-50)% reduced Critical Damage Bonus`
+
 const RARE_BOW_POE2 = `Item Class: Bows
 Rarity: Rare
 Oblivion Strike
@@ -312,6 +343,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-affix-sides': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'empty-chip' },
   // PoE 2: a bow with its prefixes full and two suffixes open.
   'price-check-affix-sides-poe2': { check: { name: 'Rider Bow', rarity: 'rare', base: 'Rider Bow', text: RARE_BOW_POE2 }, spot: 'empty-chip' },
+  // PoE 2: its sockets and rune as chips beside the armour number.
+  'price-check-item-chips-poe2': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
   // A rare: the Added line under its mods, with "+ group" for Count, Not, Weighted sum.
   'price-check-added-groups': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'add-mod' },
   // Worth knowing lines (worth-knowing.ts).

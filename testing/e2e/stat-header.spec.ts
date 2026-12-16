@@ -27,7 +27,9 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
   const aps = head.locator('[data-cell="aps"]')
   await aps.click()
   await expect(aps).toHaveClass(/sel/)
-  const row = win.locator('.w-poe-row', { hasText: 'Attacks per Second' })
+  // Its min box is in the header; its row opens on hover (Guy's pick 2026-12-16).
+  await expect(aps.locator('[data-cell-min] input')).toBeVisible()
+  const row = win.locator('[data-pick-panel] .w-poe-row', { hasText: 'Attacks per Second' })
   await expect(row).toBeVisible()
   // Picked by the header: a phys row, hidden by default for its small share.
   await head.locator('[data-cell="phys"]').click()

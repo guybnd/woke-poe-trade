@@ -105,13 +105,6 @@ export interface ItemFilters {
   sanctified?: {
     disabled: boolean
   }
-  // woke: most prefixes / suffixes a listing may have, to find items with open
-  // affixes to craft on. null is no cap. `most` is the item's own affix ceiling.
-  affixCaps?: {
-    prefix: number | null
-    suffix: number | null
-    most: number
-  }
   // woke: mods the item doesn't have, added from the search line under the stats.
   addedMods?: AddedMod[]
   // woke: the trade site's stat groups the added mods sit in. Missing is one And group (id 0).

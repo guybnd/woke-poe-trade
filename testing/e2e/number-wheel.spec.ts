@@ -91,12 +91,6 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(panel).toContainText('Matched: 1')
 
-  const cap = panel.locator('[data-affix-cap="prefix"]:visible input')
-  await cap.fill('2')
-  await cap.press('Tab')
-  await wheel(overlay.page, cap, -1)
-  await expect(cap).toHaveValue('1')
-
   // A number tile (item level, quality and the like).
   const tile = panel.locator('[role="button"][aria-pressed] input[type="number"]:visible').first()
   const before = Number(await tile.inputValue())

@@ -36,8 +36,32 @@
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
       <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
-        <!-- woke: weapon/armour numbers (stat-header.ts); its picked numbers are the rows under it. -->
-        <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader" />
+        <!-- woke: weapon/armour numbers (stat-header.ts) with sockets, runes and a granted skill as
+             chips beside them (item-chips.ts). A picked number's or chip's row, with its slider and
+             Any / Near / Top, opens over the list on hover (Guy's picks 2026-12-16). -->
+        <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
+          <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader">
+            <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
+              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
+              :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
+              data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
+              @click="c.filter.disabled = !c.filter.disabled"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span>{{ c.text }}</button>
+          </component>
+          <div v-else :class="$style.chipStrip">
+            <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
+              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
+              :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
+              data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
+              @click="c.filter.disabled = !c.filter.disabled"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span>{{ c.text }}</button>
+          </div>
+          <div v-if="panelRows.length" :class="$style.panel" data-pick-panel>
+            <filter-modifier v-for="f of panelRows" :key="`panel_${f.tag}_${f.text}`"
+              :data-stat-row="filteredStats.indexOf(f)"
+              :filter="f"
+              :item="item"
+              :poe="true" />
+          </div>
+        </div>
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -124,10 +148,13 @@ import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
+import { isChipRow, itemChip, type ItemChip } from './item-chips'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
 export default defineComponent({
   name: 'FiltersBlock',
   emits: ['submit', 'preset'],
+  directives: { itemTip: vItemTip },
   components: {
     FilterModifier,
     FilterGroup,
@@ -243,6 +270,9 @@ export default defineComponent({
     const headerOwned = computed(() => poeKit.value?.headerFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPicks = computed(() => poeKit.value?.headerCellFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPickOrder = (s: FilterOrGroup) => (!s.group && headerOwned.value.has(s)) ? poeKit.value!.pickOrder(s) : 0
+    // Tooltip lines: sockets, runes and a granted skill are chips (item-chips.ts), not rows.
+    const isChip = (s: FilterOrGroup): s is StatFilter => poeMode.value && isChipRow(s)
+    const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChip(s))
 
     // A filter the price check keeps out of the way. The box that ticks every row skips these.
     function isHiddenFilter (s: FilterOrGroup): boolean {
@@ -261,7 +291,7 @@ export default defineComponent({
     // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
     // as they search too), and not a header number left unpicked, which the header draws instead.
     const countedStats = computed(() => listed.value.filter(s =>
-      (showHidden.value || isTicked(s) || !isHiddenRow(s)) && (s.group || !s.disabled || !headerOwned.value.has(s))))
+      (showHidden.value || isTicked(s) || !isHiddenRow(s)) && (s.group || !s.disabled || !atTop(s))))
     // "Hidden filters" shows the hidden rows faded in their place among the rest.
     const filteredStats = computed(() => showHidden.value
       ? listed.value
@@ -282,14 +312,23 @@ export default defineComponent({
         return { filter, i, section }
       })
       if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
-      // The header draws its unpicked numbers itself; picked ones follow it, those picked
-      // by default first, then the clicked ones in the order they were clicked.
+      // The header and its chips stand for their rows; a picked one's row opens on hover (panelRows).
       const sorted = rows
-        .filter(r => r.filter.group || !(r.filter.disabled && headerOwned.value.has(r.filter)))
-        .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
-          headerPickOrder(a.filter) - headerPickOrder(b.filter) || a.i - b.i)
+        .filter(r => !atTop(r.filter))
+        .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.i - b.i)
       return groupBySide(sorted, Boolean(slots.value))
     })
+    // The chips beside the header, and the rows of its picked numbers and chips: those picked
+    // by default first, then the clicked ones in the order they were clicked.
+    const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
+    const panelRows = computed(() => poeMode.value
+      ? filteredStats.value
+          .filter((s): s is StatFilter => atTop(s) && !(s as StatFilter).disabled)
+          .sort((a, b) => headerPickOrder(a) - headerPickOrder(b))
+      : [])
+    function chipTitle (c: ItemChip): string {
+      return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search; hover for its min and range.`
+    }
     // "Mod details": each mod once, under the first line it feeds, so a hybrid
     // or a mod in a total isn't listed again under every line it adds to.
     const sourcesFound = computed(() => {
@@ -351,7 +390,7 @@ export default defineComponent({
     })
     // Rows right after a side heading: the gold line goes above the heading instead.
     const afterHead = computed(() => new Set(foldRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
-    const foldHeads = computed(() => new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
+    const foldHeads = computed(() => !poeMode.value && new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
     // Sections with a row ticked: open, whatever was left folded. Set when the item (or preset)
     // loads, and grown when a row gets ticked later (a stat header click); never shrunk by an
     // untick, so a row doesn't vanish under the pointer. Folding by the heading takes it off.
@@ -415,6 +454,9 @@ export default defineComponent({
       poeMode,
       poeKit,
       statHeader,
+      chips,
+      panelRows,
+      chipTitle,
       shownStats,
       foldRows,
       isOpen,
@@ -548,6 +590,41 @@ export default defineComponent({
 }
 .emptyChip:hover { color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
 .emptyChip.emptyOn { border-style: solid; color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
+/* The header with its chips; a picked number's or chip's row opens over the list on hover. */
+.top { position: relative; }
+.chipStrip { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 6px 4px; padding-bottom: 6px; border-bottom: 1px solid var(--w-gold-fade, var(--w-line)); }
+.itemChip {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 7px;
+  border: 1px solid var(--w-chip-line);
+  border-radius: 2px;
+  font-family: var(--w-caps-face, inherit);
+  font-size: var(--w-fs-sm, .85em);
+  color: var(--w-dim);
+}
+.itemChip:hover { color: var(--w-fg); }
+.chipKind { margin-right: 4px; opacity: .75; }
+.panel {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 2px 0;
+  background: var(--w-bg, #0c0905);
+  border: 1px solid var(--w-gold-hi);
+  border-radius: var(--w-r-sm, 2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .7);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .12s, visibility 0s .12s;
+}
+/* A short wait on hover, so passing over the header doesn't cover the list. */
+.top:hover > .panel { visibility: visible; opacity: 1; transition: opacity .12s .3s, visibility 0s .3s; }
+.top:focus-within > .panel { visibility: visible; opacity: 1; transition: none; }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }
 .hiddenRow:hover { opacity: .85; }

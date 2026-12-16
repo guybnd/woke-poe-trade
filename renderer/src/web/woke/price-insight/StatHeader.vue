@@ -1,26 +1,30 @@
 <template>
   <!-- woke: Guy's pick F1. The weapon's or armour's numbers at the top of PoE mode's well.
-       Clicking a number picks its filter (gold outline, its row opens under the header);
-       clicking it again unpicks it. Never searches: Search stays manual.
-       One click listener for the whole header. -->
-  <div :class="$style.head" data-stat-header @click="onClick">
+       Clicking a number picks its filter (gold outline, a min box in it); clicking it again
+       unpicks it. Its row, with the slider and Any / Near / Top, opens on hover (FiltersBlock).
+       Never searches: Search stays manual. One click listener for the whole header. -->
+  <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
     <div :class="$style.top">
-      <component :is="c.filter ? 'button' : 'span'" v-for="c of model.bigs" :key="c.key"
-        :type="c.filter ? 'button' : undefined" :data-cell="c.key"
+      <component :is="c.filter ? 'div' : 'span'" v-for="c of model.bigs" :key="c.key"
+        :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
         :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
         <span><span :class="$style.v">{{ c.text }}</span> <span :class="$style.k">{{ c.label }}</span></span>
         <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
         <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
+        <span v-if="minOf(c)" :class="$style.min" data-cell-min>min <input type="number" class="w-roll-input" :value="c.filter!.roll!.min ?? ''" :data-wheel-from="c.filter!.roll!.default.min" :aria-label="`Least ${c.name ?? c.label}`" @input="setMin(c, $event)"></span>
       </component>
-      <span v-if="model.chips.length" :class="$style.chips">
-        <component :is="c.filter ? 'button' : 'span'" v-for="c of model.chips" :key="c.key"
-          :type="c.filter ? 'button' : undefined" :data-cell="c.key"
+      <span v-if="model.chips.length || $slots.default" :class="$style.chips">
+        <!-- Sockets, runes, a granted skill (FiltersBlock, item-chips.ts). -->
+        <slot />
+        <component :is="c.filter ? 'div' : 'span'" v-for="c of model.chips" :key="c.key"
+          :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
           :data-goto-spot="c.key === 'base' ? 'base-percentile' : undefined"
           :class="[$style.chip, cellClass(c)]" :title="cellTitle(c)">
           <span>{{ c.text }} <span :class="$style.ck">{{ c.label }}</span></span>
           <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
           <!-- woke: the bar's low and high under it, so it has a scale (Guy's compact pick B, Dec 12). -->
           <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
+          <span v-if="minOf(c)" :class="$style.min" data-cell-min>min <input type="number" class="w-roll-input" :value="c.filter!.roll!.min ?? ''" :data-wheel-from="c.filter!.roll!.default.min" :aria-label="`Least ${c.name ?? c.label}`" @input="setMin(c, $event)"></span>
         </component>
       </span>
     </div>
@@ -28,8 +32,8 @@
       <span v-for="s of model.split" :key="s.key" :style="{ flexGrow: s.share, background: s.color }" />
     </div>
     <div v-if="model.legend?.length" :class="$style.legend">
-      <component :is="c.filter ? 'button' : 'span'" v-for="c of model.legend" :key="c.key"
-        :type="c.filter ? 'button' : undefined" :data-cell="c.key"
+      <component :is="c.filter ? 'div' : 'span'" v-for="c of model.legend" :key="c.key"
+        :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
         :class="[$style.mini, cellClass(c)]" :title="cellTitle(c)">
         <span><i :class="$style.sw" :style="{ background: c.color }" /><span :class="$style.n">{{ c.text }}</span> {{ c.label }}</span>
         <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
@@ -75,7 +79,25 @@ function barStyle (c: HeaderCell) {
   return { width: `${Math.round(c.fill * 100)}%`, ...(c.color ? { background: c.color } : {}) }
 }
 
-function onClick (e: MouseEvent) {
+// A picked number with a roll has its min box in it.
+function minOf (c: HeaderCell): boolean {
+  return Boolean(c.filter && !c.filter.disabled && c.filter.roll)
+}
+function setMin (c: HeaderCell, e: Event) {
+  const v = (e.target as HTMLInputElement).value
+  c.filter!.roll!.min = v === '' ? undefined : Number(v)
+}
+
+function onKey (e: KeyboardEvent) {
+  const t = e.target as HTMLElement
+  if (t.closest('input') || !t.closest('[data-cell]')) return
+  e.preventDefault()
+  onClick(e)
+}
+
+function onClick (e: MouseEvent | KeyboardEvent) {
+  // Typing in a min box isn't a click on the number.
+  if ((e.target as HTMLElement).closest('input')) return
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')
   const c = el && cells.value.get(el.dataset.cell!)
   if (!c?.filter) return
@@ -138,7 +160,25 @@ function onClick (e: MouseEvent) {
 }
 .ends .hi { color: var(--w-dim); }
 .ends .atmax { color: var(--w-gold-hi); }
-.chips { margin-left: auto; display: flex; gap: 6px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-end; gap: 6px; }
+/* A picked number's min, in the number's box (Guy's pick 2026-12-16). */
+.min {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 var(--w-fs-xs) var(--w-small);
+  color: var(--w-dim);
+}
+.min input {
+  width: 4.2em;
+  padding: 0 3px;
+  font: 600 var(--w-fs-sm, var(--w-fs-xs)) var(--w-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--w-fg);
+  background: #0f0b07;
+  border: 1px solid var(--w-chip-line);
+  border-radius: 2px;
+}
 .chip {
   display: flex;
   flex-direction: column;

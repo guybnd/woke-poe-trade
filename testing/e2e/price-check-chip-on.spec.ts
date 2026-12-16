@@ -112,7 +112,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     const win = overlay.page.locator('#price-window')
     await expect(panel.locator('[data-rarity-chip]')).toBeVisible()
 
-    await expect(panel.locator('[data-affix-cap] input')).toHaveCount(2)
     // The saved 1000px is the most it grows to, not a tall empty frame.
     const height = (await win.boundingBox())!.height
     expect(height).toBeLessThan(900)
