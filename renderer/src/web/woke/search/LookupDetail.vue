@@ -49,7 +49,8 @@
       </div>
     </div>
     <!-- An item card: the same buttons as an item row. -->
-    <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="canPrice(card)" :market="false" :db-name="card.item.dbName"
+    <ItemActions v-if="card.item" :name="card.item.name" lookups :can-price="canPrice(card)" :market="false" :db-name="card.item.dbName" :craft="craft" :craft-key="craftKey"
+      @craft="$emit('craft', $event)"
       @price="card.actions[0] && $emit('act', card.actions[0])" @trade="$emit('act', { label: 'Trade site', url: card.item.trade ?? '' })"
       @wiki="$emit('act', { label: 'Wiki', url: card.item.wiki })" @poedb="$emit('act', { label: card.item.dbName, url: card.item.db })"
       @stash="$emit('act', { label: 'Find in stash', stash: card.item.name })" @copy="$emit('act', { label: 'Copy name', copy: card.item.name })" />
@@ -71,7 +72,7 @@ import { computed, ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
 import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
 
-const props = defineProps<{ card: LookupCard, divine: number | null }>()
+const props = defineProps<{ card: LookupCard, divine: number | null, craft?: 'base' | 'unique' | null, craftKey?: string | null }>()
 
 // Table rows opened to their tiers, by section and row; another card starts shut.
 const open = ref(new Set<string>())
@@ -122,7 +123,7 @@ function tableCells (row: LookupTableRow, priceAt?: number) {
 }
 // "15–25" or "12–14 / 8–9" stays on one line; words may wrap.
 const isNumber = (cell: unknown) => typeof cell === 'string' && /^[-\d.–\s/]+$/.test(cell)
-defineEmits<{ (e: 'act', action: LookupAction): void }>()
+defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'craft', ev: MouseEvent): void }>()
 // An item card prices here when its Enter action is a price check.
 const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.actions[0]
 </script>

@@ -9,6 +9,10 @@
     <WButton :variant="canPrice ? undefined : 'primary'" size="sm" icon="fas fa-right-left" :title="`Search the trade site for ${name}.`" :data-tip-keys="canPrice ? 'Alt + Enter' : 'Enter'" @click="$emit('trade')">
       Trade site <WKbd :keys="canPrice ? 'Alt + Enter' : 'Enter'" :class="$style.kbd" />
     </WButton>
+    <!-- Craft on a fresh copy: a base Normal at item level 82, a unique at typical rolls (pick 2 C: its key on the button). -->
+    <WButton v-if="craft" size="sm" icon="fas fa-hammer" :title="`Try currency on ${name} in Craft${craft === 'base' ? ': a Normal one at item level 82' : ''}.`" :data-tip-keys="craftKey ?? undefined" data-search-craft @click="$emit('craft', $event)">
+      Craft <WKbd v-if="craftKey" :keys="craftKey" :class="$style.kbd" />
+    </WButton>
     <template v-if="lookups">
       <span :class="$style.sep" />
       <WButton size="sm" icon="fas fa-book" title="Open the PoE wiki page." @click="$emit('wiki')">Wiki</WButton>
@@ -34,6 +38,9 @@ defineProps<{
   market: boolean
   // The database site's name, when it isn't poedb (PoE 2's poe2db).
   dbName?: string
+  // Craft opens on it: a base or a unique; and the Craft key to show.
+  craft?: 'base' | 'unique' | null
+  craftKey?: string | null
 }>()
 defineEmits<{
   trade: []
@@ -43,6 +50,7 @@ defineEmits<{
   stash: []
   copy: []
   market: []
+  craft: [e: MouseEvent]
 }>()
 </script>
 

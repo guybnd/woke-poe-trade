@@ -49,7 +49,11 @@
         </ui-popover>
         <i v-else-if="xchgRateLoading()" class="fas fa-dna fa-spin px-2" />
         <div v-else class="w-8" />
-        <template #end><price-style-menu /></template>
+        <template #end>
+          <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
+          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
+          <price-style-menu />
+        </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
         <background-info />
@@ -144,6 +148,7 @@ import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
 import { floatingArea, floatingLayout, movedPosition, resizedPosition } from './window-position'
 import { dispatchPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
+import { craftKey, craftOn, craftsCopy, openCraft } from '@/web/woke/craft/open'
 import { exactDetailsId } from './trends/getDetailsId'
 import { instantCardShown } from '@/web/woke/price-insight/view'
 import { countPriceCheck, hintsOff, isHintDone } from '@/web/woke/shared/hints'
@@ -591,8 +596,24 @@ export default defineComponent({
 
     const { t } = useI18n()
 
+    // woke: the checked item in Craft (gear and jewels; not maps, gems or currency).
+    const craftText = computed(() => {
+      const it = item.value
+      return it && it.isOk() && craftOn() && craftsCopy(it.value.rawText) ? it.value.rawText : null
+    })
+    const craftTitle = computed(() => {
+      const key = craftKey()
+      return `Craft this item: try currency on it${key ? ` (${key} on an item in game)` : ''}`
+    })
+    function craftIt (e: MouseEvent) {
+      if (craftText.value) openCraft(craftText.value, { x: e.screenX, y: e.screenY })
+    }
+
     return {
       coinSrc,
+      craftText,
+      craftTitle,
+      craftIt,
       poeOn,
       onEsc,
       t,

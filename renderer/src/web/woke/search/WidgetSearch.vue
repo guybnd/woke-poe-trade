@@ -124,7 +124,8 @@
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
               <ReuseConv :group="selected.group" />
-              <ItemActions :name="selected.name" :lookups="!!infoFor(selected)" :can-price="canPriceCheck(selected)" :market="!!tracker"
+              <ItemActions :name="selected.name" :lookups="!!infoFor(selected)" :can-price="canPriceCheck(selected)" :market="!!tracker" :craft="craftKind" :craft-key="craftKeyNow"
+                @craft="craftSelected(cursorPoint($event))"
                 @trade="openTrade(selected)" @price="priceCheck(selected, cursorPoint($event))" @wiki="openLookup(selected, 'wiki')" @poedb="openLookup(selected, 'poedb')"
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" @market="openInMarket(selected.group.name)" />
             </template>
@@ -135,12 +136,13 @@
               <UniqueDetails v-if="details" v-model:variant="pickedVariant" v-model:foul="pickedFoul" v-bind="details" :divine="divine" :lit="selected.mod?.line" />
               <BeastRecipes v-if="beastBox" v-bind="beastBox" :price="beastPrice" :divine="divine" @recipe="openRecipe" @beast="openBeast" @trade="tradeBeast" />
               <CardDrops v-if="cardDropName" :name="cardDropName" />
-              <ItemActions :name="selected.name" lookups :can-price="canPriceCheck(selected)" :market="false"
+              <ItemActions :name="selected.name" lookups :can-price="canPriceCheck(selected)" :market="false" :craft="craftKind" :craft-key="craftKeyNow"
+                @craft="craftSelected(cursorPoint($event))"
                 @trade="openTrade(selected)" @price="priceCheck(selected, cursorPoint($event))" @wiki="openLookup(selected, 'wiki')" @poedb="openLookup(selected, 'poedb')"
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" />
             </template>
             <!-- woke: a PoE 2 item card shows its poe.ninja rows as PoE 1's price rows do (cardGroup). -->
-            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" @act="act">
+            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" :craft="craftKind" :craft-key="craftKeyNow" @act="act" @craft="craftSelected(cursorPoint($event))">
               <template v-if="cardGroup">
                 <ReusePriceRows :group="cardGroup" />
                 <ReuseConv :group="cardGroup" />
@@ -224,6 +226,7 @@ import { refForNamespace, tradeSearch, virtualUnique } from '../ui/tooltip/item-
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { canPriceCheck as canCheckByName, cursorPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { ScreenPoint } from '../ui/tooltip/item-price-check'
+import { craftKey, craftOn, craftsEntry, entryText, openCraft } from '../craft/open'
 import ItemActions from './ItemActions.vue'
 import type { LookupTab } from '../item-lookup/lookup'
 import { LOOT_FILTER_TYPE, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from '../loot-filter/widget'
@@ -1594,6 +1597,10 @@ function onKey (e: KeyboardEvent) {
     // Alt+Enter: the trade site, when Enter price checks here.
     e.preventDefault()
     if (!e.repeat) openTrade(itemEntry()!)
+  } else if (craftKeyNow.value && pressedKeys(e) === sortKeys(craftKeyNow.value)) {
+    // The Craft key (Alt + V): Craft on the picked item, as in game.
+    e.preventDefault()
+    if (!e.repeat) craftSelected(keyboardPoint())
   } else if (e.key === 'Enter' && e.ctrlKey && itemEntry()) {
     // Ctrl+Enter, the old price check key: still a price check.
     e.preventDefault()
@@ -1880,6 +1887,24 @@ function openInMarket (name: string) {
 function nsOf (type: string): BaseType['namespace'] {
   return /^Unique/.test(type) ? 'UNIQUE' : /Gem/.test(type) ? 'GEM' : type === 'DivinationCard' ? 'DIVINATION_CARD' : 'ITEM'
 }
+// Craft on the picked item (pick 2 C): a base, Normal at item level 82, or a
+// unique at typical rolls; its button shows the Craft key, which works here too.
+const craftInfo = computed(() => {
+  const e = selected.value
+  if (e?.kind === 'price' || e?.kind === 'item') return infoFor(e)
+  const card = e?.kind === 'lookup' ? e.card.item : null
+  return card ? ITEM_BY_REF(card.namespace as BaseType['namespace'], card.name)?.[0] : undefined
+})
+const craftKind = computed(() => craftOn() && craftsEntry(craftInfo.value) ? (craftInfo.value!.namespace === 'UNIQUE' ? 'unique' : 'base') : null)
+const craftKeyNow = computed(() => craftKind.value ? craftKey() : null)
+async function craftSelected (at: ScreenPoint) {
+  const info = craftInfo.value
+  if (!info || !craftKind.value) return
+  const text = await entryText(info)
+  if (text) openCraft(text, at)
+  else toast(`Craft can't open ${info.refName}`)
+}
+
 function infoFor (entry: PriceEntry | ItemEntry): BaseType | undefined {
   if (entry.kind === 'item') return entry.info
   // poe.ninja's names are the English ones, whatever the game's language.
