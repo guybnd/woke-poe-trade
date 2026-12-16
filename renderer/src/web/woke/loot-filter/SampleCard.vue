@@ -22,7 +22,7 @@
 
     <!-- The first Alt+F's three cards (filter-tour.ts, Guy's F1). -->
     <TourCard v-if="altfTour" :steps="ALTF_TOUR_STEPS" :tour="ALTF_TOUR" label="Alt+F tour" :scope="`#widget-${config.wmId} `" need-first data-altf-tour @end="altfTour = false" />
-    <div :class="[$style.body, { [$style.noHelp]: !helpOn }]">
+    <div :class="$style.body" :data-altf-help-on="helpOn ? '' : undefined">
       <div class="flex items-center gap-2">
         <!-- The item: its art, its name in its rarity's colour, its base under it (Guy 2026-12-16). -->
         <WIcon :item="iconName" :ns="iconNs" size="lg" :class="$style.itemIcon" data-altf-icon />
@@ -30,13 +30,14 @@
           <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" class="w-trunc" data-altf-name>{{ titleName }}</span>
           <span v-if="subName" class="text-xs w-dim w-trunc" data-altf-base>{{ subName }}</span>
         </span>
-        <button v-if="cardRow && canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" data-currency-card-goto @click="goToRule">
+        <!-- Area level: small, beside Go to rule (Guy's D, 2026-12-16). -->
+        <label v-if="!cardRow" class="flex items-center gap-1 text-xs w-dim" title="Area level: AreaLevel conditions use it. It follows the last map or zone you entered.">
+          AL
+          <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num" aria-label="Area level">
+        </label>
+        <button v-if="canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" :data-currency-card-goto="cardRow ? '' : undefined" @click="goToRule">
           <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
         </button>
-        <label v-else class="flex items-center gap-1 text-xs w-dim" title="AreaLevel conditions use this. It follows the last map or zone you entered.">
-          Area lvl
-          <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num">
-        </label>
       </div>
 
       <!-- A Loot tab row's card says all of this itself (Guy's M4). -->
@@ -46,11 +47,25 @@
           <span v-else :class="verdict.shown ? 'w-up' : 'w-down'" :style="{ fontSize: 'var(--w-fs-lg)' }">{{ verdict.shown ? '✓ Shows' : '✗ Hidden' }}</span>
           <LabelPreview :text="facts.baseType ?? facts.name" :actions="match.actions" :visibility="match.visibility" :scale="1.15" />
           <span class="grow" />
-          <button v-if="canGoTo" type="button" :class="$style.goTo" class="w-focusable" :title="`Open the editor on ${goToLabel} (G)`" @click="goToRule">
-            <span :class="$style.cap" :style="focused ? '' : 'opacity: .55'">G</span> Go to rule ›
+          <!-- The rule that decides, once: it opens on its conditions and the other rules listing the base (Guy's D). -->
+          <button v-if="match.final" type="button" :class="$style.ruleBtn" class="w-focusable" :aria-expanded="open.rule" :title="whyLine" data-altf-rule @click="open.rule = !open.rule">
+            <span class="w-faint">{{ ruleWho }}</span> <span class="w-trunc">{{ rulePlace }}</span> <span class="w-faint">{{ final.added ? 'added' : `l.${final.line}` }}</span>
+            <i aria-hidden="true" :class="open.rule ? 'fas fa-chevron-up' : 'fas fa-chevron-down'" />
           </button>
         </div>
-        <div class="text-xs w-dim">{{ whyLine }}</div>
+        <div v-if="!match.final || verdict.source === 'safety' || verdict.source === 'none'" class="text-xs w-dim">{{ whyLine }}</div>
+        <template v-if="match.final && open.rule">
+          <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
+          <div v-if="match.layers.length" class="text-xs w-dim">
+            Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
+          </div>
+          <WButton v-if="final.type && final.tier && !final.tier.startsWith('#')" size="sm" variant="ghost" icon="fas fa-external-link-alt" style="align-self: flex-start;"
+            @click="emit('open-editor', { type: final.type, tier: final.tier })">Show this rule in the editor</WButton>
+          <div v-if="alsoIn.length" class="flex flex-wrap items-center gap-1 text-xs" data-altf-also>
+            <span class="w-dim">Also lists this base</span>
+            <WChip v-for="a in alsoIn" :key="a.type + a.tier" clickable @click="emit('open-editor', { type: a.type, tier: a.tier })">{{ placeOf(a) }}</WChip>
+          </div>
+        </template>
       </div>
 
       <!-- Rules above that may catch it first, when the copy doesn't say (Vaal...): one chip, the rules on click (Guy 2026-12-16). -->
@@ -103,9 +118,6 @@
           </template>
         </div>
 
-        <div v-if="!ladderRows.length && !isOwn && !final.tier?.startsWith('#') && final.type !== SAFETY_RULE_TYPE && final.type !== WEIGHT_TYPE && !isCurrency" class="text-xs w-dim">
-          This rule doesn't list items by name, so it can't move tiers. Change its look, or give the item its own rule.
-        </div>
 
         <div v-if="specialRows.length" :class="$style.fold">
           <WFoldHead fold="alt-f.special" :class="$style.foldHead"><span>Special rules ({{ specialRows.length }})</span></WFoldHead>
@@ -120,30 +132,11 @@
           </template>
         </div>
 
-        <div v-if="!cardRow" :class="$style.fold">
-          <WFoldHead fold="alt-f.rule" :class="$style.foldHead">
-            <span>Rule: {{ final.type?.startsWith('woke->') || isOwn ? placeOf(final) : `${groupName(final.type)} › ${currentLabel}` }}</span><span class="w-faint ml-auto">{{ final.added ? 'added' : `line ${final.line}` }}</span>
-          </WFoldHead>
-          <template v-if="open.rule">
-            <CondList :conditions="ruleMatch.final!.conditions" :base="base" />
-            <div v-if="match.layers.length" class="text-xs w-dim">
-              Also styled by: {{ match.layers.map(l => placeOf(l.block)).join(', ') }}
-            </div>
-            <WButton v-if="final.type && final.tier && !final.tier.startsWith('#')" size="sm" variant="ghost" icon="fas fa-external-link-alt" style="align-self: flex-start;"
-              @click="emit('open-editor', { type: final.type, tier: final.tier })">Show this rule in the editor</WButton>
-          </template>
-        </div>
-
-        <div v-if="alsoIn.length && !cardRow" :class="$style.fold">
-          <WFoldHead fold="alt-f.also" :class="$style.foldHead"><span>Also listed in {{ alsoIn.length }} other {{ alsoIn.length === 1 ? 'rule' : 'rules' }}</span></WFoldHead>
-          <div v-if="open.also" class="flex flex-wrap items-center gap-1">
-            <WChip v-for="a in alsoIn" :key="a.type + a.tier" clickable @click="emit('open-editor', { type: a.type, tier: a.tier })">{{ placeOf(a) }}</WChip>
-          </div>
-        </div>
-
         <div v-if="!isCurrency" ref="lookSection" :class="$style.section">
-          <div class="w-group-label" :class="$style.label">Change the look</div>
-          <WSegmented v-if="!isOwn" v-model="scope" :options="scopeOptions" />
+          <div class="flex items-center gap-2">
+            <span class="w-group-label" :class="$style.label">Look</span>
+            <WSegmented v-if="!isOwn" v-model="scope" :options="scopeOptions" />
+          </div>
           <template v-if="scope === 'tier' && !isOwn && tierBases.length">
             <div class="text-xs w-dim">Items in this tier · {{ tierBases.length }}</div>
             <TierItemChips :items="tierBases" :picked="picked" :price-of="priceOf" :min-chaos="config.safetyNet.minChaos" :tip="baseTip" :current="base"
@@ -158,7 +151,7 @@
           </template>
           <StyleEditor :source="origin.type && origin.tier ? store.sourceLook(origin.type, origin.tier) : null" :look="editLook" :visibility="editVisibility" :preview-text="facts.baseType ?? facts.name"
             :copy-from="scope === 'tier' ? [] : copyRows"
-            @patch="onPatch" @visibility="onVisibility" />
+            compact @patch="onPatch" @visibility="onVisibility" />
           <WButton v-if="isOwn" size="sm" variant="ghost" icon="fas fa-undo" @click="removeOwnRule">Remove my own rule for this item</WButton>
         </div>
       </template>
@@ -324,6 +317,12 @@ const iconName = computed(() => uniqueArt.value ? named.value.title : (props.fac
 const iconNs = computed(() => uniqueArt.value ? 'UNIQUE' as const : 'ITEM' as const)
 const rarityKey = computed(() => ({ Unique: 'unique', Rare: 'rare', Magic: 'magic' } as Record<string, string>)[props.facts.rarity ?? ''] ?? '')
 const helpOn = useFold('alt-f.help')
+// The rule button: whose rule, and where.
+const ruleWho = computed(() => {
+  const s = verdict.value.source
+  return s === 'own' ? 'Yours' : s === 'woke' ? 'Woke' : s === 'safety' ? 'Safety net' : 'NeverSink'
+})
+const rulePlace = computed(() => final.value.type?.startsWith('woke->') || isOwn.value ? placeOf(final.value) : `${groupName(final.value.type)} › ${currentLabel.value}`)
 
 // ---- rules above that may catch it first ----
 const maybeOpen = ref(false)
@@ -385,7 +384,7 @@ const verdict = computed(() => verdictOf(props.match, level.value))
 // Hidden by the rule we're sure of, but a showing rule above might catch it
 // first (its item tier isn't in the copy): never claim "Hidden" then.
 const maybeShown = computed(() => !verdict.value.shown && props.match.uncertain.some(u => u.block.visibility !== 'Hide'))
-const open = reactive({ special: useFold('alt-f.special'), rule: useFold('alt-f.rule'), also: useFold('alt-f.also'), grid: useFold('alt-f.grid') })
+const open = reactive({ special: useFold('alt-f.special'), rule: useFold('alt-f.rule'), grid: useFold('alt-f.grid') })
 
 type Row = ReturnType<typeof tierInfo> & { label: string, note: string, needs: string, current: boolean, status: string, statusClass: string }
 
@@ -614,6 +613,7 @@ const baseQuick = computed(() => {
     {
       key: '2',
       label: 'Lower',
+      arrow: 'fas fa-arrow-down',
       title: lower ? `Move to ${labelOf(lower)}${lower.off ? ' (off at this strictness, so it goes where that tier\'s items go, usually hidden)' : ''}` : (split.value.outside ? 'Not on a value tier: pick one in the list' : 'Already in the lowest tier, or this rule doesn\'t list items by name'),
       disabled: !lower,
       run: () => lower && afterFix(`${name.value}: ${currentLabel.value} → ${labelOf(lower)}${lower.off ? ' (off at this strictness)' : ''}`, props.store.editWithUndo({ kind: 'move', type: origin.value.type, base: base.value, from: final.value.tier ?? '', to: lower.tier }))
@@ -621,6 +621,7 @@ const baseQuick = computed(() => {
     {
       key: '3',
       label: 'Raise',
+      arrow: 'fas fa-arrow-up',
       title: higher ? `Move to ${labelOf(higher)}${higher.off ? ' (off at this strictness, so it goes where that tier\'s items go, usually hidden)' : ''}` : (split.value.outside ? 'Not on a value tier: pick one in the list' : 'Already in the top tier, or this rule doesn\'t list items by name'),
       disabled: !higher,
       run: () => higher && afterFix(`${name.value}: ${currentLabel.value} → ${labelOf(higher)}${higher.off ? ' (off at this strictness)' : ''}`, props.store.editWithUndo({ kind: 'move', type: origin.value.type, base: base.value, from: final.value.tier ?? '', to: higher.tier }))
@@ -719,7 +720,7 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
 .magic { color: #8888ff; }
 .itemIcon { --w-icon-lg: 40px; flex: none; object-fit: contain; }
 /* The (i) icons show only while the title's help switch is on. */
-.noHelp :global(.w-info) { display: none; }
+.body:not([data-altf-help-on]) :global(.w-info) { display: none; }
 .helpOn { color: var(--w-accent); }
 .maybe { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: -4px; }
 .maybeChip {
@@ -800,6 +801,12 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   font-size: var(--w-fs-xs);
   line-height: 1.15;
 }
+.ruleBtn {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 60%;
+  padding: 3px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm);
+  background: var(--w-panel-3); color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer;
+}
+.ruleBtn:hover { border-color: var(--w-line-strong); }
 .goTo {
   display: inline-flex;
   align-items: center;

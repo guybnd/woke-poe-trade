@@ -9,6 +9,7 @@ import type { Locator } from '@playwright/test'
 import { test, expect } from './harness'
 import { lootFilter } from './loot-filter-kit'
 import { poe2League, poe2Item, routePoe2 } from './poe2-world'
+import type { Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -21,14 +22,19 @@ async function crumbsOnce (card: Locator) {
   names.forEach((n, i) => expect(n, `crumb ${i}: ${names.join(' › ')}`).not.toBe(names[i - 1]))
 }
 
+// The card's (i) icons hide until the title's switch is on; the title's own
+// "?" (the window's keys) always shows.
 async function helpSwitch (panel: Locator) {
-  const info = panel.locator('.w-info').filter({ visible: true })
-  // The title's own "?" (the window's keys) stays; the card's are hidden.
-  const before = await info.count()
+  const body = panel.locator('[data-altf-icon]').locator('xpath=ancestor::div[contains(@class, "body")][1]')
+  const info = body.locator('.w-info').first()
+  const has = await info.count()
+  if (has) await expect(info).toBeHidden()
   await panel.locator('[data-altf-help]').click()
-  await expect.poll(() => info.count()).toBeGreaterThan(before)
+  await expect(body).toHaveAttribute('data-altf-help-on', '')
+  if (has) await expect(info).toBeVisible()
   await panel.locator('[data-altf-help]').click()
-  await expect.poll(() => info.count()).toBe(before)
+  await expect(body).not.toHaveAttribute('data-altf-help-on', '')
+  if (has) await expect(info).toBeHidden()
 }
 
 test('Alt+F head in PoE 1: unique art, one path, help behind a switch', async ({ overlay, fakeApp }) => {
@@ -43,9 +49,9 @@ test('Alt+F head in PoE 1: unique art, one path, help behind a switch', async ({
     await expect(panel.locator('[data-altf-icon]')).toBeVisible()
     await expect(panel.locator('[data-altf-name]')).toHaveText('Studded Belt')
     await crumbsOnce(card)
-    // The Can be list: every row with its art.
-    const rows = card.locator('[data-currency-card-uniques] label')
-    await expect(rows.first().locator('img.w-game-icon')).toBeVisible()
+    // The Can be list: every row has its art's box, 28px (art isn't fetched in tests).
+    const art = card.locator('[data-currency-card-uniques] label').first().locator(':scope > :nth-child(2)')
+    await expect.poll(async () => Math.round((await art.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(26)
     await helpSwitch(panel)
     await overlay.snap('alt f head poe1 unique')
   } finally {
@@ -68,4 +74,47 @@ test('Alt+F head in PoE 2: unique name over its base, art, help behind a switch'
   if (await card.count()) await crumbsOnce(card)
   await helpSwitch(panel)
   await overlay.snap('alt f head poe2 unique')
+})
+
+// The rare card (Guy's D): an identified rare the Rare weights rules don't
+// score still shows its base's rank, and a click changes it (Guy 2026-12-16:
+// "D should definitely allow me to change the RANK").
+async function rankFromRare (overlay: Overlay, name: string, shot: string) {
+  const page = overlay.page
+  const strip = page.locator('[data-weight-rank-unscored]')
+  await expect(strip).toBeVisible({ timeout: 30_000 })
+  const panel = page.locator('[data-w-panel]').filter({ has: strip }).first()
+  await expect(panel.locator('[data-altf-name]')).toHaveText(name)
+  const lanes = panel.locator('[data-weight-rank-lane]')
+  const other = lanes.and(page.locator('[aria-pressed="false"]')).first()
+  const to = await other.getAttribute('data-weight-rank-lane')
+  await other.click()
+  await expect(panel.locator(`[data-weight-rank-lane="${to}"]`)).toHaveAttribute('aria-pressed', 'true')
+  // The rule button opens on the conditions and the other rules for the base.
+  await panel.locator('[data-altf-rule]').click()
+  await expect(panel.locator('[data-altf-rule]')).toHaveAttribute('aria-expanded', 'true')
+  await overlay.snap(shot)
+}
+
+const MACE = 'Item Class: One Hand Maces\nRarity: Rare\nHate Knell\nFlanged Mace\n--------\nOne Hand Mace\nPhysical Damage: 30-60\n--------\nRequirements:\nLevel: 47\nStr: 107\n--------\nItem Level: 84\n--------\n+20 to Strength\n'
+
+test('Alt+F rare card in PoE 1: an identified rare changes its base rank', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  try {
+    await overlay.boot({ widgets: [{ ...ownFilter(folder), presets: { currency: { on: true }, weights: { on: true } } }] })
+    await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+    await overlay.copyItem(MACE, 'Alt + F')
+    await rankFromRare(overlay, 'Hate Knell', 'alt f rare card poe1')
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('Alt+F rare card in PoE 2: an identified rare changes its base rank', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', fieldsGame: 'poe2', ownBase: true, presets: { currency: { on: true }, weights: { on: true } } }] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem(poe2Item('RareItem'), 'Alt + F')
+  await rankFromRare(overlay, 'Oblivion Strike', 'alt f rare card poe2')
 })

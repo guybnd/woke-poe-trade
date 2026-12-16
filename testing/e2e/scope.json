@@ -5,6 +5,14 @@
   "in-game.spec.ts"
  ],
  "specs": {
+  "altf-card-head.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "app-colors.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],
