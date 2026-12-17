@@ -170,8 +170,6 @@ test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away', as
   await expect(power).toHaveCount(0, { timeout: 10_000 })
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
 })
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
-})
 
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
