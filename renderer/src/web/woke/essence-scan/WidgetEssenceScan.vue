@@ -109,6 +109,7 @@ import { usePriceIndex } from '../market/price-index'
 import { useZone } from '../shared/zone'
 import { parseMonolith, rateMonolith, shortEssenceName } from './essences'
 import type { EssenceVerdict, PricedMonolith } from './essences'
+import { setEssenceReader } from '../shared/read-chain'
 import { autoScan, initEssenceScanWidget, normalizeEssenceScanWidget, parseEssenceHotkeyTarget } from './widget'
 
 const props = defineProps<{ config: EssenceScanWidget }>()
@@ -204,6 +205,11 @@ async function readOnce () {
     wm.show(props.config.wmId)
   }
 }
+
+// Expedition Solver's read key hands over to this read when it finds none
+// of its panels.
+setEssenceReader(() => { readOnce().catch(() => {}) })
+onUnmounted(() => setEssenceReader(null))
 
 const recent = computed(() => entries.value.slice(-8).reverse())
 const flagText = computed(() => props.config.flagTypes.length ? props.config.flagTypes.join(', ') : 'nothing')

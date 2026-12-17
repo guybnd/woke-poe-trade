@@ -45,7 +45,7 @@ describe('the crafter on Alt + C', () => {
     expect(other.hotkey).toBeNull()
   })
 
-  it('a profile with Expedition Solver\'s new run key on Alt + C: Craft gets Alt + C, the scan Alt + V', () => {
+  it('a profile with Expedition Solver\'s new run key on Alt + C: Craft gets Alt + C, the scan reads on Alt + Q', () => {
     // Guy's own: the first move stopped there, so Craft stayed on Alt + V and
     // the scan on Alt + U. The move runs again (keysCV) and gets through.
     const craft = { ...initCraftWidget(1), hotkey: 'Alt + V', keyMoved: true }
@@ -55,8 +55,8 @@ describe('the crafter on Alt + C', () => {
     moveCraftKey(craft, { craftOfExileKey: null }, [rune.carryHotkey!, rune.resetHotkey!])
     expect(craft.hotkey).toBe('Alt + C')
     moveRuneshapeKeys(rune as unknown as RuneshapeScanWidget, ['Alt + C'])
-    expect(rune.hotkey).toBe('Alt + Q')
-    expect((rune as unknown as RuneshapeScanWidget).scanHotkey).toBe('Alt + V')
+    expect(rune.hotkey).toBeNull()
+    expect((rune as unknown as RuneshapeScanWidget).scanHotkey).toBe('Alt + Q')
   })
 
   it('leaves a key you chose', () => {
@@ -67,24 +67,34 @@ describe('the crafter on Alt + C', () => {
 })
 
 describe('the scans on Alt + V', () => {
-  it('Expedition Solver: Alt + Q mode, Alt + V reads now; Essence scan Alt + V: never in the same game', () => {
+  it('Expedition Solver: Alt + Q reads once, the mode has no key; Essence scan Alt + V', () => {
     const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + C' }] as object[] }
     addEssenceScanWidget(config, 'Ctrl + D')
     addRuneshapeScanWidget(config, 'Ctrl + D')
     const keys = (config.widgets as Array<{ wmType: string, hotkey: string | null, scanHotkey?: string | null }>).map(w => [w.wmType, w.hotkey, w.scanHotkey])
-    expect(keys).toEqual([['woke-craft', 'Alt + C', undefined], ['woke-essence-scan', SCAN_KEY, undefined], ['woke-runeshape-scan', 'Alt + Q', SCAN_KEY]])
+    expect(keys).toEqual([['woke-craft', 'Alt + C', undefined], ['woke-essence-scan', SCAN_KEY, undefined], ['woke-runeshape-scan', null, 'Alt + Q']])
   })
 
-  it('a fresh scan skips Alt + V when another tool uses it', () => {
-    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + V' }] as object[] }
+  it('a fresh scan skips Alt + Q when another tool uses it', () => {
+    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + Q' }] as object[] }
     addRuneshapeScanWidget(config, null)
     expect((config.widgets[1] as { scanHotkey: string | null }).scanHotkey).toBeNull()
   })
 
-  it('Expedition Solver moves once: its on/off key to Alt + Q, Alt + V reads now; a chosen key stays', () => {
+  it('Expedition Solver moves once: Alt + Q reads once and the mode loses its key; a chosen key stays', () => {
     const fromU = { hotkey: 'Alt + U' } as unknown as RuneshapeScanWidget
     moveRuneshapeKeys(fromU, [])
-    expect([fromU.hotkey, fromU.scanHotkey]).toEqual(['Alt + Q', 'Alt + V'])
+    expect([fromU.hotkey, fromU.scanHotkey]).toEqual([null, 'Alt + Q'])
+    // Yesterday's split (Alt + Q mode, Alt + V read): Alt + Q reads.
+    const split = { hotkey: 'Alt + Q', scanHotkey: 'Alt + V', keysQV: true } as unknown as RuneshapeScanWidget
+    moveRuneshapeKeys(split, [])
+    expect([split.hotkey, split.scanHotkey]).toEqual([null, 'Alt + Q'])
+    moveRuneshapeKeys(split, [])
+    expect(split.keysQ1).toBe(true)
+    // Keys you set after it stay.
+    const later = { hotkey: 'Alt + Q', scanHotkey: 'F5', keysQV: true } as unknown as RuneshapeScanWidget
+    moveRuneshapeKeys(later, [])
+    expect([later.hotkey, later.scanHotkey]).toEqual(['Alt + Q', 'F5'])
     const mine = { hotkey: 'F4' } as unknown as RuneshapeScanWidget
     moveRuneshapeKeys(mine, [])
     expect([mine.hotkey, mine.scanHotkey]).toEqual(['F4', 'Alt + V'])

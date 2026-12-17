@@ -1,7 +1,7 @@
 <template>
   <div class="max-w-xl p-2 flex flex-col gap-3">
     <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
-      <span>Hotkey: read the screen now (stops once the panel closes)</span>
+      <span>Hotkey: read the screen once (any click puts it away)</span>
       <w-hotkey-cell v-model="scanHotkey" />
       <span>Hotkey: Expedition mode on/off (keeps watching)</span>
       <w-hotkey-cell v-model="hotkey" />

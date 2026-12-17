@@ -271,7 +271,8 @@ export interface WokeOps {
   'essence-scan-auto-start': Op<NoArgs, ScanStatus>
   'essence-scan-auto-stop': Op<NoArgs, ScanStatus>
   'essence-scan-once': Op<NoArgs, { labels: Array<{ lines: string[], at: { x: number, y: number } }> }>
-  'runeshape-scan-start': Op<NoArgs, ScanStatus>
+  // once: a one-off read, put away by any click in the game.
+  'runeshape-scan-start': Op<{ once?: boolean } | NoArgs, ScanStatus>
   'runeshape-scan-stop': Op<NoArgs, ScanStatus>
   'runeshape-scan-reread': Op<NoArgs, { ok: true }>
   'runeshape-scan-status': Op<NoArgs, ScanStatus>

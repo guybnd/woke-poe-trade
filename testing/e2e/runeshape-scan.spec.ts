@@ -7,7 +7,8 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
 
-const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', hotkey: 'Alt + Q', scanHotkey: 'Alt + V', keysQV: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G' }
+// The mode on its own key here (Alt + W; no key by default), the read on Alt + Q.
+const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', hotkey: 'Alt + W', scanHotkey: 'Alt + Q', keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G' }
 
 test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tiers', async ({ overlay }) => {
   // poe.ninja's real PoE 2 replies: each Divine Orb reward gets its price.
@@ -17,7 +18,7 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   // four Divine Orb rows, Power gilded in each; the top one is cut off.
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
-  await overlay.pressHotkey('Alt + Q')
+  await overlay.pressHotkey('Alt + W')
   await expect(overlay.dockIcon('runeshape-scan')).toBeVisible({ timeout: 10_000 })
 
   const marks = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune]')
@@ -75,7 +76,7 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await overlay.pressHotkey('Ctrl + Alt + G')
   await expect(overlay.widget('woke-runeshape-scan')).not.toContainText('Power')
 
-  await overlay.pressHotkey('Alt + Q')
+  await overlay.pressHotkey('Alt + W')
   await expect(rumours).toHaveCount(0)
   await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toHaveCount(0)
 })
@@ -86,7 +87,7 @@ test('PoE 2: the best-paying reward is outlined green, its chip lit; chips read 
   // RuneTracker's 1440p capture: Greater Regal, Chaos and Exalted Orb rows.
   await overlay.showScreen('screens/runeshape-combos-1440p-orbs.png')
   await overlay.moveMouse(2000, 1200)
-  await overlay.pressHotkey('Alt + Q')
+  await overlay.pressHotkey('Alt + W')
   const { page } = overlay
   const prices = page.locator('[data-testid="runeshape-price"][data-priced="true"]')
   await expect.poll(async () => await prices.count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(3)
@@ -135,7 +136,7 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   // Back to the game; the panel isn't under the moved box: nothing is marked.
   overlay.app.focusGame(true)
   await overlay.moveMouse(1400, 900)
-  await overlay.pressHotkey('Alt + Q')
+  await overlay.pressHotkey('Alt + W')
   const marks = page.locator('[data-testid="runeshape-marks"] [data-rune]')
   await page.waitForTimeout(3000)
   await expect(marks).toHaveCount(0)
@@ -150,30 +151,35 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await expect(box).toBeVisible()
   overlay.app.focusGame(true)
   await expect(box).toHaveCount(0)
+  await overlay.pressHotkey('Alt + Q')
   await expect(page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').first()).toBeVisible({ timeout: 20_000 })
 })
 
-test('PoE 2: Alt + V reads the panel once, and stops by itself once it closes', async ({ overlay }) => {
+test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away; nothing of ours on screen: Essence scan reads', async ({ overlay }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET, { wmType: 'woke-essence-scan', wmWants: 'show', hotkey: 'Alt + V' }] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
-  await overlay.pressHotkey('Alt + V')
+  await overlay.pressHotkey('Alt + Q')
   const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
   await expect(overlay.page.locator('[data-testid="runeshape-price"]').first()).toBeVisible()
-  // The panel closes (a screen with nothing on it): the marks go and the
-  // scan stops (the panel says Off).
-  await overlay.showScreen('screens/essence-real-25.png')
-  await overlay.moveMouse(5, 5)
+  // A click in the game: the marks go and the scan stops.
+  overlay.app.pressMouse(1400, 900, 1)
+  overlay.app.releaseMouse(1)
   await expect(power).toHaveCount(0, { timeout: 10_000 })
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Off.', { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Start' })).toBeVisible({ timeout: 10_000 })
+  // An essence screen: none of the Expedition panels, so Essence scan reads it.
+  await overlay.showScreen('screens/essence-real-25.png')
+  await overlay.pressHotkey('Alt + Q')
+  await expect(overlay.widget('woke-essence-scan')).toContainText(/monolith|No essence labels/, { timeout: 20_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Start' })).toBeVisible({ timeout: 10_000 })
 })
 
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
-  await overlay.pressHotkey('Alt + V').catch(() => {})
+  await overlay.pressHotkey('Alt + Q').catch(() => {})
   await overlay.page.waitForTimeout(1500)
   await expect(overlay.widget('woke-runeshape-scan')).toHaveCount(0)
   await expect(overlay.dockIcon('runeshape-scan')).toHaveCount(0)

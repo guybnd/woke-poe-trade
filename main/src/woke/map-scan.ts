@@ -445,7 +445,29 @@ export class ScreenScanner {
     return { running: true }
   }
 
+  // A one-off read (the read key): any click in the game puts it away.
+  async startOnce (): Promise<{ running: boolean }> {
+    const res = await this.start()
+    if (res.running && !this.once) {
+      this.once = true
+      uIOhook.on('mousedown', this.onAnyClick)
+    }
+    return res
+  }
+
+  private once = false
+  private readonly onAnyClick = (e: UiohookMouseEvent) => {
+    if (!this.once || !this.poeWindow.isActive) return
+    const b = this.poeWindow.bounds
+    if (!b.width || !b.height || e.x < b.x || e.y < b.y || e.x >= b.x + b.width || e.y >= b.y + b.height) return
+    this.stop()
+  }
+
   stop (reason?: string): { running: boolean } {
+    if (this.once) {
+      this.once = false
+      uIOhook.removeListener('mousedown', this.onAnyClick)
+    }
     this.auto = false
     this.stopCount++
     if (this.running) {

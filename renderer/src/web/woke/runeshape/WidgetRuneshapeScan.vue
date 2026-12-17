@@ -132,6 +132,7 @@ import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
 import { RUNES, bestPriceOf, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
+import { readEssenceOnce } from '../shared/read-chain'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
 
@@ -347,7 +348,7 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
   }
 })
 
-async function toggle () {
+async function toggle (once = false) {
   message.value = null
   const stopping = running.value && !paused.value
   try {
@@ -356,7 +357,7 @@ async function toggle () {
       running.value = false
       panelRead.value = null
     } else {
-      const res = await hostRequest('runeshape-scan-start', null)
+      const res = await hostRequest('runeshape-scan-start', once ? { once: true } : null)
       running.value = res.running
       if (res.running) wm.show(props.config.wmId)
     }
@@ -366,18 +367,24 @@ async function toggle () {
   }
 }
 
-// The read key (Alt + V): what's on screen now. With Expedition mode on it
+// The read key (Alt + Q): what's on screen now, put away by any click. With Expedition mode on it
 // reads again; off, it scans until the panel or tooltip is gone (or nothing
 // shows at all), then stops by itself. Pressed again while reading: stops.
 const readOnce = shallowRef(false)
 let readTimer: ReturnType<typeof setTimeout> | null = null
-const NOTHING_MS = 6000
+// Nothing of ours on screen this long after the key: Essence scan reads it.
+const NOTHING_MS = 1500
 const GONE_MS = 1500
 function armReadStop (ms: number) {
   if (readTimer) clearTimeout(readTimer)
   readTimer = setTimeout(() => {
     readTimer = null
-    if (readOnce.value && running.value) toggle().catch(() => {})
+    if (!readOnce.value || !running.value) return
+    const nothing = !panelRead.value && !everRead
+    // A stop, not toggle(): paused by another scan, toggle() would start it.
+    hostRequest('runeshape-scan-stop', null)
+      .then(() => { running.value = false; panelRead.value = null; if (nothing) readEssenceOnce() })
+      .catch(() => {})
   }, ms)
 }
 async function readNow () {
@@ -387,13 +394,16 @@ async function readNow () {
   }
   if (running.value) { await toggle(); return }
   readOnce.value = true
-  await toggle()
+  everRead = false
+  await toggle(true)
   if (running.value) armReadStop(NOTHING_MS)
   else readOnce.value = false
 }
+let everRead = false
 watch(panelRead, (p, was) => {
   if (!readOnce.value) return
   if (p) {
+    everRead = true
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
   } else if (was) armReadStop(GONE_MS)
