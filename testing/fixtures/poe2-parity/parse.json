@@ -4844,6 +4844,102 @@
    }
   ]
  },
+ "PaleSovereignsDemand.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Pale Sovereign's Demand",
+   "refName": "Pale Sovereign's Demand",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 82,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Grants Lesser Assault Affinity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1867001943|15"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Grants Moderate Crushing Affinity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3850797892|14"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Grants Greater Assault Affinity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2541588780|15"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_1867001943|15",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3850797892|14",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2541588780|15",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Pale Sovereign's Demand",
+     "type": "Diamond"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareBuckler.txt": {
   "item": {
    "namespace": "ITEM",

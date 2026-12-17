@@ -573,6 +573,12 @@ export const VARIABLE_ABYSS_SOCKETS = new Set([
   'Hale Negator'
 ])
 
+// "Grants Lesser Assault Affinity": PoE 2 only; each copy rolls its own.
+const AFFINITY = /^Grants (?:Lesser|Moderate|Greater) \w+ Affinity$/
+function isVariableAffinity (filter: StatFilter): boolean {
+  return isPoe2Data() && filter.tag === FilterTag.Explicit && AFFINITY.test(filter.statRef)
+}
+
 function hideNotVariableStat (filter: StatFilter, item: ParsedItem) {
   if (item.rarity !== ItemRarity.Unique || (
     filter.tag !== FilterTag.Explicit &&
@@ -584,6 +590,14 @@ function hideNotVariableStat (filter: StatFilter, item: ParsedItem) {
   if (filter.roll && filter.statRef === ABYSS_SOCKETS && VARIABLE_ABYSS_SOCKETS.has(item.info.refName)) {
     filter.roll.min = filter.roll.value
     filter.roll.max = filter.roll.value
+    filter.disabled = false
+    return
+  }
+
+  // woke: a PoE 2 unique Diamond (Pale Sovereign's Demand) rolls its own
+  // three Affinities out of ~100. The lines carry no number, so they looked
+  // fixed and were hidden, but they are what sets the price.
+  if (isVariableAffinity(filter)) {
     filter.disabled = false
     return
   }
@@ -830,6 +844,7 @@ function tickUniqueStandouts (filters: StatFilter[], item: ParsedItem) {
     if (item.isFoulborn && filter.tag === FilterTag.Explicit) continue
     if (UNIQUE_KEEP_IDS.has(filter.tradeId[0])) continue
     if (filter.statRef === ABYSS_SOCKETS && VARIABLE_ABYSS_SOCKETS.has(item.info.refName)) continue
+    if (isVariableAffinity(filter)) continue
     const goodness = filter.roll?.bounds ? filter.roll.goodness : undefined
     filter.disabled = !(goodness != null && goodness >= UNIQUE_HIGH_ROLL)
   }
