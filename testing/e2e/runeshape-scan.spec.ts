@@ -75,7 +75,8 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
 })
 
 test('PoE 2: Set scan area shows the box at the built-in place; a moved box is saved, Automatic undoes it', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  // The panel takes clicks with the overlay open.
+  const { overlayKey } = await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   const { page } = overlay
   await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
@@ -98,7 +99,8 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area?.x ?? 0).toBeGreaterThan(0.2)
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('set by hand')
 
-  // The panel isn't under the moved box: nothing is marked.
+  // Back to the game; the panel isn't under the moved box: nothing is marked.
+  await overlay.pressHotkey(overlayKey)
   await overlay.moveMouse(1400, 900)
   await overlay.pressHotkey('Alt + V')
   const marks = page.locator('[data-testid="runeshape-marks"] [data-rune]')
@@ -106,9 +108,11 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await expect(marks).toHaveCount(0)
 
   // Automatic again: the built-in place reads the panel.
+  await overlay.pressHotkey(overlayKey)
   await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
   await page.getByRole('button', { name: 'Automatic' }).click()
   await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area ?? null).toBeNull()
+  await overlay.pressHotkey(overlayKey)
   await expect(page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').first()).toBeVisible({ timeout: 20_000 })
 })
 

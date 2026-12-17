@@ -25,7 +25,7 @@ for (const [game, fixture, name] of [['poe1', 'items/rare-body-armour-tiers.txt'
     const pc = overlay.widget('price-check')
     const button = pc.getByTestId('price-window-craft')
     await expect(button).toBeVisible(SLOW)
-    await expect(button).toHaveAttribute('title', /Alt \+ V/)
+    await expect(button).toHaveAttribute('title', /Alt \+ C/)
     await button.click()
     const craft = overlay.widget('woke-craft')
     await expect(craft.locator('[data-craft-card]')).toContainText(name, SLOW)
@@ -62,7 +62,7 @@ test('Search, PoE 2: the Craft key opens Craft on the picked base', async ({ ove
     await box.fill('gemini crossbow')
     await expect(panel.locator('[data-search-craft]')).toBeVisible({ timeout: 1000 })
   }).toPass(SLOW)
-  await box.press('Alt+V')
+  await box.press('Alt+C')
   await expect(overlay.widget('woke-craft').locator('[data-craft-card]')).toContainText('Gemini Crossbow', SLOW)
 })
 

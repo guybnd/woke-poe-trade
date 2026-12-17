@@ -53,7 +53,7 @@ describe('the crafter on Alt + C', () => {
 
 describe('the scans on Alt + V', () => {
   it('both get Alt + V on a fresh install: they never run in the same game', () => {
-    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + C' }] as unknown[] }
+    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + C' }] as object[] }
     addEssenceScanWidget(config, 'Ctrl + D')
     addRuneshapeScanWidget(config, 'Ctrl + D')
     const keys = (config.widgets as Array<{ wmType: string, hotkey: string | null }>).map(w => [w.wmType, w.hotkey])
@@ -61,7 +61,7 @@ describe('the scans on Alt + V', () => {
   })
 
   it('a fresh scan skips Alt + V when another tool uses it', () => {
-    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + V' }] as unknown[] }
+    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + V' }] as object[] }
     addRuneshapeScanWidget(config, null)
     expect((config.widgets[1] as { hotkey: string | null }).hotkey).toBeNull()
   })
