@@ -151,6 +151,8 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   // Sync now waits 15 minutes after a sync.
   await expect(syncNow).toBeDisabled()
   await expect(syncNow).toContainText(/Sync now in 1[45] min/)
+  // The table scrolls in its own box: the trade allowance under it stays in the window.
+  await expect(overlay.page.locator('[data-goto-spot="trade-allowance"]')).toBeInViewport()
   await overlay.snap('poe2 stash after a sync')
   // One search per category kept, none for those left out.
   expect(searches).toEqual(['accessory', 'gem', 'map'])
