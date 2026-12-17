@@ -3,13 +3,15 @@
 // over one marks it carried, and the Uncharted Waters panel gets tier chips.
 // PoE 1 has no such panels: the tool and its keys aren't there.
 import { test, expect, haveOcr } from './harness'
-import { poe2League } from './poe2-world'
+import { poe2League, routePoe2 } from './poe2-world'
 
 test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
 
 const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', hotkey: 'Alt + U', carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G' }
 
 test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tiers', async ({ overlay }) => {
+  // poe.ninja's real PoE 2 replies: each Divine Orb reward gets its price.
+  await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
   // A 1080p window with the Combinations panel open (RuneTracker's capture):
   // four Divine Orb rows, Power gilded in each; the top one is cut off.
@@ -25,6 +27,10 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect.poll(async () => await power.count()).toBeGreaterThanOrEqual(3)
   const powers = await power.count()
   await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="valuable"]')).toHaveCount(powers)
+  // Every Divine Orb reward priced (poe.ninja's chip before its name).
+  const prices = overlay.page.locator('[data-testid="runeshape-price"]')
+  await expect.poll(async () => await prices.count()).toBeGreaterThanOrEqual(3)
+  await expect(overlay.page.locator('[data-testid="runeshape-price"][data-priced="false"]')).toHaveCount(0, { timeout: 15_000 })
   await overlay.snap('runeshape combinations marks')
 
   // The carry key over a Power rune: every Power is carried now (slashed).

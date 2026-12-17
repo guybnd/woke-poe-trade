@@ -63,7 +63,7 @@
             <span v-if="k.topPick" :class="$style.star"><i class="fas fa-star" /></span>
             <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Runeshape scan panel">?</span>
           </div>
-          <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)"
+          <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)" data-testid="runeshape-price" :data-priced="row.price != null"
             v-item-tip="{ name: row.reward.name }">
             <WPrice :chaos="row.price" :divine="divine" none="No poe.ninja price for this reward" />
           </div>
@@ -72,19 +72,20 @@
       <div v-if="running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
         <div v-for="(l, i) in rumours.lines" :key="i" :class="$style.rumour" :style="rumourStyle(l.rect)">
           <template v-if="l.rumour">
-            <span :class="[$style.tier, { [$style.tbest]: l.best }]" :style="{ color: tierColor(l.rumour.rating) }">{{ l.rumour.rating }}</span>
             <span :class="$style.rmap">{{ l.rumour.map }}</span>
             <span class="w-dim w-trunc">{{ l.rumour.mods }}</span>
-            <i v-if="l.best" class="fas fa-star" :class="$style.rstar" title="Best rumour here" />
+            <span :class="[$style.tier, { [$style.tbest]: l.best }]" :style="{ color: tierColor(l.rumour.rating) }">
+              <i v-if="l.best" class="fas fa-star" :class="$style.rstar" title="Best rumour here" /> {{ l.rumour.rating }}
+            </span>
           </template>
           <span v-else class="w-faint">Can't read this one</span>
         </div>
       </div>
       <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
         <div :class="$style.rumour" :style="mapTipStyle(mapTip.rect)">
-          <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
           <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
           <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
+          <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
         </div>
       </div>
     </Teleport>
@@ -190,7 +191,9 @@ const rectStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.wi
 // Just before the reward's name, centred on its line.
 const chipStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y + r.height / 2) })
 // Beside the panel, on the rumour's own line.
-const rumourStyle = (r: Frac) => ({ left: pct((rumours.value?.body.x ?? 0) + (rumours.value?.body.width ?? 0) + 0.006), top: pct(r.y + r.height / 2) })
+// Left of the panel, ending at its edge (as picked): over the atlas, never
+// past the screen's edge as the panel sits on the right.
+const rumourStyle = (r: Frac) => ({ right: pct(1 - (rumours.value?.body.x ?? 0) + 0.006), top: pct(r.y + r.height / 2) })
 
 // Above the map's name, centred on it (the tooltip's own header is below).
 const mapTipStyle = (r: Frac) => ({ left: pct(r.x + r.width / 2), top: pct(r.y), transform: 'translate(-50%, calc(-100% - 8px))' })
@@ -399,10 +402,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 }
 .rumour {
   position: absolute; transform: translateY(-50%);
-  display: flex; align-items: center; gap: 6px; max-width: 22rem;
-  padding: 2px 7px 2px 3px; border-radius: var(--w-r-md);
+  display: flex; align-items: center; gap: 6px; max-width: 26rem;
+  padding: 2px 3px 2px 7px; border-radius: var(--w-r-md);
   background: rgba(12, 10, 8, 0.9); border: 1px solid var(--w-line-strong); box-shadow: var(--w-shadow);
-  font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-fg); white-space: nowrap;
+  font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg); white-space: nowrap;
 }
 /* The game's look, as picked: gold Fontin text, the tier in small caps in its colour. */
 .rumour { font-family: Fontin, Georgia, serif; color: #d9c08a; }
