@@ -155,9 +155,9 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await expect(page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').first()).toBeVisible({ timeout: 20_000 })
 })
 
-test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away; nothing of ours on screen: Essence scan reads', async ({ overlay }) => {
+test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away', async ({ overlay }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET, { wmType: 'woke-essence-scan', wmWants: 'show', hotkey: 'Alt + V' }] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
   await overlay.pressHotkey('Alt + Q')
@@ -169,11 +169,7 @@ test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away; not
   overlay.app.releaseMouse(1)
   await expect(power).toHaveCount(0, { timeout: 10_000 })
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
-  // An essence screen: none of the Expedition panels, so Essence scan reads it.
-  await overlay.showScreen('screens/essence-real-25.png')
-  await overlay.pressHotkey('Alt + Q')
-  // Its pins sit by each monolith on screen (the panel stays hidden in game).
-  await expect(overlay.page.locator('[data-testid="essence-once-pin"]').first()).toBeVisible({ timeout: 20_000 })
+})
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
 })
 

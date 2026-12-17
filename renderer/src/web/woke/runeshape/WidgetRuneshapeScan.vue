@@ -133,7 +133,6 @@ import type { Rumour } from './rumours'
 import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
 import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
-import { readEssenceOnce } from '../shared/read-chain'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
 
@@ -378,7 +377,7 @@ async function toggle (once = false) {
 // shows at all), then stops by itself. Pressed again while reading: stops.
 const readOnce = shallowRef(false)
 let readTimer: ReturnType<typeof setTimeout> | null = null
-// Nothing of ours on screen this long after the key: Essence scan reads it.
+// Nothing of ours on screen this long after the key: the read stops.
 const NOTHING_MS = 3000
 const GONE_MS = 1500
 function armReadStop (ms: number) {
@@ -386,10 +385,9 @@ function armReadStop (ms: number) {
   readTimer = setTimeout(() => {
     readTimer = null
     if (!readOnce.value || !running.value) return
-    const nothing = !panelRead.value && !everRead
     // A stop, not toggle(): paused by another scan, toggle() would start it.
     hostRequest('runeshape-scan-stop', null)
-      .then(() => { running.value = false; panelRead.value = null; if (nothing) readEssenceOnce() })
+      .then(() => { running.value = false; panelRead.value = null })
       .catch(() => {})
   }, ms)
 }
@@ -400,16 +398,13 @@ async function readNow () {
   }
   if (running.value) { await toggle(); return }
   readOnce.value = true
-  everRead = false
   await toggle(true)
   if (running.value) armReadStop(NOTHING_MS)
   else readOnce.value = false
 }
-let everRead = false
 watch(panelRead, (p, was) => {
   if (!readOnce.value) return
   if (p) {
-    everRead = true
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
   } else if (was) armReadStop(GONE_MS)
