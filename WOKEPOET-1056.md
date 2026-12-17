@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1056
 title: 'Pale Sovereign finder (PoE 2): tick tags, see every Affinity, search trade'
-status: Require Input
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
@@ -14,6 +14,23 @@ history:
     user: Agent
     date: '2026-12-17T12:36:26.317Z'
     comment: Created ticket.
+    id: a-2026-12-17t12-36-26-317z
+  - type: comment
+    user: Agent
+    comment: >-
+      Picks in (17 Dec). Where: the Megalomaniac searcher becomes a Jewel
+      searcher with tabs. PoE 2 gets Megalomaniac and Pale Sovereign; PoE 1 gets
+      Megalomaniac and Forbidden Flame/Flesh, with the Forbidden window folded
+      in. Layout: rows grouped by tag, with L/M/G boxes. Search: one per tier by
+      default, Any N as an option. Gear counts: not now.
+    date: '2026-12-17T13:12:37.013Z'
+    id: c-2026-12-17t13-12-37-013z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-12-17T13:12:37.013Z'
+needsAction: null
 ---
 > **TL;DR:** A PoE 2 tool for Pale Sovereign's Demand: tick the Affinity tags you want (Attack, Fire, Minion...), see every Affinity the jewel can roll for them, tick the ones you want and search trade. Waiting on 4 picks.
 
