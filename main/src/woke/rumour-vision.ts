@@ -285,7 +285,8 @@ export function readRumourPanel (img: ImageData, readLine: (l: LineImage) => str
 // rumour's wording is gone, but the map's name says which rumour it was
 // (RuneTracker's RumourMapTooltipReader). Found by its blue mod lines, with
 // the two text lines just above them.
-export interface MapTooltipGeometry { title: Rect, biome: Rect }
+// mods: the widest blue mod line, for the tooltip's width.
+export interface MapTooltipGeometry { title: Rect, biome: Rect, mods: Rect }
 
 function isBlue (img: ImageData, x: number, y: number) {
   const i = (y * img.width + x) * 4
@@ -362,17 +363,17 @@ export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }
     // Both centred over the mods, as the game lays it out.
     const mid = (r: Rect) => r.x + r.width / 2
     if (Math.abs(mid(title) - cx) > refH * 0.05 || Math.abs(mid(biome) - cx) > refH * 0.05) continue
-    return { title, biome }
+    return { title, biome, mods }
   }
   return null
 }
 
 // The map's name from a charted island's tooltip, once "Biome:" is read under
 // it. Null for any other tooltip.
-export function readMapTooltip (img: ImageData, g: MapTooltipGeometry, readLine: (l: LineImage) => string): { title: string, rect: Rect } | null {
+export function readMapTooltip (img: ImageData, g: MapTooltipGeometry, readLine: (l: LineImage) => string): { title: string, rect: Rect, mods: Rect } | null {
   // Light text on dark: inverted to dark on light.
   const biome = readLine(lineImage(img, g.biome, true)).toLowerCase().replace(/[^a-z]/g, '')
   if (!/^b[il1]om/.test(biome) && !biome.startsWith('biome')) return null
   const title = readLine(lineImage(img, g.title, true)).trim()
-  return title ? { title, rect: g.title } : null
+  return title ? { title, rect: g.title, mods: g.mods } : null
 }

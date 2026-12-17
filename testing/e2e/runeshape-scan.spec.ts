@@ -66,6 +66,9 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await overlay.showScreen('screens/runeshape-map-tooltip.png')
   await overlay.moveMouse(1010, 250)
   await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toContainText("It's Dry At Least", { timeout: 20_000 })
+  // Right of the tooltip, clear of the cursor over the island.
+  const tip = (await overlay.page.locator('[data-testid="runeshape-map-tip"] > div').boundingBox())!
+  expect(tip.x).toBeGreaterThan(1010 + 40)
   await overlay.snap('runeshape charted island')
 
   // A new run forgets the carried runes.

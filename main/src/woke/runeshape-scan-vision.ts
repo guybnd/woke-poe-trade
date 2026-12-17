@@ -37,6 +37,8 @@ export interface RuneshapeMapTip {
   kind: 'map'
   title: string
   rect: Frac
+  // The mod lines: the tip goes right of the tooltip, clear of the cursor.
+  mods?: Frac
 }
 
 export type RuneshapePanel = RuneshapeCombos | RuneshapeRumours | RuneshapeMapTip
@@ -123,7 +125,8 @@ function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult 
   const read = readMapTooltip(img, g, ocrLine)
   // Some other tooltip: read once, then left alone while it stays.
   if (!read) return { sig, lines: [], elapsed: performance.now() - t0 }
-  const data: RuneshapeMapTip = { kind: 'map', title: read.title, rect: frac(read.rect, { x: opts.originX ?? 0, y: opts.originY ?? 0 }, W, H) }
+  const at = { x: opts.originX ?? 0, y: opts.originY ?? 0 }
+  const data: RuneshapeMapTip = { kind: 'map', title: read.title, rect: frac(read.rect, at, W, H), mods: frac(read.mods, at, W, H) }
   return { sig, lines: ['map'], data, elapsed: performance.now() - t0 }
 }
 

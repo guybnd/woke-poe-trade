@@ -91,7 +91,7 @@
         </div>
       </div>
       <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
-        <div :class="$style.rumour" :style="mapTipStyle(mapTip.rect)">
+        <div :class="[$style.rumour, $style.big]" :style="mapTipStyle(mapTip)">
           <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
           <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
           <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
@@ -143,7 +143,7 @@ type Frac = { x: number, y: number, width: number, height: number }
 type Panel =
   | { kind: 'combos', rows: ScannedRow[] }
   | { kind: 'rumours', body: Frac, lines: Array<{ text: string, rect: Frac }> }
-  | { kind: 'map', title: string, rect: Frac }
+  | { kind: 'map', title: string, rect: Frac, mods?: Frac }
 
 const running = shallowRef(false)
 const paused = shallowRef(false)
@@ -187,7 +187,7 @@ const mapTip = computed(() => {
   const p = panelRead.value
   if (p?.kind !== 'map') return null
   const rumour = matchRumourMap(p.title)?.rumour ?? null
-  return rumour ? { rect: p.rect, rumour } : null
+  return rumour ? { rect: p.rect, mods: p.mods, rumour } : null
 })
 
 const TIER_COLORS: Record<string, string> = {
@@ -216,7 +216,14 @@ const chipStyle = (r: Frac) => ({ left: pct(chipColumn.value), top: pct(r.y + r.
 const rumourStyle = (r: Frac) => ({ right: pct(1 - (rumours.value?.body.x ?? 0) + 0.006), top: pct(r.y + r.height / 2) })
 
 // Above the map's name, centred on it (the tooltip's own header is below).
-const mapTipStyle = (r: Frac) => ({ left: pct(r.x + r.width / 2), top: pct(r.y), transform: 'translate(-50%, calc(-100% - 8px))' })
+// Right of the tooltip, on its title's line: clear of the cursor, which sits
+// on the island above it. Without the mod lines' width: above the title.
+const mapTipStyle = (t: { rect: Frac, mods?: Frac }) => {
+  const right = Math.max(t.rect.x + t.rect.width, t.mods ? t.mods.x + t.mods.width : 0)
+  return t.mods
+    ? { left: pct(right), top: pct(t.rect.y + t.rect.height / 2), transform: 'translate(4vh, -50%)' }
+    : { left: pct(t.rect.x + t.rect.width / 2), top: pct(t.rect.y), transform: 'translate(-50%, calc(-100% - 8px))' }
+}
 
 function runeTitle (k: ScoredKey) {
   const r = runeById(k.runeId)
@@ -510,8 +517,11 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   display: flex; align-items: center; gap: 6px; max-width: 26rem;
   padding: 2px 3px 2px 7px; border-radius: var(--w-r-md);
   background: rgba(12, 10, 8, 0.9); border: 1px solid var(--w-line-strong); box-shadow: var(--w-shadow);
-  font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg); white-space: nowrap;
+  font-family: var(--w-body); font-size: var(--w-fs-lg); color: var(--w-fg); white-space: nowrap;
 }
+/* The charted island's tip: one thing on screen, so big. */
+.rumour.big { font-size: var(--w-fs-xl); gap: 10px; padding: 6px 6px 6px 12px; max-width: 40rem; }
+.rumour.big .tier { min-width: 40px; padding: 2px 8px; }
 /* The game's look, as picked: gold Fontin text, the tier in small caps in its colour. */
 .rumour { font-family: Fontin, Georgia, serif; color: #d9c08a; }
 .tier {
