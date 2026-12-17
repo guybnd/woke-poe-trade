@@ -22,12 +22,15 @@ const BATCH = 40
 
 // Mod lines as the game shows them: the wiki wraps long ones with a <br>
 // (a next line that starts lower case goes back on its line), writes some
-// brackets as "&#60;", and lists stats the game hides, marked "(Hidden)".
-export function modLines (s) {
+// brackets as "&#60;", and lists stats the game hides, marked "(Hidden)":
+// those are left out, or with hidden set, are the only ones returned.
+export function modLines (s, { hidden = false } = {}) {
   const t = plainText(String(s ?? '').replace(/&(?:amp;)?#60;/g, '&lt;').replace(/&(?:amp;)?#62;/g, '&gt;'), { lines: true })
   const out = []
   for (const line of t ? t.split('\n') : []) {
-    if (/\(Hidden\)$/.test(line)) continue
+    const isHidden = /\s*\(Hidden\)$/.test(line)
+    if (hidden) { if (isHidden) out.push(line.replace(/\s*\(Hidden\)$/, '')); continue }
+    if (isHidden) continue
     if (out.length && /^[a-z]/.test(line)) out[out.length - 1] += ` ${line}`
     else out.push(line)
   }
@@ -45,13 +48,17 @@ export function fillFromWiki (tips, rows, appNames) {
     if (!appNames.has(name) || hasMods(tips[name]) || r['is in game'] === '0') continue
     const i = lines(r['implicit stat text'])
     const e = lines(r['explicit stat text'])
-    if (!i.length && !e.length) continue
+    // What the game hides but the tooltip must honour (Skin of the Lords, Tabula
+    // Rasa: "Has no Attribute Requirements or Energy Shield"): kept as h.
+    const h = [...modLines(r['implicit stat text'], { hidden: true }), ...modLines(r['explicit stat text'], { hidden: true })]
+    if (!i.length && !e.length && !h.length) continue
     const level = parseInt(r['required level'], 10)
     const flavour = plainText(r['flavour text'], { lines: true })
     const old = tips[name]
     tips[name] = {
       b: old?.b ?? plainText(r['base item']),
       ...(old?.f || flavour ? { f: old?.f || flavour } : {}),
+      ...(h.length ? { h } : {}),
       v: [{ ...(level > 1 ? { l: level } : {}), ...(i.length ? { i } : {}), ...(e.length ? { e } : {}) }]
     }
     filled.push(name)

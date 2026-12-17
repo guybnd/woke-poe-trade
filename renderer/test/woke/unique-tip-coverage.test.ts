@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { uniqueTip } from '@/web/woke/ui/tooltip/tip-content'
+import type { TipLine } from '@/web/woke/ui/tooltip/tip-content'
 import { keepInGame } from '../../scripts/build-poe2-wiki-data.mjs'
 import { mergeUniques } from '../../scripts/build-tip-data.mjs'
 import { fillFromWiki, modLines } from '../../scripts/build-poe1-wiki-uniques.mjs'
@@ -76,6 +78,10 @@ describe('unique tooltip coverage', () => {
     expect(filled).toEqual(['Bare', 'New'])
     expect(tips.Priced.v[0].e).toEqual(['from poe.ninja'])
     expect(tips.Bare).toEqual({ b: 'Crimson Jewel', f: 'old flavour', v: [{ e: ['a mod'] }] })
+    // Hidden-only rows keep what they take away from the base.
+    const robe: Record<string, any> = { Tabula: { b: 'Simple Robe', v: [{}] } }
+    fillFromWiki(robe, [{ 'name': 'Tabula', 'base item': 'Simple Robe', 'explicit stat text': 'Has no Attribute Requirements or Energy Shield (Hidden)&lt;br&gt;Has 6 Linked White Sockets (Hidden)', 'is in game': '1' }], new Set(['Tabula']))
+    expect(robe.Tabula).toEqual({ b: 'Simple Robe', h: ['Has no Attribute Requirements or Energy Shield', 'Has 6 Linked White Sockets'], v: [{}] })
     expect(tips.New).toEqual({ b: 'Minor Idol', f: 'wiki flavour', v: [{ e: ['another mod'] }] })
     expect(tips.Unknown).toBeUndefined()
     expect(tips.Aspect).toBeUndefined()
@@ -91,5 +97,22 @@ describe('unique tooltip coverage', () => {
     expect(fillFromWiki(tips, rows, new Set(['Removed', 'Levelled', 'Table']))).toEqual(['Levelled', 'Table'])
     expect(tips.Levelled).toEqual({ b: 'Ruby Amulet', v: [{ l: 28, i: ['+(20-30)% to Fire Resistance'] }] })
     expect(tips.Table.v[0].e).toEqual(['+2 to Level of Socketed Gems', '<Random Keystone>'])
+  })
+
+  it('Skin of the Lords and Tabula Rasa show no Energy Shield or requirements from their base (PoE 1)', () => {
+    const tips = JSON.parse(readFileSync(join(DATA, 'tips/uniques.json'), 'utf8'))
+    const bases = JSON.parse(readFileSync(join(DATA, 'tips/bases.json'), 'utf8'))
+    const text = (lines: TipLine[][]) => lines.flat().map(l => l.map(p => p.text).join(''))
+    for (const name of ['Skin of the Lords', 'Tabula Rasa']) {
+      const lines = text(uniqueTip(name, tips[name], bases['Simple Robe']).sections)
+      expect(lines.some(l => /Energy Shield: /.test(l)), name).toBe(false)
+      expect(lines.some(l => l.startsWith('Requires')), name).toBe(false)
+      expect(lines.some(l => /6 Linked/.test(l)), name).toBe(true)
+    }
+    expect(text(uniqueTip('Skin of the Lords', tips['Skin of the Lords'], bases['Simple Robe']).sections)).toContain('+2 to Level of Socketed Gems')
+    // Another Simple Robe unique still gets the base's stats.
+    const plainRobe = text(uniqueTip('x', { b: 'Simple Robe', v: [{ e: ['+10 to maximum Life'] }] }, bases['Simple Robe']).sections)
+    expect(plainRobe.some(l => /Energy Shield: /.test(l))).toBe(true)
+    expect(plainRobe.some(l => l.startsWith('Requires'))).toBe(true)
   })
 })

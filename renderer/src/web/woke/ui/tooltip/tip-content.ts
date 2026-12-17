@@ -60,6 +60,9 @@ type Range = [number, number]
 export interface TipUnique {
   b: string
   f?: string
+  // Stats the game hides (the wiki's "(Hidden)" lines), read for what they
+  // take away from the base: "Has no Attribute Requirements or Energy Shield".
+  h?: string[]
   v: Array<{ n?: string, l?: number, i?: string[], e?: string[], m?: string[] }>
 }
 export interface TipGem {
@@ -400,8 +403,15 @@ export function uniqueTip (name: string, unique: TipUnique, base: TipBase | unde
   const mutated = row?.m ?? []
   // Every explicit counts, since a fixed one can be past the cut. An implicit
   // pool doesn't: none of it is sure, and it would inflate the item's stats.
-  const stats = base ? gearStats(base, [...implicits, ...allExplicits, ...mutated]) : []
-  const need = requirements(row?.l ?? base?.l, attributeNeeds(base, [...implicits, ...allExplicits, ...mutated]))
+  const noEs = unique.h?.some(h => /\bno\b.*Energy Shield/i.test(h))
+  const noAttributes = unique.h?.some(h => /\bno Attribute Requirements\b/i.test(h))
+  const gear = base && noEs ? { ...base, es: undefined } : base
+  const stats = gear ? gearStats(gear, [...implicits, ...allExplicits, ...mutated]) : []
+  // No attribute requirements: the base's level and attributes go too, only
+  // the unique's own level stays (Tabula Rasa, Skin of the Lords show none).
+  const need = noAttributes
+    ? requirements(row?.l, [])
+    : requirements(row?.l ?? base?.l, attributeNeeds(base, [...implicits, ...allExplicits, ...mutated]))
   const moreExplicits = allExplicits.length - explicits.length
   return {
     name,
@@ -418,7 +428,9 @@ export function uniqueTip (name: string, unique: TipUnique, base: TipBase | unde
         // A pool: the lines shown are only a sample of it, not this item's
         // mods (Militant Faith, Forbidden Flame), so they're labelled as such.
         ...(moreExplicits ? [plain(`Rolls from ${allExplicits.length} possible mods, such as:`, 'dim')] : []),
-        ...explicits.map(m => plain(unwrap(m), 'mod'))
+        ...explicits.map(m => plain(unwrap(m), 'mod')),
+        // What the game shows as the item's sockets, not as a mod line.
+        ...(unique.h ?? []).filter(h => /Socket/i.test(h)).map(h => plain(h, 'dim'))
       ],
       unique.f ? unique.f.split('\n').map(l => plain(l, 'flavour')) : [],
       dropLines(drop)
