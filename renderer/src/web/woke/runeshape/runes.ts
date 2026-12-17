@@ -93,8 +93,18 @@ export function rewardOf (rowText: string | null | undefined): { name: string, q
   const { key, quantity } = parseRewardText(rowText)
   if (!key) return null
   const list = combosFor(key)
-  if (!list.length || list.some(c => c.name !== list[0].name)) return null
-  return { name: list[0].name, quantity: Math.max(1, quantity) }
+  if (list.some(c => c.name !== list[0].name)) return null
+  if (list.length) return { name: list[0].name, quantity: Math.max(1, quantity) }
+  // Not in the table (runes added since): priced by the name as read, in the
+  // game's casing ("Ancient Rune of Blades").
+  const name = gameCase(parseRewardText(rowText).name)
+  return name.length > 3 ? { name, quantity: Math.max(1, quantity) } : null
+}
+
+function gameCase (name: string): string {
+  return name.split(/\s+/).filter(Boolean)
+    .map((w, i) => i > 0 && /^(of|the|and)$/i.test(w) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1))
+    .join(' ')
 }
 
 // The rune at `cellIndex` of a row whose reward reads `rowText` and that has

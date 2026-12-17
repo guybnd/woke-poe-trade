@@ -373,7 +373,7 @@ async function toggle (once = false) {
 const readOnce = shallowRef(false)
 let readTimer: ReturnType<typeof setTimeout> | null = null
 // Nothing of ours on screen this long after the key: Essence scan reads it.
-const NOTHING_MS = 1500
+const NOTHING_MS = 3000
 const GONE_MS = 1500
 function armReadStop (ms: number) {
   if (readTimer) clearTimeout(readTimer)

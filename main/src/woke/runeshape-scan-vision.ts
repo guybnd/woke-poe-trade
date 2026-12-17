@@ -6,7 +6,7 @@
 // Runs in the vision worker (OCR needs tesseract from ../vision).
 import type { ImageData } from '../vision/utils'
 import { ocrLine } from './map-scan-vision'
-import type { ScanOptions, ScanResult } from './map-scan-vision'
+import type { LineImage, ScanOptions, ScanResult } from './map-scan-vision'
 import { combinationsRegion, readCombinationRows } from './runeshape-vision'
 import { findMapTooltip, findRumourPanels, lineImage, readMapTooltip, readRumourLines } from './rumour-vision'
 import type { Rect } from './rumour-vision'
@@ -64,7 +64,7 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const H = opts.refHeight ?? img.height
   const ox = opts.originX ?? 0
   const oy = opts.originY ?? 0
-  const read = (sig: string) => sig === opts.stableSig && sig !== opts.lastReadSig
+  const read = (sig: string) => (opts.instant === true || sig === opts.stableSig) && sig !== opts.lastReadSig
 
   // The Combinations panel.
   const region = opts.area ? areaRect(opts.area, W, img.height) : combinationsRegion(W, img.height)
@@ -80,16 +80,25 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
       const sig = 'c:' + rows.map(r => `${Math.round(r.text.y / 6)}/${r.cells.length}/${r.keys.map(k => k.cellIndex).join('.')}`).join('|')
       if (!read(sig)) return { sig, elapsed: performance.now() - t0 }
       const origin = { x: region.x + ox, y: region.y + oy }
+      // The reward texts go back as line images: main reads them in
+      // parallel (one at a time here took ~600 ms for ten rows in game).
+      const lineImages: LineImage[] = []
+      const lineRows: number[] = []
+      rows.forEach((r, i) => {
+        if (r.text.width <= 0) return
+        lineImages.push(lineImage(panel, r.text, false))
+        lineRows.push(i)
+      })
       const data: RuneshapeCombos = {
         kind: 'combos',
         rows: rows.map(r => ({
-          text: r.text.width > 0 ? ocrLine(lineImage(panel, r.text, false)) : '',
+          text: '',
           textRect: frac(r.text, origin, W, H),
           cellCount: r.cells.length,
           keys: r.keys.map(k => ({ cellIndex: k.cellIndex, cellCount: k.cellCount, rect: frac(k.rect, origin, W, H), hash: k.hash, hue: k.hue }))
         }))
       }
-      return { sig, lines: ['combos'], data, elapsed: performance.now() - t0 }
+      return { sig, lineImages, lineRows, data, elapsed: performance.now() - t0 }
     }
   }
 
@@ -126,7 +135,7 @@ function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult 
   const found = [near, mid].filter((g, i, all): g is NonNullable<typeof g> => g != null && (i === 0 || all[0]?.title.y !== g.title.y))
   if (!found.length) return { sig: null, elapsed: performance.now() - t0 }
   const sig = 'm:' + found.map(g => `${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`).join('/')
-  if (sig !== opts.stableSig || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
+  if ((!opts.instant && sig !== opts.stableSig) || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
   let read: ReturnType<typeof readMapTooltip> = null
   for (const g of found) if (!read) read = readMapTooltip(img, g, ocrLine)
   // Some other tooltip: read once, then left alone while it stays.

@@ -25,6 +25,9 @@ const GREY_MAX = hsvToU8(360, 14, 100)
 
 export interface ScanOptions {
   cursor: { x: number, y: number }
+  // A key press: read what's found on this frame without waiting for a
+  // second one to match (Expedition Solver).
+  instant?: boolean
   // Top-left of the image within the game window, when main sent a crop.
   originX?: number
   originY?: number
@@ -59,6 +62,9 @@ export interface ScanResult {
   rect?: { x: number, y: number, width: number, height: number }
   // Runeshape scan: the panel it read (see runeshape-scan-vision.ts).
   data?: unknown
+  // Runeshape scan: the row each line image is the reward text of; main
+  // OCRs them in parallel and puts each text in its row.
+  lineRows?: number[]
   elapsed: number
 }
 

@@ -586,6 +586,7 @@ export class ScreenScanner {
         whole: Boolean(lock),
         stableSig: this.prevSig,
         lastReadSig: this.lastReadSig,
+        instant,
         ...this.kind.extraOpts?.()
       }
       let res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data }, opts)
@@ -627,6 +628,12 @@ export class ScreenScanner {
       if (res.lineImages) {
         const t1 = performance.now()
         res.lines = res.lineImages.length ? await ocrLinesPooled(res.lineImages, this.worker!) : []
+        const rows = (res.data as { rows?: Array<{ text: string }> } | undefined)?.rows
+        if (res.lineRows && rows) {
+          // Expedition Solver's reward texts: each goes back in its row.
+          res.lineRows.forEach((row, i) => { if (rows[row]) rows[row].text = res.lines![i] ?? '' })
+          res.lines = ['combos']
+        }
         res.lines = res.lines.filter(l => l.length > 2)
         perfRecord(`${this.kind.name}: OCR ${res.lineImages.length} lines`, performance.now() - t1)
         res.elapsed += performance.now() - t1

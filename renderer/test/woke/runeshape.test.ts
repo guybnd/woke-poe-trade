@@ -135,3 +135,12 @@ describe('rewardOf on a real 1440p read (Guy, no gilded runes)', () => {
     expect(named).toEqual(['1 Perfect Orb of Transmutation', '1 Perfect Orb of Augmentation', '3 Chaos Orb', '2 Chaos Orb', '3 Orb of Alchemy', '3 Exalted Orb', '1 Orb of Alchemy', '1 Chaos Orb', '2 Exalted Orb'])
   })
 })
+
+describe('rewardOf, a reward missing from the table', () => {
+  it('is priced by its name as read (runes added since RuneTracker)', async () => {
+    const { rewardOf } = await import('@/web/woke/runeshape/runes')
+    expect(rewardOf('1x Ancient Rune of Blades')).toEqual({ name: 'Ancient Rune of Blades', quantity: 1 })
+    expect(rewardOf('ix Ancient Rune of extraction')).toEqual({ name: 'Ancient Rune of Extraction', quantity: 1 })
+    expect(rewardOf('x')).toBeNull()
+  })
+})
