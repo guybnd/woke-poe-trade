@@ -299,7 +299,7 @@ const openText = computed(() => {
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-.tb { font-family: var(--w-num-face, inherit); font-size: 10px; line-height: 1.3; padding: 0 3px; min-width: 22px; text-align: center; border: 1px solid; border-radius: 2px; }
+.tb { font-family: var(--w-num-face, inherit); font-size: calc(10px * var(--w-text-scale, 1)); line-height: 1.3; padding: 0 3px; min-width: 22px; text-align: center; border: 1px solid; border-radius: 2px; }
 .tb::before { content: 'T'; }
 .t1 { color: #ffd76a; border-color: #b8913a; background: rgba(184, 145, 58, 0.18); }
 .t3 { color: #e8d4a0; border-color: #7a6a48; }

@@ -1570,7 +1570,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .pips b.pipEmpty { background: transparent; border: 1px solid var(--w-gold-fade, #7a6340); }
 .pipsFull b { background: #c06a4a; }
 .pipSide { font-size: var(--w-fs-xs); color: var(--w-text-dim); margin-right: 2px; }
-.sideLock { font-size: 10px; color: #c9a070; margin-right: 4px; }
+.sideLock { font-size: calc(10px * var(--w-text-scale, 1)); color: #c9a070; margin-right: 4px; }
 .sideFull > .sideHead > span:first-child { opacity: 0.6; }
 .hoverRow { background: var(--w-row-fade, rgba(255, 255, 255, 0.06)); }
 .share { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--w-text-dim); }
@@ -1588,7 +1588,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .wrap { min-width: 0; overflow-wrap: anywhere; }
 .rail { display: flex; flex-direction: column; gap: var(--w-s1); position: sticky; top: 0; }
 .railItem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.gradeMark { position: absolute; right: 2px; bottom: 0; font-family: var(--w-head); font-size: 11px; font-weight: 700; line-height: 1; color: var(--w-gold-hi, #ffe2a0); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.gradeMark { position: absolute; right: 2px; bottom: 0; font-family: var(--w-head); font-size: calc(11px * var(--w-text-scale, 1)); font-weight: 700; line-height: 1; color: var(--w-gold-hi, #ffe2a0); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 .orb { position: relative; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); background: var(--w-chip-ground, transparent); }
 .orb img { width: 34px; height: 34px; object-fit: contain; }
 .orb:hover { border-color: var(--w-accent); }
