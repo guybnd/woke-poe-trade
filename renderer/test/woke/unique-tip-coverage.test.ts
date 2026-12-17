@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { keepInGame } from '../../scripts/build-poe2-wiki-data.mjs'
 import { mergeUniques } from '../../scripts/build-tip-data.mjs'
+import { fillFromWiki, modLines } from '../../scripts/build-poe1-wiki-uniques.mjs'
 
 const DATA = join(__dirname, '../../public/data')
 const uniqueNames = (file: string) => readFileSync(join(DATA, file), 'utf8').split('\n').filter(Boolean)
@@ -32,9 +33,10 @@ describe('unique tooltip coverage', () => {
     const tips = JSON.parse(readFileSync(join(DATA, 'tips/uniques.json'), 'utf8')) as Record<string, { v: Array<{ i?: string[], e?: string[], m?: string[] }> }>
     expect(tips['Headhunter']?.v[0].e?.length).toBeGreaterThan(0)
     const gaps = missing(uniqueNames('en/items.ndjson'), n => !!tips[n]?.v.some(r => r.i?.length || r.e?.length || r.m?.length))
-    // Left: 26 Covens idols and contracts poe.ninja doesn't list, and 61 old
-    // entries poe.ninja gives no mod lines for (Atziri's Reign, Ambition...).
-    expect(gaps.length, gaps.join(', ')).toBeLessThanOrEqual(87)
+    // Left: uniques with no mod lines anywhere (Vaal Aspects, contracts, Curios,
+    // Harbinger pieces, Tabula Rasa): poe.ninja, then the wiki (build-poe1-wiki-uniques.mjs).
+    expect(gaps.length, gaps.join(', ')).toBeLessThanOrEqual(32)
+    for (const n of ['Split Personality', "Atziri's Reign", 'Cortex', 'The Wellhook', 'Arbitrary Tenets']) expect(tips[n]?.v[0].e?.length, n).toBeGreaterThan(0)
   })
 
   it('a wiki rebuild keeps an in-game unique the wiki renamed', () => {
@@ -60,5 +62,22 @@ describe('unique tooltip coverage', () => {
     mergeUniques(full, previous, new Set(['Old', 'Gone']))
     expect(full.Old.v[0].e).toEqual(['new text']) // a full rebuild takes poe.ninja's text
     expect(full.Gone).toBeTruthy() // but keeps an in-game unique poe.ninja doesn't list
+  })
+
+  it('the PoE 1 wiki fill takes only name-only uniques, in the game\'s own lines', () => {
+    expect(modLines("This [[Jewel]]&#039;s Socket has 25% increased effect between&lt;br&gt;it and your Class&#039; starting location&lt;br&gt;Has 6 Linked Sockets (Hidden)&lt;br&gt;&#60;Random Keystone&#62;"))
+      .toEqual(["This Jewel's Socket has 25% increased effect between it and your Class' starting location", '<Random Keystone>'])
+    const tips: Record<string, any> = {
+      Priced: { b: 'Gold Ring', v: [{ e: ['from poe.ninja'] }] },
+      Bare: { b: 'Crimson Jewel', f: 'old flavour', v: [{}] }
+    }
+    const row = (name: string, explicit: string) => ({ 'name': name, 'base item': 'Minor Idol', 'required level': '1', 'explicit stat text': explicit, 'flavour text': 'wiki flavour', 'is in game': '1' })
+    const filled = fillFromWiki(tips, [row('Priced', 'wiki text'), row('Bare', 'a mod'), row('New', 'another mod'), row('Unknown', 'x'), row('Aspect', '')], new Set(['Priced', 'Bare', 'New', 'Aspect']))
+    expect(filled).toEqual(['Bare', 'New'])
+    expect(tips.Priced.v[0].e).toEqual(['from poe.ninja'])
+    expect(tips.Bare).toEqual({ b: 'Crimson Jewel', f: 'old flavour', v: [{ e: ['a mod'] }] })
+    expect(tips.New).toEqual({ b: 'Minor Idol', f: 'wiki flavour', v: [{ e: ['another mod'] }] })
+    expect(tips.Unknown).toBeUndefined()
+    expect(tips.Aspect).toBeUndefined()
   })
 })
