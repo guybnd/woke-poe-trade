@@ -3,7 +3,7 @@ id: WOKEPOET-1042
 title: >-
   Net worth: PoE 2 stash sync settings on its own page, a hint in Sales, and
   gear left out by default
-status: In Progress
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -60,9 +60,46 @@ history:
       perf README says to leave the cap alone per feature, and you've been the
       one to raise it. Raise it (to 7100 KB, say) in this PR, or keep 7000 and
       have me trim about 1 KB elsewhere first?
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked 7100 KB for the All JS budget; master raised it to the same in
+      #1657.
+    date: '2026-12-17T07:17:58.763Z'
+    id: c-2026-12-17t07-17-58-763z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-17T07:17:58.763Z'
+    comment: >-
+      Guy picked 7100 KB for the All JS budget; master raised it to the same in
+      #1657.
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1658 (55e66816f). PoE 2 stash sync's switch now sits on
+      Settings › Net worth. The PoE 2 Sales view offers to turn it on. "Rare and
+      magic gear" is left out by default (uniques still count). The PR also
+      fixed master's two red unit tests: the Ctrl+Space groups and the craft
+      font floor.
+    date: '2026-12-17T07:18:00.356Z'
+    completionComment: true
+    id: c-2026-12-17t07-18-00-356z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T07:18:00.356Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T07:18:05.217Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1658'
-swimlane: require-input
+swimlane: null
 needsAction: null
+reviewState: null
 ---
 > **TL;DR:** PoE 2 stash sync is hidden under All modules, so Guy couldn't find it from Net worth. Show the stash reader + PoE 2 stash sync rows on Settings › Net worth, hint at turning it on from Net worth's PoE 2 Sales view, and leave weapons, armour and rare gear out of the sync by default.
 
