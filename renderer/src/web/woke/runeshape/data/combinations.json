@@ -1,6 +1,6 @@
 {
  "source": "https://poe2db.tw/Runeshape_Combinations",
- "fetchedUtc": "2026-09-14T03:34:15Z",
+ "fetchedUtc": "2026-12-17T12:12:00Z",
  "fields": [
   "name",
   "level",
@@ -70,6 +70,17 @@
    ]
   ],
   [
+   "Ancient Rune of Blades",
+   0,
+   0,
+   [
+    "volcanic",
+    "cyclonic",
+    "stone",
+    "rage"
+   ]
+  ],
+  [
    "Ancient Rune of Control",
    0,
    0,
@@ -122,6 +133,28 @@
     "earth",
     "stone",
     "opulent"
+   ]
+  ],
+  [
+   "Ancient Rune of Extraction",
+   0,
+   0,
+   [
+    "volcanic",
+    "bloodletting",
+    "ward",
+    "earth"
+   ]
+  ],
+  [
+   "Ancient Rune of Mechanism",
+   0,
+   0,
+   [
+    "toxic",
+    "lightning",
+    "fire",
+    "arcane"
    ]
   ],
   [
@@ -1438,6 +1471,23 @@
    ]
   ],
   [
+   "Krillson's Bay Key",
+   0,
+   0,
+   [
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait",
+    "bait"
+   ]
+  ],
+  [
    "Lady Hestra's Rune of Winter",
    0,
    0,
@@ -2119,36 +2169,36 @@
    ]
   ],
   [
+   "Random Currency",
+   0,
+   5,
+   [
+    "adaptive",
+    "opulent",
+    "death",
+    "tempest",
+    "tidal"
+   ]
+  ],
+  [
+   "Rare Unique Item",
+   0,
+   0,
+   [
+    "celestial",
+    "wisdom",
+    "protective",
+    "rage",
+    "bond"
+   ]
+  ],
+  [
    "Rebirth Rune",
    0,
    0,
    [
     "vision",
     "protective"
-   ]
-  ],
-  [
-   "Refutation",
-   0,
-   0,
-   [
-    "rage",
-    "prismatic",
-    "stone",
-    "ward"
-   ]
-  ],
-  [
-   "Refutation",
-   20,
-   0,
-   [
-    "rage",
-    "prismatic",
-    "stone",
-    "ward",
-    "wisdom",
-    "death"
    ]
   ],
   [
@@ -2253,17 +2303,6 @@
    ]
   ],
   [
-   "Rune of Acrobatics",
-   0,
-   0,
-   [
-    "earth",
-    "cyclonic",
-    "cold",
-    "life"
-   ]
-  ],
-  [
    "Rune of Confrontation",
    0,
    0,
@@ -2305,6 +2344,17 @@
     "cyclonic",
     "fire",
     "protective"
+   ]
+  ],
+  [
+   "Rune of Liberation",
+   0,
+   0,
+   [
+    "earth",
+    "cyclonic",
+    "cold",
+    "life"
    ]
   ],
   [
@@ -2581,7 +2631,7 @@
     "adaptive",
     "rebirth",
     "soul",
-    "rebirth"
+    "fire"
    ]
   ],
   [
@@ -3194,6 +3244,17 @@
    ]
   ],
   [
+   "Unique Sword",
+   0,
+   0,
+   [
+    "celestial",
+    "rage",
+    "wisdom",
+    "bloodletting"
+   ]
+  ],
+  [
    "Unique Talisman",
    0,
    0,
@@ -3246,6 +3307,32 @@
     "ward",
     "cold",
     "soul"
+   ]
+  ],
+  [
+   "Verisium Pile",
+   0,
+   0,
+   [
+    "cyclonic",
+    "sky",
+    "ward"
+   ]
+  ],
+  [
+   "Very Rare Unique item",
+   0,
+   0,
+   [
+    "celestial",
+    "wisdom",
+    "moon",
+    "power",
+    "earth",
+    "protective",
+    "prismatic",
+    "rebirth",
+    "fire"
    ]
   ],
   [

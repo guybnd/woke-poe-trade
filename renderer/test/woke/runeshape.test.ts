@@ -58,6 +58,26 @@ describe('Combinations table', () => {
     expect(rewardOf('')).toBeNull()
   })
 
+  it('knows the rewards added in Conquerors of Wraeclast (poe2db, December 2026)', () => {
+    // Read off Guy's Combinations panel: each is a 4-cell row.
+    expect(rewardOf('1x Ancient Rune of Blades')).toEqual({ name: 'Ancient Rune of Blades', quantity: 1 })
+    expect(rewardOf('1x Ancient Rune of Extraction')).toEqual({ name: 'Ancient Rune of Extraction', quantity: 1 })
+    expect(lookupCombination('1x Ancient Rune of Blades', 4, 0)).toBe('volcanic')
+    expect(lookupCombination('1x Ancient Rune of Blades', 4, 3)).toBe('rage')
+    expect(lookupCombination('1x Ancient Rune of Extraction', 4, 1)).toBe('bloodletting')
+    expect(lookupCombination('1x Ancient Rune of Extraction', 4, 3)).toBe('earth')
+    for (const name of ['Ancient Rune of Mechanism', 'Rune of Liberation', 'Krillson\'s Bay Key', 'Very Rare Unique item',
+      'Rare Unique Item', 'Unique Sword', 'Verisium Pile']) {
+      expect(rewardOf(name), name).toEqual({ name, quantity: 1 })
+    }
+    expect(rewardOf('5x Random Currency')).toEqual({ name: 'Random Currency', quantity: 5 })
+    // Swift Alloy's recipe ends in Fire now; Rune of Acrobatics is Rune of Liberation.
+    expect(lookupCombination('Swift Alloy', 4, 3)).toBe('fire')
+    expect(rewardOf('Rune of Acrobatics')).toBeNull()
+    // A leveled gem reward still isn't taken for the plain gem.
+    expect(rewardOf('Uncut Skill Gem (Level 19)')).toBeNull()
+  })
+
   it('every rune in the table and seed is in the catalog', () => {
     const ids = new Set(RUNES.map(r => r.id))
     for (const [, , rune] of seed.bindings as Array<[string, number, string]>) expect(ids.has(rune), rune).toBe(true)
