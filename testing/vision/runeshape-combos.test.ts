@@ -140,6 +140,22 @@ describe.skipIf(!haveOcr)('Runeshape scan: Combinations panel', () => {
     expect(named.length, read).toBeGreaterThanOrEqual(10)
   })
 
+  it('a panel of two rows with nothing gilded still gets read (Guy, 1440p, Medved\'s Saga)', () => {
+    const cap = load('combos-1440p-2rows.png')
+    const W = 2560
+    const H = 1440
+    const box = V.combinationsRegion(W, H)
+    const data = new Uint8Array(W * H * 4)
+    for (let y = 0; y < Math.min(cap.height, box.height); y++) {
+      const from = y * cap.width * 4
+      data.set(cap.data.subarray(from, from + Math.min(cap.width, box.width) * 4), ((box.y + y) * W + box.x) * 4)
+    }
+    const rows = scan({ width: W, height: H, data })
+    expect(rows).toHaveLength(2)
+    expect(rows[0].text).toMatch(/Medved/)
+    expect(rows[1].text).toMatch(/Regal/)
+  })
+
   it('carried runes stop counting, and the star moves', () => {
     const rows: ScannedRow[] = [
       { text: '10x Divine Orb', textRect: { x: 0, y: 0.1, width: 0.1, height: 0.02 }, cellCount: 9, keys: [{ cellIndex: 2, cellCount: 9, rect: { x: 0.05, y: 0.1, width: 0.02, height: 0.02 }, hash: '0', hue: 0 }] },

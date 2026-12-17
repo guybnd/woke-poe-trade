@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): a Runeshape Combinations panel with only two rewards and no gilded rune is read and priced now, and a reward name read partly ("ater Regal O") still finds its price.
