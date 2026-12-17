@@ -6,7 +6,7 @@
       <span v-if="today != null" class="w-num" :class="tone(today)" title="Since the last sync before today" data-poe2-today>{{ signed(today) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</span>
       <span v-if="rateNow != null" class="w-num" :class="tone(rateNow)" data-poe2-rate>{{ signed(rateNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" />/h <span class="w-dim">{{ rateWindow }}</span></span>
       <button v-if="soldToday.count" type="button" class="w-num" :class="$style.gold" :title="`${soldToday.count} ${soldToday.count === 1 ? 'sale' : 'sales'} today. Click for the Sales view`" @click="emit('view', 'sales')">Sold {{ amount(soldToday.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</button>
-      <button v-if="priced.count" type="button" class="w-num" :class="$style.gold" :title="`${priced.count} ${priced.count === 1 ? 'item' : 'items'} with a price note in your public tabs. Click for the Listed view`" data-poe2-priced @click="emit('view', 'listed')"><i class="fas fa-globe" :class="$style.pub" />Priced {{ amount(priced.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></button>
+      <button v-if="priced.count" type="button" class="w-num" :class="$style.gold" :title="`${priced.count} ${priced.count === 1 ? 'item' : 'items'} with a price note in your public tabs. Click for the Listed view`" data-poe2-priced @click="emit('view', 'listed')"><i class="fas fa-globe" :class="$style.pub" /><template v-if="priced.chaos > 0">Priced {{ amount(priced.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></template><template v-else>{{ priced.count }} priced</template></button>
       <span class="grow" />
       <slot name="head" />
     </section>

@@ -115,6 +115,8 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   const tabs = panel.locator('[data-poe2-stash-tab]')
   await expect(tabs.filter({ hasText: 'gem' })).toHaveCount(1, { timeout: 30_000 })
   await expect(panel.locator('[data-poe2-stash-total]')).toBeVisible()
+  // The ten Gold Rings have a price note but no poe.ninja price: counted, not valued.
+  await expect(panel.locator('[data-poe2-priced]')).toHaveText('10 priced')
   // Only public tabs are read: a cue, its sentence on hover.
   const cues = panel.locator('[data-poe2-stash-note]')
   await expect(cues).toContainText('public tabs')
