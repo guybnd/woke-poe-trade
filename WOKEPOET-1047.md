@@ -44,6 +44,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T07:35:59.377Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up shipped: https://github.com/guybnd/woke-poe-trade/pull/1663
+      (left column scrolls within the window; narrower left column and one-line
+      mod rows). PoE 1 + PoE 2 fake-game spec, CI green.
+    date: '2026-12-17T08:04:39.965Z'
+    selfAttested: true
+    id: c-2026-12-17t08-04-39-965z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1661'
 needsAction: null
 reviewState: null
