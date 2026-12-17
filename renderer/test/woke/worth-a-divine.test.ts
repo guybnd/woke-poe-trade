@@ -39,23 +39,23 @@ describe('never under 1 div', () => {
   it('a small divine keeps prices under one in the small unit', () => {
     expect(formatChaos(14.5, 15.49, 'auto', 0.05)).toBe('290 ex')
     expect(formatChaos(15.49, 15.49, 'auto', 0.05)).toBe('1 div')
-    expect(formatChaos(9.96, 10.49, 'auto', null)).toBe('10 c')
-    expect(formatChaos(0.96, 1.04, 'auto', null)).toBe('1 c')
+    expect(formatChaos(9.96, 10.49, 'auto', 0)).toBe('10 c')
+    expect(formatChaos(0.96, 1.04, 'auto', 0)).toBe('1 c')
     expect(worthADivine(0.035, 0.044)).toBe(false)
   })
 })
 
 describe('worth a divine, PoE 1 (chaos)', () => {
   it('divine at 200c: 199.6c and 200c read "1 div"', async () => {
-    expect(formatChaos(199.6, 200, 'auto', null)).toBe('1 div')
-    expect(formatChaos(200, 200, 'auto', null)).toBe('1 div')
+    expect(formatChaos(199.6, 200, 'auto', 0)).toBe('1 div')
+    expect(formatChaos(200, 200, 'auto', 0)).toBe('1 div')
     expect(await price({ chaos: 199.6, divine: 200, exalt: null })).toBe('1 div')
     expect(await price({ chaos: 200, divine: 200, exalt: null })).toBe('1 div')
-    expect(formatChaos(199.4, 200, 'auto', null)).toBe('199 c')
+    expect(formatChaos(199.4, 200, 'auto', 0)).toBe('199 c')
   })
   it('divine at 200.4c: 200.4c reads "1 div", 199.4c stays chaos', async () => {
-    expect(formatChaos(200.4, 200.4, 'auto', null)).toBe('1 div')
+    expect(formatChaos(200.4, 200.4, 'auto', 0)).toBe('1 div')
     expect(await price({ chaos: 200.4, divine: 200.4, exalt: null })).toBe('1 div')
-    expect(formatChaos(199.4, 200.4, 'auto', null)).toBe('199 c')
+    expect(formatChaos(199.4, 200.4, 'auto', 0)).toBe('199 c')
   })
 })
