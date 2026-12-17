@@ -41,7 +41,9 @@ function click (o: ModeOption, e: MouseEvent) {
 .compact .opt { padding: 0 8px; }
 .car { font-size: .75em; opacity: .75; }
 .gold, .up, .down { background: linear-gradient(#3a2a16, #241a0e); }
-.gold { color: #f2d38c; text-shadow: 0 0 6px rgba(240, 190, 90, 0.45); box-shadow: inset 0 -1px 0 var(--w-gold); }
+.gold { position: relative; color: var(--w-tab-hi, #f2d38c); text-shadow: 0 0 8px var(--w-tab-glow, rgba(240, 190, 90, 0.45)); }
+/* The picked step wears the open tab's glowing bar, like .w-seg (controls.css). */
+.gold::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 0; height: 2px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--w-tab-edge, #b08a4e) 20%, var(--w-tab-hi, #f2d38c) 50%, var(--w-tab-edge, #b08a4e) 80%, transparent); box-shadow: 0 0 6px var(--w-tab-glow, rgba(240, 190, 90, 0.45)); }
 .up { color: #a8e090; text-shadow: 0 0 6px rgba(140, 220, 110, 0.4); box-shadow: inset 0 -1px 0 var(--w-up); }
 .down { color: #ef9a88; text-shadow: 0 0 6px rgba(230, 110, 90, 0.4); box-shadow: inset 0 -1px 0 var(--w-down); }
 /* A step's own look (Always show · Big): its label colours, no glow. */

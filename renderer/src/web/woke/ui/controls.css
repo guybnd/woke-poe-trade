@@ -313,7 +313,7 @@ button.w-chip:hover { color: var(--w-fg); }
   border-radius: 0;
   box-shadow: none;
 }
-:root[data-woke-look="game"] .w-tabs > [role="tab"]:hover { color: var(--w-tab-hi); }
+:root[data-woke-look="game"] .w-tabs > [role="tab"]:hover { color: var(--w-tab-hi); outline: none; }
 :root[data-woke-look="game"] .w-tabs > [role="tab"][aria-selected="true"] {
   color: var(--w-tab-hi);
   padding-bottom: 7px;

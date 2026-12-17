@@ -20,8 +20,8 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>
 
 <style module>
-/* Stash tabs: boxed tabs on a gold baseline; the open one is lit and joins the
-   panel below. Too many for the width wraps to a second row. */
+/* Boxed tabs on a baseline for the Modern look; the game looks restyle them as a
+   lit underline (controls.css). Too many for the width wraps to a second row. */
 .tabs {
   display: flex;
   flex-wrap: wrap;
