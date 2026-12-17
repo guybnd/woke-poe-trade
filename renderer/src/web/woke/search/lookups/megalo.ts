@@ -15,7 +15,7 @@ export function megaloLookupFor (poe2: boolean): Lookup {
     const jewels = poe2 ? ['Megalomaniac', PALE] : ['Megalomaniac', 'Forbidden Flame', 'Forbidden Flesh']
     return [{
       id: pale ? 'jewel-searcher-pale' : 'megalo-searcher',
-      group: 'Jewel searcher',
+      group: 'Megalomaniac',
       name: pale ? 'Jewel searcher: Pale Sovereign' : 'Jewel searcher',
       sub: pale ? 'Trade search for the Affinities your build wants' : 'Trade search for the notables your build wants',
       icon: 'fas fa-circle-nodes',

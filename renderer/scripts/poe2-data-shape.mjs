@@ -81,6 +81,7 @@ const byField = (list, idOf) => idList(list.map(o => [idOf(o), JSON.stringify(o)
 const joinLines = (o) => (o.lines ?? []).join(' / ')
 
 export const FILES = {
+  [`${P2}/affinities.json`]: { maps: [], ids: j => ({ affinities: byField(j.list, o => `${o.tier} ${o.name}`) }) },
   [`${P2}/areas.json`]: { maps: ['areas'], ids: j => ({ areas: byKey(j.areas) }), version: j => j.version },
   [`${P2}/filter-names.json`]: { maps: ['renamed'], ids: j => ({ 'filter bases': idList(j.bases.map(n => [n, ''])), 'filter classes': idList(j.classes.map(n => [n, ''])), 'renamed bases': byKey(j.renamed) }), version: j => j.version },
   [`${P2}/bosses.json`]: { maps: ['bosses', 'areas'], ids: j => ({ bosses: byKey(j.bosses), 'boss areas': byKey(j.areas) }) },

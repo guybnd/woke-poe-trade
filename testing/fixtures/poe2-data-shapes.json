@@ -1,4 +1,19 @@
 {
+  "renderer/public/data/poe2/affinities.json": [
+    ".: object",
+    "built: string",
+    "list: array",
+    "list[].lines: array",
+    "list[].lines[]: string",
+    "list[].name: string",
+    "list[].tag: string",
+    "list[].tier: string",
+    "list[]: object",
+    "tiers: array",
+    "tiers[].lines: number",
+    "tiers[].tier: string",
+    "tiers[]: object"
+  ],
   "renderer/public/data/poe2/areas.json": [
     ".: object",
     "areas.*.act: number",
