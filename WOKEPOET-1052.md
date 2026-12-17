@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1052
 title: 'Tab look: redesign tool-window tabs (pick page)'
-status: In Progress
+status: Done
 priority: None
 effort: M
 assignee: unassigned
@@ -24,8 +24,29 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-17T10:09:41.786Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1671: Guy's picks, tabs as a lit underline (B), switches
+      stay buttons with the same glow bar. Bronze/gold in PoE 1, steel in PoE 2.
+      Review fixes: no hover box on tabs, Base ranks lane colour kept, mode
+      track glow. CI green incl. PoE 1 and PoE 2 fake-game specs.
+    date: '2026-12-17T10:35:49.750Z'
+    completionComment: true
+    id: c-2026-12-17t10-35-49-750z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T10:35:49.750Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T10:35:52.337Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1671'
 needsAction: null
+reviewState: null
 ---
 > **TL;DR:** The tabs in Woke's tool windows (WTabs, 16 tools) look cheap. Guy is picking a new style on the pick page; then build it for PoE 1 and PoE 2.
 
