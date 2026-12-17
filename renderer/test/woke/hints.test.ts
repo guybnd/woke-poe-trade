@@ -95,6 +95,15 @@ describe('useHint', () => {
     plain.stop()
   })
 
+  it('a card tip shows while a window tip holds the slot', () => {
+    const window = inScope(() => useHint('window-tip'))
+    const card = inScope(() => useHint('card-tip', { anywhere: true, slot: false }))
+    expect(window.value.show.value).toBe(true)
+    expect(card.value.show.value).toBe(true)
+    window.stop()
+    card.stop()
+  })
+
   it('waits for its `when`', async () => {
     let on = false
     const flag = reactive({ on })

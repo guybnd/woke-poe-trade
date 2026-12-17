@@ -25,7 +25,9 @@ onMounted(() => {
   io.observe(probe.value)
 })
 onBeforeUnmount(() => io?.disconnect())
-const hint = useHint(props.id, { shows: props.shows, anywhere: props.anywhere, when: () => onScreen.value })
+// A card tip (anywhere) is a line in a card you hovered open: like a tooltip
+// line, it doesn't take the one window-tip slot.
+const hint = useHint(props.id, { shows: props.shows, anywhere: props.anywhere, slot: !props.anywhere, when: () => onScreen.value })
 </script>
 
 <style module>
