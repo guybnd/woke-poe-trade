@@ -193,6 +193,11 @@ for (const [game, fixture, name] of [
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
     await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
 
+    // The steps sit atop the left column; the right side starts level with them (Guy, 17 Dec).
+    await expect(win.locator('[data-craft-left] [data-craft-steps]')).toBeVisible()
+    const steps = (await win.locator('[data-craft-steps]').boundingBox())!
+    const tabs = (await win.locator('[data-craft-tabs]').boundingBox())!
+    expect(Math.abs(tabs.y - steps.y)).toBeLessThan(24)
     // Prefixes beside Suffixes, their note in the heading.
     const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
     const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!

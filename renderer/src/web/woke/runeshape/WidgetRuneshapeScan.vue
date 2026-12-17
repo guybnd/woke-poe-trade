@@ -69,7 +69,7 @@
           </div>
           <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)" data-testid="runeshape-price" :data-priced="row.price != null"
             v-item-tip="{ name: row.reward.name }">
-            <WPrice :chaos="row.price" :divine="divine" :unit="unitOf(row.price)" none="No poe.ninja price for this reward" />
+            <WPrice :chaos="row.price" :divine="divine" none="No poe.ninja price for this reward" />
           </div>
         </template>
       </div>
@@ -147,9 +147,6 @@ const panelRead = shallowRef<Panel | null>(null)
 const ninja = usePoeninja()
 ninja.queuePricesFetch()
 const divine = computed(() => ninja.xchgRate.value ?? null)
-// A reward of whole divines in divines: WPrice rounds the price before it
-// compares it with a divine, so "1x Divine Orb" read "404 ex".
-const unitOf = (chaos: number | null) => chaos != null && divine.value && chaos >= divine.value * 0.995 ? 'div' : 'auto'
 // Reads the prices' age, so chips follow a new download; none before the first.
 function priceOf (name: string): number | null {
   if (ninja.updatedAt.value == null) return null
