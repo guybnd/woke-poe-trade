@@ -3,7 +3,7 @@ id: WOKEPOET-1039
 title: >-
   Overlay mouse: always-on game cursor, gold hover glow, roll past tier cap,
   mouse shortcuts
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -53,9 +53,55 @@ history:
       Question: raise All JS to 7100 KB (one line in testing/perf/budgets.json,
       also unblocking every other open PR), or should I hunt down ~1.5 KB of JS
       to cut instead?
+  - type: comment
+    user: Agent
+    comment: 'Guy: raise All JS to 7100 KB. Done in #1657.'
+    date: '2026-12-17T07:02:07.653Z'
+    id: c-2026-12-17t07-02-07-653z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-17T07:02:07.653Z'
+    comment: 'Guy: raise All JS to 7100 KB. Done in #1657.'
+  - type: activity
+    user: Agent
+    date: '2026-12-17T07:02:08.255Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t07-02-08-255z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in three PRs:
+
+      - #1654 drag an item row out to pin it with its price.
+
+      - #1655 paint to tick, Ctrl+click searches a line alone, middle-click
+      copies a whisper, mouse Back closes, cleaner right-click menu rows.
+
+      - #1657 one game cursor across the overlay with a gold glow on clickables,
+      and the roll wheel runs past the copy's tier up to the best tier's top.
+
+      #1657 also raised All JS to 7100 KB (Guy's call) and fixed master's two
+      red unit tests (the search groups #1652 added; the craft side lock font).
+      Checked in PoE 1 and PoE 2 by fake-game specs.
+    date: '2026-12-17T07:02:11.669Z'
+    completionComment: true
+    id: c-2026-12-17t07-02-11-669z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T07:02:11.669Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T07:02:13.345Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1657'
-swimlane: require-input
+swimlane: null
 needsAction: null
+reviewState: null
 ---
 > **TL;DR** One game cursor everywhere in the overlay (no Windows hand flipping in), clickable things glow gold on hover, roll boxes scroll/drag past their tier, plus mouse shortcuts Guy picked on the mouse ideas mock.
 
