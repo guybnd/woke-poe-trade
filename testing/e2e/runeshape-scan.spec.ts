@@ -33,6 +33,8 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect(overlay.page.locator('[data-testid="runeshape-price"][data-priced="false"]')).toHaveCount(0, { timeout: 15_000 })
   // Whole divines read as divines: "1x Divine Orb" once showed "404" exalts.
   await expect(prices.filter({ hasText: /\b40\d\b/ })).toHaveCount(0)
+  // Every row pays the same Divine Orb: none stands out, none is outlined.
+  await expect(overlay.page.locator('[data-testid="runeshape-best"]')).toHaveCount(0)
   await overlay.snap('runeshape combinations marks')
 
   // The carry key over a Power rune: every Power is carried now (slashed).
@@ -72,6 +74,27 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await overlay.pressHotkey('Alt + V')
   await expect(rumours).toHaveCount(0)
   await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toHaveCount(0)
+})
+
+test('PoE 2: the best-paying reward is outlined green, its chip lit; chips read at 1440p', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  // RuneTracker's 1440p capture: Greater Regal, Chaos and Exalted Orb rows.
+  await overlay.showScreen('screens/runeshape-combos-1440p-orbs.png')
+  await overlay.moveMouse(2000, 1200)
+  await overlay.pressHotkey('Alt + V')
+  const { page } = overlay
+  const prices = page.locator('[data-testid="runeshape-price"][data-priced="true"]')
+  await expect.poll(async () => await prices.count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(3)
+  const best = page.locator('[data-testid="runeshape-price"][data-best="true"]')
+  await expect(best.first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-testid="runeshape-best"]')).toHaveCount(await best.count())
+  // Not every row: the outline picks out the best one(s).
+  expect(await best.count()).toBeLessThan(await prices.count())
+  // Big enough to read at a glance: at least 14px text.
+  const px = await prices.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+  expect(px).toBeGreaterThanOrEqual(14)
+  await overlay.snap('runeshape best reward')
 })
 
 test('PoE 2: Set scan area shows the box at the built-in place; a moved box is saved, Automatic undoes it', async ({ overlay }) => {

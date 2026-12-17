@@ -115,3 +115,14 @@ describe('saved settings', () => {
     expect(w.glyphs).toEqual([['f0f0', 2, 'bond']])
   })
 })
+
+describe('bestPriceOf', () => {
+  it('marks the highest of two or more priced rewards', async () => {
+    const { bestPriceOf } = await import('@/web/woke/runeshape/runes')
+    expect(bestPriceOf([120, 400, null, 80])).toBe(400)
+    // Nothing stands out: one price, all the same, or none known.
+    expect(bestPriceOf([400])).toBeNull()
+    expect(bestPriceOf([400, 400, 401])).toBeNull()
+    expect(bestPriceOf([null, null])).toBeNull()
+  })
+})

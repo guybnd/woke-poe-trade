@@ -307,3 +307,13 @@ export function runeFromTooltip (lines: string[]): RuneDef | null {
   }
   return null
 }
+
+// The price to mark as the best pick among the rewards on screen: the highest,
+// when two or more are priced and they aren't all the same (then none stands
+// out). Within half a percent counts as the same.
+export function bestPriceOf (prices: Array<number | null>): number | null {
+  const known = prices.filter((p): p is number => p != null && p > 0)
+  if (known.length < 2) return null
+  const max = Math.max(...known)
+  return known.some(p => p < max * 0.995) ? max : null
+}

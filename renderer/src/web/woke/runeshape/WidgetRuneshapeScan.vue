@@ -67,8 +67,12 @@
             <span v-if="k.topPick" :class="$style.star"><i class="fas fa-star" /></span>
             <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Expedition Solver panel">?</span>
           </div>
-          <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)" data-testid="runeshape-price" :data-priced="row.price != null"
+          <!-- The best-paying reward: a green outline round its text, and its chip lit. -->
+          <div v-if="config.showPrices && isBest(row)" :class="$style.bestRow" :style="rectStyle(row.textRect)" data-testid="runeshape-best" />
+          <div v-if="config.showPrices && row.reward" :class="[$style.priceChip, { [$style.best]: isBest(row) }]" :style="chipStyle(row.textRect)"
+            data-testid="runeshape-price" :data-priced="row.price != null" :data-best="isBest(row)"
             v-item-tip="{ name: row.reward.name }">
+            <i v-if="isBest(row)" class="fas fa-arrow-up" />
             <WPrice :chaos="row.price" :divine="divine" none="No poe.ninja price for this reward" />
           </div>
         </template>
@@ -119,7 +123,7 @@ import type { DockMenuAction } from '../dock/dock'
 import { dockIconEl, hideWhilePlaying, openOverlay } from '../dock/dock'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
-import { RUNES, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { RUNES, bestPriceOf, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
@@ -165,6 +169,10 @@ const combos = computed<ComboRow[] | null>(() => {
     return { ...r, reward, price: each == null || !reward ? null : each * reward.quantity }
   })
 })
+
+// The best-paying reward on screen (bestPriceOf): green outline.
+const bestPrice = computed(() => bestPriceOf((combos.value ?? []).map(r => r.price)))
+const isBest = (row: ComboRow) => bestPrice.value != null && row.price != null && row.price >= bestPrice.value * 0.995
 
 const rumours = computed(() => {
   const p = panelRead.value
@@ -432,10 +440,20 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 }
 .priceChip {
   position: absolute; transform: translate(calc(-100% - 6px), -50%);
-  padding: 0 5px; border-radius: var(--w-r-sm);
-  background: rgba(12, 10, 8, 0.88); border: 1px solid var(--w-line-strong);
-  font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-fg);
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: var(--w-r-sm);
+  background: rgba(12, 10, 8, 0.92); border: 1px solid var(--w-line-strong);
+  font-family: var(--w-body); font-size: var(--w-fs-lg); font-weight: 600; color: var(--w-fg);
   pointer-events: auto; white-space: nowrap;
+}
+.priceChip.best {
+  border: 2px solid var(--w-up); color: var(--w-up);
+  box-shadow: 0 0 8px 1px rgba(108, 199, 122, 0.55);
+}
+.bestRow {
+  position: absolute; box-sizing: border-box; pointer-events: none;
+  border: 2px solid var(--w-up); border-radius: var(--w-r-sm);
+  box-shadow: 0 0 8px 1px rgba(108, 199, 122, 0.45);
 }
 .rumour {
   position: absolute; transform: translateY(-50%);
