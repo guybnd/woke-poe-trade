@@ -42,6 +42,8 @@ describe('PoE 2 stat header, one damage type', () => {
     const m = buildStatHeader(item, stats)!
     expect(m.bigs.map(c => c.key)).toEqual(['armour', 'evasion', 'es'])
     expect(m.bigs.map(c => c.label)).toEqual(['AR', 'EV', 'ES'])
+    // A rolled mod, so each box carries its low and high too, as in Guy's screenshot.
+    expect(m.bigs.every(c => c.max)).toBe(true)
     expect(m.bigs.map(c => c.name)).toEqual(['Armour', 'Evasion Rating', 'Energy Shield'])
   })
 })

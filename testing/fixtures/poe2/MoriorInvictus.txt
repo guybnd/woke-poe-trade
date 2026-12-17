@@ -14,6 +14,7 @@ Sockets: S S S S
 --------
 Item Level: 82
 --------
-393% increased Armour, Evasion and Energy Shield
+{ Unique Modifier — Defences }
+393(300-400)% increased Armour, Evasion and Energy Shield
 --------
 Corrupted
