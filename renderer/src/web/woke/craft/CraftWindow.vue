@@ -288,7 +288,14 @@
                           @mouseleave="clashOn = []"
                           @click.stop><i class="fas fa-link" />{{ clashes[r.key].length }}</span></span>
                       </span>
-                      <span v-if="r.state === 'on'" class="w-num" :class="$style.onNote">on item</span>
+                      <span
+                        v-if="r.state === 'on'"
+                        class="w-num"
+                        :class="[$style.onNote, removable(r) && $style.canRemove]"
+                        :title="removable(r) ? 'Click to remove it from the item' : r.onMod?.fractured ? 'Fractured: it stays on the item' : undefined"
+                        data-craft-on-note
+                        :data-craft-remove="removable(r) ? '' : undefined"
+                        @click="removable(r) && removeRowMod(r, $event)"><span :class="$style.onWord">on item</span><span v-if="removable(r)" :class="$style.rmWord"><i class="fas fa-xmark" /> remove</span></span>
                       <span v-else-if="lockOf(r)" :class="$style.lock" :title="lockOf(r)!" data-craft-lock><i class="fas fa-lock" /></span>
                       <span v-else class="w-num" :class="[$style.chance, $style.share]"><span v-if="r.chance" :class="$style.shareBar" :style="{ width: shareWidth(side, r.chance) }" /><span>{{ r.chance ? pct(r.chance) : '' }}</span></span>
                     </div>
@@ -304,7 +311,7 @@
                         <span class="w-num w-dim">lvl {{ t.level }}</span>
                         <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
                         <span :class="t.chance ? $style.barCell : undefined"><span v-if="t.chance" :class="$style.fill" :style="{ width: barWidth(r, t.chance) }" /></span>
-                        <span v-if="t.onItem" :class="[$style.chip, $style.badge]" style="--tone: var(--w-up)">on item</span>
+                        <span v-if="t.onItem" :class="[$style.chip, $style.badge, removable(r) && $style.canRemove]" style="--tone: var(--w-up)" :title="removable(r) ? 'Click to remove it from the item' : undefined" :data-craft-remove="removable(r) ? '' : undefined" @click="removable(r) && removeRowMod(r, $event)"><span :class="$style.onWord">on item</span><span v-if="removable(r)" :class="$style.rmWord"><i class="fas fa-xmark" /> remove</span></span>
                         <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]">too high</span>
                         <span v-else-if="t.belowGrade" :class="[$style.chip, $style.badge]">below</span>
                         <span v-else class="w-num" :class="$style.chance">{{ t.chance != null ? pct(t.chance) : '' }}</span>
@@ -362,7 +369,7 @@
                           <span class="w-num w-dim">lvl {{ t.level }}</span>
                           <span :class="$style.wrap"><CraftText :text="t.text.replace(/\n/g, ' / ')" /></span>
                           <span />
-                          <span v-if="t.onItem" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)">on item</span>
+                          <span v-if="t.onItem" :class="[$style.chip, $style.badge, removable(r) && $style.canRemove]" style="--tone: var(--w-gold, #d9b25a)" :title="removable(r) ? 'Click to remove it from the item' : undefined" :data-craft-remove="removable(r) ? '' : undefined" @click="removable(r) && removeRowMod(r, $event)"><span :class="$style.onWord">on item</span><span v-if="removable(r)" :class="$style.rmWord"><i class="fas fa-xmark" /> remove</span></span>
                           <span v-else-if="t.tooHigh" :class="[$style.chip, $style.badge]">too high</span>
                           <span v-else class="w-num" :class="$style.chance">{{ t.chance != null ? pct(t.chance) : '' }}</span>
                         </div>
@@ -1537,6 +1544,17 @@ function rowClick (r: ModRow) {
   else if (r.tiers.length > 1) toggle(r.key)
   else if (addable(r)) addMod(r.mod ?? r.tiers.find(t => !t.tooHigh)!.mod)
 }
+// A mod on the item comes off by hand from its row (Guy, 18 Dec), as the card's
+// right-click Remove does; a fractured one stays, as in the game.
+const removable = (r: ModRow) => r.state === 'on' && !!r.onMod && !r.onMod.fractured && !!item.value?.mods.includes(r.onMod)
+function removeRowMod (r: ModRow, e: MouseEvent) {
+  e.stopPropagation()
+  const i = item.value
+  const m = r.onMod
+  if (!i || !m || !removable(r)) return
+  hover.value = null
+  push({ item: { ...i, mods: i.mods.filter(x => x !== m) }, label: 'Remove', note: `Removed ${m.lines.map(cleanLine).join(' / ')}`, odds: 'Your pick, not a currency' })
+}
 function addMod (mod: CraftMod, extra: Partial<ItemMod> = {}) {
   const i = item.value
   if (!i || !roomFor(mod.gen)) return
@@ -1705,6 +1723,13 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 /* One list per side: the item's own mods green in place, a lock where a mod can't roll now. */
 .onRow { background: linear-gradient(90deg, color-mix(in srgb, var(--w-up) 16%, transparent), color-mix(in srgb, var(--w-up) 4%, transparent)); box-shadow: inset 3px 0 0 var(--w-up); }
 .onNote { justify-self: end; font-size: var(--w-fs-xs); color: var(--w-up); }
+/* "on item" and "✕ remove" share one cell, so the swap on hover never moves anything */
+.canRemove { display: inline-grid; justify-items: end; cursor: pointer; }
+.canRemove > .onWord, .canRemove > .rmWord { grid-area: 1 / 1; white-space: nowrap; }
+.rmWord { visibility: hidden; color: var(--w-down, #e06c5a); }
+.row:hover .canRemove > .onWord, .tier:hover .canRemove > .onWord { visibility: hidden; }
+.row:hover .canRemove > .rmWord, .tier:hover .canRemove > .rmWord { visibility: visible; }
+.canRemove:hover > .rmWord { text-decoration: underline; }
 .lockRow .rowText { color: var(--w-text-dim); }
 .lock { justify-self: end; color: #c9a070; font-size: var(--w-fs-xs); cursor: help; padding: 0 4px; }
 .essTag { display: inline-flex; align-items: center; gap: 3px; cursor: help; max-width: 100%; }

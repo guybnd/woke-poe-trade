@@ -1,0 +1,1 @@
+- Craft: hover a mod that is on the item in the Prefixes or Suffixes list and its "on item" note becomes "✕ remove"; a click takes the mod off as a step you can undo. Fractured mods stay (PoE 1 and PoE 2).

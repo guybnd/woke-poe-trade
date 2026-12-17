@@ -312,6 +312,18 @@ describe('PoE 2 runes', () => {
 })
 
 describe('the full mod lists', () => {
+  // Its "on item" note removes it by hand (Guy, 18 Dec): the row names the item's own mod.
+  it('each row on the item carries that item mod, in PoE 1 and PoE 2', () => {
+    for (const { item, pool } of [p1.body, p2.ring]) {
+      for (const side of ['prefix', 'suffix'] as const) {
+        const on = modRows(item, pool, side, null, null).filter(r => r.state === 'on')
+        expect(on.length).toBeGreaterThan(0)
+        for (const r of on) expect(item.mods).toContain(r.onMod)
+        expect(modRows(item, pool, side, null, null).filter(r => r.state !== 'on').every(r => !r.onMod)).toBe(true)
+      }
+    }
+  })
+
   it('PoE 2 ring prefixes: on the item, can roll with chances that add to 1, blocked with a reason', () => {
     const { item, pool } = p2.ring
     const o = outcomeOf(item, pool, act(POE2_ACTIONS, 'exalt'))
