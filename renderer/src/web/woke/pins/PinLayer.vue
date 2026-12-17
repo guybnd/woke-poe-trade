@@ -4,6 +4,7 @@
       <DockPin v-if="s.dock" :host="s.dock.host" :extras="s.dock.extras" />
       <PobPin v-else-if="isPobPin(s.pin)" :pin="s.pin" />
       <AtlasPin v-else-if="s.pin.kind === 'atlas-tree'" :pin="s.pin" />
+      <ItemPricePin v-else-if="s.pin.kind === 'item-price'" :pin="s.pin" />
     </PinFrame>
   </template>
 </template>
@@ -15,11 +16,14 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { dockConfig, dockEntries, isDismissed } from '../dock/dock'
 import type { DockEntry } from '../dock/dock'
 import { hoverZonesMoved } from '../shared/hover'
-import { pins, place } from './pins'
+import { addPin, pins, place } from './pins'
+import { installDragToPin } from './drag-pin'
+import { itemTipRefOf } from '../ui/tooltip/item-tip'
 import type { Pin } from './pins'
 import PinFrame from './PinFrame.vue'
 import DockPin from './DockPin.vue'
 import PobPin from './PobPin.vue'
+import ItemPricePin from './ItemPricePin.vue'
 import { pinGame } from '../pob-builds/build-pins'
 import { activeGame } from '../game'
 
@@ -27,6 +31,9 @@ import { activeGame } from '../game'
 const AtlasPin = defineAsyncComponent(() => import('../atlas/AtlasPin.vue'))
 
 const wm = inject<WidgetManager>('wm')!
+
+// Drag an item row past its window's edge to pin it (drag-pin.ts).
+installDragToPin({ refOf: itemTipRefOf, game: () => activeGame.value, pin: addPin })
 
 // Nothing over the settings window or another exclusive window, like the dock.
 const blocked = computed(() => wm.widgets.value.some(w => w.wmZorder === 'exclusive' && w.wmWants === 'show'))
@@ -55,6 +62,8 @@ const shown = computed(() => pins.value.flatMap((pin, index): Shown[] => {
   if (isPobPin(pin) && pinGame(pin) !== activeGame.value) return []
   // The atlas tree is PoE 1's (Atlas strategies is a PoE 1 tool): never drawn over PoE 2.
   if (pin.kind === 'atlas-tree' && activeGame.value !== 'poe1') return []
+  // An item's price is its game's: a PoE 1 item isn't priced over PoE 2.
+  if (pin.kind === 'item-price' && pinGame(pin) !== activeGame.value) return []
   return [{ pin, index, dock: null }]
 }))
 // Pins move without changing size: tell main where their mouse zones went.
