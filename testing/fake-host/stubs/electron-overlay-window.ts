@@ -20,8 +20,10 @@ export const OverlayController = {
       if (game.focused) events.emit('focus')
     }, 10)
   },
+  // A fresh copy each time, as the real addon returns: a whole-window frame is
+  // handed to the OCR worker (transferred), which would empty the screen.
   screenshot (): Buffer {
-    return Buffer.from(game.screen.buffer, game.screen.byteOffset, game.screen.byteLength)
+    return Buffer.from(game.screen)
   },
   // The overlay takes focus: the game loses it.
   activateOverlay () {

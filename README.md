@@ -85,6 +85,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Mapping | Map mods | Danger strip on price check, map regex, and map scan (reads hovered maps on screen) |
 | Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
 | Mapping | Death recap | Where you died, and the mods of maps you checked |
+| Mapping | Runeshape scan | PoE 2: marks the gilded runes worth carrying and rates Island Rumours |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
 | Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |
 | Mapping | Atlas strategies | Atlas tree, Threads and regex per strategy |

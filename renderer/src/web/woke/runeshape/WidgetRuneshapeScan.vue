@@ -317,7 +317,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17);
-  border: 1px solid #c99a5b; color: #ffd76a; font-size: 10px; box-shadow: 0 0 4px #000;
+  border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); box-shadow: 0 0 4px #000;
 }
 .priceChip {
   position: absolute; transform: translate(calc(-100% - 6px), -50%);

@@ -27,7 +27,7 @@
     </div>
     <div class="flex items-center gap-2 text-sm" style="color: var(--w-dim);">
       How it decides
-      <w-info :text="'PoE 2 only. Reads the screen while it runs; you pick the runes yourself.\n- **Combinations panel:** each gilded rune is named from the reward beside it (the game\'s Combinations table), or from its glyph. A **gold glow** marks one worth carrying, a **green line** a new one, a **slash** one you carry already, and a **star** the best pick: from the row whose new runes add up to the most, its heaviest.\n- **Island Rumours:** each rumour gets its tier, the map it charts and what that holds; a star on the best.\n\nWeights and tiers are from RuneTracker. Needs Windows and the OCR files.'" />
+      <w-info :text="'Reads the screen while it runs (PoE 2); you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker. Needs Windows and the OCR files." />
     </div>
   </div>
 </template>
