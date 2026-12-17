@@ -12,7 +12,8 @@ async function firstBar (overlay: Overlay): Promise<{ row: Locator, bar: Locator
   const panel = overlay.widget('price-check')
   const bar = panel.locator('[data-roll-slider]:visible').first()
   await expect(bar).toBeVisible(SLOW)
-  const row = panel.locator('[data-pc-mod]', { has: bar }).first()
+  // The mod row around it (a `has:` locator from the panel would match no row).
+  const row = bar.locator('xpath=ancestor::*[@data-pc-mod][1]')
   return { row, bar }
 }
 
