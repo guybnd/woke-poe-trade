@@ -14,6 +14,32 @@ history:
     user: Agent
     date: '2026-12-17T06:42:13.132Z'
     comment: Created ticket.
+    id: a-2026-12-17t06-42-13-132z
+  - type: comment
+    user: Agent
+    comment: >-
+      Pick page: https://claude.ai/artifact/9jDz1WFsMM3apKxA8yCSAg. Six picks:
+      (1) is Runeshape / Uncharted Waters still in PoE 2 1.0 (Runes of Aldur
+      ended; Conquerors of Wraeclast opened 11 Dec), (2) when the scan runs, (3)
+      rune mark look, (4) rumour tags, (5) prices on reward rows, (6) where
+      weights and carried runes live. Mocks are drawn over RuneTracker's own
+      1080p and rumour test captures. Building starts once all are picked.
+    date: '2026-12-17T06:47:24.755Z'
+    id: c-2026-12-17t06-47-24-755z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-17T06:47:24.756Z'
+    comment: >-
+      Pick page: https://claude.ai/artifact/9jDz1WFsMM3apKxA8yCSAg. Six picks:
+      (1) is Runeshape / Uncharted Waters still in PoE 2 1.0 (Runes of Aldur
+      ended; Conquerors of Wraeclast opened 11 Dec), (2) when the scan runs, (3)
+      rune mark look, (4) rumour tags, (5) prices on reward rows, (6) where
+      weights and carried runes live. Mocks are drawn over RuneTracker's own
+      1080p and rumour test captures. Building starts once all are picked.
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** Port Guy's RuneTracker app (E:\Git\RuneshapePriceChecker) into Woke as a PoE 2-only scan mode built on the existing essence/map scan: gilded-rune marks in the Runeshape Combinations panel and tier marks on Island Rumours. Port the rune/rumour logic to TypeScript; drop the C# app's own capture, OCR, dashboard, updater and pricing, which Woke already has.
 
