@@ -17,17 +17,29 @@
       </div>
       <div v-if="menu.items.length" :class="$style.sep" role="separator" />
     </template>
+    <!-- Guy's pick A (2026-12-17): gold headings with an icon, every row's icon in a
+         small framed square (lit when on), numbers boxed at the right. -->
     <template v-for="(item, i) in menu.items" :key="i">
-      <div v-if="'separator' in item && item.heading" :class="[$style.heading, { [$style.first]: i === 0 }]" role="separator">{{ item.heading }}</div>
+      <div v-if="'separator' in item && item.heading" :class="[$style.heading, { [$style.first]: i === 0 }]" role="separator">
+        <i v-if="item.headingIcon ?? headingIcon(item.heading)" :class="[item.headingIcon ?? headingIcon(item.heading), $style.hic]" />{{ item.heading }}
+      </div>
       <div v-else-if="'separator' in item" :class="$style.sep" role="separator" />
+      <div v-else-if="'switch' in item" :class="$style.switch" role="radiogroup" data-menu-switch>
+        <button v-for="(o, j) in item.options" :key="j" type="button" role="menuitemradio" :aria-checked="o.on" :title="o.title"
+          :class="{ [$style.on]: o.on }" @click="o.action()">
+          <i v-if="o.icon" :class="o.icon" />{{ o.label }}
+        </button>
+      </div>
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
-        :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap }]"
+        :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap, [$style.lit]: item.checked }]"
         :title="item.title" @mouseenter="hl = i" @click="pick(item)">
-        <!-- An on/off line keeps its ✓ column, and its icon or art after it when it has one. -->
-        <i v-if="item.checked !== undefined" :class="[item.checked ? 'fas fa-check' : '', $style.ic, $style.check]" />
-        <img v-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" :class="$style.ic" alt="">
-        <i v-else-if="item.icon || item.checked === undefined" :class="[item.icon, $style.ic]" />
-        <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span></span>
+        <span :class="$style.sq" data-menu-icon>
+          <i v-if="item.checked" class="fas fa-check" />
+          <img v-else-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" alt="">
+          <i v-else :class="item.icon || autoIcon(item.label)" />
+        </span>
+        <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span><span v-if="item.note" :class="$style.note"> {{ item.note }}</span></span>
+        <span v-if="item.value" class="w-num" :class="$style.val" data-menu-value>{{ item.value }}</span>
         <WKbd v-if="item.keys" :keys="item.keys" :class="$style.keys" />
       </button>
     </template>
@@ -45,6 +57,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import WKbd from './WKbd.vue'
 import ToastRow from './ToastRow.vue'
 import { closeMenu, menuState, toasts, undoToast, type MenuEntry, type MenuItemAction } from './layer'
+import { autoIcon, headingIcon } from './menu-icons'
 import { snapGuides } from './snap'
 import { Host } from '@/web/background/IPC'
 
@@ -101,7 +114,7 @@ const menuPos = computed(() => {
 })
 
 function pick (item: MenuEntry) {
-  if ('separator' in item || item.disabled) return
+  if ('separator' in item || 'switch' in item || item.disabled) return
   closeMenu()
   item.action()
 }
@@ -120,14 +133,14 @@ function move (dir: 1 | -1) {
   for (let n = 0, i = start; n < items.length; n++) {
     i = (i + dir + items.length) % items.length
     const it = items[i]
-    if (!('separator' in it) && !it.disabled) { hl.value = i; return }
+    if (!('separator' in it) && !('switch' in it) && !it.disabled) { hl.value = i; return }
   }
 }
 
 // Left and Right walk the item strip; with no list under it, Up and Down too.
 function stripKey (e: KeyboardEvent): boolean {
   if (!menu.value?.item) return false
-  const listEmpty = !menu.value.items.some(it => !('separator' in it) && !it.disabled)
+  const listEmpty = !menu.value.items.some(it => !('separator' in it) && !('switch' in it) && !it.disabled)
   const dir = e.key === 'ArrowRight' || (listEmpty && e.key === 'ArrowDown') ? 1 : e.key === 'ArrowLeft' || (listEmpty && e.key === 'ArrowUp') ? -1 : 0
   if (!dir) return false
   const buttons = [...(menuEl.value?.querySelectorAll<HTMLButtonElement>('[data-strip] button:not(:disabled)') ?? [])]
@@ -179,9 +192,35 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   zoom: var(--w-ui-scale, 1);
 }
 .item {
-  display: flex; align-items: center; gap: var(--w-s2); width: 100%; height: var(--w-row-h);
-  padding: 0 var(--w-s2); border-radius: var(--w-r-sm); text-align: left; color: var(--w-fg);
+  display: flex; align-items: center; gap: 9px; width: 100%; height: calc(var(--w-row-h) + 2px);
+  padding: 0 var(--w-s2) 0 6px; border-radius: var(--w-r-sm); text-align: left; color: var(--w-fg);
 }
+/* The row's icon in a small framed square; lit when the row is on. */
+.sq {
+  width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 2px;
+  background: color-mix(in srgb, var(--w-panel-solid-base, #0a0806) 70%, var(--w-gold, var(--w-accent)) 6%);
+  border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 55%, transparent);
+  color: var(--w-gold, var(--w-accent)); font-size: calc(11px * var(--w-text-scale, 1));
+}
+.sq img { width: 18px; height: 18px; object-fit: contain; }
+.hl .sq { border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
+.lit .sq { background: var(--w-accent-soft); border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
+.danger .sq { color: var(--w-down); }
+.sq :global(.w-menu-dot) { font-size: 4px; opacity: .6; }
+.note { color: var(--w-dim); font-size: var(--w-fs-sm, var(--w-fs-md)); }
+/* A number the row sets, boxed so they line up down the menu. */
+.val {
+  flex: none; min-width: 2.6em; text-align: center; padding: 0 6px; line-height: 18px; border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 70%, transparent);
+  background: var(--w-well, var(--w-panel-2)); color: var(--w-gold-hi, var(--w-fg)); font-weight: 600;
+}
+/* One choice with several states: every state shows, the current one lit. */
+.switch { display: flex; margin: 2px 6px 6px; border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 80%, transparent); border-radius: 2px; overflow: hidden; }
+.switch button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 4px; color: var(--w-dim); }
+.switch button + button { border-left: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 80%, transparent); }
+.switch button:hover { color: var(--w-fg); background: var(--w-accent-soft); }
+.switch button.on { background: var(--w-accent-soft); color: var(--w-gold-hi, var(--w-accent)); box-shadow: inset 0 -2px 0 var(--w-gold, var(--w-accent)); }
+.switch i { font-size: calc(10px * var(--w-text-scale, 1)); }
 .item:disabled { opacity: 0.45; }
 .tall { height: auto; min-height: var(--w-row-h); padding-top: 4px; padding-bottom: 4px; }
 .hl { background: var(--w-accent-soft); }
@@ -189,10 +228,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
    framed in gold (WOKEPOET-1039): drawn as shadows, so no line grows or moves. */
 .item + .item:not(.hl) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--w-line) 75%, transparent); }
 .item.hl:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-gold, var(--w-accent)) 60%, transparent); }
-.ic { width: var(--w-icon-sm); height: var(--w-icon-sm); flex: none; display: inline-grid; place-items: center; font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-dim); }
 .label { flex: 1; }
 .keys { margin-left: var(--w-s3); }
-.danger, .danger .ic { color: var(--w-down); }
+.danger { color: var(--w-down); }
 .withItem { min-width: 320px; max-width: 420px; }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2) var(--w-s2); }
 .art { width: 22px; height: 22px; flex: none; object-fit: contain; }
@@ -208,11 +246,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .act:disabled { opacity: 0.4; }
 .sep { height: 1px; margin: var(--w-s1) 2px; background: var(--w-line); }
 .heading {
-  margin-top: var(--w-s1); padding: var(--w-s1) var(--w-s2) 2px; border-top: 1px solid var(--w-line);
-  font-size: var(--w-fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-dim);
+  display: flex; align-items: center; gap: 7px;
+  margin-top: 3px; padding: 7px var(--w-s2) 3px; border-top: 1px solid var(--w-line);
+  font-family: FontinSmallCaps, Georgia, serif; font-size: var(--w-fs-md); color: var(--w-gold, var(--w-accent));
 }
+.hic { font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-frame-hi, var(--w-accent)); }
 .heading.first { margin-top: 0; border-top: 0; }
-.check { color: var(--w-gold, var(--w-accent)); }
 .guide { position: fixed; z-index: 999; pointer-events: none; }
 .gx { top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--w-info); }
 .gy { left: 0; right: 0; height: 0; border-top: 1px dashed var(--w-info); }

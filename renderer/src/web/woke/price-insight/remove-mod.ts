@@ -86,5 +86,5 @@ export function removeMenu (f: StatFilter, stats: FilterOrGroup[], item: ParsedI
   if (f.removedMod) return [{ label: 'Put back on the item', action: () => restoreMod(f, stats, item) }]
   const side = removableSide(f, item)
   if (!side) return []
-  return [{ label: `Remove from item (search an empty ${side})`, action: () => removeMod(f, stats, item) }]
+  return [{ label: 'Remove from item', note: `empty ${side}`, icon: 'fas fa-eraser', title: `Search as if this mod weren't there: an empty ${side}`, action: () => removeMod(f, stats, item) }]
 }

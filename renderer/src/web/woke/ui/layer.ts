@@ -15,9 +15,23 @@ export type MenuEntry =
     wrap?: boolean // a long label wraps instead of being cut (a passive's effect)
     checked?: boolean // an on/off line: a ✓ column, then its icon or art if it has one
     title?: string // what the line does, on hover
+    value?: string // a number it sets, in a box at the right ("965"), not in the label
+    note?: string // a few dim words after the label ("empty prefix")
   }
-  // With a heading: a small title over the lines that follow it.
-  | { separator: true, heading?: string }
+  // With a heading: a small title over the lines that follow it, with its own
+  // icon (menu-icons.ts picks one from the words when none is given).
+  | { separator: true, heading?: string, headingIcon?: string }
+  // One choice with several states, as a switch (Guy's pick A, 2026-12-17):
+  // every state shows, the current one lit. A click keeps the menu open.
+  | { switch: true, options: MenuSwitchOption[] }
+
+export interface MenuSwitchOption {
+  label: string
+  icon?: string
+  on: boolean
+  action: () => void
+  title?: string
+}
 
 // The item a menu is about (pick C): its name, art and price at the top, then a
 // strip of big icon buttons for what any item can do (item-menu.ts).
@@ -70,6 +84,8 @@ export function openMenu (at: MouseEvent | { x: number, y: number, from?: Elemen
   menuState.value = { items, x, y, item: head, frame, anchor: target?.closest('[id^="widget-"]') ?? null }
 }
 export function closeMenu () { menuState.value = null }
+// Redraws the open menu after a switch changed its options in place.
+export function refreshMenu () { if (menuState.value) menuState.value = { ...menuState.value } }
 
 export interface Toast {
   id: number

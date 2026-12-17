@@ -1,0 +1,1 @@
+- Right-click menus: every line has an icon, headings are easier to read, the numbers a line sets sit in their own column, and the price check's Always / Never tick is one Auto / Always / Never switch.
