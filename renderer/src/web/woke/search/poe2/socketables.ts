@@ -177,6 +177,8 @@ function slotCard (slot: typeof SLOTS[number], kind: SocketKind | 'all' | null, 
 export function socketableLookup (list: readonly Socketable[]): Lookup {
   return (query, ctx) => {
     if (query.trim().length < 4) return []
+    // "unique crossbow" is the unique list's (lookups/unique-lists.ts).
+    if (/(^|\s)uniques?(\s|$)/i.test(query)) return []
     const { kind, slot, rest } = parseQuery(query)
     if (slot) {
       // A slot alone is a base search ("boots"): only with a kind or a stat.
