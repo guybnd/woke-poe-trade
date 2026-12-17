@@ -205,7 +205,10 @@ const tierColor = (rating: string) => TIER_COLORS[rating.trim().toUpperCase()] ?
 const pct = (v: number) => `${(v * 100).toFixed(3)}%`
 const rectStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.width), height: pct(r.height) })
 // Just before the reward's name, centred on its line.
-const chipStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y + r.height / 2) })
+// Right of the rows, in one column: past the widest reward text, so every
+// chip starts at the same place whatever its row says.
+const chipColumn = computed(() => Math.max(0, ...(combos.value ?? []).map(r => r.textRect.x + r.textRect.width)))
+const chipStyle = (r: Frac) => ({ left: pct(chipColumn.value), top: pct(r.y + r.height / 2) })
 // Beside the panel, on the rumour's own line.
 // Left of the panel, ending at its edge (as picked): over the atlas, never
 // past the screen's edge as the panel sits on the right.
@@ -439,7 +442,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); box-shadow: 0 0 4px #000;
 }
 .priceChip {
-  position: absolute; transform: translate(calc(-100% - 6px), -50%);
+  position: absolute; transform: translate(8px, -50%);
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px; border-radius: var(--w-r-sm);
   background: rgba(12, 10, 8, 0.92); border: 1px solid var(--w-line-strong);

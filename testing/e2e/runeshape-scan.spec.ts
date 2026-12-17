@@ -95,6 +95,12 @@ test('PoE 2: the best-paying reward is outlined green, its chip lit; chips read 
   // Big enough to read at a glance: at least 14px text.
   const px = await prices.first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))
   expect(px).toBeGreaterThanOrEqual(14)
+  // One column right of the rows: every chip starts at the same x, past the
+  // outlined reward text.
+  const lefts = await prices.evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)))
+  expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThanOrEqual(1)
+  const outline = (await page.locator('[data-testid="runeshape-best"]').first().boundingBox())!
+  expect(lefts[0]).toBeGreaterThanOrEqual(Math.round(outline.x + outline.width))
   await overlay.snap('runeshape best reward')
 })
 
