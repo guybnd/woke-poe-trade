@@ -172,7 +172,8 @@ test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away; not
   // An essence screen: none of the Expedition panels, so Essence scan reads it.
   await overlay.showScreen('screens/essence-real-25.png')
   await overlay.pressHotkey('Alt + Q')
-  await expect(overlay.widget('woke-essence-scan')).toContainText(/monolith|No essence labels/, { timeout: 20_000 })
+  // Its pins sit by each monolith on screen (the panel stays hidden in game).
+  await expect(overlay.page.locator('[data-testid="essence-once-pin"]').first()).toBeVisible({ timeout: 20_000 })
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
 })
 

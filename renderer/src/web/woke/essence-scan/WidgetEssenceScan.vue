@@ -74,7 +74,7 @@
     </Teleport>
     <Teleport to="body">
       <div v-if="onceLabels.length" :class="$style.layer">
-        <div v-for="(l, i) in onceLabels" :key="i" :class="[$style.pin, $style[l.rated.verdict]]"
+        <div v-for="(l, i) in onceLabels" :key="i" :class="[$style.pin, $style[l.rated.verdict]]" data-testid="essence-once-pin"
           :style="{ left: `${l.at.x * 100}%`, top: `${l.at.y * 100}%` }">
           <span :class="$style.tag">{{ VERDICT_LABEL[l.rated.verdict] }}</span>
           <WPrice :chaos="l.rated.totalChaos || null" :divine="divine" />
