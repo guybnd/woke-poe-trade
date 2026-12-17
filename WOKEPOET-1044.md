@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1044
 title: 'Runeshape scan: fold RuneTracker (rune + rumour marks) into Woke, PoE 2 only'
-status: Todo
+status: In Progress
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -87,8 +87,22 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-17T07:49:15.597Z'
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-17T08:15:42.245Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-17t08-15-42-245z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-17T08:15:42.245Z'
 swimlane: null
 needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-17T08:15:42.245Z'
+  expiresAt: '2026-12-17T08:45:42.245Z'
 ---
 > **TL;DR:** Port Guy's RuneTracker app (E:\Git\RuneshapePriceChecker) into Woke as a PoE 2-only "Runeshape scan" on the Essence scan model: a hotkey toggles it; it marks gilded runes in the Runeshape Combinations panel, prices reward rows, and rates Island Rumours in Uncharted Waters. Port Guy's rune/rumour logic to TypeScript; drop the C# app's own capture, OCR, dashboard, updater and pricing.
 
