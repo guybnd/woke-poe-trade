@@ -126,3 +126,12 @@ describe('bestPriceOf', () => {
     expect(bestPriceOf([null, null])).toBeNull()
   })
 })
+
+describe('rewardOf on a real 1440p read (Guy, no gilded runes)', () => {
+  it('names each reward for its price, rough OCR included', async () => {
+    const { rewardOf } = await import('@/web/woke/runeshape/runes')
+    const read = ['x Perfect Orb of Transmutation', 'x Perfect Orb of Augmentation', '3x Chaos Orb', '2x Chaos orb', '3x Orb of Alchemy', '3x Exalted orb', 'ix Ord of Alchemy', 'ix Chaos Orb', '2x Exalted orb']
+    const named = read.map(t => { const r = rewardOf(t); return r && `${r.quantity} ${r.name}` })
+    expect(named).toEqual(['1 Perfect Orb of Transmutation', '1 Perfect Orb of Augmentation', '3 Chaos Orb', '2 Chaos Orb', '3 Orb of Alchemy', '3 Exalted Orb', '1 Orb of Alchemy', '1 Chaos Orb', '2 Exalted Orb'])
+  })
+})

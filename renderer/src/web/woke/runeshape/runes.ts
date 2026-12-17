@@ -61,11 +61,12 @@ export function parseRewardText (text: string): { key: string, name: string, lev
   t = t.replace(/\(?\blevel\s*\d{1,2}\b\)?/ig, ' ').trim()
   let quantity = 0
   // OCR reads 0 as O and 1 as I or l in the stack size now and then.
-  const digits = (d: string) => Number(d.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1'))
-  const lead = /^\s*(\d[\dOoIl|]{0,2}|[Il|]\d{0,2})\s*[xX×]\s+/.exec(t)
+  // At 1440p a "1" also reads as "i", or drops out, leaving "x Chaos Orb".
+  const digits = (d: string) => Number(d.replace(/[Oo]/g, '0').replace(/[Iil|]/g, '1'))
+  const lead = /^\s*(\d[\dOoIl|]{0,2}|[Iil|]\d{0,2})?\s*[xX×]\s+/.exec(t)
   const trail = /\s+[xX×]\s*(\d[\dOoIl|]{0,2})\s*$/.exec(t)
   if (lead) {
-    quantity = digits(lead[1])
+    quantity = lead[1] ? digits(lead[1]) : 1
     t = t.slice(lead[0].length)
   } else if (trail) {
     quantity = digits(trail[1])
