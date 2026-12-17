@@ -84,7 +84,7 @@
         </div>
 
         <!-- The item as the game shows it, and the picked currency under it -->
-        <div :class="$style.left">
+        <div ref="leftEl" :class="$style.left" data-craft-left>
           <div
             :class="[$style.drop, held && $style.armed]"
             data-craft-drop
@@ -277,7 +277,7 @@
                         v-item-tip="{ name: essenceOf(r)! }"
                         :class="[$style.badge, $style.chip, $style.essTag]"
                         style="--tone: #c98bff"
-                        data-craft-row-essence><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" />Essence</span>
+                        data-craft-row-essence><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /><span :class="$style.essWord">Essence</span></span>
                       <span v-else :class="[$style.badge, $style.chip]" :style="{ '--tone': r.state === 'on' ? 'var(--w-up)' : 'var(--w-gold, #d9b25a)' }">{{ r.state === 'on' ? r.badge.replace(/^On item /, '') || 'On item' : r.range || r.badge }}</span>
                       <span :class="$style.rowText">
                         <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /><span
@@ -976,6 +976,27 @@ onMounted(() => {
   window.addEventListener('mousedown', noNav)
   window.addEventListener('click', closeMenu)
 })
+// The left column scrolls on its own (Guy, 17 Dec): it is as tall as the
+// window's visible part, so once it sticks its bottom is never out of reach.
+const leftEl = ref<HTMLElement | null>(null)
+let leftFit: ResizeObserver | null = null
+watch(leftEl, (el) => {
+  leftFit?.disconnect()
+  leftFit = null
+  if (!el) return
+  let box = el.parentElement
+  while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  if (!box) return
+  const scroller = box
+  const fit = () => {
+    const cs = getComputedStyle(scroller)
+    el.style.setProperty('--left-max', `${scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)}px`)
+  }
+  leftFit = new ResizeObserver(fit)
+  leftFit.observe(scroller)
+  fit()
+})
+onBeforeUnmount(() => leftFit?.disconnect())
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
@@ -1560,9 +1581,10 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .link { width: 8px; height: 1px; flex: none; background: var(--w-frame, var(--w-border)); }
 .stepOn { border-color: var(--w-frame-lit, var(--w-accent)); background: var(--w-chip-on, transparent); box-shadow: 0 0 0 1px var(--w-frame-lit, var(--w-accent)), 0 0 8px rgba(227, 183, 95, 0.35); }
 .stepAfter { opacity: 0.5; }
-.layout { display: grid; grid-template-columns: auto minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
+/* The left column a little narrower (Guy, 17 Dec): the mod rows get the room. */
+.layout { display: grid; grid-template-columns: auto minmax(18rem, 22rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
 /* The left column stays put while the mod lists scroll (Guy, 17 Dec, pick A). */
-.left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; position: sticky; top: 0; max-height: calc(92vh - 9rem); overflow-y: auto; scrollbar-width: thin; }
+.left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; position: sticky; top: 0; max-height: var(--left-max, calc(92vh - 9rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .log { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
 .logHead { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2); cursor: pointer; font-family: var(--w-head); font-size: var(--w-fs-md); color: var(--w-gold, #d9b25a); }
 .logRow { display: flex; align-items: center; gap: var(--w-s2); padding: 2px var(--w-s2); font-size: var(--w-fs-sm); text-align: left; border-top: 1px solid rgba(255, 255, 255, 0.04); }
@@ -1584,7 +1606,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .sideFull > .sideHead > span:first-child { opacity: 0.6; }
 .hoverRow { background: var(--w-row-fade, rgba(255, 255, 255, 0.06)); }
 .share { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--w-text-dim); }
-.shareBar { display: block; height: 4px; max-width: 2.4rem; border-radius: 1px; background: var(--w-gold-fade, #7a6340); flex: none; }
+.shareBar { display: block; height: 4px; max-width: 1.4rem; border-radius: 1px; background: var(--w-gold-fade, #7a6340); flex: none; }
 .tabRow { display: flex; align-items: flex-end; gap: var(--w-s2); flex-wrap: wrap; }
 .tabRow > :first-child { flex: none; }
 .searchBox { flex: 1; min-width: 18rem; display: flex; align-items: center; gap: 3px; flex-wrap: wrap; padding: 2px 4px 2px var(--w-s2); background: var(--w-well, rgba(0, 0, 0, 0.4)); border: 1px solid var(--w-well-line, var(--w-border)); border-radius: var(--w-r-sm); box-shadow: var(--w-well-shadow, none); }
@@ -1673,7 +1695,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .chip { --tone: var(--w-text-dim); justify-self: start; align-self: center; padding: 0 6px; border-radius: var(--w-r-pill, 999px); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }
 .rowWrap { display: flex; flex-direction: column; }
-.row { display: grid; grid-template-columns: 1em 5.4rem minmax(0, 1fr) 5rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 4px var(--w-s2); cursor: default; }
+/* Rows on one line where they can (Guy, 17 Dec): a narrow tier column, the chance as wide as it needs. */
+.row { display: grid; grid-template-columns: 1em 4.2rem minmax(0, 1fr) minmax(2.6rem, auto); gap: var(--w-s1) var(--w-s2); align-items: center; font-size: var(--w-fs-md); line-height: 1.3; padding: 3px var(--w-s1); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
 .listNote { margin-left: auto; font-family: var(--w-body, inherit); font-size: var(--w-fs-xs); white-space: nowrap; }
@@ -1682,7 +1705,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .onNote { justify-self: end; font-size: var(--w-fs-xs); color: var(--w-up); }
 .lockRow .rowText { color: var(--w-text-dim); }
 .lock { justify-self: end; color: #c9a070; font-size: var(--w-fs-xs); cursor: help; padding: 0 4px; }
-.essTag { display: inline-flex; align-items: center; gap: 3px; cursor: help; }
+.essTag { display: inline-flex; align-items: center; gap: 3px; cursor: help; max-width: 100%; }
+.essWord { overflow: hidden; text-overflow: ellipsis; }
 /* A group tab: the mods it excludes light up red while it's hovered. */
 .grpTab { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 4px; font-family: var(--w-num, inherit); font-size: var(--w-fs-xs); color: var(--w-text-dim); border: 1px solid var(--w-border); border-radius: var(--w-r-sm); cursor: help; vertical-align: 1px; }
 .grpTab:hover { color: #ff9a8a; border-color: #a04a40; }

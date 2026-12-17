@@ -217,3 +217,37 @@ for (const [game, fixture, name] of [
     await expect(win.locator('[data-craft-setup] [data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
   })
 }
+
+// Guy, 17 Dec: on a short window the left column scrolls on its own, down to
+// the last essence; and most mod rows fit on one line.
+for (const [game, fixture, name] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
+] as const) {
+  test(`Craft left column, ${game}: scrolls on its own; rows on one line`, async ({ overlay }) => {
+    await overlay.page.setViewportSize({ width: 1600, height: 700 })
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    await expect(win.locator('[data-craft-card]')).toContainText(name, SLOW)
+    const left = win.locator('[data-craft-left]')
+    const last = win.locator('[data-craft-essence-group]').last()
+    await expect(last).toBeAttached(SLOW)
+    // Scroll the window to its end, then the left column to its end: the last essence row is on screen.
+    const seen = await left.evaluate((el) => {
+      let box = el.parentElement
+      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      box!.scrollTop = 1e6
+      el.scrollTop = 1e6
+      return { scrolls: el.scrollHeight > el.clientHeight, bottom: el.getBoundingClientRect().bottom, view: box!.getBoundingClientRect().bottom }
+    })
+    expect(seen.scrolls).toBe(true)
+    expect(seen.bottom).toBeLessThanOrEqual(seen.view + 1)
+    const row = (await last.boundingBox())!
+    expect(row.y + row.height).toBeLessThanOrEqual(seen.view + 1)
+    await overlay.snap(`craft-left-scroll-${game}`)
+
+    // Most rows in the mod lists take one line.
+    const heights = await win.locator('[data-craft-list] [data-craft-row]').evaluateAll(rows => rows.map(r => r.getBoundingClientRect().height))
+    const one = Math.min(...heights)
+    expect(heights.filter(h => h < one * 1.5).length / heights.length).toBeGreaterThan(0.6)
+  })
+}
