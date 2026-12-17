@@ -514,7 +514,9 @@ body[data-woke-hidden] [data-w-panel] { display: none !important; }
   --w-cur-ns: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(90 16 16)'%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='black' opacity='.45' transform='translate(1 1)'/%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='%23c9a45a' stroke='%23fff1c9' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 16 16, ns-resize;
 }
 :root:not([data-woke-theme="classic"]) body { cursor: var(--w-cur, default); }
-:root:not([data-woke-theme="classic"]) #overlay-window :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]), textarea, [contenteditable="true"]) { cursor: text; }
+/* Text fields keep the text cursor over the inherited arrow; :where() so a field
+   with its own cursor (a roll box that drags: ↔) keeps that. */
+:where(:root:not([data-woke-theme="classic"]) #overlay-window :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]), textarea, [contenteditable="true"])) { cursor: text; }
 :root:not([data-woke-theme="classic"]) #overlay-window :is(button, a[href], [role="button"], [role="tab"], summary, .w-poe-line):not(:disabled):not([aria-disabled="true"]):not(.w-poe-line-text):not([data-no-glow]):hover {
   outline: 1px solid color-mix(in srgb, var(--w-gold, #c9a45a) 75%, transparent);
   outline-offset: -1px;

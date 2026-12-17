@@ -19,26 +19,28 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot(game === 'poe2' ? { game, patch: poe } : { patch: poe })
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareItem.txt' : 'items/rare-body-armour-tiers.txt')
     const win = overlay.page.locator('#price-window')
-    // A line not picked yet (a rare's wanted mods come picked, as rows).
-    const line = win.locator('.w-poe-line:not(.w-poe-hybrid)').first()
+    // A mod line not picked yet, else a picked row (a rare's wanted mods come
+    // picked; PoE 2's sample rare has nothing else). Both are clickable.
+    const line = win.locator(':is(.w-poe-line:not(.w-poe-hybrid), .w-poe-row)').first()
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)
     const lineCur = await line.evaluate(el => getComputedStyle(el).cursor)
-    const textCur = await line.locator('.w-poe-line-text').evaluate(el => getComputedStyle(el).cursor)
+    const textCur = await line.locator(':is(.w-poe-line-text, .w-poe-row-text)').first().evaluate(el => getComputedStyle(el).cursor)
     expect(body).toMatch(/^url\("data:image\/svg\+xml/)
     // The bug: the line was Windows' hand ("pointer"), the words on it our arrow.
     expect(lineCur).toMatch(/^url\("data:image\/svg\+xml/)
     expect(textCur).toBe(lineCur)
 
     // Hovering the line draws the gold outline; nothing moves.
+    const isLine = await line.evaluate(el => el.classList.contains('w-poe-line'))
     const before = await line.boundingBox()
     await line.hover()
-    await expect.poll(() => line.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid')
+    if (isLine) await expect.poll(() => line.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid')
     expect(await line.boundingBox()).toEqual(before)
 
     // A picked line's roll box drags sideways: the game-style ↔ arrow.
-    await line.click()
+    if (isLine) await line.locator('.w-poe-line-text').click()
     const roll = win.locator('.w-roll-input.w-poe-drag').first()
     await expect(roll).toBeVisible()
     const rollCur = await roll.evaluate(el => getComputedStyle(el).cursor)
