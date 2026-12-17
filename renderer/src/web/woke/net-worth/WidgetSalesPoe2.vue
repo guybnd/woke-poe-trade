@@ -23,7 +23,7 @@
       <div :class="$style.body">
         <WEmpty v-if="!league" icon="fas fa-coins">Pick a league under Settings › Game & league.</WEmpty>
         <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
-        <Poe2StashView v-else-if="view === 'stash'" :divine="divine">
+        <Poe2StashView v-else-if="view === 'stash'" :divine="divine" :config="config" :nw="nw" @view="config.poe2View = $event">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
@@ -97,6 +97,7 @@ import { useSaleLines } from './sale-lines'
 import { useGoto } from '../tab-bar/goto'
 import { askPoe2StashOn, loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
+import { usePoe2Ledger } from './poe2-ledger-store'
 import ListedView from './ListedView.vue'
 import AllowanceMeter from '../trade-allowance/AllowanceMeter.vue'
 import { syncNowLabel } from './poe2-stash'
@@ -161,6 +162,10 @@ const stashRunning = computed(() => poe2Stash.value?.running === true)
 const isElectron = Host.isElectron
 if (isElectron && poe2StashOn.value == null) askPoe2StashOn().catch(() => {})
 watch([started, league, stashOn], ([yes, id]) => { if (yes && Host.isElectron) loadPoe2Stash(id).catch(() => {}) }, { immediate: true })
+// The Stash view as PoE 1's window (pick A): values, the per-sync history
+// (a point for each sync seen once prices are in) and Per hour.
+const nw = usePoe2Ledger(props.config, league, computed(() => started.value && stashOn.value))
+onUnmounted(() => { nw.stop() })
 // Main enforces the 15-minute cooldown too; this only shows it.
 const coolingDown = computed(() => { const at = poe2Stash.value?.nextSyncAt; return at != null && at > Math.max(nowMinute.value, Date.now()) })
 const syncLabel = computed(() => syncNowLabel(poe2Stash.value?.nextSyncAt, Math.max(nowMinute.value, Date.now())))

@@ -80,6 +80,13 @@ export function ninjaEach (s: Sale): number | null {
   const p = of({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: 1, icon: s.icon, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links })
   return p && p.chaos > 0 && !overCardCap(p) ? p.chaos : null
 }
+// The same, with poe.ninja's day line (PoE 2 Net worth's 24h column and Price moves).
+export function ninjaWithGraph (s: Sale): { chaos: number, graph?: Array<number | null> } | null {
+  const of = priceOf.value
+  if (!of) return null
+  const p = of({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: 1, icon: s.icon, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links })
+  return p && p.chaos > 0 && !overCardCap(p) ? { chaos: p.chaos, ...(p.graph ? { graph: p.graph } : {}) } : null
+}
 // The same, with poe.ninja's thin-market flag (pending.ts confidence).
 export function ninjaPriced (s: Sale): { chaos: number, thin?: boolean } | null {
   const of = priceOf.value

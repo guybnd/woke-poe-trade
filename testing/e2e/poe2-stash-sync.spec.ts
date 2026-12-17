@@ -1,11 +1,14 @@
 // PoE 2 stash sync (experimental): turned on in Settings after its warning,
 // then Net worth in PoE 2 reads your public tabs from a fake PoE 2 trade site
 // (real, sanitised trade2 fetch replies) and values them. Each item row has
-// the item tooltip; Sync now then waits out its 15-minute cooldown.
+// the item tooltip; Sync now then waits out its 15-minute cooldown. The
+// Stash view is PoE 1's window (pick A, 2026-12-17): with two earlier syncs
+// in the history, the chart, Per hour, Since last sync, Where it is, the tab
+// labels and the item table show.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
-import { poe2League, routePoe2 } from './poe2-world'
+import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 
 const fetchFile = (name: string) => JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2', name), 'utf8')) as { result: Array<{ id: string }> }
 type Listing = { id: string, item: { baseType: string } }
@@ -37,6 +40,19 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
     }
     return null
   }
+  // Two earlier syncs in the history main keeps (poe2-stash-history.ts): the
+  // last one had 1 Uncut Skill Gem (Level 13) and 3 Inscribed Ultimatums.
+  const now = Date.now()
+  const histDir = path.join(fakeApp.opts.userData, 'woke-personal-poe2', 'poe2-stash')
+  fs.mkdirSync(histDir, { recursive: true })
+  fs.writeFileSync(path.join(histDir, `${POE2_LEAGUE}.history.json`), JSON.stringify({
+    version: 1,
+    league: POE2_LEAGUE,
+    points: [
+      { at: now - 2 * 3_600_000, chaos: 40, byKind: { Gems: 40 } },
+      { at: now - 3_600_000, chaos: 55, byKind: { Gems: 55 }, counts: { '5||Uncut Skill Gem (Level 13)': 1, '5||Inscribed Ultimatum': 3 } }
+    ]
+  }))
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
@@ -82,24 +98,42 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
   const panel = overlay.page.locator('[data-poe2-stash]')
   await expect(panel).toBeVisible()
-  await expect(panel).toContainText('Only public tabs are read')
   const syncNow = overlay.page.locator('[data-poe2-stash-sync]')
   await syncNow.click()
 
-  // The tabs from the real replies: 4Q, gem, chance and the ring tabs.
+  // The tabs from the real replies, as PoE 1's tab labels: 4Q, gem, chance and the ring tabs.
   const tabs = panel.locator('[data-poe2-stash-tab]')
   await expect(tabs.filter({ hasText: 'gem' })).toHaveCount(1, { timeout: 30_000 })
   await expect(panel.locator('[data-poe2-stash-total]')).toBeVisible()
-  await expect(panel).toContainText('20 items in')
-  await tabs.filter({ hasText: '4Q' }).click()
-  await tabs.filter({ hasText: 'gem' }).click()
-  const rows = panel.locator('[data-poe2-stash-row]')
-  await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(1)
+  // Only public tabs are read: a cue, its sentence on hover.
+  const cues = panel.locator('[data-poe2-stash-note]')
+  await expect(cues).toContainText('public tabs')
+  await expect(cues.locator('[title*="Only public tabs are read"]')).toHaveCount(1)
+  // PoE 1's item table, each row with its item tooltip. Nothing in this
+  // stash has a poe.ninja price (rare rings, uncut gems): listed once Show
+  // is clicked.
+  const rows = panel.locator('[data-nw-row]')
+  await expect(rows).toHaveCount(0)
+  await expect(panel.locator('[data-poe2-unpriced]')).toContainText('18 no price')
+  await panel.locator('[data-poe2-unpriced] button').click()
   await expect(rows.filter({ hasText: 'Uncut Skill Gem' }).first()).toBeVisible()
-  // Unpriced items say so (a rare shows its name: the Sapphire Ring); every
-  // row's name has the item tooltip.
-  await expect(rows.filter({ hasText: 'Phoenix Turn' })).toContainText('no note')
+  await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(1)
   await expect(rows.first().locator('[data-item-tip]')).toHaveCount(1)
+  // A tab label filters the table.
+  await tabs.filter({ hasText: 'gem' }).click()
+  await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(0)
+  await expect(rows.filter({ hasText: 'Uncut Skill Gem' }).first()).toBeVisible()
+  await panel.getByRole('button', { name: 'All tabs' }).click()
+
+  // This sync joined the two in the history: the chart draws, and Since
+  // last sync names what came and went.
+  await expect(panel.locator('[data-poe2-chart] svg').first()).toBeVisible({ timeout: 15_000 })
+  const since = panel.locator('[data-poe2-since]')
+  await expect(since.locator('[data-poe2-change]').filter({ hasText: '+1 Uncut Skill Gem (Level 13)' })).toHaveCount(1)
+  await expect(since.locator('[data-poe2-change]').filter({ hasText: '−2 Inscribed Ultimatum' })).toHaveCount(1)
+  await expect(since.locator('[data-poe2-change] [data-item-tip]').first()).toBeVisible()
+  await expect(panel.locator('[data-poe2-per-hour]')).toContainText('Per hour')
+  await expect(panel.locator('[data-poe2-where] [data-poe2-kind]').first()).toBeVisible()
   await expect(overlay.page.locator('[data-poe2-stash-read]')).toContainText('from the trade site')
   // Sync now waits 15 minutes after a sync.
   await expect(syncNow).toBeDisabled()
@@ -107,5 +141,9 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await overlay.snap('poe2 stash after a sync')
   // One search per category kept, none for those left out.
   expect(searches).toEqual(['accessory', 'gem', 'map'])
-  await expect(panel).toContainText('not counted (left out in Settings)')
+  await expect(cues).toContainText('not counted (left out in Settings)')
+  // The history file now holds this sync too, with its counts.
+  const hist = JSON.parse(fs.readFileSync(path.join(histDir, `${POE2_LEAGUE}.history.json`), 'utf8')) as { points: Array<{ counts?: Record<string, number> }> }
+  expect(hist.points).toHaveLength(3)
+  expect(hist.points[2].counts?.['5||Uncut Skill Gem (Level 13)']).toBe(2)
 })

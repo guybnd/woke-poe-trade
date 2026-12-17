@@ -81,6 +81,9 @@ const props = defineProps<{
   total?: number
   // Each and Total in divines or chaos: a click on the header's icon swaps.
   units?: { each?: 'd' | 'c', total?: 'd' | 'c' }
+  // A row's own tooltip (PoE 2: the synced item, with its mods); left out or
+  // null: the item by name.
+  tipOfLine?: (l: ValuedLine) => ItemTipRef | null
 }>()
 const emit = defineEmits<{
   (e: 'clear'): void
@@ -205,6 +208,9 @@ function tipOf (l: ValuedLine): ItemTipRef {
           ? `Price held: poe.ninja's ${ninja} is ${HOLD_RATIO}× or more its usual price this week`
           : `Price held: poe.ninja's jumped to ${ninja} in a thin market`
   const note = [tabs.length ? `In ${tabs.join(', ')}` : '', held ?? ''].filter(Boolean).join('. ')
+  // A row's own item (PoE 2's synced gear, with its mods), or by name.
+  const own = props.tipOfLine?.(l)
+  if (own) return { ...own, count: l.count, note: note || undefined }
   return lineTip(l, l.count, note || undefined)
 }
 // ---------- your price, ignore (the row menu) ----------

@@ -347,6 +347,8 @@ export interface WokeOps {
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
   'poe2-stash': Op<{ league?: string, read?: 'manual' | 'none' }, Json>
+  // Net worth's PoE 2 history: read, or add a sync's priced point.
+  'poe2-stash-history': Op<{ league: string, point?: Json }, Json>
   'poe2-stash-sync-set': Op<{ on: boolean }, { on: boolean }>
   // Pause the sync: minutes > 0 pauses that long, 0 resumes, none reads.
   'poe2-stash-sync-pause': Op<{ minutes?: number } | NoArgs, { pausedUntil: number | null }>

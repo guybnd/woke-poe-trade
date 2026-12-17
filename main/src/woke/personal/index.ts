@@ -74,7 +74,7 @@ export const READER_OPS = [
   'stash-auth-status', 'stash-sign-in', 'stash-sign-out', 'stash-reader-config',
   'stash-reader-status', 'stash-reader-read', 'stash-cache',
   'stash-tab-list', 'stash-tab-choice', 'stash-tab-set-save', 'stash-tab-set-delete',
-  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-sync-set', 'poe2-sync-exclusions', 'poe2-stash-sync-pause'
+  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-history', 'poe2-stash-sync-set', 'poe2-sync-exclusions', 'poe2-stash-sync-pause'
 ] as const
 export type ReaderOp = typeof READER_OPS[number]
 
@@ -404,6 +404,14 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
         run?.done.catch((e: Error) => ctx.logger.write(`warn [poe2-stash] ${e.message}`))
       }
       return await poe2Stash.read(league, poe2Account(), 'none')
+    },
+    // Net worth's PoE 2 history (poe2-stash-history.ts): read, or add the
+    // point the overlay priced for a sync.
+    'poe2-stash-history': async (args) => {
+      if (!poe2StashOn()) return { off: true }
+      const league = typeof args?.league === 'string' && args.league ? args.league : null
+      if (!league) return null
+      return await poe2Stash.history(league, args?.point)
     },
     // Categories the sync leaves out: read (no args) or set (exclude).
     'poe2-sync-exclusions': async (args) => {

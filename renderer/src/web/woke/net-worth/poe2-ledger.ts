@@ -1,0 +1,230 @@
+// PoE 2 Net worth (pick A, 2026-12-17): the synced public tabs (poe2-stash.ts)
+// as PoE 1's window shows a stash: item table lines, value by kind, and the
+// per-sync history (main's poe2-stash-history.ts) for the chart, Per hour and
+// Since last sync. Pure: no Vue, no requests.
+import type { Category } from '../shared/price-trust'
+import type { ValuedLine } from './valuation'
+import type { SeriesPoint } from './ledger'
+import type { ReadPoint } from './play-time'
+import type { Poe2StashItem } from './poe2-stash'
+
+// ---------- what kind of item ----------
+
+// The art's path inside a poecdn icon URL (".../gen/image/<base64 json>/..."):
+// "2DItems/Currency/Runes/StrengthRune". '' when it can't be read.
+export function iconPath (icon: string | undefined): string {
+  const m = /\/gen\/image\/([^/]+)\//.exec(icon ?? '')
+  if (!m) return ''
+  try {
+    const s = m[1].replace(/-/g, '+').replace(/_/g, '/')
+    const json = typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('binary')
+    const f = /"f":"([^"]+)"/.exec(json)
+    return f ? f[1] : ''
+  } catch {
+    return ''
+  }
+}
+
+// Where it is: the kinds a PoE 2 stash holds, most of them currency to the
+// trade site (runes, essences, soul cores...), told apart by their art.
+const KIND_RULES: Array<[RegExp, string]> = [
+  [/\/Runes\/|SoulCore|Talisman/i, 'Runes'],
+  [/\/Essence\//i, 'Essences'],
+  [/PrecursorTablet/i, 'Tablets'],
+  [/\/Abyss\//i, 'Abyss'],
+  [/Expedition/i, 'Expedition'],
+  [/\/Breach\//i, 'Breach'],
+  [/Distilled|Delirium/i, 'Delirium'],
+  [/Ritual|Omen/i, 'Ritual'],
+  [/Sanctum|Ultimatum|Barya/i, 'Trials']
+]
+const CATEGORY_KINDS: Record<string, string> = {
+  weapon: 'Gear', armour: 'Gear', accessory: 'Gear', flask: 'Gear', jewel: 'Jewels', gem: 'Gems', map: 'Waystones', card: 'Cards', 'sanctum.relic': 'Trials'
+}
+
+export function kindOf (item: Pick<Poe2StashItem, 'icon' | 'category' | 'frameType'>): string {
+  const p = iconPath(item.icon)
+  for (const [re, kind] of KIND_RULES) if (re.test(p)) return kind
+  if (item.category && item.category !== 'currency') return CATEGORY_KINDS[item.category] ?? 'Other'
+  if (item.frameType === 4) return 'Gems'
+  if (item.frameType === 5 || item.category === 'currency' || /\/Currency\//i.test(p)) return 'Currency'
+  return 'Other'
+}
+
+// PoE 1's five categories, for the chart's By kind colours and the table.
+export function categoryOfKind (kind: string): Category {
+  switch (kind) {
+    case 'Currency': return 'currency'
+    case 'Tablets': case 'Breach': case 'Delirium': case 'Ritual': case 'Trials': return 'fragments'
+    case 'Cards': return 'cards'
+    case 'Gear': case 'Jewels': case 'Gems': return 'gear'
+    default: return 'other'
+  }
+}
+
+// ---------- the item table ----------
+
+// Currency and cards stack into one row by name; anything else is its own
+// item (each has its own mods and tooltip).
+export function lineKey (i: Pick<Poe2StashItem, 'id' | 'frameType' | 'typeLine' | 'name'>): string {
+  return i.frameType === 5 || i.frameType === 6 ? `${i.frameType}|${i.name}|${i.typeLine}` : `id|${i.id}`
+}
+
+export interface Poe2Priced { chaos: number, graph?: Array<number | null> }
+export type PricedOf = (item: Poe2StashItem) => Poe2Priced | null
+
+export interface Poe2Prefs {
+  // Your own price for one, in chaos, by line key.
+  mine?: Record<string, number>
+  // Lines left out of the totals.
+  ignored?: readonly string[]
+}
+
+export interface Poe2Ledger {
+  lines: ValuedLine[]
+  // The first item of each line (its tooltip, kind).
+  first: Map<string, Poe2StashItem>
+  chaos: number
+  unpriced: number
+  ignored: number
+  byKind: Record<string, number>
+  // Line count and value by kind (Where it is), biggest first, with the
+  // icon of its most valuable line.
+  kinds: Array<{ kind: string, chaos: number, icon: string }>
+  tabs: Array<{ name: string, count: number, chaos: number }>
+}
+
+export function poe2Ledger (items: readonly Poe2StashItem[], priced: PricedOf, prefs: Poe2Prefs = {}): Poe2Ledger {
+  const ignored = new Set(prefs.ignored ?? [])
+  const byKey = new Map<string, { item: Poe2StashItem, count: number, tabs: string[], priced: Poe2Priced | null }>()
+  const tabs = new Map<string, { name: string, count: number, chaos: number }>()
+  for (const item of items) {
+    const key = lineKey(item)
+    const tab = item.tab || 'Unnamed tab'
+    let g = byKey.get(key)
+    if (!g) { g = { item, count: 0, tabs: [], priced: priced(item) }; byKey.set(key, g) }
+    g.count += Math.max(1, item.stack)
+    if (!g.tabs.includes(tab)) g.tabs.push(tab)
+    let t = tabs.get(tab)
+    if (!t) { t = { name: tab, count: 0, chaos: 0 }; tabs.set(tab, t) }
+    t.count++
+  }
+  const lines: ValuedLine[] = []
+  const first = new Map<string, Poe2StashItem>()
+  const byKind: Record<string, number> = {}
+  const top = new Map<string, { chaos: number, icon: string }>()
+  let chaos = 0
+  let unpriced = 0
+  let out = 0
+  for (const [key, g] of byKey) {
+    const ninja = g.priced?.chaos ?? null
+    const mine = prefs.mine?.[key]
+    const unit = mine != null && mine >= 0 ? mine : ninja
+    const kind = kindOf(g.item)
+    const state = ignored.has(key) ? 'ignored' as const : unit == null || !(unit > 0) ? 'unpriced' as const : undefined
+    const value = unit != null && unit > 0 ? unit * g.count : 0
+    const line: ValuedLine = {
+      key,
+      name: g.item.name || g.item.typeLine,
+      icon: g.item.icon ?? '',
+      category: categoryOfKind(kind),
+      count: g.count,
+      unitChaos: unit ?? 0,
+      chaos: value,
+      tabs: g.tabs,
+      tabIds: g.tabs,
+      frame: g.item.frameType,
+      tipName: g.item.name || g.item.typeLine,
+      ...(g.priced?.graph ? { graph: g.priced.graph } : {}),
+      ...(mine != null ? { mine: true } : {}),
+      ninjaChaos: ninja,
+      ...(state ? { state } : {})
+    }
+    lines.push(line)
+    first.set(key, g.item)
+    if (state === 'ignored') { out++; continue }
+    if (state === 'unpriced') { unpriced++; continue }
+    chaos += value
+    byKind[kind] = (byKind[kind] ?? 0) + value
+    const best = top.get(kind)
+    if (!best || value > best.chaos) top.set(kind, { chaos: value, icon: line.icon })
+    for (const t of g.tabs) tabs.get(t)!.chaos += value / g.tabs.length
+  }
+  const kinds = Object.entries(byKind).map(([kind, c]) => ({ kind, chaos: c, icon: top.get(kind)?.icon ?? '' })).sort((a, b) => b.chaos - a.chaos)
+  return { lines, first, chaos, unpriced, ignored: out, byKind, kinds, tabs: [...tabs.values()].sort((a, b) => b.chaos - a.chaos || a.name.localeCompare(b.name)) }
+}
+
+// ---------- history ----------
+
+export interface Poe2HistoryPoint {
+  at: number
+  chaos: number
+  // The divine rate then, so the chart's line keeps that day's divines.
+  divine?: number
+  byKind: Record<string, number>
+  counts?: Record<string, number>
+}
+
+// Counts by line, for Since last sync: every line but those left out.
+export function countsOf (l: Poe2Ledger): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const x of l.lines) if (x.state !== 'ignored') out[x.key] = x.count
+  return out
+}
+
+export function pointOf (at: number, l: Poe2Ledger, divine: number | null): Poe2HistoryPoint {
+  return { at, chaos: l.chaos, ...(divine ? { divine } : {}), byKind: { ...l.byKind }, counts: countsOf(l) }
+}
+
+// The chart's points, oldest first, in divines (each at its own day's rate,
+// or today's when it wasn't kept).
+export function seriesOf (points: readonly Poe2HistoryPoint[], divine: number | null): SeriesPoint[] {
+  const out: SeriesPoint[] = []
+  let prev: number | null = null
+  for (const p of points) {
+    const rate = p.divine ?? divine
+    if (!rate) continue
+    const byCategory: Record<Category, number> = { currency: 0, fragments: 0, cards: 0, gear: 0, other: 0 }
+    for (const [k, c] of Object.entries(p.byKind)) byCategory[categoryOfKind(k)] += c / rate
+    const div = p.chaos / rate
+    out.push({ at: p.at, div, byCategory, netDiv: prev == null ? null : div - prev, top: [], daily: false })
+    prev = div
+  }
+  return out
+}
+
+// Each sync's gain over the one before, for Per hour (play-time.ts playRate).
+export function readPointsOf (points: readonly Poe2HistoryPoint[]): ReadPoint[] {
+  return points.map((p, i) => ({ at: p.at, netChaos: i ? p.chaos - points[i - 1].chaos : null }))
+}
+
+export interface SyncChange {
+  key: string
+  name: string
+  icon: string
+  frame: number
+  delta: number
+  chaos: number
+}
+
+// What came in and went out between the last two syncs, valued at today's
+// prices, biggest first. null: no sync before to compare with.
+export function sinceLastSync (points: readonly Poe2HistoryPoint[], l: Poe2Ledger, readAt: number | null): { chaos: number, changes: SyncChange[] } | null {
+  const i = readAt == null ? -1 : points.findIndex(p => p.at === readAt)
+  const now = i >= 0 ? points[i] : null
+  const before = i > 0 ? points[i - 1] : null
+  if (!now?.counts || !before?.counts) return null
+  const lines = new Map(l.lines.map(x => [x.key, x]))
+  const keys = new Set([...Object.keys(now.counts), ...Object.keys(before.counts)])
+  const changes: SyncChange[] = []
+  for (const key of keys) {
+    const delta = (now.counts[key] ?? 0) - (before.counts[key] ?? 0)
+    if (!delta) continue
+    const line = lines.get(key)
+    // Gone since (sold, used): no line to name it, so not listed.
+    if (!line) continue
+    changes.push({ key, name: line.name, icon: line.icon, frame: line.frame, delta, chaos: line.state ? 0 : delta * line.unitChaos })
+  }
+  changes.sort((a, b) => Math.abs(b.chaos) - Math.abs(a.chaos) || a.name.localeCompare(b.name))
+  return { chaos: now.chaos - before.chaos, changes }
+}

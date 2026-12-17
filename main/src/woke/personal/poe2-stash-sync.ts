@@ -15,6 +15,8 @@
 import path from 'path'
 import { gameDataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
+import { addPoint, cleanPoint, readHistory } from './poe2-stash-history'
+import type { Poe2History } from './poe2-stash-history'
 import type { LimiterOptions } from './rate-limit'
 import { POE_SITE } from './stash-reader'
 import type { Fetcher, HttpReply } from './stash-reader'
@@ -397,6 +399,20 @@ export class Poe2StashSync {
     this.gate = { ...await this.readGate(), ...patch }
     const g = this.gate
     await queued(async () => { await writeAtomic(this.gateFile(), JSON.stringify(g)) }).catch(() => {})
+  }
+
+  // Net worth's history: one point per sync, priced by the overlay
+  // (poe2-stash-history.ts). With `point`, it is added first.
+  async history (league: string, point?: unknown): Promise<Poe2History> {
+    const file = path.join(this.dir(), `${leagueName(league)}.history.json`)
+    return await queued(async () => {
+      const h = readHistory(await readJson(file), league)
+      const p = point === undefined ? null : cleanPoint(point)
+      if (!p) return h
+      const next = addPoint(h, p)
+      await writeAtomic(file, JSON.stringify(next))
+      return next
+    })
   }
 
   async cache (league: string, account: string | null): Promise<Poe2StashCache | null> {

@@ -1,8 +1,12 @@
 <template>
   <div :class="$style.body" data-poe2-stash>
-    <section :class="$style.head">
-      <span :class="$style.total" class="w-num" data-poe2-stash-total>{{ amount(grouped.total) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span>
-      <span class="w-dim text-xs">{{ items.length.toLocaleString('en') }} {{ items.length === 1 ? 'item' : 'items' }} in {{ grouped.tabs.length }} public {{ grouped.tabs.length === 1 ? 'tab' : 'tabs' }}<template v-if="grouped.unpriced"> · {{ grouped.unpriced }} without a poe.ninja price</template></span>
+    <!-- Summary line, as PoE 1's: total, today, per hour, sold today, priced in tabs. -->
+    <section :class="$style.summary">
+      <span :class="$style.total" class="w-num" data-poe2-stash-total>{{ amount(nw.ledger.value.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span>
+      <span v-if="today != null" class="w-num" :class="tone(today)" title="Since the last sync before today" data-poe2-today>{{ signed(today) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</span>
+      <span v-if="rateNow != null" class="w-num" :class="tone(rateNow)" data-poe2-rate>{{ signed(rateNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" />/h <span class="w-dim">{{ rateWindow }}</span></span>
+      <button v-if="soldToday.count" type="button" class="w-num" :class="$style.gold" :title="`${soldToday.count} ${soldToday.count === 1 ? 'sale' : 'sales'} today. Click for the Sales view`" @click="emit('view', 'sales')">Sold {{ amount(soldToday.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</button>
+      <button v-if="priced.count" type="button" class="w-num" :class="$style.gold" :title="`${priced.count} ${priced.count === 1 ? 'item' : 'items'} with a price note in your public tabs. Click for the Listed view`" data-poe2-priced @click="emit('view', 'listed')"><i class="fas fa-globe" :class="$style.pub" />Priced {{ amount(priced.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></button>
       <span class="grow" />
       <slot name="head" />
     </section>
@@ -14,72 +18,168 @@
     <WEmpty v-if="!items.length" icon="fas fa-box-open">
       {{ running ? 'Reading your public tabs…' : 'Nothing read yet. Press Sync now.' }}
     </WEmpty>
-    <div v-else :class="$style.scroll">
-      <template v-for="t in grouped.tabs" :key="t.name">
-        <button type="button" :class="$style.tab" :aria-expanded="open.has(t.name)" data-poe2-stash-tab @click="toggle(t.name)">
-          <i :class="['fas', open.has(t.name) ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />
-          <span class="w-trunc" :class="$style.tabName">{{ t.name }}</span>
-          <span class="w-dim text-xs w-num">{{ t.count }}<template v-if="t.unpriced"> · {{ t.unpriced }} unpriced</template></span>
-          <span :class="$style.pub" class="text-xs">public</span>
-          <b class="w-num" :class="$style.tabValue">{{ amount(t.value) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b>
-        </button>
-        <template v-if="open.has(t.name)">
-          <div v-for="l in t.lines.slice(0, limitOf(t.name))" :key="l.item.id" class="w-line" :class="$style.line" data-poe2-stash-row>
-            <span :class="$style.name"><img v-if="l.item.icon" :src="l.item.icon" alt="" :class="$style.icon"><span v-item-tip="tipOf(l.item)" class="w-trunc w-line-name" :style="{ color: colourOf(l.item.frameType) }">{{ nameOf(l.item) }}</span></span>
-            <span class="w-num w-dim text-xs" :title="l.item.ask ? 'The price note in your tab' : 'No price note'">{{ l.item.ask ? `${fmt(l.item.ask.amount)} ${saleUnit(l.item.ask.currency)}` : 'no note' }}</span>
-            <span class="w-num" :class="$style.value">{{ l.value == null ? '—' : amount(l.value) }}</span>
+    <template v-else>
+      <!-- Chart | Per hour (PoE 1's halves). -->
+      <section :class="$style.halves">
+        <div :class="$style.box" data-poe2-chart>
+          <div :class="$style.boxHead"><span :class="$style.caps">Stash</span><span class="w-dim text-xs w-num">{{ nw.series.value.length }} {{ nw.series.value.length === 1 ? 'sync' : 'syncs' }}</span></div>
+          <LedgerChart v-if="nw.series.value.length > 1" :series="nw.series.value" axes mode="total" :goal-div="null" :height="96" :sales="chartSales" />
+          <div v-else class="w-dim text-xs" :class="$style.wait" data-poe2-chart-wait>The line starts here: one point per sync, from this one on.</div>
+        </div>
+        <div :class="$style.box" data-goto-spot="per-hour" data-poe2-per-hour>
+          <div :class="$style.boxHead">
+            <span :class="$style.caps">Per hour</span>
+            <WSegmented :model-value="rateWindow" :options="WINDOW_OPTIONS" title="The time Per hour counts" @update:model-value="setWindow($event as RateWindow)" />
           </div>
-          <button v-if="t.lines.length > limitOf(t.name)" type="button" class="w-dim text-xs" :class="$style.more" @click="more(t.name)">{{ t.lines.length - limitOf(t.name) }} more</button>
-        </template>
-      </template>
-    </div>
+          <div :class="$style.tiles">
+            <div :title="rateTipText"><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateNow)]" class="w-num" data-rate-big><template v-if="rateNow != null">{{ signed(rateNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" />/h</template><template v-else-if="rate.hubOnly">No maps</template><template v-else>—</template></b></div>
+            <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rate.maps }}</b></div>
+            <div title="The stash change in this window, from sync to sync"><span :class="$style.caps">Stash</span><b class="w-num" :class="tone(rate.chaos)">{{ signed(toUnit(rate.chaos)) }}</b></div>
+            <div><span :class="$style.caps">Played</span><b class="w-num">{{ span(rate.playMs) }}</b></div>
+          </div>
+          <template v-if="splitTotal > 0">
+            <div :class="$style.split"><span v-for="x in splitParts" :key="x.id" :class="$style[x.id]" :style="{ flexGrow: x.ms }" :title="`${x.label}: ${span(x.ms)}`" /></div>
+            <div :class="$style.legend"><span v-for="x in splitParts" :key="x.id"><i :class="$style[x.id]" />{{ x.short }} {{ span(x.ms) }}</span></div>
+          </template>
+          <div v-else class="w-dim text-xs">Per hour needs two syncs with play between them.</div>
+        </div>
+      </section>
 
-    <div class="w-dim text-xs" :class="$style.note" data-poe2-stash-note>
-      Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings.
-      <template v-if="excludedNote"><br><span data-poe2-stash-excluded>{{ excludedNote }}</span></template>
-      <template v-if="rest"><br>{{ rest }}</template>
+      <!-- Since last sync | Sold + Where it is | Price moves (PoE 1's columns). -->
+      <section :class="$style.cols">
+        <div data-poe2-since>
+          <div :class="$style.sideHead"><span :class="$style.caps">Since last sync</span><b v-if="nw.since.value" class="w-num" :class="tone(nw.since.value.chaos)">{{ signed(toUnit(nw.since.value.chaos)) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
+          <template v-if="nw.since.value?.changes.length">
+            <div v-for="c in nw.since.value.changes.slice(0, 8)" :key="c.key" :class="$style.line" data-poe2-change>
+              <img v-if="c.icon" :src="c.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />
+              <span v-item-tip="tipOfKey(c.key, Math.abs(c.delta))" class="w-trunc" :style="{ color: colourOf(c.frame) }">{{ c.delta > 0 ? '+' : '−' }}{{ formatAmount(Math.abs(c.delta)) }} {{ c.name }}</span>
+              <span class="w-num" :class="tone(c.chaos)">{{ c.chaos ? signed(toUnit(c.chaos)) : '—' }}</span>
+            </div>
+          </template>
+          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : 'Shows from the second sync on.' }}</div>
+        </div>
+        <div>
+          <div v-if="recentSales.length" data-poe2-sold>
+            <div :class="$style.sideHead"><span :class="$style.caps">Sold</span><span class="w-num text-xs w-dim">{{ sales.length }}</span></div>
+            <div v-for="s in recentSales" :key="s.id" :class="$style.line" data-side-sale>
+              <img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />
+              <span v-item-tip="saleTip(s)" class="w-trunc" :style="{ color: colourOf(s.frameType) }">{{ saleName(s) }}</span>
+              <span class="w-num" :class="$style.gold">{{ fmt(s.price.amount) }} {{ saleUnit(s.price.currency) }}</span>
+            </div>
+            <button type="button" :class="$style.allSales" @click="emit('view', 'sales')">All sales ›</button>
+          </div>
+          <div :class="$style.where" data-poe2-where>
+            <div :class="$style.sideHead"><span :class="$style.caps">Where it is</span></div>
+            <button v-for="k in nw.ledger.value.kinds" :key="k.kind" type="button" :class="[$style.catRow, { [$style.catOn]: kind === k.kind }]"
+              :aria-pressed="kind === k.kind" data-poe2-kind @click="kind = kind === k.kind ? null : k.kind">
+              <span :class="$style.catName"><img v-if="k.icon" :src="k.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />{{ k.kind }}</span><i :style="{ width: Math.max(2, k.chaos / (topKind || 1) * 100) + '%' }" /><b class="w-num">{{ amount(k.chaos) }}</b>
+            </button>
+          </div>
+        </div>
+        <div data-poe2-moves>
+          <div :class="$style.sideHead"><span :class="$style.caps">Price moves today</span></div>
+          <div v-for="m in moves" :key="m.key" :class="$style.line" data-poe2-move>
+            <img v-if="m.icon" :src="m.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />
+            <span v-item-tip="tipOfKey(m.key)" class="w-trunc">{{ m.name }}</span>
+            <span class="w-num" :class="tone(m.change)">{{ signedPct(m.change) }} ({{ signed(toUnit(m.valueChaos)) }})</span>
+          </div>
+          <div v-if="!moves.length" class="w-dim text-xs">No big moves today.</div>
+        </div>
+      </section>
+
+      <!-- Tab labels: your public tabs, as filters. -->
+      <section :class="$style.tabLine" data-poe2-tabs>
+        <span :class="$style.caps">Tabs</span>
+        <button type="button" :class="[$style.tabLabel, { [$style.tabOn]: !tabs.length }]" :aria-pressed="!tabs.length" @click="tabs = []">All tabs</button>
+        <button v-for="t in nw.ledger.value.tabs" :key="t.name" type="button" :class="[$style.tabLabel, { [$style.tabOn]: tabs.includes(t.name) }]"
+          :aria-pressed="tabs.includes(t.name)" :title="`${t.name}: public · ${amount(t.chaos)} ${unitWord}`" data-poe2-stash-tab @click="tabs = toggleTab(tabs, t.name)">
+          <i class="fas fa-globe" :class="$style.pub" />{{ t.name }}<span :class="$style.tabCount">{{ t.count }}</span>
+        </button>
+      </section>
+      <section :class="$style.chips">
+        <WSearchField v-model="query" things="items" :class="$style.search" />
+        <WChip v-if="changedCount" clickable :active="onlyChanged" title="Only the items you priced yourself or left out" @click="onlyChanged = !onlyChanged; onlyFalling = false">Changed {{ changedCount }}</WChip>
+        <WChip v-if="selling.length" clickable :active="onlyFalling" :title="`Worth selling: ${SELL_RULE}`" data-poe2-falling @click="onlyFalling = !onlyFalling; onlyChanged = false">Falling {{ selling.length }}</WChip>
+        <WChip v-if="kind" clickable active :title="`Only ${kind}. Click to show every kind`" @click="kind = null">{{ kind }} ×</WChip>
+        <HideChip v-if="divine" :value="hideBelowOf(config)" :on="config.hideDivOn === true" :idle="floor.limiting === 'chaos'" title="Hide rows worth less in total. Scroll the number or click it to type"
+          @on="config.hideDivOn = $event" @value="config.hideBelowDiv = $event" />
+        <HideChip chaos :value="hideBelowChaosOf(config)" :on="config.hideChaosOn === true" :idle="floor.limiting === 'div'" title="Hide rows worth less in total. Scroll the number or click it to type"
+          @on="config.hideChaosOn = $event" @value="config.hideBelowChaos = $event" />
+      </section>
+      <div :class="$style.scroll">
+        <ItemTable :lines="tableLines" :total="nw.ledger.value.chaos" :units="config.tableUnits" :week="onlyFalling ? fallingWeek : null" :divine="divine" :changes="changes" :tab-names="tabNames"
+          :filtered="onlyFalling || onlyChanged || !!kind || tabs.length > 0 || !!query.trim() || floor.minChaos > 0" :tip-of-line="ownTip"
+          @units="config.tableUnits = $event" @clear="clearFilters" @price="nw.setPrice" @ignore="onIgnore" />
+      </div>
+    </template>
+
+    <!-- What wasn't counted, as cues (pick A). -->
+    <div class="w-dim text-xs" :class="$style.cues" data-poe2-stash-note>
+      <span title="Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings."><i class="fas fa-globe" :class="$style.pub" />{{ nw.ledger.value.tabs.length }} public {{ nw.ledger.value.tabs.length === 1 ? 'tab' : 'tabs' }}</span>
+      <span v-if="nw.ledger.value.unpriced" title="No poe.ninja price. Show lists them, to set your own" data-poe2-unpriced><i class="fas fa-question-circle" />{{ nw.ledger.value.unpriced }} no price
+        <button type="button" :class="$style.link" :aria-pressed="showUnpriced" @click="showUnpriced = !showUnpriced">{{ showUnpriced ? 'hide' : 'show' }}</button></span>
+      <span v-if="nw.ledger.value.ignored" title="Left out of the total by you"><i class="fas fa-ban" />{{ nw.ledger.value.ignored }} left out
+        <button type="button" :class="$style.link" :aria-pressed="showIgnored" @click="showIgnored = !showIgnored">{{ showIgnored ? 'hide' : 'show' }}</button></span>
+      <span v-if="unseen" :title="rest" data-poe2-unseen><i class="fas fa-eye-slash" />{{ unseen }} not seen</span>
+      <span v-else-if="rest" :title="rest"><i class="fas fa-hourglass-half" />{{ rest }}</span>
+      <span v-if="excludedNote" :title="excludedNote" data-poe2-stash-excluded><i class="fas fa-filter" />{{ excludedNote }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// PoE 2 Net worth's stash (stash sync, experimental): your public tabs as the
-// trade site lists them, each with its value at poe.ninja's PoE 2 prices, and
-// its items (with their tooltips) when unfolded.
-import { computed, onMounted, shallowRef } from 'vue'
-import { WEmpty, vItemTip } from '../ui'
-import { formatAmount } from '../ui/format'
+// PoE 2 Net worth's stash (stash sync, experimental) as PoE 1's window (pick
+// A, 2026-12-17): summary, chart | per hour, Since last sync, Sold, Where it
+// is, Price moves, tab labels and PoE 1's item table, from your public tabs
+// as the trade site lists them and the per-sync history (poe2-ledger.ts).
+import { computed, onMounted, shallowRef, watch } from 'vue'
+import { WChip, WEmpty, vItemTip } from '../ui'
+import WSegmented from '../ui/WSegmented.vue'
+import WSearchField from '../ui/WSearchField.vue'
+import { formatAmount, formatSigned, nowMinute } from '../ui/format'
 import { exaltChaos, toSmall } from '../ui/small-unit'
+import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import Coin from './Coin.vue'
-import { saleName } from './sales'
+import HideChip from './HideChip.vue'
+import ItemTable from './ItemTable.vue'
+import LedgerChart from './LedgerChart.vue'
+import { inRange, saleName, totals } from './sales'
 import { saleTip } from './sale-tip'
-import { ninjaEach, saleUnit } from './sales-store'
-import { asSale, excludedLine, groupTabs, restLine, syncLine } from './poe2-stash'
+import { rates as saleRates, sales, saleUnit } from './sales-store'
+import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
+import { RATE_WINDOWS, rateTip, span } from './play-time'
+import type { RateWindow } from './play-time'
+import { excludedLine, restLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { loadPoe2Exclusions, poe2ExclusionLabels, poe2Stash } from './poe2-stash-store'
+import { kindOf, lineKey } from './poe2-ledger'
+import { saleOfItem } from './poe2-ledger-store'
+import type { usePoe2Ledger } from './poe2-ledger-store'
+import type { ValuedLine } from './valuation'
+import { hideBelowChaosOf, hideBelowOf, valueFloor } from './widget'
+import type { NetWorthWidget } from './widget'
 
-const props = defineProps<{ divine: number | null }>()
+const props = defineProps<{ divine: number | null, config: NetWorthWidget, nw: ReturnType<typeof usePoe2Ledger> }>()
+const emit = defineEmits<{ (e: 'view', v: 'sales' | 'listed'): void }>()
+const SELL_RULE = 'held 1 div or more, down today and over the week on poe.ninja'
 
 const items = computed(() => poe2Stash.value?.items ?? [])
 const running = computed(() => poe2Stash.value?.running === true)
 const progress = computed(() => poe2Stash.value ? syncLine(poe2Stash.value) : '')
 const rest = computed(() => poe2Stash.value && !running.value ? restLine(poe2Stash.value) : '')
+const unseen = computed(() => running.value ? 0 : poe2Stash.value?.unseen ?? 0)
 const excludedNote = computed(() => excludedLine(poe2Stash.value?.excluded, poe2ExclusionLabels.value))
 onMounted(() => { loadPoe2Exclusions().catch(() => {}) })
 
-// Sale-shaped copies for the tooltip and poe.ninja lookups, made once per item.
-const sales = new WeakMap<Poe2StashItem, ReturnType<typeof asSale>>()
-const saleOf = (i: Poe2StashItem) => { let s = sales.get(i); if (!s) { s = asSale(i); sales.set(i, s) } return s }
-
-const grouped = computed(() => groupTabs(items.value, i => ninjaEach(saleOf(i))))
-
-const amount = (chaos: number) => {
-  const d = props.divine ? chaos / props.divine : toSmall(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
+// ---------- units ----------
+const unitWord = computed(() => props.divine ? 'div' : exaltChaos.value ? 'ex' : 'chaos')
+const toUnit = (chaos: number) => props.divine ? chaos / props.divine : toSmall(chaos)
+const short = (d: number) => Math.abs(d) >= 100 ? formatAmount(d) : Math.abs(d) >= 1 ? d.toFixed(1) : d.toFixed(2)
+const amount = (chaos: number) => short(toUnit(chaos))
+const signed = (d: number) => formatSigned(d, x => x >= 100 ? formatAmount(x) : x >= 1 ? x.toFixed(1) : x.toFixed(2))
+const signedPct = (c: number) => formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
+const tone = (n: number | null | undefined) => n == null || Math.abs(n) < 1e-9 ? '' : n > 0 ? 'w-up' : 'w-down'
 const fmt = (n: number) => Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
-const nameOf = (i: Poe2StashItem) => saleName(saleOf(i))
-const tipOf = (i: Poe2StashItem) => saleTip(saleOf(i))
 
 function colourOf (frame: number) {
   switch (frame) {
@@ -93,40 +193,150 @@ function colourOf (frame: number) {
   }
 }
 
-const open = shallowRef(new Set<string>())
-function toggle (name: string) {
-  const next = new Set(open.value)
-  if (next.has(name)) next.delete(name)
-  else next.add(name)
-  open.value = next
+// ---------- tooltips: each line's own synced item ----------
+const firstOf = (key: string): Poe2StashItem | undefined => props.nw.ledger.value.first.get(key)
+function tipOfKey (key: string, count?: number): ItemTipRef {
+  const i = firstOf(key)
+  if (!i) return { name: key }
+  const t = saleTip(saleOfItem(i))
+  return count ? { ...t, count } : t
 }
-const limits = shallowRef(new Map<string, number>())
-const limitOf = (name: string) => limits.value.get(name) ?? 50
-function more (name: string) {
-  limits.value = new Map(limits.value).set(name, limitOf(name) + 100)
+const ownTip = (l: ValuedLine): ItemTipRef | null => { const i = firstOf(l.key); return i ? saleTip(saleOfItem(i)) : null }
+
+// ---------- summary ----------
+const startToday = computed(() => { const d = new Date(Math.max(nowMinute.value, Date.now())); d.setHours(0, 0, 0, 0); return d.getTime() })
+// Since the last sync before today (or today's first, on a first day).
+const today = computed(() => {
+  const pts = props.nw.points.value
+  const before = [...pts].reverse().find(p => p.at < startToday.value) ?? pts.find(p => p.at >= startToday.value)
+  return before ? toUnit(props.nw.ledger.value.chaos - before.chaos) : null
+})
+const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), saleRates.value))
+// Items with a price note (the Listed view), at poe.ninja's price.
+const priced = computed(() => {
+  const lines = new Map(props.nw.ledger.value.lines.map(l => [l.key, l]))
+  let chaos = 0
+  let count = 0
+  for (const i of items.value) {
+    if (!i.ask) continue
+    count++
+    const l = lines.get(lineKey(i))
+    if (l && !l.state) chaos += l.unitChaos * Math.max(1, i.stack)
+  }
+  return { count, chaos }
+})
+
+// ---------- per hour (PoE 1's box, pick A) ----------
+const WINDOW_OPTIONS = [...RATE_WINDOWS.map(w => ({ value: w.id, label: w.label })), { value: 'today', label: 'today' }]
+const rateWindow = computed<RateWindow>(() => props.config.rateWindow ?? '1h')
+const setWindow = (w: RateWindow) => { props.config.rateWindow = w }
+const rate = computed(() => props.nw.rates.value[rateWindow.value])
+const rateNow = computed(() => rate.value.perHour == null ? null : toUnit(rate.value.perHour))
+const rateTipText = computed(() => rateTip(rateWindow.value, rate.value, props.nw.rates.value.fromLog, c => `${amount(c)} ${unitWord.value}`, props.nw.rates.value.withHub, props.nw.rates.value.withOff) +
+  '\nPoE 2 reads your stash at each sync (at most hourly), so the rate moves when a sync lands.')
+const splitParts = computed(() => {
+  const r = rate.value
+  return [
+    { id: 'map', label: 'Maps', short: 'Maps', ms: r.mapMs },
+    { id: 'other', label: 'Other areas (campaign, bosses)', short: 'Other', ms: r.otherMs },
+    { id: 'hub', label: 'Hideout and town', short: 'Hideout', ms: r.hubMs },
+    { id: 'off', label: 'Closed or AFK', short: 'Off', ms: r.offMs }
+  ].filter(x => x.ms >= 60_000)
+})
+const splitTotal = computed(() => splitParts.value.reduce((s, x) => s + x.ms, 0))
+
+// ---------- sold, moves, where ----------
+const recentSales = computed(() => [...sales.value].sort((a, b) => b.at - a.at).slice(0, 4))
+const chartSales = computed(() => sales.value.map(s => ({ at: s.at, text: saleName(s), tip: saleTip(s), icon: s.icon, price: `${fmt(s.price.amount)} ${saleUnit(s.price.currency)}` })))
+const changes = computed(() => new Map(props.nw.ledger.value.lines.map(l => [l.key, l.mine ? null : change24h(l.graph)])))
+// The divine is the unit: its own move isn't one.
+const moves = computed(() => priceMoves(props.nw.ledger.value.lines.filter(l => !l.state && !(props.divine && l.name === 'Divine Orb')), k => changes.value.get(k) ?? null, 5)
+  .filter(m => Math.abs(toUnit(m.valueChaos)) >= 0.01))
+const topKind = computed(() => props.nw.ledger.value.kinds[0]?.chaos ?? 0)
+const kind = shallowRef<string | null>(null)
+
+// ---------- table ----------
+const tabs = shallowRef<string[]>([])
+const query = shallowRef('')
+const onlyChanged = shallowRef(false)
+const onlyFalling = shallowRef(false)
+const showUnpriced = shallowRef(false)
+const showIgnored = shallowRef(false)
+const tabNames = computed(() => new Map(props.nw.ledger.value.tabs.map(t => [t.name, t.name])))
+const floor = computed(() => valueFloor(props.config, props.divine))
+const selling = computed(() => worthSelling(props.nw.ledger.value.lines, sellMinChaos(props.divine)))
+const fallingWeek = computed(() => new Map(selling.value.map(x => [x.key, x.d7])))
+watch(() => selling.value.length, (n) => { if (!n) onlyFalling.value = false })
+const changedCount = computed(() => props.nw.ledger.value.lines.filter(l => l.mine || l.state === 'ignored').length)
+const tableLines = computed(() => {
+  const all = props.nw.ledger.value.lines
+  if (onlyChanged.value) return all.filter(l => l.mine || l.state === 'ignored')
+  if (onlyFalling.value) { const keys = new Set(selling.value.map(x => x.key)); return all.filter(l => keys.has(l.key)) }
+  const ofKind = (l: ValuedLine) => { if (!kind.value) return true; const i = firstOf(l.key); return !!i && kindOf(i) === kind.value }
+  const f = { cat: 'all' as const, tabs: tabs.value, query: query.value, minChaos: floor.value.minChaos }
+  const shown = filterLines(all.filter(l => !l.state && ofKind(l)), f)
+  const extra = all.filter(l => (showUnpriced.value && l.state === 'unpriced') || (showIgnored.value && l.state === 'ignored'))
+  return [...shown, ...filterLines(extra, { ...f, minChaos: 0 })]
+})
+function onIgnore (key: string, _name: string, on: boolean) { props.nw.setIgnored(key, on) }
+function clearFilters () {
+  tabs.value = []
+  query.value = ''
+  kind.value = null
+  onlyChanged.value = false
+  onlyFalling.value = false
+  props.config.hideDivOn = false
+  props.config.hideChaosOn = false
 }
 </script>
 
 <style module>
 .body { display: flex; flex-direction: column; min-height: 0; }
-.head { display: flex; align-items: baseline; gap: var(--w-s2); padding: 8px var(--w-pad); flex-wrap: wrap; }
-.total { font-size: var(--w-fs-xl); font-weight: 600; color: var(--w-fg); }
-.progress { padding: 0 var(--w-pad) 6px; color: var(--w-accent); }
-.scroll { overflow: auto; max-height: 60vh; padding: 0 var(--w-pad); }
-.tab {
-  display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto 7rem; gap: var(--w-s2); align-items: center;
-  width: 100%; text-align: left; padding: 6px 8px; margin-top: 4px;
-  background: var(--w-panel-2); border: 1px solid var(--w-line-soft); border-radius: var(--w-r-sm, 3px); color: var(--w-fg);
-}
-.tab:hover { border-color: var(--w-line); }
-.chev { font-size: var(--w-fs-xs); color: var(--w-dim); }
-.tabName { font-family: var(--w-head); }
-.pub { color: var(--w-up, #7fc08a); }
-.tabValue { text-align: right; }
-.line { display: grid; grid-template-columns: minmax(0, 1fr) auto 7rem; gap: var(--w-s2); align-items: center; padding: 3px 8px 3px 30px; }
-.name { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.icon { width: 20px; height: 20px; object-fit: contain; flex: none; }
-.value { text-align: right; }
-.more { padding: 4px 30px; text-align: left; }
-.note { padding: 6px var(--w-pad); }
+.caps { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); }
+.summary { display: flex; align-items: center; gap: var(--w-s3); padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line); flex-wrap: wrap; font-size: var(--w-fs-sm); }
+.total { font-size: calc(20px * var(--w-text-scale, 1)); color: var(--w-fg); line-height: 1.1; }
+.gold { color: var(--w-gold); cursor: pointer; white-space: nowrap; }
+.pub { color: var(--w-up); margin-right: 4px; font-size: 0.85em; }
+.progress { padding: 4px var(--w-pad); color: var(--w-accent); }
+.halves { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--w-s2); padding: var(--w-s2) var(--w-pad); border-bottom: 1px solid var(--w-line); align-items: stretch; }
+.box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--w-s2); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.boxHead { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
+.wait { flex: 1; display: grid; place-items: center; text-align: center; min-height: 60px; }
+.tiles { display: grid; grid-template-columns: 1.3fr repeat(3, minmax(0, 1fr)); gap: var(--w-s3); }
+.tiles > div { display: flex; flex-direction: column; justify-content: space-between; gap: 1px; min-width: 0; }
+.tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tiles b { font-weight: 500; }
+.bigRate { display: block; white-space: nowrap; font-size: calc(18px * var(--w-text-scale, 1)); font-weight: 500; line-height: 1.15; }
+.split { display: flex; height: 8px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
+.split > span { flex-basis: 0; }
+.legend { display: flex; gap: var(--w-s2); flex-wrap: wrap; font-size: var(--w-fs-xs); color: var(--w-dim); }
+.legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
+.map { background: var(--w-up); }
+.other { background: var(--w-info); }
+.hub { background: var(--w-gold); }
+.off { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--w-line); }
+.cols > div { padding: var(--w-s2) var(--w-pad); min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cols > div + div { border-left: 1px solid var(--w-line); }
+.sideHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--w-s2); margin-bottom: 4px; }
+.where { margin-top: var(--w-s2); }
+.line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: var(--w-fs-sm); min-height: 20px; }
+.line > :last-child { white-space: nowrap; }
+.icon { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.allSales { margin-top: 2px; padding: 0 0 0 22px; color: var(--w-dim); font-size: var(--w-fs-xs); text-align: left; cursor: pointer; }
+.catRow { display: grid; grid-template-columns: 8em minmax(0, 1fr) 3.6em; gap: 6px; align-items: center; width: 100%; padding: 2px 4px; font-size: var(--w-fs-sm); color: var(--w-fg); text-align: left; border-radius: var(--w-r-sm); cursor: pointer; }
+.catRow i { display: block; height: 8px; min-width: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--w-gold) 50%, transparent), var(--w-gold)); }
+.catRow b { text-align: right; font-weight: 500; }
+.catOn { background: var(--w-panel-3); box-shadow: inset 2px 0 var(--w-gold); }
+.catName { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabLine { display: flex; align-items: center; gap: var(--w-s2); padding: 4px var(--w-pad); border-bottom: 1px solid var(--w-line); font-size: var(--w-fs-sm); flex-wrap: wrap; }
+.tabLabel { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 8px; font-size: var(--w-fs-xs); color: var(--w-dim); background: var(--w-panel-2); border: 1px solid var(--w-line); border-top: 3px solid var(--w-line); border-radius: var(--w-r-sm) var(--w-r-sm) 0 0; cursor: pointer; white-space: nowrap; }
+.tabOn { color: var(--w-fg); background: var(--w-panel-3); box-shadow: 0 0 0 1px var(--w-gold); }
+.tabCount { font-family: var(--w-num); color: var(--w-faint); }
+.chips { display: flex; gap: var(--w-s1); padding: 6px var(--w-pad); flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--w-line); }
+.search { flex: 1 1 10rem; min-width: 8rem; }
+.scroll { overflow: auto; max-height: 50vh; }
+.cues { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px var(--w-pad); border-top: 1px solid var(--w-line); }
+.cues i { margin-right: 4px; }
+.link { color: var(--w-gold); cursor: pointer; text-decoration: underline dotted; }
 </style>

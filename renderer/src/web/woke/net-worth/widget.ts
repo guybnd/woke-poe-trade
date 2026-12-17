@@ -53,6 +53,10 @@ export interface NetWorthWidget extends Widget {
   // PoE 2 with stash sync on: the Stash (public tabs), Listed (their priced
   // items) or Sales view.
   poe2View?: 'stash' | 'listed' | 'sales'
+  // PoE 2's Stash view: your own price for one (chaos) and the lines left
+  // out, by league and line key (poe2-ledger.ts lineKey).
+  poe2Prices?: Record<string, Record<string, number>>
+  poe2Ignored?: Record<string, string[]>
   // A listing unsold this many days counts as stale (default 3).
   staleDays?: number
   // The stale listings when you last hid the icon's count: it comes back once
