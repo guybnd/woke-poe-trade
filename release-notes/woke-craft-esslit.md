@@ -1,0 +1,1 @@
+- Craft: the rail's Essence button lights up only while you hold an essence, not whenever the essence grid is open, so it no longer looks like a second pick beside the held orb.

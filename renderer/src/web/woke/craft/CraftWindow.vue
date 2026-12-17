@@ -75,8 +75,8 @@
           </div>
           <button
             v-if="pool && pool.essences.length"
-            :class="[$style.orb, { [$style.on]: essencesOpen }]"
-            title="Essences: under the item"
+            :class="[$style.orb, { [$style.on]: !!essence }]"
+            :title="essencesOpen ? 'Essences: under the item. Click to fold them' : 'Essences: click to show them under the item'"
             data-craft-essences
             @click="showEssences">
             <WIcon :item="essenceIcon" size="lg" fallback="fas fa-flask" title="" />

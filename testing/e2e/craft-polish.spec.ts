@@ -202,6 +202,9 @@ for (const [game, fixture, name] of [
     // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
     await win.locator('[data-craft-action="vaal"]').click()
     await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button (Guy, 17 Dec).
+    await expect(win.locator('[data-craft-rail] [class*="_on_"]')).toHaveCount(1)
+    await expect(win.locator('[data-craft-essences]')).not.toHaveClass(/_on_/)
     await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
     await overlay.snap(`craft-left-vaal-${game}`)
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
