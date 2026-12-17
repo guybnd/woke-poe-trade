@@ -134,29 +134,34 @@ export const POE2_MECHANICS: Mechanic[] = [
     groups: [
       { label: 'Trial of Chaos', match: /^(Cowardly|Deadly|Victorious) Fate$|^Inscribed Ultimatum$|^The Trialmaster's Reliquary Key$/ },
       // Azmeri and Twilight keys aren't trial rewards (the Azmeri spirits; a
-      // drop anywhere): Zarokh's are.
-      { label: 'Trial of the Sekhemas', match: /^(Ancient|Faded|Weathered) Crisis Fragment$|^(Primary|Secondary|Tertiary) Calamity Fragment$|^(Djinn|Test of (Cunning|Strength|Time|Will)) Barya$|^Zarokh's Reliquary Key/ }
+      // drop anywhere): Zarokh's are. Crisis and Calamity fragments open the
+      // Burning Monolith: they're on the Citadels card.
+      { label: 'Trial of the Sekhemas', match: /^(Djinn|Test of (Cunning|Strength|Time|Will)) Barya$|^Zarokh's Reliquary Key/ }
     ],
     tips: [
-      'Fates open the Trial of Chaos, Crisis fragments the Trial of the Sekhemas: price them before running or selling.'
+      'Fates open the Trial of Chaos, Baryas the Trial of the Sekhemas: price them before running or selling.'
     ],
     zone: /^Sanctum_|Ultimatum|Trial ?of ?Chaos/i
   },
   {
     // The Atlas citadels (Copper, Iron, Stone): their bosses drop the Origin
     // pieces for the Tower of Origins (MapUberBoss_Divinity), Guy 12 Dec.
+    // The Crisis and Calamity fragments ("Can be placed in a door in The
+    // Burning Monolith", MapUberBoss_Monolith) are citadel drops too, Guy 17 Dec.
     id: 'citadels',
     label: 'Citadels',
     short: 'CIT',
     icon: 'fas fa-chess-rook',
     groups: [
       { label: 'Origin fragments', match: /^Origin (Core|Cradle|Spark)$/ },
+      { label: 'Burning Monolith', match: /^(Ancient|Faded|Weathered) Crisis Fragment$|^(Primary|Secondary|Tertiary) Calamity Fragment$/ },
       { label: 'Arbiter key', match: /^The Arbiter's Reliquary Key$/ }
     ],
     tips: [
-      'The citadel bosses drop the Origin pieces: the Spark and the Cradle combine in the Tower of Origins, and the Core goes to its apex.'
+      'The citadel bosses drop the Origin pieces: the Spark and the Cradle combine in the Tower of Origins, and the Core goes to its apex.',
+      'Crisis fragments open the doors of the Burning Monolith, Calamity fragments its harder fight.'
     ],
-    zone: /^MapUberBoss_(Copper|Iron|Stone)Citadel|^MapUberBoss_Divinity$/
+    zone: /^MapUberBoss_(Copper|Iron|Stone)Citadel|^MapUberBoss_(Divinity|Monolith)$/
   }
 ]
 
@@ -206,12 +211,12 @@ export const POE2_GUIDE: Record<string, MechanicGuide> = {
   },
   ultimatum: {
     kind: 'zone',
-    gets: 'Trial of Chaos fates and Inscribed Ultimatums, Trial of the Sekhemas Baryas, fragments and keys, by price.',
+    gets: 'Trial of Chaos fates and Inscribed Ultimatums, Trial of the Sekhemas Baryas and keys, by price.',
     when: ['You enter the Trial of the Sekhemas', 'The Trialmaster speaks']
   },
   citadels: {
     kind: 'zone',
-    gets: 'The Origin Core, Cradle and Spark from the citadel bosses, and the Arbiter key, by price.',
-    when: ['You enter the Copper, Iron or Stone Citadel, or the Tower of Origins']
+    gets: 'The Origin Core, Cradle and Spark from the citadel bosses, the Crisis and Calamity fragments for the Burning Monolith, and the Arbiter key, by price.',
+    when: ['You enter the Copper, Iron or Stone Citadel, the Tower of Origins or the Burning Monolith']
   }
 }

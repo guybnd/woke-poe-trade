@@ -32,7 +32,7 @@ const ITEMS: PriceItem[] = [
   item('Fragments', 'Origin Core', 900), item('Fragments', "The Arbiter's Reliquary Key", 5000),
   item('Verisium', 'Exceptional Verisium', 90), item('Expedition', 'Exotic Coinage', 4),
   item('Abyss', 'Preserved Cranium', 2600), item('Abyss', 'Kurgal\'s Gaze', 3000), item('Fragments', 'Kulemak\'s Invitation', 400),
-  item('Fragments', 'Victorious Fate', 1150), item('Fragments', 'Faded Crisis Fragment', 1440), item('Fragments', 'The Trialmaster\'s Reliquary Key', 40000)
+  item('Fragments', 'Victorious Fate', 1150), item('Fragments', 'Faded Crisis Fragment', 1440), item('Fragments', 'The Trialmaster\'s Reliquary Key', 40000), item('Fragments', 'Djinn Barya', 60)
 ]
 
 describe('PoE 2 league mechanics', () => {
@@ -80,6 +80,8 @@ describe('PoE 2 league mechanics', () => {
         MapUberBoss_CopperCitadel: 'citadels',
         MapUberBoss_StoneCitadel: 'citadels',
         MapUberBoss_Divinity: 'citadels',
+        // The Burning Monolith, where the Crisis fragments go (Guy, 17 Dec).
+        MapUberBoss_Monolith: 'citadels',
         // Conquerors of Wraeclast (1.0): acts, Atlas castles, and the two
         // with "Ritual" in their id.
         Conquerors_ForestCamp: 'conquerors',
@@ -182,6 +184,14 @@ describe('PoE 2 league mechanics', () => {
     expect(hits('citadels', 'Origin fragments').sort()).toEqual(['Origin Core', 'Origin Cradle', 'Origin Spark'])
     // The Trials card no longer claims the Azmeri or Twilight keys.
     expect(hits('ultimatum', 'Trial of the Sekhemas').some(n => /Azmeri|Twilight/.test(n))).toBe(false)
+    // Guy, 17 Dec: Crisis and Calamity fragments open the Burning Monolith
+    // (their game text), a citadel drop, not a Trial of the Sekhemas one.
+    const monolith = ['Ancient Crisis Fragment', 'Faded Crisis Fragment', 'Primary Calamity Fragment', 'Secondary Calamity Fragment', 'Tertiary Calamity Fragment', 'Weathered Crisis Fragment']
+    expect(hits('citadels', 'Burning Monolith').sort()).toEqual(monolith)
+    for (const n of monolith) expect((text[n] as { help: string }).help).toMatch(/Burning Monolith/)
+    expect(hits('ultimatum', 'Trial of the Sekhemas').filter(n => /Crisis|Calamity/.test(n))).toEqual([])
+    expect(priceGroup(group('citadels', 'Burning Monolith'), ITEMS).map(r => r.item.name)).toEqual(['Faded Crisis Fragment'])
+    expect(priceGroup(group('ultimatum', 'Trial of the Sekhemas'), ITEMS).map(r => r.item.name)).toEqual(['Djinn Barya'])
     // Aldur's Saga filed under Ritual on poe.ninja still lands on Expedition, not on Ritual's omens.
     const saga = [item('Ritual', "Aldur's Saga", 80)]
     expect(priceGroup(group('expedition', 'Logbooks and sagas'), saga)).toHaveLength(1)
