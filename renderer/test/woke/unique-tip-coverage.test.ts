@@ -80,4 +80,16 @@ describe('unique tooltip coverage', () => {
     expect(tips.Unknown).toBeUndefined()
     expect(tips.Aspect).toBeUndefined()
   })
+
+  it('the PoE 1 wiki fill skips removed items, keeps a level and implicit-only rows, and reads the random-mod table', () => {
+    const tips: Record<string, any> = {}
+    const rows = [
+      { 'name': 'Removed', 'base item': 'Gold Ring', 'explicit stat text': 'old mod', 'is in game': '0' },
+      { 'name': 'Levelled', 'base item': 'Ruby Amulet', 'required level': '28', 'implicit stat text': '+(20-30)% to [[Fire Resistance]]', 'is in game': '1' },
+      { 'name': 'Table', 'base item': 'Simple Robe', 'explicit stat text': '+2 to Level of Socketed Gems&lt;br&gt;&lt;table class=&quot;random-modifier-stats&quot;&gt;&lt;tr&gt;&lt;th&gt;&amp;#60;Random Keystone&amp;#62;&lt;/th&gt;&lt;/tr&gt;&lt;tr&gt;&lt;td&gt;Iron Reflexes&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;', 'is in game': '1' }
+    ]
+    expect(fillFromWiki(tips, rows, new Set(['Removed', 'Levelled', 'Table']))).toEqual(['Levelled', 'Table'])
+    expect(tips.Levelled).toEqual({ b: 'Ruby Amulet', v: [{ l: 28, i: ['+(20-30)% to Fire Resistance'] }] })
+    expect(tips.Table.v[0].e).toEqual(['+2 to Level of Socketed Gems', '<Random Keystone>'])
+  })
 })
