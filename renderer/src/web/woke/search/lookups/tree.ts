@@ -13,7 +13,7 @@ export interface Passive {
   // The three oils that anoint it onto an amulet, lowest tier first (PoE 2:
   // the three Distilled Emotions).
   oils?: string[]
-  // PoE 2: the ascendancy (or class) whose node it is, when not everyone's.
+  // The ascendancy (PoE 2: or class) whose node it is, when not everyone's.
   owner?: string
   // PoE 2: a notable only an anoint gives (Delirium's), not on the tree.
   anointOnly?: true
@@ -77,7 +77,7 @@ const KINDS: Record<string, PassiveKind> = { key: 'Keystone', notable: 'Notable'
 // From the tree's nodes and its cluster jewel notables. A name on the tree
 // wins over the same name on a cluster jewel.
 export function passiveList (
-  nodes: Iterable<{ kind: string, name: string, stats: string[] }>,
+  nodes: Iterable<{ kind: string, name: string, stats: string[], asc?: string }>,
   clusterNamed: Record<string, { stats: string[], key: number }> | null
 ): Passive[] {
   const out = new Map<string, Passive>()
@@ -88,7 +88,7 @@ export function passiveList (
     if (!kind || !name || out.has(`${kind}|${name}`)) continue
     // Class markers on the ascendancy trees, not passives.
     if (kind === 'Ascendancy notable' && /(Ascendancy|Display)$/.test(name)) continue
-    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(s => s.split('\n')) })
+    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(s => s.split('\n')), ...kind === 'Ascendancy notable' && n.asc ? { owner: n.asc } : {} })
   }
   for (const [name, c] of Object.entries(clusterNamed ?? {})) {
     const kind: PassiveKind = c.key ? 'Cluster jewel keystone' : 'Cluster jewel notable'
