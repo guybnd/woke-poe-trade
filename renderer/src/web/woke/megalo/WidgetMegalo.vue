@@ -3,7 +3,7 @@
        tree data) until the first time it's opened. -->
   <Widget :config="config" move-handles="corners" :inline-edit="false" readonly :removable="false">
     <MegaloWindow v-if="opened" :config="config" />
-    <span v-else class="sr-only">Megalomaniac searcher</span>
+    <span v-else class="sr-only">Jewel searcher</span>
   </Widget>
 </template>
 
@@ -14,9 +14,12 @@ export default { widget: widgetMegaloSpec }
 </script>
 
 <script setup lang="ts">
-import { defineAsyncComponent, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
-import { initMegaloWidget } from './widget'
+import type { WidgetManager } from '@/web/overlay/interfaces'
+import { onSavedOpen } from '../shared/saved-open'
+import { openForbidden } from '../forbidden/open'
+import { MEGALO_TYPE, initMegaloWidget } from './widget'
 import type { MegaloWidget } from './widget'
 
 const MegaloWindow = defineAsyncComponent(() => import('./MegaloWindow.vue'))
@@ -35,7 +38,18 @@ const props = defineProps<{
     if (k === 'wmId' || k === 'wmType' || k === 'wmWants' || k === 'wmZorder') continue
     if (c[k] == null || (fresh && (k === 'wmFlags' || k === 'wmTitle'))) c[k] = v
   }
+  // It was the Megalomaniac searcher: the title follows the new name.
+  if (c.wmTitle === 'Megalomaniac searcher') c.wmTitle = 'Jewel searcher'
 }
+
+const wm = inject<WidgetManager>('wm')!
+// The search palette: "forbidden" or "forbidden:<notable>" opens that tab
+// (and marks the notable), "pale" the Pale Sovereign tab.
+onSavedOpen(MEGALO_TYPE, (id) => {
+  if (id === 'forbidden' || id.startsWith('forbidden:')) { openForbidden(wm, { focus: id.slice('forbidden:'.length) || undefined }); return }
+  if (id === 'pale' || id === 'megalo') props.config.tab = id
+  wm.show(props.config.wmId)
+})
 
 const opened = shallowRef(false)
 watch(() => props.config.wmWants, (w) => { if (w === 'show') opened.value = true }, { immediate: true })

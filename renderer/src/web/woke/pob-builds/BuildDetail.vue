@@ -335,8 +335,8 @@ function moreMenu (e: MouseEvent) {
     ...(poe2
       ? []
       : [
-          { label: 'Megalomaniac searcher', icon: 'fas fa-circle-nodes', action: () => openMegalo(wm, { pobPath: props.entry.relPath }) },
-          { label: 'Forbidden pair finder', icon: 'fas fa-fire', action: () => openForbidden(wm, { pobPath: props.entry.relPath }) }
+          { label: 'Jewel searcher: Megalomaniac', icon: 'fas fa-circle-nodes', action: () => openMegalo(wm, { pobPath: props.entry.relPath, tab: 'megalo' }) },
+          { label: 'Jewel searcher: Forbidden Flame and Flesh', icon: 'fas fa-fire', action: () => openForbidden(wm, { pobPath: props.entry.relPath }) }
         ]),
     ...(name
       ? [{

@@ -232,14 +232,14 @@ export const widgetPoeReSpec = {
 export const widgetMegaloSpec = {
   type: MEGALO_TYPE,
   instances: 'multi',
-  trNameKey: 'Megalomaniac searcher',
+  trNameKey: 'Jewel searcher',
   defaultInstances: () => [initMegaloWidget(0)]
 } satisfies WidgetSpec
 
 export const widgetForbiddenSpec = {
   type: FORBIDDEN_TYPE,
   instances: 'multi',
-  trNameKey: 'Forbidden pair finder',
+  trNameKey: 'Jewel searcher: Forbidden Flame and Flesh',
   defaultInstances: () => [initForbiddenWidget(0)]
 } satisfies WidgetSpec
 

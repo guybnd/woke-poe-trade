@@ -1,4 +1,5 @@
-// The Forbidden pair finder: a notable's name in Ctrl+Space finds its pair,
+// The Jewel searcher's Forbidden Flame and Flesh tab (it was the Forbidden
+// pair finder): a notable's name in Ctrl+Space finds its pair,
 // the finder lists the class's notables by ascendancy, a row's hover says what
 // it does, and Price runs the two trade searches. The jewel names have the
 // item tooltip (tip-audit gate).
@@ -24,8 +25,9 @@ test('a notable found in Ctrl+Space opens the finder on its class, and Price sho
   await expect(overlay.page.getByRole('tooltip')).toContainText('Forbidden Flesh')
   await overlay.snap('forbidden-search')
 
-  await search.getByRole('button', { name: 'Open in the finder' }).click()
-  const finder = overlay.widget('woke-forbidden')
+  await search.getByRole('button', { name: 'Open in the searcher' }).click()
+  const finder = overlay.widget('woke-megalo')
+  await expect(finder.getByRole('tab', { name: 'Forbidden Flame and Flesh' })).toHaveAttribute('aria-selected', 'true')
   // No PoB build in this test: the finder shows the notable's class.
   await expect(finder.locator('[data-qa="forbidden-class"]')).toBeVisible()
   const groups = finder.locator('[data-qa="forbidden-group"]')

@@ -99,10 +99,9 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'pob-builds', name: 'PoB builds', description: 'Your Path of Building folder', group: 'builds', widgetTypes: ['woke-pob-builds'], icon: { fa: 'fas fa-diagram-project', item: 'Enlighten Support' }, needs: [], games: ['poe1', 'poe2'] },
   { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'trade', name: 'Trades', description: 'Trade whispers, quick replies and a sales log', group: 'builds', widgetTypes: ['woke-trade'], icon: { fa: 'fas fa-handshake', src: '/images/art/bust-of-emperor-caspiro.png' }, needs: ['log', 'hotkeys', 'prices'], games: ['poe1', 'poe2'] },
-  { id: 'megalo', name: 'Megalomaniac searcher', description: 'A trade search for the Megalomaniac notables your build wants', group: 'builds', widgetTypes: ['woke-megalo'], icon: { fa: 'fas fa-circle-nodes', item: 'Medium Cluster Jewel' }, needs: [], games: ['poe1', 'poe2'] },
+  { id: 'megalo', name: 'Jewel searcher', description: 'Trade searches for the jewels that roll notables or Affinities: Megalomaniac, Forbidden Flame and Flesh (PoE 1), Pale Sovereign\'s Demand (PoE 2)', group: 'builds', widgetTypes: ['woke-megalo'], icon: { fa: 'fas fa-circle-nodes', item: 'Medium Cluster Jewel' }, needs: [], games: ['poe1', 'poe2'] },
   { id: 'craft', name: 'Craft', description: 'Hover an item and press Alt + V: its tiers, free slots, and what each currency, essence and omen can add, with chances', group: 'builds', widgetTypes: ['woke-craft'], icon: { fa: 'fas fa-hammer', item: 'Exalted Orb' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'watchers-eye', name: "Watcher's Eye finder", description: "Every Watcher's Eye mod for the auras you run, picked and priced in one search", group: 'builds', widgetTypes: ['woke-watchers-eye'], icon: { fa: 'fas fa-eye', item: "Watcher's Eye" }, needs: [] },
-  { id: 'forbidden', name: 'Forbidden pair finder', description: 'The Forbidden Flame and Flesh notables your class can take, with what each pair costs', group: 'builds', widgetTypes: ['woke-forbidden'], icon: { fa: 'fas fa-fire', item: 'Forbidden Flame' }, needs: [] },
   { id: 'regex-library', name: 'Regex library', description: 'Saved stash search strings', group: 'builds', widgetTypes: ['woke-regex-library'], icon: { fa: 'fas fa-search', mechanic: 'stash' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
 
   // APT features: only their hotkeys can be switched off.
@@ -122,7 +121,10 @@ export const RETIRED_MODULES: ModuleDef[] = [
 ]
 // Tools deleted for good (Guy 2026-11-26): Farming, League investments and the
 // Wealthy Exile window. Their placed windows and saved data stay in config, never mounted.
-const DELETED_TYPES = ['woke-farming', 'woke-league-invest', 'woke-wealthy-exile']
+// The Forbidden pair finder (Dec 2026) is the Jewel searcher's Forbidden tab
+// now: its window is never mounted, and its config keeps that tab's state
+// (forbidden/open.ts forbiddenConfig).
+const DELETED_TYPES = ['woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden']
 const retiredTypes = new Set([...RETIRED_MODULES.flatMap(m => m.widgetTypes), ...DELETED_TYPES])
 export function isRetiredWidgetType (wmType: string): boolean {
   return retiredTypes.has(wmType)
@@ -141,9 +143,9 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
   { id: 'everything', label: 'Everything', on: 'all', games: ['poe1', 'poe2'] },
-  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
-  { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo', 'forbidden'], games: ['poe1', 'poe2'] },
-  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'soul-cores', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'forbidden', 'watchers-eye'], games: ['poe1', 'poe2'] },
+  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
+  { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo'], games: ['poe1', 'poe2'] },
+  { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'soul-cores', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'watchers-eye'], games: ['poe1', 'poe2'] },
   { id: 'price-check-only', label: 'Price check only', on: [], games: ['poe1', 'poe2'] }
 ]
 

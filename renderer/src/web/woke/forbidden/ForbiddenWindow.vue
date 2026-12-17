@@ -1,5 +1,4 @@
 <template>
-    <WPanel ref="panel" size-key="forbidden" title="Forbidden pair finder" :keys="windowKeys.help" :icon="itemArt({ name: FLAME }) ?? undefined" width="30rem" max-height="80vh">
       <div :class="$style.wrap" data-qa="forbidden">
         <!-- Where the class comes from -->
         <div :class="$style.row">
@@ -40,11 +39,11 @@
           </div>
         </section>
       </div>
-    </WPanel>
 </template>
 
 <script setup lang="ts">
-// The Forbidden pair finder: the notables a Forbidden Flame and Flesh pair
+// The Jewel searcher's Forbidden Flame and Flesh tab (it was the Forbidden
+// pair finder window): the notables a Forbidden Flame and Flesh pair
 // can give your class, poe.ninja's price of each pair, and on a click the
 // real cheapest pair from trade.
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
@@ -54,7 +53,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { WButton, WInfo, WPanel, WSegmented, WSelect, formatChaos, itemArt, vItemTip } from '../ui'
+import { WButton, WInfo, WSegmented, WSelect, formatChaos, vItemTip } from '../ui'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WBackLink from '../ui/WBackLink.vue'
 import type { ModLine } from '../ui/tooltip/mod-line-tip'
@@ -73,15 +72,15 @@ import { CLASSES, FLAME, FLESH, FLAME_BASE, FLESH_BASE, ascendancyShown, cheapes
 import type { CheapestOf, ClassName, ForbiddenNotable } from './notables'
 import type { ForbiddenWidget } from './widget'
 
-const props = defineProps<{ config: ForbiddenWidget }>()
+// shown: the Jewel searcher is open on this tab. anchor: its window, for the back button.
+const props = defineProps<{ config: ForbiddenWidget, shown: boolean, anchor: () => Element | undefined }>()
 const config = props.config
 
 const SOURCES = [{ value: 'pob', label: 'PoB build' }, { value: 'character', label: 'Character' }, { value: 'class', label: 'Pick a class' }]
 const CLASS_OPTIONS = CLASSES.map(c => ({ value: c, label: c }))
 
-const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 // The mouse's back button: back from a class you looked at to yours, as "Back to yours".
-const windowKeys = useWindowKeys(() => panel.value?.el, { back: () => { shownClass.value = null } })
+useWindowKeys(() => props.anchor(), { back: () => { shownClass.value = null } })
 const leagues = useLeagues()
 const active = useActiveBuild()
 const ninja = usePoeninja()
@@ -107,11 +106,11 @@ async function load () {
     loadNote.value = "Couldn't read the notable list. Open the PoB builds window once to download the tree data."
   }
 }
-watch(() => config.wmWants, (w) => { if (w === 'show') load().catch(() => {}) }, { immediate: true })
+watch(() => props.shown, (open) => { if (open) load().catch(() => {}) }, { immediate: true })
 onBeforeUnmount(onSharedDataChange(() => {
   loaded = false
   loads++
-  if (config.wmWants === 'show') setTimeout(() => { load().catch(() => {}) }, 0)
+  if (props.shown) setTimeout(() => { load().catch(() => {}) }, 0)
 }))
 
 // ---- whose class ----
@@ -119,8 +118,8 @@ const otherPath = computed(() => config.source === 'pob' && config.pobPath && co
 const other = shallowRef<PobDetails | null>(null)
 const otherFailed = shallowRef(false)
 let otherRead = 0
-watch([otherPath, () => config.wmWants], async ([path, wants], old) => {
-  if (!path || (wants !== 'show' && path === old?.[0])) return
+watch([otherPath, () => props.shown], async ([path, open], old) => {
+  if (!path || (!open && path === old?.[0])) return
   const read = ++otherRead
   if (path !== old?.[0]) { other.value = null; otherFailed.value = false }
   const pob = AppConfig().widgets.find(w => w.wmType === POB_BUILDS_TYPE) as PobBuildsWidget | undefined

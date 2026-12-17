@@ -1,0 +1,1 @@
+- The Megalomaniac searcher is now the **Jewel searcher**, with a tab per jewel. PoE 2 gains a **Pale Sovereign's Demand** tab: pick your build's tags, tick the Affinities you want at each tier, and search trade for the jewel (one per tier, or any 1 to 3 of them). In PoE 1 the Forbidden pair finder is its **Forbidden Flame and Flesh** tab.

@@ -1,6 +1,11 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Megalomaniac searcher" icon="/images/art/o-eternal.png" width="34rem" max-height="80vh">
-      <div :class="$style.wrap" data-qa="megalo">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" width="34rem" max-height="80vh">
+      <template #tabs>
+        <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
+      </template>
+      <ForbiddenWindow v-if="tab === 'forbidden' && forbidden" :config="forbidden" :shown="shown" :anchor="panelEl" />
+      <PaleTab v-else-if="tab === 'pale'" :config="config" :shown="shown" :anchor="panelEl" />
+      <div v-else :class="$style.wrap" data-qa="megalo">
         <!-- Where the build comes from -->
         <div :class="$style.row">
           <WSegmented v-if="!poe2" v-model="config.source" :options="SOURCES" />
@@ -102,14 +107,16 @@
 
 <script setup lang="ts">
 import { nextNotableState } from './cycle'
-// The Megalomaniac searcher: reads your build's tags, scores every notable
+// The Jewel searcher: a tab per jewel (Forbidden Flame and Flesh is
+// forbidden/ForbiddenWindow.vue, Pale Sovereign pale/PaleTab.vue). This file is
+// the Megalomaniac tab: reads your build's tags, scores every notable
 // Megalomaniac can roll, and searches trade for jewels with the ones you tick.
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { STAT_BY_REF_V2, ITEM_BY_REF } from '@/assets/data'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WChip, WField, WInfo, WPanel, WSegmented, toast } from '../ui'
+import { WButton, WChip, WField, WInfo, WPanel, WSegmented, WTabs, itemArt, toast } from '../ui'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
@@ -128,8 +135,17 @@ import { TAG_GROUPS } from './tags'
 import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, POE1_TAG_SET, buildTags, defaultOn, megaloQuery, notablePool, scoreNotables, suggestedMinWeight, tagWeights } from './score'
 import type { BuildSource, FoundTags, Notable, Scored, TagEdits, TagSet } from './score'
 import { activeGame } from '../game'
-import { buildKey } from './widget'
-import type { MegaloWidget, NotablePick } from './widget'
+import { buildKey, jewelTabs } from './widget'
+import type { JewelTab, MegaloWidget, NotablePick } from './widget'
+import { forbiddenConfig } from '../forbidden/open'
+import { useGoto } from '../tab-bar/goto'
+import { GOTO_TARGETS } from '../tab-bar/goto-targets'
+import { FLAME } from '../forbidden/notables'
+import { PALE_NAME } from './pale/affinities'
+
+// Each tab's own code loads when it's first shown.
+const ForbiddenWindow = defineAsyncComponent(() => import('../forbidden/ForbiddenWindow.vue'))
+const PaleTab = defineAsyncComponent(() => import('./pale/PaleTab.vue'))
 
 const props = defineProps<{ config: MegaloWidget }>()
 const config = props.config
@@ -139,6 +155,7 @@ const MODES = [{ value: 'count', label: 'Count' }, { value: 'weight', label: 'We
 const NEEDS = [{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]
 
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
+const panelEl = () => panel.value?.el ?? undefined
 const leagues = useLeagues()
 const active = useActiveBuild()
 
@@ -146,6 +163,21 @@ const active = useActiveBuild()
 // PoE 2's own notables, tags and trade site (poe2/, loaded only in PoE 2).
 // No build import there yet: Tags only, with its own saved tags and picks.
 const poe2 = computed(() => activeGame.value === 'poe2')
+
+// ---- tabs: one per jewel; a tab the game in use lacks shows Megalomaniac ----
+const TAB_LABEL: Record<JewelTab, string> = GOTO_TARGETS['woke-megalo']
+const tab = computed<JewelTab>(() => jewelTabs(poe2.value).includes(config.tab) ? config.tab : 'megalo')
+const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t] })))
+const tabIcon = computed(() => (tab.value === 'forbidden' ? itemArt({ name: FLAME }) : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : null) ?? '/images/art/o-eternal.png')
+// The Forbidden tab keeps its saved state (source, class) in the old Forbidden
+// pair finder's config, which every config has.
+const forbidden = computed(() => tab.value === 'forbidden' ? forbiddenConfig() : null)
+// What's new's Show me opens a tab.
+useGoto(config, 'woke-megalo', {
+  megalo: () => { config.tab = 'megalo' },
+  forbidden: () => { config.tab = 'forbidden' },
+  pale: () => { config.tab = 'pale' }
+})
 const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
 // PoE 2 notable name -> its node hash (the trade option).
 let poe2Hash = new Map<string, number>()
@@ -191,11 +223,11 @@ async function loadPoe2 () {
     toast("Couldn't read PoE 2's passive tree. Close the window and open it again to retry.", { anchor: panel.value?.el })
   }
 }
-watch([() => config.wmWants, activeGame], ([w]) => { if (w === 'show') loadPool().catch(() => {}) }, { immediate: true })
+watch([() => config.wmWants, activeGame, tab], ([w, , t]) => { if (w === 'show' && t === 'megalo') loadPool().catch(() => {}) }, { immediate: true })
 // Newer tree or trade data (a league's new notables): read the list again.
 onBeforeUnmount(onSharedDataChange(() => {
   loaded = false
-  if (config.wmWants === 'show') setTimeout(() => { loadPool().catch(() => {}) }, 0)
+  if (config.wmWants === 'show' && tab.value === 'megalo') setTimeout(() => { loadPool().catch(() => {}) }, 0)
 }))
 
 // ---- the build ----

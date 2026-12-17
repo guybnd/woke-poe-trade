@@ -568,7 +568,7 @@ function upgradeConfig (_config: Config): Config {
       [MEGALO_TYPE, initMegaloWidget],
       [FORBIDDEN_TYPE, initForbiddenWidget],
       [SCRYING_TYPE, initScryingWidget, 'scrying', 'boss-runs'],
-      [WATCHERS_EYE_TYPE, initWatchersEyeWidget, 'watchers-eye', 'forbidden'],
+      [WATCHERS_EYE_TYPE, initWatchersEyeWidget, 'watchers-eye', 'megalo'],
       [CRAFT_TYPE, initCraftWidget]
     ]
     for (const [type, init, module, follows, always] of singles) {
@@ -579,6 +579,17 @@ function upgradeConfig (_config: Config): Config {
   }
   for (const w of config.widgets) {
     if (w.wmType === MEGALO_TYPE && w.wmFlags.includes('menu::skip')) w.wmFlags = w.wmFlags.filter((f: string) => f !== 'menu::skip')
+  }
+  // woke: the Forbidden pair finder is now the Jewel searcher's Forbidden tab
+  // (the Megalomaniac searcher grew tabs). Someone with the Megalomaniac
+  // searcher off but the Forbidden finder on keeps it: the Jewel searcher
+  // comes on. 'forbidden' then goes in the off list, which no tool reads, so
+  // this runs once and a later "off" sticks.
+  {
+    const woke = (config as unknown as { woke?: WokeModulesConfig }).woke
+    if (woke?.off?.includes('megalo') && !woke.off.includes('forbidden')) {
+      woke.off = [...woke.off.filter(id => id !== 'megalo'), 'forbidden']
+    }
   }
   // woke: the search hotkey. A key you already use elsewhere isn't taken over.
   {

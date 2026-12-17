@@ -109,7 +109,8 @@ describe('forbiddenLookup', () => {
   const ctx = (items: Array<{ type: string, name: string, chaos: number }>): LookupContext => ({
     price: () => null,
     items: items.map(i => ({ ...i, variant: '' })),
-    tools: new Set(['woke-forbidden']),
+    // The Forbidden finder is the Jewel searcher's Forbidden tab now.
+    tools: new Set(['woke-megalo']),
     divine: 200,
     now: 0,
     league: null
@@ -120,11 +121,12 @@ describe('forbiddenLookup', () => {
     const card = cards.find(c => c.name === 'Bone Barrier')!
     expect(card.sub).toBe('Forbidden pair · Necromancer')
     expect(card.sections[1].rows?.at(-1)).toMatchObject({ chaos: 1000 })
-    expect(card.actions[0]).toEqual({ label: 'Open in the finder', open: { tool: 'woke-forbidden', id: 'Bone Barrier' } })
+    expect(card.actions[0]).toEqual({ label: 'Open in the searcher', open: { tool: 'woke-megalo', id: 'forbidden:Bone Barrier' } })
   })
 
   it('offers the tool for "forbidden", and nothing with the tool off', () => {
-    expect(forbiddenLookup(all)('forbidden', ctx([])).map(c => c.id)).toContain('forbidden-finder')
+    const finder = forbiddenLookup(all)('forbidden', ctx([])).find(c => c.id === 'forbidden-finder')!
+    expect(finder.actions[0]).toEqual({ label: 'Open the searcher', open: { tool: 'woke-megalo', id: 'forbidden' } })
     expect(forbiddenLookup(all)('forbidden', { ...ctx([]), tools: new Set() })).toEqual([])
   })
 })
