@@ -18,7 +18,10 @@ export function topOfTiers (steps: ReadonlyArray<{ max: number }> | undefined, o
 export async function wheelTop (item: ParsedItem, f: StatFilter): Promise<number | null> {
   const roll = f.roll
   if (!roll?.bounds || roll.isNegated || roll.bounds.max <= 0) return null
-  const { modTipFor } = await import('./mod-tip')
+  // The tooltip gives the tier list 1.5 s to load; the wheel can wait for it
+  // (PoE 2's list is the bigger one).
+  const [{ modTipFor }, { tierDataSoon }] = await Promise.all([import('./mod-tip'), import('./tier-ladder')])
+  await tierDataSoon(10_000).catch(() => null)
   const tip = await modTipFor(item, f).catch(() => null)
   if (!tip || tip.kind !== 'mod' || !tip.steps?.length) return null
   return topOfTiers(tip.steps, roll.bounds.max)
