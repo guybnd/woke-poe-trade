@@ -1,1 +1,0 @@
-- Price check: the "Empty Modifier" row on a rare has a count you can change (search for 2 or more open slots), its Any / Prefix / Suffix chips are no longer cut off, and in PoE 2 it no longer says "or Crafted".

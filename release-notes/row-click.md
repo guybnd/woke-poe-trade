@@ -1,3 +1,0 @@
-- Price check: right-click a mod › Remove from item to search as if it weren't there. It's struck through, and its slot is searched as an empty prefix or suffix; click it, or Put back on the item, to undo.
-- Price check (Tooltip lines): a picked row's slider and Any / Near / Top are always on show on its second line; nothing opens on hover.
-- PoE 2 item tooltips are more opaque, so listings behind them don't show through.

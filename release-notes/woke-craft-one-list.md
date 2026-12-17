@@ -1,1 +1,0 @@
-- Craft: each side's mods are one list now. Your item's mods show green where they sit, a lock marks what can't roll (hover it for why), essence-only mods sit in it in purple with their essence, and a small link tab on a mod lights up in red the mods it excludes.

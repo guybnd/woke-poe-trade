@@ -1,1 +1,0 @@
-- PoE 2 loot filter: a corrupted unique with a socket more than its class rolls now counts as its base's price ×12 (set it on the Uniques page), so a cheap corrupted 3-socket body armour no longer hides.

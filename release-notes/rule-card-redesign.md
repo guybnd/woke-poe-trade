@@ -1,1 +1,0 @@
-- Alt+F card: the item's art and name in its rarity's colour, one rule path (no more "Uniques › Uniques"), rules that may catch a Vaal unique first as one chip instead of two yellow lines, the help icons behind one switch in the title, a bigger knob on the price bias needle, bigger art in the Can be list and no Average row when one unique makes it.

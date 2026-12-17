@@ -1,1 +1,0 @@
-- Loot filter: Very strict is a smaller step up from Strict for rare and magic gear. Its line sits between Strict's and Uber's, and Uber starts where Very strict did.

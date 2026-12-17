@@ -1,1 +1,0 @@
-- Craft: the left column scrolls on its own and always fits the window, so the essences at its bottom can be reached. The left column is a little narrower, and the mod rows on the right fit on one line more often.

@@ -1,1 +1,0 @@
-- Drag any item row (a currency, a card, a listing's item) out past its window's edge to pin it: a small card with the item and its poe.ninja price stays on screen while you play, in PoE 1 and PoE 2.

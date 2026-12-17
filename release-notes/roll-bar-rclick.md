@@ -1,1 +1,0 @@
-- Price check: a mod's roll bar has a grab handle on each end to drag the min or max with the left button, and a right-click anywhere on its strip (its numbers too) sets the max instead of opening the mod menu.

@@ -1,2 +1,0 @@
-- Tooltips inspect like the game's: hold Alt to inspect, let go to close it; Alt+click a keyword to keep its tooltip open past the release, until its X.
-- PoE 2 skill tooltips show the skill's picture in the top right, fading behind the name, as in the game.

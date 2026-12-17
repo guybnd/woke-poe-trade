@@ -1,1 +1,0 @@
-- PoE 2: Lineage support gems price again. Gems new in 1.0, such as Silas' Hunger, get the instant poe.ninja card, and Space searches their listings. The trade site's bulk exchange no longer takes Lineage gems, so older ones like Ahn's Citadel no longer stop at an exchange error.

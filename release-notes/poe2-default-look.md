@@ -1,1 +1,0 @@
-- In Path of Exile 2, Woke now opens in the PoE 2 look (PoE 2's window art) until you pick another; PoE 1 keeps its own pick.

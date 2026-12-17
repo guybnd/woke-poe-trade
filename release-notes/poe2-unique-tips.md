@@ -1,1 +1,0 @@
-- Item tooltips now show the mods of 30 PoE 2 uniques that showed only a name (Fellflight, Bonemeld, Dreadroar, Hinekora's Will, Nighthowl, Reins of the Lord and more) and of 61 PoE 1 uniques, mostly Covens idols.
