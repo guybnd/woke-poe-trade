@@ -337,7 +337,7 @@ function clearFilters () {
 .tabCount { font-family: var(--w-num); color: var(--w-faint); }
 .chips { display: flex; gap: var(--w-s1); padding: 6px var(--w-pad); flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--w-line); }
 .search { flex: 1 1 10rem; min-width: 8rem; }
-.scroll { overflow: auto; max-height: 50vh; }
+.scroll { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
 .cues { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px var(--w-pad); border-top: 1px solid var(--w-line); }
 .cues i { margin-right: 4px; }
 .link { color: var(--w-gold); cursor: pointer; text-decoration: underline dotted; }
