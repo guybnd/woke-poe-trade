@@ -75,16 +75,21 @@ export function lookupUrl (tab: LookupTab, item: UrlItem, language: string): str
 // the base isn't known without the data: no page for that one. English
 // copies only; another language's names wouldn't find the English wiki.
 export function namePlateItem (text: string): ParsedItem | null {
-  const plate = text.split(/\r?\n--------/)[0].split(/\r?\n/).map(l => plainName(l.trim())).filter(Boolean)
+  const blocks = text.split(/\r?\n--------/).map(b => b.split(/\r?\n/).map(l => plainName(l.trim())).filter(Boolean))
+  const plate = blocks[0]
   if (plate.length && /^Item Class: /.test(plate[0])) plate.shift()
+  // PoE 2 puts "You cannot use this item..." under the rarity when the
+  // character can't, and the name in the next block.
+  if (plate.length === 2 && /^You cannot use this item/.test(plate[1])) plate.splice(1, 1, ...(blocks[1] ?? []))
   const rarity = /^Rarity: (.+)$/.exec(plate[0] ?? '')?.[1]
   if (!rarity) return null
   const [name, base] = plate.slice(1)
   if (!name) return null
   if (rarity === 'Magic' && !/^Unidentified( \(Tier \d+\))?$/m.test(text)) return null
+  // PoE 2's Verisium gear reads "Exceptional Vaal Tower Shield": the base is the rest.
   const refName = rarity === 'Rare' && base
-    ? base
-    : rarity === 'Normal' ? name.replace(/^Superior /, '') : name
+    ? base.replace(/^Exceptional /, '')
+    : rarity === 'Normal' ? name.replace(/^Superior /, '').replace(/^Exceptional /, '') : name
   // Built by hand: the website loads this file and has no runtime parser code.
   return {
     info: { name: refName, refName, namespace: 'ITEM', icon: '' },

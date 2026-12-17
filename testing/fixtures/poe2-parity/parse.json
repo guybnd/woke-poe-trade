@@ -873,6 +873,64 @@
    }
   ]
  },
+ "ExceptionalShield.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Vaal Tower Shield",
+   "refName": "Vaal Tower Shield",
+   "tradeTag": null
+  },
+  "category": "Shield",
+  "rarity": "Normal",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 80
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Vaal Tower Shield"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "FracturedCraftedDagger.txt": {
   "item": {
    "namespace": "ITEM",
