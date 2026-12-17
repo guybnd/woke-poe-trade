@@ -115,7 +115,7 @@ import { WPanel, WButton, WEmpty, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { dockIconEl, hideWhilePlaying } from '../dock/dock'
+import { dockIconEl, hideWhilePlaying, openOverlay } from '../dock/dock'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
 import { RUNES, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
@@ -375,7 +375,12 @@ watch(() => props.config.area, (area) => {
   hostRequest('runeshape-scan-area', { area: area ?? null }).catch(() => {})
 }, { immediate: true, deep: true })
 
+// The box needs the mouse: the overlay opens with it (from the dock menu it
+// isn't open), and back in the game the box goes, so it never sits there.
+watch(() => wm.active.value, (a) => { if (!a) areaInitial.value = null })
+
 async function startAreaSetup () {
+  openOverlay()
   const res = await hostRequest('runeshape-scan-area', { area: props.config.area ?? null }).catch(() => null)
   areaInitial.value = props.config.area ?? res?.auto ?? { x: 0.03, y: 0.14, width: 0.26, height: 0.5 }
 }

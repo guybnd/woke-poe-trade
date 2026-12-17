@@ -54,9 +54,17 @@ export function initCraftWidget (wmId: number): CraftWidget {
 export function moveCraftKey (w: CraftWidget, itemCheck: { craftOfExileKey: string | null }, taken: string[]): void {
   if (w.keyMoved) return
   w.keyMoved = true
-  if (w.hotkey !== OLD_CRAFT_KEY) return
+  // Old default Alt + V, or Alt + C on a Craft just added to an existing
+  // profile: Craft takes Alt + C from Craft of Exile; another tool on it keeps it.
+  const fresh = w.hotkey === CRAFT_DEFAULT_KEY
+  if (w.hotkey !== OLD_CRAFT_KEY && !fresh) return
   const same = (k: string) => sortKeys(k) === sortKeys(CRAFT_DEFAULT_KEY)
-  if (itemCheck.craftOfExileKey && same(itemCheck.craftOfExileKey)) itemCheck.craftOfExileKey = null
-  else if (taken.some(same)) return
+  // `taken` lists Craft of Exile's key too: that one Craft takes over.
+  const fromCoe = itemCheck.craftOfExileKey != null && same(itemCheck.craftOfExileKey)
+  if (taken.filter(same).length > (fromCoe ? 1 : 0)) {
+    if (fresh) w.hotkey = null
+    return
+  }
+  if (fromCoe) itemCheck.craftOfExileKey = null
   w.hotkey = CRAFT_DEFAULT_KEY
 }

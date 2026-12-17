@@ -29,6 +29,21 @@ describe('the crafter on Alt + C', () => {
     expect(craft.hotkey).toBe('Alt + V')
   })
 
+  it('a Craft just added to an old profile: takes Alt + C from Craft of Exile, never from another tool', () => {
+    const craft = initCraftWidget(1)
+    const itemCheck = { craftOfExileKey: 'Alt + C' as string | null }
+    moveCraftKey(craft, itemCheck, ['Alt + C'])
+    expect([craft.hotkey, itemCheck.craftOfExileKey]).toEqual(['Alt + C', null])
+    // Craft of Exile and another tool both on Alt + C: neither loses it.
+    const both = initCraftWidget(3)
+    const coe = { craftOfExileKey: 'Alt + C' as string | null }
+    moveCraftKey(both, coe, ['Alt + C', 'Alt + C'])
+    expect([both.hotkey, coe.craftOfExileKey]).toEqual([null, 'Alt + C'])
+    const other = initCraftWidget(2)
+    moveCraftKey(other, { craftOfExileKey: null }, ['Alt + C'])
+    expect(other.hotkey).toBeNull()
+  })
+
   it('leaves a key you chose', () => {
     const craft = { ...initCraftWidget(1), hotkey: 'Ctrl + K' }
     moveCraftKey(craft, { craftOfExileKey: null }, [])
