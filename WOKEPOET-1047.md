@@ -62,6 +62,15 @@ history:
     date: '2026-12-17T09:45:39.656Z'
     selfAttested: true
     id: c-2026-12-17t09-45-39-656z
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up shipped: https://github.com/guybnd/woke-poe-trade/pull/1670
+      (steps row atop the left column; right side starts at the top). Next up:
+      mod tags pick page https://claude.ai/artifact/JXnR6fhWNcQZ6Pn1Le5i36
+    date: '2026-12-17T10:15:23.169Z'
+    selfAttested: true
+    id: c-2026-12-17t10-15-23-169z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1661'
 needsAction: null
 reviewState: null
