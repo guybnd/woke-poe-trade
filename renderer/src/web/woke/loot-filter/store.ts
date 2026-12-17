@@ -458,8 +458,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         breakdown: cfg().presets.cheapUniques.on ? prices.breakdown.value : null,
         pricedTypes: cfg().safetyNet.on ? prices.pricedTypes?.value : null,
         net2: cfg().safetyNet.on ? prices.net2?.value : null,
-        chance: cfg().presets.chancing.on ? prices.chance.value : null,
-        divine: cfg().presets.chancing.on ? prices.chanceDivine.value : null
+        chance: cfg().presets.chancing.on ? prices.chance?.value ?? null : null,
+        divine: cfg().presets.chancing.on ? prices.chanceDivine?.value ?? null : null
       },
       dustList: dustList.value,
       heldBack,

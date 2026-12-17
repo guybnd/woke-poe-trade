@@ -4,6 +4,7 @@
 // base worth more than your line (poe.ninja) that the filter would otherwise
 // hide. Only hidden bases are listed, so items NeverSink already shows keep
 // their usual look.
+import { CHANCING_TYPE } from './chancing'
 import type { FilterAction, FilterBlock, FilterDoc } from './parse'
 import type { StylePatch } from './edits'
 import { readStyle } from './edits'
@@ -161,7 +162,9 @@ export function auditBases (doc: FilterDoc, lookup: PriceLookup, minChaos: numbe
   const ownSeen = new Set<string>()
   const ownClassed = new Set<string>()
   for (const b of walked.blocks) {
-    if (b.type == null) continue
+    // The chancing rule names white bases to chance, not what drops priced
+    // on them: it says nothing about their uniques.
+    if (b.type == null || b.type === CHANCING_TYPE) continue
     const own = b.type.startsWith('woke->')
     let itemClass: string | undefined
     let classRead = false

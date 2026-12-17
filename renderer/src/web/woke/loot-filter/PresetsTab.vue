@@ -156,7 +156,7 @@ These still show:
     <div v-if="shown('chancing')" :class="$style.card" data-presets-chancing data-goto-spot="loot-chancing">
       <div class="flex items-center gap-2">
         <WToggle v-model="p.chancing.on">Show bases worth chancing: uniques on them average</WToggle>
-        <WField v-model.number="chancingDiv" type="number" suffix="div" style="width: 5.5rem;" aria-label="Chancing line in divines" />
+        <WField v-model.number="chancingDiv" type="number" suffix="div" style="width: 5.5rem;" label="Chancing line in divines" />
         <WInfo text="White bases where a Chance Orb's unique is worth the line or more on average, each unique counted by how often it drops.
 - Chase uniques count: they're why you chance.
 - Boss, league and recipe uniques are left out: a Chance Orb can't make them.
@@ -358,14 +358,14 @@ const uniqueNote = computed(() => {
 })
 // Chancing bases (chancing.ts): the ones at the line today, dearest first.
 const chancingDiv = inRange(() => p.value.chancing.div, v => { p.value.chancing.div = v }, 0.1, 1000)
-const chanceDivine = computed(() => props.store.prices.chanceDivine.value)
+const chanceDivine = computed(() => props.store.prices.chanceDivine?.value ?? null)
 const chancingList = computed(() => {
-  const list = props.store.prices.chance.value
+  const list = props.store.prices.chance?.value
   const div = chanceDivine.value
   return list && div ? chancingPicks(list, p.value.chancing.div * div) : []
 })
 const chancingNote = computed(() => {
-  if (!props.store.prices.chance.value || !chanceDivine.value) return "Waiting for poe.ninja prices. Until then NeverSink's chancing list decides."
+  if (!props.store.prices.chance?.value || !chanceDivine.value) return "Waiting for poe.ninja prices. Until then NeverSink's chancing list decides."
   const n = chancingList.value.length
   return n ? `${n} base${n === 1 ? '' : 's'} at the line today, in place of NeverSink's chancing list.` : "No base reaches the line today, so none shows as a chancing base."
 })

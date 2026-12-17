@@ -18,6 +18,7 @@ import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { serializeFilter } from '@/web/woke/loot-filter/parse'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
+import { auditBases } from '@/web/woke/loot-filter/safety'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { TipPack } from '@/web/woke/ui/tooltip/tip-content'
 import { neverSink } from '../helpers/neversink'
@@ -159,6 +160,13 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
     // On by default doesn't count as a preset you switched on.
     expect(presetsOn(defaultPresets())).toBe(false)
     expect(presetsOn({ ...defaultPresets(), chancing: { on: false, div: 2 } })).toBe(true)
+  })
+
+  it('the safety net doesn\'t read the chancing bases as unique bases', () => {
+    const { doc } = composeFilter('#TYPE: 3-STRICT\nShow\n', input())
+    const priced = lookupOf(pricesFor(['Siege Axe'], { 'Soul Taker': 10 * DIVINE }))
+    expect(doc.blocks.some(b => b.type === CHANCING_TYPE)).toBe(true)
+    expect(auditBases(doc, priced, 1).map(v => v.base)).not.toContain('Siege Axe')
   })
 
   it('no bases, no rule', () => {
