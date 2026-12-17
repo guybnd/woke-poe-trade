@@ -59,10 +59,10 @@ export default defineComponent({
       tierStyle: (tier?: string) => ({ borderLeft: `3px solid ${tier === 'gold' ? '#e6c35c' : tier === 'purple' ? '#b07cff' : tier === 'blue' ? '#5aa0ff' : 'transparent'}`, paddingLeft: '4px' }),
       weightOf: (id: string) => runeWeight(id, { weights: weights.value }),
       setWeight: (id: string, v: number) => {
-        const next = { ...weights.value }
         const shipped = RUNES.find(r => r.id === id)?.weight
-        if (!Number.isFinite(v) || v < 0 || v === shipped) delete next[id]
-        else next[id] = v
+        const keep = !(!Number.isFinite(v) || v < 0 || v === shipped)
+        const next = Object.fromEntries(Object.entries(weights.value).filter(([k]) => k !== id))
+        if (keep) next[id] = v
         weights.value = next
       },
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),

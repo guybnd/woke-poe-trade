@@ -88,6 +88,17 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
     expect(lines.join(' | ')).toContain('Verisium Remnants')
   })
 
+  it('the whole-window scan takes the Uncharted Waters screen for rumours, not Combinations', () => {
+    // A lone row of two boxes on this screen once passed for the Combinations
+    // panel, so the rumours were never read (fake-game screen).
+    const img = load('../screens/runeshape-rumours.png')
+    const opts = { cursor: { x: 0, y: 0 }, stableSig: null, lastReadSig: null }
+    const first = V.scanRuneshape({ ...img, data: img.data.slice() }, opts)
+    expect(first.sig).toMatch(/^r:/)
+    const second = V.scanRuneshape(img, { ...opts, stableSig: first.sig })
+    expect(second.data?.kind).toBe('rumours')
+  })
+
   it('reads no map name from a tooltip without a Biome line', () => {
     const img = load('rumours-3-consumes-centre.png')
     const g = V.findMapTooltip(img, { x: 700, y: 450 })

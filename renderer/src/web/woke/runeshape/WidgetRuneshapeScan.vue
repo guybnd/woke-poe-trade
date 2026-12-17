@@ -72,7 +72,7 @@
       <div v-if="running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
         <div v-for="(l, i) in rumours.lines" :key="i" :class="$style.rumour" :style="rumourStyle(l.rect)">
           <template v-if="l.rumour">
-            <span :class="$style.tier" :style="{ background: tierColor(l.rumour.rating) }">{{ l.rumour.rating }}</span>
+            <span :class="[$style.tier, { [$style.tbest]: l.best }]" :style="{ color: tierColor(l.rumour.rating) }">{{ l.rumour.rating }}</span>
             <span :class="$style.rmap">{{ l.rumour.map }}</span>
             <span class="w-dim w-trunc">{{ l.rumour.mods }}</span>
             <i v-if="l.best" class="fas fa-star" :class="$style.rstar" title="Best rumour here" />
@@ -82,7 +82,7 @@
       </div>
       <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
         <div :class="$style.rumour" :style="mapTipStyle(mapTip.rect)">
-          <span :class="$style.tier" :style="{ background: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
+          <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
           <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
           <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
         </div>
@@ -139,7 +139,9 @@ const panelRead = shallowRef<Panel | null>(null)
 const ninja = usePoeninja()
 ninja.queuePricesFetch()
 const divine = computed(() => ninja.xchgRate.value ?? null)
+// Reads the prices' age, so chips follow a new download; none before the first.
 function priceOf (name: string): number | null {
+  if (ninja.updatedAt.value == null) return null
   if (name === 'Chaos Orb') return 1
   return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
 }
@@ -148,8 +150,6 @@ type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null,
 const combos = computed<ComboRow[] | null>(() => {
   const p = panelRead.value
   if (p?.kind !== 'combos') return null
-  // Read the prices' age, so chips follow a new download.
-  void ninja.updatedAt.value
   return scoreRows(p.rows, { weights: props.config.weights, carried: props.config.carried, glyphs: props.config.glyphs }).map(r => {
     const reward = rewardOf(r.text)
     const each = reward ? priceOf(reward.name) : null
@@ -173,11 +173,14 @@ const mapTip = computed(() => {
 })
 
 const TIER_COLORS: Record<string, string> = {
-  'S+': 'rgb(244,128,246)', 'S': 'rgb(244,128,246)',
+  'S+': 'rgb(244,128,246)',
+  'S': 'rgb(244,128,246)',
   'A+': 'rgb(255,236,110)',
   'A': 'rgb(120,216,120)',
-  'B+': 'rgb(96,176,232)', 'B': 'rgb(96,176,232)',
-  'C+': 'rgb(176,176,176)', 'C': 'rgb(176,176,176)',
+  'B+': 'rgb(96,176,232)',
+  'B': 'rgb(96,176,232)',
+  'C+': 'rgb(176,176,176)',
+  'C': 'rgb(176,176,176)',
   'D': 'rgb(214,96,96)'
 }
 const tierColor = (rating: string) => TIER_COLORS[rating.trim().toUpperCase()] ?? 'rgb(176,176,176)'
@@ -216,7 +219,6 @@ const unnamed = computed(() => {
 
 function nameGlyph (u: { carryId: string, hash: string, hue: number }, runeId: string) {
   if (!runeById(runeId)) return
-  // eslint-disable-next-line vue/no-mutating-props
   props.config.glyphs = [...props.config.glyphs, [u.hash, u.hue, runeId]]
   // Carried while unnamed: carried by its name from now on.
   if (props.config.carried.includes(u.carryId)) {
@@ -235,7 +237,6 @@ const carriedRunes = computed(() => props.config.carried.map(id => {
 }))
 
 function setCarried (list: string[]) {
-  // eslint-disable-next-line vue/no-mutating-props
   props.config.carried = list
 }
 
@@ -370,15 +371,14 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .rune img { width: 18px; height: 18px; }
 
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
-.mark { position: absolute; box-sizing: border-box; border-radius: 50%; }
-/* Carried already: dimmed, with a slash. */
-.mark.carried { background: rgba(0, 0, 0, 0.55); }
-.mark.carried::after {
-  content: ''; position: absolute; left: 8%; right: 8%; top: 50%; height: 3px; margin-top: -1.5px;
-  background: #ff8a7a; transform: rotate(-45deg); border-radius: 2px; box-shadow: 0 0 2px #000;
+.mark { position: absolute; box-sizing: border-box; border-radius: 2px; }
+/* Carried already: dimmed, with a slash corner to corner (as picked). */
+.mark.carried {
+  background: rgba(5, 4, 4, 0.62) linear-gradient(to top right, transparent 47%, #ff8a7a 48% 52%, transparent 53%);
+  outline: 1px solid #8a3a30;
 }
 /* Worth carrying: a gold glow. */
-.mark.valuable { box-shadow: 0 0 0 2px #ffe2a0, 0 0 12px 3px rgba(255, 226, 160, 0.75); }
+.mark.valuable { outline: 2px solid #ffe2a0; box-shadow: 0 0 0 3px rgba(10, 8, 6, 0.85), 0 0 10px 2px rgba(255, 226, 160, 0.55); }
 /* New, normal weight: a thin green line under it. */
 .mark.new::after {
   content: ''; position: absolute; left: 18%; right: 18%; bottom: -5px; height: 2px;
@@ -404,8 +404,14 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   background: rgba(12, 10, 8, 0.9); border: 1px solid var(--w-line-strong); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-fg); white-space: nowrap;
 }
-.tier { flex: none; min-width: 24px; text-align: center; border-radius: var(--w-r-sm); color: #111; font-weight: 700; padding: 0 3px; }
-.rmap { flex: none; font-weight: 600; }
+/* The game's look, as picked: gold Fontin text, the tier in small caps in its colour. */
+.rumour { font-family: Fontin, Georgia, serif; color: #d9c08a; }
+.tier {
+  flex: none; min-width: 26px; text-align: center; border-radius: 2px; padding: 1px 5px;
+  font-family: FontinSmallCaps, Georgia, serif; background: #0a0806; border: 1px solid #6b5636;
+}
+.tbest { border-color: #a8884f; box-shadow: 0 0 6px rgba(255, 226, 160, 0.45); }
+.rmap { flex: none; color: #e8d3a0; }
 .unknown {
   position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
