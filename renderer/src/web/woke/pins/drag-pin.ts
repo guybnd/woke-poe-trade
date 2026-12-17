@@ -20,7 +20,8 @@ export function itemPinOf (ref: ItemTipRef, game: Game, at?: PinSpot): ItemPin {
   return {
     id: `item:${game}:${ref.name}:${ref.variant ?? ''}`,
     kind: 'item-price',
-    title: ref.name,
+    // Not the bare name: the card under it is the item's row (with its tooltip).
+    title: `${ref.name} price`,
     icon: 'fas fa-coins',
     data,
     ...(at ? { at } : {})

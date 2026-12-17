@@ -7,7 +7,7 @@ import { parsePins } from '@/web/woke/pins/pins'
 describe('drag to pin', () => {
   it('makes one pin per item and game, with what its tooltip needs', () => {
     const p1 = itemPinOf({ name: 'Divine Orb' }, 'poe1', { x: 50, y: 20 })
-    expect(p1).toEqual({ id: 'item:poe1:Divine Orb:', kind: 'item-price', title: 'Divine Orb', icon: 'fas fa-coins', data: { name: 'Divine Orb', game: 'poe1' }, at: { x: 50, y: 20 } })
+    expect(p1).toEqual({ id: 'item:poe1:Divine Orb:', kind: 'item-price', title: 'Divine Orb price', icon: 'fas fa-coins', data: { name: 'Divine Orb', game: 'poe1' }, at: { x: 50, y: 20 } })
     const p2 = itemPinOf({ name: 'Orb of Annulment' }, 'poe2')
     expect(p2.id).toBe('item:poe2:Orb of Annulment:')
     expect(p2.data).toEqual({ name: 'Orb of Annulment', game: 'poe2' })

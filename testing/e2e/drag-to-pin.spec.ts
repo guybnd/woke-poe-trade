@@ -54,7 +54,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(pin.locator('[data-pin-price]')).toBeVisible()
     await expect(pin).toHaveAttribute('data-item-tip', '')
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('woke.pins') ?? '[]'))
-    expect(stored).toEqual([expect.objectContaining({ kind: 'item-price', title: name, data: expect.objectContaining({ name, game }) })])
+    expect(stored).toEqual([expect.objectContaining({ kind: 'item-price', title: `${name} price`, data: expect.objectContaining({ name, game }) })])
     await overlay.snap(`drag-to-pin-${game}`)
   })
 }
