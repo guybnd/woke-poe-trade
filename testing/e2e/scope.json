@@ -178,8 +178,14 @@
   "folds.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],
+  "jewel-searcher.spec.ts": [
+   "renderer/src/web/woke/megalo/",
+   "renderer/src/web/woke/forbidden/",
+   "renderer/public/data/poe2/affinities.json"
+  ],
   "forbidden-pair.spec.ts": [
    "renderer/src/web/woke/forbidden/",
+   "renderer/src/web/woke/megalo/",
    "renderer/src/web/woke/search/"
   ],
   "gem-instant-card.spec.ts": [
