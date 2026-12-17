@@ -32,9 +32,27 @@ export function spotAt (x: number, y: number, width: number, height: number): Pi
   return { x: (x / Math.max(1, width)) * 100, y: (y / Math.max(1, height)) * 100 }
 }
 
+type Box = { left: number, top: number, right: number, bottom: number }
+
 /** Whether a point is past a box's edge. */
-export function outside (box: { left: number, top: number, right: number, bottom: number }, x: number, y: number): boolean {
+export function outside (box: Box, x: number, y: number): boolean {
   return x < box.left || x > box.right || y < box.top || y > box.bottom
+}
+
+/** A window's box on screen. Its widget element may draw no box of its own
+ *  (display: contents): then the union of what it holds. */
+export function boxOf (el: Element): Box {
+  const r = el.getBoundingClientRect()
+  if (r.width > 0 && r.height > 0) return r
+  let box: Box | null = null
+  for (const c of el.children) {
+    const b = boxOf(c)
+    if (b.right <= b.left || b.bottom <= b.top) continue
+    box = box
+      ? { left: Math.min(box.left, b.left), top: Math.min(box.top, b.top), right: Math.max(box.right, b.right), bottom: Math.max(box.bottom, b.bottom) }
+      : { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
+  }
+  return box ?? r
 }
 
 let installed = false
@@ -73,7 +91,7 @@ export function installDragToPin (opts: {
       document.documentElement.classList.add('w-pin-dragging')
       window.getSelection()?.removeAllRanges()
     }
-    const out = outside(start.from.getBoundingClientRect(), e.clientX, e.clientY)
+    const out = outside(boxOf(start.from), e.clientX, e.clientY)
     ghost.toggleAttribute('data-out', out)
     ghost.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 8}px)`
   }
@@ -86,7 +104,7 @@ export function installDragToPin (opts: {
     // The release would click whatever is under it.
     swallow = true
     setTimeout(() => { swallow = false }, 0)
-    if (!outside(s.from.getBoundingClientRect(), e.clientX, e.clientY)) return
+    if (!outside(boxOf(s.from), e.clientX, e.clientY)) return
     opts.pin(itemPinOf(s.ref, opts.game(), spotAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight)))
   }
 

@@ -19,7 +19,12 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(row).toBeVisible({ timeout: 20_000 })
     const name = (await row.innerText()).trim()
     const r = (await row.boundingBox())!
-    const p = (await panel.boundingBox())!
+    // The panel's box: its widget element may draw none itself (display: contents).
+    const p = await panel.evaluate((el) => {
+      const rs = [el, ...el.querySelectorAll('*')].map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+      const x = Math.min(...rs.map(r => r.left)); const y = Math.min(...rs.map(r => r.top))
+      return { x, y, width: Math.max(...rs.map(r => r.right)) - x, height: Math.max(...rs.map(r => r.bottom)) - y }
+    })
     const vw = overlay.page.viewportSize()!.width
     const page = overlay.page
 
