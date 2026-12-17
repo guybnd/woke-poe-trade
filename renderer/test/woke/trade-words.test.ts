@@ -18,7 +18,7 @@ function stats (file: string) {
 }
 const p2 = stats('poe2/en/stats.ndjson')
 const p1 = stats('en/stats.ndjson')
-const named = (t: string) => ({ headhunter: { name: 'Headhunter', unique: true }, 'gold ring': { name: 'Gold Ring', unique: false } } as Record<string, { name: string, unique: boolean }>)[t] ?? null
+const named = (t: string) => ({ 'headhunter': { name: 'Headhunter', unique: true }, 'gold ring': { name: 'Gold Ring', unique: false } } as Record<string, { name: string, unique: boolean }>)[t] ?? null
 const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: 100, now: 0, league: { name: 'Standard', startedAt: null } }
 
 describe('trade from words', () => {

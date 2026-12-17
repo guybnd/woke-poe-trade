@@ -43,7 +43,7 @@ export function skillListLookup (skills: readonly SkillEntry[]): Lookup {
     let hits: SkillEntry[]
     let label: string
     if (cls && cls.label !== 'Weapons') {
-      hits = skills.filter(s => !s.support && (s.weapons.some(w => cls.classes.includes(w)) || cls.classes.includes('Bow') && s.tags.includes('Bow')))
+      hits = skills.filter(s => !s.support && (s.weapons.some(w => cls.classes.includes(w)) || (cls.classes.includes('Bow') && s.tags.includes('Bow'))))
       label = `${cls.words[0].replace(/^./, c => c.toUpperCase())} skills`
     } else {
       // A tag: "minion", "totem", "fire"; plural or not.
@@ -118,4 +118,3 @@ export function skillData (): SkillEntry[] | null {
   }
   return null
 }
-

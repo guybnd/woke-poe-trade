@@ -12,7 +12,7 @@ import type { UniqueEntry } from '../lookups/unique-lists'
 import type { Lookup, LookupCard } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
 
-const WORDS: Record<string, 'charm' | 'flask'> = { charm: 'charm', charms: 'charm', flask: 'flask', flasks: 'flask', 'all charms': 'charm', 'all flasks': 'flask' }
+const WORDS: Record<string, 'charm' | 'flask'> = { 'charm': 'charm', 'charms': 'charm', 'flask': 'flask', 'flasks': 'flask', 'all charms': 'charm', 'all flasks': 'flask' }
 
 /** Pure, for tests. */
 export function charmLookup (flasks: Record<string, Pick<Poe2Flask, 'kind' | 'level' | 'lines' | 'buff' | 'recovers' | 'seconds'>>, uniques: readonly UniqueEntry[]): Lookup {

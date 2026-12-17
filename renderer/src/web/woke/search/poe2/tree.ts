@@ -37,7 +37,10 @@ function makeLookup (): Lookup {
   const lists = passiveListLookup(list, classes)
   return (query, ctx) => {
     if (!list && !loading) load()
-    return [...lists(query, ctx), ...inner(query, ctx)]
+    // "keystones" is the list alone: the tree's own cards would name single
+    // nodes (Magnum Opus) that read as a PoE 1 unique's name.
+    const listed = lists(query, ctx)
+    return listed.length ? listed : inner(query, ctx)
   }
 }
 

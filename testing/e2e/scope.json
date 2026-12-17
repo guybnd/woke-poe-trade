@@ -968,6 +968,9 @@
    "renderer/src/web/woke/search/poe2/socketables.ts",
    "renderer/src/web/woke/search/poe2/cards.ts"
   ],
+  "search-ideas.spec.ts": [
+   "renderer/src/web/woke/search/"
+  ],
   "search-groups.spec.ts": [
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"

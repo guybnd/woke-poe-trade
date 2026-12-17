@@ -38,11 +38,34 @@ export const STAT_WORDS: Array<{ words: string[], refs: string[], label: string 
 // Our class labels to the trade site's categories (PoE 1-shaped; tradeUrl
 // renames them for PoE 2).
 const CATEGORY: Record<string, string> = {
-  Helmets: 'armour.helmet', 'Body armours': 'armour.chest', Boots: 'armour.boots', Gloves: 'armour.gloves', Shields: 'armour.shield',
-  Bucklers: 'armour.buckler', Foci: 'armour.focus', Quivers: 'armour.quiver', Amulets: 'accessory.amulet', Rings: 'accessory.ring', Belts: 'accessory.belt',
-  Flasks: 'flask', Charms: 'azmeri.charm', Jewels: 'jewel', Tinctures: 'tincture', Bows: 'weapon.bow', Crossbows: 'weapon.crossbow', Spears: 'weapon.spear',
-  Flails: 'weapon.flail', Talismans: 'weapon.talisman', Traps: 'weapon.trap', Claws: 'weapon.claw', Daggers: 'weapon.dagger', Wands: 'weapon.wand',
-  Sceptres: 'weapon.sceptre', Staves: 'weapon.staff', Quarterstaves: 'weapon.warstaff', Weapons: 'weapon'
+  'Helmets': 'armour.helmet',
+  'Body armours': 'armour.chest',
+  'Boots': 'armour.boots',
+  'Gloves': 'armour.gloves',
+  'Shields': 'armour.shield',
+  'Bucklers': 'armour.buckler',
+  'Foci': 'armour.focus',
+  'Quivers': 'armour.quiver',
+  'Amulets': 'accessory.amulet',
+  'Rings': 'accessory.ring',
+  'Belts': 'accessory.belt',
+  'Flasks': 'flask',
+  'Charms': 'azmeri.charm',
+  'Jewels': 'jewel',
+  'Tinctures': 'tincture',
+  'Bows': 'weapon.bow',
+  'Crossbows': 'weapon.crossbow',
+  'Spears': 'weapon.spear',
+  'Flails': 'weapon.flail',
+  'Talismans': 'weapon.talisman',
+  'Traps': 'weapon.trap',
+  'Claws': 'weapon.claw',
+  'Daggers': 'weapon.dagger',
+  'Wands': 'weapon.wand',
+  'Sceptres': 'weapon.sceptre',
+  'Staves': 'weapon.staff',
+  'Quarterstaves': 'weapon.warstaff',
+  'Weapons': 'weapon'
 }
 
 export interface TradeStat { id: string, min: number, label: string }
