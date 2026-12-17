@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-978
 title: 'Builds Leveling tab: gems by skill with supports under, PoE 2 gem icons'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -48,9 +48,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-13T05:32:26.776Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:02.066Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1523'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (13 Dec): Leveling tab Skills list + "Gems by uncut gem" list need a better view (tabbed or by main skill). PoE 2 gems have no icons there.
 

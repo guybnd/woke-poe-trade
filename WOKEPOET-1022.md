@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1022
 title: 'PoE 2: no influence icon on listing mods ("Hunter''s" Accuracy)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -38,8 +38,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T07:43:46.303Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:08.032Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1622'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** PoE 2 trade listing tooltips showed PoE 1 influence icons on mods whose name sounds like one ("Hunter's" Accuracy). modSource now runs in PoE 1 only. Shipped in #1622.

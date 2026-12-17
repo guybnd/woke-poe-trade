@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1004
 title: 'Loot tab: Always show pin on currency rows'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -40,9 +40,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T06:58:02.095Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:23.194Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1577'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** A one-click pin on each Loot tab row keeps that item showing at every stack size (at least Small), with a hint on the bar's striped part that says why stacks are hidden and offers the pin.
 

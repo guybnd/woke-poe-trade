@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1032
 title: 'Price check: shorter mod list, more room for listings'
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -48,9 +48,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T15:21:11.371Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:03.932Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1635'
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Guy (2026-12-17): the price check's mod list grew noisy and "barely leaves room for the listings". Pick page with five changes (item numbers in the header only, sockets/runes as chips, one-line picked rows, only Prefixes/Suffixes headings, drop Pre ≤ / Suf ≤): https://claude.ai/artifact/KpwDTEpUG2jyg4PT3jEbpS
 

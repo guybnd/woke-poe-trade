@@ -3,7 +3,7 @@ id: WOKEPOET-999
 title: >-
   Prices tab: divine past one divine, step-jump sort, Select menu and Catch up
   on the bar
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-996
 history:
   - type: activity
@@ -75,9 +75,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T05:13:58.984Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:25.402Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1567'
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Picks unit=A, group=A, head=A. Each price picks its unit with the live divine rate like the price check (both games); Going up/down sorted by step jump then price; top bar: count, Select menu (All, None, Going up, Going down, Needs a second look), Apply, Catch up button shown past 50 moves; bulk Tomorrow/Keep in the right-click menu.
 

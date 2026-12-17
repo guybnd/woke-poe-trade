@@ -3,14 +3,14 @@ id: WOKEPOET-1002
 title: >-
   Prices tab round 2: one-line rows, readable labels, doubt by new price, ticks,
   chips, fold headers
-status: Done
+status: Released
 priority: High
 effort: L
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-996
 history:
   - type: activity
@@ -87,9 +87,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T06:00:05.771Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:24.646Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1572'
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Guy's round-2 picks for the loot filter Prices tab: about 17 rows a screen instead of 6, labels that read, a tag that says why a move is doubtful, a doubt rule that trusts big drops to well-traded prices, clear ticks, one line of section chips, Catch up on the Going up header, and sticky fold headers.
 

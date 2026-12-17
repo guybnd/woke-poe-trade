@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1034
 title: 'Craft: one mod list per side, with locks and group tabs'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T13:36:24.734Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:05.549Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1632'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Each side of the Craft window is one mod list. The item's mods are green in place, a lock (with a reason on hover) marks mods that can't roll, essence-only mods are purple rows with the essence's tooltip, and a link tab lights the mods a mod excludes in red. Shipped in PR #1632.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1019
 title: 'Craft: layout round, uniques and 1.0 corruption; overlay cursor'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -49,9 +49,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T05:19:49.554Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:09.744Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1613'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** The Craft window got framed panels and chips, undo keys, search, folds, pool share, bones on low levels and a cleaner Well. Alt + V now opens uniques, with Divine, the 1.0 Vaal outcomes and the Architect's Orb. The overlay got its own game-style cursor.
 

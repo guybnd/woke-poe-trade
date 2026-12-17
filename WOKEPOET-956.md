@@ -3,14 +3,14 @@ id: WOKEPOET-956
 title: >-
   PoE 2 gem tooltips: full 1.0 data, Ctrl+Space gem side as tooltip + level
   table
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T04:13:16.974Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:09.220Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1491'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: Rapid Attacks III tooltip thin, empty rows in Ctrl+Space gem side, Hidden duplicates, drop Recommended supports, show real gem tooltip / level scaling.
 

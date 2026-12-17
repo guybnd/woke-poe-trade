@@ -3,7 +3,7 @@ id: WOKEPOET-1005
 title: >-
   PoE 2 loot filter: fold crafted-only items (Legacy runes,
   Runeforged/Runemastered uniques), keep them out of price moves
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -65,9 +65,17 @@ history:
     date: '2026-12-15T07:29:23.111Z'
     selfAttested: true
     id: c-2026-12-15t07-29-23-111z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:22.613Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1580'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** PoE 2 lists 63 "Legacy of …" runes and 273 Runeforged/Runemastered unique bases as rows of their own, and none of them can drop. Fold each set into a crafted group that starts closed and keep them out of the Prices tab's price moves.
 

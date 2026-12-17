@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-949
 title: 'PoE 2 parity audit: what else is half done (1.0)'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -64,8 +64,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-11T18:05:26.168Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:12.828Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1465'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (12 Dec, after PoE 2 1.0): "what else is half assed?" Audit every PoE 2 feature for shallow/missing parity vs PoE 1 and in-game info. Excludes PoB import, gem tooltips, weapon sets (Audit PoB import thread). Sure fixes in one batch PR, design questions on a pick page, recommended options built overnight. Worktree wt\poe2-parity, branch poe2-parity-audit.

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-995
 title: 'Alt+F: PoE 2 1.0 magic waystones fall to the catch-all (tier not read)'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T16:34:43.649Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:27.318Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1561'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy 2026-12-15: Alt+F on "Puncturing Waystone (Tier 2) of Smothering" (area 83) showed "Woke › The rest › Unknown", "can't tell WaystoneTier from the copy", Raise/Lower disabled, Go to rule did little.
 

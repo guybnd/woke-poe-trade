@@ -3,14 +3,14 @@ id: WOKEPOET-1055
 title: >-
   League mechanics (PoE 2): Crisis/Calamity fragments belong on Citadels, not
   Trials
-status: Done
+status: Released
 priority: Low
 effort: XS
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T12:19:39.874Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:55.961Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1677'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** The PoE 2 Trials card listed Crisis and Calamity fragments under Trial of the Sekhemas. They open the Burning Monolith (citadel drops), so they move to the Citadels card.
 

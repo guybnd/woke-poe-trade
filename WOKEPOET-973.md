@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-973
 title: 'Price check: DPS roll bar looks empty on low rolls'
-status: Done
+status: Released
 priority: Low
 effort: None
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,8 +44,16 @@ history:
       Follow-up PR 1518 merged: picked header numbers (DPS always) keep their
       bar and range; PR 1484 had hidden them.
     id: a-2026-12-13t03-38-27-930z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:03.876Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1515'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: 288 DPS (278-347) bar looked empty. Fill was right (14%). Fix: lit tick at the fill's end on the big numbers' bars. PR https://github.com/guybnd/woke-poe-trade/pull/1515

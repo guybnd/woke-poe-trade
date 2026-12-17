@@ -3,7 +3,7 @@ id: WOKEPOET-1018
 title: >-
   Price check: fractured mod switch, Change to pseudo, open-modifier row (PoE 1
   + PoE 2)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - price-check
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T03:37:16.663Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:17.950Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1602'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** A player asked for an empty-mods row in the default price check and for fractured res to count in pseudo totals. Shipped in PR #1602 with Guy's picks from 2026-12-16.
 

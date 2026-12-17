@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-954
 title: Alt+W does nothing on items the data doesn't know (PoE 2 1.0)
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - bug
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -39,8 +39,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T02:37:49.863Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:10.565Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1487'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Wiki/poedb/CoE keys silently returned to the game when parseClipboard failed (item.unknown on new 1.0 items). Fix: name-plate fallback (namePlateItem). PR https://github.com/guybnd/woke-poe-trade/pull/1487

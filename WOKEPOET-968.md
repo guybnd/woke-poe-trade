@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-968
 title: Base uniques in price check + Ctrl+Space
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -47,9 +47,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T11:54:57.634Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:05.352Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1511'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** A price checked gear base (normal/magic/rare) shows the uniques it can become with prices (hover for detail); Ctrl+Space lists a base's uniques in the results, unpriced ones too. PoE 1 + PoE 2.
 

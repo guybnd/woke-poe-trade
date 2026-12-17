@@ -3,13 +3,13 @@ id: WOKEPOET-1035
 title: >-
   Tooltips 1:1 with the game: art, icons, background, layout, colours (PoE 1 +
   PoE 2, all item kinds)
-status: Done
+status: Released
 priority: High
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -54,9 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T16:08:41.486Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:03.355Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1641'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Make our tooltips look exactly like the game's: the game's own frame art, gem/item icons, background, layout and every colour (tabs included), for gems, uniques, rares, magic, bases, currency. Both games.
 

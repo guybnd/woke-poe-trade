@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1057
 title: 'Craft: remove a mod by hand from the on-item row (hover shows ✕ remove)'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -51,9 +51,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T14:16:30.393Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:55.613Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1682'
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** In Craft's Prefixes/Suffixes lists, hovering a mod that's on the item swaps "on item" for "✕ remove"; clicking it takes the mod off as an undoable step. PoE 1 and PoE 2.
 

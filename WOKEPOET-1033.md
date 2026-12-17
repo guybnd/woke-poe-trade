@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1033
 title: 'Craft: item setup and craft from scratch'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T13:21:00.580Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:05.938Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1626'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** The Craft window can start from any base (type, then base, with long rows showing each base's stats and implicit), set item level and rarity, and keep focus on what the held currency touches. PoE 2 weapon bases show their real damage split. Shipped in PR #1626.

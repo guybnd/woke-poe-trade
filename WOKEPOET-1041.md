@@ -3,14 +3,14 @@ id: WOKEPOET-1041
 title: >-
   Ctrl+Space: 8 new search lists (uniques, bases, mods, skills, passives,
   charms, quality, regex, trade from words)
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - search
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -45,9 +45,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T05:18:28.721Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:01.492Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1652'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Ctrl+Space now answers "unique crossbow", "uniques lvl 30", "chase weapons", "bow under 5 div", "crossbow bases", "ring mods", "crossbow skills", "spirit", "trade ring 70 life", "keystones", ascendancy names, "charms", "quality ring" and "regex movement speed 25", in PoE 1 and PoE 2. These are Guy's A picks from 17 Dec.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-971
 title: 'PoE 2: traps show no DPS in price check'
-status: Done
+status: Released
 priority: High
 effort: XS
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -40,9 +40,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T16:20:12.629Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:04.563Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1514'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** 1.0 trap weapons (class TrapTool) weren't in the app's weapon list, so the price check showed no DPS rows. Fix in PR 1514.
 

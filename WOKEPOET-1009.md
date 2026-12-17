@@ -3,7 +3,7 @@ id: WOKEPOET-1009
 title: >-
   Price review: doubt lookup finds poe.ninja rows, one doubt rule, PoE 2 week
   unit
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - prices
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-1008
 history:
   - type: activity
@@ -52,9 +52,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T07:51:40.274Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:21.513Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1587'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** The price-move doubt check almost never finds an item's poe.ninja row, so thin markets and spikes move straight through. Fix the lookup, use one doubt rule for the tab and the build, and fix the PoE 2 week line unit.
 

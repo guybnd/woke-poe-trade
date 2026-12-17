@@ -3,7 +3,7 @@ id: WOKEPOET-1023
 title: >-
   Craft: a new item drops a remembered currency it can't take (Architect
   outcomes)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - craft
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -41,8 +41,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T07:45:07.547Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:07.882Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1621'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** After an Architect's Orb on a corrupted item, a new item's Corruption tab showed the Architect's outcomes until a Vaal Orb was pressed. A new item now drops a currency it can't take. Shipped in #1621.

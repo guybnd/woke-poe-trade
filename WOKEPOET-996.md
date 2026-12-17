@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-996
 title: 'Prices tab redesign 2: trust, row layout, units (pick page)'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - ui
   - mocks
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -84,6 +84,11 @@ history:
     date: '2026-12-15T06:57:23.832Z'
     selfAttested: true
     id: c-2026-12-15t06-57-23-832z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:23.336Z'
 subtasks:
   - WOKEPOET-997
   - WOKEPOET-998
@@ -92,6 +97,9 @@ subtasks:
   - WOKEPOET-1003
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** The Prices tab still reads rough on real PoE 2 prices. Mocks for 8 fixes are on a pick page; build once Guy picks. Trust (section 1) first.
 

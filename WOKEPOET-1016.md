@@ -3,14 +3,14 @@ id: WOKEPOET-1016
 title: >-
   Price check header: centre the league, PoE 2 div rate as orb + ex/c toggle,
   chip captions, Filter ✓/✗
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -59,9 +59,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T16:23:27.510Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:18.305Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1598'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR** Guy's picks from the header mock (16 Dec): centre the league plaque on the bar, PoE 2's rate becomes "[div orb] 165 ex" (click → chaos), captions "Corrupted"/"Rarity" over the chips, and the loot filter chip reads "Filter: ✓/✗".
 

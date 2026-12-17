@@ -3,14 +3,14 @@ id: WOKEPOET-1038
 title: >-
   Price check: Remove from item; picked rows' slider always on show; opaque PoE
   2 tooltips
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -35,9 +35,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T17:31:38.696Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:02.191Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1646'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR** Right-click a mod › Remove from item searches its slot as empty; a picked row's slider line is always shown (no hover reveal); PoE 2 item tooltips are 97% opaque.
 

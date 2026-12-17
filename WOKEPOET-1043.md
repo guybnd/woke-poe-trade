@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1043
 title: 'Ctrl+Space: weapon dps, xp penalty, price history, item compare (B picks)'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - search
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T05:47:34.243Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:01.084Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1653'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Ctrl+Space now answers "dps 45-87 1.5", "xp 92 t16", "mageblood history" and "mageblood vs headhunter", in PoE 1 and PoE 2. These are Guy's B picks from 17 Dec. PoE 2's XP card shows only the level gap, because its penalty isn't published.
 

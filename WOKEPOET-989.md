@@ -3,14 +3,14 @@ id: WOKEPOET-989
 title: >-
   Loot filter: levelling flasks get the flasks' raindrop map icon, not the gear
   hexagon
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -57,8 +57,16 @@ history:
     date: '2026-12-14T04:47:45.291Z'
     selfAttested: true
     id: c-2026-12-14t04-47-45-291z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:29.789Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1550'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy (14 Dec, PoE 2 campaign screenshot): the newest flask size showed a white hexagon on the minimap — loud and reads as gear. Cause: levelling-gear.ts flaskBlocks uses gearActions(3), whose icon is 2 White Hexagon (both games; PoE 1 Quicksilver too). Fix: small pink raindrop (flasks' own icon on Classic, same as Gear tab flasks). Branch flask-minimap-icons.

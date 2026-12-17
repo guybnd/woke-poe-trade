@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-980
 title: 'PoE 2 gems: uncut gem chip in gem tooltips'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -78,9 +78,17 @@ history:
     date: '2026-12-13T11:47:29.235Z'
     selfAttested: true
     id: c-2026-12-13t11-47-29-235z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:31.686Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1526'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR** Show which uncut gem cuts a PoE 2 gem as a chip (uncut gem icon + "level N+") at the top of the gem tooltip, instead of a grey foot line. PoE 1 untouched.
 

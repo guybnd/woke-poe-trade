@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1036
 title: 'Strict+: hide plain flasks in maps from area 75 (PoE 1 + PoE 2)'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -40,9 +40,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T15:04:38.961Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:04.233Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1636'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** From Strict up, white and magic flasks, charms and tinctures under 20% quality hide from area level 75. Quality ones and uniques still show.
 

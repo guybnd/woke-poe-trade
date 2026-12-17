@@ -3,13 +3,13 @@ id: WOKEPOET-1003
 title: >-
   Prices tab: fixes after round 2 (unique names, orb icons, Big/Tink contrast,
   chips, !)
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-996
 history:
   - type: activity
@@ -60,9 +60,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T06:26:59.576Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:24.361Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1574'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Six fixes Guy asked for after seeing the round-2 Prices tab live: squashed chips, the ! far from the name, pale Big/Tink, no orb icons on prices, white unique names, and no word on which unique sets a base's price.
 

@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1029
 title: 'Game-exact tooltips: pin with Alt, full gem body, keyword tips, skill tabs'
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -121,10 +121,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T14:21:43.991Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:04.812Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1634'
 swimlane: null
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Make our tooltips look and behave like the game's: Alt pins a tooltip on screen, gems show the full stat block, underlined keywords open their own tooltip, and skills with secondary effects get tabs (Slam / Explosion). Both PoE 1 and PoE 2.
 

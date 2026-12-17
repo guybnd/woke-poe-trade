@@ -3,14 +3,14 @@ id: WOKEPOET-1042
 title: >-
   Net worth: PoE 2 stash sync settings on its own page, a hint in Sales, and
   gear left out by default
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - net-worth
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -96,10 +96,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T07:18:05.217Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:59.810Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1658'
 swimlane: null
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** PoE 2 stash sync is hidden under All modules, so Guy couldn't find it from Net worth. Show the stash reader + PoE 2 stash sync rows on Settings › Net worth, hint at turning it on from Net worth's PoE 2 Sales view, and leave weapons, armour and rare gear out of the sync by default.
 

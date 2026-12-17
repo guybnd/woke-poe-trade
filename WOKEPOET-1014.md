@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1014
 title: 'PoE 2 loot filter: size floor by square root of slots'
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -40,9 +40,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:16:37.837Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:20.727Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1591'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR** From Strict in PoE 2, a big item needed 1 ex for every slot it takes (2x4 = 8 ex), which hid 3–5 ex uniques. Guy picked option B: it needs the square root of its slots instead (2x2 = 2 ex, 2x4 ≈ 2.8 ex). PoE 1 is unchanged.
 

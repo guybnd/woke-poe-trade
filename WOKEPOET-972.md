@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-972
 title: Same-seller rows show without hovering the Listed time
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -39,8 +39,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-13T03:38:46.958Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:03.744Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1517'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Price check listings: a seller's other rows only highlight when hovering the Listed time. Guy wants it without that. Pick page: https://claude.ai/artifact/CujNuDMYd5NZ1QM9SSdfCf (A row hover, B always-on colour + row hover (rec), C fold). Building B on branch seller-row-highlight.

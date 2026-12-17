@@ -3,14 +3,14 @@ id: WOKEPOET-953
 title: >-
   Price check: clearer defence area (+ sign, quality note, box hovers,
   Any/Near/Top, one bar)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -55,8 +55,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T02:28:01.388Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:10.840Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1484'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's PoE 2 screenshot of a focus's ES area. PR https://github.com/guybnd/woke-poe-trade/pull/1484 (branch pc-defence-tidy). Fast mode (wording/visual).

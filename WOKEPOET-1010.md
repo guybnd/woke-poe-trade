@@ -3,7 +3,7 @@ id: WOKEPOET-1010
 title: >-
   Price review: hold kept per league, honest kept labels, ticks that follow the
   row, Show me to Prices
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - prices
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-1008
 history:
   - type: activity
@@ -54,9 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:15:38.457Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:20.885Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1589'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Switching league wipes Keeps and applies waiting drops; Show me and the moves notice open the Loot tab; ticks go stale; kept/later labels show on items not kept. Fix the hold state and the Prices tab's ticks and chips.
 

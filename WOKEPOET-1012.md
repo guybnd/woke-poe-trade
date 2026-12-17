@@ -3,7 +3,7 @@ id: WOKEPOET-1012
 title: >-
   Loot tab pin untick, wheel only on a focused number, price check Not group,
   ninja runic copies
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-1008
 history:
   - type: activity
@@ -56,9 +56,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:50:19.770Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:20.237Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1588'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Unticking a pinned Loot row still says "always" but hides it; the wheel over any number box hijacks scrolling and saves; the pin Show me flashes the wrong thing; a lone Not group loses its label; a runic copy drops the plain unique's guess.
 

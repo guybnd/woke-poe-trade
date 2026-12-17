@@ -3,7 +3,7 @@ id: WOKEPOET-1011
 title: >-
   PoE 2 weights: Extra socket skips corrupted, weights on and PoE 2 defaults for
   everyone, migrations once
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 parentId: WOKEPOET-1008
 history:
   - type: activity
@@ -56,9 +56,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:19:15.112Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:20.577Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1592'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** Extra socket now shows corrupted gear; new PoE 2 players get Rare weights off while saved PoE 2 configs keep PoE 1's numbers; old snapshots re-run migrations; the score card counts a Large penalty the filter dropped.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1027
 title: 'Alt+F card redesign: price card (uniques, currency) and rare card'
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -77,9 +77,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T13:06:41.232Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:06.354Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1630'
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Clean up the Alt+F "Filter rule for this item" card: item icon, one rule path, a Vaal chip instead of two yellow lines, one ? toggle for the (i) buttons, a needle knob for bias, bigger drop-list icons, Average row only when it averages. Same for the rare card (Flanged Mace): one rule line, compact keys, compact look editor. Every current feature stays.
 

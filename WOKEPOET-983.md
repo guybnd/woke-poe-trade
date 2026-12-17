@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-983
 title: 'Bug hunt 13 Dec: whole app, weight on today''s PoE 2 PRs'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -76,8 +76,16 @@ history:
       https://github.com/guybnd/woke-poe-trade/pull/1533; uncut badge line
       handed to the uncut gem thread.
     id: a-2026-12-13t12-13-31-613z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:31.047Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1530'
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy asked for a bug hunt (13 Dec). Six hunters: price check, parser/uniques, builds/gems/leveling, PoE 2 tree, loot filter, rest of app. Sure bugs in one batch PR (branch bug-hunt-1213), design questions on one pick page, then a release.

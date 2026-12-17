@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1008
 title: 'Bug hunt 2026-12-15: 22 bugs in #1557–#1580'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -10,7 +10,7 @@ tags:
   - loot-filter
   - epic
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -68,6 +68,11 @@ history:
       loot-always-show-pin What's new lines now name both games. Merged in
       https://github.com/guybnd/woke-poe-trade/pull/1593.
     id: a-2026-12-15t09-00-46-543z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:19.944Z'
 subtasks:
   - WOKEPOET-1009
   - WOKEPOET-1010
@@ -76,6 +81,9 @@ subtasks:
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1588'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** A read-through of today's 23 merged PRs found 22 bugs (10 high). Fixed in four PRs, one per subtask.
 

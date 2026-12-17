@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-982
 title: 'PoE 2 tree: overlay freeze, hover spot, ascendancy picture, class starts'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -39,8 +39,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-13T08:02:00.536Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:01.274Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1528'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's notes on the PoE 2 tree art Delivered page (Q9SfD3s2d1n4zSb6R6KeyG) and the overlay freeze on 13 Dec. PR https://github.com/guybnd/woke-poe-trade/pull/1528

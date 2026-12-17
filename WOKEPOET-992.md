@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-992
 title: 'PoE 2: uniques kept stale launch-week guesses beside live prices'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -38,8 +38,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T15:53:27.030Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:28.038Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1559'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** 134 uniques kept last league's guess for one base while poe.ninja priced another; Ctrl+Space/Net worth took the cheaper. A unique poe.ninja prices now loses guesses on every base; thin-only keep theirs. Tablets confirmed always shown (test). PR 1559.

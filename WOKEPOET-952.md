@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-952
 title: 'PoE 2: port the whole PoE 1 loot filter (editor, Alt+F window, dock) as is'
-status: Done
+status: Released
 priority: High
 effort: XL
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -113,9 +113,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T05:59:37.139Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:07.932Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1500'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-12-12: the PoE 2 loot filter window and its Alt+F rule window look nothing like PoE 1's and can't be moved; port the entire PoE 1 filter to PoE 2 as is, on our own filter (no reference filter).
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-984
 title: 'Your build panel: icons on chips + weapons grouped by hands'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -46,8 +46,16 @@ history:
       Follow-up PR 1534 (Quarterstaves no mid-word break) merged. Delivered page
       https://claude.ai/artifact/FEjx5AM5Khtg31sLk1jLPa
     id: a-2026-12-13t12-13-46-809z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:30.775Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1532'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy 13 Dec: icons on the Loot › Levelling › Your build chips and better grouping. Pick page https://claude.ai/artifact/Be19ud1waiZMQS7V4rZ9dn (A recommended, building A). Branch build-chip-icons.

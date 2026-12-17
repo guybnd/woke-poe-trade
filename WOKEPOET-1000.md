@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1000
 title: 'PoE 2 Rare gear: Extra socket row in Special'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T04:55:25.419Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:25.705Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1569'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** PoE 2's Rare gear › Special card only had "Enchanted or anointed". Add an Extra socket row (exceptional base, one socket over its class), pinned and red-edged, scored by the weights.
 

@@ -3,13 +3,13 @@ id: WOKEPOET-1006
 title: >-
   Magic gear: remember base vs category per group, with Never / Per group /
   Always menu
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -50,9 +50,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-15T08:21:53.227Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:20.406Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1582'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** On magic gear, clicking the price check's item name (⇄) now remembers base type vs category per item group; a pin shows when a group starts on its base; right-click the name (or click the pin) for a menu: Never base / Per group / Always base, plus a checklist of groups.
 

@@ -3,14 +3,14 @@ id: WOKEPOET-1039
 title: >-
   Overlay mouse: always-on game cursor, gold hover glow, roll past tier cap,
   mouse shortcuts
-status: Done
+status: Released
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -98,10 +98,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T07:02:13.345Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:00.086Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1657'
 swimlane: null
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR** One game cursor everywhere in the overlay (no Windows hand flipping in), clickable things glow gold on hover, roll boxes scroll/drag past their tier, plus mouse shortcuts Guy picked on the mouse ideas mock.
 

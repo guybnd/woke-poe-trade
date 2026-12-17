@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-961
 title: 'PoE 2 League mechanics: every 1.0 reward on every tab + league-start estimates'
-status: Done
+status: Released
 priority: High
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -39,8 +39,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T06:31:41.335Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:07.369Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1501'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: "ton of shit missing here" (Delirium showed 5 emotions). Audit of all PoE 2 mechanic tabs against 1.0 game files + poe.ninja. Root cause: day-one stand-ins never reached League mechanics; groups read fixed poe.ninja categories. PR https://github.com/guybnd/woke-poe-trade/pull/1501

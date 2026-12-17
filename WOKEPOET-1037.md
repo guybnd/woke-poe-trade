@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1037
 title: Smaller gear step from Strict to Very strict (PoE 1 + PoE 2)
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -39,9 +39,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T15:18:49.059Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:04.086Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1638'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Very strict's rare/magic gear line now sits between Strict's and Uber's instead of a ~4–6× jump. PoE 2: 15 → 24 → 34 (Uber) → Uber plus unchanged. PoE 1: Very strict 44 → 31.
 

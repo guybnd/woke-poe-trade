@@ -3,14 +3,14 @@ id: WOKEPOET-1050
 title: >-
   Alt + C crafter, Alt + V scans; Runeshape scan renamed Expedition Solver; Set
   scan area
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T13:49:26.163Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:55.937Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1673'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Alt + C opens our Craft (it takes the key from Craft of Exile). Alt + V is the screen-scan key: Essence scan in PoE 1, Expedition Solver in PoE 2. Runeshape scan is now called Expedition Solver. A new Set scan area box lets you drag where it reads the Combinations panel, as RuneTracker did.
 

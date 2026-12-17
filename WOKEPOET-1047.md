@@ -3,14 +3,14 @@ id: WOKEPOET-1047
 title: >-
   Craft: use the empty left side (essence grid, held outcomes, craft log,
   sticky) + orb let-go fix
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -71,9 +71,17 @@ history:
     date: '2026-12-17T10:15:23.169Z'
     selfAttested: true
     id: c-2026-12-17t10-15-23-169z
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:57.542Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1661'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Guy's 17 Dec picks: essences in a grid under the card, Vaal outcomes under the held orb, folded craft log, sticky left column, real essence icon and framed I/II/III, Prefixes beside Suffixes from 36rem, no repeated range tooltip. Also the fix for letting go of a picked orb and dragging roll bars.
 

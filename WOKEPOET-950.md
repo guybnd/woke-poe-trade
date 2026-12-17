@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-950
 title: 'PoE 2: ideas from NeverSink''s PoE 2 1.0 filter'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-11T17:35:28.026Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:13.227Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1475'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Read NeverSink's PoE 2 1.0.0 filter (11 Dec) as ideas only. Batch on branch ns2-10: 1.0 fixtures + Coin/Wombgifts classes, own filter base ranks reseeded from his 1.0 ranks, wombgift price steps, day-one estimates rerun. Pick page https://claude.ai/artifact/42ihskmksJfGsYRugEhgmu (gems, gap).

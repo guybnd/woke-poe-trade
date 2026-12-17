@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1052
 title: 'Tab look: redesign tool-window tabs (pick page)'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T10:35:52.337Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:57.271Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1671'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** The tabs in Woke's tool windows (WTabs, 16 tools) look cheap. Guy is picking a new style on the pick page; then build it for PoE 1 and PoE 2.
 

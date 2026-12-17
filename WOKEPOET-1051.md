@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1051
 title: 'Look: PoE 2 opens in the PoE 2 window art; art pick per game'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -38,9 +38,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T10:23:41.381Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:57.405Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1669'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** In PoE 2, Woke now starts in the PoE 2 look instead of PoE 1's. Each game remembers its own look pick.
 

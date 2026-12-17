@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1046
 title: 'Unique tooltips missing mods (PoE 2 0.5 amulets, PoE 1 Covens)'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T07:13:57.344Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:59.944Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1659'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Hovering some uniques (Fellflight, Bonemeld…) showed only the name and price, no mods. Their tooltip data was never fetched; refreshed both games' unique data and made rebuilds keep entries.
 

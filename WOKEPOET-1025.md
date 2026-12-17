@@ -3,13 +3,13 @@ id: WOKEPOET-1025
 title: >-
   Filter: mechanic stackables, tier 3+ gear and exceptional uniques show at
   higher strictness
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T11:49:06.569Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:06.934Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1627'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Three gaps in what the loot filter shows at stricter levels. Mechanic stackables (splinters, lifeforce, Expedition, Verisium) show through Very strict. Rares of drop tier 3+ and magic items of drop tier 4+ show through Very strict. Exceptional uniques (PoE 2) count as their price × a multiplier, with a floor of Small through Uber strict.
 

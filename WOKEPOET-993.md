@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-993
 title: 'Prices tab polish: art, labels, folds, tick boxes, trust signals'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -52,8 +52,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T16:39:48.592Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:27.165Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1562'
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy found the new Prices review tab (PR 1558) plain next to the old PoE 1 Apply/Keep tab. Pick page: https://claude.ai/artifact/8GwAmirJw561664hZJTWPE (5 sections). Fixing regardless: mismatched text sizes, Big → Big rows, Undo for Apply/Keep. Build in both games once picked.

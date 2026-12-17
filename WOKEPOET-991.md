@@ -3,7 +3,7 @@ id: WOKEPOET-991
 title: >-
   Loot filter: prices reach the file by themselves + optional Review price moves
   (both games)
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -51,9 +51,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T15:49:25.012Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:28.181Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1558'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR:** PoE 2 filter prices only reached the game on Save. Fixed in both games (Loot steps + PoE 2 net), and added Guy's optional Review price moves (Prices tab, Apply/Keep). PR 1558.
 

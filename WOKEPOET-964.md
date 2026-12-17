@@ -3,14 +3,14 @@ id: WOKEPOET-964
 title: >-
   PoE 2 League mechanics: Delivered picks (estimates under live, Flux icons,
   Citadels tab)
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -41,8 +41,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-12T06:55:19.500Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:45:06.938Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1504'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-17T15:45:01.273Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's picks on Delivered page 2LJi1FYqnV2qViAHYcsfbL for PR 1501. PR https://github.com/guybnd/woke-poe-trade/pull/1504

@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-986
 title: 'Price check: say when travel to hideout needs sign-in'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T05:06:06.331Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:29.650Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1551'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 > **TL;DR** Signed out of pathofexile.com, the trade site sends no travel pass, so merchant rows lose their door silently (Guy saw it in PoE 2; PoE 1 the same). Show a dimmed door on merchant rows that opens sign-in.
 

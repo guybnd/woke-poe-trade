@@ -3,13 +3,13 @@ id: WOKEPOET-1048
 title: >-
   PoE 1 unique tooltips: fill name-only uniques from the wiki; Skin of the Lords
   base stats
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -52,9 +52,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T07:50:26.092Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:59.211Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1660'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** 55 PoE 1 uniques that showed only a name (random-mod jewels, unique maps, idols, Atziri's Reign, The Wellhook) now show their mods, read from poewiki. Skin of the Lords and Tabula Rasa no longer show the Simple Robe's ES and requirements.
 

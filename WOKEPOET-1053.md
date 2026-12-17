@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1053
 title: Roll bar right-click target + handles; right-click menus redesign
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-17T11:12:18.511Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:43:56.857Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1674'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** The roll bar's right-click for the max now hits anywhere on its strip, with drag handles and a ↔ cursor (PR 1672). Every right-click menu got icons, gold headings, boxed numbers and an Auto/Always/Never switch (PR 1674).
 

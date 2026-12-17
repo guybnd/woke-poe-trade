@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-994
 title: 'Ways of working, decisions and skills saved in the repo'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - docs
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -38,9 +38,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-14T16:07:33.415Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:27.757Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1560'
 needsAction: null
 reviewState: null
+version: '000'
+releasedAt: '2026-12-17T15:44:36.116Z'
+releaseDocPath: release-notes/000
 ---
 Guy's ask (14 Dec): save all ways of working and rules in the repo so another account or person can carry on the work.
 

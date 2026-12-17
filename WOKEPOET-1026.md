@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1026
 title: 'Loot tab: tune the PoE 2 exceptional-unique multipliers'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Guy
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-16T12:30:12.936Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: Guy
+    date: '2026-12-17T15:44:06.627Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1628'
 needsAction: null
 reviewState: null
+version: '0'
+releasedAt: '2026-12-17T15:43:55.610Z'
+releaseDocPath: release-notes/0
 ---
 > **TL;DR:** Rows under PoE 2's Uniques page to change each exceptional-unique multiplier (twice corrupted ×50, extra socket ×25, quality ×20/12/8/5), saved in the profile and used by the filter. Follows WOKEPOET-1025.
