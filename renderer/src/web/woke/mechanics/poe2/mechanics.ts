@@ -29,7 +29,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     short: 'CNQ',
     icon: 'fas fa-chess-rook',
     groups: [
-      { label: 'Forgemark metals, hides and gold', match: /^(Crimson|Sanguine|Sovereign) Iron$|^Crimson (Copper|Leather|Silver)$|^(Scarlet|Incurable|Undying) Hide$|^(Vermilion|Auric|Eternal) Gold$|^Raw Bloodstone$/, limit: 16 },
+      { label: 'Forgemark metals, hides and gold', match: /^(Crimson|Sanguine|Sovereign) Iron$|^Sanguar (Resin|Thread|Oil)$|^(Scarlet|Incurable|Undying) Hide$|^(Vermilion|Auric|Eternal) Gold$|^Raw Bloodstone$/, limit: 16 },
       { label: 'Bloodvials', match: /^Bloodvial of / },
       { label: 'Castles', match: /^Mark of Silas$/ }
     ],

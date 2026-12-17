@@ -50,7 +50,7 @@ export function category2 (cat: string, name: string): string | null {
       // poe.ninja's PoE 2 pages: Verisium, Forgemarks, Expedition.
       if (/Verisium|Starlit Ore$/.test(name)) return 'verisium2'
       if (/Alloy$|Flux( \(Level \d+\))?$|Infuser$/.test(name)) return 'alloys2'
-      if (/^(Crimson|Scarlet|Vermilion|Sanguine|Sovereign|Eternal|Auric|Incurable|Undying) |^Bloodvial |^Raw Bloodstone$/.test(name)) return 'forge2'
+      if (/^(Crimson|Scarlet|Vermilion|Sanguine|Sovereign|Eternal|Auric|Incurable|Undying) |^Sanguar (Resin|Thread|Oil)$|^Bloodvial |^Raw Bloodstone$/.test(name)) return 'forge2'
       if (/Artifact$|^Exotic Coinage$/.test(name)) return 'exped2'
       if (/Essence of /.test(name)) return 'essences2'
       if (/Catalyst$/.test(name)) return 'catalysts2'
