@@ -107,7 +107,7 @@ export const CURRENCY_CATEGORIES: CurrencyCategory[] = [
   { id: 'wombgifts2', name: 'Wombgifts', art: 'Lavish Wombgift' },
   { id: 'exped2', name: 'Expedition', art: 'Exotic Coinage' },
   { id: 'verisium2', name: 'Verisium', art: 'Verisium' },
-  { id: 'forge2', name: 'Forgemarks and Bloodmarks', art: 'Crimson Leather' },
+  { id: 'forge2', name: 'Forgemarks and Bloodmarks', art: 'Sanguar Thread' },
   { id: 'alloys2', name: 'Alloys, flux and infusers', art: 'Runic Alloy' },
   { id: 'currother2', name: 'Other', art: 'Albino Rhoa Feather' }
 ]

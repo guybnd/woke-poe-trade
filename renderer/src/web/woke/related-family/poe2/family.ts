@@ -18,7 +18,7 @@ const EMOTION = /^(Ancient )?(?:(?:Diluted|Concentrated|Potent) )?Liquid (?!Veri
 const BREACH = new Set(['Breach Splinter', 'Breachstone', 'Breachlord Sac'])
 // 1.0's Forgemarks & Bloodmarks (trade2's own category, poe.ninja's Forgemarks).
 const FORGEMARKS = [
-  'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron', 'Crimson Copper', 'Crimson Silver', 'Crimson Leather',
+  'Crimson Iron', 'Sanguine Iron', 'Sovereign Iron', 'Sanguar Resin', 'Sanguar Oil', 'Sanguar Thread',
   'Scarlet Hide', 'Incurable Hide', 'Undying Hide', 'Vermilion Gold', 'Auric Gold', 'Eternal Gold',
   'Raw Bloodstone', 'Bloodvial of Komaki', 'Bloodvial of Eldra', 'Bloodvial of Rithva', 'Bloodvial of Sevira'
 ]

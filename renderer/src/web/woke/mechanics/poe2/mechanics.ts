@@ -34,7 +34,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       { label: 'Castles', match: /^Mark of Silas$/ }
     ],
     tips: [
-      'Forgemarks swap a modifier you pick; Crimson Copper, Leather and Silver mark one whose tier the Reforging Bench can then raise.',
+      'Forgemarks swap a modifier you pick; Sanguar Resin, Thread and Oil mark one whose tier the Reforging Bench can then raise.',
       'A Mark of Silas puts a Bloodmoon on a castle, draining its garrison power over time.'
     ],
     zone: /^Conquerors_/,

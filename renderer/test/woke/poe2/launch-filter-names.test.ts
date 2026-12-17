@@ -235,4 +235,26 @@ describe('the names file build', () => {
     expect(file.classes).toEqual(expect.arrayContaining(['Tower Shields', 'Crest Shields', 'Targes', 'Bucklers']))
     expect(file.classes).not.toContain('Shields')
   })
+
+  // Patch 1.0.1 (2026-12-17) renamed the Upgrading Forgemarks. NeverSink's
+  // 1.0.0c, still in players' caches, names the old ones, which the game now
+  // refuses; his 1.0.1 names the new ones (both blocks as he wrote them).
+  it("1.0.1's real names file: a 1.0.0 filter's Crimson Forgemarks become Sanguar ones, and 1.0.1's stay", () => {
+    const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/filter-names.json'), 'utf8'))
+    const names = readFilterNames(file)!
+    const block = (list: string) => ['Show # %H6 $type->xenotiering $tier->c !xeno_c', `\tBaseType == ${list}`, '\tSetFontSize 42', ''].join('\n')
+    // A whole filter has far more names than these (three unknown of five reads as a bad list).
+    const rest = ['Show', `\tBaseType == ${[...names.bases].filter(b => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(b)).slice(0, 40).map(b => `"${b}"`).join(' ')}`, ''].join('\n')
+    const old = block('"Crimson Copper" "Crimson Iron" "Crimson Leather" "Crimson Silver" "Scarlet Hide"') + '\n' + rest
+    const now = block('"Crimson Iron" "Sanguar Oil" "Sanguar Resin" "Sanguar Thread" "Scarlet Hide"') + '\n' + rest
+    const doc = parseFilter(old)
+    expect(keepGameNames(doc, names)).toBe(1)
+    const base = doc.blocks[0].conditions.find(c => c.key === 'BaseType')!
+    expect([...base.values].sort()).toEqual(['Crimson Iron', 'Sanguar Oil', 'Sanguar Resin', 'Sanguar Thread', 'Scarlet Hide'])
+    expect(doc.blocks[0].disabled).toBeFalsy()
+    const fresh = parseFilter(now)
+    expect(droppedNames(fresh, names)).toBe('')
+    expect(keepGameNames(fresh, names)).toBe(0)
+    expect(serializeFilter(fresh)).toBe(now)
+  })
 })

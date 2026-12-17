@@ -1,6 +1,6 @@
 Item Class: Stackable Currency
 Rarity: Currency
-Crimson Leather
+Sanguar Thread
 --------
 Stack Size: 1/20
 --------

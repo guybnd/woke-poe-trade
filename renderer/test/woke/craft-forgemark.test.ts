@@ -43,7 +43,7 @@ describe('PoE 2 Forgemarks', () => {
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })
 
-  it('a ring takes the golds and the jewellery vials; the Crimson Silver only up to item level 35', () => {
+  it('a ring takes the golds and the jewellery vials; the Sanguar Oil only up to item level 35', () => {
     const { item, pool } = load('poe2/RareRingResLife.txt')
     expect(item.itemLevel).toBe(81)
     for (const id of ['forge-gold', 'forge-gold:greater', 'forge-gold:perfect', 'blood-rithva']) expect(outcomeOf(item, pool, act(id)).ok, id).toBe(true)

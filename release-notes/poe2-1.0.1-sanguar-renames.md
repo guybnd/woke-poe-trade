@@ -1,0 +1,1 @@
+- PoE 2 patch 1.0.1: Crimson Copper, Leather and Silver are now Sanguar Resin, Thread and Oil. The loot filter writes the new names (an older NeverSink filter's old names are swapped, so the game still loads it), and the price check, Craft and the related list know them, with poe.ninja's prices still under the old names.

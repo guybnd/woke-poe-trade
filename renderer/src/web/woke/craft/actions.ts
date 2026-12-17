@@ -131,13 +131,13 @@ export const POE2_ACTIONS: CraftAction[] = [
 ]
 
 // Conquerors of Wraeclast's metals, hides and gold, and the Bloodvials (poe2db, 1.0).
-// Greater marks reveal mods of level 35 or more, Perfect 50; the Crimson ones
+// Greater marks reveal mods of level 35 or more, Perfect 50; the Sanguar ones
 // (Upgrading) take items up to item level 35; a Bloodvial marks a suffix, one per item.
 function forgemarks (): CraftAction[] {
   const kinds: Array<[string, string, string, [string, string, string], string]> = [
-    ['iron', `${WEAPONS}|Quivers`, 'a Weapon or Quiver', ['Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], 'Crimson Copper'],
-    ['hide', `${ARMOUR}|Belts`, 'an Armour or Belt', ['Scarlet Hide', 'Incurable Hide', 'Undying Hide'], 'Crimson Leather'],
-    ['gold', 'Amulets|Rings', 'an Amulet or Ring', ['Vermilion Gold', 'Auric Gold', 'Eternal Gold'], 'Crimson Silver']
+    ['iron', `${WEAPONS}|Quivers`, 'a Weapon or Quiver', ['Crimson Iron', 'Sanguine Iron', 'Sovereign Iron'], 'Sanguar Resin'],
+    ['hide', `${ARMOUR}|Belts`, 'an Armour or Belt', ['Scarlet Hide', 'Incurable Hide', 'Undying Hide'], 'Sanguar Thread'],
+    ['gold', 'Amulets|Rings', 'an Amulet or Ring', ['Vermilion Gold', 'Auric Gold', 'Eternal Gold'], 'Sanguar Oil']
   ]
   const out: CraftAction[] = []
   const mark = (id: string, name: string, classes: string, extra: Partial<CraftAction>, text: string): CraftAction =>

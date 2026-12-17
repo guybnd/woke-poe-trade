@@ -55,7 +55,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   legacy2: { item: 'Legacy of Ashrend', fa: 'fas fa-gem' },
   exped2: { item: 'Exotic Coinage', fa: 'fas fa-anchor' },
   verisium2: { item: 'Verisium', fa: 'fas fa-gem' },
-  forge2: { item: 'Crimson Leather', fa: 'fas fa-hammer' },
+  forge2: { item: 'Sanguar Thread', fa: 'fas fa-hammer' },
   alloys2: { item: 'Runic Alloy', fa: 'fas fa-hammer' },
   gemskill2: { item: 'Uncut Skill Gem', fa: 'fas fa-gem' },
   gemspirit2: { item: 'Uncut Spirit Gem', fa: 'fas fa-gem' },

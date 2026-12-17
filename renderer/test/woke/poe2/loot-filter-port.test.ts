@@ -400,7 +400,7 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
     expect(at('Mirror of Kalandra')).toBe('orbs2')
     expect(at('Liquid Despair')).toBe('emotions2')
     expect(at('Liquid Verisium')).toBe('verisium2')
-    expect(at('Crimson Leather')).toBe('forge2')
+    expect(at('Sanguar Thread')).toBe('forge2')
     expect(at('Bloodvial of Komaki')).toBe('forge2')
     expect(at('Sovereign Alloy')).toBe('alloys2')
     expect(at('Thaumaturgic Flux (Level 12)')).toBe('alloys2')

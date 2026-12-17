@@ -7,6 +7,7 @@
 // poe.ninja's PoE 2 rows have no 7-day line we can use, so the line comes from
 // our own daily record (price-days.ts).
 import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
+import { NINJA_OLD_NAME } from '../ninja-id'
 import { day1Rows, loadDay1Table2 } from './day1'
 import type { Day1Table2, Est } from './day1'
 import { learnArt } from '@/web/woke/ui/poe2/listed-art'
@@ -93,6 +94,11 @@ interface Category { type: string, rows: Row[] }
 // A value in the reply's unit (its `primary`, divines so far) as chaos.
 const toChaos = (value: number, chaosPerUnit: number) => Number((value * chaosPerUnit).toPrecision(6))
 
+// Names poe.ninja still lists after a patch renamed the item (ninja-id.ts):
+// its row is priced under the game's new name. Once poe.ninja lists the new
+// name, that row wins and the entry does nothing.
+export const NINJA_RENAMED: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(NINJA_OLD_NAME).map(([now, was]) => [was, now]))
+
 // One exchange category's rows. Rows without a name or a price are left out.
 export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null {
   // Chaos per one of the reply's unit, whichever orb poe.ninja priced it in.
@@ -103,8 +109,11 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
   const names = new Map((reply.items ?? []).map(i => [i.id, i.name]))
   const rows: Row[] = []
   for (const line of reply.lines ?? []) {
-    const name = names.get(line.id)
+    const listed = names.get(line.id)
+    const name = listed && (NINJA_RENAMED[listed] ?? listed)
     if (!name || typeof line.primaryValue !== 'number' || !(line.primaryValue > 0)) continue
+    // poe.ninja lists the new name too: keep that row, not the old one.
+    if (name !== listed && [...names.values()].includes(name)) continue
     const vol = line.volumePrimaryValue
     rows.push(typeof vol === 'number' && vol >= 0 && divPerUnit ? { name, chaos: toChaos(line.primaryValue, perUnit), vol: Number((vol * divPerUnit).toPrecision(4)) } : { name, chaos: toChaos(line.primaryValue, perUnit) })
   }
