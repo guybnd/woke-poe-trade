@@ -500,6 +500,7 @@ for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['p
   test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: hovering a mod on the item offers remove; a click takes it off`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
     const mods = win.locator('[data-craft-card] [data-craft-mod]')
+    await expect(mods.first()).toBeVisible()
     const before = await mods.count()
     const row = win.locator('[data-craft-side="prefix"] [data-craft-row="on"]').first()
     const note = row.locator('[data-craft-on-note]')
@@ -511,6 +512,16 @@ for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['p
     // The swap never moves the row.
     expect((await note.boundingBox())!.x + (await note.boundingBox())!.width).toBeCloseTo(box.x + box.width, 0)
     await overlay.snap(`craft-${game}-row-remove-hover`)
+    // Open, its tier on the item offers the same, unclipped in its chip.
+    const wrap = win.locator('[data-craft-side="prefix"] [data-craft-key]').filter({ has: overlay.page.locator('[data-craft-row="on"] .w-fold-caret') }).first()
+    await wrap.locator('[data-craft-row="on"]').click({ position: { x: 4, y: 4 } })
+    const chip = wrap.locator('[data-craft-tiers] [data-craft-remove]')
+    await chip.hover()
+    await expect(chip.getByText('remove')).toBeVisible()
+    expect(await chip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await test.info().attach(`craft-${game}-tier-remove-hover.png`, { body: await wrap.screenshot(), contentType: 'image/png' })
+    await wrap.locator('[data-craft-row="on"]').click({ position: { x: 4, y: 4 } })
+    await row.hover()
     await note.click()
     await expect(mods).toHaveCount(before - 1)
     await expect(win.locator('[data-craft-last]')).toContainText('Removed ')
