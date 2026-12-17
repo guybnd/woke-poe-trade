@@ -33,8 +33,9 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect(overlay.page.locator('[data-testid="runeshape-price"][data-priced="false"]')).toHaveCount(0, { timeout: 15_000 })
   // Whole divines read as divines: "1x Divine Orb" once showed "404" exalts.
   await expect(prices.filter({ hasText: /\b40\d\b/ })).toHaveCount(0)
-  // Every row pays the same Divine Orb: none stands out, none is outlined.
-  await expect(overlay.page.locator('[data-testid="runeshape-best"]')).toHaveCount(0)
+  // 10x, 3x, 2x and 1x Divine Orb: the 10x row alone is outlined, its chip lit.
+  await expect(overlay.page.locator('[data-testid="runeshape-best"]')).toHaveCount(1)
+  await expect(overlay.page.locator('[data-testid="runeshape-price"][data-best="true"]')).toContainText('10')
   await overlay.snap('runeshape combinations marks')
 
   // The carry key over a Power rune: every Power is carried now (slashed).
@@ -123,7 +124,7 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('set by hand')
 
   // Back to the game; the panel isn't under the moved box: nothing is marked.
-  await overlay.pressHotkey(overlayKey)
+  overlay.app.focusGame(true)
   await overlay.moveMouse(1400, 900)
   await overlay.pressHotkey('Alt + V')
   const marks = page.locator('[data-testid="runeshape-marks"] [data-rune]')
@@ -135,7 +136,11 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
   await page.getByRole('button', { name: 'Automatic' }).click()
   await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area ?? null).toBeNull()
-  await overlay.pressHotkey(overlayKey)
+  // Going back to the game with the box up puts it away: it never sits there.
+  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  await expect(box).toBeVisible()
+  overlay.app.focusGame(true)
+  await expect(box).toHaveCount(0)
   await expect(page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').first()).toBeVisible({ timeout: 20_000 })
 })
 
