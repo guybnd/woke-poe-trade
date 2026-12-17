@@ -101,3 +101,35 @@ describe('parseClass', () => {
     expect(parseClass('uniques').bare).toBe(true)
   })
 })
+
+describe('uniques by level', () => {
+  const levels = JSON.parse(fs.readFileSync(path.join(DATA, 'poe2/uniques.json'), 'utf8')).uniques as Record<string, { level?: number }>
+  const levelOf = (u: { name: string }) => levels[u.name]?.level
+  const ctx = ctxOf([['UniqueWeapon', 'Pillar of the Caged God', 2], ['UniqueWeapon', 'Lifesprig', 0.007]])
+  it('"uniques lvl 30" and "uniques level 30" go up to and including 30, lowest first (PoE 2)', () => {
+    const [a] = uniqueListLookup(poe2, levelOf)('uniques lvl 30', ctx)
+    const [b] = uniqueListLookup(poe2, levelOf)('uniques level 30', ctx)
+    expect(a.id).toBe(b.id)
+    expect(a.name).toBe('Uniques up to level 30')
+    const notes = a.sections[0].rows!.map(r => Number(/lv (\d+)$/.exec(r.note!)![1]))
+    expect(Math.max(...notes)).toBeLessThanOrEqual(30)
+    expect(notes).toEqual([...notes].sort((x, y) => x - y))
+    expect(a.sections[0].rows![0].note).toMatch(/lv 2$/)
+  })
+  it('"leveling uniques" is up to 30; "leveling staff" and "staff lvl 10" narrow it', () => {
+    expect(uniqueListLookup(poe2, levelOf)('leveling uniques', ctx)[0].name).toBe('Uniques up to level 30')
+    const [s] = uniqueListLookup(poe2, levelOf)('staff lvl 10', ctx)
+    expect(s.sections[0].rows!.map(r => r.label)).toContain("Taryn's Shiver")
+    expect(uniqueListLookup(poe2, levelOf)('leveling staff', ctx)[0].name).toBe('Unique staves up to level 30')
+  })
+  it('a level with nothing to list, or no level data, answers nothing', () => {
+    expect(uniqueListLookup(poe2)('uniques lvl 30', ctx)).toEqual([])
+    expect(uniqueListLookup(poe2, levelOf)('zorp lvl 30', ctx)).toEqual([])
+  })
+  it('PoE 1: base levels from the tooltip file', () => {
+    const bases = JSON.parse(fs.readFileSync(path.join(DATA, 'tips/bases.json'), 'utf8')) as Record<string, { l?: number }>
+    const [c] = uniqueListLookup(poe1, u => bases[(u as { base: string }).base]?.l ?? undefined)('leveling boots', ctxOf([]))
+    expect(c.sections[0].rows!.length).toBeGreaterThan(0)
+    expect(c.sections[0].rows!.map(r => r.label)).toContain('Wanderlust')
+  })
+})

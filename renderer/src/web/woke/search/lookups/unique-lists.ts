@@ -186,10 +186,46 @@ function capOf (text: string, ctx: LookupContext): { chaos: number, label: strin
   return { chaos: q.amount * each, label: text.trim() }
 }
 
-export function uniqueListLookup (list: readonly UniqueEntry[]): Lookup {
+// ---- by level ----
+// "uniques lvl 30", "boots level 20", "lvl 30 uniques", "leveling uniques" (up to 30), "leveling wand".
+const LEVEL = /^(?:(.+?) )?(?:lvl|level|lv) ?(\d{1,3})(?: (.+))?$/
+const LEVELING = /^level(?:l)?ing(?: (.+))?$/
+export const LEVELING_CAP = 30
+
+function levelCard (clsText: string, cap: number, list: readonly UniqueEntry[], levelOf: (u: UniqueEntry) => number | undefined, ctx: LookupContext): LookupCard[] {
+  const { cls, bare } = parseClass(clsText)
+  if (!cls && !bare && clsText.trim()) return []
+  const hits = list.map(u => ({ u, lv: levelOf(u) }))
+    .filter((x): x is { u: UniqueEntry, lv: number } => x.lv != null && x.lv <= cap && (!cls || cls.classes.includes(x.u.category)))
+    .sort((a, b) => a.lv - b.lv || (priced(ctx, a.u.name) ?? Infinity) - (priced(ctx, b.u.name) ?? Infinity) || a.u.name.localeCompare(b.u.name))
+  if (!hits.length) return []
+  const what = cls ? `Unique ${cls.label.toLowerCase()}` : 'Uniques'
+  const shown = hits.slice(0, LIST_LIMIT)
+  return [{
+    id: `uniques:level:${cls?.label ?? 'all'}:${cap}`,
+    group: GROUP,
+    name: `${what} up to level ${cap}`,
+    sub: `${hits.length} · lowest level first`,
+    icon: iconOf(shown.map(h => h.u)),
+    sections: [
+      { rows: shown.map(({ u, lv }) => ({ ...rowOf(u, ctx), note: `${u.base} · lv ${lv}` })) },
+      ...hits.length > LIST_LIMIT ? [{ text: [`And ${hits.length - LIST_LIMIT} more: add a slot ("boots lvl ${cap}").`] }] : []
+    ],
+    actions: []
+  }]
+}
+
+export function uniqueListLookup (list: readonly UniqueEntry[], levelOf: (u: UniqueEntry) => number | undefined = () => undefined): Lookup {
   return (query, ctx) => {
     const q = norm(query)
     if (q.length < 4) return []
+    const leveling = LEVELING.exec(q)
+    if (leveling) return levelCard(leveling[1] ?? '', LEVELING_CAP, list, levelOf, ctx)
+    const level = LEVEL.exec(q)
+    if (level && (level[1] || level[3]) && !(level[1] && level[3])) {
+      const cap = Number(level[2])
+      if (cap >= 1 && cap <= 100) return levelCard(level[1] ?? level[3], cap, list, levelOf, ctx)
+    }
     const chase = CHASE.exec(q)
     if (chase) {
       const card = chaseCard(chase[1], ctx)

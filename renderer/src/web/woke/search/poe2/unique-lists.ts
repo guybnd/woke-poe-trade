@@ -3,6 +3,7 @@
 // provider of registry.ts.
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { forgetUniques, loadUniques, uniqueListLookup } from '../lookups/unique-lists'
+import { gearData } from '../lookups/gear-data'
 import type { Poe2SearchProvider } from './registry'
 
 onSharedDataChange(forgetUniques)
@@ -10,5 +11,8 @@ onSharedDataChange(forgetUniques)
 export const provider: Poe2SearchProvider = {
   id: 'unique-lists',
   order: 55,
-  lookup: () => uniqueListLookup(loadUniques())
+  lookup: () => {
+    const gear = gearData()
+    return uniqueListLookup(loadUniques(), gear ? u => gear.uniqueLevel(u.name) ?? gear.baseLevel(u.base) : undefined)
+  }
 }
