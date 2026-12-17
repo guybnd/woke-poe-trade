@@ -53,6 +53,15 @@ history:
     date: '2026-12-17T08:04:39.965Z'
     selfAttested: true
     id: c-2026-12-17t08-04-39-965z
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up shipped: https://github.com/guybnd/woke-poe-trade/pull/1667
+      (Essence button lit only when one is held; another pick folds the grid;
+      PoE 2 one essence modifier per item, Guy's rule, not checked in game).
+    date: '2026-12-17T09:45:39.656Z'
+    selfAttested: true
+    id: c-2026-12-17t09-45-39-656z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1661'
 needsAction: null
 reviewState: null
