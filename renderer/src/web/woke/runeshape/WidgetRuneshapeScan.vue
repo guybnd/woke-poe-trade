@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <DockItem :menu="dockMenu" id="runeshape-scan" title="Runeshape scan" :show="running || paused || !!message || carriedRunes.length > 0"
+    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
       :game-click="running ? undefined : startFromIcon"
       :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
@@ -8,7 +8,7 @@
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
         <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
         <div v-else-if="!running" class="w-dim text-xs px-3 pt-2">
-          Off. Start it with<template v-if="config.hotkey"> <WKbd :keys="config.hotkey" /> or</template> a click on the icon.
+          Off. <template v-if="config.scanHotkey"><WKbd :keys="config.scanHotkey" /> reads the screen now. </template><template v-if="config.hotkey"><WKbd :keys="config.hotkey" /> keeps watching.</template><template v-else>A click on the icon starts it.</template>
         </div>
         <div v-else class="w-dim text-xs px-3 pt-2">Open the Runeshape Combinations panel, or hover a charted island.</div>
         <div :class="$style.carriedHead">
@@ -23,13 +23,17 @@
         <div v-else class="w-faint text-xs px-3 pb-2">None yet.<template v-if="config.carryHotkey"> Hover a gilded rune and press <WKbd :keys="config.carryHotkey" />.</template></div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Runeshape scan'" icon="runeshape" width="19rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="19rem">
       <template #actions>
         <span :class="[$style.led, { [$style.on]: running }]" />
         <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle">{{ running ? 'Stop' : 'Start' }}</WButton>
       </template>
       <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
       <div v-else-if="setupProblem" class="w-warn text-xs px-3 pt-2"><i class="fas fa-exclamation-triangle" /> {{ setupProblem }}</div>
+      <div :class="$style.carriedHead">
+        <span class="flex-1">Scan area: {{ config.area ? 'set by hand' : 'automatic' }}</span>
+        <WButton size="sm" data-goto-spot="scan-area" data-testid="runeshape-area-open" title="Show where it reads the Combinations panel, and move it" @click="startAreaSetup()">Set scan area</WButton>
+      </div>
       <div :class="$style.carriedHead">
         <span class="flex-1">Carried this run</span>
         <WButton v-if="carriedRunes.length" size="sm" title="Forget the carried runes. You can undo." @click="resetRun()">Reset run</WButton>
@@ -50,6 +54,7 @@
       </div>
       <WEmpty v-if="!carriedRunes.length && !unnamed.length" :art="{ mechanic: 'runeshape' }">
         <template v-if="running">Open the Combinations panel: gilded runes get marked. Press <WKbd v-if="config.carryHotkey" :keys="config.carryHotkey" /> over one you took.</template>
+        <template v-else-if="config.scanHotkey">Open the Combinations panel and press <WKbd :keys="config.scanHotkey" />.</template>
         <template v-else-if="config.hotkey">Press <WKbd :keys="config.hotkey" /> in game to start scanning.</template>
         <template v-else>Start scanning, then open the Combinations panel or hover a charted island.</template>
       </WEmpty>
@@ -61,10 +66,14 @@
             :class="[$style.mark, $style[k.mark], { [$style.pick]: k.topPick }]" :style="rectStyle(k.rect)"
             :data-rune="k.runeId ?? 'unknown'" :data-mark="k.mark" :title="runeTitle(k)">
             <span v-if="k.topPick" :class="$style.star"><i class="fas fa-star" /></span>
-            <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Runeshape scan panel">?</span>
+            <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Expedition Solver panel">?</span>
           </div>
-          <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)" data-testid="runeshape-price" :data-priced="row.price != null"
+          <!-- The best-paying reward: a green outline round its text, and its chip lit. -->
+          <div v-if="config.showPrices && isBest(row)" :class="$style.bestRow" :style="rectStyle(row.textRect)" data-testid="runeshape-best" />
+          <div v-if="config.showPrices && row.reward" :class="[$style.priceChip, { [$style.best]: isBest(row) }]" :style="chipStyle(row.textRect)"
+            data-testid="runeshape-price" :data-priced="row.price != null" :data-best="isBest(row)"
             v-item-tip="{ name: row.reward.name }">
+            <i v-if="isBest(row)" class="fas fa-arrow-up" />
             <WPrice :chaos="row.price" :divine="divine" none="No poe.ninja price for this reward" />
           </div>
         </template>
@@ -82,12 +91,19 @@
         </div>
       </div>
       <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
-        <div :class="$style.rumour" :style="mapTipStyle(mapTip.rect)">
-          <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
-          <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
-          <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
+        <div :class="[$style.rumour, $style.big]" :style="mapTipStyle(mapTip)">
+          <template v-if="mapTip.rumour">
+            <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
+            <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
+            <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
+          </template>
+          <template v-else>
+            <span :class="$style.rmap">{{ mapTip.title }}</span>
+            <span class="w-faint" data-testid="runeshape-map-unrated">not rated</span>
+          </template>
         </div>
       </div>
+      <AreaSetup v-if="areaInitial" :initial="areaInitial" @save="saveArea" @auto="saveArea(null)" @cancel="areaInitial = null" />
     </Teleport>
   </Widget>
 </template>
@@ -99,7 +115,10 @@ export default { widget: widgetRuneshapeScanSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, inject, onUnmounted, shallowRef } from 'vue'
+import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
+import AreaSetup from './AreaSetup.vue'
+import { saveConfig } from '@/web/Config'
+import { useGoto } from '../tab-bar/goto'
 import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -108,10 +127,11 @@ import { WPanel, WButton, WEmpty, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { dockIconEl, hideWhilePlaying } from '../dock/dock'
+import { dockIconEl, hideWhilePlaying, openOverlay } from '../dock/dock'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
-import { RUNES, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
@@ -130,7 +150,7 @@ type Frac = { x: number, y: number, width: number, height: number }
 type Panel =
   | { kind: 'combos', rows: ScannedRow[] }
   | { kind: 'rumours', body: Frac, lines: Array<{ text: string, rect: Frac }> }
-  | { kind: 'map', title: string, rect: Frac }
+  | { kind: 'map', title: string, rect: Frac, mods?: Frac }
 
 const running = shallowRef(false)
 const paused = shallowRef(false)
@@ -148,8 +168,13 @@ function priceOf (name: string): number | null {
 }
 
 type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null, price: number | null }
+// The Combinations table loads after startup (PoE 2 only): rows are named
+// again once it's here.
+const tableAt = shallowRef(0)
+if (isPoe2Data()) loadCombinations().then(() => { tableAt.value++ }).catch(() => {})
+
 const combos = computed<ComboRow[] | null>(() => {
-  const p = panelRead.value
+  const p = tableAt.value >= 0 ? panelRead.value : null
   if (p?.kind !== 'combos') return null
   return scoreRows(p.rows, { weights: props.config.weights, carried: props.config.carried, glyphs: props.config.glyphs }).map(r => {
     const reward = rewardOf(r.text)
@@ -157,6 +182,10 @@ const combos = computed<ComboRow[] | null>(() => {
     return { ...r, reward, price: each == null || !reward ? null : each * reward.quantity }
   })
 })
+
+// The best-paying reward on screen (bestPriceOf): green outline.
+const bestPrice = computed(() => bestPriceOf((combos.value ?? []).map(r => r.price)))
+const isBest = (row: ComboRow) => bestPrice.value != null && row.price != null && row.price >= bestPrice.value * 0.995
 
 const rumours = computed(() => {
   const p = panelRead.value
@@ -169,8 +198,9 @@ const rumours = computed(() => {
 const mapTip = computed(() => {
   const p = panelRead.value
   if (p?.kind !== 'map') return null
+  // An island off the tier list still shows its name: the read worked.
   const rumour = matchRumourMap(p.title)?.rumour ?? null
-  return rumour ? { rect: p.rect, rumour } : null
+  return { rect: p.rect, mods: p.mods, title: p.title, rumour }
 })
 
 const TIER_COLORS: Record<string, string> = {
@@ -189,14 +219,24 @@ const tierColor = (rating: string) => TIER_COLORS[rating.trim().toUpperCase()] ?
 const pct = (v: number) => `${(v * 100).toFixed(3)}%`
 const rectStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y), width: pct(r.width), height: pct(r.height) })
 // Just before the reward's name, centred on its line.
-const chipStyle = (r: Frac) => ({ left: pct(r.x), top: pct(r.y + r.height / 2) })
+// Right of the rows, in one column: past the widest reward text, so every
+// chip starts at the same place whatever its row says.
+const chipColumn = computed(() => Math.max(0, ...(combos.value ?? []).map(r => r.textRect.x + r.textRect.width)))
+const chipStyle = (r: Frac) => ({ left: pct(chipColumn.value), top: pct(r.y + r.height / 2) })
 // Beside the panel, on the rumour's own line.
 // Left of the panel, ending at its edge (as picked): over the atlas, never
 // past the screen's edge as the panel sits on the right.
 const rumourStyle = (r: Frac) => ({ right: pct(1 - (rumours.value?.body.x ?? 0) + 0.006), top: pct(r.y + r.height / 2) })
 
 // Above the map's name, centred on it (the tooltip's own header is below).
-const mapTipStyle = (r: Frac) => ({ left: pct(r.x + r.width / 2), top: pct(r.y), transform: 'translate(-50%, calc(-100% - 8px))' })
+// Right of the tooltip, on its title's line: clear of the cursor, which sits
+// on the island above it. Without the mod lines' width: above the title.
+const mapTipStyle = (t: { rect: Frac, mods?: Frac }) => {
+  const right = Math.max(t.rect.x + t.rect.width, t.mods ? t.mods.x + t.mods.width : 0)
+  return t.mods
+    ? { left: pct(right), top: pct(t.rect.y + t.rect.height / 2), transform: 'translate(4vh, -50%)' }
+    : { left: pct(t.rect.x + t.rect.width / 2), top: pct(t.rect.y), transform: 'translate(-50%, calc(-100% - 8px))' }
+}
 
 function runeTitle (k: ScoredKey) {
   const r = runeById(k.runeId)
@@ -313,7 +353,7 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
   }
 })
 
-async function toggle () {
+async function toggle (once = false) {
   message.value = null
   const stopping = running.value && !paused.value
   try {
@@ -322,7 +362,7 @@ async function toggle () {
       running.value = false
       panelRead.value = null
     } else {
-      const res = await hostRequest('runeshape-scan-start', null)
+      const res = await hostRequest('runeshape-scan-start', once ? { once: true } : null)
       running.value = res.running
       if (res.running) wm.show(props.config.wmId)
     }
@@ -332,6 +372,50 @@ async function toggle () {
   }
 }
 
+// The read key (Alt + Q): what's on screen now, put away by any click. With Expedition mode on it
+// reads again; off, it scans until the panel or tooltip is gone (or nothing
+// shows at all), then stops by itself. Pressed again while reading: stops.
+const readOnce = shallowRef(false)
+let readTimer: ReturnType<typeof setTimeout> | null = null
+// Nothing of ours on screen this long after the key: the read stops.
+const NOTHING_MS = 3000
+const GONE_MS = 1500
+function armReadStop (ms: number) {
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = setTimeout(() => {
+    readTimer = null
+    if (!readOnce.value || !running.value) return
+    // A stop, not toggle(): paused by another scan, toggle() would start it.
+    hostRequest('runeshape-scan-stop', null)
+      .then(() => { running.value = false; panelRead.value = null })
+      .catch(() => {})
+  }, ms)
+}
+async function readNow () {
+  if (running.value && !readOnce.value) {
+    await hostRequest('runeshape-scan-reread', null)
+    return
+  }
+  if (running.value) { await toggle(); return }
+  readOnce.value = true
+  await toggle(true)
+  if (running.value) armReadStop(NOTHING_MS)
+  else readOnce.value = false
+}
+watch(panelRead, (p, was) => {
+  if (!readOnce.value) return
+  if (p) {
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
+  } else if (was) armReadStop(GONE_MS)
+})
+watch(running, (r) => {
+  if (r) return
+  readOnce.value = false
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = null
+})
+
 function startFromIcon () {
   if (!running.value) toggle().catch(() => {})
 }
@@ -339,7 +423,13 @@ function startFromIcon () {
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const t = parseRuneshapeHotkeyTarget(e.target)
   if (t?.id !== props.config.wmId) return
-  if (t.what === 'scan') toggle().catch(() => {})
+  if (t.what === 'read') readNow().catch(() => {})
+  else if (t.what === 'scan' && readOnce.value && running.value) {
+    // Reading once, then Expedition mode: it keeps watching from here.
+    readOnce.value = false
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
+  } else if (t.what === 'scan') toggle().catch(() => {})
   else if (t.what === 'carry') carryUnderMouse().catch(() => {})
   else resetRun('icon')
 })
@@ -350,14 +440,43 @@ hostRequest('runeshape-scan-status', null)
 
 onUnmounted(() => {
   events.abort()
+  if (readTimer) clearTimeout(readTimer)
   hotkeys.abort()
   // Removed or switched off: nothing else could stop the screenshots.
   if (running.value) hostRequest('runeshape-scan-stop', null).catch(() => {})
 })
 
+// What's new's Show me: the panel is open already; the spot flashes.
+useGoto(props.config, 'woke-runeshape-scan', { panel: () => {}, spots: { 'scan-area': () => {} } })
+
+// The scan area: main reads the Combinations panel there.
+type Area = NonNullable<RuneshapeScanWidget['area']>
+const areaInitial = shallowRef<Area | null>(null)
+watch(() => props.config.area, (area) => {
+  hostRequest('runeshape-scan-area', { area: area ?? null }).catch(() => {})
+}, { immediate: true, deep: true })
+
+// The box needs the mouse: the overlay opens with it (from the dock menu it
+// isn't open), and back in the game the box goes, so it never sits there.
+watch(() => wm.active.value, (a) => { if (!a) areaInitial.value = null })
+
+async function startAreaSetup () {
+  openOverlay()
+  const res = await hostRequest('runeshape-scan-area', { area: props.config.area ?? null }).catch(() => null)
+  areaInitial.value = props.config.area ?? res?.auto ?? { x: 0.03, y: 0.14, width: 0.26, height: 0.5 }
+}
+
+function saveArea (area: Area | null) {
+  areaInitial.value = null
+  props.config.area = area
+  saveConfig()
+  toast(area ? 'Scan area saved' : 'Scan area: automatic again', { anchor: dockIconEl('runeshape-scan'), dock: true })
+}
+
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: running.value && !paused.value ? 'Stop scanning' : 'Start scanning', icon: running.value && !paused.value ? 'fas fa-stop' : 'fas fa-play', action: () => { toggle().catch(() => {}) } },
-  { label: 'Reset run', icon: 'fas fa-redo', disabled: !props.config.carried.length, action: () => { resetRun('icon') } }
+  { label: 'Reset run', icon: 'fas fa-redo', disabled: !props.config.carried.length, action: () => { resetRun('icon') } },
+  { label: 'Set scan area', icon: 'fas fa-vector-square', action: () => { startAreaSetup().catch(() => {}) } }
 ])
 </script>
 
@@ -395,19 +514,32 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); box-shadow: 0 0 4px #000;
 }
 .priceChip {
-  position: absolute; transform: translate(calc(-100% - 6px), -50%);
-  padding: 0 5px; border-radius: var(--w-r-sm);
-  background: rgba(12, 10, 8, 0.88); border: 1px solid var(--w-line-strong);
-  font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-fg);
+  position: absolute; transform: translate(8px, -50%);
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: var(--w-r-sm);
+  background: rgba(12, 10, 8, 0.92); border: 1px solid var(--w-line-strong);
+  font-family: var(--w-body); font-size: var(--w-fs-lg); font-weight: 600; color: var(--w-fg);
   pointer-events: auto; white-space: nowrap;
+}
+.priceChip.best {
+  border: 2px solid var(--w-up); color: var(--w-up);
+  box-shadow: 0 0 8px 1px rgba(108, 199, 122, 0.55);
+}
+.bestRow {
+  position: absolute; box-sizing: border-box; pointer-events: none;
+  border: 2px solid var(--w-up); border-radius: var(--w-r-sm);
+  box-shadow: 0 0 8px 1px rgba(108, 199, 122, 0.45);
 }
 .rumour {
   position: absolute; transform: translateY(-50%);
   display: flex; align-items: center; gap: 6px; max-width: 26rem;
   padding: 2px 3px 2px 7px; border-radius: var(--w-r-md);
   background: rgba(12, 10, 8, 0.9); border: 1px solid var(--w-line-strong); box-shadow: var(--w-shadow);
-  font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg); white-space: nowrap;
+  font-family: var(--w-body); font-size: var(--w-fs-lg); color: var(--w-fg); white-space: nowrap;
 }
+/* The charted island's tip: one thing on screen, so big. */
+.rumour.big { font-size: var(--w-fs-xl); gap: 10px; padding: 6px 6px 6px 12px; max-width: 40rem; }
+.rumour.big .tier { min-width: 40px; padding: 2px 8px; }
 /* The game's look, as picked: gold Fontin text, the tier in small caps in its colour. */
 .rumour { font-family: Fontin, Georgia, serif; color: #d9c08a; }
 .tier {

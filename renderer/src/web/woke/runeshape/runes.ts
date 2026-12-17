@@ -4,9 +4,9 @@
 // names it from the game's Combinations table, and the glyph's hash names it
 // when the reward can't be read. Ported from Guy's RuneTracker.
 import runeData from './data/runes.json'
-import comboData from './data/combinations.json'
 import seedData from './data/seed.json'
 import { compact, editDistance, normalizeWords } from './text'
+import { dataFileUrl, onSharedDataChange } from '../app/live-data'
 
 export interface RuneDef {
   id: string
@@ -39,15 +39,34 @@ const PURPLE_WEIGHT = 1
 const HASH_MATCH_BITS = 8
 
 interface Combination { name: string, level: number, quantity: number, runes: string[] }
-const COMBOS: Combination[] = (comboData.combinations as Array<[string, number, number, string[]]>)
-  .map(([name, level, quantity, runes]) => ({ name, level, quantity, runes }))
+export interface CombinationTable { combinations: Array<[string, number, number, string[]]> }
+// The game's Combinations table (public/data/runeshape-combinations.json):
+// fetched when Expedition Solver starts, out of the app's JS. Until it
+// arrives no rune is named from its reward.
 const COMBOS_BY_KEY = new Map<string, Combination[]>()
-for (const c of COMBOS) {
-  const key = compact(c.name)
-  if (!key) continue
-  const list = COMBOS_BY_KEY.get(key)
-  if (list) list.push(c)
-  else COMBOS_BY_KEY.set(key, [c])
+
+export function setCombinations (table: CombinationTable | null): void {
+  COMBOS_BY_KEY.clear()
+  for (const [name, level, quantity, runes] of table?.combinations ?? []) {
+    const key = compact(name)
+    if (!key) continue
+    const c = { name, level, quantity, runes }
+    const list = COMBOS_BY_KEY.get(key)
+    if (list) list.push(c)
+    else COMBOS_BY_KEY.set(key, [c])
+  }
+}
+
+let loading: Promise<void> | undefined
+onSharedDataChange(() => { if (loading) { loading = undefined; loadCombinations().catch(() => {}) } })
+export function loadCombinations (): Promise<void> {
+  loading ??= fetch(dataFileUrl('runeshape-combinations.json'))
+    .then(async r => {
+      if (!r.ok) throw new Error(`runeshape-combinations.json: HTTP ${r.status}`)
+      setCombinations(await r.json() as CombinationTable)
+    })
+    .catch(() => { loading = undefined })
+  return loading
 }
 
 // "10x Divine Orb", "Uncut Skill Gem (Level 19)", "Divine Orb x10".
@@ -61,11 +80,12 @@ export function parseRewardText (text: string): { key: string, name: string, lev
   t = t.replace(/\(?\blevel\s*\d{1,2}\b\)?/ig, ' ').trim()
   let quantity = 0
   // OCR reads 0 as O and 1 as I or l in the stack size now and then.
-  const digits = (d: string) => Number(d.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1'))
-  const lead = /^\s*(\d[\dOoIl|]{0,2}|[Il|]\d{0,2})\s*[xX×]\s+/.exec(t)
+  // At 1440p a "1" also reads as "i", or drops out, leaving "x Chaos Orb".
+  const digits = (d: string) => Number(d.replace(/[Oo]/g, '0').replace(/[Iil|]/g, '1'))
+  const lead = /^\s*(\d[\dOoIl|]{0,2}|[Iil|]\d{0,2})?\s*[xX×]\s+/.exec(t)
   const trail = /\s+[xX×]\s*(\d[\dOoIl|]{0,2})\s*$/.exec(t)
   if (lead) {
-    quantity = digits(lead[1])
+    quantity = lead[1] ? digits(lead[1]) : 1
     t = t.slice(lead[0].length)
   } else if (trail) {
     quantity = digits(trail[1])
@@ -92,8 +112,20 @@ export function rewardOf (rowText: string | null | undefined): { name: string, q
   const { key, quantity } = parseRewardText(rowText)
   if (!key) return null
   const list = combosFor(key)
-  if (!list.length || list.some(c => c.name !== list[0].name)) return null
-  return { name: list[0].name, quantity: Math.max(1, quantity) }
+  if (list.some(c => c.name !== list[0].name)) return null
+  if (list.length) return { name: list[0].name, quantity: Math.max(1, quantity) }
+  // A leveled gem off the table isn't priced as the plain gem.
+  if (parseRewardText(rowText).level > 0) return null
+  // Not in the table (runes added since): priced by the name as read, in the
+  // game's casing ("Ancient Rune of Blades").
+  const name = gameCase(parseRewardText(rowText).name)
+  return name.length > 3 ? { name, quantity: Math.max(1, quantity) } : null
+}
+
+function gameCase (name: string): string {
+  return name.split(/\s+/).filter(Boolean)
+    .map((w, i) => i > 0 && /^(of|the|and)$/i.test(w) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1))
+    .join(' ')
 }
 
 // The rune at `cellIndex` of a row whose reward reads `rowText` and that has
@@ -306,4 +338,14 @@ export function runeFromTooltip (lines: string[]): RuneDef | null {
     if (hit) return hit
   }
   return null
+}
+
+// The price to mark as the best pick among the rewards on screen: the highest,
+// when two or more are priced and they aren't all the same (then none stands
+// out). Within half a percent counts as the same.
+export function bestPriceOf (prices: Array<number | null>): number | null {
+  const known = prices.filter((p): p is number => p != null && p > 0)
+  if (known.length < 2) return null
+  const max = Math.max(...known)
+  return known.some(p => p < max * 0.995) ? max : null
 }

@@ -3,10 +3,15 @@
 // (RumourTableTests, RuneCombinationTableTests).
 import { describe, it, expect } from 'vitest'
 import { matchRumour, matchRumourMap, rateRumourLines, ratingRank } from '@/web/woke/runeshape/rumours'
-import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows } from '@/web/woke/runeshape/runes'
+import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows, setCombinations } from '@/web/woke/runeshape/runes'
+import fs from 'fs'
+import path from 'path'
 import { editDistance, normalizeWords } from '@/web/woke/runeshape/text'
 import seed from '@/web/woke/runeshape/data/seed.json'
 import { normalizeRuneshapeScanWidget, seedRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
+
+// The app fetches the table after startup; here it's set up front.
+setCombinations(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/runeshape-combinations.json'), 'utf8')))
 
 describe('rumours', () => {
   it('names mangled handwriting', () => {
@@ -73,7 +78,7 @@ describe('Combinations table', () => {
     expect(rewardOf('5x Random Currency')).toEqual({ name: 'Random Currency', quantity: 5 })
     // Swift Alloy's recipe ends in Fire now; Rune of Acrobatics is Rune of Liberation.
     expect(lookupCombination('Swift Alloy', 4, 3)).toBe('fire')
-    expect(rewardOf('Rune of Acrobatics')).toBeNull()
+    expect(lookupCombination('Rune of Acrobatics', 4, 0)).toBeNull()
     // A leveled gem reward still isn't taken for the plain gem.
     expect(rewardOf('Uncut Skill Gem (Level 19)')).toBeNull()
   })
@@ -133,5 +138,34 @@ describe('saved settings', () => {
     ;(w as any).glyphs = [null, ['ab', 3], ['f0f0', 2, 'bond'], 'x'] // eslint-disable-line @typescript-eslint/no-explicit-any
     normalizeRuneshapeScanWidget(w)
     expect(w.glyphs).toEqual([['f0f0', 2, 'bond']])
+  })
+})
+
+describe('bestPriceOf', () => {
+  it('marks the highest of two or more priced rewards', async () => {
+    const { bestPriceOf } = await import('@/web/woke/runeshape/runes')
+    expect(bestPriceOf([120, 400, null, 80])).toBe(400)
+    // Nothing stands out: one price, all the same, or none known.
+    expect(bestPriceOf([400])).toBeNull()
+    expect(bestPriceOf([400, 400, 401])).toBeNull()
+    expect(bestPriceOf([null, null])).toBeNull()
+  })
+})
+
+describe('rewardOf on a real 1440p read (Guy, no gilded runes)', () => {
+  it('names each reward for its price, rough OCR included', async () => {
+    const { rewardOf } = await import('@/web/woke/runeshape/runes')
+    const read = ['x Perfect Orb of Transmutation', 'x Perfect Orb of Augmentation', '3x Chaos Orb', '2x Chaos orb', '3x Orb of Alchemy', '3x Exalted orb', 'ix Ord of Alchemy', 'ix Chaos Orb', '2x Exalted orb']
+    const named = read.map(t => { const r = rewardOf(t); return r && `${r.quantity} ${r.name}` })
+    expect(named).toEqual(['1 Perfect Orb of Transmutation', '1 Perfect Orb of Augmentation', '3 Chaos Orb', '2 Chaos Orb', '3 Orb of Alchemy', '3 Exalted Orb', '1 Orb of Alchemy', '1 Chaos Orb', '2 Exalted Orb'])
+  })
+})
+
+describe('rewardOf, a reward missing from the table', () => {
+  it('is priced by its name as read (runes added since RuneTracker)', async () => {
+    const { rewardOf } = await import('@/web/woke/runeshape/runes')
+    expect(rewardOf('1x Ancient Rune of Blades')).toEqual({ name: 'Ancient Rune of Blades', quantity: 1 })
+    expect(rewardOf('ix Ancient Rune of extraction')).toEqual({ name: 'Ancient Rune of Extraction', quantity: 1 })
+    expect(rewardOf('x')).toBeNull()
   })
 })

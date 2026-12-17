@@ -9,7 +9,8 @@ import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBu
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
-import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor } from './map-scan'
+import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
+import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
 import { readStashTab } from './stash-read'
 import { StashWatch } from './stash-watch'
@@ -105,10 +106,12 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   // Follow the running game's Client.txt (another drive, another Steam
   // library) instead of a stale copy in a default folder.
   poeWindow.onAttach(() => { gameLog.gameStarted().catch(() => {}) })
+  let runeshapeScanner: ScreenScanner | null = null
   for (const kind of [MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN]) {
     const scanner = new ScreenScanner(server, logger, poeWindow, kind)
+    if (kind === RUNESHAPE_SCAN) runeshapeScanner = scanner
     const topic = kind.topic
-    registerWokeHandler(`${topic}-start`, async () => await scanner.start())
+    registerWokeHandler(`${topic}-start`, async (args) => (args as { once?: boolean } | null)?.once === true ? await scanner.startOnce() : await scanner.start())
     registerWokeHandler(`${topic}-stop`, async () => scanner.stop())
     registerWokeHandler(`${topic}-reread`, async () => scanner.reread())
     registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, rolling: scanner.isRolling, auto: scanner.isAuto }))
@@ -117,6 +120,14 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     if (kind.canRoll && topic === 'map-scan') registerWokeHandler('map-scan-roll', async () => await scanner.roll())
   }
   registerWokeHandler('essence-scan-once', async () => await readAllEssenceLabels(poeWindow))
+  // Expedition Solver's scan area: set by hand, or back to the built-in place.
+  registerWokeHandler('runeshape-scan-area', async (args) => {
+    setRuneshapeArea(args?.area ?? null)
+    runeshapeScanner?.reread()
+    const b = poeWindow.bounds
+    const auto = b.width && b.height ? combinationsRegion(b.width, b.height) : null
+    return { auto: auto && { x: auto.x / b.width, y: auto.y / b.height, width: auto.width / b.width, height: auto.height / b.height } }
+  })
   registerWokeHandler('runeshape-scan-tooltip', async () => await readTooltipByCursor(poeWindow))
   registerWokeHandler('runeshape-scan-cursor', async () => {
     const b = poeWindow.bounds
