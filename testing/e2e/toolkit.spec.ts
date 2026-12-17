@@ -4,7 +4,8 @@
 import { test, expect } from './harness'
 import { MODULES } from './woke-modules'
 
-const WIDGET_TYPES = MODULES.flatMap(m => m.widgetTypes)
+// PoE 1's tools: the boot is PoE 1, which hides PoE 2-only ones (Runeshape scan).
+const WIDGET_TYPES = MODULES.filter(m => !m.games || m.games.includes('poe1')).flatMap(m => m.widgetTypes)
 
 test('every module\'s widget mounts and shows without errors', async ({ overlay }) => {
   await overlay.boot({

@@ -12,7 +12,7 @@ const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', hotkey: 'Alt + 
 test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tiers', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
   // A 1080p window with the Combinations panel open (RuneTracker's capture):
-  // four Divine Orb rows, Power gilded in each.
+  // four Divine Orb rows, Power gilded in each; the top one is cut off.
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
   await overlay.pressHotkey('Alt + U')
@@ -20,7 +20,11 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
 
   const marks = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune]')
   await expect(marks.filter({ has: overlay.page.locator('.fa-star') })).toHaveCount(1, { timeout: 20_000 })
-  await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="valuable"]')).toHaveCount(3)
+  // Three whole rows; the clipped top row may name its Power by glyph too.
+  const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
+  await expect.poll(async () => await power.count()).toBeGreaterThanOrEqual(3)
+  const powers = await power.count()
+  await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="valuable"]')).toHaveCount(powers)
   await overlay.snap('runeshape combinations marks')
 
   // The carry key over a Power rune: every Power is carried now (slashed),
@@ -28,7 +32,7 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   const box = await overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').last().boundingBox()
   await overlay.moveMouse(Math.round(box!.x + box!.width / 2), Math.round(box!.y + box!.height / 2))
   await overlay.pressHotkey('Alt + G')
-  await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="carried"]')).toHaveCount(3)
+  await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="carried"]')).toHaveCount(powers)
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Power')
 
   // Uncharted Waters: three rumours, Cold as ice (A+) starred.

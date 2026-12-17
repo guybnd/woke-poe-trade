@@ -128,6 +128,9 @@ export const RUNESHAPE_SCAN: ScannerKind = {
   frameMs: 400,
   cropHalfWidth: 0,
   wholeWindow: true,
+  // Every frame is the whole window: with no panel on screen for this long,
+  // it stops rather than run all session.
+  noReadingStopMs: 10 * 60 * 1000,
   read: async (worker, image, opts) => await worker.scanRuneshape(image, opts)
 }
 

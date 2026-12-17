@@ -8,24 +8,38 @@ const load = async () => {
   return { ...modules, ...game }
 }
 
+// Tools for panels only PoE 2 has.
+const POE2_ONLY = ['runeshape-scan']
+
 describe('tools in PoE 2', () => {
   it('each tool says which games it works in, PoE 1 when it says nothing', async () => {
     const m = await load()
     const { toolGames } = await import('@/web/woke/game-profile')
     for (const def of m.MODULES) {
       expect(def.games === undefined || def.games.length > 0).toBe(true)
-      expect(toolGames(def)).toContain('poe1')
+      // PoE 2-only tools are named here, so one can't drop PoE 1 by mistake.
+      if (POE2_ONLY.includes(def.id)) expect(toolGames(def)).toEqual(['poe2'])
+      else expect(toolGames(def)).toContain('poe1')
     }
     const poe2 = m.MODULES.filter(def => toolGames(def).includes('poe2')).map(def => def.id)
     m.hideForGame('poe2')
     expect(m.MODULES.map(def => def.id)).toEqual(poe2)
   })
 
-  it('leaves PoE 1 with every tool', async () => {
+  it('leaves PoE 1 with every tool but the PoE 2-only ones', async () => {
     const m = await load()
-    const before = m.MODULES.length
+    const { toolGames } = await import('@/web/woke/game-profile')
+    const poe1 = m.MODULES.filter(def => toolGames(def).includes('poe1')).map(def => def.id)
+    expect(m.MODULES.length - poe1.length).toBeGreaterThan(0)
     m.hideForGame('poe1')
-    expect(m.MODULES.length).toBe(before)
+    expect(m.MODULES.map(def => def.id)).toEqual(poe1)
+    const config = { widgets: [{ wmType: 'woke-runeshape-scan' }], woke: { setupDone: true, off: [] } }
+    expect(m.isModuleOn(config, 'runeshape-scan')).toBe(false)
+    expect(m.isWidgetTypeOn(config, 'woke-runeshape-scan')).toBe(false)
+    expect(m.isHiddenByGame('woke-runeshape-scan')).toBe(true)
+    expect(m.isModuleOn(config, 'essence-scan')).toBe(true)
+    // PoE 1's own tools stay.
+    expect(m.isHiddenByGame('woke-essence-scan')).toBe(false)
   })
 
   it('lists only the PoE 2 tools, and their windows count as off', async () => {

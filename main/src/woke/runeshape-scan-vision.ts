@@ -8,7 +8,7 @@ import type { ImageData } from '../vision/utils'
 import { ocrLine } from './map-scan-vision'
 import type { ScanOptions, ScanResult } from './map-scan-vision'
 import { combinationsRegion, readCombinationRows } from './runeshape-vision'
-import { findRumourPanels, lineImage, readRumourPanel } from './rumour-vision'
+import { findRumourPanels, lineImage, readRumourLines } from './rumour-vision'
 import type { Rect } from './rumour-vision'
 
 // A row needs this many icon cells to count as a Combinations row.
@@ -87,8 +87,10 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const g = found[0]
   const sig = `r:${Math.round(g.header.x / 6)},${Math.round(g.header.y / 6)}/` + g.lines.map(l => Math.round(l.y / 6)).join('.')
   if (!read(sig)) return { sig, elapsed: performance.now() - t0 }
-  const panel = readRumourPanel(img, ocrLine, H)
-  if (!panel) return { sig: null, elapsed: performance.now() - t0 }
+  const panel = readRumourLines(img, g, ocrLine)
+  // Not Island Rumours after all: read once, so it isn't OCR'd every frame
+  // while it stays (no data: the overlay shows nothing for it).
+  if (!panel) return { sig, lines: [], elapsed: performance.now() - t0 }
   const origin = { x: ox, y: oy }
   const data: RuneshapeRumours = {
     kind: 'rumours',

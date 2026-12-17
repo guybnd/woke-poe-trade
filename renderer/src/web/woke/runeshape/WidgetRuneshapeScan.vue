@@ -232,8 +232,8 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
     if (!running.value) panelRead.value = null
   } else if (d.type === 'clear') {
     panelRead.value = null
-  } else if (d.type === 'reading' && d.reading?.data) {
-    panelRead.value = d.reading.data
+  } else if (d.type === 'reading') {
+    panelRead.value = d.reading?.data ?? null
   }
 })
 

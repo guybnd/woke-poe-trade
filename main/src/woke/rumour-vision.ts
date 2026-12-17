@@ -259,16 +259,23 @@ function isRumoursHeader (text: string): boolean {
   return c.startsWith('island') || c.startsWith('isla') || c.includes('rumour') || c.includes('rumor')
 }
 
+// A found panel with its button's text checked, and each rumour line read.
+// Null when the button doesn't say Island Rumours.
+export function readRumourLines (img: ImageData, g: RumourPanelGeometry, readLine: (l: LineImage) => string): RumourPanelReading | null {
+  // White letters on grey: inverted to dark on light.
+  if (!isRumoursHeader(readLine(lineImage(img, g.header, true)))) return null
+  return {
+    header: g.header,
+    body: g.body,
+    lines: g.lines.map(rect => ({ rect, text: readLine(lineImage(img, rect, false)) }))
+  }
+}
+
 // The panel on the image, its button's text checked, with each rumour line read.
 export function readRumourPanel (img: ImageData, readLine: (l: LineImage) => string, refH = img.height): RumourPanelReading | null {
   for (const g of findRumourPanels(img, refH)) {
-    // White letters on grey: inverted to dark on light.
-    if (!isRumoursHeader(readLine(lineImage(img, g.header, true)))) continue
-    return {
-      header: g.header,
-      body: g.body,
-      lines: g.lines.map(rect => ({ rect, text: readLine(lineImage(img, rect, false)) }))
-    }
+    const read = readRumourLines(img, g, readLine)
+    if (read) return read
   }
   return null
 }

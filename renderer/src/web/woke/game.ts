@@ -25,8 +25,9 @@ export const gameCollection = (name: string): string => gameStoreName(name, acti
 
 // Each tool lists the games it works in (ModuleDef.games; none = PoE 1 only).
 // A tool joins PoE 2 as it's ported (WOKEPOET-729) by adding 'poe2' there.
+// PoE 1 loses only the PoE 2-only tools (Runeshape scan).
 export function hideForGame (game: Game) {
-  if (game !== 'poe1') limitModules(m => toolGames(m).includes(game))
+  limitModules(m => toolGames(m).includes(game), game !== 'poe1')
 }
 
 // Runs once at startup, before the overlay mounts.

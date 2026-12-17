@@ -240,15 +240,20 @@ let gameLimited = false
 // switched-off row (All tools listed PoE 1's tools as Off in PoE 2). Opt-in
 // tools not turned on count too, which is right while PoE 2 has none.
 export function isHiddenByGame (wmType: string): boolean {
-  return gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType)
+  return hiddenTypes.has(wmType) || (gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType))
 }
 const hiddenByGame: ModuleDef[] = []
-export function limitModules (allowed: (def: ModuleDef) => boolean) {
+// Windows of the tools taken off, by type.
+const hiddenTypes = new Set<string>()
+// `whole`: false in PoE 1, which takes off only its few PoE 2-only tools and
+// leaves opt-in tools as they are.
+export function limitModules (allowed: (def: ModuleDef) => boolean, whole = true) {
   moduleAllowed = allowed
   allowedIds = new Set(MODULES.filter(allowed).map(m => m.id))
-  gameLimited = true
+  if (whole) gameLimited = true
   for (const m of MODULES.filter(m => !allowed(m))) {
     if (!m.optIn) hiddenByGame.push(m)
+    for (const t of m.widgetTypes) hiddenTypes.add(t)
     removeModule(m.id)
   }
 }
