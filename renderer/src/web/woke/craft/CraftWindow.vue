@@ -215,7 +215,7 @@
             v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
             :essences="essenceShown" :takes="takesEssence"
             :held="essence?.essence ?? null" :open="essencesOpen" :lit="!!essence" :icon="essenceIcon"
-            @pick="pickEssence" @hover="e => hoverEss = e" @fold="flip('ess')" />
+            @pick="pickEssence" @fold="flip('ess')" />
         </div>
 
         <!-- Every mod there is -->
@@ -551,7 +551,6 @@ const isShut = (k: string) => shut[k] ?? foldedFirst(k)
 function flip (k: string) { shut[k] = !isShut(k) }
 const hover = shallowRef<ModRow | null>(null)
 const hoverRune = shallowRef<Rune | null>(null)
-const hoverEss = shallowRef<EssenceMod | null>(null)
 const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
 const runes = shallowRef<Rune[]>([])
 const enchants = shallowRef<string[]>([])
@@ -1265,8 +1264,6 @@ const previews = computed<CardPreview[]>(() => {
     else if (ho === 'socket') out.push({ tag: '+ Sock', text: 'an augment socket, past the limit', colour: '#8fd8ff' })
     else if (ho === 'quality') out.push({ tag: '+ Q', text: 'quality raised, up to 23%', colour: '#b9b2ff' })
   }
-  const he = hoverEss.value
-  if (he && !held.value) out.push({ tag: he.gen === 'prefix' ? '+ P' : '+ S', text: he.text.replace(/\n/g, ' / '), colour: '#c98bff' })
   const h = hover.value
   if (h) out.push({ tag: h.gen === 'prefix' ? '+ P' : '+ S', text: h.text.replace(/\n/g, ' / '), colour: '#b9b2ff' })
   const r = hoverRune.value

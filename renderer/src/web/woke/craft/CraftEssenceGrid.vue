@@ -23,8 +23,6 @@
               :class="[$style.cell, { [$style.on]: held === e.essence, [$style.dimCell]: !takes(e) }]"
               :data-craft-essence="e.essence"
               :data-craft-essence-dim="takes(e) ? undefined : ''"
-              @mouseenter="emit('hover', e)"
-              @mouseleave="emit('hover', null)"
               @click="emit('pick', e)">
               <WIcon :item="e.essence" size="md" fallback="fas fa-flask" title="" />
             </button>
@@ -51,7 +49,7 @@ const props = defineProps<{
   lit: boolean
   icon: string
 }>()
-const emit = defineEmits<{ pick: [EssenceMod], hover: [EssenceMod | null], fold: [] }>()
+const emit = defineEmits<{ pick: [EssenceMod], fold: [] }>()
 
 const grid = computed(() => essenceGrid(props.essences))
 const shortType = (t: string) => t.replace(/^Essence of (the )?/, '')

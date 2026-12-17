@@ -178,12 +178,14 @@ for (const [game, fixture, name] of [
     // The rail's Essence button is a real essence, not the generic crystal.
     await expect(win.locator('[data-craft-essences] img')).toHaveAttribute('src', /^(?!.*\/images\/essence\.png)/)
 
-    // The grid under the card; hovering an essence shows its mod on the card.
+    // The grid under the card; hovering an essence moves nothing (Guy: hover never moves the UI).
     const grid = win.locator('[data-craft-essence-grid]')
     const cell = grid.locator('[data-craft-essence]:not([data-craft-essence-dim])').first()
     await expect(cell).toBeVisible(SLOW)
+    const at = (await cell.boundingBox())!
     await cell.hover()
-    await expect(card.locator('[data-craft-preview]')).toHaveCount(1)
+    await expect(card.locator('[data-craft-preview]')).toHaveCount(0)
+    expect((await cell.boundingBox())!.y).toBe(at.y)
     await overlay.snap(`craft-left-grid-${game}`)
     await cell.click()
     await expect(win.locator('[data-craft-picked]')).toBeVisible()
