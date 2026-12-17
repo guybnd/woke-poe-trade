@@ -365,9 +365,9 @@ const chancingList = computed(() => {
   return list && div ? chancingPicks(list, p.value.chancing.div * div) : []
 })
 const chancingNote = computed(() => {
-  if (!props.store.prices.chance?.value || !chanceDivine.value) return "Waiting for poe.ninja prices. Until then NeverSink's chancing list decides."
+  if (!props.store.prices.chance?.value || !chanceDivine.value) return 'Waiting for poe.ninja prices.'
   const n = chancingList.value.length
-  return n ? `${n} base${n === 1 ? '' : 's'} at the line today, in place of NeverSink's chancing list.` : 'No base reaches the line today, so none shows as a chancing base.'
+  return n ? `${n} base${n === 1 ? '' : 's'} at the line today.` : 'No base reaches the line today, so none shows as a chancing base.'
 })
 const priceDiv = (v: number) => lootPriceDiv(v, chanceDivine.value)
 const pct = (share: number) => {
