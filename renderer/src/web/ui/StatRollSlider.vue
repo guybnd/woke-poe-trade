@@ -3,6 +3,7 @@
        space around the bar too, so a right-click for the max never misses into the
        row's menu (Guy, 2026-12-17). -->
   <div :class="[$style.root, $style[state.mode]]" data-roll-slider
+    :data-min="shown[0] ?? ''" :data-max="shown[1] ?? ''"
     @mousedown="handleMousedown" @contextmenu.prevent>
     <span :class="[$style.bound, { [$style.inclusive]: state.minInclusive }]">{{ bounds.min }}</span>
     <div :class="$style.track" ref="rootEl">
@@ -13,6 +14,11 @@
         :style="{ '--left': `${state.percentLeft}%`, '--right': `${state.percentRight}%` }"
       />
       <div :class="$style.tick" :style="{ left: `${percentRoll}%` }" />
+      <!-- Grab handles on both ends (Guy's pick B, 2026-12-17): drag either with the
+           left button. An end not set waits, dimmed, at its end of the bar. -->
+      <div v-for="end in (['min', 'max'] as const)" :key="end" :data-end="end"
+        :class="[$style.handle, { [$style.unset]: typeof shown[end === 'min' ? 0 : 1] !== 'number' }]"
+        :style="{ left: `${handles[end] * 100}%` }" />
       <div v-if="popupValue != null && popupValue !== ''"
         :class="$style.popup"
         :style="(editing === 'min') ? { '--left': `${state.percentLeft}%` } : { '--right': `${state.percentRight}%` }"
@@ -24,7 +30,7 @@
 
 <script lang="ts">
 import { defineComponent, computed, PropType, shallowRef } from 'vue'
-import { SliderEnd, editRange, sliderEnd, sliderValueAt } from './stat-roll-slider'
+import { SliderEnd, editRange, handleAt, leftClickEnd, sliderEnd, sliderValueAt } from './stat-roll-slider'
 import { catalystBands, onlyCatalysed } from './catalyst-zone'
 
 export default defineComponent({
@@ -106,8 +112,11 @@ export default defineComponent({
       dirty.value = null
     }
 
+    const shown = computed(() => dirty.value ?? props.modelValue)
     return {
       rootEl,
+      shown,
+      handles: computed(() => handleAt(shown.value, props.bounds)),
       bands: computed(() => catalystBands(props.bounds, props.plain)),
       catOnly: computed(() => {
         const [min, max] = dirty.value ?? props.modelValue
@@ -121,9 +130,18 @@ export default defineComponent({
       editing,
       popupValue: computed(() => editing.value === 'min' ? dirty.value?.[0] : dirty.value?.[1]),
       handleMousedown (e: MouseEvent) {
-        const end = sliderEnd(e.button)
+        let end = sliderEnd(e.button)
         // A second button during a drag would switch ends and drop the first edit.
         if (!end || dragging) return
+        if (end === 'min') {
+          // The left button: a grabbed handle's end, else the nearer handle's.
+          const grabbed = (e.target as HTMLElement).closest<HTMLElement>('[data-end]')?.dataset.end
+          if (grabbed === 'min' || grabbed === 'max') end = grabbed
+          else {
+            const rect = rootEl.value.getBoundingClientRect()
+            end = leftClickEnd(Math.max(0, Math.min((e.clientX - rect.x) / rect.width, 1)), props.modelValue, props.bounds)
+          }
+        }
         dragging = true
         if (end === 'max') document.addEventListener('contextmenu', swallowMenu, true)
         editing.value = end
@@ -177,6 +195,21 @@ export default defineComponent({
   pointer-events: none;
   z-index: 1;
 }
+/* The ends' grab handles: a small bronze tab over the bar's edge. */
+.handle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 7px;
+  margin-left: -4px;
+  border-radius: 2px;
+  background: var(--w-panel-3);
+  border: 1px solid var(--w-gold, var(--w-accent));
+  z-index: 2;
+  cursor: ew-resize;
+}
+.handle:hover { border-color: var(--w-gold-hi, var(--w-accent)); background: var(--w-accent-soft); }
+.handle.unset { opacity: 0.45; }
 /* What gets searched. */
 .fill {
   position: absolute;

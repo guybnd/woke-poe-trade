@@ -1,6 +1,7 @@
-// A right-click on a mod's roll bar sets the max. The bar is only 10 px tall, so a
-// right-click on its numbers or just above it used to open the row's menu instead
-// (Guy, 2026-12-17). Now the whole strip takes it, in PoE 1 and PoE 2.
+// The roll bar (Guy, 2026-12-17). A right-click on it sets the max: the bar is only
+// 10 px tall, so a right-click on its numbers or just above it used to open the
+// row's menu instead. Now the whole strip takes it. Both ends also get a grab
+// handle you drag with the left button (pick B). PoE 1 and PoE 2.
 import type { Locator } from '@playwright/test'
 import { test, expect, type Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
@@ -15,25 +16,35 @@ async function firstBar (overlay: Overlay): Promise<{ row: Locator, bar: Locator
   return { row, bar }
 }
 
-async function rightClickSetsMax (overlay: Overlay, shot: string) {
+async function rollBar (overlay: Overlay, shot: string) {
+  const { page } = overlay
   const { row, bar } = await firstBar(overlay)
-  const max = row.locator('input').nth(1)
-  const menu = overlay.page.getByRole('menu')
+  const menu = page.getByRole('menu')
   const top = (await bar.locator('span').last().textContent())!.trim()
+  const track = bar.locator('[data-end="max"]').locator('..')
 
   // On the bar's top number: the max goes to the top of the range, no menu.
   await bar.locator('span').last().click({ button: 'right' })
   await expect(menu).toHaveCount(0)
-  await expect(max).toHaveValue(top)
+  await expect(bar).toHaveAttribute('data-max', top)
 
-  // 4 px above the bar, at its middle: still the bar, not the row's menu.
-  await max.fill('')
-  const box = (await bar.boundingBox())!
-  await overlay.page.mouse.move(box.x + box.width / 2, box.y + 2)
-  await overlay.page.mouse.down({ button: 'right' })
-  await overlay.page.mouse.up({ button: 'right' })
+  // 2 px above the bar, a third of the way along: still the bar, not the row's menu.
+  const box = (await track.boundingBox())!
+  await page.mouse.move(box.x + box.width / 3, box.y - 2)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.up({ button: 'right' })
   await expect(menu).toHaveCount(0)
-  await expect(max).not.toHaveValue('')
+  const third = Number(await bar.getAttribute('data-max'))
+  expect(third).toBeLessThan(Number(top))
+
+  // The max handle drags with the left button, back to the top.
+  const h = (await bar.locator('[data-end="max"]').boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width + 20, h.y + h.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect(bar).toHaveAttribute('data-max', top)
+  await expect(menu).toHaveCount(0)
   await overlay.snap(shot)
 
   // The row's text still opens the menu.
@@ -41,15 +52,15 @@ async function rightClickSetsMax (overlay: Overlay, shot: string) {
   await expect(menu).toBeVisible()
 }
 
-test('poe1: right-click on the roll bar\'s number or just above it sets the max', async ({ overlay }) => {
+test('poe1: the roll bar takes a right-click on its numbers or just above it, and drags by its handles', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-tiers.txt')
-  await rightClickSetsMax(overlay, 'roll bar right click poe1')
+  await rollBar(overlay, 'roll bar poe1')
 })
 
-test('poe2: right-click on the roll bar\'s number or just above it sets the max', async ({ overlay }) => {
+test('poe2: the roll bar takes a right-click on its numbers or just above it, and drags by its handles', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('RareRingResLife'))
-  await rightClickSetsMax(overlay, 'roll bar right click poe2')
+  await rollBar(overlay, 'roll bar poe2')
 })

@@ -67,6 +67,7 @@
    "renderer/src/web/price-check/"
   ],
   "roll-bar-right-click.spec.ts": [
+   "renderer/src/parser/",
    "renderer/src/web/price-check/",
    "renderer/src/web/ui/"
   ],

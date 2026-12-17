@@ -5,7 +5,7 @@ import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { createExactStatFilters, initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { activeRollPreset, applyRollPreset, isOpenBound } from '@/web/woke/price-insight/roll-presets'
-import { editRange, sliderEnd, sliderValueAt } from '@/web/ui/stat-roll-slider'
+import { editRange, handleAt, leftClickEnd, sliderEnd, sliderValueAt } from '@/web/ui/stat-roll-slider'
 
 function mapStats () {
   const item = parseItem(fixture('items/map-rare-t16.txt'))
@@ -67,6 +67,23 @@ describe('roll bar', () => {
     expect(editRange([26, undefined], 'max', 35)).toEqual([26, 35])
     expect(editRange([26, 30], 'min', 35)).toEqual([35, undefined])
     expect(editRange([26, 30], 'max', 20)).toEqual([undefined, 20])
+  })
+
+  it('puts a handle on each end, an unset end at its end of the bar', () => {
+    const bounds = { min: 940, max: 993 }
+    expect(handleAt([undefined, undefined], bounds)).toEqual({ min: 0, max: 1 })
+    expect(handleAt([940, 993], bounds)).toEqual({ min: 0, max: 1 })
+    // A corrupted roll past the range keeps its handle on the bar.
+    expect(handleAt([1000, ''], bounds)).toEqual({ min: 1, max: 1 })
+  })
+
+  it('moves the nearer handle on a left click when both ends are set', () => {
+    const bounds = { min: 0, max: 100 }
+    expect(leftClickEnd(0.8, [20, 70], bounds)).toBe('max')
+    expect(leftClickEnd(0.3, [20, 70], bounds)).toBe('min')
+    // With one end set, a left click sets the min, as it always did.
+    expect(leftClickEnd(0.9, [20, undefined], bounds)).toBe('min')
+    expect(leftClickEnd(0.9, [undefined, 50], bounds)).toBe('min')
   })
 })
 
