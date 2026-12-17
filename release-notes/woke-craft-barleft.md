@@ -1,0 +1,1 @@
+- Craft: undo, redo and the steps sit at the top of the left column, so the mod lists on the right start at the top of the window with no empty strip above them.

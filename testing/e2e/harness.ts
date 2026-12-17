@@ -226,7 +226,7 @@ export class Overlay {
     await this.auditReady
     // WOKE_UI_ART=poe1|poe2|simple runs a test in that UI style, to look over each.
     const art = process.env.WOKE_UI_ART
-    if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a) } catch {} }, art)
+    if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
     // WOKE_TEXT_SCALE=125 runs a test with Settings > Text size at 125%.
     const textScale = process.env.WOKE_TEXT_SCALE
     if (textScale) await this.page.addInitScript(v => { try { localStorage.setItem('woke.textScale', v) } catch {} }, textScale)

@@ -1,0 +1,1 @@
+- Tabs in tool windows have a new game look: small caps text with a glowing bar under the open tab (bronze in PoE 1, steel in PoE 2). The picked button in a switch gets the same glow.

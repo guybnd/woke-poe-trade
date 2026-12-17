@@ -1,0 +1,1 @@
+- Prices worth exactly one divine read "1 div" again in both games, instead of a rounded-down "404 ex" or "200 c" when the divine rate has a fraction under .5.

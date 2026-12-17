@@ -210,12 +210,27 @@ button.w-chip:hover { color: var(--w-fg); }
 :root:is([data-woke-look="game"], [data-woke-art]) .w-seg > button + button { border-left: 1px solid #000; }
 :root:is([data-woke-look="game"], [data-woke-art]) .w-seg > button:hover { color: #e6d2a8; border-image: none; }
 :root:is([data-woke-look="game"], [data-woke-art]) .w-seg > button:is([aria-pressed="true"], [aria-checked="true"]) {
-  color: #f2d38c;
+  position: relative;
+  color: var(--w-tab-hi, #f2d38c);
   background: linear-gradient(#3a2a16, #241a0e);
-  text-shadow: 0 0 6px rgba(240, 190, 90, 0.45);
-  box-shadow: inset 0 -1px 0 var(--w-gold);
+  text-shadow: 0 0 8px var(--w-tab-glow, rgba(240, 190, 90, 0.45));
+  box-shadow: none;
   border-image: none;
 }
+/* The picked switch wears the open tab's glowing bar (Guy's pick: switches stay
+   buttons, with the tab style's glow). */
+:root:is([data-woke-look="game"], [data-woke-art]) .w-seg > button:is([aria-pressed="true"], [aria-checked="true"])::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--w-tab-edge, #b08a4e) 20%, var(--w-tab-hi, #f2d38c) 50%, var(--w-tab-edge, #b08a4e) 80%, transparent);
+  box-shadow: 0 0 6px var(--w-tab-glow, rgba(240, 190, 90, 0.45));
+  pointer-events: none;
+}
+:root .w-seg > button[data-tone]::after { display: none; }
 
 .w-seg-ico { margin-right: 5px; font-size: .85em; }
 :root .w-seg > button[data-tone="up"][aria-pressed="true"] { color: var(--w-up); box-shadow: inset 0 -1px 0 var(--w-up); text-shadow: 0 0 6px color-mix(in srgb, var(--w-up) 45%, transparent); }
@@ -263,26 +278,64 @@ button.w-chip:hover { color: var(--w-fg); }
 }
 
 /* ---------- Tabs ---------- */
-/* WTabs keeps its own stash-tab shape; the game look gives it bevels and presses the open one in. */
-:root[data-woke-look="game"] .w-tabs { border-bottom-color: var(--w-frame); }
+/* The game looks (Guy's pick B, WOKEPOET-1052): small caps text on a hairline
+   rule, the open tab lit with a short glowing bar under it. Bronze and gold in
+   PoE 1 (and the plain game look), cold steel with PoE 2's art. Hover brightens
+   the text only, so nothing moves. */
+:root[data-woke-look="game"] {
+  --w-tab-txt: #a38d6d;
+  --w-tab-hi: #ffe2a0;
+  --w-tab-edge: #b08a4e;
+  --w-tab-glow: rgba(255, 190, 90, 0.35);
+  --w-tab-rule: #4a3a22;
+}
+:root[data-woke-look="game"][data-woke-art="poe2"] {
+  --w-tab-txt: #8fa3a4;
+  --w-tab-hi: #d8f0ef;
+  --w-tab-edge: #7fa3a4;
+  --w-tab-glow: rgba(120, 210, 210, 0.3);
+  --w-tab-rule: #2a3536;
+}
+:root[data-woke-look="game"] .w-tabs {
+  gap: 4px 22px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--w-tab-rule);
+}
 :root[data-woke-look="game"] .w-tabs > [role="tab"] {
+  position: relative;
   font-family: var(--w-label);
-  letter-spacing: 0.03em;
-  color: var(--w-gold);
-  background: var(--w-bevel);
-  border: 1px solid var(--w-well-line);
-  border-bottom-color: var(--w-frame);
-  border-radius: var(--w-r-sm) var(--w-r-sm) 0 0;
-  box-shadow: var(--w-bevel-shadow);
+  letter-spacing: 0.05em;
+  color: var(--w-tab-txt);
+  padding: 4px 2px 7px;
+  margin-bottom: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
-:root[data-woke-look="game"] .w-tabs > [role="tab"]:hover { color: var(--w-gold-hi); border-color: var(--w-frame); }
+:root[data-woke-look="game"] .w-tabs > [role="tab"]:hover { color: var(--w-tab-hi); outline: none; }
 :root[data-woke-look="game"] .w-tabs > [role="tab"][aria-selected="true"] {
-  color: var(--w-gold-hi);
-  background: var(--w-pressed);
-  border-color: var(--w-frame);
-  border-bottom-color: transparent;
-  box-shadow: var(--w-pressed-shadow);
+  color: var(--w-tab-hi);
+  padding-bottom: 7px;
+  text-shadow: 0 0 10px var(--w-tab-glow);
 }
+:root[data-woke-look="game"] .w-tabs > [role="tab"][aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--w-tab-edge) 20%, var(--w-tab-hi) 50%, var(--w-tab-edge) 80%, transparent);
+  box-shadow: 0 0 8px var(--w-tab-glow);
+}
+/* A tab with a colour of its own (a stash tab's) keeps it as a short line above its text. */
+:root[data-woke-look="game"] .w-tabs > [role="tab"][style*="--tab-colour"] {
+  border: 0;
+  padding-top: 4px;
+  box-shadow: inset 0 2px 0 var(--tab-colour);
+}
+:root[data-woke-look="game"] .w-tabs > [role="tab"] > span { color: inherit; opacity: 0.75; }
 
 /* ---------- Fields: recessed wells. Their text is Inter (numbers, P19). ---------- */
 .w-field, .w-select, .w-input {

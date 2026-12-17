@@ -193,6 +193,11 @@ for (const [game, fixture, name] of [
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
     await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
 
+    // The steps sit atop the left column; the right side starts level with them (Guy, 17 Dec).
+    await expect(win.locator('[data-craft-left] [data-craft-steps]')).toBeVisible()
+    const steps = (await win.locator('[data-craft-steps]').boundingBox())!
+    const tabs = (await win.locator('[data-craft-tabs]').boundingBox())!
+    expect(Math.abs(tabs.y - steps.y)).toBeLessThan(24)
     // Prefixes beside Suffixes, their note in the heading.
     const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
     const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!
@@ -202,6 +207,11 @@ for (const [game, fixture, name] of [
     // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
     await win.locator('[data-craft-action="vaal"]').click()
     await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button (Guy, 17 Dec).
+    await expect(win.locator('[data-craft-rail] [class*="_on_"]')).toHaveCount(1)
+    await expect(win.locator('[data-craft-essences]')).not.toHaveClass(/_on_/)
+    // Picking another currency folds the essence grid.
+    await expect(win.locator('[data-craft-essence-group]')).toHaveCount(0)
     await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
     await overlay.snap(`craft-left-vaal-${game}`)
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
