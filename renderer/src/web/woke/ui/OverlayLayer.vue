@@ -21,22 +21,25 @@
          small framed square (lit when on), numbers boxed at the right. -->
     <template v-for="(item, i) in menu.items" :key="i">
       <div v-if="'separator' in item && item.heading" :class="[$style.heading, { [$style.first]: i === 0 }]" role="separator">
-        <i v-if="item.headingIcon ?? headingIcon(item.heading)" :class="[item.headingIcon ?? headingIcon(item.heading), $style.hic]" />{{ item.heading }}
+        <i v-if="item.headingIcon ?? headingIcon(item.heading)" :class="[item.headingIcon ?? headingIcon(item.heading), $style.hic]" aria-hidden="true" />{{ item.heading }}
       </div>
       <div v-else-if="'separator' in item" :class="$style.sep" role="separator" />
       <div v-else-if="'switch' in item" :class="$style.switch" role="radiogroup" data-menu-switch>
         <button v-for="(o, j) in item.options" :key="j" type="button" role="menuitemradio" :aria-checked="o.on" :title="o.title"
           :class="{ [$style.on]: o.on }" @click="o.action()">
-          <i v-if="o.icon" :class="o.icon" />{{ o.label }}
+          <i v-if="o.icon" :class="o.icon" aria-hidden="true" />{{ o.label }}
         </button>
       </div>
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
         :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap, [$style.lit]: item.checked }]"
         :title="item.title" @mouseenter="hl = i" @click="pick(item)">
-        <span :class="$style.sq" data-menu-icon>
-          <i v-if="item.checked" class="fas fa-check" />
-          <img v-else-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" alt="">
+        <!-- Drawing only: the row's name stays its label. Art keeps its place when the
+             row is on, with a small ✓ on the square's corner. -->
+        <span :class="$style.sq" data-menu-icon aria-hidden="true">
+          <img v-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" alt="">
+          <i v-else-if="item.checked" class="fas fa-check" />
           <i v-else :class="item.icon || autoIcon(item.label)" />
+          <i v-if="item.checked && item.gameIcon" class="fas fa-check" :class="$style.badge" />
         </span>
         <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span><span v-if="item.note" :class="$style.note"> {{ item.note }}</span></span>
         <span v-if="item.value" class="w-num" :class="$style.val" data-menu-value>{{ item.value }}</span>
@@ -202,7 +205,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 55%, transparent);
   color: var(--w-gold, var(--w-accent)); font-size: calc(11px * var(--w-text-scale, 1));
 }
+.sq { position: relative; }
 .sq img { width: 18px; height: 18px; object-fit: contain; }
+.badge { position: absolute; right: -4px; bottom: -4px; padding: 1px; border-radius: 2px; background: var(--w-panel-solid-base, #0a0806); color: var(--w-gold-hi, var(--w-accent)); font-size: calc(8px * var(--w-text-scale, 1)); }
 .hl .sq { border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
 .lit .sq { background: var(--w-accent-soft); border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
 .danger .sq { color: var(--w-down); }

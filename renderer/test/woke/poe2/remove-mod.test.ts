@@ -55,7 +55,7 @@ describe('PoE 2: Remove from item', () => {
     const { item, active, empty, mod } = load(fixture('poe2/HighDamageRareItem.txt'))
     expect(empty('prefix')).toBeUndefined()
     const life = mod('prefix')
-    expect(removeMenu(life, active.stats, item).map(m => [m.label, m.note])).toEqual([['Remove from item', 'empty prefix']])
+    expect(removeMenu(life, active.stats, item).map(m => [m.label, 'note' in m ? m.note : undefined])).toEqual([['Remove from item', 'empty prefix']])
     removeMod(life, active.stats, item)
     expect(life).toMatchObject({ removedMod: true, disabled: true })
     expect(empty('prefix')).toMatchObject({ text: '1 Empty Prefix', disabled: false, roll: { min: 1 } })
