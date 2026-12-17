@@ -3,7 +3,7 @@ id: WOKEPOET-1058
 title: >-
   PoE 2 price check: "Exceptional Vaal Tower Shield" shows Unknown item base
   type
-status: In Progress
+status: Done
 priority: High
 effort: S
 assignee: unassigned
@@ -23,7 +23,31 @@ history:
     date: '2026-12-17T16:22:47.731Z'
     comment: Updated implementation link.
     id: a-2026-12-17t16-22-47-731z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1688 (squash 594f7cdf). PoE 2 price check: "Exceptional
+      <base>" (Verisium gear) reads as its base; "Exceptional Verisium" keeps
+      its name. Quick item lookup (wiki/poedb) skips PoE 2's "You cannot use
+      this item" line and drops "Exceptional". Tests: exceptional-base.test.ts
+      7/7 (PoE 1 + PoE 2), lookup + parity 64/64. Open: the search matches all
+      bases of that type, not only Exceptional ones (no trade filter known).
+    date: '2026-12-17T17:00:23.067Z'
+    completionComment: true
+    id: c-2026-12-17t17-00-23-067z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T17:00:23.067Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T17:00:25.738Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1688'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** PoE 2 Verisium-made gear is named "Exceptional <base>". The price check read the whole name as the base and showed "Unknown item base type". Fix: a PoE 2-only parser step drops the "Exceptional " prefix when the rest is a known base.
 
