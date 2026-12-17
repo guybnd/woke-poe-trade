@@ -5,6 +5,13 @@ import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
+// The Tooltip lines layout (PoE mode), and the window for every item.
+const poe = (config: any) => {
+  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
+  pc.wokeWindowStyle = 'poe'
+  pc.wokeNinjaInstant = false
+}
+
 const CASES = [
   { game: 'poe1' as const, item: 'items/rare-body-armour-tiers.txt', line: 'maximum Life' },
   { game: 'poe2' as const, item: 'poe2/RareItem.txt', line: 'Lightning Damage' }
@@ -12,7 +19,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`the roll wheel goes past the copy's tier (${c.game})`, async ({ overlay }) => {
-    await overlay.boot(c.game === 'poe2' ? { game: c.game } : {})
+    await overlay.boot(c.game === 'poe2' ? { game: c.game, patch: poe } : { patch: poe })
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     // Pick the line: it becomes a row with roll boxes.

@@ -7,12 +7,19 @@ import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
+// The Tooltip lines layout (PoE mode), and the window for every item.
+const poe = (config: any) => {
+  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
+  pc.wokeWindowStyle = 'poe'
+  pc.wokeNinjaInstant = false
+}
+
 for (const game of ['poe1', 'poe2'] as const) {
   test(`one game cursor on a whole price check line, gold glow on hover (${game})`, async ({ overlay }) => {
-    await overlay.boot(game === 'poe2' ? { game } : {})
-    await overlay.copyItem(game === 'poe2' ? 'poe2/RareItem.txt' : 'items/rare-body-armour-es.txt')
+    await overlay.boot(game === 'poe2' ? { game, patch: poe } : { patch: poe })
+    await overlay.copyItem(game === 'poe2' ? 'poe2/RareItem.txt' : 'items/rare-body-armour-tiers.txt')
     const win = overlay.page.locator('#price-window')
-    const line = win.locator('.w-poe-line').first()
+    const line = win.locator('.w-poe-line', { hasText: game === 'poe2' ? 'Lightning Damage' : 'maximum Life' }).first()
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)
