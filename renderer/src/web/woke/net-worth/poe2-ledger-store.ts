@@ -37,23 +37,38 @@ async function addPoint (league: string, point: Poe2HistoryPoint) {
   if (historyFor === league && pts) history.value = { league, points: pts }
 }
 
-// The marks of play (map, hideout, off) from Client.txt, read again at most
-// every 2 minutes while the window is open.
+// The marks of play (map, hideout, off) from Client.txt, as PoE 1 reads them
+// (store.ts): from where the windows begin once, then only the new lines,
+// at most every 2 minutes while the window is open. An earlier start (the
+// history just loaded) reads again from there at once.
 const marks = shallowRef<PlayMarks>(emptyMarks())
 const marksFromLog = shallowRef(false)
 let marksReadAt = 0
+let readFrom: number | null = null
+let marksPath: string | null = null
 async function readMarks (now: number, readTimes: number[]) {
-  if (!Host.isElectron || now - marksReadAt < 120_000) return
-  marksReadAt = now
+  if (!Host.isElectron) return
   const from = marksFrom(now, readTimes)
+  let fresh = readFrom == null || marks.value.lastAt == null || from < readFrom
+  if (!fresh && now - marksReadAt < 120_000) return
+  marksReadAt = now
+  let res: { path: string | null, lines: string[] }
   try {
-    const res = await hostRequest('game-log-range', { from, to: now, sessions: true }, 30_000)
-    if (!res.path) { marksFromLog.value = false; return }
-    marks.value = trimMarks(feedMarks(emptyMarks(from), res.lines), from)
-    marksFromLog.value = true
+    res = await hostRequest('game-log-range', { from: fresh ? from : Math.max(marks.value.lastAt!, from), to: now, sessions: true }, 30_000)
+    // The app moved to another Client.txt: start over on it.
+    if (!fresh && res.path && res.path !== marksPath) {
+      fresh = true
+      res = await hostRequest('game-log-range', { from, to: now, sessions: true }, 30_000)
+    }
   } catch {
     marksReadAt = 0
+    return
   }
+  if (!res.path) { if (fresh) marksFromLog.value = false; return }
+  marks.value = trimMarks(feedMarks(fresh ? emptyMarks(from) : marks.value, res.lines), from)
+  readFrom = fresh ? from : Math.max(readFrom ?? from, from)
+  marksPath = res.path
+  marksFromLog.value = true
 }
 
 // Sale-shaped copies for the tooltip and poe.ninja lookups, made once per item.

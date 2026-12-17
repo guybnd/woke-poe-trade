@@ -225,6 +225,7 @@ export function sinceLastSync (points: readonly Poe2HistoryPoint[], l: Poe2Ledge
     if (!line) continue
     changes.push({ key, name: line.name, icon: line.icon, frame: line.frame, delta, chaos: line.state ? 0 : delta * line.unitChaos })
   }
-  changes.sort((a, b) => Math.abs(b.chaos) - Math.abs(a.chaos) || a.name.localeCompare(b.name))
+  // Worth first; with no price (or the same), the bigger change, then the name.
+  changes.sort((a, b) => Math.abs(b.chaos) - Math.abs(a.chaos) || Math.abs(b.delta) - Math.abs(a.delta) || a.name.localeCompare(b.name))
   return { chaos: now.chaos - before.chaos, changes }
 }

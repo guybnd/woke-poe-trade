@@ -228,7 +228,8 @@ const priced = computed(() => {
 
 // ---------- per hour (PoE 1's box, pick A) ----------
 const WINDOW_OPTIONS = [...RATE_WINDOWS.map(w => ({ value: w.id, label: w.label })), { value: 'today', label: 'today' }]
-const rateWindow = computed<RateWindow>(() => props.config.rateWindow ?? '1h')
+// A saved window this build doesn't know reads as 1h (as PoE 1's does).
+const rateWindow = computed<RateWindow>(() => { const w = props.config.rateWindow; return w && w in props.nw.rates.value ? w : '1h' })
 const setWindow = (w: RateWindow) => { props.config.rateWindow = w }
 const rate = computed(() => props.nw.rates.value[rateWindow.value])
 const rateNow = computed(() => rate.value.perHour == null ? null : toUnit(rate.value.perHour))

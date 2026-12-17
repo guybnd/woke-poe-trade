@@ -41,7 +41,17 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
     return null
   }
   // Two earlier syncs in the history main keeps (poe2-stash-history.ts): the
-  // last one had 1 Uncut Skill Gem (Level 13) and 3 Inscribed Ultimatums.
+  // last one held this same stash but 1 Uncut Skill Gem (Level 13) and 3
+  // Inscribed Ultimatums. Counts by line key (poe2-ledger.ts lineKey):
+  // currency-framed items stack by name, others are one line each.
+  type Full = { id: string, item: { frameType: number, name: string, typeLine: string, stackSize?: number } }
+  const counts: Record<string, number> = {}
+  for (const l of LISTINGS as unknown as Full[]) {
+    const key = l.item.frameType === 5 || l.item.frameType === 6 ? `${l.item.frameType}|${l.item.name}|${l.item.typeLine}` : `id|${l.id}`
+    counts[key] = (counts[key] ?? 0) + (l.item.stackSize ?? 1)
+  }
+  counts['5||Uncut Skill Gem (Level 13)'] = 1
+  counts['5||Inscribed Ultimatum'] = 3
   const now = Date.now()
   const histDir = path.join(fakeApp.opts.userData, 'woke-personal-poe2', 'poe2-stash')
   fs.mkdirSync(histDir, { recursive: true })
@@ -49,8 +59,8 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
     version: 1,
     league: POE2_LEAGUE,
     points: [
-      { at: now - 2 * 3_600_000, chaos: 40, byKind: { Gems: 40 } },
-      { at: now - 3_600_000, chaos: 55, byKind: { Gems: 55 }, counts: { '5||Uncut Skill Gem (Level 13)': 1, '5||Inscribed Ultimatum': 3 } }
+      { at: now - 2 * 3_600_000, chaos: 40, divine: 300, byKind: { Gems: 40 } },
+      { at: now - 3_600_000, chaos: 55, divine: 300, byKind: { Gems: 55 }, counts }
     ]
   }))
   await routePoe2(overlay)
