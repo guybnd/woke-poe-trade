@@ -9,7 +9,7 @@ const SLOW = { timeout: 20_000 }
 const TIP = /On the Runeshape Combinations panel, press/
 
 test('PoE 2 Expedition card: the scan key tip, gone for good with ×', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-mechanics' }, RUNESHAPE] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, tips: true, widgets: [{ wmType: 'woke-mechanics' }, RUNESHAPE] })
   await overlay.log([area('ExpeditionSubArea_Forest')])
   await expect(overlay.dockIcon('mechanics')).toBeVisible(SLOW)
   const tip = overlay.page.locator('[data-hint="expedition-runeshape-key"]')
@@ -31,7 +31,7 @@ test('PoE 2 Expedition card: the scan key tip, gone for good with ×', async ({ 
 })
 
 test('PoE 2 Expedition card: no tip without a scan key', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-mechanics' }, { ...RUNESHAPE, hotkey: null }] })
+  await overlay.boot({ game: 'poe2', patch: poe2League, tips: true, widgets: [{ wmType: 'woke-mechanics' }, { ...RUNESHAPE, hotkey: null }] })
   await overlay.log([area('ExpeditionSubArea_Forest')])
   await expect(async () => {
     await overlay.hoverDockIcon('mechanics')
@@ -41,7 +41,7 @@ test('PoE 2 Expedition card: no tip without a scan key', async ({ overlay }) => 
 })
 
 test('PoE 1 Expedition card: no Runeshape tip', async ({ overlay }) => {
-  await overlay.boot({ widgets: [{ wmType: 'woke-mechanics' }, RUNESHAPE] })
+  await overlay.boot({ tips: true, widgets: [{ wmType: 'woke-mechanics' }, RUNESHAPE] })
   await overlay.log([area('ExpeditionBattlegroundGraves')])
   await expect(async () => {
     await overlay.hoverDockIcon('mechanics')
