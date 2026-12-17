@@ -459,6 +459,16 @@
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/woke/ui/tooltip/"
   ],
+  "mouse-shortcuts.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/ctrl-held.ts",
+   "renderer/src/web/woke/ui/mouse-back-close.ts",
+   "renderer/src/web/woke/ui/mouse-nav.ts",
+   "renderer/src/web/woke/ui/OverlayLayer.vue"
+  ],
   "net-worth-basket.spec.ts": [
    "main/src/woke/market-series.ts",
    "main/src/woke/market-store.ts",
