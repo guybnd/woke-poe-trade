@@ -277,14 +277,12 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A PoE 2 unique's granted skills, by level, in their own section.
   'price-check-skill-level-poe2': { check: { name: 'Screamcatcher', text: SCREAMCATCHER }, spot: 'skill-fold' },
   // A corpse: the quick price card (the window when poe.ninja has no row).
-  'price-check-corpse-card': { check: { name: 'Perfect Hydra', text: CORPSE_ITEM }, spot: 'ninja-card' },
   // A beast with the keep mod: its chance on the Blood Altar panel.
   'price-check-beast-keep': { check: { name: 'Wild Hellion Alpha', text: HELLION_BEAST }, spot: 'beast-keep' },
   // PoE 1: an Inscribed Ultimatum's deal, and a Chronicle's rooms.
   'price-check-ultimatum-deal': { check: { name: 'Inscribed Ultimatum', text: ULTIMATUM_ITEM }, spot: 'ultimatum-deal' },
   'price-check-temple-rooms': { check: { name: 'Chronicle of Atzoatl', text: CHRONICLE_ITEM }, spot: 'temple-rooms' },
   // PoE 2: every uncut gem by level, priced.
-  'search-uncut-gems-poe2': { search: 'uncut gems' },
   'search-gemling-quality-poe2': { search: 'Incendiary Shot' },
   'search-gem-uncut-chip-poe2': { search: 'Magnified Area I' },
   // A tooltip with keywords to pin (Alt) and hover: a PoE 1 unique with
@@ -295,29 +293,23 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.
   // A unique: its drop tier (and its loot filter tier, with a filter loaded) heads the side list.
-  'price-check-unique-filter-tier': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-tier' },
   // A unique poe.ninja prices by links and Foulborn: what each version is worth against a plain one.
   'price-check-unique-premiums': { check: { name: 'Carcass Jack', rarity: 'unique' }, spot: 'unique-premiums' },
   'price-check-unique-recipe': { check: { name: 'The Will of Uul-Netol', rarity: 'unique' }, spot: 'related' },
   'div-card-map-chance': { search: 'Strand Map' },
   // The uniques an unidentified Gold Ring can be.
-  'price-check-poe2-unid-art': { search: 'unid gold ring' },
   // PoE 2: the Currency Exchange flips worth a look.
-  'search-exchange-flips-poe2': { search: 'flip' },
   // A rolled jewel, unidentified: the unid price card (nothing searched until a click).
   'search-keys-list': { search: 'keys' },
   // PoE 2: this league's atlas progress from the map log.
-  'search-atlas-progress-poe2': { search: 'atlas progress' },
   // Uniques with a mod: priced rows, Goldwyrm's Vestigial line among them.
   'search-unique-mods': { search: 'item rarity' },
   // PoE 2: every Trial of Chaos modifier with its danger.
-  'search-trials-poe2': { search: 'trial of chaos' },
   // Quest items, both games (quest-items.ts): "quest" lists them.
   'search-quest-items': { search: 'quest book' },
   // PoE 2: a base whose tooltip shows its evasion, drop level, best tiers and Elevore.
   'search-base-tips-poe2': { search: 'hunter hood' },
   // A kind word filters: the heading says Vestigial.
-  'search-mod-filter-words': { search: 'rarity vestigial' },
   // Ctrl+Space's new lists (news/search-ideas.ts).
   'search-unique-lists': { search: 'unique crossbow' },
   'search-chase-budget': { search: 'chase weapons' },
@@ -337,11 +329,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // The amulet notables with life, cheapest oils first.
   'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
-  'search-instill-poe2': { search: 'anoint life' },
   // PoE 2: what each socketable gives in boots, priced.
-  'search-socketables-poe2': { search: 'boots runes' },
   // PoE 2: every omen by the craft it changes (no item answers for this one).
-  'search-omen-guide-poe2': { search: 'omen guide' },
   'search-gem-levels-poe2': { search: 'fireball' },
   'search-gem-tip-poe2': { search: 'viper strike' },
   'search-affix-tiers-poe2': { search: 'viper cap' },
@@ -358,7 +347,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-gem-attributes-poe2': { search: 'entangle' },
   // A base with no saved price: its Price check button leads.
   // A rare: the roll strip's Base step prices it as its base.
-  'price-check-base-step': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'base-preset' },
   // A rare with room on both sides: the "1 empty" chip in its Prefixes heading.
   'price-check-affix-sides': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'empty-chip' },
   // PoE 2: a bow with its prefixes full and two suffixes open.
@@ -370,7 +358,6 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // Worth knowing lines (worth-knowing.ts).
   'wk-mod-ctrl-click': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'mod-tiers' },
   // PoE 2: tablet and waystone mods for more rarity.
-  'search-juice-poe2': { search: 'juice rarity' },
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
@@ -386,10 +373,10 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse; a NeverSink update needs a new release.
-const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log'])
+const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
-export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool', 'craft-tool', 'runeshape-scan-tool'])
+export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'soul-cores-tool', 'craft-tool', 'runeshape-scan-tool'])
 // Lines whose spot only exists once you have something of your own: a build
 // (its Leveling tab, its tree). With none there is nothing to flash, so no
 // Show me until there is. The dock says what it has (`has`).
