@@ -1,0 +1,21 @@
+---
+id: WOKEPOET-1052
+title: 'Tab look: redesign tool-window tabs (pick page)'
+status: Require Input
+priority: None
+effort: M
+assignee: unassigned
+tags: []
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-17T10:04:30.102Z'
+    comment: Created ticket.
+---
+> **TL;DR:** The tabs in Woke's tool windows (WTabs, 16 tools) look cheap. Guy is picking a new style on the pick page; then build it for PoE 1 and PoE 2.
+
+Pick page: https://claude.ai/artifact/T49bwBhUUknBzkaNXznQRf
+Options: A gem panel tabs (recommended, like PoE 2's skill gem panel), B lit underline, C header plaque, D stone tabs cleaned up. Q2: whether the small switches (WSegmented, 45 places) follow the new style.
+Code: renderer/src/web/woke/ui/WTabs.vue, controls.css (game look tabs), poe-content.css (art tabs).
