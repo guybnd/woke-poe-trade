@@ -13,6 +13,13 @@ history:
     user: Agent
     date: '2026-12-17T06:48:29.058Z'
     comment: Created ticket.
+    id: a-2026-12-17t06-48-29-058z
+  - type: activity
+    user: Agent
+    date: '2026-12-17T06:52:32.598Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t06-52-32-598z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1659'
 ---
 > **TL;DR:** Hovering some uniques (Fellflight, Bonemeld…) showed only the name and price, no mods. Their tooltip data was never fetched; refreshed both games' unique data and made rebuilds keep entries.
 
