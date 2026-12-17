@@ -57,3 +57,17 @@ describe('inline styles', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('theme cursors', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../../src/web/woke/ui/theme.css'), 'utf8')
+  const pic = (name: string) => decodeURIComponent(new RegExp(`--${name}: url\\("data:image/svg\\+xml,([^"]+)"\\)`).exec(css)?.[1] ?? '')
+  it('the clickable cursor is its own picture: a gold-filled arrow with a glow', () => {
+    const plain = pic('w-cur')
+    const hand = pic('w-cur-hand')
+    expect(plain).toContain('<svg')
+    expect(hand).toContain('<svg')
+    expect(hand).not.toBe(plain)
+    expect(hand).toContain('feGaussianBlur')
+    expect(hand).toMatch(/stop-color='#(?:ffe9a8|d9a94a)'/)
+  })
+})

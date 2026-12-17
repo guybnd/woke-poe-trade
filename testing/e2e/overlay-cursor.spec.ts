@@ -34,6 +34,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     // The same picture (the fallback keyword after it may differ: it never shows).
     const pic = (c: string) => c.replace(/\s*\d+ \d+,\s*[a-z-]+$/, '')
     expect(pic(textCur)).toBe(pic(lineCur))
+    // Over something clickable the arrow is the gold, glowing one, not the plain arrow.
+    expect(pic(lineCur)).not.toBe(pic(body))
 
     // Hovering the line draws the gold outline; nothing moves.
     const isLine = await line.evaluate(el => el.classList.contains('w-poe-line'))
