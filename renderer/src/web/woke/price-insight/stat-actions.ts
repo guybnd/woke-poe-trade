@@ -11,7 +11,7 @@ import { boundAt, exclude, fracturedOnlyIds, include, isFracturedOnly, isHybrid,
 import type { ParsedModifier } from '@/parser/advanced-mod-desc'
 import { poeOn } from './window-style'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
-import { openMenu, copyText, toast } from '@/web/woke/ui'
+import { openMenu, refreshMenu, copyText, toast } from '@/web/woke/ui'
 import type { MenuEntry } from '@/web/woke/ui'
 import type { SwapController } from '@/web/woke/harvest-swap/useSwap'
 import { retireHint } from '@/web/woke/shared/hints'
@@ -313,19 +313,19 @@ export function provideStatActions (
         f.disabled = false
       }
       items.push({ separator: true, heading: lowerBetter ? 'Max' : 'Min' })
-      items.push({ label: `My roll (${roll.value})`, action: () => setBound(roll.value) })
+      items.push({ label: 'My roll', value: String(roll.value), action: () => setBound(roll.value) })
       const loose = tiers.looseBound(f)
       if (loose != null) {
-        items.push({ label: `10% ${lowerBetter ? 'over' : 'under'} (${loose})`, action: () => setBound(loose) })
+        items.push({ label: `10% ${lowerBetter ? 'over' : 'under'}`, value: String(loose), action: () => setBound(loose) })
       }
       if (ladder && ladder.mine > 1) {
         const up = ladder.steps[ladder.mine - 2]
         const v = boundAt(f, up.min, up.max)
-        items.push({ label: `Next tier up (T${up.tier}, ${v})`, action: () => setBound(v) })
+        items.push({ label: 'Next tier up', note: `T${up.tier}`, value: String(v), action: () => setBound(v) })
       }
       const tier = tierBound(f)
       if (tier != null) {
-        items.push({ label: `${lowerBetter ? 'Top' : 'Bottom'} of tier (${tier})`, action: () => setBound(tier) })
+        items.push({ label: `${lowerBetter ? 'Top' : 'Bottom'} of tier`, value: String(tier), action: () => setBound(tier) })
       }
       if (ladder) {
         items.push({ label: 'All tiers…', action: () => tiers.tiersMenu(at, f, ladder.steps, ladder.mine, setBound, openMenu) })
@@ -349,14 +349,27 @@ export function provideStatActions (
 
     if (!f.not) {
       const pref = tickPref(f)
-      items.push({ separator: true, heading: 'Next price checks' })
-      items.push({ label: 'Always tick this', checked: pref === 'on', action: () => setTickPref(f, pref === 'on' ? undefined : 'on') })
-      items.push({ label: 'Never tick this', checked: pref === 'off', action: () => setTickPref(f, pref === 'off' ? undefined : 'off') })
+      // One choice, three states, as a switch (Guy's pick A, 2026-12-17). It stays
+      // open on a click, so the lit state follows the choice.
+      items.push({ separator: true, heading: 'Next price checks, tick this mod' })
+      const sw = { switch: true as const, options: [] as Array<{ label: string, icon?: string, on: boolean, action: () => void, title: string }> }
+      const paint = (p: 'on' | 'off' | undefined) => {
+        sw.options[0].on = p == null
+        sw.options[1].on = p === 'on'
+        sw.options[2].on = p === 'off'
+      }
+      const choose = (p: 'on' | 'off' | undefined) => () => { setTickPref(f, p); paint(p); refreshMenu() }
+      sw.options.push(
+        { label: 'Auto', on: false, action: choose(undefined), title: 'Ticked or not as the price check decides' },
+        { label: 'Always', icon: 'fas fa-check', on: false, action: choose('on'), title: 'Always tick this mod on new price checks' },
+        { label: 'Never', icon: 'fas fa-ban', on: false, action: choose('off'), title: 'Never tick this mod on new price checks' })
+      paint(pref)
+      items.push(sw)
     }
 
     items.push({ separator: true, heading: 'Copy' })
     const copy = (text: string) => { copyText(text).then(ok => { if (ok) toast('Copied') }).catch(() => {}) }
-    items.push({ label: 'Mod text', action: () => copy(rollText(f)) })
+    items.push({ label: 'Mod text', icon: 'fas fa-copy', action: () => copy(rollText(f)) })
     // A total's text ("total maximum Life") is on no item.
     const find = f.tag === ModifierType.Pseudo ? null : tiers.stashSearch(f.text)
     if (find) items.push({ label: 'Stash search', action: () => copy(find) })

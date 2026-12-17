@@ -1041,7 +1041,7 @@ test('price check: right-click a mod for its menu', async ({ overlay }) => {
   const life = panel.getByRole('button', { name: /maximum Life$/ }).first()
   await life.click({ button: 'right' })
   const menu = overlay.page.getByRole('menu')
-  await expect(menu.getByText('Always tick this')).toBeVisible()
+  await expect(menu.locator('[data-menu-switch]')).toContainText('Always')
   await allflameLabel(overlay.page.locator('body'))
   await saveAround(overlay, 'hl-pc-mod-menu', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), menu], 1240)
 })

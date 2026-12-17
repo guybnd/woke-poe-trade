@@ -66,6 +66,11 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "menu-look.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "roll-bar-right-click.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
