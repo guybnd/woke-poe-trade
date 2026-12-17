@@ -23,12 +23,15 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(head).toContainText('Hotkeys')
 
     // The hint under the lines goes to the same page.
+    // Settings closed first (v-show keeps it in the page), so only the hint can reopen it.
     await overlay.page.keyboard.press('Escape')
+    await expect(head).toBeHidden(SLOW)
     await expect(async () => {
       await overlay.hoverDockIcon('toolkit')
       await expect(overlay.page.getByRole('button', { name: /Settings › Hotkeys/ })).toBeVisible({ timeout: 2000 })
     }).toPass(SLOW)
     await overlay.page.getByRole('button', { name: /Settings › Hotkeys/ }).click()
+    await expect(head).toBeVisible(SLOW)
     await expect(head).toContainText('Hotkeys')
     expect(overlay.errors).toEqual([])
   })
