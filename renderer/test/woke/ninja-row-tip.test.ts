@@ -44,14 +44,7 @@ const NO_TEXT: Array<{ type: string, names: string[], why: string }> = [
     names: ['Cobalt Jewel', 'Crimson Jewel', 'Ghastly Eye Jewel', 'Hypnotic Eye Jewel', 'Murderous Eye Jewel', 'Searching Eye Jewel', 'Viridian Jewel'],
     why: 'a base with no stats of its own; the hover adds its top tiers and uniques (withBaseExtras)'
   },
-  { type: 'SkillGem', names: ['Dark Pact', 'Dark Pact of Trarthus', 'Minion Pact Support'], why: 'no longer a gem in the game files' },
-  {
-    type: 'UniqueIdol',
-    names: ['Arbitrary Tenets', "Cassia's Pride", 'Dance of Destruction', 'Dimensional Barrier', 'Eldritch Gaze', 'Gruelling Gauntlet', 'Immutable Dogma', 'Ruinous Wager', 'Singular Focus', 'Well Supplied', 'Wellspring of Creation'],
-    why: 'unique idols poe.ninja and Path of Building have no text of yet (`npm run tip-data -- <league> --add-only` adds them once listed); the hover shows the base'
-  },
-  { type: 'UniqueArmour', names: ['Skin of the Lords'], why: 'no text in poe.ninja or Path of Building; the hover shows the base' },
-  { type: 'UniqueWeapon', names: ['The Wellhook'], why: 'no text in poe.ninja or Path of Building; the hover shows the base' }
+  { type: 'SkillGem', names: ['Dark Pact', 'Dark Pact of Trarthus', 'Minion Pact Support'], why: 'no longer a gem in the game files' }
 ]
 const why = (r: SampleRow) => NO_TEXT.find(x => x.type === r.type && x.names.includes(r.name))?.why
 

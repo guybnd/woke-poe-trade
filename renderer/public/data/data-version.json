@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 90,
+  "version": 92,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -29,7 +29,7 @@
     "tips/drops.json": "0f60c2975d96b24534e8df48b74be6441e1fa06bbf418de6570553ae2251da38",
     "tips/gems.json": "55f179fc8cb59e44620691fbe95735cb4e7c9b049b9330c724114bd4d2f7fac7",
     "tips/items.json": "d70a577ff9a962e5e363c1ecfc1f3f94e1089984982632a1337d643039c16438",
-    "tips/uniques.json": "7997571bce58ac58738734684663f1d3bcd490a2749ad9b7f9b145c246ec4035",
+    "tips/uniques.json": "992c54c70bceda87aa5d23d7044c54fd9588fb31bb8a7d912fe7279f03c63094",
     "tips/unique-extras.json": "b2748ed4c21161312db0eb78faa1ec7a60aad002a3562ade15ef03028bf897dd",
     "tips/vestigial.json": "e84241941322b28a20e56a44224b2a76e7e5aa0dbd244dbaa7d34a7309a1005c",
     "tips/essences.json": "d7d59fc5ed2b0d980bcc38f6588a49340fbb6dc0afb373405d6b1deb1d7c0895",

@@ -26,14 +26,19 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)
-    const lineCur = await line.evaluate(el => getComputedStyle(el).cursor)
-    const textCur = await line.locator(':is(.w-poe-line-text, .w-poe-row-text)').first().evaluate(el => getComputedStyle(el).cursor)
+    // What a click on the words hits: an unpicked line as a whole, or a picked row's toggle
+    // (the rest of a row isn't clickable, so it rightly keeps the plain arrow).
+    const words = line.locator(':is(.w-poe-line-text, .w-poe-row-text)').first()
+    const lineCur = await words.evaluate(el => getComputedStyle(el.parentElement!.closest('.w-poe-line, button') ?? el).cursor)
+    const textCur = await words.evaluate(el => getComputedStyle(el).cursor)
     expect(body).toMatch(/^url\("data:image\/svg\+xml/)
     // The bug: the line was Windows' hand ("pointer"), the words on it our arrow.
     expect(lineCur).toMatch(/^url\("data:image\/svg\+xml/)
     // The same picture (the fallback keyword after it may differ: it never shows).
     const pic = (c: string) => c.replace(/\s*\d+ \d+,\s*[a-z-]+$/, '')
     expect(pic(textCur)).toBe(pic(lineCur))
+    // Over something clickable the arrow is the gold, glowing one, not the plain arrow.
+    expect(pic(lineCur)).not.toBe(pic(body))
 
     // Hovering the line draws the gold outline; nothing moves.
     const isLine = await line.evaluate(el => el.classList.contains('w-poe-line'))

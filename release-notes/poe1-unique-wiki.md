@@ -1,0 +1,1 @@
+- Item tooltips show the mods of 55 PoE 1 uniques that showed only a name: Split Personality and the other random-mod jewels, unique maps such as Cortex, Atziri's Reign, Skin of the Lords, The Wellhook and the last Covens idols.

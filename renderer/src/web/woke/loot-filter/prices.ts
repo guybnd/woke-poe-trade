@@ -8,7 +8,7 @@ import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from './economy
 import type { PriceLookup, UniqueRule } from './economy'
 import type { PriceItem } from '../market/types'
 
-import { uniquesOnBase } from '../shared/uniques-on-base'
+import { uniqueBases, uniquesOnBase } from '../shared/uniques-on-base'
 import { loadTipDrops, loadTipDropTiers } from '../ui/tooltip/item-tip'
 import { onSharedDataChange } from '../app/live-data'
 import { bossDrop, randomDropsOnBase } from './random-drops'
@@ -16,7 +16,7 @@ import type { TipPack } from '../ui/tooltip/tip-content'
 import { divineRate } from '../shared/price-row'
 import { loadDay1, withDay1 } from './day1-prices'
 import type { Day1Table } from './day1-prices'
-import { isPoe2Loot } from './loot-game'
+import { isPoe2Loot, lootDivine } from './loot-game'
 import { lookups2 } from './prices2'
 import { ownTables } from './own-lists'
 import { exaltRateRaw } from '../ui/small-unit'
@@ -26,6 +26,8 @@ import type { NetList } from './safety'
 import type { Lists2 } from './poe2/shadow/lists2'
 import { itemDoubt } from './price-review'
 import { lootNinjaFind } from './ninja-find'
+import { chanceBases } from './chancing'
+import type { ChanceBase } from './chancing'
 
 export { uniquesOnBase, randomDropsOnBase }
 
@@ -92,7 +94,10 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
-  return { lookup, lootLookup, safety, net2: computed(() => null as ((doc: FilterDoc) => NetList) | null), pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, wantPrices, doubt: doubtOf(ninja) }
+  // Chancing bases (chancing.ts): every unique base's worth, from the Loot
+  // tab's lookup, whether or not the Loot tab's prices are on.
+  const chance = computed<ChanceBase[] | null>(() => lootLookup.value ? chanceBases(lootLookup.value, uniqueBases().keys()) : null)
+  return { lookup, lootLookup, safety, net2: computed(() => null as ((doc: FilterDoc) => NetList) | null), pricedTypes, currentLeague, startedAt: leagues.startedAt, breakdown, items, updatedAt, league, divine, chance, chanceDivine: divine, wantPrices, doubt: doubtOf(ninja) }
 }
 
 // PoE 2: poe.ninja's PoE 2 lines (prices2.ts), in exalts, and the safety
@@ -162,6 +167,14 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const none = computed<PriceLookup | null>(() => null)
   const divine = computed(() => ninja.xchgRate.value ?? null)
   const league = computed(() => ninja.updatedAt.value != null ? leagues.selectedId.value ?? null : null)
+  // Chancing bases (chancing.ts), in exalts like the lookup, with a divine
+  // in exalts beside them.
+  const chance = computed<ChanceBase[] | null>(() => {
+    const loot = lootLookup.value
+    const bases = ownTables.value?.bases?.()
+    return loot && bases ? chanceBases(loot, bases.keys()) : null
+  })
+  const chanceDivine = computed(() => lootDivine(divine.value, exaltRateRaw.value))
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }
@@ -185,6 +198,8 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     updatedAt: computed(() => ninja.updatedAt.value ?? null),
     league,
     divine,
+    chance,
+    chanceDivine,
     wantPrices
   }
 }

@@ -153,6 +153,27 @@ These still show:
       <div v-if="p.cheapUniques.on" class="w-faint text-xs">{{ uniqueNote }}</div>
     </div>
 
+    <div v-if="shown('chancing')" :class="$style.card" data-presets-chancing data-goto-spot="loot-chancing">
+      <div class="flex items-center gap-2">
+        <WToggle v-model="p.chancing.on">Show bases worth chancing: uniques on them average</WToggle>
+        <WField v-model.number="chancingDiv" type="number" suffix="div" style="width: 5.5rem;" label="Chancing line in divines" />
+        <WInfo text="White bases where a Chance Orb's unique is worth the line or more on average, each unique counted by how often it drops.
+- Chase uniques count: they're why you chance.
+- Boss, league and recipe uniques are left out: a Chance Orb can't make them.
+- Replaces NeverSink's fixed chancing list. Without prices, NeverSink's list stays." />
+      </div>
+      <div v-if="p.chancing.on" class="w-faint text-xs" data-chancing-note>{{ chancingNote }}</div>
+      <ul v-if="p.chancing.on && chancingList.length" :class="$style.chanceList" data-chancing-list>
+        <li v-for="c in chancingList" :key="c.base" :class="$style.chanceRow" data-chancing-base>
+          <span v-item-tip="{ name: c.base }" :class="$style.chanceBase">{{ c.base }}</span>
+          <span :class="$style.chanceAvg" :title="`Average unique from a Chance Orb on ${c.base}`">{{ priceDiv(c.avg) }}</span>
+          <span :class="$style.chanceUniques">
+            <span v-for="u in c.uniques" :key="u.name" v-item-tip="{ name: u.name }" :class="$style.chanceUnique" :title="`${pct(u.share)} of chanced ${c.base}s`">{{ u.name }} <span class="w-faint">{{ priceDiv(u.chaos) }} · {{ pct(u.share) }}</span></span>
+          </span>
+        </li>
+      </ul>
+    </div>
+
     <div v-if="shown('cheapSplinters')" :class="$style.card">
       <div class="flex items-center gap-2">
         <WToggle v-model="p.cheapSplinters.on">Hide splinter and shard stacks worth under</WToggle>
@@ -226,7 +247,7 @@ These still show:
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WField, WInfo, WSegmented, WSelect, WToggle } from '../ui'
+import { WChip, WField, WInfo, WSegmented, WSelect, WToggle, vItemTip } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -238,6 +259,8 @@ import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
 import { poeColour } from './colours'
 import { LOOT_COVERS } from './loot-presets'
+import { chancingPicks } from './chancing'
+import { lootPriceDiv } from './loot-game'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -333,6 +356,25 @@ const uniqueNote = computed(() => {
   const keep = [...(d.on ? neverSinkDustBases(doc) : []), ...(d.on && d.fromPrices ? dustList.value : []), ...(build.value?.uniqueBases ?? [])]
   return priceNote(cheapUniqueBases(doc, props.store.prices.breakdown.value, p.value.cheapUniques.chaos, keep, guard()))
 })
+// Chancing bases (chancing.ts): the ones at the line today, dearest first.
+const chancingDiv = inRange(() => p.value.chancing.div, v => { p.value.chancing.div = v }, 0.1, 1000)
+const chanceDivine = computed(() => props.store.prices.chanceDivine?.value ?? null)
+const chancingList = computed(() => {
+  const list = props.store.prices.chance?.value
+  const div = chanceDivine.value
+  return list && div ? chancingPicks(list, p.value.chancing.div * div) : []
+})
+const chancingNote = computed(() => {
+  if (!props.store.prices.chance?.value || !chanceDivine.value) return 'Waiting for poe.ninja prices.'
+  const n = chancingList.value.length
+  return n ? `${n} base${n === 1 ? '' : 's'} at the line today.` : 'No base reaches the line today, so none shows as a chancing base.'
+})
+const priceDiv = (v: number) => lootPriceDiv(v, chanceDivine.value)
+const pct = (share: number) => {
+  const v = share * 100
+  return v >= 10 ? `${Math.round(v)}%` : `${Number(v.toPrecision(1))}%`
+}
+
 // Auto with no build hides nothing, so every chip shows as kept.
 const keptWeapons = computed(() => archetypeClasses(p.value, build.value?.weaponClasses ?? null) ?? gameWeaponClasses())
 function toggleWeapon (c: string) {
@@ -392,6 +434,25 @@ function toggleSlot (key: string) {
   height: 8px;
   border-radius: var(--w-r-sm);
 }
+.chanceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--w-fs-sm);
+}
+.chanceRow {
+  display: grid;
+  grid-template-columns: 10rem 4.5rem 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+.chanceBase { color: var(--w-text); }
+.chanceAvg { font-variant-numeric: tabular-nums; text-align: right; }
+.chanceUniques { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.chanceUnique { color: var(--w-r-unique, #af6025); }
 .dot {
   display: inline-block;
   width: 8px;

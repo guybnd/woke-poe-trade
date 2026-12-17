@@ -7,7 +7,9 @@
 // Source: poe.ninja, for unique mods, flavour text and Foulborn variants,
 // from the league given, then Standard for uniques it has no listing of.
 // Gem, base and currency tooltips come from the game's own files instead:
-// scripts/build-gem-tips.mjs and scripts/build-base-tips.mjs.
+// scripts/build-gem-tips.mjs and scripts/build-base-tips.mjs. Then run
+// `npm run poe1-wiki-uniques`: it fills, from the wiki, the uniques poe.ninja
+// leaves with only a name (random-mod jewels, unique maps, unlisted idols).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

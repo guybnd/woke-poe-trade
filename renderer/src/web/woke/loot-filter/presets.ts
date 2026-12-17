@@ -19,6 +19,7 @@ import type { CurrencySettings } from './currency-settings'
 import type { NormalizeOpts, WeightSettings } from './weight-settings'
 import { defaultLook, lookChanges, normalizeLook } from './look'
 import type { Look } from './look'
+import { CHANCING_DIV } from './chancing'
 
 export const PRESET_TYPE = 'woke->preset'
 
@@ -52,6 +53,10 @@ export interface Presets {
   hideFlasks: { on: boolean }
   // Uniques in maps on bases where every unique is worth less than `chaos`.
   cheapUniques: { on: boolean, chaos: number }
+  // Normal bases worth chancing (chancing.ts): the uniques a Chance Orb can
+  // make on them average `div` divines or more. Replaces NeverSink's fixed
+  // chancing tiers. On by default (Guy 2026-12-17: 2 div).
+  chancing: { on: boolean, div: number }
   // Splinter and shard stacks worth less than `chaos` in maps.
   cheapSplinters: { on: boolean, chaos: number }
   // Magic and rare boots with movement speed while levelling.
@@ -101,6 +106,7 @@ export function defaultPresets (): Presets {
     lowMaps: { on: false, tier: 14 },
     hideFlasks: { on: false },
     cheapUniques: { on: false, chaos: 1 },
+    chancing: { on: true, div: CHANCING_DIV },
     cheapSplinters: { on: false, chaos: 1 },
     msBoots: { on: false },
     hideRgb: { on: false },
@@ -163,6 +169,8 @@ export function normalizePresets (p: Partial<Presets> | undefined, opts: Normali
     lowMaps: { on: on(p?.lowMaps), tier: Math.round(num(p?.lowMaps?.tier, 2, 17, d.lowMaps.tier)) },
     hideFlasks: { on: on(p?.hideFlasks) },
     cheapUniques: { on: on(p?.cheapUniques), chaos: num(p?.cheapUniques?.chaos, 0.1, 50, d.cheapUniques.chaos) },
+    // On unless switched off: saved settings from before it existed get it.
+    chancing: { on: typeof p?.chancing?.on === 'boolean' ? p.chancing.on : d.chancing.on, div: num(p?.chancing?.div, 0.1, 1000, d.chancing.div) },
     cheapSplinters: { on: on(p?.cheapSplinters), chaos: num(p?.cheapSplinters?.chaos, 0.1, 50, d.cheapSplinters.chaos) },
     msBoots: { on: on(p?.msBoots) },
     hideRgb: { on: on(p?.hideRgb) },
@@ -946,6 +954,7 @@ export function applyPresetChanges (doc: FilterDoc, p: Presets): number {
 export function presetsOn (p: Presets): boolean {
   // The look strip counts only while it changes something.
   // The look strip and cluster prices count only while changed from the start:
-  // cluster prices are on from the start, and follow prices like price tiers.
-  return Object.entries(p).some(([k, v]) => k === 'look' ? lookChanges(p.look) : k === 'clusterPrices' ? JSON.stringify(v) !== JSON.stringify(normalizeClusterPrices(undefined)) : v.on)
+  // cluster prices are on from the start, and follow prices like price tiers;
+  // chancing bases are on from the start too.
+  return Object.entries(p).some(([k, v]) => k === 'look' ? lookChanges(p.look) : k === 'clusterPrices' ? JSON.stringify(v) !== JSON.stringify(normalizeClusterPrices(undefined)) : k === 'chancing' ? JSON.stringify(v) !== JSON.stringify(defaultPresets().chancing) : v.on)
 }

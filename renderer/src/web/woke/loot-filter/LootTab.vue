@@ -32,6 +32,7 @@
     <CurrencyTab v-else-if="PRICED.has(sel)" :key="sel" :kind="lootKind" :store="store" :config="config" :focus-item="focusItem" top-to="[data-loot-all-top]" :class="$style.main">
       <template v-if="sel === 'maps'" #extra><MapsTab :config="config" /></template>
       <template v-if="sel === 'jewels' && !poe2" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
+      <template v-else-if="sel === 'uniques'" #after><PresetsTab :store="store" :config="config" :only="CHANCING_PRESETS" /></template>
     </CurrencyTab>
     <RecipesTab v-else-if="sel === 'recipes'" :store="store" :config="config" :class="$style.main">
       <PresetsTab :store="store" :config="config" :only="RECIPE_PRESETS" />
@@ -161,6 +162,8 @@ const SPOT: Partial<Record<ClassId, string>> = { always: 'loot-always', gold: 'l
 // Presets that still mean something, on the page they belong to.
 const RECIPE_PRESETS: ReadonlyArray<keyof Presets> = ['chaosRecipe']
 const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
+// Chancing bases sit with the uniques they're chanced for, in both games.
+const CHANCING_PRESETS: ReadonlyArray<keyof Presets> = ['chancing']
 
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''

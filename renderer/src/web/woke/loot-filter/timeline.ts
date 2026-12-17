@@ -313,6 +313,7 @@ export const PRESET_NAMES: Record<keyof Presets, string> = {
   lowMaps: 'hide low maps',
   hideFlasks: 'hide flasks',
   cheapUniques: 'hide cheap uniques',
+  chancing: 'chancing bases',
   cheapSplinters: 'hide cheap splinters',
   msBoots: 'movement speed boots',
   clusterPrices: 'cluster jewel prices',

@@ -48,7 +48,9 @@ for (const [game, fixture, name, rollText, before, after] of [
     await expect(card.locator('[data-craft-open]')).toHaveAttribute('title', /Open: \d prefix/)
     const line = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()
     await expect(line).toContainText(before)
-    await expect(line).toHaveAttribute('title', /\(\d+–\d+\)/)
+    // The range shows on the bar only, not as a second tooltip on the line (Guy, 17 Dec).
+    await expect(line).not.toHaveAttribute('title', /./)
+    await expect(line.locator('[data-craft-roll-bar]').first()).toHaveAttribute('title', /of \d+–\d+/)
 
     // The roll bar: scroll up a step, twice; one Roll step for both.
     const bar = line.locator('[data-craft-roll-bar]').first()
@@ -158,5 +160,93 @@ for (const [game, fixture, name, rollText, before] of [
     await expect(steps).toHaveCount(n + 1)
     await expect(steps.last()).toContainText('Roll')
     await expect(line()).not.toContainText(before)
+  })
+}
+
+// Guy, 17 Dec (left-side picks): essences in a grid under the card, the held
+// orb's outcomes under it, a folded craft log, the rail's real essence icon
+// and framed grades, and Prefixes beside Suffixes at this width.
+for (const [game, fixture, name] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
+] as const) {
+  test(`Craft left side, ${game}: essence grid, held outcomes, craft log, rail icons, sides`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const card = win.locator('[data-craft-card]')
+    await expect(card).toContainText(name, SLOW)
+
+    // The rail's Essence button is a real essence, not the generic crystal.
+    await expect(win.locator('[data-craft-essences] img')).toHaveAttribute('src', /^(?!.*\/images\/essence\.png)/)
+
+    // The grid under the card; hovering an essence moves nothing (Guy: hover never moves the UI).
+    const grid = win.locator('[data-craft-essence-grid]')
+    const cell = grid.locator('[data-craft-essence]:not([data-craft-essence-dim])').first()
+    await expect(cell).toBeVisible(SLOW)
+    const at = (await cell.boundingBox())!
+    await cell.hover()
+    await expect(card.locator('[data-craft-preview]')).toHaveCount(0)
+    expect((await cell.boundingBox())!.y).toBe(at.y)
+    await overlay.snap(`craft-left-grid-${game}`)
+    await cell.click()
+    await expect(win.locator('[data-craft-picked]')).toBeVisible()
+    await expect(grid).toHaveClass(/lit/)
+    await win.locator('[data-craft-tabs]').click({ button: 'right' })
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+
+    // Prefixes beside Suffixes, their note in the heading.
+    const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
+    const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!
+    expect(Math.abs(pre.y - suf.y)).toBeLessThan(2)
+    await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText('share of the pool')
+
+    // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
+    await win.locator('[data-craft-action="vaal"]').click()
+    await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
+    await overlay.snap(`craft-left-vaal-${game}`)
+    await win.locator('[data-craft-tabs]').click({ button: 'right' })
+
+    // The craft log: folded, the count and cost in its heading; open, a row per step.
+    await win.locator('[data-craft-setup] [data-craft-rarity="magic"]').click()
+    const log = win.locator('[data-craft-log]')
+    await expect(log).toContainText('1 step')
+    await expect(log.locator('[data-craft-log-row]')).toHaveCount(0)
+    await log.locator('[data-craft-log-fold]').click()
+    await expect(log.locator('[data-craft-log-row]')).toHaveCount(2)
+    await log.locator('[data-craft-log-row]').first().click()
+    await expect(win.locator('[data-craft-setup] [data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+// Guy, 17 Dec: on a short window the left column fits the window and scrolls
+// on its own down to the last essence (when it has more than fits); and most mod rows fit on one line.
+for (const [game, fixture, name] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
+] as const) {
+  test(`Craft left column, ${game}: scrolls on its own; rows on one line`, async ({ overlay }) => {
+    await overlay.page.setViewportSize({ width: 1600, height: 700 })
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    await expect(win.locator('[data-craft-card]')).toContainText(name, SLOW)
+    const left = win.locator('[data-craft-left]')
+    const last = win.locator('[data-craft-essence-group]').last()
+    await expect(last).toBeAttached(SLOW)
+    // Scroll the window to its end, then the left column to its end: the last essence row is on screen.
+    const seen = await left.evaluate((el) => {
+      let box = el.parentElement
+      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      box!.scrollTop = 1e6
+      el.scrollTop = 1e6
+      return { bottom: el.getBoundingClientRect().bottom, view: box!.getBoundingClientRect().bottom }
+    })
+    expect(seen.bottom).toBeLessThanOrEqual(seen.view + 1)
+    const row = (await last.boundingBox())!
+    expect(row.y + row.height).toBeLessThanOrEqual(seen.view + 1)
+    await overlay.snap(`craft-left-scroll-${game}`)
+
+    // Most rows in the mod lists take one line.
+    const heights = await win.locator('[data-craft-list] [data-craft-row]').evaluateAll(rows => rows.map(r => r.getBoundingClientRect().height))
+    const one = Math.min(...heights)
+    expect(heights.filter(h => h < one * 1.5).length / heights.length).toBeGreaterThan(0.6)
   })
 }

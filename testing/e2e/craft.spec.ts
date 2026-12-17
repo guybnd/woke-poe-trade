@@ -101,8 +101,7 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(mods).toHaveCount(4)
 
   // An essence: its guaranteed mod.
-  // The essences sit under Prefixes and Suffixes, by the side their mod goes on.
-  await win.locator('[data-craft-essences]').click()
+  // The essences sit in a grid under the card, each row with its side (Guy, 17 Dec).
   await win.locator('[data-craft-mod-search]').fill('screaming greed')
   await expect(win.locator('[data-craft-essence-for="prefix"] [data-craft-essence]')).toHaveCount(1)
   await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
@@ -324,14 +323,13 @@ test('Craft, PoE 2: a held Forgemark lists what it can become, with chances, not
     const list = win.locator(`[data-craft-group="${side}"]`)
     await expect(list.locator('[data-craft-row="can"]').first()).toBeVisible(SLOW)
     await expect(list.locator('[data-craft-row="on"]')).toHaveCount(0)
-    await expect(list).toContainText('chance per')
+    await expect(win.locator(`[data-craft-side="${side}"] [data-craft-list-note]`)).toContainText('chance per')
   }
 })
 
 test('Craft, PoE 2: an essence picked from the list goes on the mouse; a click on the item uses it', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
-  await win.locator('[data-craft-essences]').click()
-  await win.locator('[data-craft-essence-for="prefix"] [data-craft-essence^="Perfect "]:not([class*="dimRow"])').first().click()
+  await win.locator('[data-craft-essence-for="prefix"] [data-craft-essence^="Perfect "]:not([data-craft-essence-dim])').first().click()
   await expect(win.locator('[data-craft-drop][class*="armed"]')).toHaveCount(1)
   await win.locator('[data-craft-drop]').click()
   await expect(win.locator('[data-craft-step]')).toHaveCount(2)
@@ -340,7 +338,6 @@ test('Craft, PoE 2: an essence picked from the list goes on the mouse; a click o
 
 test('Craft, PoE 1: an essence picked from the list goes on the mouse; a click on the item uses it', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
-  await win.locator('[data-craft-essences]').click()
   await win.locator('[data-craft-mod-search]').fill('screaming greed')
   await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
   await expect(win.locator('[data-craft-drop][class*="armed"]')).toHaveCount(1)
@@ -362,24 +359,26 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   // Its suffixes are full: a lock, with its reason, where the chance goes.
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-lock]').first()).toHaveAttribute('title', /Suffixes full|Shares a group/)
   await row.click()
-  // The essence's section unfolds, lit.
-  await expect(win.locator('[data-craft-essence-list][class*="lit"] [data-craft-essence]').first()).toBeVisible()
+  // The essence grid under the card lights up.
+  await expect(win.locator('[data-craft-essence-grid][class*="lit"] [data-craft-essence]').first()).toBeVisible()
   await expect(win.locator('[data-craft-picked]')).toContainText(/Perfect Essence|Essence of the Abyss|Essence of (Delirium|Horror|Hysteria|Insanity)/)
 })
 
-test('Craft, PoE 2: the essence list folds each type under its best rank, with its side', async ({ overlay }) => {
+test('Craft, PoE 2: the essence grid under the card: a row per type, its ranks in columns', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  const grid = win.locator('[data-craft-essence-grid]')
+  const rows = grid.locator('[data-craft-essence-group]')
+  await expect(rows.first()).toBeVisible(SLOW)
+  // More essences than rows: the ranks sit side by side.
+  expect(await grid.locator('[data-craft-essence]').count()).toBeGreaterThan(await rows.count())
+  // A rare takes the Perfect rank; the lower ones are dim.
+  await expect(grid.locator('[data-craft-essence^="Perfect "]:not([data-craft-essence-dim])').first()).toBeVisible()
+  await expect(grid.locator('[data-craft-essence^="Lesser "][data-craft-essence-dim]').first()).toBeVisible()
+  // The rail's Essence button folds it.
   await win.locator('[data-craft-essences]').click()
-  const groups = win.locator('[data-craft-essence-group]')
-  await expect(groups.first()).toBeVisible(SLOW)
-  const shown = await win.locator('[data-craft-essence]').count()
-  expect(shown).toBe(await groups.count())
-  // A rare takes the Perfect rank: that's the parent row.
-  const perfect = groups.filter({ has: overlay.page.locator('[data-craft-essence^="Perfect "]') }).first()
-  await expect(perfect).toBeVisible()
-  await expect(win.locator('[data-craft-essence-for] [data-craft-essence-group] [data-craft-essence^="Perfect "]').first()).toBeVisible()
-  await perfect.locator('[data-craft-essence-fold]').click()
-  await expect.poll(() => win.locator('[data-craft-essence]').count()).toBeGreaterThan(shown)
+  await expect(rows).toHaveCount(0)
+  await win.locator('[data-craft-essences]').click()
+  await expect(rows.first()).toBeVisible()
 })
 
 test('Craft, PoE 2: a new item drops the Architect\'s Orb kept from a corrupted one; a Vaal Orb then shows its own outcomes', async ({ overlay }) => {

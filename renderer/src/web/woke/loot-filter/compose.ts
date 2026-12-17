@@ -8,7 +8,7 @@ import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
 import type { WeightSettings } from './weight-settings'
 import type { ItemEdit } from './currency-settings'
 import { parseFilterCopy } from './parse'
-import type { FilterDoc } from './parse'
+import type { FilterBlock, FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
 import { ownBaseText2, oversocketBlocks2, vaalUniqueBlocks } from './own-base2'
 import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
@@ -44,6 +44,8 @@ import { holdSteps } from './step-hold'
 import type { PriceReview, ReviewMode, StepHold } from './step-hold'
 import type { BaseRow } from './weights'
 import { keepPoe2Conditions } from './game-conditions'
+import { chancingBlocks, chancingPicks, retireNeverSinkChancing } from './chancing'
+import type { ChanceBase } from './chancing'
 
 // The safety net's rule names (safetyBlocks): items, uniques, stacks20...
 const NET_TIER = /^(items|uniques|stacks\d+)$/
@@ -69,6 +71,11 @@ export interface ComposeInput {
     // PoE 2's safety net (poe2/safety2.ts, loaded on demand): what it lists
     // for a filter; null before PoE 2's item lists and prices are in.
     net2?: ((doc: FilterDoc) => NetList) | null
+    // Every base's chancing worth (chancing.ts chanceBases), and a divine in
+    // the same unit (chaos; exalts in PoE 2). Without them NeverSink's
+    // chancing tiers stay.
+    chance?: readonly ChanceBase[] | null
+    divine?: number | null
   }
   // Bases for the dust preset's price rule, or null.
   dustList: string[] | null
@@ -169,6 +176,14 @@ export function dropUnknownBases (doc: FilterDoc, own?: OwnTables | null): numbe
   return dropped
 }
 
+// What prices step: the Loot tab's rules and the chancing rule. Without a
+// chancing rule it reads as it did before there was one.
+function lootSigOf (currency: readonly FilterBlock[], chancing: readonly FilterBlock[]): string {
+  if (!currency.length && !chancing.length) return ''
+  const loot = currency.map(b => [b.type, b.tier, b.disabled, b.conditions])
+  return JSON.stringify(chancing.length ? [...loot, ...chancing.map(b => [b.type, b.tier, b.conditions])] : loot)
+}
+
 export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // The tuning's numbers for every level (tuning.ts).
   setTuning(cfg.presets.currency.tuning)
@@ -236,6 +251,16 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     build: input ? { uniqueBases: input.uniqueBases, weaponClasses: input.weaponClasses } : null
   })
   insertBuildBlocks(next, presetTop)
+  // Chancing bases from today's prices replace NeverSink's fixed tiers, in
+  // both games; your own rules still go above them.
+  const chance = cfg.prices.chance
+  const divine = cfg.prices.divine
+  let chancing: FilterBlock[] = []
+  if (cfg.presets.chancing.on && chance && divine && divine > 0) {
+    retireNeverSinkChancing(next)
+    chancing = chancingBlocks(chancingPicks(chance, cfg.presets.chancing.div * divine), `${cfg.presets.chancing.div} div`)
+    insertBuildBlocks(next, chancing)
+  }
   insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next)))
   // Price moves next: your own moves (edits) are applied after them and win.
   let movesFit = 0
@@ -336,7 +361,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
-  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: cfg.lootSig && currency?.blocks.length ? JSON.stringify(currency.blocks.map(b => [b.type, b.tier, b.disabled, b.conditions])) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
+  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: cfg.lootSig ? lootSigOf(currency?.blocks ?? [], chancing) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
 }
 
 // Each special row's step from its points on the Gear line at this level.

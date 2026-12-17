@@ -38,6 +38,8 @@ const has = (type: string, ...starts: string[]) => starts.some(s => type === s |
 
 export function categoryOf (type: string, section: string): string {
   const s = section.toLowerCase()
+  // Chancing bases (chancing.ts) stand where NeverSink's chancing tiers were.
+  if (type === 'woke->chancing') return 'crafting'
   if (type.startsWith('woke->')) return 'yours'
   if (type.startsWith(UNTAGGED_PREFIX)) return 'other'
   if (has(type, 'leveling->flasks', 'leveling->tincture', 'endgameflasks', 'endgametinctures')) return 'flasks'

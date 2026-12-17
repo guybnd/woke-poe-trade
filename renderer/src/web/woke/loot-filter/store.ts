@@ -10,7 +10,7 @@ import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
 import { customSoundsIn, installPackSounds } from './sounds'
-import { DUST_ILVL, applyPresetChanges, normalizePresets, presetsOn, priceGuard } from './presets'
+import { DUST_ILVL, applyPresetChanges, defaultPresets, normalizePresets, presetsOn, priceGuard } from './presets'
 import { normalizeClusterPrices } from './cluster-prices'
 import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
@@ -210,7 +210,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Cluster prices count once you change them, like the look strip; keys
     // keep their order, so saves from before them still match.
     const drop = (k: string) => (k === 'look' && !lookChanges(p.look)) ||
-      (k === 'clusterPrices' && JSON.stringify(p.clusterPrices) === JSON.stringify(normalizeClusterPrices(undefined)))
+      (k === 'clusterPrices' && JSON.stringify(p.clusterPrices) === JSON.stringify(normalizeClusterPrices(undefined))) ||
+      (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
   const extraSig = () => {
@@ -456,7 +457,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         safety: cfg().safetyNet.on ? prices.safety.value : null,
         breakdown: cfg().presets.cheapUniques.on ? prices.breakdown.value : null,
         pricedTypes: cfg().safetyNet.on ? prices.pricedTypes?.value : null,
-        net2: cfg().safetyNet.on ? prices.net2?.value : null
+        net2: cfg().safetyNet.on ? prices.net2?.value : null,
+        chance: cfg().presets.chancing.on ? prices.chance?.value ?? null : null,
+        divine: cfg().presets.chancing.on ? prices.chanceDivine?.value ?? null : null
       },
       dustList: dustList.value,
       heldBack,

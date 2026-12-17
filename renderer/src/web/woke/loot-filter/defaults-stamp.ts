@@ -10,7 +10,8 @@
 // rule's shape), raise DEFAULTS_V in the same pull request.
 import type { BaseRankTable } from './base-ranks'
 
-export const DEFAULTS_V = 1
+// 2: chancing bases from prices (chancing.ts), on from the start.
+export const DEFAULTS_V = 2
 
 export function defaultsStamp (ranks: BaseRankTable, hash: (text: string) => string): string {
   return hash(JSON.stringify([DEFAULTS_V, ranks.x1, ranks.x2, ranks.r1, ranks.r2, ranks.r3]))

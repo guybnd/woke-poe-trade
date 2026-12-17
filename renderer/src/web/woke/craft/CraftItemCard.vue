@@ -52,7 +52,7 @@
         <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
         <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
         <span :class="$style.lines">
-          <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && !m.anim && $style.withRolls]" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
+          <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && !m.anim && $style.withRolls]">
             <CraftText :text="m.rolls[j]?.length ? noRange(draftLine(m, j, l)) : l" />
             <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
             <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="[$style.rolls, !rollable && $style.rollsOff]">
@@ -111,7 +111,7 @@ import { markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 import { slotsOf } from './engine'
-import { rollsOf, noRange, spacedRange, stepRoll, setRoll, rollDragStart, rollDragBusy, type LineRoll } from './rolls'
+import { rollsOf, noRange, stepRoll, setRoll, rollDragStart, rollDragBusy, type LineRoll } from './rolls'
 import { headerArt, separatorArt } from '../ui/tooltip/tip-art'
 // The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
 const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
