@@ -71,6 +71,11 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "roll-bar-right-click.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/"
+  ],
   "chart-patch-marks.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

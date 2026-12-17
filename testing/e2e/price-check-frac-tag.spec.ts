@@ -82,14 +82,15 @@ test('PoE 1, Rows: right-click a lone fractured res, Change to pseudo, and back'
   await expect(frac).toContainText('Fire Resistance')
   await expect(win.locator('[data-pc-mod]', { hasText: 'total Elemental Resistance' })).toHaveCount(0)
 
-  await frac.click({ button: 'right' })
+  // On the mod's text: the roll bar's strip, mid-row, takes a right-click for its max.
+  await frac.locator('.w-pc-modtext, .search-text').first().click({ button: 'right' })
   await menu.getByRole('menuitem', { name: 'Change to pseudo' }).click()
   const total = win.locator('[data-pc-mod]', { hasText: 'total Elemental Resistance' })
   await expect(total).toHaveCount(1)
   await expect(total.locator('.w-pc-check .fa-check-square')).toBeVisible()
   await expect(win.locator('[data-frac-tag]')).toHaveCount(0)
 
-  await total.click({ button: 'right' })
+  await total.locator('.w-pc-modtext, .search-text').first().click({ button: 'right' })
   await menu.getByRole('menuitem', { name: 'Back to the fractured mod' }).click()
   await expect(win.locator('[data-frac-tag]').first()).toHaveText('fractured')
   await expect(total).toHaveCount(0)
