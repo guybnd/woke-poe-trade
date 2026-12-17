@@ -174,7 +174,6 @@ import { FilterTag, StatFilter, INTERNAL_TRADE_IDS } from './interfaces'
 import { SearchMode as MercSearchMode } from './pseudo/mercenary.js'
 import { ModifierType } from '@/parser/modifiers'
 import { poeKit } from '@/web/woke/price-insight/window-style'
-import { wheelTop } from '@/web/woke/price-insight/wheel-top'
 
 export default defineComponent({
   directives: { ItemTip: vItemTip },
@@ -212,14 +211,14 @@ export default defineComponent({
     const qTag = computed(() => catalyst?.filter.value ? tagQuality(props.filter, catalyst.filter.value) : undefined)
     const qOn = computed(() => catalyst?.filter.value?.disabled === false)
     // woke: the search leaves out every item without catalyst quality (Guy's pick B).
-    // woke: the wheel runs past this copy's tier, up to the mod's best (price-insight/wheel-top.ts).
+    // woke: the wheel runs past this copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
     const wheelMax = ref<number | null>(null)
     let wheelAsked: StatFilter | null = null
     function loadWheelTop () {
       if (wheelAsked === props.filter) return
       const f = wheelAsked = props.filter
       wheelMax.value = null
-      wheelTop(props.item, f).then(top => { if (wheelAsked === f) wheelMax.value = top }).catch(() => {})
+      import('@/web/woke/price-insight/mod-tip').then(m => m.wheelTop(props.item, f)).then(top => { if (wheelAsked === f) wheelMax.value = top }).catch(() => {})
     }
     const rollMax = computed(() => wheelMax.value ?? props.filter.roll?.bounds?.max)
 
