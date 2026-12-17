@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): the Runeshape Combinations table knows this league's new rewards, so Ancient Rune of Blades, Extraction and Mechanism, Rune of Liberation, Verisium Pile and others now name their gilded runes and get a price. Swift Alloy's recipe is corrected. PoE 2 only.
