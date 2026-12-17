@@ -19,6 +19,7 @@ const CASES = [
 
 for (const c of CASES) {
   test(`the roll wheel goes past the copy's tier (${c.game})`, async ({ overlay }) => {
+    if (c.game === 'poe2') await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
     await overlay.boot(c.game === 'poe2' ? { game: c.game, patch: poe } : { patch: poe })
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')

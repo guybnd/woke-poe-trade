@@ -16,6 +16,7 @@ const poe = (config: any) => {
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`one game cursor on a whole price check line, gold glow on hover (${game})`, async ({ overlay }) => {
+    if (game === 'poe2') await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
     await overlay.boot(game === 'poe2' ? { game, patch: poe } : { patch: poe })
     await overlay.copyItem(game === 'poe2' ? 'poe2/ArmourHighValueRareItem.txt' : 'items/rare-body-armour-tiers.txt')
     const win = overlay.page.locator('#price-window')
