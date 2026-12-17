@@ -329,6 +329,11 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-charms-poe2': { search: 'charms' },
   'search-quality': { search: 'quality ring' },
   'search-regex-words': { search: 'regex movement speed 25' },
+  // Ctrl+Space's quick answers, round 2 (news/search-ideas-b.ts).
+  'search-weapon-dps': { search: 'dps 45-87 1.5' },
+  'search-xp-penalty': { search: 'xp 92 t16' },
+  'search-price-history': { search: 'divine orb history' },
+  'search-compare': { search: 'mageblood vs headhunter' },
   // The amulet notables with life, cheapest oils first.
   'search-anoint-oil-cost': { search: 'anoint life' },
   // PoE 2: the amulet notables with life, cheapest emotions first ("instill" alone finds a unique first).
