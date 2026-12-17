@@ -75,6 +75,7 @@
     "plugins": {
       "tailwindcss/nesting": {},
       "tailwindcss": {},
+      "./scripts/postcss-game-cursor.cjs": {},
       "autoprefixer": {}
     }
   },

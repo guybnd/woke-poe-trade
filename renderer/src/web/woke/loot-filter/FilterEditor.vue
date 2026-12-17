@@ -225,7 +225,7 @@
             <span class="grow">Still showing: {{ shownElsewhere.length === 1 ? 'this rule shows' : 'these rules show' }} some of these items anyway.</span>
           </div>
           <div v-for="o in shownElsewhere" :key="`${o.type}|${o.tier}`" class="flex items-center gap-2 text-xs">
-            <button type="button" class="w-focusable grow w-trunc" style="text-align: left; background: none; border: 0; padding: 0; color: var(--w-accent); cursor: pointer; font: inherit;" :title="o.bases.join(' · ')" @click="jumpTo(o.type, o.tier)">{{ groupName(o.type) }} › {{ tierName(o.block) }} · {{ o.bases.length }} item{{ o.bases.length === 1 ? '' : 's' }}</button>
+            <button type="button" class="w-focusable grow w-trunc" style="text-align: left; background: none; border: 0; padding: 0; color: var(--w-accent); cursor: var(--w-cur-hand, pointer); font: inherit;" :title="o.bases.join(' · ')" @click="jumpTo(o.type, o.tier)">{{ groupName(o.type) }} › {{ tierName(o.block) }} · {{ o.bases.length }} item{{ o.bases.length === 1 ? '' : 's' }}</button>
           </div>
           <WButton v-if="shownElsewhere.length" size="sm" variant="ghost" icon="fas fa-eye-slash" @click="hideElsewhere">Hide {{ shownElsewhere.length === 1 ? 'that tier' : 'those tiers' }} too</WButton>
           <div v-if="band && !bulkLook" :class="$style.bulkNote" class="text-xs">

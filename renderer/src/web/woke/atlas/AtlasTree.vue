@@ -49,7 +49,7 @@
 
     <div ref="box" :class="$style.map" tabindex="0" @keydown="keys">
       <canvas ref="base" :class="$style.layer" role="img" aria-label="Atlas passive tree" />
-      <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
+      <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
         @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" @contextmenu.prevent />
       <!-- The mechanics (pick A): click to light a mechanic's passives in its own colour. -->
       <div v-if="listOpen" :class="[$style.mechs, { [$style.belowStamp]: dirty }]" @wheel.stop>
