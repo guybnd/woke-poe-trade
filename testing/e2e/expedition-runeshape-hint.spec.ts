@@ -8,8 +8,9 @@ import { poe2League } from './poe2-world'
 const scanKey = (key: string | null) => (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   poe2League(config)
   const w = config.widgets.find((w: { wmType: string }) => w.wmType === 'woke-runeshape-scan')
-  if (w) Object.assign(w, { wmFlags: [], hotkey: key })
-  else config.widgets.push({ wmId: 900, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [], hotkey: key, carryHotkey: null, resetHotkey: null })
+  const keys = { wmFlags: [], keysQV: true, keysQ1: true, hotkey: null, scanHotkey: key }
+  if (w) Object.assign(w, keys)
+  else config.widgets.push({ wmId: 900, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, carryHotkey: null, resetHotkey: null, ...keys })
 }
 const area = (id: string) => `2026/12/18 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level 80 area "${id}" with seed 666232010`
 const SLOW = { timeout: 20_000 }
@@ -30,6 +31,23 @@ test('PoE 2 Expedition card: the scan key tip, gone for good with ×', async ({ 
   await tip.getByRole('button', { name: 'Close tip' }).click()
   await expect(tip).toHaveCount(0)
   await overlay.moveMouse(1000, 900)
+  await expect(async () => {
+    await overlay.hoverDockIcon('mechanics')
+    await expect(overlay.page.getByText('Logbooks and sagas')).toBeVisible({ timeout: 2000 })
+  }).toPass(SLOW)
+  await expect(tip).toHaveCount(0)
+})
+
+test('PoE 2 Expedition card: pressing the read key retires the tip', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', patch: scanKey('Alt + Q'), tips: true, widgets: [{ wmType: 'woke-mechanics' }] })
+  await overlay.log([area('ExpeditionSubArea_Forest')])
+  const tip = overlay.page.locator('[data-hint="expedition-runeshape-key"]')
+  await expect(async () => {
+    await overlay.hoverDockIcon('mechanics')
+    await expect(tip).toBeVisible({ timeout: 2000 })
+  }).toPass(SLOW)
+  await overlay.moveMouse(1000, 900)
+  await overlay.pressHotkey('Alt + Q')
   await expect(async () => {
     await overlay.hoverDockIcon('mechanics')
     await expect(overlay.page.getByText('Logbooks and sagas')).toBeVisible({ timeout: 2000 })

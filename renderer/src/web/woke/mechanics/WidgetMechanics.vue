@@ -276,16 +276,18 @@ const dockShow = computed(() => zoneMech.value != null && !hiddenOf(props.config
 const WickermanLine = defineAsyncComponent(() => import('../wickerman/MechanicsLine.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 
-// PoE 2's Expedition card: a tip with Expedition Solver's scan key, while it
-// has one. Gone with ×, or the first time the key is pressed.
+// PoE 2's Expedition card: a tip with Expedition Solver's read-once key (or
+// its mode key, when that's the only one). Gone with ×, or the first time
+// either key is pressed.
 const RUNESHAPE_KEY_HINT = 'expedition-runeshape-key'
 const runeshapeKey = computed(() => {
   if (!poe2 || dockMech.value.id !== 'expedition' || !isModuleOn(AppConfig(), 'runeshape-scan')) return null
   const w = AppConfig().widgets.find(w => w.wmType === RUNESHAPE_SCAN_TYPE) as RuneshapeScanWidget | undefined
-  return w?.hotkey ?? null
+  return w?.scanHotkey ?? w?.hotkey ?? null
 })
 const runeshapeKeyUsed = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
-  if (parseRuneshapeHotkeyTarget(e.target)?.what === 'scan') retireHint(RUNESHAPE_KEY_HINT)
+  const what = parseRuneshapeHotkeyTarget(e.target)?.what
+  if (what === 'read' || what === 'scan') retireHint(RUNESHAPE_KEY_HINT)
 })
 onUnmounted(() => runeshapeKeyUsed.abort())
 const dockMech = computed(() => (zoneMech.value && mechanicById(zoneMech.value)) || mech.value)
