@@ -75,6 +75,27 @@ describe.skipIf(!haveOcr)('Runeshape scan: Combinations panel', () => {
     expect(scored.flatMap(r => r.keys).filter(k => k.topPick).map(k => k.runeId), read).toEqual(['power'])
   })
 
+  it('at 4K too: the 1080p screen at twice the size names Power in the three whole rows', () => {
+    // The fake game's 1080p screen, each pixel doubled: a stand-in for a 4K
+    // window (no 4K capture yet). The fixed 1440p pixel tolerances once lost
+    // a gilded cell here.
+    const cap = load('../screens/runeshape-combos-1080p.png')
+    const W = cap.width * 2
+    const H = cap.height * 2
+    const data = new Uint8Array(W * H * 4)
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const from = ((y >> 1) * cap.width + (x >> 1)) * 4
+        data.set(cap.data.subarray(from, from + 4), (y * W + x) * 4)
+      }
+    }
+    const scored = scoreRows(scan({ width: W, height: H, data }), { weights: {}, carried: [] })
+    const read = scored.map(r => `${r.text} [${r.keys.map(k => `${k.cellIndex}/${k.cellCount}=${k.runeId}`).join(' ')}]`).join('\n')
+    const whole = scored.filter(r => r.keys.length && r.cellCount !== 8)
+    expect(whole.length, read).toBe(3)
+    for (const r of whole) expect(r.keys.map(k => k.runeId), read).toEqual(['power'])
+  })
+
   it('names the two runes in each 1440p row (capture 6)', () => {
     const cap = load('combos-1440p-6.png')
     const W = 2560

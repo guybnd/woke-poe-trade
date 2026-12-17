@@ -528,12 +528,17 @@ function regulariseToLattice (px: Px, cells: IconCell[], rowTop: number, rowBott
 }
 
 // Judged by centre: a decorated cell overflows its slot on both sides.
+// The tolerances are pixels at 1440p (a 45 px cell); larger screens scale
+// them, or at 4K a gilded cell's frame overflowed the allowance and the cell
+// was rebuilt as a plain one. Smaller screens keep them as they are.
+const TUNED_CELL_PX = 45
 function fitsLattice (cell: IconCell, latticeX: number, cellWidth: number) {
+  const k = Math.max(1, cellWidth / TUNED_CELL_PX)
   const cellCentre = cell.rect.x + idiv(cell.rect.width, 2)
   const slotCentre = latticeX + idiv(cellWidth, 2)
-  if (Math.abs(cellCentre - slotCentre) > LATTICE_CENTRE_TOLERANCE) return false
+  if (Math.abs(cellCentre - slotCentre) > LATTICE_CENTRE_TOLERANCE * k) return false
   const extra = cell.rect.width - cellWidth
-  return extra >= -LATTICE_SNAP_TOLERANCE && extra <= GILDED_WIDTH_ALLOWANCE
+  return extra >= -LATTICE_SNAP_TOLERANCE * k && extra <= GILDED_WIDTH_ALLOWANCE * k
 }
 
 // Gives each gilded or ambiguous cell its lattice slot: one pitch from its
