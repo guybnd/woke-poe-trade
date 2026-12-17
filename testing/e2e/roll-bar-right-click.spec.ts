@@ -38,11 +38,17 @@ async function rollBar (overlay: Overlay, shot: string) {
   expect(third).toBeLessThan(Number(top))
 
   // The max handle drags with the left button, back to the top.
-  const h = (await bar.locator('[data-end="max"]').boundingBox())!
+  // The ↔ arrow over the handle, and for the whole drag, off the bar too.
+  const handle = bar.locator('[data-end="max"]')
+  const cursorOf = (l: Locator) => l.evaluate(el => getComputedStyle(el).cursor)
+  expect(await cursorOf(handle)).toContain('ew-resize')
+  const h = (await handle.boundingBox())!
   await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width + 20, h.y + h.height / 2, { steps: 4 })
+  expect(await cursorOf(row)).toContain('ew-resize')
   await page.mouse.up()
+  expect(await cursorOf(row)).not.toContain('ew-resize')
   await expect(bar).toHaveAttribute('data-max', top)
   await expect(menu).toHaveCount(0)
   await overlay.snap(shot)

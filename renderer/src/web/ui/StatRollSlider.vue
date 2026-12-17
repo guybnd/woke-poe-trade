@@ -104,6 +104,7 @@ export default defineComponent({
     let dragging = false
     function removeMousemove () {
       dragging = false
+      document.documentElement.classList.remove('w-drag-ew')
       setTimeout(() => document.removeEventListener('contextmenu', swallowMenu, true), 0)
       document.removeEventListener('mousemove', handleMousemove)
       document.removeEventListener('mouseup', removeMousemove)
@@ -145,6 +146,8 @@ export default defineComponent({
         dragging = true
         if (end === 'max') document.addEventListener('contextmenu', swallowMenu, true)
         editing.value = end
+        // The game's ↔ arrow for the whole drag, wherever the mouse goes (Guy, 2026-12-17).
+        document.documentElement.classList.add('w-drag-ew')
         handleMousemove(e)
         document.addEventListener('mousemove', handleMousemove)
         document.addEventListener('mouseup', removeMousemove)
@@ -210,6 +213,8 @@ export default defineComponent({
 }
 .handle:hover { border-color: var(--w-gold-hi, var(--w-accent)); background: var(--w-accent-soft); }
 .handle.unset { opacity: 0.45; }
+/* While an end drags, the ↔ arrow everywhere, not the hand over whatever it crosses. */
+:global(html.w-drag-ew), :global(html.w-drag-ew *) { cursor: ew-resize !important; }
 /* What gets searched. */
 .fill {
   position: absolute;
