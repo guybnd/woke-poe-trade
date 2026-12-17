@@ -76,7 +76,7 @@
                 <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span class="w-dim ml-1">{{ section.more ? `${e.sub} · show` : e.sub }}</span>
               </button>
               <span v-else :class="$style.line" class="w-line">
-              <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
+              <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : e.kind === 'lookup' && e.card.notItem ? e.card.notItem : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
                 :data-selected="e === selected || undefined" @click="e.kind === 'again' ? runAgain(e) : selected = e" @dblclick="onDouble(e)">
                 <WIcon v-if="e.kind === 'price'" :src="ninjaIcon(e.group.type, e.group.name) ?? ninjaArt(e.group.type, e.group.name)" size="md" />
                 <WIcon v-else-if="e.kind === 'item'" :src="e.info.icon" size="md" />
@@ -341,6 +341,9 @@ import { huntedStat, statSourcesLookup } from './lookups/stat-sources'
 import { passiveListLookup, POE1_CLASSES } from './lookups/passive-lists'
 import { POE1_QUALITY, qualityLookup } from './lookups/quality'
 import { regexWordsLookup } from './lookups/regex-words'
+import { dpsLookup, xpLookup } from './lookups/dps-xp'
+import { compareLookup, priceHistoryLookup } from './lookups/price-compare'
+import { loadCompareData } from './lookups/compare-data'
 import { appTradeUrl, forgetNames, namedItem, statTradeId, tradeWordsLookup } from './lookups/trade-words'
 import { loadVaults } from '../vaults/vaults'
 import type { VaultTable } from '../vaults/vaults'
@@ -474,6 +477,7 @@ function tipOf (entry: Entry) {
   if (entry.kind === 'price') return groupTip(entry.group)
   if (entry.kind === 'item') return { name: entry.info.refName }
   // A card about an item (a Viscera, a gem, a div card) shows that item.
+  if (entry.kind === 'lookup' && entry.card.notItem) return null
   if (entry.kind === 'lookup') return entry.card.tip ?? itemRefFromName(entry.card.title ?? entry.card.name)
   // A past search that is an item's name shows that item.
   if (entry.kind === 'again') return itemRefFromName(entry.name)
@@ -1168,7 +1172,13 @@ function uniqueLevels () {
   const gear = gearData()
   return gear ? (u: { name: string, base: string }) => gear.uniqueLevel(u.name) ?? gear.baseLevel(u.base) : undefined
 }
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), tradeWordsLookup(statTradeId, namedItem, appTradeUrl(getTradeEndpoint())), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
+// "a vs b": fetches the unique data only once a compare is typed.
+const compareItems: Lookup = (query, ctx) => {
+  if (!/ (?:vs\.?|versus) /i.test(query)) return []
+  const data = loadCompareData()
+  return compareLookup(n => data?.facts(n) ?? null, t => data?.name(t) ?? null)(query, ctx)
+}
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), tradeWordsLookup(statTradeId, namedItem, appTradeUrl(getTradeEndpoint())), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), dpsLookup, xpLookup('poe1'), priceHistoryLookup, compareItems, questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {

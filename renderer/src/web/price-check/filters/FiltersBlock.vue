@@ -35,7 +35,9 @@
     </div>
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
-      <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
+      <!-- woke: paint to tick (paint-tick.ts) listens on the form: a wrapper would break `form > row` rules. -->
+      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
+        @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts) with sockets, runes and a granted skill as
              chips beside them (item-chips.ts). A picked number or chip is a one-line row at the top of
              the list, like any picked mod (Guy's picks 2026-12-16 and 17). -->
@@ -121,7 +123,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, watch, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -137,6 +139,7 @@ import { ItemFilters, FilterOrGroup, StatFilter } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
+import { usePaintTick } from '@/web/woke/price-insight/paint-tick'
 import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
@@ -253,6 +256,15 @@ export default defineComponent({
 
     const { t } = useI18n()
     const actions = useStatActions()
+    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts, WOKEPOET-1039).
+    const paintRoot = ref<HTMLElement | null>(null)
+    const paint = usePaintTick(paintRoot, (i) => {
+      const f = foldRows.value.find(r => r.i === i && !r.head && !r.sideHead)?.filter
+      if (!f || ('group' in f && f.group)) return undefined
+      const sf = f as StatFilter
+      if (actions?.hybridPart(sf) || actions?.isSplit(sf) || actions?.isChild(sf)) return undefined
+      return sf
+    })
     // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
     // A mod taken off by "Remove from item" frees its slot (Guy, 2026-12-17).
     const slots = computed(() => {
@@ -439,6 +451,8 @@ export default defineComponent({
     }
 
     return {
+      paintRoot,
+      paint,
       t,
       MOD_KEYS_HINT,
       slots,

@@ -90,6 +90,12 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-polish.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-setup.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -458,6 +464,16 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/woke/ui/tooltip/"
+  ],
+  "mouse-shortcuts.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/ctrl-held.ts",
+   "renderer/src/web/woke/ui/mouse-back-close.ts",
+   "renderer/src/web/woke/ui/mouse-nav.ts",
+   "renderer/src/web/woke/ui/OverlayLayer.vue"
   ],
   "net-worth-basket.spec.ts": [
    "main/src/woke/market-series.ts",
@@ -971,6 +987,9 @@
   "search-ideas.spec.ts": [
    "renderer/src/web/woke/search/"
   ],
+  "search-ideas-b.spec.ts": [
+   "renderer/src/web/woke/search/"
+  ],
   "search-groups.spec.ts": [
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
@@ -1166,9 +1185,19 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
   ],
+  "drag-to-pin.spec.ts": [
+   "renderer/src/web/woke/pins/",
+   "renderer/src/web/woke/scarab-flip/",
+   "renderer/src/web/woke/ui/tooltip/item-tip.ts",
+   "renderer/src/web/woke/ui/WItemRow.vue",
+   "renderer/src/web/woke/ui/patterns.css",
+   "testing/e2e/ninja-exchange-route.ts",
+   "testing/fixtures/ninja-exchange/"
+  ],
   "flips-sell-for.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
-   "testing/fixtures/ninja-exchange/"
+   "testing/fixtures/ninja-exchange/",
+   "testing/e2e/ninja-exchange-route.ts"
   ],
   "quest-items.spec.ts": [
    "renderer/public/data/quest-items.json",

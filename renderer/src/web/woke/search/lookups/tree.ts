@@ -150,6 +150,7 @@ export function passiveCard (p: Passive, ctx?: LookupContext, grantedBy: readonl
     id: `passive:${p.kind}:${p.key ?? p.name}`,
     group: 'Passive tree',
     name: p.name,
+    notItem: 'a passive skill, though an item may share its name',
     sub: stat ? `${kind} · ${stat}` : kind,
     icon: p.kind.includes('Keystone') ? 'fas fa-dharmachakra' : 'fas fa-circle-nodes',
     sections: [

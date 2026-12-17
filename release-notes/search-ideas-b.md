@@ -1,0 +1,1 @@
+- Ctrl+Space works out more for you, in PoE 1 and PoE 2: "dps 45-87 1.5" for a weapon's DPS, "xp 92 t16" for the experience you keep (PoE 2 shows the level gap, since its penalty isn't published), "mageblood history" for today's price, yesterday's and a week ago, and "mageblood vs headhunter" to put two items side by side.

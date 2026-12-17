@@ -390,3 +390,6 @@
 
 /* The listings' warnings, under the table (WOKEPOET-933). */
 .w-pc-warnings { padding: 4px 0.5rem 0; font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); color: var(--w-dim); }
+
+/* A listing whose whisper a middle-click just copied (WOKEPOET-1039): a short gold wash, in place. */
+#price-window tr[data-whisper-copied] > td { background: color-mix(in srgb, var(--w-gold, #c9a45a) 18%, transparent); }
