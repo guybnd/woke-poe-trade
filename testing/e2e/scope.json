@@ -1188,5 +1188,11 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ]
- }
+ },
+ "net-worth-sync-hint.spec.ts": [
+  "main/src/woke/app-prefs.ts",
+  "main/src/woke/personal/",
+  "renderer/src/web/woke/net-worth/",
+  "renderer/src/web/woke/switchboard/"
+ ]
 }

@@ -53,7 +53,7 @@ export function enableNetWorth (place: boolean) {
     description: poe2() ? 'Your sales on the trade site. Sign in under Game & league.' : 'Stash value from your own tabs. Sign in under Game & league.',
     modules: [NET_WORTH_MODULE],
     widgets: [NET_WORTH_TYPE],
-    find: ['Net worth', 'Stash reader', 'Stash value']
+    find: ['Net worth', 'Stash reader', 'Stash value', 'PoE 2 stash sync', 'Public tabs']
   }, 'market')
   if (place && placeWidget(AppConfig())) saveConfig()
 }

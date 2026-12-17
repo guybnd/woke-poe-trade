@@ -33,3 +33,31 @@ describe('graphics-card drawing default', () => {
     expect((await load()).appPrefs().gpuDrawing).toBe(true)
   })
 })
+
+describe('PoE 2 stash sync left-out list default', () => {
+  beforeEach(() => {
+    process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-prefs-'))
+  })
+
+  it('leaves out rare and magic gear on a fresh install', async () => {
+    expect((await load()).appPrefs().poe2StashExclude).toEqual(['nonunique'])
+  })
+
+  it('gives an older file that saved the old empty default the new one', async () => {
+    write({ poe2StashSync: true, poe2StashExclude: [] })
+    expect((await load()).appPrefs().poe2StashExclude).toEqual(['nonunique'])
+  })
+
+  it('keeps a list the player picked before the default existed', async () => {
+    write({ poe2StashExclude: ['weapon', 'armour', 'gem'] })
+    const p = await load()
+    expect(p.appPrefs().poe2StashExclude).toEqual(['weapon', 'armour', 'gem'])
+    expect(p.appPrefs().poe2StashExcludeChosen).toBe(true)
+  })
+
+  it('keeps an empty list once the player cleared it, across starts', async () => {
+    const first = await load()
+    first.setAppPrefs({ poe2StashExclude: [] })
+    expect((await load()).appPrefs().poe2StashExclude).toEqual([])
+  })
+})

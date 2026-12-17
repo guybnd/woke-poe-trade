@@ -19,6 +19,8 @@
       </template>
     </div>
     <w-toggle v-model="dockIcon">Show an icon in the dock</w-toggle>
+    <!-- The same row as under All modules › Economy: Net worth's own page is where players look for it. -->
+    <poe2-stash-sync-row v-if="poe2" data-net-worth-poe2-sync />
     <!-- PoE 2's window is your sales only: the stash's settings stay PoE 1's. -->
     <template v-if="!poe2">
     <w-toggle v-model="countListed">Count your unsold Faustus listings in your net worth (at poe.ninja's price where known)</w-toggle>
@@ -32,7 +34,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent } from 'vue'
+import { computed, defineAsyncComponent, defineComponent } from 'vue'
 import WField from '../ui/WField.vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
@@ -43,7 +45,7 @@ import type { NetWorthWidget } from './widget'
 
 export default defineComponent({
   name: 'NetWorth',
-  components: { WField, WHotkeyCell, WToggle },
+  components: { WField, WHotkeyCell, WToggle, Poe2StashSyncRow: defineAsyncComponent(() => import('../switchboard/Poe2StashSyncRow.vue')) },
   props: configProp<NetWorthWidget>(),
   setup (props) {
     const w = () => props.configWidget

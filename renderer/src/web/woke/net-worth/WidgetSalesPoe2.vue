@@ -35,6 +35,10 @@
             <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </SalesView>
+        <div v-if="league && poe2StashOn === false && isElectron" :class="$style.hint" data-poe2-sync-hint>
+          <span>Count your public stash tabs too, read from the trade site.</span>
+          <WButton size="sm" icon="fas fa-cog" data-poe2-sync-hint-open @click="openSettingsPage(wm, 'Net worth')">Turn on stash sync</WButton>
+        </div>
         <AllowanceMeter v-if="league" variant="meter" :league="league" data-goto-spot="trade-allowance" />
         <div class="w-dim text-xs" :class="$style.foot">
           <template v-if="view !== 'sales'">
@@ -153,6 +157,9 @@ const VIEWS = [{ value: 'stash', label: 'Stash' }, { value: 'listed', label: 'Li
 const view = computed(() => stashOn.value ? (props.config.poe2View ?? 'stash') : 'sales')
 const stashRunning = computed(() => poe2Stash.value?.running === true)
 // Asked again when the switch turns on (Settings), so the view fills.
+// The hint below asks once whether the sync is on (null until then).
+const isElectron = Host.isElectron
+if (isElectron && poe2StashOn.value == null) askPoe2StashOn().catch(() => {})
 watch([started, league, stashOn], ([yes, id]) => { if (yes && Host.isElectron) loadPoe2Stash(id).catch(() => {}) }, { immediate: true })
 // Main enforces the 15-minute cooldown too; this only shows it.
 const coolingDown = computed(() => { const at = poe2Stash.value?.nextSyncAt; return at != null && at > Math.max(nowMinute.value, Date.now()) })
@@ -178,7 +185,7 @@ const stashReadLine = computed(() => {
 async function showListed () {
   const on = poe2StashOn.value ?? await askPoe2StashOn()
   if (on) props.config.poe2View = 'listed'
-  else openSettingsPage(wm, 'Modules')
+  else openSettingsPage(wm, 'Net worth')
 }
 // What's new's Show me (tab-bar/goto.ts).
 useGoto(props.config, 'woke-net-worth', {
@@ -230,5 +237,6 @@ onUnmounted(() => { hotkeys.abort() })
 <style module>
 .body { display: flex; flex-direction: column; }
 .card { padding: 6px var(--w-pad); }
+.hint { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s2); margin: 4px var(--w-pad); padding: 6px 10px; font-size: var(--w-fs-sm); color: var(--w-dim); border: 1px dashed var(--w-line); border-radius: var(--w-r-md); }
 .foot { display: flex; justify-content: space-between; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
 </style>

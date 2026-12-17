@@ -19,7 +19,7 @@ import { WornReader } from './worn-items'
 import { TradeHistory } from './trade-history'
 import type { SalesReadMode } from './trade-history'
 import { CharacterSync, fileStore } from './character-sync'
-import { CATEGORIES, CATEGORY_LABELS, Poe2StashSync, cleanExclusions, entersHubArea } from './poe2-stash-sync'
+import { CATEGORY_LABELS, EXCLUSIONS, Poe2StashSync, cleanExclusions, entersHubArea } from './poe2-stash-sync'
 import { tradeTraffic } from '../trade-traffic'
 import { tradeAllowance } from '../trade-allowance'
 import { activeGame } from '../game'
@@ -413,7 +413,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
         prefs.set({ poe2StashExclude: cleanExclusions(args.excluded ? [...now, args.category] : now) })
       }
       const excluded = cleanExclusions(prefs.get().poe2StashExclude)
-      return { excluded, options: CATEGORIES.map(key => ({ key, label: CATEGORY_LABELS[key] ?? key })) }
+      return { excluded, options: EXCLUSIONS.map(key => ({ key, label: CATEGORY_LABELS[key] ?? key })) }
     },
     // Pause sync for a while (the trade allowance card's button): minutes > 0
     // pauses (a sync under way stops at its next call), 0 resumes, none reads.

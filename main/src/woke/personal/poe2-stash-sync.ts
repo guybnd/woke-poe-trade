@@ -174,7 +174,23 @@ export const CATEGORY_LABELS: Record<string, string> = {
   'sanctum.relic': 'Relics',
   currency: 'Currency'
 }
-export const cleanExclusions = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && CATEGORIES.includes(x)))] : []
+// Not a category: weapons, armour, jewellery and jewels count their uniques
+// only. Their rare, magic and normal items are most of a big stash's reads
+// and seldom worth much; it is the default (app-prefs.ts).
+export const NON_UNIQUE = 'nonunique'
+export const GEAR = ['weapon', 'armour', 'accessory', 'jewel']
+CATEGORY_LABELS[NON_UNIQUE] = 'Rare and magic gear'
+// The exclusion picker's keys, in order.
+export const EXCLUSIONS = [NON_UNIQUE, ...CATEGORIES]
+export const cleanExclusions = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && EXCLUSIONS.includes(x)))] : []
+// Unique and foil unique.
+const UNIQUE_FRAMES = [3, 9]
+// An item the left-out list keeps out of the sync and the totals.
+export function leftOut (i: { category?: string, frameType?: number }, excluded: string[]): boolean {
+  if (!i.category) return false
+  if (excluded.includes(i.category)) return true
+  return excluded.includes(NON_UNIQUE) && GEAR.includes(i.category) && !UNIQUE_FRAMES.includes(i.frameType ?? -1)
+}
 // Currency has none: its plain orbs aren't in any sub-category, so splitting
 // by them would lose those.
 export const SUB_CATEGORIES: Record<string, string[]> = {
@@ -234,6 +250,11 @@ export function splitBucket (b: Bucket): Bucket[] {
   if (max != null && (max - min < 0.02 || mid <= min || mid >= max)) return []
   return [{ ...b, price: { min, max: mid } }, { ...b, price: max == null ? { min: mid } : { min: mid, max } }]
 }
+
+// A top category's first search: gear asks for uniques only while rare and
+// magic gear are left out (rarity set, so splitBucket never splits by it).
+export const startBucket = (category: string, excluded: string[]): Bucket =>
+  excluded.includes(NON_UNIQUE) && GEAR.includes(category) ? { category, rarity: 'unique' } : { category }
 
 // The top category a bucket is under; undefined: everything.
 export function topCategory (b: Bucket): string | undefined {
@@ -400,7 +421,7 @@ export class Poe2StashSync {
   private shown (r: Omit<Poe2StashReply, 'excluded'>): Poe2StashReply {
     const excluded = cleanExclusions(this.deps.exclude?.())
     if (!excluded.length) return { ...r, excluded }
-    return { ...r, items: r.items.filter(i => !i.category || !excluded.includes(i.category)), excluded }
+    return { ...r, items: r.items.filter(i => !leftOut(i, excluded)), excluded }
   }
 
   // Sync now's cooldown: MANUAL_GAP_MS after the last sync of any league
@@ -548,7 +569,7 @@ export class Poe2StashSync {
       // Left-out categories weren't listed: their items stay in the file, so
       // counting them again needs no new reads.
       const keep = whole ? new Map<string, unknown>(seen) : null
-      if (keep) for (const i of cache.items) if (i.category && excluded.includes(i.category)) keep.set(i.id, true)
+      if (keep) for (const i of cache.items) if (leftOut(i, excluded)) keep.set(i.id, true)
       cache.items = mergeItems(cache.items, fresh, keep)
       if (whole) cache.listedAt = this.deps.now()
       if (rootTotal != null && complete) cache.listed = rootTotal
@@ -620,7 +641,7 @@ export class Poe2StashSync {
         // Left-out categories are never asked for: the rest one by one, and
         // their own totals (exact, apart) stand for the whole.
         let total = 0
-        for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit({ category })
+        for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
         rootTotal = complete ? total : null
       }
       // Calls left: read again your priced items (every sync), then what was

@@ -22,6 +22,9 @@ export interface AppPrefs {
   poe2StashSync: boolean
   // Trade site categories PoE 2 stash sync leaves out (poe2-stash-sync.ts CATEGORIES).
   poe2StashExclude: string[]
+  // The player changed poe2StashExclude. Until then it is the default (rare
+  // and magic gear left out); a non-empty list saved before this flag was a choice.
+  poe2StashExcludeChosen: boolean
   // The Claude link (claude-link/index.ts) listens on 127.0.0.1. Off by default.
   claudeLink: boolean
   // Draw the overlay with the graphics card (needs a restart). On by default
@@ -50,7 +53,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: [], claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
@@ -74,6 +77,10 @@ export function appPrefs (): AppPrefs {
       if (isGame(saved?.lastGame)) prefs.lastGame = saved.lastGame
       if (Array.isArray(saved?.poe2StashExclude)) prefs.poe2StashExclude = saved.poe2StashExclude.filter((x): x is string => typeof x === 'string')
       if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
+      if (!prefs.poe2StashExcludeChosen) {
+        if (prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
+        else prefs.poe2StashExclude = [...DEFAULTS.poe2StashExclude]
+      }
       // PoE 2 was never the default, so a saved 'poe2' is a pick.
       if (prefs.game === 'poe2') prefs.gameChosen = true
       if (!prefs.gameChosen) prefs.game = DEFAULTS.game
@@ -91,7 +98,10 @@ export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
   }
   if (isGameChoice(patch.game)) next.game = patch.game
   if (isGame(patch.lastGame)) next.lastGame = patch.lastGame
-  if (Array.isArray(patch.poe2StashExclude)) next.poe2StashExclude = patch.poe2StashExclude.filter((x): x is string => typeof x === 'string')
+  if (Array.isArray(patch.poe2StashExclude)) {
+    next.poe2StashExclude = patch.poe2StashExclude.filter((x): x is string => typeof x === 'string')
+    next.poe2StashExcludeChosen = true
+  }
   if (typeof patch.gpuDrawing === 'boolean') next.gpuDrawingChosen = true
   if (isGameChoice(patch.game)) next.gameChosen = true
   prefs = next

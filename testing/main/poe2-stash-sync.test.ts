@@ -9,7 +9,7 @@ import os from 'os'
 import path from 'path'
 import {
   AUTO_EVERY_MS, CATEGORIES, FETCH_LIMITS, MANUAL_GAP_MS, MAX_FETCHES, Poe2StashSync, SEARCH_LIMITS,
-  entersHubArea, mergeItems, parseFetch, parseSearch, searchBody, splitBucket
+  EXCLUSIONS, cleanExclusions, entersHubArea, mergeItems, parseFetch, parseSearch, searchBody, splitBucket, startBucket
 } from '../../main/src/woke/personal/poe2-stash-sync'
 import type { Bucket, Poe2StashItem, Poe2StashProgress, Poe2StashReply } from '../../main/src/woke/personal/poe2-stash-sync'
 import { RateLimiter } from '../../main/src/woke/personal/rate-limit'
@@ -140,7 +140,9 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
       const ids = decodeURIComponent(url.split('/fetch/')[1].split('?')[0]).split(',')
       const result = ids.map(id => {
         const it = site.items.find(i => i.id === id)!
-        return { ...TEMPLATE, id, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 }, ...(it.price != null ? { price: { type: '~b/o', amount: it.price, currency: 'exalted' } } : {}) } }
+        // The item's rarity as the site sends it (frameType 3: unique).
+        const frameType = it.rarity === 'unique' ? 3 : it.rarity === 'rare' ? 2 : it.rarity === 'magic' ? 1 : 0
+        return { ...TEMPLATE, id, item: { ...TEMPLATE.item, frameType }, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 }, ...(it.price != null ? { price: { type: '~b/o', amount: it.price, currency: 'exalted' } } : {}) } }
       })
       return reply(200, JSON.stringify({ result }))
     },
@@ -407,6 +409,50 @@ describe('left-out categories', () => {
     expect(r.items.every(i => i.category === 'gem')).toBe(true)
     const file = fs.readdirSync(s.dir).find(f => !f.startsWith('_'))!
     expect((JSON.parse(fs.readFileSync(path.join(s.dir, file), 'utf8')) as { items: Poe2StashItem[] }).items.filter(i => i.category === 'accessory')).toHaveLength(60)
+  })
+})
+
+describe('rare and magic gear left out (the default)', () => {
+  it('searches gear for uniques only, reads no other gear, and still counts the rest', async () => {
+    const site = makeSite(60)
+    for (let i = 0; i < 20; i++) site.items.push({ ...item(`orb${i}`, i), sub: 'currency', rarity: '' })
+    for (let i = 0; i < 5; i++) site.items.push({ ...item(`way${i}`, i), sub: 'map.waystone', rarity: 'normal' })
+    const s = setup(site, { exclude: () => ['nonunique'] })
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // Every gear search asks for uniques; nothing asks for the whole stash.
+    expect(s.posts.some(b => !b.category)).toBe(false)
+    const gear = s.posts.filter(b => /^(weapon|armour|accessory|jewel)/.test(b.category ?? ''))
+    expect(gear.length).toBeGreaterThan(0)
+    expect(gear.every(b => b.rarity === 'unique')).toBe(true)
+    const uniques = site.items.filter(i => i.sub.startsWith('accessory') && i.rarity === 'unique').map(i => i.id)
+    const fetched = s.gets.flatMap(u => decodeURIComponent(u.split('/fetch/')[1].split('?')[0]).split(','))
+    expect(fetched.filter(id => id.startsWith('id')).sort()).toEqual(uniques.sort())
+    // Uniques, currency and waystones: counted. Normal waystones aren't gear.
+    expect(r.items).toHaveLength(uniques.length + 25)
+    expect(r.excluded).toEqual(['nonunique'])
+  })
+
+  it('hides rare gear read before at once, and keeps it in the file', async () => {
+    let exclude: string[] = []
+    const site = makeSite(24)
+    const s = setup(site, { exclude: () => exclude })
+    expect((await s.sync.read(LEAGUE, ACCOUNT, 'manual')).items).toHaveLength(24)
+    exclude = ['nonunique']
+    const shown = await s.sync.read(LEAGUE, ACCOUNT, 'none')
+    expect(shown.items.map(i => i.frameType)).toEqual(shown.items.map(() => 3))
+    expect(shown.items).toHaveLength(site.items.filter(i => i.rarity === 'unique').length)
+    s.advance(MANUAL_GAP_MS + 60 * 60 * 1000)
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const file = fs.readdirSync(s.dir).find(f => !f.startsWith('_'))!
+    expect((JSON.parse(fs.readFileSync(path.join(s.dir, file), 'utf8')) as { items: Poe2StashItem[] }).items).toHaveLength(24)
+  })
+
+  it('is offered first in the picker and survives cleaning', () => {
+    expect(EXCLUSIONS[0]).toBe('nonunique')
+    expect(cleanExclusions(['nonunique', 'gem', 'x'])).toEqual(['nonunique', 'gem'])
+    expect(startBucket('weapon', ['nonunique'])).toEqual({ category: 'weapon', rarity: 'unique' })
+    expect(startBucket('currency', ['nonunique'])).toEqual({ category: 'currency' })
+    expect(startBucket('weapon', [])).toEqual({ category: 'weapon' })
   })
 })
 

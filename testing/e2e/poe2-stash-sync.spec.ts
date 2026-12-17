@@ -66,6 +66,11 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   // Item types left out are never searched: only the three this stash has
   // stay in (each search waits 5 s, to go easy on the site).
   const chips = settings.locator('[data-poe2-stash-exclude]')
+  // Rare and magic gear is left out by default: counted again here, so the
+  // fixture's rare rings count.
+  await expect(chips.locator('[data-exclude="nonunique"]')).toHaveAttribute('aria-pressed', 'true')
+  await chips.locator('[data-exclude="nonunique"]').click()
+  await expect(chips.locator('[data-exclude="nonunique"]')).toHaveAttribute('aria-pressed', 'false')
   for (const key of LEFT_OUT) {
     await chips.locator(`[data-exclude="${key}"]`).click()
     await expect(chips.locator(`[data-exclude="${key}"]`)).toHaveAttribute('aria-pressed', 'true')
