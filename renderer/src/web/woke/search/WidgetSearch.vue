@@ -76,7 +76,7 @@
                 <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span class="w-dim ml-1">{{ section.more ? `${e.sub} · show` : e.sub }}</span>
               </button>
               <span v-else :class="$style.line" class="w-line">
-              <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
+              <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : e.kind === 'lookup' && e.card.notItem ? e.card.notItem : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
                 :data-selected="e === selected || undefined" @click="e.kind === 'again' ? runAgain(e) : selected = e" @dblclick="onDouble(e)">
                 <WIcon v-if="e.kind === 'price'" :src="ninjaIcon(e.group.type, e.group.name) ?? ninjaArt(e.group.type, e.group.name)" size="md" />
                 <WIcon v-else-if="e.kind === 'item'" :src="e.info.icon" size="md" />
@@ -477,6 +477,7 @@ function tipOf (entry: Entry) {
   if (entry.kind === 'price') return groupTip(entry.group)
   if (entry.kind === 'item') return { name: entry.info.refName }
   // A card about an item (a Viscera, a gem, a div card) shows that item.
+  if (entry.kind === 'lookup' && entry.card.notItem) return null
   if (entry.kind === 'lookup') return entry.card.tip ?? itemRefFromName(entry.card.title ?? entry.card.name)
   // A past search that is an item's name shows that item.
   if (entry.kind === 'again') return itemRefFromName(entry.name)
