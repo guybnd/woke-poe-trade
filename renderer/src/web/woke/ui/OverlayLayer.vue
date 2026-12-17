@@ -206,11 +206,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .hl .sq { border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
 .lit .sq { background: var(--w-accent-soft); border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
 .danger .sq { color: var(--w-down); }
-.sq :global(.w-menu-dot) { font-size: 4px; opacity: .6; }
+.sq :global(.w-menu-dot) { font-size: calc(4px * var(--w-text-scale, 1)); opacity: .6; }
 .note { color: var(--w-dim); font-size: var(--w-fs-sm, var(--w-fs-md)); }
 /* A number the row sets, boxed so they line up down the menu. */
 .val {
-  flex: none; min-width: 2.6em; text-align: center; padding: 0 6px; line-height: 18px; border-radius: 2px;
+  flex: none; min-width: 2.6em; text-align: center; padding: 0 6px; line-height: calc(18px * var(--w-text-scale, 1)); border-radius: 2px;
   border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 70%, transparent);
   background: var(--w-well, var(--w-panel-2)); color: var(--w-gold-hi, var(--w-fg)); font-weight: 600;
 }

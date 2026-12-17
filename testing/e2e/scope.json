@@ -69,8 +69,7 @@
   "menu-look.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/price-insight/",
-   "renderer/src/web/woke/ui/"
+   "renderer/src/web/woke/price-insight/"
   ],
   "chart-patch-marks.spec.ts": [
    "renderer/src/parser/",

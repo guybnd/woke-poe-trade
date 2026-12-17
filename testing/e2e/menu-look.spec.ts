@@ -8,9 +8,9 @@ const SLOW = { timeout: 20_000 }
 
 async function modMenu (overlay: Overlay, shot: string) {
   const panel = overlay.widget('price-check')
-  const bar = panel.locator('[data-roll-slider]:visible').first()
-  await expect(bar).toBeVisible(SLOW)
-  const row = panel.locator('[data-pc-mod]', { has: bar }).first()
+  // A rolled line both items have: the total life.
+  const row = panel.locator('[data-pc-mod]', { hasText: /maximum Life/ }).first()
+  await expect(row).toBeVisible(SLOW)
   await row.locator('.w-pc-modtext, .search-text').first().click({ button: 'right' })
   const menu = overlay.page.getByRole('menu')
   await expect(menu).toBeVisible()
