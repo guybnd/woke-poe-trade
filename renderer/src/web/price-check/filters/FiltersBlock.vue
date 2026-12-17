@@ -480,8 +480,9 @@ export default defineComponent({
         const row = (e.target as HTMLElement).closest<HTMLElement>('[data-stat-row]')
         const filter = row && filteredStats.value[Number(row.dataset.statRow)]
         if (!actions || !filter || filter.group) return
-        // Typing in a min or max keeps the usual text menu.
-        if ((e.target as HTMLElement).closest('input')) return
+        // Typing in a min or max keeps the usual text menu; the roll bar's
+        // right button sets the max.
+        if ((e.target as HTMLElement).closest('input, [data-roll-slider]')) return
         e.preventDefault()
         actions.menu(e, filter).catch(() => {})
       },

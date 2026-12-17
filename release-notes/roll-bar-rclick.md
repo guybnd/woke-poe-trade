@@ -1,0 +1,1 @@
+- Price check: a right-click anywhere on a mod's roll bar strip (its numbers and just above or below the bar) now sets the max, instead of opening the mod menu.

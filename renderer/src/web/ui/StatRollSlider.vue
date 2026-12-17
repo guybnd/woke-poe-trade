@@ -1,8 +1,11 @@
 <template>
-  <div :class="[$style.root, $style[state.mode]]"
-    @contextmenu.prevent>
+  <!-- The whole strip takes a click, not only the 10 px bar: the numbers and the
+       space around the bar too, so a right-click for the max never misses into the
+       row's menu (Guy, 2026-12-17). -->
+  <div :class="[$style.root, $style[state.mode]]" data-roll-slider
+    @mousedown="handleMousedown" @contextmenu.prevent>
     <span :class="[$style.bound, { [$style.inclusive]: state.minInclusive }]">{{ bounds.min }}</span>
-    <div :class="$style.track" ref="rootEl" @mousedown="handleMousedown">
+    <div :class="$style.track" ref="rootEl">
       <div v-for="(band, i) of bands" :key="i" :class="$style.catBand" data-catalyst-band
         :style="{ left: `${band.left}%`, right: `${band.right}%` }" />
       <div v-if="state.mode !== 'none'"
@@ -140,6 +143,12 @@ export default defineComponent({
   display: flex;
   align-items: center;
   gap: 6px;
+  /* A taller target than it looks: 6 px more above and below, given back by
+     the margin so nothing around it moves. */
+  padding: 6px 0;
+  margin-top: -6px;
+  margin-bottom: -6px;
+  cursor: pointer;
   min-width: 6rem;
   font-family: var(--w-body);
   font-size: var(--w-fs-xs);
