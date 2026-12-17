@@ -1,23 +1,23 @@
 // Builds the item tooltip data in public/data/tips (English only). Run it once
 // a league, or after a patch adds items:
 //
-//   npm run tip-data -- Allflame
+//   npm run tip-data -- Allflame              (a new patch: poe.ninja's text replaces the old)
+//   npm run tip-data -- Allflame --add-only   (mid-league: only adds uniques the file lacks)
 //
 // Source: poe.ninja, for unique mods, flavour text and Foulborn variants,
 // from the league given, then Standard for uniques it has no listing of.
 // Gem, base and currency tooltips come from the game's own files instead:
 // scripts/build-gem-tips.mjs and scripts/build-base-tips.mjs.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/tips')
 const LEAGUE = process.argv[2]
-if (!LEAGUE) throw new Error('Usage: npm run tip-data -- <league name>, e.g. Allflame')
 
 const UA = 'woke-poe-trade tip-data'
-const UNIQUE_TYPES = ['UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueMap', 'UniqueRelic', 'UniqueTincture']
+const UNIQUE_TYPES = ['UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueMap', 'UniqueRelic', 'UniqueTincture', 'UniqueIdol']
 async function getJson (url) {
   const res = await fetch(url, { headers: { 'User-Agent': UA } })
   if (!res.ok) throw new Error(`${res.status} from ${url}`)
@@ -61,7 +61,24 @@ function compactUnique (entry) {
   return { b: entry.b, ...(entry.f ? { f: entry.f } : {}), v }
 }
 
+// Folds the file being replaced into a fresh poe.ninja build, in place.
+// A unique the app knows that poe.ninja lists in neither league keeps its old
+// text, so a rebuild never loses a tooltip. With addOnly (`--add-only`, for a
+// mid-league top-up) every old entry wins: poe.ninja's ranges come from
+// current listings and its mod lists are sometimes short, so a full rebuild is
+// for a new patch only. New entries with no mod lines are dropped either way.
+const hasMods = (entry) => entry?.v.some(r => r.i?.length || r.e?.length || r.m?.length)
+export function mergeUniques (uniques, previous, appUniques, { addOnly = false } = {}) {
+  for (const [name, entry] of Object.entries(uniques)) if (!hasMods(entry)) delete uniques[name]
+  for (const [name, entry] of Object.entries(previous)) {
+    // A top-up still fills an old entry that had no mod lines.
+    if (addOnly ? !(uniques[name] && !hasMods(entry)) : !uniques[name] && appUniques.has(name)) uniques[name] = entry
+  }
+  return uniques
+}
+
 async function main () {
+  if (!LEAGUE) throw new Error('Usage: npm run tip-data -- <league name> [--add-only], e.g. Allflame')
   const items = appItems()
   // ---- uniques ----
   const ninja = await ninjaUniques(LEAGUE)
@@ -71,6 +88,9 @@ async function main () {
   const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1))
   const uniques = {}
   for (const [name, entry] of ninja) uniques[name] = compactUnique(entry)
+  const prevFile = join(OUT, 'uniques.json')
+  const previous = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, 'utf8')) : {}
+  mergeUniques(uniques, previous, appUniques, { addOnly: process.argv.includes('--add-only') })
 
   mkdirSync(OUT, { recursive: true })
   const write = (file, data) => {
@@ -82,4 +102,4 @@ async function main () {
   console.log(`Uniques in the app with no text: ${[...appUniques].filter(n => !uniques[n]).join(', ') || 'none'}`)
 }
 
-await main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main()

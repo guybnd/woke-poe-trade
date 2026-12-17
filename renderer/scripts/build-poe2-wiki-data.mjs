@@ -212,6 +212,24 @@ export function buildUniques (rows) {
 
 const GEM_CLASS = { 'Active Skill Gem': 'active', 'Support Skill Gem': 'support', 'Meta Skill Gem': 'meta' }
 
+// A unique the game still has (en/items.ndjson) but the wiki no longer lists
+// under that name (renamed pages: "Horns of Bynden", "Vow of Noama") keeps
+// its entry from the file being replaced, so a rebuild never loses a tooltip.
+export function keepInGame (uniques, previous, inGame) {
+  const kept = []
+  for (const [name, row] of Object.entries(previous ?? {})) {
+    if (!uniques[name] && inGame.has(name)) { uniques[name] = row; kept.push(name) }
+  }
+  return kept
+}
+
+function inGameUniques () {
+  const file = join(OUT, 'en/items.ndjson')
+  if (!existsSync(file)) return new Set()
+  return new Set(readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+    .filter(i => i.namespace === 'UNIQUE').map(i => i.name))
+}
+
 // Gem rows (items joined to skill_gems) by name.
 export function buildGems (rows) {
   const gems = {}
@@ -478,7 +496,15 @@ async function main () {
     where: 'rarity_id="unique"',
     order_by: 'name'
   })
-  const uniques = buildUniques(itemRows)
+  const built = buildUniques(itemRows)
+  const uniquesFile = join(OUT, 'uniques.json')
+  const previous = existsSync(uniquesFile) ? JSON.parse(readFileSync(uniquesFile, 'utf8')).uniques : {}
+  const inGame = inGameUniques()
+  const kept = keepInGame(built, previous, inGame)
+  if (kept.length) console.log(`kept from the last build, not on the wiki under that name (${kept.length}): ${kept.join(', ')}`)
+  const uniques = Object.fromEntries(Object.entries(built).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+  const noTip = [...inGame].filter(n => !uniques[n])
+  if (noTip.length) console.log(`in game with no wiki entry, no tooltip mods (${noTip.length}): ${noTip.join(', ')}`)
   writeFileSync(join(OUT, 'uniques.json'), `{\n${writeKeyed(head, 'uniques', uniques)}\n}\n`)
 
   // item-text.json is the game's (build-poe2-item-text.mjs): the wiki's
