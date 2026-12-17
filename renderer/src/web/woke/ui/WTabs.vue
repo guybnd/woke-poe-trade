@@ -3,7 +3,7 @@
     <button v-for="opt in options" :key="opt.value" type="button" role="tab"
       :aria-selected="opt.value === modelValue" :data-tab="opt.value"
       :class="[$style.tab, { [$style.active]: opt.value === modelValue, [$style.tinted]: !!opt.colour }]"
-      :style="opt.colour ? { '--tab-colour': opt.colour } : undefined" :title="opt.title"
+      :style="opt.colour ? { '--tab-colour': opt.colour } : undefined" :title="opt.title" v-item-tip="opt.tip"
       @click="emit('update:modelValue', opt.value)">
       {{ opt.label }}<span v-if="opt.count != null" :class="$style.count">{{ opt.count }}</span>
     </button>
@@ -11,10 +11,14 @@
 </template>
 
 <script setup lang="ts">
+import { vItemTip } from './tooltip/item-tip'
+import type { ItemTipRef } from './tooltip/item-tip'
+
 defineProps<{
   modelValue: string
-  // colour: a stash tab's own colour, as a strip along its top. title: a hover note.
-  options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string }>
+  // colour: a stash tab's own colour, as a strip along its top. title: a hover
+  // note. tip: a tab named after an item shows its item tooltip.
+  options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef }>
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>

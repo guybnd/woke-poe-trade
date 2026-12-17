@@ -167,7 +167,9 @@ const poe2 = computed(() => activeGame.value === 'poe2')
 // ---- tabs: one per jewel; a tab the game in use lacks shows Megalomaniac ----
 const TAB_LABEL: Record<JewelTab, string> = GOTO_TARGETS['woke-megalo']
 const tab = computed<JewelTab>(() => jewelTabs(poe2.value).includes(config.tab) ? config.tab : 'megalo')
-const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t] })))
+// Each tab names its jewel, so it shows that jewel's item tooltip.
+const TAB_ITEM: Record<JewelTab, string> = { megalo: 'Megalomaniac', forbidden: FLAME, pale: PALE_NAME }
+const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t], tip: { name: TAB_ITEM[t] } })))
 const tabIcon = computed(() => (tab.value === 'forbidden' ? itemArt({ name: FLAME }) : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : null) ?? '/images/art/o-eternal.png')
 // The Forbidden tab keeps its saved state (source, class) in the old Forbidden
 // pair finder's config, which every config has.

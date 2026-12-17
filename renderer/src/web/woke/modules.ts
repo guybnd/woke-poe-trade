@@ -153,7 +153,7 @@ export const PRESETS: Preset[] = [
 // Woke's own config version, kept apart from APT's configVersion (that one
 // stays upstream's numbering). Raise it with a fix-up in Config.ts that
 // mustn't run twice.
-export const WOKE_CONFIG_VERSION = 4
+export const WOKE_CONFIG_VERSION = 5
 
 export interface WokeModulesConfig {
   setupDone: boolean
@@ -355,7 +355,8 @@ export function renameOldDefaultTitles (widgets: Array<{ wmType: string, wmTitle
 }
 
 export function ensureWokeConfig<T extends ConfigLike> (config: T): T & { woke: WokeModulesConfig } {
-  config.woke ??= { setupDone: false, off: presetOff(PRESETS.find(p => p.id === FIRST_PRESET)!) }
+  // A new config needs none of Config.ts's one-time upgrades.
+  config.woke ??= { setupDone: false, version: WOKE_CONFIG_VERSION, off: presetOff(PRESETS.find(p => p.id === FIRST_PRESET)!) }
   return config as T & { woke: WokeModulesConfig }
 }
 

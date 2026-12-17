@@ -580,17 +580,6 @@ function upgradeConfig (_config: Config): Config {
   for (const w of config.widgets) {
     if (w.wmType === MEGALO_TYPE && w.wmFlags.includes('menu::skip')) w.wmFlags = w.wmFlags.filter((f: string) => f !== 'menu::skip')
   }
-  // woke: the Forbidden pair finder is now the Jewel searcher's Forbidden tab
-  // (the Megalomaniac searcher grew tabs). Someone with the Megalomaniac
-  // searcher off but the Forbidden finder on keeps it: the Jewel searcher
-  // comes on. 'forbidden' then goes in the off list, which no tool reads, so
-  // this runs once and a later "off" sticks.
-  {
-    const woke = (config as unknown as { woke?: WokeModulesConfig }).woke
-    if (woke?.off?.includes('megalo') && !woke.off.includes('forbidden')) {
-      woke.off = [...woke.off.filter(id => id !== 'megalo'), 'forbidden']
-    }
-  }
   // woke: the search hotkey. A key you already use elsewhere isn't taken over.
   {
     const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
@@ -658,6 +647,13 @@ function upgradeConfig (_config: Config): Config {
   // A config with no woke block (APT's own) has never had a Map scan window.
   if (modules.woke && (modules.woke.version ?? 0) < 4) {
     foldMapScan(config as unknown as Parameters<typeof foldMapScan>[0])
+  }
+  // woke: the Forbidden pair finder is the Jewel searcher's Forbidden tab now
+  // (the Megalomaniac searcher grew tabs). Someone who had the Megalomaniac
+  // searcher off but the Forbidden finder on keeps the finder: the Jewel
+  // searcher comes on, once.
+  if (modules.woke && (modules.woke.version ?? 0) < 5 && modules.woke.off.includes('megalo') && !modules.woke.off.includes('forbidden')) {
+    modules.woke.off = modules.woke.off.filter(id => id !== 'megalo')
   }
   // woke: each tool has one name now.
   renameOldDefaultTitles(config.widgets as Array<{ wmType: string, wmTitle?: string }>)
