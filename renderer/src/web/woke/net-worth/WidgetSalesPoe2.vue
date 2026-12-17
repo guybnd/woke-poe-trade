@@ -35,7 +35,7 @@
             <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </SalesView>
-        <div v-if="league && poe2StashOn === false && isElectron" :class="$style.hint" data-poe2-sync-hint>
+        <div v-if="league && signedIn !== false && poe2StashOn === false && isElectron" :class="$style.hint" data-poe2-sync-hint>
           <span>Count your public stash tabs too, read from the trade site.</span>
           <WButton size="sm" icon="fas fa-cog" data-poe2-sync-hint-open @click="openSettingsPage(wm, 'Net worth')">Turn on stash sync</WButton>
         </div>

@@ -23,7 +23,8 @@ export interface AppPrefs {
   // Trade site categories PoE 2 stash sync leaves out (poe2-stash-sync.ts CATEGORIES).
   poe2StashExclude: string[]
   // The player changed poe2StashExclude. Until then it is the default (rare
-  // and magic gear left out); a non-empty list saved before this flag was a choice.
+  // and magic gear left out), so a new default reaches it; a non-empty list
+  // in a file saved before this flag existed was a choice.
   poe2StashExcludeChosen: boolean
   // The Claude link (claude-link/index.ts) listens on 127.0.0.1. Off by default.
   claudeLink: boolean
@@ -78,7 +79,8 @@ export function appPrefs (): AppPrefs {
       if (Array.isArray(saved?.poe2StashExclude)) prefs.poe2StashExclude = saved.poe2StashExclude.filter((x): x is string => typeof x === 'string')
       if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
       if (!prefs.poe2StashExcludeChosen) {
-        if (prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
+        const beforeFlag = typeof saved?.poe2StashExcludeChosen !== 'boolean'
+        if (beforeFlag && prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
         else prefs.poe2StashExclude = [...DEFAULTS.poe2StashExclude]
       }
       // PoE 2 was never the default, so a saved 'poe2' is a pick.

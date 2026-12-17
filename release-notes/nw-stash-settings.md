@@ -1,1 +1,1 @@
-- PoE 2 Net worth: stash sync's switch is now on Settings › Net worth too, the Sales view offers to turn it on, and rare and magic weapons, armour, jewellery and jewels are left out by default (uniques still count).
+- PoE 2 Net worth: stash sync's switch is now on Settings › Net worth too, the Sales view offers to turn it on, and rare and magic weapons, armour, jewellery and jewels are left out by default (uniques still count). A list you changed yourself stays as it was; an empty list saved by an older version gets the new default.

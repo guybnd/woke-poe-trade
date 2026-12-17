@@ -55,6 +55,14 @@ describe('PoE 2 stash sync left-out list default', () => {
     expect(p.appPrefs().poe2StashExcludeChosen).toBe(true)
   })
 
+  it('a later save of another pref keeps the list the default, not a choice', async () => {
+    const first = await load()
+    first.setAppPrefs({ autoUpdate: false })
+    const again = await load()
+    expect(again.appPrefs().poe2StashExclude).toEqual(['nonunique'])
+    expect(again.appPrefs().poe2StashExcludeChosen).toBe(false)
+  })
+
   it('keeps an empty list once the player cleared it, across starts', async () => {
     const first = await load()
     first.setAppPrefs({ poe2StashExclude: [] })
