@@ -85,7 +85,8 @@ export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: numbe
       const f = filterAt(el)
       if (!paintable(f) || f.disabled === !value) continue
       const toggle = el.classList.contains('w-poe-line') ? el : el.querySelector<HTMLElement>('.w-pc-check')
-      toggle?.click()
+      // detail 1: a row's toggle ignores clicks that no pointer made (Enter on a button).
+      toggle?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
     }
     // The release may land back on a row: its click would undo that row.
     swallowClick = true
