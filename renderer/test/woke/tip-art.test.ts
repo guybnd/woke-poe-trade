@@ -14,9 +14,10 @@ describe('tooltip art per game', () => {
     expect(artName('unique', true)).toBe('relic')
   })
 
-  it('PoE 2: its own art for uniques, rares and the rest, one line and two; a gem has none (the skill tooltip)', () => {
+  it('PoE 2: its own art for uniques, rares and the rest, one line and two; a gem has no bar but the skill tooltip's green divider', () => {
     expect(headerArt('gem-b', false, { poe2: true })).toBeUndefined()
-    expect(separatorArt('gem-b', { poe2: true })).toBeUndefined()
+    expect(separatorArt('gem-b', { poe2: true })).toBe('url(/images/item-frame/poe2/skill-divider.png)')
+    expect(exists(files(separatorArt('gem-b', { poe2: true })!)[0])).toBe(true)
     for (const frame of ['unique', 'rare', 'magic', 'normal', 'currency', 'quest']) {
       for (const double of [false, true]) {
         const art = headerArt(frame, double, { poe2: true })!
