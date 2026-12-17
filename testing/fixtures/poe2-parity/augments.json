@@ -1847,6 +1847,11 @@
    "Wand"
   ]
  },
+ "Legacy of Aegis Aurora": {
+  "5% Chance to Block": [
+   "Shield"
+  ]
+ },
  "Legacy of Alkem Eira": {
   "30% of damage Blocked is Recouped as Mana": [
    "Shield"
@@ -2002,6 +2007,11 @@
    "Helmet"
   ]
  },
+ "Legacy of Ervig's Cane": {
+  "Enemies you Heavy Stun are permanently Crushed": [
+   "Staff"
+  ]
+ },
  "Legacy of Eyes of the Runefather": {
   "Off-hand Hits inflict Runefather's Challenge": [
    "Shield"
@@ -2031,6 +2041,11 @@
  "Legacy of Gatecrasher": {
   "Physical Damage from Hits also Contributes to Shock Chance": [
    "Crossbow"
+  ]
+ },
+ "Legacy of Greentusk": {
+  "Parried Debuff lasts for an additional 1 seconds": [
+   "One Hand Sword"
   ]
  },
  "Legacy of Greymake": {
@@ -2146,6 +2161,11 @@
  "Legacy of Serle's Grit": {
   "Maximum Quality is 40%": [
    "One Hand Mace"
+  ]
+ },
+ "Legacy of Seske's Spoon": {
+  "Hits Daze enemies that are on full life": [
+   "Dagger"
   ]
  },
  "Legacy of Shiversting": {
