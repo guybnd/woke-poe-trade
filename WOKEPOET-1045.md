@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1045
 title: 'Loot filter: price-driven chancing bases (PoE 1 + PoE 2)'
-status: Todo
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -62,8 +62,22 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-17T06:46:57.334Z'
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-17T07:19:09.767Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-17t07-19-09-767z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-17T07:19:09.767Z'
 swimlane: null
 needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-17T07:19:09.767Z'
+  expiresAt: '2026-12-17T07:49:09.767Z'
 ---
 > **TL;DR:** In our own filter, replace NeverSink's fixed chancing list with a price-driven one: a normal base shows as a chancing base when the chance-weighted average of the uniques it can become is 2 div or more.
 
