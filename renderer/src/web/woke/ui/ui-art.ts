@@ -19,12 +19,14 @@ const isArt = (v: string | null): v is UiArt => !!v && UI_ARTS.some(a => a.value
 // earlier pick made before the split, unless that was PoE 1's art (the old
 // default for both games, so most likely never picked).
 const poe1Art = storedPref<UiArt>('woke.uiArt', v => isArt(v) ? v : 'poe1')
-const poe2Art = storedPref<UiArt>('woke.uiArt.poe2', v => {
-  if (isArt(v)) return v
-  let old: string | null = null
-  try { old = localStorage.getItem('woke.uiArt') } catch {}
-  return isArt(old) && old !== 'poe1' ? old : 'poe2'
-})
+// Settled once and saved, so PoE 2's pick never follows PoE 1's key afterwards.
+try {
+  if (localStorage.getItem('woke.uiArt.poe2') == null) {
+    const old = localStorage.getItem('woke.uiArt')
+    localStorage.setItem('woke.uiArt.poe2', isArt(old) && old !== 'poe1' ? old : 'poe2')
+  }
+} catch {}
+const poe2Art = storedPref<UiArt>('woke.uiArt.poe2', v => isArt(v) ? v : 'poe2')
 
 /** The game this window's art pick belongs to; game.ts sets it at startup. */
 export const artGame = shallowRef<'poe1' | 'poe2'>('poe1')

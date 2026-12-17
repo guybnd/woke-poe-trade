@@ -41,11 +41,22 @@ describe('ui art per game', () => {
     let m = await fresh()
     m.artGame.value = 'poe2'
     expect(m.uiArt.value).toBe('simple')
+    store.clear()
     store.set('woke.uiArt', 'poe1')
     m = await fresh()
     m.artGame.value = 'poe2'
     expect(m.uiArt.value).toBe('poe2')
     m.artGame.value = 'poe1'
     expect(m.uiArt.value).toBe('poe1')
+  })
+
+  it('a later PoE 1 pick does not leak into PoE 2', async () => {
+    let m = await fresh()
+    m.uiArt.value = 'simple'
+    await nextTick()
+    expect(store.get('woke.uiArt')).toBe('simple')
+    m = await fresh()
+    m.artGame.value = 'poe2'
+    expect(m.uiArt.value).toBe('poe2')
   })
 })
