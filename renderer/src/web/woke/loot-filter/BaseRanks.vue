@@ -563,6 +563,8 @@ function dropOwnRank (name: string) {
 .choices { justify-self: end; }
 .choices > button { min-width: 24px; justify-content: center; padding: 0 4px !important; }
 .choices > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--c) !important; }
+/* The picked switch's glow bar takes the lane colour (controls.css). */
+.choices > button[aria-pressed="true"]::after { background: linear-gradient(90deg, transparent, var(--c) 20%, var(--c) 80%, transparent) !important; box-shadow: 0 0 6px var(--c) !important; }
 .more { margin: 4px 8px; padding: 2px 10px; border: 1px dashed #3a3026; background: none; color: var(--w-gold-hi, #e6c98a); cursor: pointer; }
 .marq { position: fixed; z-index: 50; border: 1px solid var(--w-gold-hi, #e6c98a); background: rgb(230 200 138 / 12%); pointer-events: none; }
 .dragGhost { position: fixed; top: -100px; left: 0; padding: 3px 8px; border: 1px solid var(--w-accent, #e0b860); border-radius: var(--w-r-sm); background: var(--w-panel, #1a1714); color: var(--w-text, #e8dcc0); font-size: var(--w-fs-xs); }

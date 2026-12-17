@@ -54,10 +54,14 @@ export function groupAmount (text: string): string {
   return text.replace(/\B(?=(\d{3})+$)/g, ',')
 }
 
-// Decided on the rounded chaos, so 199.6c with divine at 200 reads "1 div",
-// not "200 c".
+// Decided on the price and the divine both rounded as shown, so 199.6c with
+// divine at 200 reads "1 div", not "200 c", and a Divine Orb with divine at
+// 404.4 ex reads "1 div", not "404 ex". With a small divine (PoE 2's in
+// chaos, ~15) rounding both can pass at 0.94 of one, so the divine text must
+// read at least 1 too: never "0.9 div".
 export function worthADivine (chaos: number, divine: number): boolean {
-  return Math.abs(+formatAmount(chaos)) >= divine
+  const abs = Math.abs(chaos)
+  return +formatAmount(abs) >= +formatAmount(divine) && +formatAmount(abs / divine) >= 1
 }
 
 // "45 c" or "1.5 div": divines once it's worth at least one (or when `unit`

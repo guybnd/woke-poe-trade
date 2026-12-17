@@ -18,35 +18,6 @@
     <div v-if="item" :class="$style.page" @contextmenu.prevent="letGo">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
       <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :opens="opensAt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
-      <!-- Undo, redo, and every step so far -->
-      <div :class="$style.bar">
-        <!-- History (Guy, 17 Dec, pick A): arrows, then the steps themselves.
-             The flag is your item; steps ahead of you dim until you press anew. -->
-        <span :class="$style.arrows">
-          <button class="w-icon-btn" :disabled="pos === 0" title="Undo (Ctrl+Z or the mouse's Back button)" aria-label="Undo" data-craft-undo @click="go(pos - 1)"><i class="fas fa-undo" /></button>
-          <button class="w-icon-btn" :disabled="pos >= steps.length - 1" title="Redo (Ctrl+Y, Ctrl+Shift+Z or the mouse's Forward button)" aria-label="Redo" data-craft-redo @click="go(pos + 1)"><i class="fas fa-redo" /></button>
-        </span>
-        <div :class="$style.steps" data-craft-steps>
-          <template v-for="(s, i) in steps" :key="i">
-            <span v-if="i" :class="[$style.link, i > pos && $style.stepAfter]" />
-            <button
-              v-item-tip="s.used ? { name: s.used } : undefined"
-              :class="[$style.step, { [$style.stepOn]: i === pos, [$style.stepAfter]: i > pos, [$style.flagStep]: !i }]"
-              :title="s.used ? undefined : i ? `${s.note}\nClick to go back to this step` : `${s.note}\nClick to go back to your item (Ctrl+Z steps back one)`"
-              :aria-label="i ? undefined : 'Back to your item'"
-              data-craft-step
-              :data-craft-reset="i ? undefined : ''"
-              @click="go(i)">
-              <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
-              <span v-if="!s.used && i">{{ s.label }}</span>
-            </button>
-          </template>
-        </div>
-        <div v-if="spent.count" class="w-dim" :class="$style.small" data-craft-spent>
-          {{ spent.count }} · <WPrice :chaos="spent.chaos" />
-        </div>
-      </div>
-
       <div :class="$style.layout">
         <!-- The currencies this item takes -->
         <div :class="$style.rail" data-craft-rail>
@@ -85,6 +56,34 @@
 
         <!-- The item as the game shows it, and the picked currency under it -->
         <div ref="leftEl" :class="$style.left" data-craft-left>
+          <!-- Undo, redo, and every step so far: atop the left column, so the right side starts at the top (Guy, 17 Dec). -->
+          <div :class="$style.bar">
+            <!-- History (Guy, 17 Dec, pick A): arrows, then the steps themselves.
+                 The flag is your item; steps ahead of you dim until you press anew. -->
+            <span :class="$style.arrows">
+              <button class="w-icon-btn" :disabled="pos === 0" title="Undo (Ctrl+Z or the mouse's Back button)" aria-label="Undo" data-craft-undo @click="go(pos - 1)"><i class="fas fa-undo" /></button>
+              <button class="w-icon-btn" :disabled="pos >= steps.length - 1" title="Redo (Ctrl+Y, Ctrl+Shift+Z or the mouse's Forward button)" aria-label="Redo" data-craft-redo @click="go(pos + 1)"><i class="fas fa-redo" /></button>
+            </span>
+            <div :class="$style.steps" data-craft-steps>
+              <template v-for="(s, i) in steps" :key="i">
+                <span v-if="i" :class="[$style.link, i > pos && $style.stepAfter]" />
+                <button
+                  v-item-tip="s.used ? { name: s.used } : undefined"
+                  :class="[$style.step, { [$style.stepOn]: i === pos, [$style.stepAfter]: i > pos, [$style.flagStep]: !i }]"
+                  :title="s.used ? undefined : i ? `${s.note}\nClick to go back to this step` : `${s.note}\nClick to go back to your item (Ctrl+Z steps back one)`"
+                  :aria-label="i ? undefined : 'Back to your item'"
+                  data-craft-step
+                  :data-craft-reset="i ? undefined : ''"
+                  @click="go(i)">
+                  <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
+                  <span v-if="!s.used && i">{{ s.label }}</span>
+                </button>
+              </template>
+            </div>
+            <div v-if="spent.count" class="w-dim" :class="$style.small" data-craft-spent>
+              {{ spent.count }} · <WPrice :chaos="spent.chaos" />
+            </div>
+          </div>
           <div
             :class="[$style.drop, held && $style.armed]"
             data-craft-drop
