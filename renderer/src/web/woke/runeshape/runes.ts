@@ -40,7 +40,7 @@ const HASH_MATCH_BITS = 8
 
 interface Combination { name: string, level: number, quantity: number, runes: string[] }
 export interface CombinationTable { combinations: Array<[string, number, number, string[]]> }
-// The game's Combinations table (public/data/poe2/runeshape-combinations.json):
+// The game's Combinations table (public/data/runeshape-combinations.json):
 // fetched when Expedition Solver starts, out of the app's JS. Until it
 // arrives no rune is named from its reward.
 const COMBOS_BY_KEY = new Map<string, Combination[]>()
@@ -60,7 +60,7 @@ export function setCombinations (table: CombinationTable | null): void {
 let loading: Promise<void> | undefined
 onSharedDataChange(() => { if (loading) { loading = undefined; loadCombinations().catch(() => {}) } })
 export function loadCombinations (): Promise<void> {
-  loading ??= fetch(dataFileUrl('poe2/runeshape-combinations.json'))
+  loading ??= fetch(dataFileUrl('runeshape-combinations.json'))
     .then(async r => {
       if (!r.ok) throw new Error(`runeshape-combinations.json: HTTP ${r.status}`)
       setCombinations(await r.json() as CombinationTable)

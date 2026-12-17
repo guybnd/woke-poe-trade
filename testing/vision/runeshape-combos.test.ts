@@ -7,7 +7,7 @@ import fs from 'fs'
 import path from 'path'
 import { createRequire } from 'module'
 import { scoreRows, setCombinations } from '../../renderer/src/web/woke/runeshape/runes'
-import comboTable from '../../renderer/public/data/poe2/runeshape-combinations.json'
+import comboTable from '../../renderer/public/data/runeshape-combinations.json'
 import type { ScannedRow } from '../../renderer/src/web/woke/runeshape/runes'
 
 // The app fetches the table after startup; here it's set up front.

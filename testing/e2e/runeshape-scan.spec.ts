@@ -8,7 +8,7 @@ import { poe2League, routePoe2 } from './poe2-world'
 test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
 
 // The mode on its own key here (Ctrl + Alt + Q; no key by default), the read on Alt + Q.
-const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', hotkey: 'Ctrl + Alt + Q', scanHotkey: 'Alt + Q', keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G' }
+const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'show', wmFlags: ['invisible-on-blur'], hotkey: 'Ctrl + Alt + Q', scanHotkey: 'Alt + Q', keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G' }
 
 test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tiers', async ({ overlay }) => {
   // poe.ninja's real PoE 2 replies: each Divine Orb reward gets its price.

@@ -11,7 +11,7 @@ import seed from '@/web/woke/runeshape/data/seed.json'
 import { normalizeRuneshapeScanWidget, seedRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 
 // The app fetches the table after startup; here it's set up front.
-setCombinations(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/runeshape-combinations.json'), 'utf8')))
+setCombinations(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/runeshape-combinations.json'), 'utf8')))
 
 describe('rumours', () => {
   it('names mangled handwriting', () => {
