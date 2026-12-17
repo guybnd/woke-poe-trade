@@ -43,13 +43,32 @@
     <div :class="$style.block">
       <div
         v-for="(m, i) in modRows" :key="i"
-        :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live, m.mod?.unique && $style.uniq]"
+        :class="[$style.mod, $style[m.state], m.anim && $style[m.anim], m.mod && $style.live, m.mod?.unique && $style.uniq, m.mod && glows(m.mod) && $style.glow]"
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
         :data-craft-marked="m.mod?.mark?.kind"
+        :data-craft-glow="m.mod && glows(m.mod) ? '' : undefined"
         @click.stop="emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
-        <span :class="$style.tag" :style="{ color: m.tagColour }">{{ m.tag }}</span>
-        <span :class="$style.lines"><span v-for="(l, j) in m.lines" :key="j" class="block"><CraftText :text="l" /></span></span>
+        <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
+        <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
+        <span :class="$style.lines">
+          <span v-for="(l, j) in m.lines" :key="j" class="block" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
+            <CraftText :text="m.rolls[j]?.length ? noRange(l) : l" />
+            <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
+            <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="$style.rolls" @click.stop>
+              <input
+                v-for="(v, k) in m.rolls[j]" :key="k"
+                type="range" :class="[$style.roll, v.now >= v.hi && $style.max]"
+                :min="v.lo" :max="v.hi" :step="v.step" :value="v.now"
+                :style="{ '--fill': `${v.hi === v.lo ? 100 : ((v.now - v.lo) / (v.hi - v.lo)) * 100}%` }"
+                :title="`${v.now} of ${v.lo}–${v.hi}: drag or scroll to set it`"
+                :aria-label="`Roll ${v.now} of ${v.lo} to ${v.hi}`"
+                data-craft-roll-bar
+                @input="emit('roll', m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
+                @wheel.prevent="rollWheel(m.mod!, j, k, v, $event)">
+            </span>
+          </span>
+        </span>
         <span :class="$style.chips">
           <span v-if="m.state === 'fractured'" :class="$style.fracChip" data-craft-fractured>Fractured</span>
           <span v-if="m.mod?.mark?.kind === 'upgrade'" :class="$style.markChip" data-craft-mark="upgrade">Forgemarked</span>
@@ -65,7 +84,10 @@
       <div v-if="item.fractured" :class="$style.fracturedItem">Fractured Item</div>
       <div v-if="item.corrupted" :class="$style.corrupted" data-craft-corrupted>{{ item.enchant2 ? 'Twice Corrupted' : 'Corrupted' }}</div>
     </div>
-    <div v-if="!item.corrupted && item.rarity !== 'unique'" :class="[$style.block, $style.dim]">{{ openText }}</div>
+    <!-- Slots as pips: filled taken, hollow open, red when a side is full. -->
+    <div v-if="!item.corrupted && item.rarity !== 'unique'" :class="[$style.block, $style.pipRow]" :title="openText" data-craft-open>
+      <span v-for="p in pips" :key="p.side" :class="[$style.pips, p.full && $style.full]" :data-craft-pips="p.side"><span :class="$style.pipSide">{{ p.label }}</span><b v-for="n in p.limit" :key="n" :class="n > p.used && $style.empty" /></span>
+    </div>
 
     <div v-if="stats" :class="$style.dps">
       <span>Physical <b class="w-num">{{ stats.pdps.toFixed(1) }}</b></span>
@@ -85,6 +107,8 @@ import CraftText from './CraftText.vue'
 import { markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
+import { slotsOf } from './engine'
+import { rollsOf, noRange, spacedRange, stepRoll, type LineRoll } from './rolls'
 import { headerArt, separatorArt } from '../ui/tooltip/tip-art'
 // The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
 const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
@@ -113,8 +137,23 @@ const props = defineProps<{
   // The base item's own numbers (no mods, no quality), shown before the total.
   baseStats?: WeaponStats | null
   baseDefence?: Defences | null
+  // Lines to light up: what a hovered outcome would touch ('all', or these mods).
+  glow?: 'all' | ItemMod[] | null
 }>()
-const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent] }>()
+const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent], roll: [ItemMod, number, number, number] }>()
+
+const glows = (m: ItemMod) => props.glow === 'all' ? !m.unique : !!props.glow?.includes(m)
+// A tier badge's tone: T1 gold, then fading the lower it goes.
+const tierClass = (t: number) => t <= 1 ? 't1' : t <= 3 ? 't3' : t <= 5 ? 't5' : 't8'
+function rollWheel (m: ItemMod, j: number, k: number, v: LineRoll, e: WheelEvent) {
+  if (!e.deltaY) return
+  const n = stepRoll(v, e.deltaY < 0)
+  if (n !== v.now) emit('roll', m, j, k, n)
+}
+const pips = computed(() => {
+  const s = slotsOf(props.item)
+  return (['prefix', 'suffix'] as const).map(side => ({ side, label: side === 'prefix' ? 'P' : 'S', used: s.used[side], limit: s.limits[side], full: s.used[side] >= s.limits[side] }))
+})
 
 const defenceProps = computed(() => {
   const d = props.defence
@@ -181,8 +220,9 @@ const tierTag = (m: ItemMod) => {
   const side = m.gen === 'prefix' ? 'P' : 'S'
   if (m.unrevealed) return `${side} ?`
   if (m.desecrated) return `${side} Des`
-  return m.tier ? `${side} T${m.tier}` : side
+  return side
 }
+const tierOf = (m: ItemMod): number => !m.unique && !m.unrevealed && !m.desecrated && m.tier ? m.tier : 0
 
 const modRows = computed(() => {
   const prev = props.fresh ? props.prev : null
@@ -192,11 +232,13 @@ const modRows = computed(() => {
     return {
       mod: m as ItemMod | null,
       gen: m.gen,
-      tag: tierTag(m),
+      side: tierTag(m),
+      tier: tierOf(m),
       tagColour: m.mark ? MARK : m.unrevealed || m.desecrated ? 'var(--w-mod-desecrated)' : m.fractured ? 'var(--w-mod-fractured)' : m.unique ? 'var(--w-r-unique, #af6025)' : m.gen === 'prefix' ? '#c9a45a' : '#7fb0c9',
       state: m.mark && m.mark.kind !== 'upgrade' ? 'marked' : m.unrevealed ? 'veiled' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'magic',
       anim,
-      lines: m.mark && m.mark.kind !== 'upgrade' ? [markLabel(m)] : m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform))
+      lines: m.mark && m.mark.kind !== 'upgrade' ? [markLabel(m)] : m.unrevealed ? [`Unrevealed Desecrated ${m.gen === 'prefix' ? 'Prefix' : 'Suffix'}${m.veil?.lord ? ` (${m.veil.lord})` : ''}`] : m.lines.map(l => transformLine(withRange(l), props.transform)),
+      rolls: m.mark && m.mark.kind !== 'upgrade' ? [] : m.unrevealed ? [] : m.lines.map(l => rollsOf(withRange(l)))
     }
   })
   // What the press took off: shown once, fading out.
@@ -207,7 +249,7 @@ const modRows = computed(() => {
       if (p.unrevealed && props.item.mods.length === prev.mods.length) continue
       // So does the Reforging Bench for a mark.
       if (p.mark) continue
-      rows.push({ mod: null, gen: p.gen, tag: tierTag(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine) })
+      rows.push({ mod: null, gen: p.gen, side: tierTag(p), tier: tierOf(p), tagColour: 'var(--w-text-faint, #6f6858)', state: 'magic', anim: 'ghost', lines: p.unrevealed ? ['Unrevealed'] : p.lines.map(cleanLine), rolls: [] })
     }
   }
   return rows.sort((a, b) => (a.gen === b.gen ? 0 : a.gen === 'prefix' ? -1 : 1))
@@ -256,7 +298,27 @@ const openText = computed(() => {
 .chips { display: flex; justify-content: flex-end; align-self: center; min-width: 0; }
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
-.tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; }
+.tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.tb { font-family: var(--w-num-face, inherit); font-size: 10px; line-height: 1.3; padding: 0 3px; min-width: 22px; text-align: center; border: 1px solid; border-radius: 2px; }
+.tb::before { content: 'T'; }
+.t1 { color: #ffd76a; border-color: #b8913a; background: rgba(184, 145, 58, 0.18); }
+.t3 { color: #e8d4a0; border-color: #7a6a48; }
+.t5 { color: #b8ab90; border-color: #5a4e3a; }
+.t8 { color: #8a8070; border-color: #3e372c; }
+/* The roll bars: thin, gold to where the roll sits, bright at the top of its range. */
+.rolls { display: flex; justify-content: center; gap: var(--w-s2); margin: 1px 0 2px; }
+.roll { -webkit-appearance: none; appearance: none; width: 6.5rem; height: 4px; margin: 0; border-radius: 2px; cursor: ew-resize; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
+.roll.max { background: linear-gradient(90deg, var(--w-gold-hi, #ffe2a0) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
+.roll::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 10px; border-radius: 1px; background: var(--w-gold, #d9c08a); border: 1px solid #000; opacity: 0; }
+.live:hover .roll::-webkit-slider-thumb, .roll:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.roll:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 2px; }
+.glow { box-shadow: 0 0 0 1px rgba(255, 226, 160, 0.55), 0 0 10px rgba(255, 200, 90, 0.35); background: rgba(255, 210, 120, 0.07); }
+.pipRow { flex-direction: row; justify-content: center; gap: var(--w-s4); }
+.pips { display: inline-flex; align-items: center; gap: 3px; }
+.pips b { width: 7px; height: 7px; border-radius: 50%; background: var(--w-gold, #d9c08a); }
+.pips b.empty { background: transparent; border: 1px solid var(--w-gold-fade, #7a6340); }
+.pips.full b { background: #c06a4a; }
+.pipSide { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); color: var(--w-text-dim); margin-right: 2px; }
 .lines { min-width: 0; }
 .live { cursor: pointer; }
 .live:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.06)); }

@@ -38,6 +38,9 @@ export interface Step {
   odds: string
   // The currency's name (for its icon), when one was used.
   used?: string
+  // A roll set from the card's bar: which mod and line, so moves in a row are one step.
+  rollOf?: CraftMod | null
+  rollLine?: number
 }
 
 /** A mod line with a PoE 2 Aldur rune's transform on it: "Adds 3 to 5 Fire Damage" -> "... Cold Damage". */

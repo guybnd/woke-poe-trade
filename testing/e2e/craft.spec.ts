@@ -28,7 +28,7 @@ async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
 test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed and undone', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-card]')).toContainText('Doom Shell')
-  await expect(win.locator('[data-craft-slots]')).toContainText('Prefixes 2/3 · Suffixes 1/3')
+  await expect(win.locator('[data-craft-slots]')).toHaveAttribute('data-craft-slots-text', 'Prefixes 2/3 · Suffixes 1/3')
   await roomy(overlay, win)
 
   await win.locator('[data-craft-action="exalt"]').click()
@@ -177,7 +177,8 @@ test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone reveal
   await expect(win.locator('[data-craft-picked]')).toContainText('lvl 35+')
   // Dextral Exaltation: suffixes only, and the ring has no room for one.
   await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
-  await expect(win.locator('[data-craft-why]')).toContainText('No free suffix slot')
+  // A full side shows as red pips; the reason is the row's tooltip.
+  await expect(win.locator('[data-craft-why]')).toHaveAttribute('title', /No free suffix slot/)
   await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
   await overlay.snap('craft-poe2-greater-exalt')
 
@@ -431,7 +432,7 @@ test('Craft, PoE 1: Implicits on top, a Vaal Orb lights them, a tier click adds 
   await tier.click()
   await expect(win.locator('[data-craft-step]')).toHaveCount(2)
   await expect(win.locator('[data-craft-last]')).toContainText('Added ')
-  await expect(win.locator('[data-craft-slots]')).toContainText('Suffixes 2/3')
+  await expect(win.locator('[data-craft-slots]')).toHaveAttribute('data-craft-slots-text', /Suffixes 2\/3/)
 })
 
 test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tending; Bloodforged and Desecrated fold under Suffixes', async ({ overlay }) => {
