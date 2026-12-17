@@ -268,6 +268,14 @@ export interface WokeOps {
   'essence-scan-auto-start': Op<NoArgs, ScanStatus>
   'essence-scan-auto-stop': Op<NoArgs, ScanStatus>
   'essence-scan-once': Op<NoArgs, { labels: Array<{ lines: string[], at: { x: number, y: number } }> }>
+  'runeshape-scan-start': Op<NoArgs, ScanStatus>
+  'runeshape-scan-stop': Op<NoArgs, ScanStatus>
+  'runeshape-scan-reread': Op<NoArgs, { ok: true }>
+  'runeshape-scan-status': Op<NoArgs, ScanStatus>
+  'runeshape-scan-auto-start': Op<NoArgs, ScanStatus>
+  'runeshape-scan-auto-stop': Op<NoArgs, ScanStatus>
+  // Where the mouse is, as a fraction of the game window (marking a rune taken).
+  'runeshape-scan-cursor': Op<NoArgs, { x: number, y: number } | null>
   // Which unique an unidentified item is, from its art at the hotkey (main/src/woke/unid-art.ts).
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>

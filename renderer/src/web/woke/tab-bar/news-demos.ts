@@ -389,7 +389,7 @@ const WINDOWLESS = new Set(['price-check'])
 const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-character-poe2', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
-export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool', 'craft-tool'])
+export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'boss-runs-poe2', 'soul-cores-tool', 'craft-tool', 'runeshape-scan-tool'])
 // Lines whose spot only exists once you have something of your own: a build
 // (its Leveling tab, its tree). With none there is nothing to flash, so no
 // Show me until there is. The dock says what it has (`has`).

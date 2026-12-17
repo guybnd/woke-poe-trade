@@ -1,0 +1,251 @@
+// Gilded runes in the Runeshape Combinations panel (PoE 2, Runes of Aldur).
+// A gilded rune carries over to the next Remnant; this names each one and
+// says which to take: the row's reward name plus the rune's place in the row
+// names it from the game's Combinations table, and the glyph's hash names it
+// when the reward can't be read. Ported from Guy's RuneTracker.
+import runeData from './data/runes.json'
+import comboData from './data/combinations.json'
+import seedData from './data/seed.json'
+import { compact, editDistance } from './text'
+
+export interface RuneDef {
+  id: string
+  name: string
+  effect: string
+  // RuneTracker's shipped priority: higher is more worth carrying.
+  weight: number
+  tier?: 'blue' | 'purple' | 'gold'
+  icon?: boolean
+}
+
+export const RUNES = runeData.runes as RuneDef[]
+const BY_ID = new Map(RUNES.map(r => [r.id, r]))
+
+export function runeById (id: string | null | undefined): RuneDef | null {
+  return id ? BY_ID.get(id) ?? null : null
+}
+
+export function runeIconUrl (id: string): string | null {
+  return BY_ID.get(id)?.icon ? `/images/runeshape/${id}.png` : null
+}
+
+// Above this weight a rune is marked "more valuable" (gold glow).
+export const HIGH_VALUE_WEIGHT = 2
+// A glyph nobody has named, by its colour (RuneTracker's defaults).
+const UNKNOWN_WEIGHT = 1
+const BLUE_WEIGHT = 0.5
+const PURPLE_WEIGHT = 1
+// dHash bits a glyph may differ from a shipped sprite and still be that rune.
+const HASH_MATCH_BITS = 8
+
+interface Combination { name: string, level: number, quantity: number, runes: string[] }
+const COMBOS: Combination[] = (comboData.combinations as Array<[string, number, number, string[]]>)
+  .map(([name, level, quantity, runes]) => ({ name, level, quantity, runes }))
+const COMBOS_BY_KEY = new Map<string, Combination[]>()
+for (const c of COMBOS) {
+  const key = compact(c.name)
+  if (!key) continue
+  const list = COMBOS_BY_KEY.get(key)
+  if (list) list.push(c)
+  else COMBOS_BY_KEY.set(key, [c])
+}
+
+// "10x Divine Orb", "Uncut Skill Gem (Level 19)", "Divine Orb x10".
+export function parseRewardText (text: string): { key: string, name: string, level: number, quantity: number } {
+  let t = text.trim()
+  let level = 0
+  const lv = /\blevel\s*(\d{1,2})\b/i.exec(t)
+  if (lv) level = Number(lv[1])
+  const colon = t.lastIndexOf(':')
+  if (colon >= 0 && colon < t.length - 1) t = t.slice(colon + 1)
+  t = t.replace(/\(?\blevel\s*\d{1,2}\b\)?/ig, ' ').trim()
+  let quantity = 0
+  // OCR reads 0 as O and 1 as I or l in the stack size now and then.
+  const digits = (d: string) => Number(d.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1'))
+  const lead = /^\s*(\d[\dOoIl|]{0,2}|[Il|]\d{0,2})\s*[xX×]\s+/.exec(t)
+  const trail = /\s+[xX×]\s*(\d[\dOoIl|]{0,2})\s*$/.exec(t)
+  if (lead) {
+    quantity = digits(lead[1])
+    t = t.slice(lead[0].length)
+  } else if (trail) {
+    quantity = digits(trail[1])
+    t = t.slice(0, trail.index)
+  }
+  return { key: compact(t), name: t.trim(), level, quantity }
+}
+
+function combosFor (key: string): Combination[] {
+  const exact = COMBOS_BY_KEY.get(key)
+  if (exact) return exact
+  const max = key.length >= 8 ? 2 : 1
+  const out: Combination[] = []
+  for (const [k, list] of COMBOS_BY_KEY) {
+    if (Math.abs(k.length - key.length) <= max && editDistance(key, k, max) >= 0) out.push(...list)
+  }
+  return out
+}
+
+// The reward's own name and stack, as the Combinations table spells it, for
+// pricing it ("10x Divlne 0rb" gives Divine Orb x10). Null when unknown.
+export function rewardOf (rowText: string | null | undefined): { name: string, quantity: number } | null {
+  if (!rowText?.trim()) return null
+  const { key, quantity } = parseRewardText(rowText)
+  if (!key) return null
+  const list = combosFor(key)
+  if (!list.length || list.some(c => c.name !== list[0].name)) return null
+  return { name: list[0].name, quantity: Math.max(1, quantity) }
+}
+
+// The rune at `cellIndex` of a row whose reward reads `rowText` and that has
+// `cellCount` cells, or null when the table can't say for sure.
+export function lookupCombination (rowText: string | null | undefined, cellCount: number, cellIndex: number): string | null {
+  if (!rowText?.trim() || cellIndex < 0) return null
+  const { key, level, quantity } = parseRewardText(rowText)
+  if (!key) return null
+  let list = combosFor(key)
+  if (cellCount > 0) list = list.filter(c => c.runes.length === cellCount)
+  // "1x Divine Orb" is the single-orb recipe, listed with no stack at all.
+  if (quantity > 0) list = list.filter(c => c.quantity === quantity || (quantity === 1 && c.quantity === 0))
+  if (level > 0) {
+    const byLevel = list.filter(c => c.level === level)
+    if (byLevel.length) list = byLevel
+  }
+  if (!list.length) return null
+  let rune: string | null = null
+  for (const c of list) {
+    if (cellIndex >= c.runes.length) return null
+    const id = c.runes[cellIndex]
+    if (rune == null) rune = id
+    else if (rune !== id) return null
+  }
+  return rune
+}
+
+const SEED = (seedData.bindings as Array<[string, number, string]>).map(([hash, hue, rune]) => ({ hash: BigInt('0x' + hash), hue, rune }))
+
+function popcount (x: bigint): number {
+  let n = 0
+  while (x) { x &= x - 1n; n++ }
+  return n
+}
+
+// The shipped sprite closest to this glyph's hash (same colour bucket), if
+// it's close enough.
+export function matchGlyph (hash: string, hue: number): string | null {
+  let h: bigint
+  try { h = BigInt('0x' + hash) } catch { return null }
+  let best: string | null = null
+  let bestBits = HASH_MATCH_BITS + 1
+  for (const s of SEED) {
+    if (s.hue !== hue) continue
+    const bits = popcount(h ^ s.hash)
+    if (bits < bestBits) { best = s.rune; bestBits = bits }
+  }
+  return best
+}
+
+function unknownWeight (hue: number): number {
+  if (hue === 6 || hue === 7) return BLUE_WEIGHT
+  if (hue === 8 || hue === 9) return PURPLE_WEIGHT
+  return UNKNOWN_WEIGHT
+}
+
+// What the vision worker found in one Combinations row (window fractions).
+export interface ScannedKey {
+  cellIndex: number
+  cellCount: number
+  rect: { x: number, y: number, width: number, height: number }
+  hash: string
+  hue: number
+}
+
+export interface ScannedRow {
+  text: string
+  textRect: { x: number, y: number, width: number, height: number }
+  cellCount: number
+  keys: ScannedKey[]
+}
+
+export type RuneMark = 'carried' | 'new' | 'valuable'
+
+export interface ScoredKey extends ScannedKey {
+  runeId: string | null
+  // What carrying it is tracked by: the rune, or its glyph when unnamed.
+  carryId: string
+  weight: number
+  mark: RuneMark
+  topPick: boolean
+}
+
+export interface ScoredRow extends ScannedRow {
+  keys: ScoredKey[]
+  score: number
+  best: boolean
+}
+
+export interface RuneSettings {
+  // Rune id to weight, for the ones changed from the shipped list.
+  weights: Record<string, number>
+  // Rune ids (or "glyph:<hash>") carried this run.
+  carried: string[]
+}
+
+export function runeWeight (id: string, settings: Pick<RuneSettings, 'weights'>): number {
+  const own = settings.weights[id]
+  if (typeof own === 'number' && Number.isFinite(own)) return own
+  return BY_ID.get(id)?.weight ?? UNKNOWN_WEIGHT
+}
+
+// Names and marks every gilded rune, and stars the best one to take: from the
+// row whose new runes add up to the most, its heaviest new rune.
+export function scoreRows (rows: ScannedRow[], settings: RuneSettings): ScoredRow[] {
+  const carried = new Set(settings.carried)
+  const scored: ScoredRow[] = rows.map(row => {
+    const counted = new Set<string>()
+    let score = 0
+    const keys = row.keys.map((k): ScoredKey => {
+      const runeId = lookupCombination(row.text, k.cellCount, k.cellIndex) ?? matchGlyph(k.hash, k.hue)
+      const carryId = runeId ?? `glyph:${k.hash}`
+      const weight = runeId ? runeWeight(runeId, settings) : unknownWeight(k.hue)
+      const isCarried = carried.has(carryId)
+      if (!isCarried && !counted.has(carryId)) {
+        counted.add(carryId)
+        score += weight
+      }
+      return { ...k, runeId, carryId, weight, mark: isCarried ? 'carried' : weight > HIGH_VALUE_WEIGHT ? 'valuable' : 'new', topPick: false }
+    })
+    return { ...row, keys, score, best: false }
+  })
+  // Only star a pick when the weights on screen differ: with everything equal
+  // (nothing named yet), any star would be made up.
+  const weights = new Set(scored.flatMap(r => r.keys.filter(k => k.mark !== 'carried').map(k => Math.round(k.weight * 1e6))))
+  if (weights.size < 2) return scored
+  let pick = -1
+  for (let i = 0; i < scored.length; i++) {
+    if (scored[i].score > 0 && (pick < 0 || beats(scored[i], scored[pick]))) pick = i
+  }
+  if (pick < 0) return scored
+  const row = scored[pick]
+  let badge = -1
+  row.keys.forEach((k, i) => {
+    if (k.mark === 'carried') return
+    if (badge < 0 || k.weight > row.keys[badge].weight || (k.weight === row.keys[badge].weight && k.rect.x < row.keys[badge].rect.x)) badge = i
+  })
+  if (badge >= 0) {
+    row.keys[badge].topPick = true
+    row.best = true
+  }
+  return scored
+}
+
+function bestNew (row: ScoredRow): number {
+  return Math.max(0, ...row.keys.filter(k => k.mark !== 'carried').map(k => k.weight))
+}
+
+function beats (a: ScoredRow, b: ScoredRow): boolean {
+  if (Math.abs(a.score - b.score) > 1e-9) return a.score > b.score
+  const ab = bestNew(a)
+  const bb = bestNew(b)
+  if (Math.abs(ab - bb) > 1e-9) return ab > bb
+  return a.textRect.y < b.textRect.y
+}

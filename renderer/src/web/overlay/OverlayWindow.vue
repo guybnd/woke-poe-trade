@@ -44,6 +44,7 @@ import LoadingAnimation from './LoadingAnimation.vue'
 import { WokeOverlay } from '@/web/woke'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
+import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
 import { keepZorderUnderCap } from './zorder'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
@@ -72,6 +73,11 @@ export default defineComponent({
       if (!on || was !== false) return
       const pc = AppConfig<PriceCheckWidget>('price-check')
       if (addEssenceScanWidget(AppConfig(), pc ? `${pc.hotkeyHold} + ${pc.hotkey}` : null)) { pushHostConfig(); saveConfig() }
+    })
+    watch(() => isModuleOn(AppConfig(), 'runeshape-scan'), (on, was) => {
+      if (!on || was !== false) return
+      const pc = AppConfig<PriceCheckWidget>('price-check')
+      if (addRuneshapeScanWidget(AppConfig(), pc ? `${pc.hotkeyHold} + ${pc.hotkey}` : null)) { pushHostConfig(); saveConfig() }
     })
 
     const active = shallowRef(!Host.isElectron)

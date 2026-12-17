@@ -6,6 +6,7 @@ import { ImageData } from './utils'
 import { scanTooltip, scanAreaModList, ocrLine } from '../woke/map-scan-vision'
 import type { ScanOptions, LineImage } from '../woke/map-scan-vision'
 import { scanEssenceLabel, scanAllEssenceLabels } from '../woke/essence-scan-vision'
+import { scanRuneshape } from '../woke/runeshape-scan-vision'
 
 let _changeLangPromise = Promise.resolve()
 // woke: the language to fall back to when our own model fails to load.
@@ -56,6 +57,11 @@ const WorkerBody = {
   async scanAllEssenceLabels (screenshot: ImageData) {
     await _changeLangPromise
     return scanAllEssenceLabels(screenshot)
+  },
+  // woke runeshape scan (PoE 2 Combinations and Uncharted Waters panels)
+  async scanRuneshape (screenshot: ImageData, opts: ScanOptions) {
+    await _changeLangPromise
+    return scanRuneshape(screenshot, opts)
   }
 }
 Comlink.expose(WorkerBody, nodeEndpoint(parentPort!))

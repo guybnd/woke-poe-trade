@@ -84,4 +84,10 @@ export class OcrWorker {
     return await this.api.scanEssenceLabel(
       Comlink.transfer(image, [image.data.buffer]), opts)
   }
+
+  async scanRuneshape (image: ImageData, opts: ScanOptions) {
+    await this.ready
+    return await this.api.scanRuneshape(
+      Comlink.transfer(image, [image.data.buffer]), opts)
+  }
 }

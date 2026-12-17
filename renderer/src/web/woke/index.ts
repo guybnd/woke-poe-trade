@@ -78,6 +78,7 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetMapModsSpec, () => import('./map-mods/WidgetMapMods.vue')),
   lazy(specs.widgetMapCheckSpec, () => import('./map-mods/WidgetMapCheck.vue')),
   lazy(specs.widgetEssenceScanSpec, () => import('./essence-scan/WidgetEssenceScan.vue')),
+  lazy(specs.widgetRuneshapeScanSpec, () => import('./runeshape/WidgetRuneshapeScan.vue')),
   lazy(specs.widgetLabGemsSpec, () => import('./lab-gems/WidgetLabGems.vue')),
   lazy(specs.widgetBossRunsSpec, () => import('./boss-runs/WidgetBossRuns.vue')),
   lazy(specs.widgetScarabFlipSpec, () => import('./scarab-flip/WidgetScarabFlip.vue')),

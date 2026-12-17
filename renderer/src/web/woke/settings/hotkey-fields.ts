@@ -59,6 +59,7 @@ const WOKE_KEYS: Record<string, { page: string, keys: Array<[string, string]> }>
   'woke-lab': { page: 'lab', keys: [['hotkeyOverlay', 'Lab layout in the overlay'], ['hotkeyExternal', 'Lab layout in your browser']] },
   'woke-challenges': { page: 'challenges', keys: [['hotkey', 'Show / hide the challenge guide']] },
   'woke-map-mods': { page: 'map-mods', keys: [['hotkey', 'Check the hovered map'], ['regexHotkey', 'Paste the map regex']] },
+  'woke-runeshape-scan': { page: 'runeshape-scan', keys: [['hotkey', 'Runeshape scan on / off'], ['carryHotkey', 'Runeshape: the rune under the mouse is carried'], ['resetHotkey', 'Runeshape: new run']] },
   'woke-essence-scan': { page: 'essence-scan', keys: [['hotkey', 'Essence scan on / off'], ['onceHotkey', 'Read every essence once']] },
   'woke-loot-filter': { page: 'loot-filter', keys: [['sampleHotkey', 'Loot filter rule for the hovered item'], ['editorHotkey', 'Open the loot filter editor'], ['reloadHotkey', 'Reload the saved loot filter in game'], ['stricterHotkey', 'Loot filter one step stricter'], ['looserHotkey', 'Loot filter one step looser']] },
   'woke-craft': { page: 'hotkeys', keys: [['hotkey', 'Craft: what each currency can do to the hovered item']] },
@@ -175,7 +176,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     if (isRetiredWidgetType(w.wmType)) continue
     const group = moduleNameFor(w.wmType)
     if (spec) {
-      const scan = w.wmType === 'woke-essence-scan'
+      const scan = w.wmType === 'woke-essence-scan' || w.wmType === 'woke-runeshape-scan'
       // PoE 2's Net worth is your sales only: no Listed tab, no runs.
       // Flips' only key outlines PoE 1's stash tabs.
       const keys = activeGame.value !== 'poe2' ? spec.keys

@@ -242,6 +242,17 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     aliases: ['map_check.name']
   },
   {
+    id: 'runeshape-scan',
+    name: 'Runeshape scan',
+    group: 'modules',
+    sub: 'Maps & atlas',
+    icon: modulePageIcon('runeshape-scan'),
+    description: 'Marks gilded runes worth carrying and rates Island Rumours (PoE 2).',
+    modules: ['runeshape-scan'],
+    widgets: ['woke-runeshape-scan'],
+    find: ['Runes of Aldur', 'Runeshape', 'Gilded runes', 'Carried runes', 'Island Rumours', 'Uncharted Waters', 'Expedition', 'RuneTracker']
+  },
+  {
     id: 'essence-scan',
     name: 'Essence scan',
     group: 'modules',

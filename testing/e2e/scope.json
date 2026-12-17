@@ -148,6 +148,12 @@
    "main/src/woke/essence-scan-vision.ts",
    "renderer/src/web/woke/essence-scan/"
   ],
+  "runeshape-scan.spec.ts": [
+   "main/src/woke/rumour-vision.ts",
+   "main/src/woke/runeshape-scan-vision.ts",
+   "main/src/woke/runeshape-vision.ts",
+   "renderer/src/web/woke/runeshape/"
+  ],
   "expedition-card.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],

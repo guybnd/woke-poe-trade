@@ -233,6 +233,7 @@ import { LOOT_FILTER_TYPE, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget 
 import { rollHotkeyTarget, scanHotkeyTarget } from '../map-mods/scan'
 import { MAP_MODS_TYPE } from '../map-mods/widget'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from '../essence-scan/widget'
+import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from '../runeshape/widget'
 import { RUN_TIMER_TYPE, hotkeyTarget as timerTarget } from '../campaign/run-timer'
 import { isFoulborn } from '../shared/item-identity'
 import { CHIPS, GROUP_CAP, chipOf, groupMode, shapeSections } from './groups'
@@ -711,6 +712,9 @@ function commandEntries (): ActionEntry[] {
       // Map scan runs in the first Map mods window only.
       add(w, 'Map scan on or off', 'scanHotkey', scanHotkeyTarget(w.wmId))
       add(w, 'Map scan: rolling mode on or off', 'scanRollHotkey', rollHotkeyTarget(w.wmId))
+    } else if (w.wmType === RUNESHAPE_SCAN_TYPE && isPoe2Data()) {
+      add(w, 'Runeshape scan on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
+      add(w, 'Runeshape: new run', 'resetHotkey', runeshapeHotkeyTarget(w.wmId, 'reset'))
     } else if (w.wmType === ESSENCE_SCAN_TYPE) {
       add(w, 'Essence scan on or off', 'hotkey', essenceHotkeyTarget(w.wmId))
       add(w, 'Read every essence once', 'onceHotkey', essenceOnceTarget(w.wmId))

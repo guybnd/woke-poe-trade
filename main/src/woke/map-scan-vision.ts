@@ -54,6 +54,8 @@ export interface ScanResult {
   // Where each line image was cut from (image pixels), for the OCR bench.
   lineRects?: Array<{ x: number, y: number, width: number, height: number }>
   rect?: { x: number, y: number, width: number, height: number }
+  // Runeshape scan: the panel it read (see runeshape-scan-vision.ts).
+  data?: unknown
   elapsed: number
 }
 

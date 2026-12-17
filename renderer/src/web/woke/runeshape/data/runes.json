@@ -1,0 +1,251 @@
+{
+ "source": "RuneTracker ocr/rune-catalog.json (weights as shipped there)",
+ "runes": [
+  {
+   "id": "adaptive",
+   "name": "Adaptive Rune",
+   "effect": "Adaptation",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "arcane",
+   "name": "Arcane Rune",
+   "effect": "Extra Energy Shield; triggers a Stunning nova when Energy Shield is depleted",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "bait",
+   "name": "Bait Rune",
+   "effect": "Bait",
+   "weight": 2.0
+  },
+  {
+   "id": "bloodletting",
+   "name": "Bloodletting Rune",
+   "effect": "Life Leech; cannot have Life Leeched from; inflicts Corrupted Blood on Hit",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "bond",
+   "name": "Bond Rune",
+   "effect": "Rare Monsters may transfer a Mod on death",
+   "weight": 12.0,
+   "tier": "purple",
+   "icon": true
+  },
+  {
+   "id": "celestial",
+   "name": "Celestial Rune",
+   "effect": "Chance for a Fire, Cold or Lightning Explosion on Death",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "cold",
+   "name": "Cold Rune",
+   "effect": "Extra Cold Damage",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "cyclonic",
+   "name": "Cyclonic Rune",
+   "effect": "Chance to inflict Exposure on Hit; Armour Break on Hit; Wither on Hit",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "death",
+   "name": "Death Rune",
+   "effect": "Slain Monsters may merge into stronger Monsters",
+   "weight": 14.0,
+   "icon": true
+  },
+  {
+   "id": "earth",
+   "name": "Earth Rune",
+   "effect": "Conjures Earthly Spires",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "electrocuting",
+   "name": "Electrocuting Rune",
+   "effect": "Extra Lightning Damage; Lightning Damage Electrocutes; Shocked Ground Trails",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "fire",
+   "name": "Fire Rune",
+   "effect": "Extra Fire Damage",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "life",
+   "name": "Life Rune",
+   "effect": "Shared Life",
+   "weight": 10.0,
+   "icon": true
+  },
+  {
+   "id": "lightning",
+   "name": "Lightning Rune",
+   "effect": "Extra Lightning Damage",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "momentum",
+   "name": "Momentum Rune",
+   "effect": "Increased Movement Speed; Movement Speed cannot be slowed below base",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "moon",
+   "name": "Moon Rune",
+   "effect": "Conjures Moon Beams",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "oath",
+   "name": "Oath Rune",
+   "effect": "May spawn a Monster that summons Allies",
+   "weight": 4.0,
+   "tier": "purple",
+   "icon": true
+  },
+  {
+   "id": "opulent",
+   "name": "Opulent Rune",
+   "effect": "Increased Monster Rarity",
+   "weight": 20.0,
+   "tier": "gold",
+   "icon": true
+  },
+  {
+   "id": "power",
+   "name": "Power Rune",
+   "effect": "Empowered",
+   "weight": 18.0,
+   "icon": true
+  },
+  {
+   "id": "prismatic",
+   "name": "Prismatic Rune",
+   "effect": "Always Shock; all Damage can Shock and Chill; all Elemental Resistances; Damage gained as a random Element",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "protective",
+   "name": "Protective Rune",
+   "effect": "Periodically gains Verisium Proximity Shields",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "rage",
+   "name": "Rage Rune",
+   "effect": "Periodically Enrage",
+   "weight": 2.0,
+   "tier": "blue",
+   "icon": true
+  },
+  {
+   "id": "rebirth",
+   "name": "Rebirth Rune",
+   "effect": "Chance to Rebirth on death",
+   "weight": 16.0,
+   "icon": true
+  },
+  {
+   "id": "sky",
+   "name": "Sky Rune",
+   "effect": "Conjures Elemental Tornados",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "soul",
+   "name": "Soul Rune",
+   "effect": "Union of Souls",
+   "weight": 8.0,
+   "icon": true
+  },
+  {
+   "id": "stone",
+   "name": "Stone Rune",
+   "effect": "Armoured; increased Stun Threshold; Earthly Prison",
+   "weight": 2.0,
+   "tier": "blue",
+   "icon": true
+  },
+  {
+   "id": "tempest",
+   "name": "Tempest Rune",
+   "effect": "Cannot be Shocked or Chilled; all Damage can Shock or Chill",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "tidal",
+   "name": "Tidal Rune",
+   "effect": "Conjures Tidal Waves",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "time",
+   "name": "Time Rune",
+   "effect": "Slain Monsters may respawn as a higher Rarity",
+   "weight": 6.0,
+   "tier": "purple",
+   "icon": true
+  },
+  {
+   "id": "toxic",
+   "name": "Toxic Rune",
+   "effect": "Chance to Poison on Hit; chance for Toxic Volatiles on death; all Damage from Hits can Poison",
+   "weight": 2.0,
+   "icon": true
+  },
+  {
+   "id": "vision",
+   "name": "Vision Rune",
+   "effect": "Reflect Curses; chance to Reflect Shock; chance to Reflect Chill",
+   "weight": 2.0,
+   "tier": "blue",
+   "icon": true
+  },
+  {
+   "id": "volcanic",
+   "name": "Volcanic Rune",
+   "effect": "Extra Fire Damage; all Damage can Ignite; Ignited Ground Trails",
+   "weight": 2.0,
+   "tier": "blue",
+   "icon": true
+  },
+  {
+   "id": "ward",
+   "name": "Ward Rune",
+   "effect": "Protected by Runic Ward",
+   "weight": 2.0,
+   "tier": "blue",
+   "icon": true
+  },
+  {
+   "id": "wisdom",
+   "name": "Wisdom Rune",
+   "effect": "Increased Experience",
+   "weight": 2.0,
+   "icon": true
+  }
+ ]
+}

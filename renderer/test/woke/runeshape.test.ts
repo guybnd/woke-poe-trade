@@ -1,0 +1,78 @@
+// Runeshape scan (PoE 2): rumour matching, reward parsing and the
+// Combinations lookup, against RuneTracker's own cases
+// (RumourTableTests, RuneCombinationTableTests).
+import { describe, it, expect } from 'vitest'
+import { matchRumour, matchRumourMap, rateRumourLines, ratingRank } from '@/web/woke/runeshape/rumours'
+import { lookupCombination, matchGlyph, parseRewardText, rewardOf, RUNES } from '@/web/woke/runeshape/runes'
+import { editDistance, normalizeWords } from '@/web/woke/runeshape/text'
+import seed from '@/web/woke/runeshape/data/seed.json'
+
+describe('rumours', () => {
+  it('names mangled handwriting', () => {
+    expect(matchRumour("Nothin' to drink")?.rumour.name).toBe('Nothing to drink')
+    expect(matchRumour('Cold as lce')?.rumour.name).toBe('Cold as ice')
+    expect(matchRumour('Sulphlte!')?.rumour.name).toBe('Sulphite!')
+  })
+
+  it('refuses text that is no rumour', () => {
+    for (const t of ['', 'Expedition Logbook', 'USE A LOGBOOK TO CHART THE AREA', '2,265/2,783', 'Fall']) {
+      expect(matchRumour(t), t).toBeNull()
+    }
+  })
+
+  it('names the map a rumour charts, and nothing else', () => {
+    expect(matchRumourMap('Sloughed Gully')?.rumour.name).toBe("It's Dry At Least")
+    expect(matchRumourMap('Frigid Bluffs')?.rumour.name).toBe('Cold as ice')
+    expect(matchRumourMap('Lake of Kalandra')?.rumour.name).toBe('Reflective Waters')
+    expect(matchRumourMap('Secluded Temple')?.rumour.name).toBe('Stardrinker')
+    expect(matchRumourMap('Biome: Ocean')).toBeNull()
+    expect(matchRumourMap('Requires: Waystone')).toBeNull()
+  })
+
+  it('stars the best rating, the first on a tie', () => {
+    expect(ratingRank('S+')).toBeLessThan(ratingRank('A'))
+    expect(ratingRank('?')).toBe(9)
+    const rated = rateRumourLines(['Nothing to drink', 'Cold as ice', 'Stardrinker'])
+    expect(rated.map(r => r.best)).toEqual([false, true, false])
+  })
+})
+
+describe('Combinations table', () => {
+  it('parses a reward line', () => {
+    expect(parseRewardText('10x Divine Orb')).toMatchObject({ key: 'divineorb', quantity: 10 })
+    expect(parseRewardText('Divine Orb x3')).toMatchObject({ key: 'divineorb', quantity: 3 })
+    expect(parseRewardText('Reward: Uncut Skill Gem (Level 19)')).toMatchObject({ key: 'uncutskillgem', level: 19 })
+  })
+
+  it('names a rune by its place in the row, only when the cell count fits', () => {
+    expect(lookupCombination('10x Divine Orb', 9, 2)).toBe('power')
+    expect(lookupCombination('1Ox Divlne Orb', 9, 2)).toBe('power')
+    // The clipped row reads 8 cells: no row of 8 for this reward, so no name.
+    expect(lookupCombination('10x Divine Orb', 8, 1)).toBeNull()
+    expect(lookupCombination('Nothing like it', 4, 0)).toBeNull()
+  })
+
+  it('names the reward for its price', () => {
+    expect(rewardOf('10x Divlne Orb')).toEqual({ name: 'Divine Orb', quantity: 10 })
+    expect(rewardOf('')).toBeNull()
+  })
+
+  it('every rune in the table and seed is in the catalog', () => {
+    const ids = new Set(RUNES.map(r => r.id))
+    for (const [, , rune] of seed.bindings as Array<[string, number, string]>) expect(ids.has(rune), rune).toBe(true)
+  })
+
+  it('matches a glyph hash to its seed binding', () => {
+    const [hash, hue, rune] = (seed.bindings as Array<[string, number, string]>)[0]
+    expect(matchGlyph(hash, hue)).toBe(rune)
+    expect(matchGlyph(hash, (hue + 5) % 12)).not.toBe(rune)
+  })
+})
+
+describe('text', () => {
+  it('edit distance stops past the bound', () => {
+    expect(editDistance('kitten', 'sitting', 3)).toBe(3)
+    expect(editDistance('kitten', 'sitting', 2)).toBe(-1)
+    expect(normalizeWords("It's  Warm!")).toBe('it s warm')
+  })
+})

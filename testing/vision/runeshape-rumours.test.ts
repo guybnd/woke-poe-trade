@@ -1,0 +1,76 @@
+// Runeshape scan, Island Rumours (PoE 2): the vision worker's code finds the
+// Uncharted Waters panel on real captures from RuneTracker's tests and reads
+// each rumour; the overlay's matcher names them. Truth is RuneTracker's own
+// (RumourPanelFixtureTests.cs). PoE 2 only: PoE 1 has no such panel.
+//
+// Needs the OCR files: `npm run get:ocr` (CI caches them).
+import { describe, it, expect, beforeAll } from 'vitest'
+import fs from 'fs'
+import path from 'path'
+import { createRequire } from 'module'
+import { rateRumourLines } from '../../renderer/src/web/woke/runeshape/rumours'
+
+const require = createRequire(import.meta.url)
+const FIX = path.resolve(__dirname, '../fixtures/runeshape')
+const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(__dirname, '../.cache/cv-ocr')
+const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+const SCAN_MODEL = path.resolve(__dirname, '../../renderer/public/data/ocr/poe.traineddata')
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let V: any
+
+function load (file: string) {
+  const img = V.decodePng(fs.readFileSync(path.join(FIX, file)))
+  const data = new Uint8Array(img.data.length)
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = img.data[i + 2]; data[i + 1] = img.data[i + 1]; data[i + 2] = img.data[i]; data[i + 3] = 255
+  }
+  return { width: img.width, height: img.height, data }
+}
+
+const CAPTURES: Array<[string, string[]]> = [
+  ['rumours-2-consumes-left.png', ['Sulphite!', 'Something Fishy']],
+  ['rumours-2-consumes-topleft.png', ["It's Warm", 'Nothing to drink']],
+  ['rumours-3-consumes-centre.png', ['Cold as ice', 'Nothing to drink', 'Stardrinker']],
+  ['rumours-3-requires-2292x1392.png', ["It's Warm", 'Something Fishy', "It's Dry At Least"]]
+]
+
+describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
+  beforeAll(async () => {
+    V = require('../fake-host/dist/vision-lib.cjs')
+    await V.Bindings.init(OCR_DIR)
+    await V.Bindings.changeLanguage('en', OCR_DIR)
+    V.Bindings.loadModelData(new Uint8Array(fs.readFileSync(SCAN_MODEL)), 'poe')
+  })
+
+  for (const [file, expected] of CAPTURES) {
+    it(`names every rumour on ${file}`, () => {
+      const img = load(file)
+      const panel = V.readRumourPanel(img, V.ocrLine)
+      expect(panel, 'panel found').not.toBeNull()
+      const rated = rateRumourLines(panel.lines.map((l: { text: string }) => l.text))
+      const read = panel.lines.map((l: { text: string }) => l.text).join(' | ')
+      expect(rated.map(r => r.rumour?.name ?? null), read).toEqual(expected)
+      // In drawn order, inside the panel.
+      let prev = -1
+      for (const l of panel.lines) {
+        expect(l.rect.y).toBeGreaterThan(prev)
+        prev = l.rect.y
+        expect(l.rect.y).toBeGreaterThanOrEqual(panel.body.y)
+        expect(l.rect.y + l.rect.height).toBeLessThanOrEqual(panel.body.y + panel.body.height)
+      }
+    })
+  }
+
+  it('stars Cold as ice (A+) over Nothing to drink and Stardrinker (A)', () => {
+    const panel = V.readRumourPanel(load('rumours-3-consumes-centre.png'), V.ocrLine)
+    const rated = rateRumourLines(panel.lines.map((l: { text: string }) => l.text))
+    expect(rated.find(r => r.best)?.rumour?.name).toBe('Cold as ice')
+  })
+
+  it('finds no rumour panel on the Combinations panel or a map tooltip', () => {
+    for (const file of ['combos-1440p-1.png', 'combos-1080p-1.png', 'map-tooltip-sloughed-gully.png']) {
+      expect(V.readRumourPanel(load(file), V.ocrLine), file).toBeNull()
+    }
+  })
+})

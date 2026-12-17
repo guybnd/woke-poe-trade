@@ -16,6 +16,7 @@ import { SOUL_CORES_TYPE } from './soul-cores/widget'
 import { WICKERMAN_TYPE } from './wickerman/widget'
 import { DROP_COUNTER_TYPE } from './drop-counter/drop-counter'
 import { ESSENCE_SCAN_TYPE } from './essence-scan/widget'
+import { RUNESHAPE_SCAN_TYPE } from './runeshape/widget'
 import { LAB_GEMS_TYPE } from './lab-gems/widget'
 import { LAB_TYPE } from './lab/lab'
 import { LOOT_FILTER_TYPE } from './loot-filter/widget'
@@ -138,6 +139,12 @@ export const widgetEssenceScanSpec = {
   type: ESSENCE_SCAN_TYPE,
   instances: 'multi',
   trNameKey: 'Essence scan'
+} satisfies WidgetSpec
+
+export const widgetRuneshapeScanSpec = {
+  type: RUNESHAPE_SCAN_TYPE,
+  instances: 'single',
+  trNameKey: 'Runeshape scan'
 } satisfies WidgetSpec
 
 export const widgetLabGemsSpec = {

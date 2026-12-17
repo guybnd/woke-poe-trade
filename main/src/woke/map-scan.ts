@@ -67,13 +67,15 @@ export interface MapScanReading {
   ocrMs: number
   // Read from the locked box in rolling mode.
   rolling?: boolean
+  // What a scan mode found besides text lines (Runeshape scan's panels).
+  data?: unknown
 }
 
 interface Rect { x: number, y: number, width: number, height: number }
 
 export interface ScannerKind {
   // Event topic for the overlay, and the start of its op names.
-  topic: 'map-scan' | 'essence-scan'
+  topic: 'map-scan' | 'essence-scan' | 'runeshape-scan'
   // Shown in errors, e.g. 'Map scan mode'.
   name: string
   frameMs: number
@@ -82,6 +84,9 @@ export interface ScannerKind {
   // Only this much of the screen either side of the cursor is sent to the
   // vision worker, as a fraction of the window height.
   cropHalfWidth: number
+  // Reads panels anywhere on screen, not a tooltip at the cursor: every
+  // frame sends the whole window, cursor moving or not.
+  wholeWindow?: boolean
   // Rolling mode: lock onto the hovered tooltip and read only that box.
   canRoll?: boolean
   // The worker returns line images, OCR'd here across the worker pool.
@@ -112,6 +117,18 @@ export const ESSENCE_SCAN: ScannerKind = {
   cropHalfWidth: 0.3,
   pooledLines: true,
   read: async (worker, image, opts) => await worker.scanEssenceLabel(image, opts)
+}
+
+// PoE 2's Runeshape Combinations and Uncharted Waters panels. They aren't
+// tooltips at the cursor, so the whole window is sent; nothing is OCR'd
+// until a panel is found and has held still for a frame.
+export const RUNESHAPE_SCAN: ScannerKind = {
+  topic: 'runeshape-scan',
+  name: 'Runeshape scan',
+  frameMs: 400,
+  cropHalfWidth: 0,
+  wholeWindow: true,
+  read: async (worker, image, opts) => await worker.scanRuneshape(image, opts)
 }
 
 // Tesseract model trained on the game's tooltip font (Fontin SmallCaps), see
@@ -455,7 +472,8 @@ export class ScreenScanner {
       }
     }
     const lock = this.lock
-    if (!lock && (cursor.x < 0 || cursor.y < 0 || cursor.x >= bounds.width || cursor.y >= bounds.height)) {
+    const whole = this.kind.wholeWindow === true
+    if (!lock && !whole && (cursor.x < 0 || cursor.y < 0 || cursor.x >= bounds.width || cursor.y >= bounds.height)) {
       this.lastReadingAt = Date.now()
       return
     }
@@ -463,7 +481,7 @@ export class ScreenScanner {
       this.stop(`Stopped: nothing to read for ${Math.round(this.kind.noReadingStopMs / 60000)} minutes.`)
       return
     }
-    if (!lock) {
+    if (!lock && !whole) {
       // Wait for the cursor to rest, and skip frames while it sits where
       // there was nothing to read.
       if (moved) return
@@ -478,6 +496,8 @@ export class ScreenScanner {
       let crop: Rect
       if (lock) {
         crop = lock
+      } else if (whole) {
+        crop = { x: 0, y: 0, width: bounds.width, height: bounds.height }
       } else {
         const half = Math.round(bounds.height * this.kind.cropHalfWidth)
         const x0 = Math.max(0, cursor.x - half)
@@ -541,7 +561,8 @@ export class ScreenScanner {
           at: this.lockAt ?? { x: cursor.x / bounds.width, y: cursor.y / bounds.height },
           sig: res.sig,
           ocrMs: Math.round(res.elapsed),
-          rolling: this.rolling
+          rolling: this.rolling,
+          data: res.data
         }
         this.send({ type: 'reading', reading })
       }

@@ -8,6 +8,7 @@ import type * as widget from './overlay/widgets'
 import { wokeGlobalShortcuts, wokeShortcutsFor } from './woke/shortcuts'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
 import { addEssenceScanWidget } from './woke/essence-scan/widget'
+import { addRuneshapeScanWidget } from './woke/runeshape/widget'
 import { ensureWokeConfig, renameOldDefaultTitles, filterAptShortcuts, isModuleOn, needsGameLog, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
 import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './woke/death-recap/widget'
@@ -623,6 +624,11 @@ function upgradeConfig (_config: Config): Config {
   if (!modules.woke?.essenceScanSeeded && isModuleOn(modules, 'essence-scan')) {
     addEssenceScanWidget(config, `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
     ensureWokeConfig(modules).woke.essenceScanSeeded = true
+  }
+  // woke: the same for Runeshape scan (PoE 2).
+  if (!modules.woke?.runeshapeScanSeeded && isModuleOn(modules, 'runeshape-scan')) {
+    addRuneshapeScanWidget(config, `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
+    ensureWokeConfig(modules).woke.runeshapeScanSeeded = true
   }
   // woke: map mod ratings follow mods the game has reworded.
   for (const w of config.widgets as Array<{ wmType: string, profiles?: Array<{ ratings?: Record<string, ModRating> }> }>) {

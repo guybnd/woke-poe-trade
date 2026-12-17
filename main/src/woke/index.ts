@@ -9,7 +9,7 @@ import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBu
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
-import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods } from './map-scan'
+import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods } from './map-scan'
 import { WokeHoverTracker } from './hover'
 import { readStashTab } from './stash-read'
 import { StashWatch } from './stash-watch'
@@ -31,7 +31,7 @@ import { docHandlers } from './data-files'
 import { browsePath, openTextFile, pathStat, saveTextFile } from './settings-files'
 import { cachedLiveData, checkLiveData } from './live-data'
 import { initPersonal } from './personal'
-import { guessUnidArt } from './unid-art'
+import { guessUnidArt, cursorInScreenPixels } from './unid-art'
 import { initClaudeLink } from './claude-link'
 import { userIssue } from './crash-reports'
 import { tradeTraffic } from './trade-traffic'
@@ -105,7 +105,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   // Follow the running game's Client.txt (another drive, another Steam
   // library) instead of a stale copy in a default folder.
   poeWindow.onAttach(() => { gameLog.gameStarted().catch(() => {}) })
-  for (const kind of [MAP_SCAN, ESSENCE_SCAN]) {
+  for (const kind of [MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN]) {
     const scanner = new ScreenScanner(server, logger, poeWindow, kind)
     const topic = kind.topic
     registerWokeHandler(`${topic}-start`, async () => await scanner.start())
@@ -117,6 +117,12 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     if (kind.canRoll && topic === 'map-scan') registerWokeHandler('map-scan-roll', async () => await scanner.roll())
   }
   registerWokeHandler('essence-scan-once', async () => await readAllEssenceLabels(poeWindow))
+  registerWokeHandler('runeshape-scan-cursor', async () => {
+    const b = poeWindow.bounds
+    if (!b.width || !b.height) return null
+    const p = cursorInScreenPixels()
+    return { x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height }
+  })
   registerWokeHandler('area-mods-read', async (args) => await readAreaMods(poeWindow, Number(args?.delayMs) || 0))
   const stashWatch = new StashWatch(() => {
     server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'stash-clear', data: null } })

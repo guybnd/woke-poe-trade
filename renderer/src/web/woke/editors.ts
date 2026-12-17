@@ -16,6 +16,7 @@ import { STACKED_DECKS_TYPE } from './stacked-decks/deck'
 import { MECHANICS_TYPE } from './mechanics/widget'
 import { MAP_MODS_TYPE } from './map-mods/widget'
 import { ESSENCE_SCAN_TYPE } from './essence-scan/widget'
+import { RUNESHAPE_SCAN_TYPE } from './runeshape/widget'
 import { LOOT_FILTER_TYPE } from './loot-filter/widget'
 import { TRADE_TYPE } from './trade/widget'
 import { SCARAB_FLIP_TYPE } from './scarab-flip/widget'
@@ -38,6 +39,7 @@ const StackedDecksEditor = defineAsyncComponent(() => import('./stacked-decks/st
 const MechanicsEditor = defineAsyncComponent(() => import('./mechanics/mechanics-editor.vue'))
 const MapModsEditor = defineAsyncComponent(() => import('./map-mods/map-mods-editor.vue'))
 const EssenceScanEditor = defineAsyncComponent(() => import('./essence-scan/essence-scan-editor.vue'))
+const RuneshapeScanEditor = defineAsyncComponent(() => import('./runeshape/runeshape-scan-editor.vue'))
 const LootFilterEditor = defineAsyncComponent(() => import('./loot-filter/loot-filter-editor.vue'))
 const TradeEditor = defineAsyncComponent(() => import('./trade/trade-editor.vue'))
 const FlipsEditor = defineAsyncComponent(() => import('./scarab-flip/flips-editor.vue'))
@@ -58,6 +60,7 @@ const editors: Record<string, Component> = {
   [CHALLENGES_TYPE]: ChallengesEditor,
   [MAP_MODS_TYPE]: MapModsEditor,
   [ESSENCE_SCAN_TYPE]: EssenceScanEditor,
+  [RUNESHAPE_SCAN_TYPE]: RuneshapeScanEditor,
   [MECHANICS_TYPE]: MechanicsEditor,
   [LOOT_FILTER_TYPE]: LootFilterEditor,
   [SESSION_STORY_TYPE]: SessionStoryEditor,

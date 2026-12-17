@@ -18,6 +18,8 @@ import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { isModuleOn, isWidgetTypeOn } from './modules'
 import { isPoe2Data } from '@/assets/data'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './essence-scan/widget'
+import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from './runeshape/widget'
+import type { RuneshapeScanWidget } from './runeshape/widget'
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { LOOT_FILTER_TYPE, LOOT_FILTER_SAMPLE_TARGET, editorHotkeyTarget, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from './loot-filter/widget'
 import type { LootFilterWidget } from './loot-filter/widget'
@@ -168,6 +170,16 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     if (isPoe2Data()) return []
     const key = (widget as ScarabFlipWidget).stashHotkey
     return key ? [{ shortcut: key, keepModKeys: true, action: { type: 'trigger-event', target: stashHotkeyTarget(widget.wmId) } }] : []
+  }
+  if (widget.wmType === RUNESHAPE_SCAN_TYPE) {
+    // Its panels are PoE 2's: in PoE 1 the keys stay free.
+    if (!isPoe2Data()) return []
+    const scan = widget as RuneshapeScanWidget
+    const out: ShortcutAction[] = []
+    if (scan.hotkey) out.push({ shortcut: scan.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'scan') } })
+    if (scan.carryHotkey) out.push({ shortcut: scan.carryHotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'carry') } })
+    if (scan.resetHotkey) out.push({ shortcut: scan.resetHotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'reset') } })
+    return out
   }
   if (widget.wmType === ESSENCE_SCAN_TYPE) {
     const scan = widget as EssenceScanWidget

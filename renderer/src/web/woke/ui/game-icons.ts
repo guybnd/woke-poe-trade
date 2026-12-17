@@ -48,6 +48,8 @@ export const CURRENCY_ICONS: Record<string, string> = {
 // players associate with the mechanic. `fa` is the fallback if neither loads.
 export const MECHANIC_ICONS: Record<string, { src?: string, item?: string, fa: string }> = {
   essence: { src: '/images/essence.png', fa: 'fas fa-gem' },
+  // PoE 2 Runes of Aldur: a gilded Power rune.
+  runeshape: { src: '/images/runeshape/power.png', fa: 'fas fa-gem' },
   delve: { src: '/images/delve.png', fa: 'fas fa-mountain' },
   incursion: { src: '/images/incursion.png', fa: 'fas fa-dungeon' },
   betrayal: { src: '/images/veiled.png', fa: 'fas fa-user-secret' },
