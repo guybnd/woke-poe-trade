@@ -12,7 +12,8 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
   const opened = await catchOpens(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
-  const win = overlay.widget('woke-megalo')
+  // The config always has a Jewel searcher window too, so find the shown one by its tabs.
+  const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   const tabs = win.getByRole('tablist')
   await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Pale Sovereign'], SLOW)
   await tabs.getByRole('tab', { name: 'Pale Sovereign' }).click()
@@ -57,7 +58,8 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
 test('PoE 1: the Jewel searcher has Megalomaniac and Forbidden Flame and Flesh, no Pale Sovereign', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
-  const win = overlay.widget('woke-megalo')
+  // The config always has a Jewel searcher window too, so find the shown one by its tabs.
+  const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   const tabs = win.getByRole('tablist')
   await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Forbidden Flame and Flesh'], SLOW)
   await expect(win.locator('[data-qa="megalo"]')).toBeVisible()

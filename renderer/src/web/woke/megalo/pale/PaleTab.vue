@@ -65,7 +65,6 @@ import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
 import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
-import { poe2TradeUrl } from '../poe2/pool'
 import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts } from './affinities'
 import type { Affinity, AffinityFile, NameRow, PalePick, Tier } from './affinities'
 import type { MegaloWidget } from '../widget'
@@ -136,13 +135,15 @@ function statId (tier: Tier, name: string): string | null {
   return s.trade.ids.explicit?.[0] ?? null
 }
 
-function search () {
+async function search () {
   const say = (text: string) => toast(text, { anchor: props.anchor() })
   const league = leagues.selectedId.value
   if (!league) { say('Pick a league in the settings first'); return }
   const picks: PalePick[] = picked.value.flatMap(p => { const id = statId(p.tier, p.name); return id ? [{ tier: p.tier, statId: id }] : [] })
   if (!picks.length) { say('Tick at least one Affinity first'); return }
   const q = paleQuery(picks, { mode: config.pale.mode, need: config.pale.need, maxDiv: config.pale.maxDiv })
+  // PoE 2 code loads on demand (lint rule).
+  const { poe2TradeUrl } = await import('../poe2/pool')
   window.open(poe2TradeUrl(league, { ...q, status: priceCheckTradeStatus() }, getTradeEndpoint()))
 }
 </script>
