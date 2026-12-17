@@ -2,13 +2,14 @@
 // rounded the price but not the divine, so with a divine at 404.4 ex a Divine
 // Orb read "404 ex" (Runeshape scan's "1x Divine Orb" chip, PR 1666).
 import { createSSRApp, h } from 'vue'
+import type { Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import WPrice from '@/web/woke/ui/WPrice.vue'
 import { formatChaos, worthADivine } from '@/web/woke/ui/format'
 
 async function price (props: Record<string, unknown>) {
-  const app = createSSRApp({ render: () => h(WPrice, props) })
+  const app = createSSRApp({ render: () => h(WPrice as Component, props) })
   const html = (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '')
   const text = html.replace(/<img[^>]*alt="([^"]+)"[^>]*>/g, ' $1').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
   return text
