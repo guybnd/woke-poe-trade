@@ -9,7 +9,7 @@ import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBu
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
-import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods } from './map-scan'
+import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor } from './map-scan'
 import { WokeHoverTracker } from './hover'
 import { readStashTab } from './stash-read'
 import { StashWatch } from './stash-watch'
@@ -117,6 +117,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     if (kind.canRoll && topic === 'map-scan') registerWokeHandler('map-scan-roll', async () => await scanner.roll())
   }
   registerWokeHandler('essence-scan-once', async () => await readAllEssenceLabels(poeWindow))
+  registerWokeHandler('runeshape-scan-tooltip', async () => await readTooltipByCursor(poeWindow))
   registerWokeHandler('runeshape-scan-cursor', async () => {
     const b = poeWindow.bounds
     if (!b.width || !b.height) return null

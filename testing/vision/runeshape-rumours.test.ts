@@ -8,7 +8,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { createRequire } from 'module'
-import { rateRumourLines } from '../../renderer/src/web/woke/runeshape/rumours'
+import { matchRumourMap, rateRumourLines } from '../../renderer/src/web/woke/runeshape/rumours'
 
 const require = createRequire(import.meta.url)
 const FIX = path.resolve(__dirname, '../fixtures/runeshape')
@@ -66,6 +66,32 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
     const panel = V.readRumourPanel(load('rumours-3-consumes-centre.png'), V.ocrLine)
     const rated = rateRumourLines(panel.lines.map((l: { text: string }) => l.text))
     expect(rated.find(r => r.best)?.rumour?.name).toBe('Cold as ice')
+  })
+
+  it('names the rumour a charted island came from, by its tooltip\'s map name', () => {
+    const img = load('map-tooltip-sloughed-gully.png')
+    // The scan, two frames as the scanner runs it, cursor on the island's node.
+    const opts = { cursor: { x: 1010, y: 250 }, stableSig: null, lastReadSig: null }
+    const first = V.scanRuneshape({ ...img, data: img.data.slice() }, opts)
+    expect(first.sig).toMatch(/^m:/)
+    const second = V.scanRuneshape(img, { ...opts, stableSig: first.sig })
+    expect(second.data?.kind).toBe('map')
+    expect(matchRumourMap(second.data.title)?.rumour.name, second.data.title).toBe("It's Dry At Least")
+    // Read once: the next frame leaves it alone.
+    const third = V.scanRuneshape(img, { ...opts, stableSig: first.sig, lastReadSig: first.sig })
+    expect(third.data).toBeUndefined()
+  })
+
+  it('reads a tooltip\'s lines above the cursor (the carry key over a socketed rune)', () => {
+    const lines: string[] = V.readTooltipText(load('map-tooltip-sloughed-gully.png'), { x: 820, y: 670 })
+    expect(lines[0]).toBe('Sloughed Gully')
+    expect(lines.join(' | ')).toContain('Verisium Remnants')
+  })
+
+  it('reads no map name from a tooltip without a Biome line', () => {
+    const img = load('rumours-3-consumes-centre.png')
+    const g = V.findMapTooltip(img, { x: 700, y: 450 })
+    if (g) expect(V.readMapTooltip(img, g, V.ocrLine)).toBeNull()
   })
 
   it('finds no rumour panel on the Combinations panel or a map tooltip', () => {

@@ -3,7 +3,7 @@
 // (RumourTableTests, RuneCombinationTableTests).
 import { describe, it, expect } from 'vitest'
 import { matchRumour, matchRumourMap, rateRumourLines, ratingRank } from '@/web/woke/runeshape/rumours'
-import { lookupCombination, matchGlyph, parseRewardText, rewardOf, RUNES } from '@/web/woke/runeshape/runes'
+import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows } from '@/web/woke/runeshape/runes'
 import { editDistance, normalizeWords } from '@/web/woke/runeshape/text'
 import seed from '@/web/woke/runeshape/data/seed.json'
 
@@ -74,5 +74,27 @@ describe('text', () => {
     expect(editDistance('kitten', 'sitting', 3)).toBe(3)
     expect(editDistance('kitten', 'sitting', 2)).toBe(-1)
     expect(normalizeWords("It's  Warm!")).toBe('it s warm')
+  })
+})
+
+describe('socketed rune tooltip', () => {
+  it('names the rune above "Runes gain", past OCR junk', () => {
+    expect(runeFromTooltip(['~~ Power Rune', 'Runes gain +1 to Level', 'Socketed in a Remnant'])?.id).toBe('power')
+    expect(runeFromTooltip(['Opu1ent Rune'])?.id).toBe('opulent')
+  })
+
+  it('names nothing in a tooltip with no rune', () => {
+    expect(runeFromTooltip(['Divine Orb', 'Stack Size: 3/20'])).toBeNull()
+    expect(runeFromTooltip([])).toBeNull()
+  })
+})
+
+describe('named glyphs', () => {
+  it('a glyph you named is that rune from then on, a few bits off or not', () => {
+    const row = { text: '', textRect: { x: 0, y: 0, width: 0.1, height: 0.02 }, cellCount: 3, keys: [{ cellIndex: 0, cellCount: 3, rect: { x: 0, y: 0, width: 0.02, height: 0.02 }, hash: 'f0f0f0f0f0f0f0f1', hue: 3 }] }
+    expect(scoreRows([row], { weights: {}, carried: [] })[0].keys[0].runeId).toBeNull()
+    const named = scoreRows([row], { weights: {}, carried: [], glyphs: [['f0f0f0f0f0f0f0f0', 3, 'bond']] })
+    expect(named[0].keys[0].runeId).toBe('bond')
+    expect(matchGlyph('f0f0f0f0f0f0f0f0', 4, [['f0f0f0f0f0f0f0f0', 3, 'bond']])).not.toBe('bond')
   })
 })

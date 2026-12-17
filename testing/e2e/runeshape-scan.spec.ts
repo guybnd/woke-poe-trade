@@ -27,12 +27,20 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="valuable"]')).toHaveCount(powers)
   await overlay.snap('runeshape combinations marks')
 
-  // The carry key over a Power rune: every Power is carried now (slashed),
-  // and no star is left to give.
+  // The carry key over a Power rune: every Power is carried now (slashed).
   const box = await overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').last().boundingBox()
   await overlay.moveMouse(Math.round(box!.x + box!.width / 2), Math.round(box!.y + box!.height / 2))
   await overlay.pressHotkey('Alt + G')
-  await expect(overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="carried"]')).toHaveCount(powers)
+  const carried = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"][data-mark="carried"]')
+  await expect(carried).toHaveCount(powers)
+  // A right-click on it in the game: not carried after all; again: carried.
+  const [cx, cy] = [Math.round(box!.x + box!.width / 2), Math.round(box!.y + box!.height / 2)]
+  overlay.app.pressMouse(cx, cy, 2)
+  overlay.app.releaseMouse(2)
+  await expect(carried).toHaveCount(0)
+  overlay.app.pressMouse(cx, cy, 2)
+  overlay.app.releaseMouse(2)
+  await expect(carried).toHaveCount(powers)
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Power')
 
   // Uncharted Waters: three rumours, Cold as ice (A+) starred.
@@ -43,12 +51,19 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect(rumours.locator('.fa-star')).toHaveCount(1)
   await overlay.snap('runeshape rumour tiers')
 
+  // A charted island's tooltip: its map's name says which rumour it was.
+  await overlay.showScreen('screens/runeshape-map-tooltip.png')
+  await overlay.moveMouse(1010, 250)
+  await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toContainText("It's Dry At Least", { timeout: 20_000 })
+  await overlay.snap('runeshape charted island')
+
   // A new run forgets the carried runes.
   await overlay.pressHotkey('Ctrl + Alt + G')
   await expect(overlay.widget('woke-runeshape-scan')).not.toContainText('Power')
 
   await overlay.pressHotkey('Alt + U')
   await expect(rumours).toHaveCount(0)
+  await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toHaveCount(0)
 })
 
 test('PoE 1: no Runeshape scan, and its key does nothing', async ({ overlay }) => {

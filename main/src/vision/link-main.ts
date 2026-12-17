@@ -90,4 +90,10 @@ export class OcrWorker {
     return await this.api.scanRuneshape(
       Comlink.transfer(image, [image.data.buffer]), opts)
   }
+
+  async readTooltipText (image: ImageData, cursor: { x: number, y: number }) {
+    await this.ready
+    return await this.api.readTooltipText(
+      Comlink.transfer(image, [image.data.buffer]), cursor)
+  }
 }

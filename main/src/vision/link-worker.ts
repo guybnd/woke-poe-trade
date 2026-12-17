@@ -6,7 +6,7 @@ import { ImageData } from './utils'
 import { scanTooltip, scanAreaModList, ocrLine } from '../woke/map-scan-vision'
 import type { ScanOptions, LineImage } from '../woke/map-scan-vision'
 import { scanEssenceLabel, scanAllEssenceLabels } from '../woke/essence-scan-vision'
-import { scanRuneshape } from '../woke/runeshape-scan-vision'
+import { scanRuneshape, readTooltipText } from '../woke/runeshape-scan-vision'
 
 let _changeLangPromise = Promise.resolve()
 // woke: the language to fall back to when our own model fails to load.
@@ -62,6 +62,10 @@ const WorkerBody = {
   async scanRuneshape (screenshot: ImageData, opts: ScanOptions) {
     await _changeLangPromise
     return scanRuneshape(screenshot, opts)
+  },
+  async readTooltipText (screenshot: ImageData, cursor: { x: number, y: number }) {
+    await _changeLangPromise
+    return readTooltipText(screenshot, cursor)
   }
 }
 Comlink.expose(WorkerBody, nodeEndpoint(parentPort!))

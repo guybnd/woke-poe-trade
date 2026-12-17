@@ -19,6 +19,8 @@ export interface RuneshapeScanWidget extends Widget {
   weights: Record<string, number>
   // Rune ids (or "glyph:<hash>" for unnamed ones) carried this run.
   carried: string[]
+  // Glyphs you named: [hash, hue, rune id], for ones the reward can't name.
+  glyphs: Array<[string, number, string]>
   // Price chips before each reward name.
   showPrices: boolean
   // Tier chips beside the Island Rumours.
@@ -43,6 +45,7 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
   w.resetHotkey = 'Ctrl + Alt + G'
   w.weights = {}
   w.carried = []
+  w.glyphs = []
   w.showPrices = true
   w.showRumours = true
 }
@@ -75,6 +78,7 @@ export function normalizeRuneshapeScanWidget (w: RuneshapeScanWidget) {
   if (w.resetHotkey === undefined) w.resetHotkey = null
   if (!w.weights || typeof w.weights !== 'object' || Array.isArray(w.weights)) w.weights = {}
   if (!Array.isArray(w.carried)) w.carried = []
+  if (!Array.isArray(w.glyphs)) w.glyphs = []
   if (typeof w.showPrices !== 'boolean') w.showPrices = true
   if (typeof w.showRumours !== 'boolean') w.showRumours = true
 }

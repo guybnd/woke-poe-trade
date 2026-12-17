@@ -276,6 +276,8 @@ export interface WokeOps {
   'runeshape-scan-auto-stop': Op<NoArgs, ScanStatus>
   // Where the mouse is, as a fraction of the game window (marking a rune taken).
   'runeshape-scan-cursor': Op<NoArgs, { x: number, y: number } | null>
+  // The text of the tooltip by the cursor (a socketed rune's), read once.
+  'runeshape-scan-tooltip': Op<NoArgs, { lines: string[] }>
   // Which unique an unidentified item is, from its art at the hotkey (main/src/woke/unid-art.ts).
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>

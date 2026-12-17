@@ -8,7 +8,7 @@ import type { ImageData } from '../vision/utils'
 import { ocrLine } from './map-scan-vision'
 import type { ScanOptions, ScanResult } from './map-scan-vision'
 import { combinationsRegion, readCombinationRows } from './runeshape-vision'
-import { findRumourPanels, lineImage, readRumourLines } from './rumour-vision'
+import { findMapTooltip, findRumourPanels, lineImage, readMapTooltip, readRumourLines } from './rumour-vision'
 import type { Rect } from './rumour-vision'
 
 // A row needs this many icon cells to count as a Combinations row.
@@ -32,7 +32,14 @@ export interface RuneshapeRumours {
   lines: Array<{ text: string, rect: Frac }>
 }
 
-export type RuneshapePanel = RuneshapeCombos | RuneshapeRumours
+// A charted island's tooltip: its map's name names the rumour it was.
+export interface RuneshapeMapTip {
+  kind: 'map'
+  title: string
+  rect: Frac
+}
+
+export type RuneshapePanel = RuneshapeCombos | RuneshapeRumours | RuneshapeMapTip
 
 function crop (img: ImageData, r: Rect): ImageData {
   const rowBytes = r.width * 4
@@ -83,7 +90,7 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
 
   // The Uncharted Waters panel.
   const found = findRumourPanels(img, H)
-  if (!found.length) return { sig: null, elapsed: performance.now() - t0 }
+  if (!found.length) return mapTooltip(img, opts, t0)
   const g = found[0]
   const sig = `r:${Math.round(g.header.x / 6)},${Math.round(g.header.y / 6)}/` + g.lines.map(l => Math.round(l.y / 6)).join('.')
   if (!read(sig)) return { sig, elapsed: performance.now() - t0 }
@@ -98,4 +105,68 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
     lines: panel.lines.map(l => ({ text: l.text, rect: frac(l.rect, origin, W, H) }))
   }
   return { sig, lines: ['rumours'], data, elapsed: performance.now() - t0 }
+}
+
+// A charted island's tooltip by the cursor.
+function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult {
+  const W = img.width
+  const H = opts.refHeight ?? img.height
+  const { x, y } = opts.cursor
+  if (x < 0 || y < 0 || x >= W || y >= img.height) return { sig: null, elapsed: performance.now() - t0 }
+  const g = findMapTooltip(img, opts.cursor, H)
+  if (!g) return { sig: null, elapsed: performance.now() - t0 }
+  const sig = `m:${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`
+  if (sig !== opts.stableSig || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
+  const read = readMapTooltip(img, g, ocrLine)
+  // Some other tooltip: read once, then left alone while it stays.
+  if (!read) return { sig, lines: [], elapsed: performance.now() - t0 }
+  const data: RuneshapeMapTip = { kind: 'map', title: read.title, rect: frac(read.rect, { x: opts.originX ?? 0, y: opts.originY ?? 0 }, W, H) }
+  return { sig, lines: ['map'], data, elapsed: performance.now() - t0 }
+}
+
+// The text lines of a tooltip by the cursor (a socketed rune's, in the
+// remnant), read once on the carry key. RuneTracker's box: half the window
+// wide, from 40% of its height above the cursor to 5% below. Light text on
+// a dark tooltip; anything else in the box reads as junk the matcher skips.
+const TIP_MAX_LINES = 14
+
+export function readTooltipText (img: ImageData, cursor: { x: number, y: number }, refH = img.height): string[] {
+  const W = img.width
+  const H = img.height
+  const half = Math.round(W / 4)
+  const x0 = Math.max(0, cursor.x - half)
+  const x1 = Math.min(W, cursor.x + half)
+  const y0 = Math.max(0, Math.round(cursor.y - refH * 0.4))
+  const y1 = Math.min(H, Math.round(cursor.y + refH * 0.05))
+  if (x1 - x0 < 10 || y1 - y0 < 10) return []
+  const bright = (x: number, y: number) => {
+    const i = (y * W + x) * 4
+    return Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) >= 140
+  }
+  const minH = Math.max(4, Math.round(refH * 0.009))
+  const maxH = Math.round(refH * 0.05)
+  const minInk = Math.max(3, Math.round(refH * 0.004))
+  const rows: Array<[number, number]> = []
+  for (let y = y0; y < y1; y++) {
+    let n = 0
+    for (let x = x0; x < x1 && n < minInk; x++) if (bright(x, y)) n++
+    if (n < minInk) continue
+    const last = rows[rows.length - 1]
+    if (last && y - last[1] <= 2) last[1] = y
+    else rows.push([y, y])
+  }
+  const out: string[] = []
+  // Nearest the cursor first: the tooltip sits just above it.
+  for (const [a, b] of rows.reverse()) {
+    if (out.length >= TIP_MAX_LINES) break
+    const h = b - a + 1
+    if (h < minH || h > maxH) continue
+    let lx = x1
+    let rx = x0 - 1
+    for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) if (bright(x, y)) { if (x < lx) lx = x; if (x > rx) rx = x }
+    if (rx - lx < h) continue
+    const text = ocrLine(lineImage(img, { x: lx, y: a, width: rx - lx + 1, height: h }, true)).trim()
+    if (text) out.push(text)
+  }
+  return out.reverse()
 }

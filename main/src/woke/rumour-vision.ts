@@ -279,3 +279,100 @@ export function readRumourPanel (img: ImageData, readLine: (l: LineImage) => str
   }
   return null
 }
+
+// A charted island's tooltip (hovering a node on the Uncharted Waters map):
+// the map's name, then "Biome: …", then its blue mods. Once charted, the
+// rumour's wording is gone, but the map's name says which rumour it was
+// (RuneTracker's RumourMapTooltipReader). Found by its blue mod lines, with
+// the two text lines just above them.
+export interface MapTooltipGeometry { title: Rect, biome: Rect }
+
+function isBlue (img: ImageData, x: number, y: number) {
+  const i = (y * img.width + x) * 4
+  const b = img.data[i]
+  const g = img.data[i + 1]
+  const r = img.data[i + 2]
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  if (max < 128 || max === 0 || (max - min) / max < 0.25) return false
+  // Hue between cyan-blue and violet.
+  return b === max && r < b && (b - g) > 25
+}
+
+function isBright (img: ImageData, x: number, y: number) {
+  const i = (y * img.width + x) * 4
+  return Math.max(img.data[i], img.data[i + 1], img.data[i + 2]) >= 105 && !isBlue(img, x, y)
+}
+
+// Bands of rows where `test` holds for at least `min` pixels in [x0, x1),
+// gaps of `gap` rows merged. Top to bottom.
+function bands (y0: number, y1: number, x0: number, x1: number, min: number, gap: number, test: (x: number, y: number) => boolean): Array<[number, number]> {
+  const out: Array<[number, number]> = []
+  for (let y = y0; y < y1; y++) {
+    let n = 0
+    for (let x = x0; x < x1 && n < min; x++) if (test(x, y)) n++
+    if (n < min) continue
+    const last = out[out.length - 1]
+    if (last && y - last[1] <= gap + 1) last[1] = y
+    else out.push([y, y])
+  }
+  return out
+}
+
+function inkExtent (x0: number, x1: number, y0: number, y1: number, test: (x: number, y: number) => boolean): Rect | null {
+  let lx = x1
+  let rx = x0 - 1
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x < x1; x++) if (test(x, y)) { if (x < lx) lx = x; if (x > rx) rx = x }
+  }
+  return rx < lx ? null : { x: lx, y: y0, width: rx - lx + 1, height: y1 - y0 + 1 }
+}
+
+export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }, refH = img.height): MapTooltipGeometry | null {
+  const W = img.width
+  const H = img.height
+  const x0 = Math.max(0, Math.round(cursor.x - refH * 0.75))
+  const x1 = Math.min(W, Math.round(cursor.x + refH * 0.75))
+  const y0 = Math.max(0, Math.round(cursor.y - refH * 0.8))
+  const y1 = Math.min(H, Math.round(cursor.y + refH * 0.8))
+  if (x1 - x0 < 10 || y1 - y0 < 10) return null
+  const blueOf = (x: number, y: number) => isBlue(img, x, y)
+  const minH = Math.max(3, Math.round(refH * 0.008))
+  const blue = bands(y0, y1, x0, x1, 4, Math.round(refH * 0.004), blueOf).filter(([a, b]) => b - a + 1 >= minH)
+  // The first blue line of a block: nothing blue just above it.
+  const tops = blue.filter((b, i) => i === 0 || b[0] - blue[i - 1][1] > refH * 0.03)
+  tops.sort((a, b) => Math.abs(a[0] - cursor.y) - Math.abs(b[0] - cursor.y))
+  for (const [top, bottom] of tops) {
+    const mods = inkExtent(x0, x1, top, bottom, blueOf)
+    if (!mods || mods.width < refH * 0.08) continue
+    const cx = mods.x + mods.width / 2
+    const half = mods.width / 2 + refH * 0.05
+    const wx0 = Math.max(0, Math.round(cx - half))
+    const wx1 = Math.min(W, Math.round(cx + half))
+    const brightOf = (x: number, y: number) => isBright(img, x, y)
+    const above = bands(Math.max(0, Math.round(top - refH * 0.16)), top, wx0, wx1, 2, Math.round(refH * 0.003), brightOf)
+      .filter(([a, b]) => b - a + 1 >= minH)
+    if (above.length < 2) continue
+    const biomeBand = above[above.length - 1]
+    const titleBand = above[above.length - 2]
+    if (top - biomeBand[1] > refH * 0.06 || biomeBand[0] - titleBand[1] > refH * 0.07) continue
+    const biome = inkExtent(wx0, wx1, biomeBand[0], biomeBand[1], brightOf)
+    const title = inkExtent(wx0, wx1, titleBand[0], titleBand[1], brightOf)
+    if (!biome || !title) continue
+    // Both centred over the mods, as the game lays it out.
+    const mid = (r: Rect) => r.x + r.width / 2
+    if (Math.abs(mid(title) - cx) > refH * 0.05 || Math.abs(mid(biome) - cx) > refH * 0.05) continue
+    return { title, biome }
+  }
+  return null
+}
+
+// The map's name from a charted island's tooltip, once "Biome:" is read under
+// it. Null for any other tooltip.
+export function readMapTooltip (img: ImageData, g: MapTooltipGeometry, readLine: (l: LineImage) => string): { title: string, rect: Rect } | null {
+  // Light text on dark: inverted to dark on light.
+  const biome = readLine(lineImage(img, g.biome, true)).toLowerCase().replace(/[^a-z]/g, '')
+  if (!/^b[il1]om/.test(biome) && !biome.startsWith('biome')) return null
+  const title = readLine(lineImage(img, g.title, true)).trim()
+  return title ? { title, rect: g.title } : null
+}

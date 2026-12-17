@@ -6,7 +6,7 @@
 import runeData from './data/runes.json'
 import comboData from './data/combinations.json'
 import seedData from './data/seed.json'
-import { compact, editDistance } from './text'
+import { compact, editDistance, normalizeWords } from './text'
 
 export interface RuneDef {
   id: string
@@ -129,13 +129,23 @@ function popcount (x: bigint): number {
   return n
 }
 
-// The shipped sprite closest to this glyph's hash (same colour bucket), if
-// it's close enough.
-export function matchGlyph (hash: string, hue: number): string | null {
+// A glyph you named yourself: [hash, hue, rune id].
+export type NamedGlyph = [string, number, string]
+
+// The shipped sprite (or one you named) closest to this glyph's hash, same
+// colour bucket, if it's close enough. Yours win a tie.
+export function matchGlyph (hash: string, hue: number, named: NamedGlyph[] = []): string | null {
   let h: bigint
   try { h = BigInt('0x' + hash) } catch { return null }
   let best: string | null = null
   let bestBits = HASH_MATCH_BITS + 1
+  for (const [nh, hueN, rune] of named) {
+    if (hueN !== hue) continue
+    let n: bigint
+    try { n = BigInt('0x' + nh) } catch { continue }
+    const bits = popcount(h ^ n)
+    if (bits < bestBits) { best = rune; bestBits = bits }
+  }
   for (const s of SEED) {
     if (s.hue !== hue) continue
     const bits = popcount(h ^ s.hash)
@@ -188,6 +198,8 @@ export interface RuneSettings {
   weights: Record<string, number>
   // Rune ids (or "glyph:<hash>") carried this run.
   carried: string[]
+  // Glyphs you named.
+  glyphs?: NamedGlyph[]
 }
 
 export function runeWeight (id: string, settings: Pick<RuneSettings, 'weights'>): number {
@@ -204,7 +216,7 @@ export function scoreRows (rows: ScannedRow[], settings: RuneSettings): ScoredRo
     const counted = new Set<string>()
     let score = 0
     const keys = row.keys.map((k): ScoredKey => {
-      const runeId = lookupCombination(row.text, k.cellCount, k.cellIndex) ?? matchGlyph(k.hash, k.hue)
+      const runeId = lookupCombination(row.text, k.cellCount, k.cellIndex) ?? matchGlyph(k.hash, k.hue, settings.glyphs)
       const carryId = runeId ?? `glyph:${k.hash}`
       const weight = runeId ? runeWeight(runeId, settings) : unknownWeight(k.hue)
       const isCarried = carried.has(carryId)
@@ -248,4 +260,49 @@ function beats (a: ScoredRow, b: ScoredRow): boolean {
   const bb = bestNew(b)
   if (Math.abs(ab - bb) > 1e-9) return ab > bb
   return a.textRect.y < b.textRect.y
+}
+
+// A socketed rune's tooltip, read on the carry key: which rune it names.
+// RuneTracker's RuneTooltipReader: the line above "Runes gain …", then lines
+// ending in "Rune", then any line; within 3 edits of a rune's name, trying
+// the line with its first words dropped too (OCR junk in front).
+const TIP_MAX_DISTANCE = 3
+const RUNE_NAMES = RUNES.map(r => [normalizeWords(r.name), r] as const)
+
+function bestRuneIn (line: string): RuneDef | null {
+  const words = normalizeWords(line).split(' ').filter(Boolean)
+  let best: RuneDef | null = null
+  let bestD = Infinity
+  for (let skip = 0; skip < words.length; skip++) {
+    const cand = words.slice(skip).join(' ')
+    for (const [name, rune] of RUNE_NAMES) {
+      const d = editDistance(cand, name, TIP_MAX_DISTANCE)
+      if (d < 0 || d >= bestD) continue
+      best = rune
+      bestD = d
+      if (d === 0) return best
+    }
+  }
+  return best
+}
+
+export function runeFromTooltip (lines: string[]): RuneDef | null {
+  const tried = new Set<number>()
+  const order: number[] = []
+  const norm = lines.map(normalizeWords)
+  for (let i = 1; i < lines.length; i++) {
+    if (editDistance(norm[i].slice(0, 10), 'runes gain', 2) >= 0 || norm[i].endsWith(' gain')) order.push(i - 1)
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const last = norm[i].split(' ').pop() ?? ''
+    if (editDistance(last, 'rune', 1) >= 0) order.push(i)
+  }
+  for (let i = 0; i < lines.length; i++) order.push(i)
+  for (const i of order) {
+    if (tried.has(i)) continue
+    tried.add(i)
+    const hit = bestRuneIn(lines[i])
+    if (hit) return hit
+  }
+  return null
 }

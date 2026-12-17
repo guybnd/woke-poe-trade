@@ -12,6 +12,8 @@ import type { GameWindow } from '../windowing/GameWindow'
 import { OcrWorker } from '../vision/link-main'
 import type { ScanOptions, ScanResult, LineImage } from './map-scan-vision'
 import { perfRecord } from './perf'
+import { uIOhook } from 'uiohook-napi'
+import type { UiohookMouseEvent } from 'uiohook-napi'
 import { cursorInScreenPixels } from './unid-art'
 import { ocrDir, USER_OCR_DIR, OCR_GUIDE_URL, missingOcrFiles, ensureOcrFiles, lastOcrDownloadError, ocrDownloading } from './ocr-dir'
 
@@ -87,6 +89,13 @@ export interface ScannerKind {
   // Reads panels anywhere on screen, not a tooltip at the cursor: every
   // frame sends the whole window, cursor moving or not.
   wholeWindow?: boolean
+  // While it runs, right-clicks in the game go to the overlay as
+  // { type: 'right-click', at } (window fractions): Runeshape scan marks the
+  // rune clicked as carried.
+  rightClicks?: boolean
+  // What counts as something to read for noReadingStopMs (default: any
+  // frame that found something).
+  keepsAlive?: (res: ScanResult) => boolean
   // Rolling mode: lock onto the hovered tooltip and read only that box.
   canRoll?: boolean
   // The worker returns line images, OCR'd here across the worker pool.
@@ -128,6 +137,10 @@ export const RUNESHAPE_SCAN: ScannerKind = {
   frameMs: 400,
   cropHalfWidth: 0,
   wholeWindow: true,
+  rightClicks: true,
+  // A panel on screen, or a charted island's tooltip once read: an item's
+  // tooltip doesn't keep it running.
+  keepsAlive: res => res.data != null || /^[cr]:/.test(res.sig ?? ''),
   // Every frame is the whole window: with no panel on screen for this long,
   // it stops rather than run all session.
   noReadingStopMs: 10 * 60 * 1000,
@@ -398,6 +411,7 @@ export class ScreenScanner {
       this.running = true
       this.paused = false
       runningScanners.add(this)
+      if (this.kind.rightClicks) uIOhook.on('mousedown', this.onMouseDown)
       this.fresh()
       this.loopId++
       claimOcr(this)
@@ -419,6 +433,7 @@ export class ScreenScanner {
     if (this.running) {
       this.running = false
       this.paused = false
+      if (this.kind.rightClicks) uIOhook.removeListener('mousedown', this.onMouseDown)
       this.unlock()
       this.loopId++
       clearTimeout(this.timer)
@@ -426,6 +441,14 @@ export class ScreenScanner {
       this.emitState(reason)
     }
     return { running: false }
+  }
+
+  private readonly onMouseDown = (e: UiohookMouseEvent) => {
+    // uiohook: 2 is the right button.
+    if (e.button !== 2 || this.paused || !this.poeWindow.isActive) return
+    const b = this.poeWindow.bounds
+    if (!b.width || !b.height || e.x < b.x || e.y < b.y || e.x >= b.x + b.width || e.y >= b.y + b.height) return
+    this.send({ type: 'right-click', at: { x: (e.x - b.x) / b.width, y: (e.y - b.y) / b.height } })
   }
 
   // Forget the last reading, so the tooltip under the cursor is read again.
@@ -539,7 +562,7 @@ export class ScreenScanner {
       }
       this.prevSig = res.sig
       this.emptyAt = res.sig == null ? { ...this.mouse } : null
-      if (res.sig != null) this.lastReadingAt = Date.now()
+      if (res.sig != null && (!this.kind.keepsAlive || this.kind.keepsAlive(res))) this.lastReadingAt = Date.now()
       if (res.sig == null) {
         // Tooltip gone: hovering the same map again later reads it again.
         if (this.lastReadSig != null) {
@@ -613,6 +636,32 @@ Promise<{ labels: Array<{ lines: string[], at: { x: number, y: number } }> }> {
     return {
       labels: res.labels.map(l => ({ lines: l.lines, at: { x: l.at.x / bounds.width, y: l.at.y / bounds.height } }))
     }
+  } finally {
+    releaseWorker()
+  }
+}
+
+// Runeshape scan's carry key over a socketed rune: the text of the tooltip by
+// the cursor, read once. Only looks at the screen.
+export async function readTooltipByCursor (poeWindow: GameWindow): Promise<{ lines: string[] }> {
+  const check = await ensureOcr()
+  if (!check.ok) throw new Error(check.message!)
+  const bounds = poeWindow.bounds
+  if (!bounds.width || !bounds.height) throw new Error('Game window not found.')
+  let worker: OcrWorker
+  try {
+    worker = await getWorker()
+  } catch (err) {
+    sharedWorker = null
+    throw err
+  }
+  try {
+    const t0 = performance.now()
+    const p = cursorInScreenPixels()
+    const shot = poeWindow.screenshot()
+    const lines = await worker.readTooltipText({ width: bounds.width, height: bounds.height, data: shot }, { x: p.x - bounds.x, y: p.y - bounds.y })
+    perfRecord('Runeshape scan: tooltip', performance.now() - t0)
+    return { lines }
   } finally {
     releaseWorker()
   }

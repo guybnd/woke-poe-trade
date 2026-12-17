@@ -16,7 +16,7 @@
         <button v-if="changed" type="button" class="btn text-sm" @click="weights = {}">Shipped weights</button>
       </div>
       <div class="grid gap-x-3 gap-y-1" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-        <label v-for="r in runes" :key="r.id" class="flex items-center gap-2" :title="`${r.name}: ${r.effect}`"
+        <label v-for="r in runes" :key="r.id" class="flex items-center gap-2" :title="`${r.name}: ${r.effect}${r.tier ? ` (${r.tier} tier)` : ''}`" :style="tierStyle(r.tier)"
           data-no-item-tip="A Runeshape glyph, not an item: its effect shows on hover">
           <img v-if="icon(r.id)" :src="icon(r.id)!" alt="" style="width: 20px; height: 20px;">
           <span class="flex-1 w-trunc">{{ r.name.replace(/ Rune$/, '') }}</span>
@@ -27,7 +27,7 @@
     </div>
     <div class="flex items-center gap-2 text-sm" style="color: var(--w-dim);">
       How it decides
-      <w-info :text="'Reads the screen while it runs (PoE 2); you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker. Needs Windows and the OCR files." />
+      <w-info :text="'Reads the screen while it runs (PoE 2); you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker. Needs Windows and the OCR files.'" />
     </div>
   </div>
 </template>
@@ -55,6 +55,8 @@ export default defineComponent({
       weights,
       changed: computed(() => Object.keys(weights.value).length > 0),
       icon: runeIconUrl,
+      // The glyph's colour in the game: blue, purple or gold tier.
+      tierStyle: (tier?: string) => ({ borderLeft: `3px solid ${tier === 'gold' ? '#e6c35c' : tier === 'purple' ? '#b07cff' : tier === 'blue' ? '#5aa0ff' : 'transparent'}`, paddingLeft: '4px' }),
       weightOf: (id: string) => runeWeight(id, { weights: weights.value }),
       setWeight: (id: string, v: number) => {
         const next = { ...weights.value }
