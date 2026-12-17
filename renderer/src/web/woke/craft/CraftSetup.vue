@@ -1,7 +1,7 @@
 <template>
   <!-- The item's own controls in one strip (Guy, 17 Dec, polish picks): type and
        base, rarity as three words, item level on a ticked slider, quality, reset. -->
-  <div :class="$style.strip" data-craft-setup>
+  <div :class="$style.strip" data-craft-setup data-layout-ok="the setup strip folds its groups (item, rarity, level, quality) onto a second line in a narrow window, by design">
     <CraftItemPick :game="game" :bases="bases" :base="item.base" @pick="b => emit('base', b)" />
     <!-- Rarity (pick B): three plain words, the item's own lit in its colour. -->
     <span :class="$style.rarity" role="group" aria-label="Rarity">
@@ -116,7 +116,7 @@ onBeforeUnmount(() => clearTimeout(rest))
 </script>
 
 <style module>
-.strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s1) var(--w-s2); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
+.strip { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s1) var(--w-s2); padding: var(--w-s1) var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); }
 .lab { font-family: var(--w-caps-face, var(--w-head)); text-transform: var(--w-caps-case); color: var(--w-text-dim); font-size: var(--w-fs-sm); white-space: nowrap; }
 .dot { color: var(--w-text-faint, #6a6256); }
 .num { width: 3.6rem; text-align: center; }
@@ -130,7 +130,7 @@ onBeforeUnmount(() => clearTimeout(rest))
 .slider { position: relative; display: inline-flex; flex-direction: column; width: 15rem; padding-bottom: 14px; }
 .range { width: 100%; margin: 0; accent-color: var(--w-accent); }
 .ticks { position: absolute; left: 7px; right: 7px; bottom: 0; height: 14px; }
-.tick { position: absolute; top: 0; transform: translateX(-50%); padding: 0 1px; font-family: var(--w-num-face, inherit); font-size: calc(10px * var(--w-text-scale, 1)); line-height: calc(14px * var(--w-text-scale, 1)); color: var(--w-text-faint, #6a6256); background: none; }
+.tick { position: absolute; top: 0; transform: translateX(-50%); padding: 0 1px; font-family: var(--w-num-face, inherit); font-size: calc(11px * var(--w-text-scale, 1)); line-height: calc(14px * var(--w-text-scale, 1)); color: var(--w-text-faint, #6a6256); background: none; }
 .tick::before { content: ''; position: absolute; left: 50%; top: -4px; width: 1px; height: 4px; background: var(--w-frame-hi, #a8884f); }
 .tickHit { color: var(--w-text-dim); }
 .tickOn, .tick:hover { color: var(--w-gold-hi, #ffe2a0); }

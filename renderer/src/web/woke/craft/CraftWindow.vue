@@ -98,6 +98,7 @@
               :defence="defence" :prev-defence="prevDefence"
               :base-stats="baseStats" :base-defence="baseDefence"
               :glow="glow"
+              :rollable="!held && !item.corrupted"
               @pick="m => held ? slam(m ?? undefined) : m && focusMod(m)"
               @menu="openMenu"
               @roll="setRoll" />

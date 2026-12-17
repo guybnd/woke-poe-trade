@@ -55,7 +55,7 @@
           <span v-for="(l, j) in m.lines" :key="j" class="block" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
             <CraftText :text="m.rolls[j]?.length ? noRange(l) : l" />
             <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
-            <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="$style.rolls" @click.stop>
+            <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="[$style.rolls, !rollable && $style.rollsOff]">
               <input
                 v-for="(v, k) in m.rolls[j]" :key="k"
                 type="range" :class="[$style.roll, v.now >= v.hi && $style.max]"
@@ -64,6 +64,7 @@
                 :title="`${v.now} of ${v.lo}–${v.hi}: drag or scroll to set it`"
                 :aria-label="`Roll ${v.now} of ${v.lo} to ${v.hi}`"
                 data-craft-roll-bar
+                @click.stop
                 @input="emit('roll', m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
                 @wheel.prevent="rollWheel(m.mod!, j, k, v, $event)">
             </span>
@@ -139,6 +140,9 @@ const props = defineProps<{
   baseDefence?: Defences | null
   // Lines to light up: what a hovered outcome would touch ('all', or these mods).
   glow?: 'all' | ItemMod[] | null
+  // The roll bars take the mouse only with nothing held: with a currency in
+  // hand, a click anywhere on a mod uses it.
+  rollable?: boolean
 }>()
 const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent], roll: [ItemMod, number, number, number] }>()
 
@@ -299,14 +303,18 @@ const openText = computed(() => {
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
 .tag { font-family: var(--w-small); font-size: var(--w-fs-xs); text-align: left; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-.tb { font-family: var(--w-num-face, inherit); font-size: calc(10px * var(--w-text-scale, 1)); line-height: 1.3; padding: 0 3px; min-width: 22px; text-align: center; border: 1px solid; border-radius: 2px; }
+.tb { font-family: var(--w-num-face, inherit); font-size: calc(11px * var(--w-text-scale, 1)); line-height: 1.3; padding: 0 3px; min-width: 22px; text-align: center; border: 1px solid; border-radius: 2px; }
 .tb::before { content: 'T'; }
 .t1 { color: #ffd76a; border-color: #b8913a; background: rgba(184, 145, 58, 0.18); }
 .t3 { color: #e8d4a0; border-color: #7a6a48; }
 .t5 { color: #b8ab90; border-color: #5a4e3a; }
 .t8 { color: #8a8070; border-color: #3e372c; }
 /* The roll bars: thin, gold to where the roll sits, bright at the top of its range. */
-.rolls { display: flex; justify-content: center; gap: var(--w-s2); margin: 1px 0 2px; }
+/* Under the line's text, in its own padding: the row's middle stays on the text, so a click there opens or uses the mod. */
+.lines > :global(.block):has(> .rolls) { position: relative; padding-bottom: 7px; }
+.rolls { position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; display: flex; justify-content: center; gap: var(--w-s2); pointer-events: none; }
+.rolls > .roll { pointer-events: auto; }
+.rollsOff { visibility: hidden; }
 .roll { -webkit-appearance: none; appearance: none; width: 6.5rem; height: 4px; margin: 0; border-radius: 2px; cursor: ew-resize; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
 .roll.max { background: linear-gradient(90deg, var(--w-gold-hi, #ffe2a0) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
 .roll::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 10px; border-radius: 1px; background: var(--w-gold, #d9c08a); border: 1px solid #000; opacity: 0; }
