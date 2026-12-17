@@ -14,7 +14,11 @@ const ALLOWED: Record<string, string> = {
   'woke/ui/controls.css|font: calc(10px': 'ON/OFF inside the PoE-art switch track',
   'woke/ui/SizeSettings.vue|.more i': 'chevron icon',
   'woke/net-worth/ItemTable.vue|.held': 'lock icon',
-  'woke/loot-filter/LootRuler.vue|.eye {': 'eye icon on a ruler step tag'
+  'woke/loot-filter/LootRuler.vue|.eye {': 'eye icon on a ruler step tag',
+  'woke/ui/OverlayLayer.vue|.badge {': 'check mark on the corner of a menu row icon',
+  'woke/ui/OverlayLayer.vue|.w-menu-dot)': 'dot standing in for a menu row with no icon',
+  'woke/ui/OverlayLayer.vue|.switch i {': 'icon beside a menu switch state',
+  'woke/ui/OverlayLayer.vue|.hic {': 'icon beside a menu heading'
 }
 
 function files (dir: string): string[] {
