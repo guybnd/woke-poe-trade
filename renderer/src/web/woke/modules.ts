@@ -84,7 +84,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
   { id: 'session-story', name: 'Session story', description: 'A summary card when you log off, a per map run toast, and your map history', group: 'mapping', widgetTypes: ['woke-session-story'], icon: { fa: 'fas fa-moon', item: NIGHT_ART }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'death-recap', name: 'Death recap', description: 'Where you died, and the mods of maps you checked', group: 'mapping', widgetTypes: ['woke-death-recap'], icon: { fa: 'fas fa-skull', item: 'Portal Scroll' }, needs: ['log'], games: ['poe1', 'poe2'] },
-  { id: 'runeshape-scan', name: 'Runeshape scan', description: 'PoE 2: marks the gilded runes worth carrying and rates Island Rumours', group: 'mapping', widgetTypes: ['woke-runeshape-scan'], icon: { fa: 'fas fa-gem', mechanic: 'runeshape' }, needs: ['ocr', 'hotkeys', 'prices'], games: ['poe2'] },
+  { id: 'runeshape-scan', name: 'Expedition Solver', description: 'PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours', group: 'mapping', widgetTypes: ['woke-runeshape-scan'], icon: { fa: 'fas fa-gem', mechanic: 'runeshape' }, needs: ['ocr', 'hotkeys', 'prices'], games: ['poe2'] },
   { id: 'essence-scan', name: 'Essence scan', description: 'Reads essence monoliths and flags MEDS', group: 'mapping', widgetTypes: ['woke-essence-scan'], icon: { fa: 'fas fa-flask', mechanic: 'essence' }, needs: ['ocr', 'hotkeys', 'prices', 'log'] },
   { id: 'loot-filter', name: 'Loot filter editor', description: 'Your own filter priced daily; Alt+F on a drop opens its rule', group: 'mapping', widgetTypes: ['woke-loot-filter'], icon: { fa: 'fas fa-filter', item: 'Orb of Scouring' }, needs: ['log', 'hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'atlas', name: 'Atlas strategies', description: 'Atlas tree, Threads and regex per strategy', group: 'mapping', widgetTypes: ['woke-atlas-strategies'], icon: { fa: 'fas fa-globe', src: '/images/art/atlas-maps-wheel.png' }, needs: ['network', 'prices'] },
@@ -100,7 +100,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'trade-searches', name: 'Trade searches', description: 'Saved trade site searches', group: 'builds', widgetTypes: ['woke-trade-searches'], icon: { fa: 'fas fa-search-dollar', currency: 'exalted' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'trade', name: 'Trades', description: 'Trade whispers, quick replies and a sales log', group: 'builds', widgetTypes: ['woke-trade'], icon: { fa: 'fas fa-handshake', src: '/images/art/bust-of-emperor-caspiro.png' }, needs: ['log', 'hotkeys', 'prices'], games: ['poe1', 'poe2'] },
   { id: 'megalo', name: 'Megalomaniac searcher', description: 'A trade search for the Megalomaniac notables your build wants', group: 'builds', widgetTypes: ['woke-megalo'], icon: { fa: 'fas fa-circle-nodes', item: 'Medium Cluster Jewel' }, needs: [], games: ['poe1', 'poe2'] },
-  { id: 'craft', name: 'Craft', description: 'Hover an item and press Alt + V: its tiers, free slots, and what each currency, essence and omen can add, with chances', group: 'builds', widgetTypes: ['woke-craft'], icon: { fa: 'fas fa-hammer', item: 'Exalted Orb' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
+  { id: 'craft', name: 'Craft', description: 'Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances', group: 'builds', widgetTypes: ['woke-craft'], icon: { fa: 'fas fa-hammer', item: 'Exalted Orb' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'watchers-eye', name: "Watcher's Eye finder", description: "Every Watcher's Eye mod for the auras you run, picked and priced in one search", group: 'builds', widgetTypes: ['woke-watchers-eye'], icon: { fa: 'fas fa-eye', item: "Watcher's Eye" }, needs: [] },
   { id: 'forbidden', name: 'Forbidden pair finder', description: 'The Forbidden Flame and Flesh notables your class can take, with what each pair costs', group: 'builds', widgetTypes: ['woke-forbidden'], icon: { fa: 'fas fa-fire', item: 'Forbidden Flame' }, needs: [] },
   { id: 'regex-library', name: 'Regex library', description: 'Saved stash search strings', group: 'builds', widgetTypes: ['woke-regex-library'], icon: { fa: 'fas fa-search', mechanic: 'stash' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
@@ -342,7 +342,8 @@ const OLD_DEFAULT_TITLES: Record<string, string> = {
   'woke-market-tracker|Market tracker': 'Market',
   'woke-map-mods|Map mod checker': 'Map mods',
   'woke-campaign|Campaign tracker': 'Campaign',
-  'woke-run-timer|Campaign run timer': 'Run timer'
+  'woke-run-timer|Campaign run timer': 'Run timer',
+  'woke-runeshape-scan|Runeshape scan': 'Expedition Solver'
 }
 
 export function renameOldDefaultTitles (widgets: Array<{ wmType: string, wmTitle?: string }>) {

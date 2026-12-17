@@ -9,7 +9,7 @@ const SLOW = { timeout: 20_000 }
 async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
   await overlay.boot(game ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem(fixture, 'Alt + V')
+  await overlay.copyItem(fixture, 'Alt + C')
   const win = overlay.widget('woke-craft')
   await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
   return win

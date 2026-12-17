@@ -1,7 +1,9 @@
 <template>
   <div class="max-w-xl p-2 flex flex-col gap-3">
     <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
-      <span>Hotkey: turn the scan on/off</span>
+      <span>Hotkey: read the screen once (any click puts it away)</span>
+      <w-hotkey-cell v-model="scanHotkey" />
+      <span>Hotkey: Expedition mode on/off (keeps watching)</span>
       <w-hotkey-cell v-model="hotkey" />
       <span>Hotkey: the rune under the mouse is carried (press again to undo)</span>
       <w-hotkey-cell v-model="carryHotkey" />
@@ -50,7 +52,7 @@ import { HIGH_VALUE_WEIGHT, RUNES, runeIconUrl, runeWeight } from './runes'
 import type { RuneshapeScanWidget } from './widget'
 
 export default defineComponent({
-  name: 'Runeshape scan',
+  name: 'Expedition Solver',
   components: { WHotkeyCell, WToggle, WInfo },
   props: configProp<RuneshapeScanWidget>(),
   setup (props) {
@@ -78,6 +80,7 @@ export default defineComponent({
         weights.value = next
       },
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),
+      scanHotkey: configModelValue(() => props.configWidget, 'scanHotkey'),
       carryHotkey: configModelValue(() => props.configWidget, 'carryHotkey'),
       resetHotkey: configModelValue(() => props.configWidget, 'resetHotkey'),
       showPrices: configModelValue(() => props.configWidget, 'showPrices'),

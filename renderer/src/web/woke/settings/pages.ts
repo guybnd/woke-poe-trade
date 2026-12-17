@@ -243,14 +243,14 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
   },
   {
     id: 'runeshape-scan',
-    name: 'Runeshape scan',
+    name: 'Expedition Solver',
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('runeshape-scan'),
     description: 'Marks gilded runes worth carrying and rates Island Rumours (PoE 2).',
     modules: ['runeshape-scan'],
     widgets: ['woke-runeshape-scan'],
-    find: ['Runes of Aldur', 'Runeshape', 'Gilded runes', 'Carried runes', 'Island Rumours', 'Uncharted Waters', 'Expedition', 'RuneTracker']
+    find: ['Runes of Aldur', 'Runeshape scan', 'Runeshape', 'Gilded runes', 'Carried runes', 'Island Rumours', 'Uncharted Waters', 'Expedition', 'RuneTracker']
   },
   {
     id: 'essence-scan',

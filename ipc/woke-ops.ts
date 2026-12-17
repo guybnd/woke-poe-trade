@@ -16,6 +16,9 @@ import type { ClaudeLinkState, ClaudeSuggestion } from './claude-link'
 
 interface Op<A, R> { args: A, result: R }
 
+// Expedition Solver's scan area, as fractions of the game window.
+export interface ScanArea { x: number, y: number, width: number, height: number }
+
 type Ok = boolean
 type ScanStatus = { running: boolean, paused?: boolean, rolling?: boolean, auto?: boolean }
 type PobArgs = { dir?: string, relPath: string }
@@ -268,7 +271,8 @@ export interface WokeOps {
   'essence-scan-auto-start': Op<NoArgs, ScanStatus>
   'essence-scan-auto-stop': Op<NoArgs, ScanStatus>
   'essence-scan-once': Op<NoArgs, { labels: Array<{ lines: string[], at: { x: number, y: number } }> }>
-  'runeshape-scan-start': Op<NoArgs, ScanStatus>
+  // once: a one-off read, put away by any click in the game.
+  'runeshape-scan-start': Op<{ once?: boolean } | NoArgs, ScanStatus>
   'runeshape-scan-stop': Op<NoArgs, ScanStatus>
   'runeshape-scan-reread': Op<NoArgs, { ok: true }>
   'runeshape-scan-status': Op<NoArgs, ScanStatus>
@@ -278,6 +282,9 @@ export interface WokeOps {
   'runeshape-scan-cursor': Op<NoArgs, { x: number, y: number } | null>
   // The text of the tooltip by the cursor (a socketed rune's), read once.
   'runeshape-scan-tooltip': Op<NoArgs, { lines: string[] }>
+  // The scan area set by hand (fractions of the game window), or null for the
+  // built-in place; answers with the built-in place for the window now.
+  'runeshape-scan-area': Op<{ area: ScanArea | null }, { auto: ScanArea | null }>
   // Which unique an unidentified item is, from its art at the hotkey (main/src/woke/unid-art.ts).
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>

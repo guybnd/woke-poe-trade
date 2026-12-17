@@ -6,7 +6,7 @@
 // Runs in the vision worker (OCR needs tesseract from ../vision).
 import type { ImageData } from '../vision/utils'
 import { ocrLine } from './map-scan-vision'
-import type { ScanOptions, ScanResult } from './map-scan-vision'
+import type { LineImage, ScanOptions, ScanResult } from './map-scan-vision'
 import { combinationsRegion, readCombinationRows } from './runeshape-vision'
 import { findMapTooltip, findRumourPanels, lineImage, readMapTooltip, readRumourLines } from './rumour-vision'
 import type { Rect } from './rumour-vision'
@@ -37,6 +37,8 @@ export interface RuneshapeMapTip {
   kind: 'map'
   title: string
   rect: Frac
+  // The mod lines: the tip goes right of the tooltip, clear of the cursor.
+  mods?: Frac
 }
 
 export type RuneshapePanel = RuneshapeCombos | RuneshapeRumours | RuneshapeMapTip
@@ -62,32 +64,41 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const H = opts.refHeight ?? img.height
   const ox = opts.originX ?? 0
   const oy = opts.originY ?? 0
-  const read = (sig: string) => sig === opts.stableSig && sig !== opts.lastReadSig
+  const read = (sig: string) => (opts.instant === true || sig === opts.stableSig) && sig !== opts.lastReadSig
 
   // The Combinations panel.
-  const region = combinationsRegion(W, img.height)
+  const region = opts.area ? areaRect(opts.area, W, img.height) : combinationsRegion(W, img.height)
   if (region.width > 0 && region.height > 0) {
     const panel = crop(img, region)
     const rows = readCombinationRows(panel).filter(r => r.cells.length >= MIN_ROW_CELLS)
-    // At least one gilded rune: a lone row of two boxes is too easy to find
-    // elsewhere (the Uncharted Waters panel had one), and with nothing gilded
-    // there's nothing to mark anyway.
-    if (rows.some(r => r.keys.length > 0)) {
+    // Three rows of rune boxes, or one with a gilded rune: a lone row of two
+    // boxes is too easy to find elsewhere (the Uncharted Waters panel had
+    // one). A panel with nothing gilded still gets its reward prices.
+    if (rows.length >= 3 || rows.some(r => r.keys.length > 0)) {
       // Which cells are gilded, by row: rereading a row the cursor tints
       // gold changes nothing here, so the panel isn't read again for it.
       const sig = 'c:' + rows.map(r => `${Math.round(r.text.y / 6)}/${r.cells.length}/${r.keys.map(k => k.cellIndex).join('.')}`).join('|')
       if (!read(sig)) return { sig, elapsed: performance.now() - t0 }
       const origin = { x: region.x + ox, y: region.y + oy }
+      // The reward texts go back as line images: main reads them in
+      // parallel (one at a time here took ~600 ms for ten rows in game).
+      const lineImages: LineImage[] = []
+      const lineRows: number[] = []
+      rows.forEach((r, i) => {
+        if (r.text.width <= 0) return
+        lineImages.push(lineImage(panel, r.text, false))
+        lineRows.push(i)
+      })
       const data: RuneshapeCombos = {
         kind: 'combos',
         rows: rows.map(r => ({
-          text: r.text.width > 0 ? ocrLine(lineImage(panel, r.text, false)) : '',
+          text: '',
           textRect: frac(r.text, origin, W, H),
           cellCount: r.cells.length,
           keys: r.keys.map(k => ({ cellIndex: k.cellIndex, cellCount: k.cellCount, rect: frac(k.rect, origin, W, H), hash: k.hash, hue: k.hue }))
         }))
       }
-      return { sig, lines: ['combos'], data, elapsed: performance.now() - t0 }
+      return { sig, lineImages, lineRows, data, elapsed: performance.now() - t0 }
     }
   }
 
@@ -116,14 +127,21 @@ function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult 
   const H = opts.refHeight ?? img.height
   const { x, y } = opts.cursor
   if (x < 0 || y < 0 || x >= W || y >= img.height) return { sig: null, elapsed: performance.now() - t0 }
-  const g = findMapTooltip(img, opts.cursor, H)
-  if (!g) return { sig: null, elapsed: performance.now() - t0 }
-  const sig = `m:${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`
-  if (sig !== opts.stableSig || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
-  const read = readMapTooltip(img, g, ocrLine)
+  // By the cursor, and from the middle of the window: an island's panel
+  // opened by a click stays up while the mouse is elsewhere, and something
+  // blue by the cursor may look like a tooltip. The first that reads wins.
+  const near = findMapTooltip(img, opts.cursor, H)
+  const mid = findMapTooltip(img, { x: Math.round(W / 2), y: Math.round(img.height / 2) }, H)
+  const found = [near, mid].filter((g, i, all): g is NonNullable<typeof g> => g != null && (i === 0 || all[0]?.title.y !== g.title.y))
+  if (!found.length) return { sig: null, elapsed: performance.now() - t0 }
+  const sig = 'm:' + found.map(g => `${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`).join('/')
+  if ((!opts.instant && sig !== opts.stableSig) || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
+  let read: ReturnType<typeof readMapTooltip> = null
+  for (const g of found) if (!read) read = readMapTooltip(img, g, ocrLine)
   // Some other tooltip: read once, then left alone while it stays.
   if (!read) return { sig, lines: [], elapsed: performance.now() - t0 }
-  const data: RuneshapeMapTip = { kind: 'map', title: read.title, rect: frac(read.rect, { x: opts.originX ?? 0, y: opts.originY ?? 0 }, W, H) }
+  const at = { x: opts.originX ?? 0, y: opts.originY ?? 0 }
+  const data: RuneshapeMapTip = { kind: 'map', title: read.title, rect: frac(read.rect, at, W, H), mods: frac(read.mods, at, W, H) }
   return { sig, lines: ['map'], data, elapsed: performance.now() - t0 }
 }
 
@@ -172,4 +190,11 @@ export function readTooltipText (img: ImageData, cursor: { x: number, y: number 
     if (text) out.push(text)
   }
   return out.reverse()
+}
+
+// The scan area set by hand (fractions of the window) in pixels, inside the image.
+function areaRect (a: { x: number, y: number, width: number, height: number }, W: number, H: number) {
+  const x = Math.max(0, Math.min(W - 1, Math.round(a.x * W)))
+  const y = Math.max(0, Math.min(H - 1, Math.round(a.y * H)))
+  return { x, y, width: Math.max(1, Math.min(W - x, Math.round(a.width * W))), height: Math.max(1, Math.min(H - y, Math.round(a.height * H))) }
 }

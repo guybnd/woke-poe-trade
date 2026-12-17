@@ -177,6 +177,7 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
     const scan = widget as RuneshapeScanWidget
     const out: ShortcutAction[] = []
     if (scan.hotkey) out.push({ shortcut: scan.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'scan') } })
+    if (scan.scanHotkey) out.push({ shortcut: scan.scanHotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'read') } })
     if (scan.carryHotkey) out.push({ shortcut: scan.carryHotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'carry') } })
     if (scan.resetHotkey) out.push({ shortcut: scan.resetHotkey, keepModKeys: true, action: { type: 'trigger-event', target: runeshapeHotkeyTarget(widget.wmId, 'reset') } })
     return out

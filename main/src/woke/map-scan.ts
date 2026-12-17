@@ -105,6 +105,8 @@ export interface ScannerKind {
   // essence label's few lines, which the scan's own worker reads.
   warmPool?: boolean
   read: (worker: OcrWorker, image: { width: number, height: number, data: Uint8Array }, opts: ScanOptions) => Promise<ScanResult>
+  // More options for every frame (Expedition Solver's scan area).
+  extraOpts?: () => Partial<ScanOptions>
 }
 
 export const MAP_SCAN: ScannerKind = {
@@ -131,6 +133,16 @@ export const ESSENCE_SCAN: ScannerKind = {
 // PoE 2's Runeshape Combinations and Uncharted Waters panels. They aren't
 // tooltips at the cursor, so the whole window is sent; nothing is OCR'd
 // until a panel is found and has held still for a frame.
+// Expedition Solver's scan area, set by hand in the overlay (fractions of the
+// game window), or null for the built-in place per resolution.
+let runeshapeArea: ScanOptions['area'] | null = null
+export function setRuneshapeArea (area: unknown): void {
+  const a = area as Record<string, unknown> | null
+  const ok = a && ['x', 'y', 'width', 'height'].every(k => typeof a[k] === 'number' && Number.isFinite(a[k])) &&
+    (a.width as number) > 0.02 && (a.height as number) > 0.02
+  runeshapeArea = ok ? { x: a.x as number, y: a.y as number, width: a.width as number, height: a.height as number } : null
+}
+
 export const RUNESHAPE_SCAN: ScannerKind = {
   topic: 'runeshape-scan',
   name: 'Runeshape scan',
@@ -144,7 +156,8 @@ export const RUNESHAPE_SCAN: ScannerKind = {
   // Every frame is the whole window: with no panel on screen for this long,
   // it stops rather than run all session.
   noReadingStopMs: 10 * 60 * 1000,
-  read: async (worker, image, opts) => await worker.scanRuneshape(image, opts)
+  read: async (worker, image, opts) => await worker.scanRuneshape(image, opts),
+  extraOpts: () => runeshapeArea ? { area: runeshapeArea } : {}
 }
 
 // Tesseract model trained on the game's tooltip font (Fontin SmallCaps), see
@@ -176,7 +189,8 @@ async function useScanModel (w: OcrWorker) {
 
 // One OCR worker shared by all scan modes (each would load tesseract + opencv).
 // It holds 100-200 MB, so it's shut down once no scan has run for a while.
-const WORKER_IDLE_MS = 2 * 60 * 1000
+// Long enough that a read key pressed now and then finds it warm.
+const WORKER_IDLE_MS = 10 * 60 * 1000
 let sharedWorker: Promise<OcrWorker> | null = null
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 const runningScanners = new Set<ScreenScanner>()
@@ -352,6 +366,10 @@ export class ScreenScanner {
   }
 
   // Forget what was on screen: read from scratch, where the cursor is now.
+  private instant = false
+  // When it was started, until its first reading (timed: start to result).
+  private startedAt = 0
+
   private fresh () {
     this.prevSig = null
     this.lastReadSig = null
@@ -387,6 +405,7 @@ export class ScreenScanner {
   }
 
   async start (auto = false): Promise<{ running: boolean }> {
+    const pressedAt = performance.now()
     const seq = ++this.startSeq
     const stops = this.stopCount
     // May download the OCR files first (a few seconds, once).
@@ -415,7 +434,11 @@ export class ScreenScanner {
       this.fresh()
       this.loopId++
       claimOcr(this)
-      this.schedule()
+      // A key press: look at once, and read the first frame without waiting
+      // for a second one to match (whatever was pressed for is already up).
+      this.instant = true
+      this.startedAt = pressedAt
+      this.schedule(0)
       this.emitState()
     } else if (this.paused) {
       // Started again while paused: take the screen back.
@@ -427,7 +450,29 @@ export class ScreenScanner {
     return { running: true }
   }
 
+  // A one-off read (the read key): any click in the game puts it away.
+  async startOnce (): Promise<{ running: boolean }> {
+    const res = await this.start()
+    if (res.running && !this.once) {
+      this.once = true
+      uIOhook.on('mousedown', this.onAnyClick)
+    }
+    return res
+  }
+
+  private once = false
+  private readonly onAnyClick = (e: UiohookMouseEvent) => {
+    if (!this.once || !this.poeWindow.isActive) return
+    const b = this.poeWindow.bounds
+    if (!b.width || !b.height || e.x < b.x || e.y < b.y || e.x >= b.x + b.width || e.y >= b.y + b.height) return
+    this.stop()
+  }
+
   stop (reason?: string): { running: boolean } {
+    if (this.once) {
+      this.once = false
+      uIOhook.removeListener('mousedown', this.onAnyClick)
+    }
     this.auto = false
     this.stopCount++
     if (this.running) {
@@ -458,11 +503,11 @@ export class ScreenScanner {
     return { ok: true }
   }
 
-  private schedule () {
+  private schedule (delayMs = this.kind.frameMs) {
     const id = this.loopId
     this.timer = setTimeout(() => {
       this.frame().finally(() => { if (this.running && id === this.loopId) this.schedule() })
-    }, this.kind.frameMs)
+    }, delayMs)
   }
 
   private async frame () {
@@ -530,17 +575,26 @@ export class ScreenScanner {
         crop = { x: x0, y: 0, width: Math.min(bounds.width, cursor.x + half) - x0, height: bounds.height }
       }
       const data = cropRegion(shot, bounds.width, bounds.height, crop)
-      const res = await this.kind.read(this.worker!,
-        { width: crop.width, height: crop.height, data },
-        {
-          cursor: { x: cursor.x - crop.x, y: cursor.y - crop.y },
-          originX: crop.x,
-          originY: crop.y,
-          refHeight: bounds.height,
-          whole: Boolean(lock),
-          stableSig: this.prevSig,
-          lastReadSig: this.lastReadSig
-        })
+      const instant = this.instant
+      this.instant = false
+      const again = instant ? data.slice() : null
+      const opts = {
+        cursor: { x: cursor.x - crop.x, y: cursor.y - crop.y },
+        originX: crop.x,
+        originY: crop.y,
+        refHeight: bounds.height,
+        whole: Boolean(lock),
+        stableSig: this.prevSig,
+        lastReadSig: this.lastReadSig,
+        instant,
+        ...this.kind.extraOpts?.()
+      }
+      let res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data }, opts)
+      // First frame after a start: found something but waits for a matching
+      // frame. Read it now from the same frame.
+      if (again && res.sig != null && !res.lines && !res.lineImages && this.running && !this.paused) {
+        res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data: again }, { ...opts, stableSig: res.sig })
+      }
       perfRecord(`${this.kind.name}: ${lock ? 'locked frame' : 'frame'}`, performance.now() - t0)
       // Stopped or paused while the worker was reading: drop the result.
       if (!this.running || this.paused) return
@@ -574,6 +628,12 @@ export class ScreenScanner {
       if (res.lineImages) {
         const t1 = performance.now()
         res.lines = res.lineImages.length ? await ocrLinesPooled(res.lineImages, this.worker!) : []
+        const rows = (res.data as { rows?: Array<{ text: string }> } | undefined)?.rows
+        if (res.lineRows && rows) {
+          // Expedition Solver's reward texts: each goes back in its row.
+          res.lineRows.forEach((row, i) => { if (rows[row]) rows[row].text = res.lines![i] ?? '' })
+          res.lines = ['combos']
+        }
         res.lines = res.lines.filter(l => l.length > 2)
         perfRecord(`${this.kind.name}: OCR ${res.lineImages.length} lines`, performance.now() - t1)
         res.elapsed += performance.now() - t1
@@ -589,6 +649,10 @@ export class ScreenScanner {
           ocrMs: Math.round(res.elapsed),
           rolling: this.rolling,
           data: res.data
+        }
+        if (this.startedAt) {
+          perfRecord(`${this.kind.name}: start to result`, performance.now() - this.startedAt)
+          this.startedAt = 0
         }
         this.send({ type: 'reading', reading })
       }

@@ -82,6 +82,17 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
     expect(third.data).toBeUndefined()
   })
 
+  it('reads an island\'s opened panel (the mouse elsewhere, blue icons all over the map)', () => {
+    // Guy's screen at 1440p: Bleached Shoals clicked open, inventory up.
+    const img = load('../screens/runeshape-island-panel-1440p.png')
+    for (const cursor of [{ x: 2455, y: 135 }, { x: 684, y: 961 }, { x: 1130, y: 900 }]) {
+      const opts = { cursor, stableSig: null, lastReadSig: null }
+      const first = V.scanRuneshape({ ...img, data: img.data.slice() }, opts)
+      const second = V.scanRuneshape({ ...img, data: img.data.slice() }, { ...opts, stableSig: first.sig })
+      expect(second.data?.title, JSON.stringify(cursor)).toBe('Bleached Shoals')
+    }
+  })
+
   it('reads a tooltip\'s lines above the cursor (the carry key over a socketed rune)', () => {
     const lines: string[] = V.readTooltipText(load('map-tooltip-sloughed-gully.png'), { x: 820, y: 670 })
     expect(lines[0]).toBe('Sloughed Gully')
