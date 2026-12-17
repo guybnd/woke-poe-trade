@@ -89,8 +89,9 @@ function wheel (e: WheelEvent) {
 }
 // The slider spans the levels that matter for crafting, so the ticks (82, 84,
 // 86) stay apart; the box takes any level, and the slider widens to reach it.
-const lo = computed(() => Math.min(45, shown.value))
-const hi = computed(() => Math.max(90, shown.value))
+// From 60: the levels that matter for crafting (68 to 86) get room for their labels.
+const lo = computed(() => Math.min(60, shown.value))
+const hi = computed(() => Math.max(88, shown.value))
 const ticks = computed(() => QUICK.map((n, i) => {
   const from = i ? QUICK[i - 1] : 0
   const open = props.opens?.(from, n) ?? []
@@ -127,7 +128,7 @@ onBeforeUnmount(() => clearTimeout(rest))
 .normal.rOn { color: var(--w-rarity-normal, #c8c8c8); border-bottom-color: currentColor; }
 .magic.rOn { color: var(--w-rarity-magic, #8888ff); border-bottom-color: currentColor; }
 .rare.rOn { color: var(--w-rarity-rare, #ffff77); border-bottom-color: currentColor; }
-.slider { position: relative; display: inline-flex; flex-direction: column; width: 15rem; padding-bottom: 14px; }
+.slider { position: relative; display: inline-flex; flex-direction: column; width: 16rem; padding-bottom: 14px; }
 .range { width: 100%; margin: 0; accent-color: var(--w-accent); }
 .ticks { position: absolute; left: 7px; right: 7px; bottom: 0; height: 14px; }
 .tick { position: absolute; top: 0; transform: translateX(-50%); padding: 0 1px; font-family: var(--w-num-face, inherit); font-size: calc(11px * var(--w-text-scale, 1)); line-height: calc(14px * var(--w-text-scale, 1)); color: var(--w-text-faint, #6a6256); background: none; }
