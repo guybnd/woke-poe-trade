@@ -1,0 +1,54 @@
+---
+id: WOKEPOET-1047
+title: >-
+  Craft: use the empty left side (essence grid, held outcomes, craft log,
+  sticky) + orb let-go fix
+status: Done
+priority: None
+effort: M
+assignee: unassigned
+tags:
+  - craft
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-17T07:35:45.094Z'
+    comment: Created ticket.
+    id: a-2026-12-17t07-35-45-094z
+  - type: activity
+    user: Agent
+    date: '2026-12-17T07:35:47.343Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t07-35-47-343z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped: PR 1656 (let go of a picked orb, roll bars drag freely) and PR
+      1661 (essence grid under the card, Vaal outcomes under the held orb,
+      folded craft log, sticky left column, real essence icon + framed grades,
+      sides beside each other from 36rem, no repeated range tooltip). Tested in
+      PoE 1 and PoE 2 (unit + fake-game), CI green. Main and dev clones on
+      master f961efbc4.
+    date: '2026-12-17T07:35:51.112Z'
+    completionComment: true
+    id: c-2026-12-17t07-35-51-112z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T07:35:51.112Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T07:35:59.377Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1661'
+needsAction: null
+reviewState: null
+---
+> **TL;DR:** Guy's 17 Dec picks: essences in a grid under the card, Vaal outcomes under the held orb, folded craft log, sticky left column, real essence icon and framed I/II/III, Prefixes beside Suffixes from 36rem, no repeated range tooltip. Also the fix for letting go of a picked orb and dragging roll bars.
+
+Pick page: https://claude.ai/artifact/98H9ajAXZjvBinfJmP7Ypn
+PRs: https://github.com/guybnd/woke-poe-trade/pull/1656 (let go + roll drag), https://github.com/guybnd/woke-poe-trade/pull/1661 (left side).
