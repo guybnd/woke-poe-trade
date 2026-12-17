@@ -4,16 +4,18 @@
        unpicks it. A picked number is a one-line row at the top of the list (FiltersBlock).
        Never searches: Search stays manual. One click listener for the whole header. -->
   <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
-    <div :class="$style.top" data-layout-ok="a narrow window puts the chips, or a second number, on a line under the first by design; never squeezed">
+    <!-- Three defences (Guy picked B, 2026-12-18): one line, so each box drops its low and high
+         numbers and keeps a shorter bar; the box's hover still names the range. -->
+    <div :class="[$style.top, { [$style.tight]: tight }]" :data-tight="tight || undefined" data-layout-ok="a narrow window puts the chips, or a second number, on a line under the first by design; never squeezed">
       <component :is="c.filter ? 'div' : 'span'" v-for="c of model.bigs" :key="c.key"
         :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
         :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
         <span><span :class="$style.v">{{ c.text }}</span> <span :class="$style.k">{{ c.label }}</span></span>
         <!-- One line (Guy, 2026-12-17): low, the bar with its mark, high, beside the number. -->
         <span :class="$style.rng">
-          <span v-if="c.max" :class="$style.lo" data-range>{{ c.min }}</span>
+          <span v-if="c.max && !tight" :class="$style.lo" data-range>{{ c.min }}</span>
           <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
-          <span v-if="c.max" :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span>
+          <span v-if="c.max && !tight" :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span>
         </span>
       </component>
       <span v-if="model.chips.length || $slots.default" :class="$style.chips">
@@ -51,6 +53,8 @@ import { notePick, pickFixed } from './stat-header'
 
 const props = defineProps<{ model: HeaderModel }>()
 const $style = useCssModule()
+
+const tight = computed(() => props.model.kind === 'armour' && props.model.bigs.length >= 3)
 
 const cells = computed(() => {
   const m = props.model
@@ -141,6 +145,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   color: var(--w-faint);
 }
 .rng .track { width: 48px; }
+.tight .rng .track { width: 36px; }
 .rng .hi { color: var(--w-dim); }
 .rng .atmax { color: var(--w-gold-hi); }
 .v {

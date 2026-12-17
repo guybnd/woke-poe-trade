@@ -83,6 +83,8 @@ for (const game of ['poe1', 'poe2'] as const) {
 
 // Guy (2026-12-18): Morior Invictus's armour, evasion and ES boxes took two lines. They
 // read AR / EV / ES with shorter bars now, so all three sit on one line, in both games.
+// Guy picked B (2026-12-18): with three defences the boxes drop their low and high
+// numbers (bar only); the hover still names the range.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-body-armour-ar-ev-es.txt' },
   { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt' }
@@ -102,6 +104,8 @@ for (const c of [
     await expect(cells[1]).toHaveAttribute('title', /Evasion Rating/)
     const tops = await Promise.all(cells.map(cell => cell.evaluate(el => Math.round(el.getBoundingClientRect().top))))
     expect(new Set(tops).size, `tops ${tops.join(', ')}`).toBe(1)
+    for (const cell of cells) await expect(cell.locator('[data-range]')).toHaveCount(0)
+    if (c.game === 'poe2') await expect(cells[0]).toHaveAttribute('title', /from \d+ to \d+/)
     await overlay.snap(`${c.game} stat header AR EV ES`)
   })
 }
