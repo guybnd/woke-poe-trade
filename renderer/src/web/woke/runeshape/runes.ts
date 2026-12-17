@@ -116,6 +116,12 @@ export function rewardOf (rowText: string | null | undefined): { name: string, q
   if (list.length) return { name: list[0].name, quantity: Math.max(1, quantity) }
   // A leveled gem off the table isn't priced as the plain gem.
   if (parseRewardText(rowText).level > 0) return null
+  // A clipped read ("ater Regal O"): the one table name that holds it.
+  if (key.length >= 6) {
+    const names = new Set<string>()
+    for (const [k, l] of COMBOS_BY_KEY) if (k.includes(key)) names.add(l[0].name)
+    if (names.size === 1) return { name: [...names][0], quantity: Math.max(1, quantity) }
+  }
   // Not in the table (runes added since): priced by the name as read, in the
   // game's casing ("Ancient Rune of Blades").
   const name = gameCase(parseRewardText(rowText).name)

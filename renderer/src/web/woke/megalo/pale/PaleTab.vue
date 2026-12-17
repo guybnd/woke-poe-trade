@@ -150,7 +150,8 @@ async function search () {
 
 <style module>
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: var(--w-fs-sm); }
-.sec { display: grid; gap: 2px; }
+/* minmax(0, 1fr): an auto column grows to a row's full line and scrolls the window sideways; this lets the line's ellipsis cut it. */
+.sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }

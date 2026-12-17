@@ -1,1 +1,0 @@
-- Price check (PoE 2): Pale Sovereign's Demand now searches its three Affinities (they were hidden as fixed lines, so every copy priced the same).

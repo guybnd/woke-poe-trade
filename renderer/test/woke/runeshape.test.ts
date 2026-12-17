@@ -81,6 +81,9 @@ describe('Combinations table', () => {
     expect(lookupCombination('Rune of Acrobatics', 4, 0)).toBeNull()
     // A leveled gem reward still isn't taken for the plain gem.
     expect(rewardOf('Uncut Skill Gem (Level 19)')).toBeNull()
+    // A clipped read names the one reward that holds it (Guy's 2-row panel, 2026-12-18).
+    expect(rewardOf('ater Regal O')).toEqual({ name: 'Greater Regal Orb', quantity: 1 })
+    expect(rewardOf("1x Medved's Saga")).toEqual({ name: "Medved's Saga", quantity: 1 })
   })
 
   it('every rune in the table and seed is in the catalog', () => {

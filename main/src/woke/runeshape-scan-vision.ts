@@ -71,10 +71,14 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   if (region.width > 0 && region.height > 0) {
     const panel = crop(img, region)
     const rows = readCombinationRows(panel).filter(r => r.cells.length >= MIN_ROW_CELLS)
-    // Three rows of rune boxes, or one with a gilded rune: a lone row of two
-    // boxes is too easy to find elsewhere (the Uncharted Waters panel had
-    // one). A panel with nothing gilded still gets its reward prices.
-    if (rows.length >= 3 || rows.some(r => r.keys.length > 0)) {
+    // Three rows of rune boxes, two of three boxes or more, a row of five, or
+    // one with a gilded rune: a lone row of two boxes is too easy to find
+    // elsewhere (the Uncharted Waters panel had one). A panel with nothing
+    // gilded still gets its reward prices.
+    const panelLike = rows.length >= 3 ||
+      (rows.length === 2 && rows.every(r => r.cells.length >= 3)) ||
+      rows.some(r => r.cells.length >= 5 || r.keys.length > 0)
+    if (panelLike) {
       // Which cells are gilded, by row: rereading a row the cursor tints
       // gold changes nothing here, so the panel isn't read again for it.
       const sig = 'c:' + rows.map(r => `${Math.round(r.text.y / 6)}/${r.cells.length}/${r.keys.map(k => k.cellIndex).join('.')}`).join('|')

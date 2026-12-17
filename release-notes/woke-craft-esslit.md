@@ -1,1 +1,0 @@
-- Craft: the rail's Essence button lights up only while you hold an essence, not whenever the essence grid is open, so it no longer looks like a second pick. Picking another currency folds the essence grid (the Essence button or a search opens it again). In PoE 2 an item takes one essence modifier: once it has one, essences say so and can't be used.

@@ -1,1 +1,0 @@
-- Craft (PoE 2): a held Forgemark now lists the modifiers the Reforging Bench can turn it into, with chances, instead of the ones it would replace. An essence picked from the list now goes on the mouse, so clicking the item uses it (PoE 1 and PoE 2).

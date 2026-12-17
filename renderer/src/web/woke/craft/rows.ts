@@ -35,6 +35,8 @@ export interface ModRow {
   weight?: number
   // The tiers it can have at this item level: "T1–T9", or "T3".
   range?: string
+  // The item's mod this row is, when on the item (its "on item" note removes it).
+  onMod?: ItemMod
 }
 
 // What "could it roll at all" means: a plain add, any level.
@@ -78,6 +80,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     const row: ModRow = { key: `${side}|${l.family}|${template(l.text)}`, gen: side, state: 'can', text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [best]), badge: '', why: '', chance: p, tiers, family: l.family, weight: fit.reduce((n, t) => n + (t.mod.weight || 0), 0), range: span(fit.map(t => t.mod.tier)) || `T${best.tier}` }
     if (on) {
       row.state = 'on'
+      row.onMod = on
       row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'
     } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
       // Rolls here, just not with this grade of orb.
@@ -107,8 +110,8 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     if (had) { if (!had.names.includes(name)) had.names.push(name) } else essences.set(k, { text: e.text, names: [name] })
   }
   for (const [k, e] of essences) {
-    const on = item.mods.some(m => m.mod && template(m.mod.text) === k)
-    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [] })
+    const on = item.mods.find(m => m.mod && template(m.mod.text) === k)
+    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [], onMod: on })
   }
   return rows
 }
@@ -179,7 +182,8 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
       why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? 'Not allowed by this bone or omen' : '',
       chance: inWell ? Math.min(1, 3 / can.length) : null,
       tiers: [],
-      mod: d
+      mod: d,
+      onMod: on
     }
     return row
   }).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || String(a.lord).localeCompare(String(b.lord)))
@@ -215,7 +219,8 @@ export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSectio
         badge: on ? 'On item' : fit.length > 1 ? `T${Math.min(...fit.map(t => t.mod.tier))}–T${Math.max(...fit.map(t => t.mod.tier))}` : fit.length ? `T${fit[0].mod.tier}` : `Level ${l.tiers[l.tiers.length - 1].mod.level}`,
         why: on ? '' : !fit.length ? `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : '',
         chance: on || !fit.length ? null : share,
-        tiers: l.tiers.map(t => ({ mod: t.mod, tier: t.mod.tier, level: t.mod.level, text: t.mod.text, chance: t.mod.level <= item.itemLevel && fitting ? 1 / fitting : null, tooHigh: t.mod.level > item.itemLevel, onItem: on?.mod === t.mod, belowGrade: false }))
+        tiers: l.tiers.map(t => ({ mod: t.mod, tier: t.mod.tier, level: t.mod.level, text: t.mod.text, chance: t.mod.level <= item.itemLevel && fitting ? 1 / fitting : null, tooHigh: t.mod.level > item.itemLevel, onItem: on?.mod === t.mod, belowGrade: false })),
+        onMod: on
       }
       return row
     })

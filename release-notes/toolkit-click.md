@@ -1,1 +1,0 @@
-- Toolkit warning card: click a problem line to open the Settings page that fixes it (a key another program holds opens Hotkeys; a missing Client.txt opens Game & league). The "Settings › Hotkeys" hint under them is clickable too. PoE 1 and PoE 2.

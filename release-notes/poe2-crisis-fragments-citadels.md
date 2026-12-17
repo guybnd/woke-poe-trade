@@ -1,1 +1,0 @@
-- League mechanics (PoE 2): Crisis and Calamity fragments now show on the Citadels card as Burning Monolith keys, no longer under Trial of the Sekhemas.

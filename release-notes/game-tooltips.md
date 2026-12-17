@@ -1,1 +1,0 @@
-- Tooltips: the game's keywords are underlined; press Alt to pin a tooltip (as the game's Inspect), then hover a keyword for what it means. PoE 2 skill gems show the game's tabs (Slam, Explosion) and the weapons they need.

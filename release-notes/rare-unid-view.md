@@ -1,1 +1,0 @@
-- Alt+F on an identified rare has an "As unidentified" tab: try its base as an unidentified drop (drop tier, item level, quality, links or an extra socket, marks), see its score and where it lands, and drag the needle or pick a lane to change the base's rank.

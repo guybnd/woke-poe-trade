@@ -492,3 +492,45 @@ test('Craft, PoE 2: a body armour shows its base Energy Shield before the total'
   await expect(win.locator('[data-craft-defence]')).toContainText(/Energy Shield: \d+ → 312/)
   expect(Number(await win.locator('[data-craft-defence] [data-craft-base]').first().textContent())).toBeLessThan(312)
 })
+
+// A mod on the item comes off from its row (Guy, 18 Dec): hovering the row
+// turns "on item" into "✕ remove" in the same spot; a click takes it off as a
+// step, undone like any other. A fractured mod has no remove.
+for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['poe2', 'poe2/FracturedFireResBody.txt']] as const) {
+  test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: hovering a mod on the item offers remove; a click takes it off`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const mods = win.locator('[data-craft-card] [data-craft-mod]')
+    await expect(mods.first()).toBeVisible()
+    const before = await mods.count()
+    const row = win.locator('[data-craft-side="prefix"] [data-craft-row="on"]').first()
+    const note = row.locator('[data-craft-on-note]')
+    const box = (await note.boundingBox())!
+    await expect(note.getByText('remove')).toBeHidden()
+    await row.hover()
+    await expect(note.getByText('remove')).toBeVisible()
+    await expect(note.getByText('on item')).toBeHidden()
+    // The swap never moves the row.
+    expect((await note.boundingBox())!.x + (await note.boundingBox())!.width).toBeCloseTo(box.x + box.width, 0)
+    await overlay.snap(`craft-${game}-row-remove-hover`)
+    // Open, its tier on the item offers the same, unclipped in its chip.
+    const wrap = win.locator('[data-craft-side="prefix"] [data-craft-key]').filter({ has: overlay.page.locator('[data-craft-row="on"] .w-fold-caret') }).first()
+    await wrap.locator('[data-craft-row="on"]').click({ position: { x: 4, y: 4 } })
+    const chip = wrap.locator('[data-craft-tiers] [data-craft-remove]')
+    await chip.hover()
+    await expect(chip.getByText('remove')).toBeVisible()
+    expect(await chip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await test.info().attach(`craft-${game}-tier-remove-hover.png`, { body: await wrap.screenshot(), contentType: 'image/png' })
+    await wrap.locator('[data-craft-row="on"]').click({ position: { x: 4, y: 4 } })
+    await row.hover()
+    await note.click()
+    await expect(mods).toHaveCount(before - 1)
+    await expect(win.locator('[data-craft-last]')).toContainText('Removed ')
+    await expect(win.locator('[data-craft-step]')).toHaveCount(2)
+    if (game === 'poe2') {
+      // The fractured Fire Resistance stays: its note has no remove.
+      const frac = win.locator('[data-craft-side="suffix"] [data-craft-row="on"]').filter({ hasText: 'Fire Resistance' })
+      await expect(frac.locator('[data-craft-on-note]')).toHaveAttribute('title', /Fractured/)
+      await expect(frac.locator('[data-craft-remove]')).toHaveCount(0)
+    }
+  })
+}

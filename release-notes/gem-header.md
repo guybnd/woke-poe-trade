@@ -1,1 +1,0 @@
-- PoE 2 gem tooltips: the game's skill header (the skill's own icon in its frame, the green title bar), its green dividers and tabs; in Ctrl+Space the level moves with the wheel only in the box by its Level line.

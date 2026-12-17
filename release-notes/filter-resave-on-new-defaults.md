@@ -1,1 +1,0 @@
-- Loot filter: after an update, your filter picks up the app's new defaults (like base ranks) by itself, without pressing Save. Everything you set yourself stays as you set it.

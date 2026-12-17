@@ -1,1 +1,0 @@
-- Craft: the item art is now a small icon beside the name on the card's header bar, and armour and weapons show the base item's own defence or damage before the total (PoE 1 and PoE 2).
