@@ -4082,6 +4082,320 @@
    }
   }
  },
+ "rare-body-armour-ar-ev-es.txt": {
+  "opened": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "explicit.stat_3523867985",
+       "value": {
+        "min": 92
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_total_elemental_resistance",
+       "value": {
+        "min": 31
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_fire_resistance",
+       "value": {
+        "min": 31
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_total_life",
+       "value": {
+        "min": 110
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": true
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": true,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": true
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "type_filters": {
+     "filters": {
+      "rarity": {
+       "option": "nonunique"
+      },
+      "category": {
+       "option": "armour.chest"
+      }
+     }
+    },
+    "misc_filters": {
+     "filters": {
+      "corrupted": {
+       "option": "false"
+      },
+      "fractured_item": {
+       "option": "false"
+      },
+      "split": {
+       "option": "false"
+      },
+      "mirrored": {
+       "option": "false"
+      }
+     }
+    },
+    "socket_filters": {
+     "filters": {
+      "links": {
+       "min": 6
+      }
+     }
+    }
+   }
+  },
+  "allTicked": {
+   "status": {
+    "option": "securable"
+   },
+   "stats": [
+    {
+     "type": "and",
+     "filters": [
+      {
+       "id": "explicit.stat_3523867985",
+       "value": {
+        "min": 92
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_elemental_resistance",
+       "value": {
+        "min": 31
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_fire_resistance",
+       "value": {
+        "min": 31
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_total_life",
+       "value": {
+        "min": 110
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1,
+      "max": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_affix_mods",
+       "value": {
+        "min": 6
+       },
+       "disabled": false
+      }
+     ]
+    },
+    {
+     "type": "count",
+     "value": {
+      "min": 1
+     },
+     "disabled": false,
+     "filters": [
+      {
+       "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      },
+      {
+       "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+       "value": {
+        "min": 1
+       },
+       "disabled": false
+      }
+     ]
+    }
+   ],
+   "filters": {
+    "type_filters": {
+     "filters": {
+      "rarity": {
+       "option": "nonunique"
+      },
+      "category": {
+       "option": "armour.chest"
+      }
+     }
+    },
+    "misc_filters": {
+     "filters": {
+      "corrupted": {
+       "option": "false"
+      },
+      "fractured_item": {
+       "option": "false"
+      },
+      "split": {
+       "option": "false"
+      },
+      "mirrored": {
+       "option": "false"
+      }
+     }
+    },
+    "socket_filters": {
+     "filters": {
+      "links": {
+       "min": 6
+      }
+     }
+    },
+    "armour_filters": {
+     "filters": {
+      "ar": {
+       "min": 1035
+      },
+      "ev": {
+       "min": 1035
+      },
+      "es": {
+       "min": 210
+      },
+      "base_defence_percentile": {
+       "min": 90
+      }
+     }
+    }
+   }
+  }
+ },
  "rare-body-armour-ar-ev.txt": {
   "opened": {
    "status": {

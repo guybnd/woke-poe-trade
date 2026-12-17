@@ -4318,6 +4318,88 @@
    }
   ]
  },
+ "MoriorInvictus.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Morior Invictus",
+   "refName": "Morior Invictus",
+   "tradeTag": null
+  },
+  "category": "Body Armour",
+  "rarity": "Unique",
+  "itemLevel": 82,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Armour, Evasion and Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3523867985"
+     ],
+     "fractured": [
+      "fractured.stat_3523867985"
+     ],
+     "rune": [
+      "rune.stat_3523867985"
+     ],
+     "desecrated": [
+      "desecrated.stat_3523867985"
+     ],
+     "sanctum": [
+      "sanctum.stat_1016362888"
+     ]
+    },
+    "values": [
+     393
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_3523867985",
+         "value": {
+          "min": 383
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "equipment_filters": {
+       "filters": {
+        "ar": {
+         "min": 1055
+        },
+        "ev": {
+         "min": 956
+        },
+        "es": {
+         "min": 289
+        }
+       }
+      }
+     },
+     "name": "Morior Invictus",
+     "type": "Grand Regalia"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "NewExplicitTypeDefinitions.txt": {
   "item": {
    "namespace": "ITEM",
