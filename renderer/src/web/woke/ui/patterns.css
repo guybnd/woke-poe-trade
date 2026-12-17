@@ -31,3 +31,16 @@
 .w-line.w-line-out .w-line-name { opacity: .5; }
 .w-line-tag { font-size: var(--w-fs-xs); color: var(--w-dim); border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); padding: 0 4px; white-space: nowrap; }
 .w-line:focus-visible { outline: 1px solid var(--w-gold); outline-offset: -1px; }
+
+/* Dragging an item row out to pin it (pins/drag-pin.ts): its name follows the
+   mouse, gold once it's past the window's edge, where letting go pins it. */
+.w-pin-ghost {
+  position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none;
+  padding: 3px 8px; border-radius: var(--w-r-sm, 4px);
+  background: var(--w-panel, #1b1712); border: 1px dashed var(--w-line-strong, #555);
+  color: var(--w-dim, #aaa); font-family: var(--w-caps-face, serif); font-size: var(--w-fs-md, 13px);
+  box-shadow: var(--w-shadow); white-space: nowrap;
+}
+.w-pin-ghost[data-out] { border: 1px solid var(--w-gold, #c9a45a); color: var(--w-gold-hi, #e2c07a); }
+.w-pin-ghost[data-out]::before { content: "\f08d"; font: var(--fa-font-solid); margin-right: 6px; }
+html.w-pin-dragging, html.w-pin-dragging * { user-select: none !important; }
