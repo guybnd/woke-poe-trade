@@ -159,8 +159,9 @@ test('PoE 2: Alt + V reads the panel once, and stops by itself once it closes', 
   const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
   await expect(overlay.page.locator('[data-testid="runeshape-price"]').first()).toBeVisible()
-  // The panel closes: the marks go and the scan stops (the panel says Off).
-  await overlay.showScreen('screens/runeshape-map-tooltip.png')
+  // The panel closes (a screen with nothing on it): the marks go and the
+  // scan stops (the panel says Off).
+  await overlay.showScreen('screens/essence-real-25.png')
   await overlay.moveMouse(5, 5)
   await expect(power).toHaveCount(0, { timeout: 10_000 })
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Off.', { timeout: 10_000 })
