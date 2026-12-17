@@ -71,12 +71,3 @@ export function moveCraftKey (w: CraftWidget, itemCheck: { craftOfExileKey: stri
   if (fromCoe) itemCheck.craftOfExileKey = null
   w.hotkey = CRAFT_DEFAULT_KEY
 }
-
-// Before moveCraftKey: Expedition Solver's own carry / new run key on Alt + C
-// goes back to its default (Alt + G / Ctrl + Alt + G), so Craft gets Alt + C.
-export function freeAltCForCraft (craft: CraftWidget, rune: { carryHotkey: string | null, resetHotkey: string | null }): void {
-  if (craft.keysCV) return
-  const isC = (k: string | null) => k != null && sortKeys(k) === sortKeys(CRAFT_DEFAULT_KEY)
-  if (isC(rune.carryHotkey)) rune.carryHotkey = 'Alt + G'
-  if (isC(rune.resetHotkey)) rune.resetHotkey = 'Ctrl + Alt + G'
-}
