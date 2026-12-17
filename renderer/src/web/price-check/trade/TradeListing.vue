@@ -139,6 +139,9 @@
               :data-item-tip="row.lead.tipItem || gemTip(row.lead) ? '' : undefined"
               @mouseenter="enterRow($event, row)"
               @mouseleave="leaveRow(row)"
+              :data-whisper-copied="whisperCopied === row.key ? '' : undefined"
+              @mousedown.middle.prevent
+              @auxclick.middle="copyWhisper($event, row)"
               @contextmenu="row.lead.tipItem && openItemMenu($event, pobMenuRef(row.lead.tipItem))">
               <td class="px-2 whitespace-nowrap text-right">
                 <span class="w-pc-price">
@@ -280,6 +283,8 @@ import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
 import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
+import { copyText } from '@/web/woke/ui/copy'
+import { toast } from '@/web/woke/ui/layer'
 import { pobMenuRef } from '@/web/woke/pob-builds/item-menu-ref'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 import { gemListingTip } from '@/web/woke/price-insight/gem-listing-tip'
@@ -691,6 +696,8 @@ export default defineComponent({
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
     // woke: what these filters hid here (WOKEPOET-902).
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
+    // woke: the row whose whisper a middle-click just copied, for a moment.
+    const whisperCopied = shallowRef<ListingRow<PricingResult>['key'] | null>(null)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
     // The hint's own count: loaded listings with the keep mod, whatever else filters them.
     const keepCount = computed(() => isBeast.value ? fetchResults.value.filter(r => r != null && beastKeep(r) != null).length : 0)
@@ -1145,6 +1152,18 @@ export default defineComponent({
       sellerColour: (lead: PricingResult) => sellerTone.value.get(lead.accountName),
       // Every lit row shows the seller's name beside its time.
       namedRow: (row: ListingRow<PricingResult & { listedTimes: number }>) => !!litSeller.value && row.lead.accountName === litSeller.value,
+      whisperCopied,
+      // woke: middle-click a listing copies the trade site's whisper (WOKEPOET-1039).
+      copyWhisper (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
+        const text = row.lead.whisper
+        if (!text) return
+        copyText(text).then(ok => {
+          if (!ok) return
+          whisperCopied.value = row.key
+          setTimeout(() => { if (whisperCopied.value === row.key) whisperCopied.value = null }, 1600)
+          toast(`Whisper to ${row.lead.ign} copied`, { anchor: e.currentTarget as Element | null })
+        }).catch(() => {})
+      },
       enterRow (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
         showRowTip(e, row)
         const name = row.lead.accountName

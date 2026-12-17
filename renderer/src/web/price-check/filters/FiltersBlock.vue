@@ -55,6 +55,7 @@
               @click="c.filter.disabled = !c.filter.disabled"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span>{{ c.text }}</button>
           </div>
         </div>
+        <div ref="paintRoot" class="contents" @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -101,6 +102,7 @@
             :filter="filter"
             :sources="sourcesShown.get(filter)!" />
         </template>
+        </div>
         <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length)"
           class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
@@ -121,7 +123,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, watch, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -137,6 +139,7 @@ import { ItemFilters, FilterOrGroup, StatFilter } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
+import { usePaintTick } from '@/web/woke/price-insight/paint-tick'
 import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
@@ -253,6 +256,15 @@ export default defineComponent({
 
     const { t } = useI18n()
     const actions = useStatActions()
+    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts, WOKEPOET-1039).
+    const paintRoot = ref<HTMLElement | null>(null)
+    const paint = usePaintTick(paintRoot, (i) => {
+      const f = foldRows.value.find(r => r.i === i && !r.head && !r.sideHead)?.filter
+      if (!f || ('group' in f && f.group)) return undefined
+      const sf = f as StatFilter
+      if (actions?.hybridPart(sf) || actions?.isSplit(sf) || actions?.isChild(sf)) return undefined
+      return sf
+    })
     // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
     // A mod taken off by "Remove from item" frees its slot (Guy, 2026-12-17).
     const slots = computed(() => {
@@ -439,6 +451,8 @@ export default defineComponent({
     }
 
     return {
+      paintRoot,
+      paint,
       t,
       MOD_KEYS_HINT,
       slots,

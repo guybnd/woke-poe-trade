@@ -46,6 +46,8 @@ import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
 import { keepZorderUnderCap } from './zorder'
+import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
+import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
 // ---
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
@@ -276,6 +278,20 @@ export default defineComponent({
       bringToTop,
       create,
       setFlag
+    })
+
+    installCtrlHeld()
+    // woke: the mouse's Back button closes the panel under it, else back to the game (WOKEPOET-1039).
+    installMouseBack({
+      widgetAt: (target) => {
+        const el = (target as Element | null)?.closest?.('[id^="widget-"]')
+        const id = el?.id.slice('widget-'.length)
+        return AppConfig().widgets.find(w => String(w.wmId) === id && isVisible(w.wmId)) ?? null
+      },
+      close: (wmId) => { hide(wmId as Widget['wmId']) },
+      toGame: () => {
+        if (Host.isElectron) Host.sendEvent({ name: 'OVERLAY->MAIN::focus-game', payload: undefined })
+      }
     })
 
     function handleBackgroundClick () {

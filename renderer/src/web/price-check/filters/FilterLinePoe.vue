@@ -81,6 +81,11 @@ const text = computed(() => INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])
 function onClick (e: MouseEvent) {
   const btn = (e.target as HTMLElement).closest('button')
   if (btn && !btn.classList.contains('w-poe-line-text')) return
+  // woke: Ctrl+click searches this mod alone, as on a picked row (WOKEPOET-1039).
+  if (e.ctrlKey && actions && !props.filter.removedMod && !hybrid.value) {
+    actions.searchOnly(props.filter)
+    return
+  }
   pick()
 }
 

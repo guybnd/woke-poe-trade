@@ -185,6 +185,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .item:disabled { opacity: 0.45; }
 .tall { height: auto; min-height: var(--w-row-h); padding-top: 4px; padding-bottom: 4px; }
 .hl { background: var(--w-accent-soft); }
+/* Each line set apart from the next by a hairline, and the one under the mouse
+   framed in gold (WOKEPOET-1039): drawn as shadows, so no line grows or moves. */
+.item + .item:not(.hl) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--w-line) 75%, transparent); }
+.item.hl:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-gold, var(--w-accent)) 60%, transparent); }
 .ic { width: var(--w-icon-sm); height: var(--w-icon-sm); flex: none; display: inline-grid; place-items: center; font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-dim); }
 .label { flex: 1; }
 .keys { margin-left: var(--w-s3); }
