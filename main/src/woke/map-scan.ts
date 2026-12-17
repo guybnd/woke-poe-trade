@@ -365,6 +365,8 @@ export class ScreenScanner {
   }
 
   // Forget what was on screen: read from scratch, where the cursor is now.
+  private instant = false
+
   private fresh () {
     this.prevSig = null
     this.lastReadSig = null
@@ -428,7 +430,10 @@ export class ScreenScanner {
       this.fresh()
       this.loopId++
       claimOcr(this)
-      this.schedule()
+      // A key press: look at once, and read the first frame without waiting
+      // for a second one to match (whatever was pressed for is already up).
+      this.instant = true
+      this.schedule(0)
       this.emitState()
     } else if (this.paused) {
       // Started again while paused: take the screen back.
@@ -471,11 +476,11 @@ export class ScreenScanner {
     return { ok: true }
   }
 
-  private schedule () {
+  private schedule (delayMs = this.kind.frameMs) {
     const id = this.loopId
     this.timer = setTimeout(() => {
       this.frame().finally(() => { if (this.running && id === this.loopId) this.schedule() })
-    }, this.kind.frameMs)
+    }, delayMs)
   }
 
   private async frame () {
@@ -543,18 +548,25 @@ export class ScreenScanner {
         crop = { x: x0, y: 0, width: Math.min(bounds.width, cursor.x + half) - x0, height: bounds.height }
       }
       const data = cropRegion(shot, bounds.width, bounds.height, crop)
-      const res = await this.kind.read(this.worker!,
-        { width: crop.width, height: crop.height, data },
-        {
-          cursor: { x: cursor.x - crop.x, y: cursor.y - crop.y },
-          originX: crop.x,
-          originY: crop.y,
-          refHeight: bounds.height,
-          whole: Boolean(lock),
-          stableSig: this.prevSig,
-          lastReadSig: this.lastReadSig,
-          ...this.kind.extraOpts?.()
-        })
+      const instant = this.instant
+      this.instant = false
+      const again = instant ? data.slice() : null
+      const opts = {
+        cursor: { x: cursor.x - crop.x, y: cursor.y - crop.y },
+        originX: crop.x,
+        originY: crop.y,
+        refHeight: bounds.height,
+        whole: Boolean(lock),
+        stableSig: this.prevSig,
+        lastReadSig: this.lastReadSig,
+        ...this.kind.extraOpts?.()
+      }
+      let res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data }, opts)
+      // First frame after a start: found something but waits for a matching
+      // frame. Read it now from the same frame.
+      if (again && res.sig != null && !res.lines && !res.lineImages && this.running && !this.paused) {
+        res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data: again }, { ...opts, stableSig: res.sig })
+      }
       perfRecord(`${this.kind.name}: ${lock ? 'locked frame' : 'frame'}`, performance.now() - t0)
       // Stopped or paused while the worker was reading: drop the result.
       if (!this.running || this.paused) return

@@ -329,6 +329,25 @@ function inkExtent (x0: number, x1: number, y0: number, y1: number, test: (x: nu
   return rx < lx ? null : { x: lx, y: y0, width: rx - lx + 1, height: y1 - y0 + 1 }
 }
 
+// The widest stretch of columns holding `test` ink, gaps up to `gap` bridged.
+function widestRun (x0: number, x1: number, y0: number, y1: number, gap: number, test: (x: number, y: number) => boolean): Rect | null {
+  let best: Rect | null = null
+  let start = -1
+  let last = -1
+  const close = () => {
+    if (start >= 0 && (!best || last - start + 1 > best.width)) best = { x: start, y: y0, width: last - start + 1, height: y1 - y0 + 1 }
+  }
+  for (let x = x0; x < x1; x++) {
+    let ink = false
+    for (let y = y0; y <= y1 && !ink; y++) ink = test(x, y)
+    if (!ink) continue
+    if (start < 0 || x - last > gap) { close(); start = x }
+    last = x
+  }
+  close()
+  return best
+}
+
 export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }, refH = img.height): MapTooltipGeometry | null {
   const W = img.width
   const H = img.height
@@ -339,12 +358,14 @@ export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }
   if (x1 - x0 < 10 || y1 - y0 < 10) return null
   const blueOf = (x: number, y: number) => isBlue(img, x, y)
   const minH = Math.max(3, Math.round(refH * 0.008))
-  const blue = bands(y0, y1, x0, x1, 4, Math.round(refH * 0.004), blueOf).filter(([a, b]) => b - a + 1 >= minH)
+  const blue = bands(y0, y1, x0, x1, Math.max(4, Math.round(refH * 0.015)), Math.round(refH * 0.004), blueOf).filter(([a, b]) => b - a + 1 >= minH)
   // The first blue line of a block: nothing blue just above it.
   const tops = blue.filter((b, i) => i === 0 || b[0] - blue[i - 1][1] > refH * 0.03)
   tops.sort((a, b) => Math.abs(a[0] - cursor.y) - Math.abs(b[0] - cursor.y))
   for (const [top, bottom] of tops) {
-    const mods = inkExtent(x0, x1, top, bottom, blueOf)
+    // The widest run of blue: glowing island icons level with the mods on
+    // the map would stretch a plain extent off the tooltip's centre.
+    const mods = widestRun(x0, x1, top, bottom, Math.round(refH * 0.03), blueOf)
     if (!mods || mods.width < refH * 0.08) continue
     const cx = mods.x + mods.width / 2
     const half = mods.width / 2 + refH * 0.05
@@ -357,8 +378,9 @@ export function findMapTooltip (img: ImageData, cursor: { x: number, y: number }
     const biomeBand = above[above.length - 1]
     const titleBand = above[above.length - 2]
     if (top - biomeBand[1] > refH * 0.06 || biomeBand[0] - titleBand[1] > refH * 0.07) continue
-    const biome = inkExtent(wx0, wx1, biomeBand[0], biomeBand[1], brightOf)
-    const title = inkExtent(wx0, wx1, titleBand[0], titleBand[1], brightOf)
+    // Widest runs: an opened island's panel has a close button by its title.
+    const biome = widestRun(wx0, wx1, biomeBand[0], biomeBand[1], Math.round(refH * 0.03), brightOf)
+    const title = widestRun(wx0, wx1, titleBand[0], titleBand[1], Math.round(refH * 0.03), brightOf)
     if (!biome || !title) continue
     // Both centred over the mods, as the game lays it out.
     const mid = (r: Rect) => r.x + r.width / 2

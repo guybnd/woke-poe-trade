@@ -118,11 +118,17 @@ function mapTooltip (img: ImageData, opts: ScanOptions, t0: number): ScanResult 
   const H = opts.refHeight ?? img.height
   const { x, y } = opts.cursor
   if (x < 0 || y < 0 || x >= W || y >= img.height) return { sig: null, elapsed: performance.now() - t0 }
-  const g = findMapTooltip(img, opts.cursor, H)
-  if (!g) return { sig: null, elapsed: performance.now() - t0 }
-  const sig = `m:${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`
+  // By the cursor, and from the middle of the window: an island's panel
+  // opened by a click stays up while the mouse is elsewhere, and something
+  // blue by the cursor may look like a tooltip. The first that reads wins.
+  const near = findMapTooltip(img, opts.cursor, H)
+  const mid = findMapTooltip(img, { x: Math.round(W / 2), y: Math.round(img.height / 2) }, H)
+  const found = [near, mid].filter((g, i, all): g is NonNullable<typeof g> => g != null && (i === 0 || all[0]?.title.y !== g.title.y))
+  if (!found.length) return { sig: null, elapsed: performance.now() - t0 }
+  const sig = 'm:' + found.map(g => `${Math.round(g.title.x / 6)},${Math.round(g.title.y / 6)},${Math.round(g.title.width / 6)}`).join('/')
   if (sig !== opts.stableSig || sig === opts.lastReadSig) return { sig, elapsed: performance.now() - t0 }
-  const read = readMapTooltip(img, g, ocrLine)
+  let read: ReturnType<typeof readMapTooltip> = null
+  for (const g of found) if (!read) read = readMapTooltip(img, g, ocrLine)
   // Some other tooltip: read once, then left alone while it stays.
   if (!read) return { sig, lines: [], elapsed: performance.now() - t0 }
   const at = { x: opts.originX ?? 0, y: opts.originY ?? 0 }

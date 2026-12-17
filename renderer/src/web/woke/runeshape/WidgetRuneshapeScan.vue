@@ -92,9 +92,15 @@
       </div>
       <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
         <div :class="[$style.rumour, $style.big]" :style="mapTipStyle(mapTip)">
-          <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
-          <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
-          <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
+          <template v-if="mapTip.rumour">
+            <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
+            <span class="w-dim w-trunc">{{ mapTip.rumour.mods }}</span>
+            <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
+          </template>
+          <template v-else>
+            <span :class="$style.rmap">{{ mapTip.title }}</span>
+            <span class="w-faint" data-testid="runeshape-map-unrated">not rated</span>
+          </template>
         </div>
       </div>
       <AreaSetup v-if="areaInitial" :initial="areaInitial" @save="saveArea" @auto="saveArea(null)" @cancel="areaInitial = null" />
@@ -186,8 +192,9 @@ const rumours = computed(() => {
 const mapTip = computed(() => {
   const p = panelRead.value
   if (p?.kind !== 'map') return null
+  // An island off the tier list still shows its name: the read worked.
   const rumour = matchRumourMap(p.title)?.rumour ?? null
-  return rumour ? { rect: p.rect, mods: p.mods, rumour } : null
+  return { rect: p.rect, mods: p.mods, title: p.title, rumour }
 })
 
 const TIER_COLORS: Record<string, string> = {
