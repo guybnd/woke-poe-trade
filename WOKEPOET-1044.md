@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1044
 title: 'Runeshape scan: fold RuneTracker (rune + rumour marks) into Woke, PoE 2 only'
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -107,8 +107,62 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-17T08:46:15.680Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-17T09:29:50.021Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t09-29-50-021z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1666 (merged): Runeshape scan, PoE 2's RuneTracker in Woke.
+
+
+      What it does:
+
+      - Alt+U marks the gilded runes on the Combinations panel: gold glow, green
+      line, slash, and a star on the best pick.
+
+      - Each reward gets its poe.ninja price.
+
+      - Alt+G or a right-click marks a rune carried. Alt+G also works over a
+      socketed rune's tooltip.
+
+      - A rune the scan can't name shows "?" and you name it once.
+
+      - Island Rumours get tier chips left of the panel. A charted island's
+      tooltip shows which rumour it was.
+
+      - Settings has the weights (with tier colours) and the named glyphs (with
+      Forget).
+
+      - PoE 1 is unchanged; tests confirm the tool is hidden there.
+
+
+      Proof: about 50 runeshape tests across the vision, unit and fake-game
+      suites, and every CI check passed. The 1080p, 1440p and 4K (upscaled)
+      captures all read correctly.
+
+
+      Not shown: the live game, a real 4K capture, and a real socketed-rune
+      tooltip.
+    date: '2026-12-17T09:29:54.643Z'
+    completionComment: true
+    id: c-2026-12-17t09-29-54-643z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-17T09:29:54.643Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T09:29:56.101Z'
 swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1666'
+reviewState: null
 ---
 > **TL;DR:** Port Guy's RuneTracker app (E:\Git\RuneshapePriceChecker) into Woke as a PoE 2-only "Runeshape scan" on the Essence scan model: a hotkey toggles it; it marks gilded runes in the Runeshape Combinations panel, prices reward rows, and rates Island Rumours in Uncharted Waters. Port Guy's rune/rumour logic to TypeScript; drop the C# app's own capture, OCR, dashboard, updater and pricing.
 
