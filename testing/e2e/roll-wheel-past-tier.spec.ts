@@ -22,8 +22,10 @@ for (const c of CASES) {
     await overlay.boot(c.game === 'poe2' ? { game: c.game, patch: poe } : { patch: poe })
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
-    // Pick the line: it becomes a row with roll boxes.
-    await win.locator('.w-poe-line', { hasText: c.line }).first().click()
+    // The mod as a row with roll boxes: a wanted mod comes picked, else pick its line.
+    const either = win.locator(':is(.w-poe-row, .w-poe-line)', { hasText: c.line }).first()
+    await expect(either).toBeVisible()
+    if (await either.evaluate(el => el.classList.contains('w-poe-line'))) await either.click()
     const row = win.locator('.w-poe-row', { hasText: c.line }).first()
     const box = row.locator('input.w-roll-input').first()
     await expect(box).toBeVisible()

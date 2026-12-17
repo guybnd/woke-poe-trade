@@ -19,7 +19,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot(game === 'poe2' ? { game, patch: poe } : { patch: poe })
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareItem.txt' : 'items/rare-body-armour-tiers.txt')
     const win = overlay.page.locator('#price-window')
-    const line = win.locator('.w-poe-line', { hasText: game === 'poe2' ? 'Lightning Damage' : 'maximum Life' }).first()
+    // A line not picked yet (a rare's wanted mods come picked, as rows).
+    const line = win.locator('.w-poe-line:not(.w-poe-hybrid)').first()
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)
