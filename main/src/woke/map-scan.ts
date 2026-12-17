@@ -189,7 +189,8 @@ async function useScanModel (w: OcrWorker) {
 
 // One OCR worker shared by all scan modes (each would load tesseract + opencv).
 // It holds 100-200 MB, so it's shut down once no scan has run for a while.
-const WORKER_IDLE_MS = 2 * 60 * 1000
+// Long enough that a read key pressed now and then finds it warm.
+const WORKER_IDLE_MS = 10 * 60 * 1000
 let sharedWorker: Promise<OcrWorker> | null = null
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 const runningScanners = new Set<ScreenScanner>()
@@ -366,6 +367,8 @@ export class ScreenScanner {
 
   // Forget what was on screen: read from scratch, where the cursor is now.
   private instant = false
+  // When it was started, until its first reading (timed: start to result).
+  private startedAt = 0
 
   private fresh () {
     this.prevSig = null
@@ -402,6 +405,7 @@ export class ScreenScanner {
   }
 
   async start (auto = false): Promise<{ running: boolean }> {
+    const pressedAt = performance.now()
     const seq = ++this.startSeq
     const stops = this.stopCount
     // May download the OCR files first (a few seconds, once).
@@ -433,6 +437,7 @@ export class ScreenScanner {
       // A key press: look at once, and read the first frame without waiting
       // for a second one to match (whatever was pressed for is already up).
       this.instant = true
+      this.startedAt = pressedAt
       this.schedule(0)
       this.emitState()
     } else if (this.paused) {
@@ -637,6 +642,10 @@ export class ScreenScanner {
           ocrMs: Math.round(res.elapsed),
           rolling: this.rolling,
           data: res.data
+        }
+        if (this.startedAt) {
+          perfRecord(`${this.kind.name}: start to result`, performance.now() - this.startedAt)
+          this.startedAt = 0
         }
         this.send({ type: 'reading', reading })
       }

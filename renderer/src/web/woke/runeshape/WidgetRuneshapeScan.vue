@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="running || paused || !!message || carriedRunes.length > 0"
+    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
       :game-click="running ? undefined : startFromIcon"
       :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
