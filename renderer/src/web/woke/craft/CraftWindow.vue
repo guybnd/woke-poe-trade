@@ -1582,7 +1582,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .pips b.pipEmpty { background: transparent; border: 1px solid var(--w-gold-fade, #7a6340); }
 .pipsFull b { background: #c06a4a; }
 .pipSide { font-size: var(--w-fs-xs); color: var(--w-text-dim); margin-right: 2px; }
-.sideLock { font-size: calc(10px * var(--w-text-scale, 1)); color: #c9a070; margin-right: 4px; }
+.sideLock { font-size: var(--w-fs-xs); color: #c9a070; margin-right: 4px; }
 .sideFull > .sideHead > span:first-child { opacity: 0.6; }
 .hoverRow { background: var(--w-row-fade, rgba(255, 255, 255, 0.06)); }
 .share { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--w-text-dim); }

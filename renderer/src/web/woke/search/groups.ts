@@ -44,6 +44,12 @@ export const SEARCH_GROUPS: readonly GroupInfo[] = [
   { id: 'Blood Altar', name: 'Blood Altar', mode: 'folded' },
   { id: 'Betrayal', name: 'Betrayal', mode: 'folded' },
   { id: 'Viscera', name: 'Viscera', mode: 'folded', note: 'Wickerman' },
+  { id: 'Uniques', name: 'Uniques', mode: 'folded' },
+  { id: 'Bases', name: 'Bases', mode: 'folded' },
+  { id: 'Mods', name: 'Mods', mode: 'folded' },
+  { id: 'Gems', name: 'Gems', mode: 'folded' },
+  { id: 'Passives', name: 'Passives', mode: 'folded' },
+  { id: 'Trade', name: 'Trade', mode: 'folded' },
   { id: 'Do it now', name: 'Do it now', mode: 'folded' },
   { id: 'Settings', name: 'Settings', mode: 'folded' },
   { id: 'Search the web', name: 'Search the web', mode: 'folded', note: 'poewiki and poedb' }
