@@ -295,7 +295,7 @@ export default defineComponent({
       },
       close: (wmId) => { hide(wmId as Widget['wmId']) },
       toGame: () => {
-        if (Host.isElectron) Host.sendEvent({ name: 'OVERLAY->MAIN::focus-game', payload: undefined })
+        Host.sendEvent({ name: 'OVERLAY->MAIN::focus-game', payload: undefined })
       }
     })
 

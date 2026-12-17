@@ -20,6 +20,9 @@ const poe2 = (config: any) => { poe2League(config); poe(config) }
 const bootGame = (game: 'poe1' | 'poe2', extra: Record<string, unknown> = {}) =>
   game === 'poe2' ? { game, patch: poe2, ...extra } : { patch: poe, ...extra }
 
+// PoE 2's price check waits for the trade site's leagues.
+const poe2Leagues = (page: Page) => page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
+
 const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/ArmourHighValueRareItem.txt' } as const
 
 // Plain mods (not a hybrid's line, not a split's part): all, not picked, picked.
@@ -33,6 +36,7 @@ const textOf = (el: Locator) => el.locator(':is(.w-poe-line-text, .w-poe-row-tex
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`Ctrl+click a mod line searches it alone, with a lens while Ctrl is held (${game})`, async ({ overlay }) => {
+    if (game === 'poe2') await poe2Leagues(overlay.page)
     await overlay.boot(bootGame(game))
     await overlay.copyItem(ITEM[game])
     const win = overlay.page.locator('#price-window')
@@ -55,10 +59,12 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 
   test(`paint to tick: hold on a mod, sweep, release sets them all (${game})`, async ({ overlay }) => {
+    if (game === 'poe2') await poe2Leagues(overlay.page)
     await overlay.boot(bootGame(game))
     await overlay.copyItem(ITEM[game])
     const win = overlay.page.locator('#price-window')
-    const plain = win.locator(PLAIN)
+    // Plain mods; not a total or the header's local defence (their clicks have rules of their own).
+    const plain = win.locator(`${PLAIN}:not(.w-pc-local-row)`, { hasNotText: /\btotal\b/ })
     await expect(plain.nth(2)).toBeVisible({ timeout: 20_000 })
     const first = plain.nth(0)
     const startPicked = await isPicked(first)
@@ -78,7 +84,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     await page.mouse.up()
 
     await expect(swept).toHaveCount(0)
-    for (const i of ids) await expect.poll(() => isPicked(mod(win, i))).toBe(!startPicked)
+    const plainIds = await plain.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.statRow!))
+    const checked = ids.filter(i => plainIds.includes(i))
+    expect(checked.length).toBeGreaterThan(1)
+    for (const i of checked) await expect.poll(() => isPicked(mod(win, i))).toBe(!startPicked)
   })
 
   test(`middle-click a listing copies its whisper (${game})`, async ({ overlay }) => {
@@ -117,13 +126,19 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(inSettings).toBeHidden()
   })
 
-  test(`mouse Back over the price check goes back to the game (${game})`, async ({ overlay }) => {
+  test(`mouse Back closes the price check, and on empty space goes back to the game (${game})`, async ({ overlay }) => {
+    if (game === 'poe2') await poe2Leagues(overlay.page)
     await overlay.boot(bootGame(game))
     await overlay.copyItem(ITEM[game])
-    await expect(overlay.page.locator('#price-window')).toBeVisible()
+    const win = overlay.page.locator('#price-window')
+    await expect(win).toBeVisible()
+    await back(overlay.page, '#price-window')
+    await expect(win).toBeHidden()
+
+    // Nothing under the pointer: back to the game, as Esc.
     const sent = () => overlay.app.received.filter(e => e.name === 'OVERLAY->MAIN::focus-game').length
     const was = sent()
-    await back(overlay.page, '#price-window')
+    await back(overlay.page, 'body')
     await expect.poll(sent).toBeGreaterThan(was)
   })
 }
