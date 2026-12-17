@@ -3,12 +3,13 @@
 import { test, expect } from './harness'
 import { poe2League } from './poe2-world'
 
-// Expedition Solver's widget (the default config may have one already) with this scan key.
+// Expedition Solver's widget with this scan key, set up already (a fresh one
+// would take its default key on mount).
 const scanKey = (key: string | null) => (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   poe2League(config)
   const w = config.widgets.find((w: { wmType: string }) => w.wmType === 'woke-runeshape-scan')
-  if (w) w.hotkey = key
-  else config.widgets.push({ wmId: 900, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'], hotkey: key })
+  if (w) Object.assign(w, { wmFlags: [], hotkey: key })
+  else config.widgets.push({ wmId: 900, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [], hotkey: key, carryHotkey: null, resetHotkey: null })
 }
 const area = (id: string) => `2026/12/18 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level 80 area "${id}" with seed 666232010`
 const SLOW = { timeout: 20_000 }
