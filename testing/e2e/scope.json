@@ -167,6 +167,12 @@
   "expedition-card.spec.ts": [
    "renderer/src/web/woke/mechanics/"
   ],
+  "expedition-runeshape-hint.spec.ts": [
+   "renderer/src/web/woke/mechanics/",
+   "renderer/src/web/woke/runeshape/widget.ts",
+   "renderer/src/web/woke/shared/hints.ts",
+   "renderer/src/web/woke/ui/WTipLine.vue"
+  ],
   "filter-numbers.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",

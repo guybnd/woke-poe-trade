@@ -12,6 +12,10 @@
           <MechanicGlance :mech="dockMech" :config="config" :items="items" :divine="divine" :vendor="zoneVendor" />
           <!-- 3.30 Wickerman module (remove with the league). -->
           <WickermanLine v-if="wickermanOn" />
+          <!-- PoE 2: Expedition Solver reads the Runeshape panel on a key. -->
+          <WTipLine v-if="runeshapeKey" :id="RUNESHAPE_KEY_HINT" anywhere>
+            On the Runeshape Combinations panel, press <WKbd :keys="runeshapeKey" /> to scan it.
+          </WTipLine>
         </template>
       </DockItem>
 
@@ -141,10 +145,15 @@ export default { widget: widgetMechanicsSpec }
 </script>
 
 <script setup lang="ts">
-import { inject, computed, defineAsyncComponent, shallowRef, watch } from 'vue'
+import { inject, computed, defineAsyncComponent, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { toast, WInfo, WPanel, WSegmented, WButton, WPrice, WField, WSelect, WBanner, WIcon, WChip, vItemTip } from '../ui'
+import { toast, WInfo, WPanel, WSegmented, WButton, WPrice, WField, WSelect, WBanner, WIcon, WChip, WKbd, vItemTip } from '../ui'
+import WTipLine from '../ui/WTipLine.vue'
+import { retireHint } from '../shared/hints'
+import { MainProcess } from '@/web/background/IPC'
+import { RUNESHAPE_SCAN_TYPE, parseRuneshapeHotkeyTarget } from '../runeshape/widget'
+import type { RuneshapeScanWidget } from '../runeshape/widget'
 import { usePriceIndex } from '../market/price-index'
 import DockItem from '../dock/DockItem.vue'
 import { isModuleOn } from '../modules'
@@ -266,6 +275,21 @@ const dockShow = computed(() => zoneMech.value != null && !hiddenOf(props.config
 // So it always stands for the zone, whatever the full window was last left on.
 const WickermanLine = defineAsyncComponent(() => import('../wickerman/MechanicsLine.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
+
+// PoE 2's Expedition card: a tip with Expedition Solver's read-once key (or
+// its mode key, when that's the only one). Gone with ×, or the first time
+// either key is pressed.
+const RUNESHAPE_KEY_HINT = 'expedition-runeshape-key'
+const runeshapeKey = computed(() => {
+  if (!poe2 || dockMech.value.id !== 'expedition' || !isModuleOn(AppConfig(), 'runeshape-scan')) return null
+  const w = AppConfig().widgets.find(w => w.wmType === RUNESHAPE_SCAN_TYPE) as RuneshapeScanWidget | undefined
+  return w?.scanHotkey ?? w?.hotkey ?? null
+})
+const runeshapeKeyUsed = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
+  const what = parseRuneshapeHotkeyTarget(e.target)?.what
+  if (what === 'read' || what === 'scan') retireHint(RUNESHAPE_KEY_HINT)
+})
+onUnmounted(() => runeshapeKeyUsed.abort())
 const dockMech = computed(() => (zoneMech.value && mechanicById(zoneMech.value)) || mech.value)
 
 function openFull () {

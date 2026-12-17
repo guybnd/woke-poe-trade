@@ -1,0 +1,1 @@
+- League mechanics (PoE 2): the Expedition card in the dock shows a tip with Expedition Solver's scan key ("On the Runeshape Combinations panel, press <your key> to scan it"). Close it with ×; it also goes once you use the key. PoE 2 only.
