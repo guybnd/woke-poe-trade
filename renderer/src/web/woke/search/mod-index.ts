@@ -161,7 +161,12 @@ function pairs (index: readonly ModLine[]): Set<string> {
   let p = pairsOf.get(index)
   if (!p) {
     p = new Set()
-    for (const m of index) for (let i = 1; i < m.words.length; i++) p.add(`${m.words[i - 1]} ${m.words[i]}`)
+    // A "<...>" line is the wiki's note, not mod text ("<Can roll a special
+    // implicit when corrupted>"): its pairs would turn filter words into mod words.
+    for (const m of index) {
+      if (m.line.startsWith('<')) continue
+      for (let i = 1; i < m.words.length; i++) p.add(`${m.words[i - 1]} ${m.words[i]}`)
+    }
     pairsOf.set(index, p)
   }
   return p
