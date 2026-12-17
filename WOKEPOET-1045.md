@@ -77,7 +77,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-17T07:19:09.767Z'
-  expiresAt: '2026-12-17T07:49:09.767Z'
+  expiresAt: '2026-12-17T08:09:59.239Z'
 ---
 > **TL;DR:** In our own filter, replace NeverSink's fixed chancing list with a price-driven one: a normal base shows as a chancing base when the chance-weighted average of the uniques it can become is 2 div or more.
 
