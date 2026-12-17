@@ -445,7 +445,7 @@ html.w-ctrl:not([data-woke-theme="classic"]) #price-window :is(.w-poe-line, .w-p
 #price-window .w-paint-swept[data-paint-to="off"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-dim, #888) 70%, transparent); opacity: .6; }
 #price-window .w-paint-swept::after {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none;
-  font-size: 12px; font-weight: 700; color: var(--w-gold-hi, #e2c07a);
+  font-size: var(--w-fs-xs); font-weight: 700; color: var(--w-gold-hi, #e2c07a);
 }
 #price-window .w-paint-swept[data-paint-to="on"]::after { content: "✓"; }
 #price-window .w-paint-swept[data-paint-to="off"]::after { content: "–"; color: var(--w-dim, #888); }
