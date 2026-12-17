@@ -430,3 +430,22 @@
 #price-window .w-mod-removed .w-poe-line-text,
 #price-window .w-mod-removed .w-pc-modtext { text-decoration: line-through; }
 #price-window .w-mod-removed { opacity: .5; }
+
+/* Ctrl held (ui/ctrl-held.ts): a mod line or picked row shows a lens, as Ctrl+click
+   searches that mod alone (WOKEPOET-1039). Our own drawing; the classic theme keeps zoom-in. */
+html.w-ctrl #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) { cursor: zoom-in !important; }
+html.w-ctrl:not([data-woke-theme="classic"]) #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='12' r='8' fill='%2315120e' fill-opacity='.55' stroke='%23e2c07a' stroke-width='2.6'/%3E%3Cpath d='M18 18 L28 28' stroke='%23e2c07a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M8 12 h8 M12 8 v8' stroke='%23fff1c9' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, zoom-in !important;
+}
+
+/* Paint to tick (paint-tick.ts): the rows a held sweep covers, framed with what they
+   will become; nothing changes until the button goes up. Shadows only: no row moves. */
+#price-window .w-paint-swept { position: relative; border-radius: var(--w-r-sm, 4px); }
+#price-window .w-paint-swept[data-paint-to="on"] { box-shadow: inset 0 0 0 1px var(--w-gold, #c9a45a); background-color: color-mix(in srgb, var(--w-gold, #c9a45a) 12%, transparent); }
+#price-window .w-paint-swept[data-paint-to="off"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-dim, #888) 70%, transparent); opacity: .6; }
+#price-window .w-paint-swept::after {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none;
+  font-size: var(--w-fs-xs); font-weight: 700; color: var(--w-gold-hi, #e2c07a);
+}
+#price-window .w-paint-swept[data-paint-to="on"]::after { content: "✓"; }
+#price-window .w-paint-swept[data-paint-to="off"]::after { content: "–"; color: var(--w-dim, #888); }

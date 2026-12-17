@@ -274,6 +274,8 @@ interface FetchResult {
     // woke: the stash tab it sits in and where (Net worth's Listed shows it)
     stash?: { name?: string, x?: number, y?: number }
     account: Account
+    // woke: the trade site's ready-made whisper (a middle-click copies it)
+    whisper?: string
   }
 }
 
@@ -304,6 +306,8 @@ export interface PricingResult {
   accountName: string
   accountStatus: 'offline' | 'online' | 'afk'
   ign: string
+  // woke: the trade site's whisper for this listing, when it sent one
+  whisper?: string
 }
 
 export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]) {
@@ -1033,6 +1037,7 @@ export async function requestResults (
       hideoutToken: result.listing.fee != null ? result.listing.hideout_token : undefined,
       isMine: isOwnAccount(result.listing.account.name, opts.accountName),
       ign: result.listing.account.lastCharacterName,
+      whisper: result.listing.whisper,
       accountName: result.listing.account.name,
       accountStatus: (result.listing.fee != null)
         ? 'online'

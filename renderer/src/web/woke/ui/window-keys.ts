@@ -97,5 +97,8 @@ export function useWindowKeys (el: () => Element | null | undefined, actions: Wi
     })
   }
   if (actions.back || actions.forward) useMouseNav(el, { back: () => actions.back?.(), forward: actions.forward })
+  // The mouse's Back button closes a window that Esc closes, when Back means
+  // nothing else in it (WOKEPOET-1039; mouse-back-close.ts does the rest).
+  else if (actions.close) useMouseNav(el, { back: () => { if (opts.shown?.() ?? true) actions.close!() } })
   return { help: windowKeyHelp(actions) }
 }

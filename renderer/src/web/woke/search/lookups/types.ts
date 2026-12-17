@@ -107,6 +107,9 @@ export interface LookupCard {
   actions: LookupAction[]
   // Hovering the result shows this item's tooltip.
   tip?: { name: string, type?: string, content?: TipContent }
+  // Not an item though named like one (PoE 2's Magnum Opus notable and PoE 1's
+  // unique): no item tooltip on the result, and this reason on it for the gate.
+  notItem?: string
   // A card that is an item (PoE 2's item cards): the detail pane shows the
   // item buttons PoE 1's item rows have, and their keys work on it. `actions`
   // then holds what Enter does (its price check).

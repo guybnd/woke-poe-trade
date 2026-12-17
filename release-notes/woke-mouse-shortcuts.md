@@ -1,0 +1,1 @@
+- Mouse shortcuts: hold and sweep down price check mod lines to pick them all at once; Ctrl+click a mod line to search it alone (a lens shows while Ctrl is held); middle-click a trade listing to copy its whisper; your mouse's Back button closes the window under it, else goes back to the game. The right-click menu's lines are easier to tell apart.
