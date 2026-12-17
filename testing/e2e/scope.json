@@ -1163,9 +1163,19 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
   ],
+  "drag-to-pin.spec.ts": [
+   "renderer/src/web/woke/pins/",
+   "renderer/src/web/woke/scarab-flip/",
+   "renderer/src/web/woke/ui/tooltip/item-tip.ts",
+   "renderer/src/web/woke/ui/WItemRow.vue",
+   "renderer/src/web/woke/ui/patterns.css",
+   "testing/e2e/ninja-exchange-route.ts",
+   "testing/fixtures/ninja-exchange/"
+  ],
   "flips-sell-for.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
-   "testing/fixtures/ninja-exchange/"
+   "testing/fixtures/ninja-exchange/",
+   "testing/e2e/ninja-exchange-route.ts"
   ],
   "quest-items.spec.ts": [
    "renderer/public/data/quest-items.json",
