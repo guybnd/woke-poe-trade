@@ -8,7 +8,7 @@ import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from './economy
 import type { PriceLookup, UniqueRule } from './economy'
 import type { PriceItem } from '../market/types'
 
-import { uniquesOnBase } from '../shared/uniques-on-base'
+import { uniqueBases, uniquesOnBase } from '../shared/uniques-on-base'
 import { loadTipDrops, loadTipDropTiers } from '../ui/tooltip/item-tip'
 import { onSharedDataChange } from '../app/live-data'
 import { bossDrop, randomDropsOnBase } from './random-drops'
@@ -28,7 +28,6 @@ import { itemDoubt } from './price-review'
 import { lootNinjaFind } from './ninja-find'
 import { chanceBases } from './chancing'
 import type { ChanceBase } from './chancing'
-import { uniqueBases } from '../shared/uniques-on-base'
 
 export { uniquesOnBase, randomDropsOnBase }
 

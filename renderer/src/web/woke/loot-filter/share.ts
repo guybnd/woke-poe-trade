@@ -7,6 +7,7 @@ import type { OwnRule } from './rules'
 import { conditionKind } from './rules'
 import type { Presets } from './presets'
 import { normalizePresets } from './presets'
+import { CHANCING_DIV } from './chancing'
 import type { SharePart } from './share-parts'
 import { isSharePart } from './share-parts'
 
@@ -146,7 +147,9 @@ export function describeShared (c: SharedChanges): string {
   const parts: string[] = []
   if (c.edits.length) parts.push(`${c.edits.length} change${c.edits.length === 1 ? '' : 's'}`)
   if (c.rules.length) parts.push(`${c.rules.length} own rule${c.rules.length === 1 ? '' : 's'}`)
-  const presets = Object.entries(c.presets).filter(([k, p]) => k !== 'look' && k !== 'clusterPrices' && p.on).length
+  // Chancing bases are on from the start: they count once you change them.
+  const chancingSet = (p: { on: boolean, div?: number }) => !p.on || p.div !== CHANCING_DIV
+  const presets = Object.entries(c.presets).filter(([k, p]) => k !== 'look' && k !== 'clusterPrices' && (k === 'chancing' ? chancingSet(p) : p.on)).length
   if (presets) parts.push(`${presets} preset${presets === 1 ? '' : 's'}`)
   if (c.locks.length) parts.push(`${c.locks.length} locked price tier${c.locks.length === 1 ? '' : 's'}`)
   return parts.join(', ') || 'nothing'

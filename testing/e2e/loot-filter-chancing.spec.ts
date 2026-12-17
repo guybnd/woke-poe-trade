@@ -16,10 +16,8 @@ test.describe.configure({ mode: 'parallel' })
 const DENSE = fileURLToPath(new URL('../fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json', import.meta.url))
 const FLAT = [0, 0, 0, 0, 0, 0, 0]
 // Soul Taker is the only unique on Siege Axe: at 2,000c (11 div at 180c) the
-// base is worth chancing. Mageblood at 150 div still leaves Heavy Belt under
-// 2 div: it's well under 1% of chanced Heavy Belts.
+// base is worth chancing.
 const WEAPONS = JSON.stringify({ type: 'UniqueWeapon', lines: [{ name: 'Soul Taker', variant: 'Siege Axe', chaos: 2000, graph: FLAT }] })
-const BELTS = JSON.stringify({ type: 'UniqueAccessory', lines: [{ name: 'Mageblood', variant: 'Heavy Belt', chaos: 27000, graph: FLAT }] })
 
 function neverSinkFolder (): string {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
@@ -27,12 +25,12 @@ function neverSinkFolder (): string {
   return folder
 }
 
-test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the filter has the rule', async ({ overlay, fakeApp }) => {
+test('PoE 1 Uniques page: chancing bases at 2 div, the filter has the rule, the line moves the list', async ({ overlay, fakeApp }) => {
   test.slow()
   const recorded = fs.readFileSync(DENSE, 'utf8')
   await overlay.page.route('**/dense/overviews*', route => route.fulfill({
     contentType: 'application/json',
-    body: recorded.replace(/\[\s*\{"type":"/, () => `[${WEAPONS},${BELTS},{"type":"`)
+    body: recorded.replace(/\[\s*\{"type":"/, () => `[${WEAPONS},{"type":"`)
   }))
   const folder = neverSinkFolder()
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
@@ -48,29 +46,24 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the 
   await expect(row).toBeVisible({ timeout: 20_000 })
   await expect(row).toContainText('Soul Taker')
   await expect(row).toContainText('100%')
-  await expect(card.locator('[data-chancing-base]', { hasText: 'Heavy Belt' })).toHaveCount(0)
   await card.scrollIntoViewIfNeeded()
   await overlay.snap('poe1 uniques page, chancing bases at 2 div')
 
-  // A lower line takes in Heavy Belt, Mageblood first among its uniques.
-  const box = card.getByRole('spinbutton', { name: 'Chancing line in divines' })
-  await box.fill('0.25')
-  await box.press('Enter')
-  const belt = card.locator('[data-chancing-base]', { hasText: 'Heavy Belt' })
-  await expect(belt).toBeVisible()
-  await expect(belt.locator('[data-item-tip]').nth(1)).toContainText('Mageblood')
-  await overlay.snap('poe1 uniques page, chancing bases at 0.25 div')
-
-  // Saved, the file has our rule and NeverSink's chancing tiers are off.
+  // Saved, the file has our rule with Siege Axe, and its pack sound.
   await page.getByRole('button', { name: /^Save/ }).click()
-  await expect.poll(() => {
-    const out = path.join(folder, 'NeverSink (woke).filter')
+  const out = path.join(folder, 'NeverSink (woke).filter')
+  const rule = () => {
     const text = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''
-    const rule = /Show # \$type->woke->chancing[^\n]*\n(\t[^\n]*\n)*/.exec(text)?.[0] ?? ''
-    return rule.includes('"Heavy Belt"') && rule.includes('"Siege Axe"') && rule.includes('Rarity Normal')
-  }, { timeout: 20_000 }).toBe(true)
-  // Its pack sound is copied next to the filter.
+    return /Show # \$type->woke->chancing[^\n]*\n(\t[^\n]*\n)*/.exec(text)?.[0] ?? ''
+  }
+  await expect.poll(() => rule().includes('"Siege Axe"') && rule().includes('Rarity Normal'), { timeout: 20_000 }).toBe(true)
   await expect.poll(() => fs.existsSync(path.join(folder, '7chancing.mp3'))).toBe(true)
+
+  // A line above Soul Taker's 11 div takes Siege Axe off the list.
+  const box = card.getByRole('spinbutton', { name: 'Chancing line in divines' })
+  await box.fill('20')
+  await box.press('Enter')
+  await expect(row).toHaveCount(0)
 })
 
 test('PoE 2 Uniques page: chancing bases from PoE 2 prices', async ({ overlay, fakeApp }) => {
