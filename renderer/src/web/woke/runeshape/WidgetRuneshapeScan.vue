@@ -106,6 +106,7 @@ export default { widget: widgetRuneshapeScanSpec }
 <script setup lang="ts">
 import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
 import AreaSetup from './AreaSetup.vue'
+import { saveConfig } from '@/web/Config'
 import { useGoto } from '../tab-bar/goto'
 import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
@@ -385,6 +386,7 @@ async function startAreaSetup () {
 function saveArea (area: Area | null) {
   areaInitial.value = null
   props.config.area = area
+  saveConfig()
   toast(area ? 'Scan area saved' : 'Scan area: automatic again', { anchor: dockIconEl('runeshape-scan'), dock: true })
 }
 
