@@ -45,3 +45,16 @@ export function stepRoll (r: LineRoll, up: boolean): number {
   const v = Math.max(r.lo, Math.min(r.hi, r.now + (up ? r.step : -r.step)))
   return Number((Math.round(v / r.step) * r.step).toFixed(6))
 }
+
+/**
+ * A drag on a roll bar that ends off the bar makes the browser fire a click on
+ * whatever holds both ends: the mod row, or the item under the held currency.
+ * That click must not open the mod or use the currency.
+ */
+const drag = { on: false, ended: 0 }
+export function rollDragStart () {
+  drag.on = true
+  window.addEventListener('pointerup', () => { drag.on = false; drag.ended = Date.now() }, { once: true, capture: true })
+}
+/** True while a roll bar is being dragged, and for the click that ends it. */
+export const rollDragBusy = () => drag.on || Date.now() - drag.ended < 250

@@ -15,7 +15,7 @@
       <template v-else>Hover an item in game and press <WKbd :keys="config.hotkey" /> to see what each currency can do to it.</template>
     </WEmpty>
 
-    <div v-if="item" :class="$style.page" @contextmenu.prevent="drop">
+    <div v-if="item" :class="$style.page" @contextmenu.prevent="letGo">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
       <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :opens="opensAt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
       <!-- Undo, redo, and every step so far -->
@@ -88,7 +88,7 @@
           <div
             :class="[$style.drop, held && $style.armed]"
             data-craft-drop
-            @click="held && slam()">
+            @click="held && !rollDragBusy() && slam()">
             <CraftItemCard
               :item="item" :prev="prevItem" :fresh="fresh" :tick="tick"
               :stats="stats" :prev-stats="prevStats" :implicits="implicits"
@@ -520,7 +520,7 @@ import CraftScratch from './CraftScratch.vue'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
-import { setRoll as setRollLine } from './rolls'
+import { setRoll as setRollLine, rollDragBusy } from './rolls'
 
 const props = defineProps<{ config: CraftWidget, press: CraftPress | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -930,8 +930,17 @@ watch(() => steps.value[0]?.item, (start) => {
 }, { immediate: true })
 const fx = shallowRef<{ x: number, y: number, key: number, name: string } | null>(null)
 const scale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
+// Clicking the picked orb again lets it go: no longer held, lit, or filtering
+// the lists (Guy, 17 Dec: putting it down left it lit and still in use).
+function letGo () {
+  held.value = false
+  menu.value = null
+  essence.value = null
+  props.config.action = null
+  props.config.omens = []
+}
 function pickUp (id: string) {
-  if (held.value && props.config.action === id && !essence.value) { held.value = false; return }
+  if (props.config.action === id && !essence.value) { letGo(); return }
   pick(id)
   held.value = true
 }
