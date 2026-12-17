@@ -386,6 +386,29 @@ describe('the full mod lists', () => {
   })
 })
 
+describe('one essence modifier per item', () => {
+  const ess = (e: { essence: string }) => ({ id: 'essence', name: e.essence, game: 'poe2' as const, group: 'other' as const, takes: ['normal', 'magic', 'rare'] as const, op: 'essence' as const, text: '' })
+  it('PoE 2: once an essence went on, no other essence takes the item (Guy, 17 Dec)', () => {
+    const { item, pool } = p2.ring
+    const first = pool.essences.find(e => essenceOutcome(item, pool, e, ess(e) as never, []).ok)!
+    expect(first).toBeTruthy()
+    const r = pressEssence(item, pool, first, ess(first) as never, [], seeded(11))!
+    expect(r).toBeTruthy()
+    for (const e of pool.essences) {
+      const o = essenceOutcome(r.item, pool, e, ess(e) as never, [])
+      expect(o.ok).toBe(false)
+      if (!/corrupted|mirrored/.test(o.why ?? '')) expect(o.why).toMatch(/already has an essence modifier/)
+    }
+  })
+
+  it('PoE 1: an essence reforges the item, so one already on it stops nothing', () => {
+    const { item, pool } = p1.body
+    const greed = pool.essences.find(e => e.essence === 'Screaming Essence of Greed')!
+    const r = pressEssence(item, pool, greed, { id: 'essence', name: greed.essence, game: 'poe1', group: 'other', takes: ['normal', 'rare'], op: 'essence', text: '' }, [], seeded(12))!
+    expect(essenceOutcome(r.item, pool, greed, { id: 'essence', name: greed.essence, game: 'poe1', group: 'other', takes: ['normal', 'rare'], op: 'essence', text: '' }, []).ok).toBe(true)
+  })
+})
+
 describe('Defences and the Divine Orb', () => {
   const allLines = (r: Read) => [...r.item.mods.filter(m => !m.unrevealed).flatMap(m => m.lines.map(cleanLine)), ...r.item.runeLines]
 

@@ -205,6 +205,8 @@ for (const [game, fixture, name] of [
     // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button (Guy, 17 Dec).
     await expect(win.locator('[data-craft-rail] [class*="_on_"]')).toHaveCount(1)
     await expect(win.locator('[data-craft-essences]')).not.toHaveClass(/_on_/)
+    // Picking another currency folds the essence grid.
+    await expect(win.locator('[data-craft-essence-group]')).toHaveCount(0)
     await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
     await overlay.snap(`craft-left-vaal-${game}`)
     await win.locator('[data-craft-tabs]').click({ button: 'right' })

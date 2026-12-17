@@ -214,7 +214,7 @@
           <CraftEssenceGrid
             v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
             :essences="essenceShown" :takes="takesEssence"
-            :held="essence?.essence ?? null" :open="essencesOpen" :lit="!!essence" :icon="essenceIcon"
+            :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
             @pick="pickEssence" @fold="flip('ess')" />
         </div>
 
@@ -935,6 +935,8 @@ function pickUp (id: string) {
   if (props.config.action === id && !essence.value) { letGo(); return }
   pick(id)
   held.value = true
+  // Another currency in hand folds the essence grid (Guy, 17 Dec); the Essence button opens it again.
+  shut.ess = true
 }
 function drop () {
   held.value = false
@@ -1060,6 +1062,7 @@ function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence) { essence.value = null; held.value = false; return }
   if (family(action.value) !== 'essence') props.config.omens = []
   essence.value = e
+  shut.ess = false
   // Picked from a list it goes on the mouse, like a currency: click the item to use it.
   held.value = true
   unfoldLit()

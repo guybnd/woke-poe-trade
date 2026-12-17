@@ -391,6 +391,14 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$/
 
 /** An essence's outcome: its guaranteed mod, and what it removes or rolls besides. */
+/** Whether the item has a mod only an essence gives: one the simulator added
+ *  from an essence, or one whose text no orb rolls on this kind of item. */
+export function hasEssenceMod (item: CraftItem, pool: ModPool): boolean {
+  const normal = new Set(pool.mods.map(m => template(m.text)))
+  const only = new Set(pool.essences.map(e => template(e.text)).filter(t => !normal.has(t)))
+  return item.mods.some(m => !!m.mod && (pool.essences.some(e => e.essence === m.mod!.name) || only.has(template(m.mod.text))))
+}
+
 export function essenceOutcome (item: CraftItem, pool: ModPool, essence: EssenceMod, action: CraftAction, omens: CraftOmen[] = []): Outcome {
   const o = blank(action, omens, item)
   o.forced = essence
@@ -398,6 +406,8 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (item.game === 'poe2') {
+    // One essence modifier per item (Guy, 17 Dec).
+    if (hasEssenceMod(item, pool)) return refuse(o, 'The item already has an essence modifier: one per item.')
     const swap = POE2_SWAP_ESSENCE.test(essence.essence)
     const takes: Rarity = swap ? 'rare' : 'magic'
     if (item.rarity !== takes) return refuse(o, `${essence.essence} takes a ${RARITY_NAME[takes]} item.`)
