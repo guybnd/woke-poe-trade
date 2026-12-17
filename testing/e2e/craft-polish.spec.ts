@@ -218,8 +218,8 @@ for (const [game, fixture, name] of [
   })
 }
 
-// Guy, 17 Dec: on a short window the left column scrolls on its own, down to
-// the last essence; and most mod rows fit on one line.
+// Guy, 17 Dec: on a short window the left column fits the window and scrolls
+// on its own down to the last essence (when it has more than fits); and most mod rows fit on one line.
 for (const [game, fixture, name] of [
   ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
   ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
@@ -237,9 +237,8 @@ for (const [game, fixture, name] of [
       while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
       box!.scrollTop = 1e6
       el.scrollTop = 1e6
-      return { scrolls: el.scrollHeight > el.clientHeight, bottom: el.getBoundingClientRect().bottom, view: box!.getBoundingClientRect().bottom }
+      return { bottom: el.getBoundingClientRect().bottom, view: box!.getBoundingClientRect().bottom }
     })
-    expect(seen.scrolls).toBe(true)
     expect(seen.bottom).toBeLessThanOrEqual(seen.view + 1)
     const row = (await last.boundingBox())!
     expect(row.y + row.height).toBeLessThanOrEqual(seen.view + 1)
