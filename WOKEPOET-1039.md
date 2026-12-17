@@ -16,6 +16,46 @@ history:
     user: Agent
     date: '2026-12-17T04:21:12.271Z'
     comment: Created ticket.
+    id: a-2026-12-17t04-21-12-271z
+  - type: activity
+    user: Agent
+    date: '2026-12-17T06:32:31.417Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t06-32-31-417z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged: drag-to-pin (#1654) and mouse shortcuts (#1655: paint to tick,
+      Ctrl+click searches alone, middle-click copies whisper, mouse Back,
+      right-click menu rows). Left: the cursor PR #1657 (one game cursor, gold
+      glow, roll wheel past tier). All its game tests pass in both games, but it
+      can't go green: the "All JS" size limit (7000 KB) is now blown on master
+      itself (7000.5 KB after #1655 and #1656 merged; it was 6995.5 KB), and
+      #1657 adds 0.7 KB (7001.2). The README says only you raise that limit.
+      Question: raise All JS to 7100 KB (one line in testing/perf/budgets.json,
+      also unblocking every other open PR), or should I hunt down ~1.5 KB of JS
+      to cut instead?
+    date: '2026-12-17T06:32:34.324Z'
+    id: c-2026-12-17t06-32-34-324z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-17T06:32:34.324Z'
+    comment: >-
+      Merged: drag-to-pin (#1654) and mouse shortcuts (#1655: paint to tick,
+      Ctrl+click searches alone, middle-click copies whisper, mouse Back,
+      right-click menu rows). Left: the cursor PR #1657 (one game cursor, gold
+      glow, roll wheel past tier). All its game tests pass in both games, but it
+      can't go green: the "All JS" size limit (7000 KB) is now blown on master
+      itself (7000.5 KB after #1655 and #1656 merged; it was 6995.5 KB), and
+      #1657 adds 0.7 KB (7001.2). The README says only you raise that limit.
+      Question: raise All JS to 7100 KB (one line in testing/perf/budgets.json,
+      also unblocking every other open PR), or should I hunt down ~1.5 KB of JS
+      to cut instead?
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1657'
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR** One game cursor everywhere in the overlay (no Windows hand flipping in), clickable things glow gold on hover, roll boxes scroll/drag past their tier, plus mouse shortcuts Guy picked on the mouse ideas mock.
 
