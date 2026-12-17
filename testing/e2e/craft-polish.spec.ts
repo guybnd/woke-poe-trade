@@ -106,3 +106,57 @@ test('Craft polish, poe1: orbs without grades show no grade mark', async ({ over
   await expect(win.locator('[data-craft-action="exalt"]')).toBeVisible(SLOW)
   await expect(win.locator('[data-craft-grade-mark]')).toHaveCount(0)
 })
+
+// Guy, 17 Dec: a second click on the picked orb, or a right-click, let it go
+// (not lit, no bar, mod clicks don't use it); a roll bar drags freely and goes
+// in as one step on release, and the drag's end opens nothing.
+for (const [game, fixture, name, rollText, before] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell', /to maximum Life/, '+170 to maximum Life'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack', /increased Physical Damage/, '160% increased Physical Damage']
+] as const) {
+  test(`Craft polish, ${game}: letting go of an orb, and dragging a roll bar`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const card = win.locator('[data-craft-card]')
+    const steps = win.locator('[data-craft-step]')
+    await expect(card).toContainText(name, SLOW)
+    const exalt = win.locator('[data-craft-action="exalt"]')
+
+    // Second click: let go.
+    await exalt.click()
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(1)
+    await exalt.click()
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+    await expect(overlay.page.locator('[data-craft-held]')).toHaveCount(0)
+    await expect(exalt).not.toHaveClass(/_on_/)
+    // A mod click now opens the mod, it doesn't use anything.
+    const count = await steps.count()
+    await card.locator('[data-craft-mod]').first().click()
+    await expect(steps).toHaveCount(count)
+    // Right-click lets go too.
+    await exalt.click()
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(1)
+    await win.locator('[data-craft-tabs]').click({ button: 'right' })
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+
+    // Drag a roll bar across several values: nothing goes in until release.
+    const line = () => card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()
+    await expect(line()).toContainText(before)
+    const bar = line().locator('[data-craft-roll-bar]').first()
+    const box = (await bar.boundingBox())!
+    const at = (f: number) => box.x + box.width * f
+    const y = box.y + box.height / 2
+    const n = await steps.count()
+    await overlay.page.mouse.move(at(0.5), y)
+    await overlay.page.mouse.down()
+    await overlay.page.mouse.move(at(0.6), y, { steps: 3 })
+    await overlay.page.mouse.move(at(0.8), y, { steps: 3 })
+    await expect(steps).toHaveCount(n)
+    await expect(line()).not.toContainText(before)
+    // Released off the bar, below it: one step, and the click it makes opens nothing.
+    await overlay.page.mouse.move(at(1.05), y + 14, { steps: 2 })
+    await overlay.page.mouse.up()
+    await expect(steps).toHaveCount(n + 1)
+    await expect(steps.last()).toContainText('Roll')
+    await expect(line()).not.toContainText(before)
+  })
+}

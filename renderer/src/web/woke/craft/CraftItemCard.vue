@@ -47,25 +47,27 @@
         :data-craft-mod="m.anim === 'ghost' ? undefined : m.gen"
         :data-craft-marked="m.mod?.mark?.kind"
         :data-craft-glow="m.mod && glows(m.mod) ? '' : undefined"
-        @click.stop="emit('pick', m.mod ?? null)"
+        @click.stop="!rollDragBusy() && emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
         <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
         <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
         <span :class="$style.lines">
           <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && !m.anim && $style.withRolls]" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
-            <CraftText :text="m.rolls[j]?.length ? noRange(l) : l" />
+            <CraftText :text="m.rolls[j]?.length ? noRange(draftLine(m, j, l)) : l" />
             <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
             <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="[$style.rolls, !rollable && $style.rollsOff]">
               <input
                 v-for="(v, k) in m.rolls[j]" :key="k"
-                type="range" :class="[$style.roll, v.now >= v.hi && $style.max]"
-                :min="v.lo" :max="v.hi" :step="v.step" :value="v.now"
-                :style="{ '--fill': `${v.hi === v.lo ? 100 : ((v.now - v.lo) / (v.hi - v.lo)) * 100}%` }"
+                type="range" :class="[$style.roll, shown(m, j, k, v) >= v.hi && $style.max]"
+                :min="v.lo" :max="v.hi" :step="v.step" :value="shown(m, j, k, v)"
+                :style="{ '--fill': `${v.hi === v.lo ? 100 : ((shown(m, j, k, v) - v.lo) / (v.hi - v.lo)) * 100}%` }"
                 :title="`${v.now} of ${v.lo}–${v.hi}: drag or scroll to set it`"
                 :aria-label="`Roll ${v.now} of ${v.lo} to ${v.hi}`"
                 data-craft-roll-bar
                 @click.stop
-                @input="emit('roll', m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
+                @pointerdown="rollDragStart"
+                @input="draft = { mod: m.mod!, j, k, value: Number(($event.target as HTMLInputElement).value) }"
+                @change="commit(m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
                 @wheel.prevent="rollWheel(m.mod!, j, k, v, $event)">
             </span>
           </span>
@@ -100,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { vItemTip, WIcon } from '../ui'
 import { gameIcon } from '../ui/game-icons'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
@@ -109,7 +111,7 @@ import { markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 import { slotsOf } from './engine'
-import { rollsOf, noRange, spacedRange, stepRoll, type LineRoll } from './rolls'
+import { rollsOf, noRange, spacedRange, stepRoll, setRoll, rollDragStart, rollDragBusy, type LineRoll } from './rolls'
 import { headerArt, separatorArt } from '../ui/tooltip/tip-art'
 // The line as the card shows it: markers off, the roll's tier range kept (CraftText dims it).
 const withRange = (l: string) => l.replace(/ \((?:desecrated|fractured|crafted|rune|implicit|enchant|augmented)\)$/, '')
@@ -149,6 +151,17 @@ const emit = defineEmits<{ pick: [ItemMod | null], menu: [ItemMod, MouseEvent], 
 const glows = (m: ItemMod) => props.glow === 'all' ? !m.unique : !!props.glow?.includes(m)
 // A tier badge's tone: T1 gold, then fading the lower it goes.
 const tierClass = (t: number) => t <= 1 ? 't1' : t <= 3 ? 't3' : t <= 5 ? 't5' : 't8'
+// While a bar is dragged, the line and the bar follow it here and nothing is
+// committed: one step goes in when the mouse lets go (Guy, 17 Dec: a commit on
+// every move redrew the card and ended the drag after one notch).
+const draft = shallowRef<{ mod: ItemMod, j: number, k: number, value: number } | null>(null)
+const isDraft = (m: { mod: ItemMod | null }, j: number, k?: number) => !!draft.value && draft.value.mod === m.mod && draft.value.j === j && (k == null || draft.value.k === k)
+const shown = (m: { mod: ItemMod | null }, j: number, k: number, v: LineRoll) => isDraft(m, j, k) ? draft.value!.value : v.now
+const draftLine = (m: { mod: ItemMod | null }, j: number, l: string) => isDraft(m, j) ? setRoll(l, draft.value!.k, draft.value!.value) : l
+function commit (m: ItemMod, j: number, k: number, value: number) {
+  draft.value = null
+  emit('roll', m, j, k, value)
+}
 function rollWheel (m: ItemMod, j: number, k: number, v: LineRoll, e: WheelEvent) {
   if (!e.deltaY) return
   const n = stepRoll(v, e.deltaY < 0)
