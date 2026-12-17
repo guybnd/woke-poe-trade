@@ -1,5 +1,6 @@
 import { watch } from 'vue'
 import { storedPref } from './stored-pref'
+import { uiArt, type UiArt } from './ui-art'
 // Bundled so text looks the same on every PC and works offline (P19).
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/500.css'
@@ -18,6 +19,8 @@ import './scale'
 import './density'
 import './panel-opacity'
 import './app-colors'
+
+export { UI_ARTS, uiArt, artGame, type UiArt } from './ui-art'
 
 export type WokeTheme = 'hybrid' | 'native' | 'modern' | 'classic'
 
@@ -38,17 +41,6 @@ export const wokeTheme = storedPref<WokeTheme>('woke.theme', v => v && WOKE_THEM
 export function lookOf (theme: WokeTheme): 'game' | 'plain' {
   return theme === 'hybrid' || theme === 'native' ? 'game' : 'plain'
 }
-
-// The game look's art: Path of Exile 1's interface, Path of Exile 2's, or none
-// (the original frames and controls). Only the game look uses it.
-export type UiArt = 'poe1' | 'poe2' | 'simple'
-export const UI_ARTS: Array<{ value: UiArt, label: string }> = [
-  { value: 'poe1', label: 'PoE 1' },
-  { value: 'poe2', label: 'PoE 2' },
-  { value: 'simple', label: 'Simple' }
-]
-
-export const uiArt = storedPref<UiArt>('woke.uiArt', v => v && UI_ARTS.some(a => a.value === v) ? v as UiArt : 'poe1')
 
 /** Every look the pickers offer, in one list: the game look with PoE 1's or
  * PoE 2's window art first, then the themes. Hybrid and PoE-native are the game

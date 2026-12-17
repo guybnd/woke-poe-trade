@@ -34,3 +34,25 @@ export function editRange (range: SliderRange, end: SliderEnd, value: number): S
   }
   return [(typeof min === 'number' && min > value) ? undefined : min, value]
 }
+
+/** Where each end's handle sits, 0..1; an end not set sits at its end of the bar. */
+export function handleAt (range: SliderRange, bounds: { min: number, max: number }): { min: number, max: number } {
+  const [min, max] = range
+  const span = (bounds.max - bounds.min) || 1
+  const at = (v: number) => Math.min(Math.max((v - bounds.min) / span, 0), 1)
+  return { min: typeof min === 'number' ? at(min) : 0, max: typeof max === 'number' ? at(max) : 1 }
+}
+
+/**
+ * The end a left click at `k` moves (Guy's pick B, 2026-12-17). With both ends set,
+ * the nearer handle; otherwise the min, as before. A handle grabbed directly and
+ * the right button (always the max) don't come here.
+ */
+export function leftClickEnd (k: number, range: SliderRange, bounds: { min: number, max: number }): SliderEnd {
+  const [min, max] = range
+  if (typeof min !== 'number' || typeof max !== 'number') return 'min'
+  const h = handleAt(range, bounds)
+  // Stacked handles (min = max): the side clicked says which end, so neither is lost.
+  if (h.min === h.max) return k > h.max ? 'max' : 'min'
+  return Math.abs(k - h.max) < Math.abs(k - h.min) ? 'max' : 'min'
+}

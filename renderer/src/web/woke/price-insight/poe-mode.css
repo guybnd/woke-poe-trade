@@ -362,6 +362,7 @@
 }
 :root[data-woke-art] #price-window [data-roll-presets] .w-seg > button + button { border-left: 1px solid #2a2014; }
 :root[data-woke-art] #price-window [data-roll-presets] .w-seg > button:hover { color: #e8dcc0; }
+:root[data-woke-art] #price-window [data-roll-presets] .w-seg > button[aria-pressed="true"]::after { display: none; }
 :root[data-woke-art] #price-window [data-roll-presets] .w-seg > button[aria-pressed="true"] {
   background: linear-gradient(#e8c470, #a8792a);
   color: #1a1209;
