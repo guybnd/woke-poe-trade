@@ -697,7 +697,7 @@ export default defineComponent({
     // woke: what these filters hid here (WOKEPOET-902).
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     // woke: the row whose whisper a middle-click just copied, for a moment.
-    const whisperCopied = shallowRef<ListingRow<PricingResult>['key'] | null>(null)
+    const whisperCopied = shallowRef<string | null>(null)
     const fitCount = computed(() => filtering.value ? fetchResults.value.filter(r => r != null && fits(r)).length : loadedCount.value)
     // The hint's own count: loaded listings with the keep mod, whatever else filters them.
     const keepCount = computed(() => isBeast.value ? fetchResults.value.filter(r => r != null && beastKeep(r) != null).length : 0)

@@ -56,7 +56,7 @@ export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: numbe
     const t = e.target as Element | null
     if (!t || t.closest(OWN)) return
     const row = t.closest<HTMLElement>(ROW)
-    const f = row && filterAt(row)
+    const f = row ? filterAt(row) : undefined
     if (!row || !paintable(f)) return
     // No text selection while sweeping; the row's click still comes.
     e.preventDefault()
