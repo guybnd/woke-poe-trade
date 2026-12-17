@@ -1,0 +1,1 @@
+- Price check (PoE 2): Exceptional gear made at the Verisium Anvil ("Exceptional Vaal Tower Shield") reads as its base instead of "Unknown item base type".

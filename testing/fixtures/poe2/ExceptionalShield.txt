@@ -1,0 +1,16 @@
+Item Class: Tower Shields
+Rarity: Normal
+You cannot use this item. Its stats will be ignored
+--------
+Exceptional Vaal Tower Shield
+--------
+Block chance: 26%
+Armour: 244
+--------
+Requires: Level 75, 107 Str
+--------
+Sockets: S S
+--------
+Item Level: 80
+--------
+Grants Skill: Raise Shield

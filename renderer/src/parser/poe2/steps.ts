@@ -3,7 +3,7 @@
 // PoE 2-only steps added. Nothing here changes a PoE 1 step: a shared step that
 // needs to work differently gets its own PoE 2 copy in this folder.
 // Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
-import { CLIENT_STRINGS as _$, ITEM_BY_REF, type BaseType } from '@/assets/data'
+import { CLIENT_STRINGS as _$, ITEM_BY_REF, ITEM_BY_TRANSLATED, type BaseType } from '@/assets/data'
 import { ItemCategory, JEWELLERY } from '../meta'
 import { ModifierMechanic, ModifierType } from '../modifiers'
 import { propBase, QUALITY_STATS } from '../calc-q20'
@@ -269,6 +269,24 @@ export const parseWaystone: ParserFn = (section, item) => {
   return 'SECTION_PARSED'
 }
 
+// Verisium-made gear reads "Exceptional Vaal Tower Shield": the base is the
+// rest. Only stripped when the full name isn't an item itself
+// ("Exceptional Verisium" is a currency) and the rest is a known base.
+const isItem = (name: string) => !!ITEM_BY_TRANSLATED('ITEM', name)?.length
+export const dropExceptional: VirtualParserFn = (item) => {
+  const re = _$.ITEM_EXCEPTIONAL
+  if (!re) return
+  const strip = (v: string | undefined) => {
+    const m = v && !isItem(v) ? re.exec(v) : null
+    return m && isItem(m[1]) ? m[1] : undefined
+  }
+  const base = strip(item.baseType)
+  if (base) { item.baseType = base; return }
+  if (item.baseType) return
+  const name = strip(item.name)
+  if (name) item.name = name
+}
+
 // ---------------------------------------------------------------- the list
 
 // PoE 1 steps with no PoE 2 meaning. A PoE 2 base's defences don't roll, so
@@ -277,7 +295,7 @@ const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVe
 // PoE 1 steps PoE 2 does its own way.
 const SWAP = new Map<unknown, ParserStep[]>([
   [STEP.parseMapTier, [{ virtual: parseWaystoneTier }]],
-  [STEP.findInDatabase, [{ virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
+  [STEP.findInDatabase, [{ virtual: dropExceptional }, { virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
   [STEP.parseMap, [parseWaystone]],
   [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
   [STEP.pickCorrectVariant, [{ virtual: STEP.pickCorrectVariant }, { virtual: pickBase }]],
