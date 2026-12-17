@@ -1,0 +1,19 @@
+Item Class: Body Armours
+Rarity: Unique
+Morior Invictus
+Grand Regalia
+--------
+Quality: +20% (augmented)
+Armour: 1077 (augmented)
+Evasion Rating: 976 (augmented)
+Energy Shield: 296 (augmented)
+--------
+Requires: Level 65, 48 Str, 48 Dex, 48 Int
+--------
+Sockets: S S S S
+--------
+Item Level: 82
+--------
+393% increased Armour, Evasion and Energy Shield
+--------
+Corrupted

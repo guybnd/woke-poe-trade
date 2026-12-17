@@ -80,3 +80,28 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.snap(`stat header ${game} dps tick`)
   })
 }
+
+// Guy (2026-12-18): Morior Invictus's armour, evasion and ES boxes took two lines. They
+// read AR / EV / ES with shorter bars now, so all three sit on one line, in both games.
+for (const c of [
+  { game: 'poe1' as const, item: 'items/rare-body-armour-ar-ev-es.txt' },
+  { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt' }
+]) {
+  test(`${c.game}: armour, evasion and ES on one line as AR / EV / ES`, async ({ overlay }) => {
+    if (c.game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(c.game === 'poe2'
+      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
+      : { patch: poe })
+    await overlay.copyItem(c.item)
+    const head = overlay.page.locator('#price-window [data-stat-header]')
+    const cells = ['armour', 'evasion', 'es'].map(k => head.locator(`[data-cell="${k}"]`))
+    for (const cell of cells) await expect(cell).toBeVisible({ timeout: 15_000 })
+    await expect(cells[0]).toContainText('AR')
+    await expect(cells[1]).toContainText('EV')
+    await expect(cells[2]).toContainText('ES')
+    await expect(cells[1]).toHaveAttribute('title', /Evasion Rating/)
+    const tops = await Promise.all(cells.map(cell => cell.evaluate(el => Math.round(el.getBoundingClientRect().top))))
+    expect(new Set(tops).size, `tops ${tops.join(', ')}`).toBe(1)
+    await overlay.snap(`${c.game} stat header AR EV ES`)
+  })
+}

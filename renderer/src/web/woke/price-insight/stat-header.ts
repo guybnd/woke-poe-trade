@@ -184,8 +184,8 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
 
   if (ARMOUR.has(cat)) {
     const DEF = [
-      { id: 'item.armour', key: 'armour', label: 'armour', color: COLORS.armour },
-      { id: 'item.evasion_rating', key: 'evasion', label: 'evasion', color: COLORS.evasion },
+      { id: 'item.armour', key: 'armour', label: 'AR', color: COLORS.armour },
+      { id: 'item.evasion_rating', key: 'evasion', label: 'EV', color: COLORS.evasion },
       { id: 'item.energy_shield', key: 'es', label: 'ES', color: COLORS.es },
       { id: 'item.ward', key: 'ward', label: 'ward', color: COLORS.ward }
     ]

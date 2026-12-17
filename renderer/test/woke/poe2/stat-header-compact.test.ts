@@ -35,4 +35,13 @@ describe('PoE 2 stat header, one damage type', () => {
     expect(aps.min).toBeDefined()
     expect(aps.max).toBeDefined()
   })
+
+  it('Morior Invictus: armour, evasion and ES read AR / EV / ES (Guy, 18 Dec); the hover keeps the full name', () => {
+    const item = parseItem(fixture('poe2/MoriorInvictus.txt'))
+    const stats = initUiModFilters(item, { searchStatRange: 10 })
+    const m = buildStatHeader(item, stats)!
+    expect(m.bigs.map(c => c.key)).toEqual(['armour', 'evasion', 'es'])
+    expect(m.bigs.map(c => c.label)).toEqual(['AR', 'EV', 'ES'])
+    expect(m.bigs.map(c => c.name)).toEqual(['Armour', 'Evasion Rating', 'Energy Shield'])
+  })
 })

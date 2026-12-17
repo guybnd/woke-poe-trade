@@ -140,7 +140,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   font-variant-numeric: tabular-nums;
   color: var(--w-faint);
 }
-.rng .track { width: 64px; }
+.rng .track { width: 48px; }
 .rng .hi { color: var(--w-dim); }
 .rng .atmax { color: var(--w-gold-hi); }
 .v {

@@ -124,6 +124,14 @@ describe('buildStatHeader', () => {
     expect(m.bigs[0].fill).not.toBeNull()
   })
 
+  it('armour, evasion and ES read AR / EV / ES so all three fit one line (Guy, 18 Dec); the hover keeps the full name', () => {
+    const { item, stats } = load('rare-body-armour-ar-ev-es.txt')
+    const m = buildStatHeader(item, stats)!
+    expect(m.bigs.map(c => c.key)).toEqual(['armour', 'evasion', 'es'])
+    expect(m.bigs.map(c => c.label)).toEqual(['AR', 'EV', 'ES'])
+    expect(m.bigs.map(c => c.name)).toEqual(['Armour', 'Evasion Rating', 'Energy Shield'])
+  })
+
   it('armour: one big number per defence, base percentile chip', () => {
     const { item, stats, prop } = load('rare-body-armour-ar-ev.txt')
     const m = buildStatHeader(item, stats)!

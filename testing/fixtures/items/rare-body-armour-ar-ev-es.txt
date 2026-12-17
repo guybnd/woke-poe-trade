@@ -1,0 +1,26 @@
+Item Class: Body Armours
+Rarity: Rare
+Grim Shroud
+Sacrificial Garb
+--------
+Quality: +20% (augmented)
+Armour: 1150 (augmented)
+Evasion Rating: 1150 (augmented)
+Energy Shield: 234 (augmented)
+--------
+Requirements:
+Level: 72
+Str: 66
+Dex: 66
+Int: 66
+--------
+Sockets: R-G-B-R-G-B
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Indomitable" (Tier: 1) — Defences, Armour, Evasion, Energy Shield }
+95(92-100)% increased Armour, Evasion and Energy Shield
+{ Prefix Modifier "Fecund" (Tier: 1) — Life }
++115(110-129) to maximum Life
+{ Suffix Modifier "of the Magma" (Tier: 1) — Elemental, Fire, Resistance }
++34(31-35)% to Fire Resistance
