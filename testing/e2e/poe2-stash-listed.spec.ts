@@ -77,6 +77,9 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
   await settings.locator('[data-poe2-stash-confirm-on]').click()
   const chips = settings.locator('[data-poe2-stash-exclude]')
+  // Rare and magic gear is left out by default: counted again, so the rare rings count.
+  await chips.locator('[data-exclude="nonunique"]').click()
+  await expect(chips.locator('[data-exclude="nonunique"]')).toHaveAttribute('aria-pressed', 'false')
   for (const key of LEFT_OUT) {
     await chips.locator(`[data-exclude="${key}"]`).click()
     await expect(chips.locator(`[data-exclude="${key}"]`)).toHaveAttribute('aria-pressed', 'true')

@@ -60,8 +60,16 @@ test('PoE 2: Net worth hints at stash sync, and its Settings page turns it on', 
 test('PoE 1: Net worth\'s Settings page has no PoE 2 stash sync row', async ({ overlay, fakeApp }) => {
   fakeApp.site.reply = (url) => signedIn(url)
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  test.setTimeout(60_000)
   await overlay.boot({ overlayActive: true })
   const settings = await turnOnReader(overlay)
+  // Net worth's page shows its editor once there is a window: open it first.
+  await settings.getByTitle('Close').first().click()
+  await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  // PoE 1's window: no PoE 2 hint.
+  await expect(overlay.page.locator('[data-poe2-sync-hint]')).toHaveCount(0)
+  await overlay.widget('menu').locator('.fa-cog').click()
   await settings.locator('nav').getByText('Net worth', { exact: true }).click()
   await expect(settings.locator('[data-page-head]')).toContainText('Net worth')
   await expect(settings.getByText('Hotkey: open your Faustus listings (Listed tab)')).toBeVisible()
