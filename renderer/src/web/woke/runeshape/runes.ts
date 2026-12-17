@@ -4,9 +4,9 @@
 // names it from the game's Combinations table, and the glyph's hash names it
 // when the reward can't be read. Ported from Guy's RuneTracker.
 import runeData from './data/runes.json'
-import comboData from './data/combinations.json'
 import seedData from './data/seed.json'
 import { compact, editDistance, normalizeWords } from './text'
+import { dataFileUrl, onSharedDataChange } from '../app/live-data'
 
 export interface RuneDef {
   id: string
@@ -39,15 +39,34 @@ const PURPLE_WEIGHT = 1
 const HASH_MATCH_BITS = 8
 
 interface Combination { name: string, level: number, quantity: number, runes: string[] }
-const COMBOS: Combination[] = (comboData.combinations as Array<[string, number, number, string[]]>)
-  .map(([name, level, quantity, runes]) => ({ name, level, quantity, runes }))
+export interface CombinationTable { combinations: Array<[string, number, number, string[]]> }
+// The game's Combinations table (public/data/poe2/runeshape-combinations.json):
+// fetched when Expedition Solver starts, out of the app's JS. Until it
+// arrives no rune is named from its reward.
 const COMBOS_BY_KEY = new Map<string, Combination[]>()
-for (const c of COMBOS) {
-  const key = compact(c.name)
-  if (!key) continue
-  const list = COMBOS_BY_KEY.get(key)
-  if (list) list.push(c)
-  else COMBOS_BY_KEY.set(key, [c])
+
+export function setCombinations (table: CombinationTable | null): void {
+  COMBOS_BY_KEY.clear()
+  for (const [name, level, quantity, runes] of table?.combinations ?? []) {
+    const key = compact(name)
+    if (!key) continue
+    const c = { name, level, quantity, runes }
+    const list = COMBOS_BY_KEY.get(key)
+    if (list) list.push(c)
+    else COMBOS_BY_KEY.set(key, [c])
+  }
+}
+
+let loading: Promise<void> | undefined
+onSharedDataChange(() => { if (loading) { loading = undefined; loadCombinations().catch(() => {}) } })
+export function loadCombinations (): Promise<void> {
+  loading ??= fetch(dataFileUrl('poe2/runeshape-combinations.json'))
+    .then(async r => {
+      if (!r.ok) throw new Error(`runeshape-combinations.json: HTTP ${r.status}`)
+      setCombinations(await r.json() as CombinationTable)
+    })
+    .catch(() => { loading = undefined })
+  return loading
 }
 
 // "10x Divine Orb", "Uncut Skill Gem (Level 19)", "Divine Orb x10".
@@ -95,6 +114,8 @@ export function rewardOf (rowText: string | null | undefined): { name: string, q
   const list = combosFor(key)
   if (list.some(c => c.name !== list[0].name)) return null
   if (list.length) return { name: list[0].name, quantity: Math.max(1, quantity) }
+  // A leveled gem off the table isn't priced as the plain gem.
+  if (parseRewardText(rowText).level > 0) return null
   // Not in the table (runes added since): priced by the name as read, in the
   // game's casing ("Ancient Rune of Blades").
   const name = gameCase(parseRewardText(rowText).name)

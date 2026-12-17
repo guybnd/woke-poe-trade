@@ -1,13 +1,13 @@
 <template>
-  <!-- Where Expedition Solver reads the Combinations panel: a box over the
-       game you move and size onto the panel (RuneTracker's setup step). -->
+  <!-- Where Expedition Solver reads the Combinations panel: drag the box onto
+       the panel, its corner to size it (RuneTracker's setup step). -->
   <div :class="$style.layer" data-testid="runeshape-area-setup" @mousedown.self.prevent>
-    <div :class="$style.box" :style="boxStyle" data-testid="runeshape-area-box" @mousedown.prevent="start($event, 'move')">
-      <span v-for="h in HANDLES" :key="h" :class="[$style.handle, $style[h]]" :data-handle="h" @mousedown.stop.prevent="start($event, h)" />
+    <div :class="$style.box" :style="at(box.x, box.y, box.w, box.h)" data-testid="runeshape-area-box" @mousedown.prevent="start($event, false)">
+      <span :class="$style.handle" @mousedown.stop.prevent="start($event, true)" />
     </div>
-    <div :class="$style.bar" :style="barStyle">
+    <div :class="$style.bar" :style="at(box.x, Math.min(box.y + box.h + 0.01, 0.92))">
       <span :class="$style.tip">Drag over the Combinations panel</span>
-      <WButton size="sm" variant="primary" data-testid="runeshape-area-save" @click="emit('save', round(box))">Save</WButton>
+      <WButton size="sm" variant="primary" data-testid="runeshape-area-save" @click="save">Save</WButton>
       <WButton size="sm" title="The built-in place for your resolution" @click="emit('auto')">Automatic</WButton>
       <WButton size="sm" @click="emit('cancel')">Cancel</WButton>
     </div>
@@ -15,61 +15,40 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive } from 'vue'
+import { onUnmounted, reactive } from 'vue'
 import { WButton } from '../ui'
 
 interface Frac { x: number, y: number, width: number, height: number }
-type Handle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
-const HANDLES: Handle[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
-// Smallest box: a few rows of runes.
-const MIN = 0.04
-
 const props = defineProps<{ initial: Frac }>()
 const emit = defineEmits<{ save: [Frac], auto: [], cancel: [] }>()
 
-const box = reactive<Frac>({ ...props.initial })
-const pct = (v: number) => `${(v * 100).toFixed(3)}%`
-const boxStyle = computed(() => ({ left: pct(box.x), top: pct(box.y), width: pct(box.width), height: pct(box.height) }))
-// Under the box, or above it when the box reaches the bottom.
-const barStyle = computed(() => box.y + box.height > 0.85
-  ? { left: pct(box.x), bottom: pct(1 - box.y + 0.01) }
-  : { left: pct(box.x), top: pct(box.y + box.height + 0.01) })
+const i = props.initial
+const box = reactive({ x: i.x, y: i.y, w: i.width, h: i.height })
+const p = (v: number) => `${(v * 100).toFixed(3)}%`
+const at = (x: number, y: number, w?: number, h?: number) => ({ left: p(x), top: p(y), width: w && p(w), height: h && p(h) })
+const r4 = (v: number) => +v.toFixed(4)
+const save = () => emit('save', { x: r4(box.x), y: r4(box.y), width: r4(box.w), height: r4(box.h) })
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-const round = (f: Frac): Frac => ({ x: +f.x.toFixed(4), y: +f.y.toFixed(4), width: +f.width.toFixed(4), height: +f.height.toFixed(4) })
-
-let drag: { mode: Handle | 'move', x: number, y: number, from: Frac } | null = null
-
-function start (e: MouseEvent, mode: Handle | 'move') {
-  drag = { mode, x: e.clientX, y: e.clientY, from: { ...box } }
-  window.addEventListener('mousemove', move)
-  window.addEventListener('mouseup', end)
+let drag: { size: boolean, x: number, y: number, from: typeof box } | null = null
+function start (e: MouseEvent, size: boolean) {
+  drag = { size, x: e.clientX, y: e.clientY, from: { ...box } }
+  addEventListener('mousemove', move)
+  addEventListener('mouseup', end)
 }
-
 function move (e: MouseEvent) {
   if (!drag) return
-  const dx = (e.clientX - drag.x) / window.innerWidth
-  const dy = (e.clientY - drag.y) / window.innerHeight
   const f = drag.from
-  if (drag.mode === 'move') {
-    box.x = clamp(f.x + dx, 0, 1 - f.width)
-    box.y = clamp(f.y + dy, 0, 1 - f.height)
-    return
-  }
-  let { x, y, width, height } = f
-  if (drag.mode.includes('w')) { const nx = clamp(f.x + dx, 0, f.x + f.width - MIN); width = f.width + (f.x - nx); x = nx }
-  if (drag.mode.includes('e')) width = clamp(f.width + dx, MIN, 1 - f.x)
-  if (drag.mode.includes('n')) { const ny = clamp(f.y + dy, 0, f.y + f.height - MIN); height = f.height + (f.y - ny); y = ny }
-  if (drag.mode.includes('s')) height = clamp(f.height + dy, MIN, 1 - f.y)
-  Object.assign(box, { x, y, width, height })
+  const dx = (e.clientX - drag.x) / innerWidth
+  const dy = (e.clientY - drag.y) / innerHeight
+  // Smallest box: a few rows of runes.
+  if (drag.size) Object.assign(box, { w: Math.min(1 - f.x, Math.max(0.04, f.w + dx)), h: Math.min(1 - f.y, Math.max(0.04, f.h + dy)) })
+  else Object.assign(box, { x: Math.min(1 - f.w, Math.max(0, f.x + dx)), y: Math.min(1 - f.h, Math.max(0, f.y + dy)) })
 }
-
 function end () {
   drag = null
-  window.removeEventListener('mousemove', move)
-  window.removeEventListener('mouseup', end)
+  removeEventListener('mousemove', move)
+  removeEventListener('mouseup', end)
 }
-
 onUnmounted(end)
 </script>
 
@@ -81,15 +60,7 @@ onUnmounted(end)
   /* Everything outside the box dims, so the panel under it stands out. */
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45), 0 0 10px 2px rgba(255, 226, 160, 0.45);
 }
-.handle { position: absolute; width: 12px; height: 12px; background: #ffe2a0; border: 1px solid #0a0806; border-radius: 2px; }
-.n { top: -7px; left: calc(50% - 6px); cursor: ns-resize; }
-.s { bottom: -7px; left: calc(50% - 6px); cursor: ns-resize; }
-.e { right: -7px; top: calc(50% - 6px); cursor: ew-resize; }
-.w { left: -7px; top: calc(50% - 6px); cursor: ew-resize; }
-.ne { top: -7px; right: -7px; cursor: nesw-resize; }
-.sw { bottom: -7px; left: -7px; cursor: nesw-resize; }
-.nw { top: -7px; left: -7px; cursor: nwse-resize; }
-.se { bottom: -7px; right: -7px; cursor: nwse-resize; }
+.handle { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; cursor: nwse-resize; background: #ffe2a0; border: 1px solid #0a0806; border-radius: 2px; }
 .bar {
   position: absolute; display: flex; align-items: center; gap: 6px; max-width: 34rem;
   padding: 6px 8px; border-radius: var(--w-r-md);

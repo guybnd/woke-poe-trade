@@ -6,8 +6,12 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { createRequire } from 'module'
-import { scoreRows } from '../../renderer/src/web/woke/runeshape/runes'
+import { scoreRows, setCombinations } from '../../renderer/src/web/woke/runeshape/runes'
+import comboTable from '../../renderer/public/data/poe2/runeshape-combinations.json'
 import type { ScannedRow } from '../../renderer/src/web/woke/runeshape/runes'
+
+// The app fetches the table after startup; here it's set up front.
+setCombinations(comboTable as unknown as Parameters<typeof setCombinations>[0])
 
 const require = createRequire(import.meta.url)
 const FIX = path.resolve(__dirname, '../fixtures/runeshape')

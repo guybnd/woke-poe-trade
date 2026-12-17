@@ -130,7 +130,8 @@ import type { DockMenuAction } from '../dock/dock'
 import { dockIconEl, hideWhilePlaying, openOverlay } from '../dock/dock'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
-import { RUNES, bestPriceOf, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { readEssenceOnce } from '../shared/read-chain'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
@@ -168,8 +169,13 @@ function priceOf (name: string): number | null {
 }
 
 type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null, price: number | null }
+// The Combinations table loads after startup (PoE 2 only): rows are named
+// again once it's here.
+const tableAt = shallowRef(0)
+if (isPoe2Data()) loadCombinations().then(() => { tableAt.value++ }).catch(() => {})
+
 const combos = computed<ComboRow[] | null>(() => {
-  const p = panelRead.value
+  const p = tableAt.value >= 0 ? panelRead.value : null
   if (p?.kind !== 'combos') return null
   return scoreRows(p.rows, { weights: props.config.weights, carried: props.config.carried, glyphs: props.config.glyphs }).map(r => {
     const reward = rewardOf(r.text)

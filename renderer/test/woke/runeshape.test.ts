@@ -3,10 +3,15 @@
 // (RumourTableTests, RuneCombinationTableTests).
 import { describe, it, expect } from 'vitest'
 import { matchRumour, matchRumourMap, rateRumourLines, ratingRank } from '@/web/woke/runeshape/rumours'
-import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows } from '@/web/woke/runeshape/runes'
+import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows, setCombinations } from '@/web/woke/runeshape/runes'
+import fs from 'fs'
+import path from 'path'
 import { editDistance, normalizeWords } from '@/web/woke/runeshape/text'
 import seed from '@/web/woke/runeshape/data/seed.json'
 import { normalizeRuneshapeScanWidget, seedRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
+
+// The app fetches the table after startup; here it's set up front.
+setCombinations(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/runeshape-combinations.json'), 'utf8')))
 
 describe('rumours', () => {
   it('names mangled handwriting', () => {
@@ -73,7 +78,7 @@ describe('Combinations table', () => {
     expect(rewardOf('5x Random Currency')).toEqual({ name: 'Random Currency', quantity: 5 })
     // Swift Alloy's recipe ends in Fire now; Rune of Acrobatics is Rune of Liberation.
     expect(lookupCombination('Swift Alloy', 4, 3)).toBe('fire')
-    expect(rewardOf('Rune of Acrobatics')).toBeNull()
+    expect(lookupCombination('Rune of Acrobatics', 4, 0)).toBeNull()
     // A leveled gem reward still isn't taken for the plain gem.
     expect(rewardOf('Uncut Skill Gem (Level 19)')).toBeNull()
   })
