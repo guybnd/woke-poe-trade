@@ -39,7 +39,7 @@ const KIND_RULES: Array<[RegExp, string]> = [
   [/Sanctum|Ultimatum|Barya/i, 'Trials']
 ]
 const CATEGORY_KINDS: Record<string, string> = {
-  weapon: 'Gear', armour: 'Gear', accessory: 'Gear', flask: 'Gear', jewel: 'Jewels', gem: 'Gems', map: 'Waystones', card: 'Cards', 'sanctum.relic': 'Trials'
+  'weapon': 'Gear', 'armour': 'Gear', 'accessory': 'Gear', 'flask': 'Gear', 'jewel': 'Jewels', 'gem': 'Gems', 'map': 'Waystones', 'card': 'Cards', 'sanctum.relic': 'Trials'
 }
 
 export function kindOf (item: Pick<Poe2StashItem, 'icon' | 'category' | 'frameType'>): string {

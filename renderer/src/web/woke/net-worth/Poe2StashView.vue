@@ -74,6 +74,7 @@
               :aria-pressed="kind === k.kind" data-poe2-kind @click="kind = kind === k.kind ? null : k.kind">
               <span :class="$style.catName"><img v-if="k.icon" :src="k.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />{{ k.kind }}</span><i :style="{ width: Math.max(2, k.chaos / (topKind || 1) * 100) + '%' }" /><b class="w-num">{{ amount(k.chaos) }}</b>
             </button>
+            <div v-if="!nw.ledger.value.kinds.length" class="w-dim text-xs" data-poe2-where-none>Nothing with a poe.ninja price yet.</div>
           </div>
         </div>
         <div data-poe2-moves>

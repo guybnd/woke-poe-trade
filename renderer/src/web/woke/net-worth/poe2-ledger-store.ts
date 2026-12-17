@@ -84,7 +84,7 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
   }))
   const ledger = computed<Poe2Ledger>(() => {
     // Read again once poe.ninja's prices are in.
-    void ninja.updatedAt.value
+    if (ninja.updatedAt.value === undefined) { /* tracked only */ }
     return poe2Ledger(items.value, i => ninjaWithGraph(saleOfItem(i)), prefs.value)
   })
   const rate = computed(() => ninja.xchgRate.value || null)
@@ -123,9 +123,8 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     const id = league.value
     if (!id) return
     const all = { ...config.poe2Prices }
-    const mine = { ...all[id] }
-    if (chaos == null) delete mine[key]
-    else mine[key] = chaos
+    const mine = Object.fromEntries(Object.entries(all[id] ?? {}).filter(([k]) => k !== key))
+    if (chaos != null) mine[key] = chaos
     all[id] = mine
     config.poe2Prices = all
   }

@@ -143,7 +143,8 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await expect(since.locator('[data-poe2-change]').filter({ hasText: '−2 Inscribed Ultimatum' })).toHaveCount(1)
   await expect(since.locator('[data-poe2-change] [data-item-tip]').first()).toBeVisible()
   await expect(panel.locator('[data-poe2-per-hour]')).toContainText('Per hour')
-  await expect(panel.locator('[data-poe2-where] [data-poe2-kind]').first()).toBeVisible()
+  // Where it is counts priced items only: none here (its rows are in net-worth-poe2-ledger.test.ts).
+  await expect(panel.locator('[data-poe2-where-none]')).toBeVisible()
   await expect(overlay.page.locator('[data-poe2-stash-read]')).toContainText('from the trade site')
   // Sync now waits 15 minutes after a sync.
   await expect(syncNow).toBeDisabled()
