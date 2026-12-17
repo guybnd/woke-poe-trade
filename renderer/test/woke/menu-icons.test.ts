@@ -23,6 +23,7 @@ describe('menu icons', () => {
     expect(autoIcon('Clear min and max')).toBe('fas fa-xmark')
     expect(autoIcon('Change to pseudo')).toBe('fas fa-right-left')
     expect(autoIcon('Show the mod behind it')).toBe('fas fa-code-branch')
+    expect(autoIcon('Fractured only')).toBe('fas fa-gem')
   })
 
   it('never uses the ✓, which marks the chosen row', () => {

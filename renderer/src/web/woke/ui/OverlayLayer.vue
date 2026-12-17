@@ -42,7 +42,7 @@
           <i v-else :class="autoIcon(item.label)" />
           <i v-if="item.checked && (item.gameIcon || item.icon)" class="fas fa-check" :class="$style.badge" />
         </span>
-        <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span><span v-if="item.note" :class="$style.note"> {{ item.note }}</span></span>
+        <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span><span v-if="item.note" :class="$style.note">{{ item.note }}</span></span>
         <span v-if="item.value" class="w-num" :class="$style.val" data-menu-value>{{ item.value }}</span>
         <WKbd v-if="item.keys" :keys="item.keys" :class="$style.keys" />
       </button>
@@ -217,7 +217,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .lit .sq { background: var(--w-accent-soft); border-color: var(--w-frame-hi, var(--w-accent)); color: var(--w-gold-hi, var(--w-accent)); }
 .danger .sq { color: var(--w-down); }
 .sq :global(.w-menu-dot) { font-size: calc(4px * var(--w-text-scale, 1)); opacity: .6; }
-.note { color: var(--w-dim); font-size: var(--w-fs-sm, var(--w-fs-md)); }
+.note { margin-left: 0.4em; color: var(--w-dim); font-size: var(--w-fs-sm, var(--w-fs-md)); }
 /* A number the row sets, boxed so they line up down the menu. */
 .val {
   flex: none; min-width: 2.6em; text-align: center; padding: 0 6px; line-height: calc(18px * var(--w-text-scale, 1)); border-radius: 2px;

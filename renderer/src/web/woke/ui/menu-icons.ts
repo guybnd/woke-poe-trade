@@ -37,6 +37,7 @@ const BY_WORD: Array<[RegExp, string]> = [
   [/\b(over|higher|top|next tier up)\b/i, 'fas fa-arrow-up'],
   [/^all tiers\b/i, 'fas fa-layer-group'],
   [/^(sell|list|price)\b/i, 'fas fa-coins'],
+  [/\bfractured\b/i, 'fas fa-gem'],
   [/^(export|share)\b/i, 'fas fa-share-from-square'],
   [/^(import|paste)\b/i, 'fas fa-paste'],
   [/^(refresh|reload|rescan|scan)\b/i, 'fas fa-arrows-rotate'],
