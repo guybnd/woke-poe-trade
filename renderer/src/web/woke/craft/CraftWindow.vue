@@ -76,10 +76,10 @@
           <button
             v-if="pool && pool.essences.length"
             :class="[$style.orb, { [$style.on]: essencesOpen }]"
-            title="Essences: under Prefixes and Suffixes"
+            title="Essences: under the item"
             data-craft-essences
             @click="showEssences">
-            <WIcon mechanic="essence" size="lg" fallback="fas fa-flask" title="" />
+            <WIcon :item="essenceIcon" size="lg" fallback="fas fa-flask" title="" />
           </button>
         </div>
 
@@ -169,6 +169,21 @@
             <div v-if="outcome.forced" :class="$style.small" data-craft-forced>
               <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
             </div>
+            <!-- The held orb's own list sits under it (Guy, 17 Dec, pick A). -->
+          <section v-if="corruptHeld" :class="[$style.group, $style.heldList]" data-craft-outcomes>
+              <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)"><span :class="$style.fold" /><b>{{ corruptBadge }} outcomes</b><span :class="$style.count">{{ corruptList.length }}</span><span :class="$style.headNote" data-craft-each>each {{ pct(architectNow ? 0.5 : 1 / corruptList.length) }} <i :class="$style.help" :title="architectNow ? 'GGG publishes no odds: guides give half and half.' : 'Vaal outcome odds aren\'t published: each counts as equally likely.'">?</i></span></div>
+              <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
+                <div :class="[$style.row, hoverOutcome === o.id && $style.hoverRow]" @click="o.list && toggle(`vaal|${o.id}`)" @mouseenter="hoverOutcome = o.id" @mouseleave="hoverOutcome = null">
+                  <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
+                  <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ OUTCOME_WORD[o.id] ?? corruptBadge }}</span>
+                  <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim" :class="$style.small"> {{ o.list.length }} · each {{ pct(1 / o.list.length) }}</span></span>
+                  <span />
+                </div>
+                <div v-if="o.list && open[`vaal|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
+                  <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span /></div>
+                </div>
+              </div>
+            </section>
             <div v-if="heldVial" class="w-dim" :class="$style.small" data-craft-blood-hint>Becomes one of {{ bloodRows.filter(b => b.vials.includes(heldVial!)).length }} Bloodforged suffixes: lit under Suffixes.</div>
           </div>
           <!-- The last press in one line. -->
@@ -177,6 +192,30 @@
             <span class="grow min-w-0"><CraftText :text="steps[pos].note" /></span>
             <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds">?</i>
           </div>
+          <!-- Every press so far, folded (Guy, 17 Dec, pick B): a click goes back to it. -->
+          <div v-if="steps.length > 1" :class="$style.log" data-craft-log>
+            <div :class="$style.logHead" data-craft-fold data-craft-log-fold @click="flip('log')">
+              <WFoldCaret :open="!isShut('log')" /><b>Craft log</b>
+              <span class="grow" />
+              <span class="w-dim" :class="$style.small">{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
+            </div>
+            <template v-if="!isShut('log')">
+              <button
+                v-for="(s, i) in steps" :key="i"
+                :class="[$style.logRow, { [$style.logOn]: i === pos, [$style.stepAfter]: i > pos }]"
+                data-craft-log-row
+                @click="go(i)">
+                <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
+                <span class="grow min-w-0"><CraftText :text="i ? s.note : 'Your item'" /></span>
+                <WPrice v-if="s.used" :chaos="price(s.used)" />
+              </button>
+            </template>
+          </div>
+          <CraftEssenceGrid
+            v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
+            :essences="essenceShown" :takes="takesEssence"
+            :held="essence?.essence ?? null" :open="essencesOpen" :lit="!!essence" :icon="essenceIcon"
+            @pick="pickEssence" @hover="e => hoverEss = e" @fold="flip('ess')" />
         </div>
 
         <!-- Every mod there is -->
@@ -203,21 +242,7 @@
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
               </div>
-              <section v-if="corruptHeld" :class="[$style.group, $style.lit]" data-craft-outcomes>
-                <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)"><span :class="$style.fold" /><b>{{ corruptBadge }} outcomes</b><span :class="$style.count">{{ corruptList.length }}</span><span :class="$style.headNote" data-craft-each>each {{ pct(architectNow ? 0.5 : 1 / corruptList.length) }} <i :class="$style.help" :title="architectNow ? 'GGG publishes no odds: guides give half and half.' : 'Vaal outcome odds aren\'t published: each counts as equally likely.'">?</i></span></div>
-                <div v-for="o in corruptList" :key="o.id" :class="$style.rowWrap" data-craft-corrupt>
-                  <div :class="[$style.row, hoverOutcome === o.id && $style.hoverRow]" @click="o.list && toggle(`vaal|${o.id}`)" @mouseenter="hoverOutcome = o.id" @mouseleave="hoverOutcome = null">
-                    <span><WFoldCaret v-if="o.list" :open="!!open[`vaal|${o.id}`]" /></span>
-                    <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ OUTCOME_WORD[o.id] ?? corruptBadge }}</span>
-                    <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim" :class="$style.small"> {{ o.list.length }} · each {{ pct(1 / o.list.length) }}</span></span>
-                    <span />
-                  </div>
-                  <div v-if="o.list && open[`vaal|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
-                    <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span /></div>
-                  </div>
-                </div>
-              </section>
-              <section v-else-if="enchants.length && !item.corrupted" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
+              <section v-if="enchants.length && !item.corrupted && !corruptHeld" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
                 <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)" data-craft-fold @click="flip('imp|ench')"><span :class="$style.fold"><WFoldCaret :open="!isShut('imp|ench')" /></span><b>Corruption enchantments</b><span :class="$style.count">{{ enchants.length }}</span><span :class="$style.headNote">from a Vaal Orb · each {{ pct(1 / enchants.length) }}</span></div>
                 <div v-for="e in enchants" :key="e" :class="$style.row" data-craft-enchant>
                   <span /><span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
@@ -230,10 +255,9 @@
             <!-- Prefixes and suffixes, side by side when there's room -->
             <div v-if="item.rarity !== 'unique'" :class="$style.sides">
               <div v-for="side in SIDES.filter(sideInFocus)" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut, sideFull(side) && $style.sideFull]" :data-craft-side="side">
-                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="sideChance[side]" :class="$style.chance" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="[$style.pips, sideFull(side) && $style.pipsFull]" :title="`${side === 'prefix' ? 'Prefixes' : 'Suffixes'} ${sideUse[side]}`" :data-craft-side-use="sideUse[side]"><i v-if="sideFull(side)" class="fas fa-lock" :class="$style.sideLock" /><b v-for="n in sidePips.find(x => x.side === side)!.limit" :key="n" :class="n > sidePips.find(x => x.side === side)!.used && $style.pipEmpty" /></span></div>
+                <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="listOf(side).length" :class="$style.listNote" class="w-dim" data-craft-list-note>{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></span><span v-if="sideChance[side]" :class="$style.chance" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="[$style.pips, sideFull(side) && $style.pipsFull]" :title="`${side === 'prefix' ? 'Prefixes' : 'Suffixes'} ${sideUse[side]}`" :data-craft-side-use="sideUse[side]"><i v-if="sideFull(side)" class="fas fa-lock" :class="$style.sideLock" /><b v-for="n in sidePips.find(x => x.side === side)!.limit" :key="n" :class="n > sidePips.find(x => x.side === side)!.used && $style.pipEmpty" /></span></div>
                 <!-- One list per side (Guy, 16 Dec): the item's mods green in place, a lock where a mod can't roll now, essence-only mods in purple -->
                 <section v-if="listOf(side).length" :class="[$style.group, isShut(`m|${side}`) && $style.shut, isLit(`m|${side}`) && $style.lit]" data-craft-list :data-craft-group="side">
-                  <div :class="$style.listNote" class="w-dim">{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room.">?</i></div>
                   <div
                     v-for="r in listOf(side)" :key="r.key"
                     v-memo="[r, flash === r.key, !!open[r.key], free[side], clashOn.includes(r.key), lockOf(r)]"
@@ -291,39 +315,6 @@
                 </section>
 
                 <template v-if="filter === 'all'">
-                  <!-- Essences that add a mod on this side -->
-                  <section v-if="essenceSides[side].length && inFocus(`x|${side}|ess`)" :class="[$style.group, isShut(`x|${side}|ess`) && $style.shut, isLit(`x|${side}|ess`) && $style.lit]" data-craft-essence-list :data-craft-essence-for="side">
-                    <div :class="$style.groupHead" style="--tone: #c98bff" data-craft-fold @click="flip(`x|${side}|ess`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`x|${side}|ess`)" /></span><b>Essence</b><span :class="$style.count">{{ essenceSides[side].length }}</span><span :class="$style.headNote">click one to hold it</span></div>
-                    <template v-for="eg in essenceSides[side]" :key="eg.type">
-                      <div :class="$style.essRow" :data-craft-essence-group="eg.type">
-                        <span :class="$style.essFold" :data-craft-essence-fold="eg.type" @click="eg.ranks.length > 1 && toggle(`ess|${eg.type}`)"><WFoldCaret v-if="eg.ranks.length > 1" :open="!!open[`ess|${eg.type}`] || queryOn" /></span>
-                        <button
-                          v-item-tip="{ name: eg.top.essence }"
-                          :class="[$style.essence, { [$style.on]: essence?.essence === eg.top.essence, [$style.dimRow]: !takesEssence(eg.top) }]"
-                          :data-craft-essence="eg.top.essence"
-                          @click="pickEssence(eg.top)">
-                          <WIcon :item="eg.top.essence" size="sm" fallback="fas fa-flask" title="" />
-                          <span class="w-trunc">{{ eg.top.essence }}</span>
-                          <span class="w-dim" :class="$style.wrap"><span v-for="(l, j) in eg.top.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
-                        </button>
-                      </div>
-                      <template v-if="open[`ess|${eg.type}`] || queryOn">
-                        <div v-for="e in eg.ranks.filter(x => x !== eg.top)" :key="e.essence" :class="[$style.essRow, $style.essRank]">
-                          <span />
-                          <button
-                            v-item-tip="{ name: e.essence }"
-                            :class="[$style.essence, { [$style.on]: essence?.essence === e.essence, [$style.dimRow]: !takesEssence(e) }]"
-                            :data-craft-essence="e.essence"
-                            @click="pickEssence(e)">
-                            <WIcon :item="e.essence" size="sm" fallback="fas fa-flask" title="" />
-                            <span class="w-trunc">{{ e.essence }}</span>
-                            <span class="w-dim" :class="$style.wrap"><span v-for="(l, j) in e.text.split('\n')" :key="j" class="block"><CraftText :text="l" /></span></span>
-                          </button>
-                        </div>
-                      </template>
-                    </template>
-                  </section>
-
                   <!-- PoE 2: the desecrated mods a bone can add -->
                   <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
                     <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
@@ -507,7 +498,7 @@ import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, poolRows, essencesForRow, essenceGroups, type ModRow, type RowState, type TierRow, hasChances } from './rows'
+import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -517,6 +508,7 @@ import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
+import CraftEssenceGrid from './CraftEssenceGrid.vue'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
@@ -554,11 +546,12 @@ const open = ref<Record<string, boolean>>({})
 // Folded sections, by key; kept while the app runs.
 const shut = foldState
 // The extra sources (essences, bones, rune pools, Bloodforged, enchantments) start folded.
-const foldedFirst = (k: string) => /^(?:x\||b\||p\||imp\|ench$)/.test(k)
+const foldedFirst = (k: string) => /^(?:x\||b\||p\||imp\|ench$|log$)/.test(k)
 const isShut = (k: string) => shut[k] ?? foldedFirst(k)
 function flip (k: string) { shut[k] = !isShut(k) }
 const hover = shallowRef<ModRow | null>(null)
 const hoverRune = shallowRef<Rune | null>(null)
+const hoverEss = shallowRef<EssenceMod | null>(null)
 const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
 const runes = shallowRef<Rune[]>([])
 const enchants = shallowRef<string[]>([])
@@ -1272,6 +1265,8 @@ const previews = computed<CardPreview[]>(() => {
     else if (ho === 'socket') out.push({ tag: '+ Sock', text: 'an augment socket, past the limit', colour: '#8fd8ff' })
     else if (ho === 'quality') out.push({ tag: '+ Q', text: 'quality raised, up to 23%', colour: '#b9b2ff' })
   }
+  const he = hoverEss.value
+  if (he && !held.value) out.push({ tag: he.gen === 'prefix' ? '+ P' : '+ S', text: he.text.replace(/\n/g, ' / '), colour: '#c98bff' })
   const h = hover.value
   if (h) out.push({ tag: h.gen === 'prefix' ? '+ P' : '+ S', text: h.text.replace(/\n/g, ' / '), colour: '#b9b2ff' })
   const r = hoverRune.value
@@ -1342,19 +1337,12 @@ const modQuery = ref('')
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean)
 const hasAll = (text: string, ws: string[]) => { const t = text.toLowerCase(); return ws.every(w => t.includes(w)) }
 const matches = (text: string) => hasAll(text, words(modQuery.value))
-const queryOn = computed(() => words(modQuery.value).length > 0)
 // Whether the item takes this essence now (a PoE 2 magic item no Perfect one, a rare only those).
 const takesEssence = (e: EssenceMod) => {
   const i = item.value
   const p = pool.value
   return !!i && !!p && essenceOutcome(i, p, e, essenceActionOf(e), []).ok
 }
-// The essences by the side their mod goes on, folded by type; the mod search narrows them.
-const essenceSides = computed(() => {
-  const ws = words(modQuery.value)
-  const list = ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text}`, ws)) : essenceList.value
-  return { prefix: essenceGroups(list.filter(e => e.gen === 'prefix'), takesEssence), suffix: essenceGroups(list.filter(e => e.gen === 'suffix'), takesEssence) }
-})
 // One list per side (Guy, 16 Dec): every mod in one steady order (by spawn
 // weight), the item's own in place, essence-only ones last. A filter chip, the
 // search and, while a currency is held, its focus narrow it.
@@ -1456,7 +1444,7 @@ const lit = computed<string[]>(() => {
   const a = action.value
   if (!a) return []
   const both = (k: string) => SIDES.map(s => k.replace('#', s))
-  if (essence.value) return [`x|${essence.value.gen}|ess`]
+  if (essence.value) return ['ess']
   if (corruptHeld.value) return ['imp']
   if (a.op === 'desecrate') return both('b|#')
   // A forge mark lights what it can become; an Upgrading or Blood mark, the mods it can go on.
@@ -1470,7 +1458,7 @@ const lit = computed<string[]>(() => {
 const showAll = ref(false)
 const focusKeys = computed<string[] | null>(() => {
   const o = outcome.value
-  if (!held.value || !o) return null
+  if (!held.value || !o || essence.value) return null
   // Per side: what it can roll there (an omen may keep it to one side), and
   // the item's mods there when it may take one off.
   const lands = (s: Gen) => o.adds[s].length > 0 || (sideChance.value[s] ?? 0) > 0
@@ -1490,8 +1478,7 @@ function sideInFocus (side: Gen) {
   if (!focusOn.value) return true
   const all = filter.value === 'all'
   return listOf(side).length > 0 ||
-    (all && ((essenceSides.value[side].length > 0 && inFocus(`x|${side}|ess`)) ||
-      (bones.value[side].length > 0 && inFocus(`b|${side}`)) ||
+    (all && ((bones.value[side].length > 0 && inFocus(`b|${side}`)) ||
       pools.value[side].some(x => inFocus(`p|${side}|${x.pool}`)) ||
       (side === 'suffix' && bloodRows.value.length > 0 && inFocus('x|suffix|blood'))))
 }
@@ -1507,12 +1494,19 @@ function unfoldLit () {
     }
   })
 }
-const essencesOpen = computed(() => SIDES.some(s => !isShut(`x|${s}|ess`)))
-function showEssences () {
-  const open = !essencesOpen.value
-  for (const s of SIDES) { shut[`x|${s}|ess`] = !open; if (open) shut[`side|${s}`] = false }
-  if (open) tab.value = 'mods'
-}
+// The essence grid under the card (Guy, 17 Dec, pick A); the rail button folds it.
+const essencesOpen = computed(() => !isShut('ess'))
+function showEssences () { flip('ess') }
+// The search box narrows the grid too.
+const essenceShown = computed(() => {
+  const ws = words(modQuery.value)
+  return ws.length ? essenceList.value.filter(e => hasAll(`${e.essence} ${e.text}`, ws)) : essenceList.value
+})
+// The rail's Essence button shows a real essence (Guy, 17 Dec, pick A): the
+// held one, else the best this item takes.
+const essenceIcon = computed(() => essence.value?.essence ??
+  [...essenceList.value].sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
+  essenceList.value[0]?.essence ?? 'Essence of Greed')
 
 // Click a line to put it on the item, while its side has room.
 const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && item.value.rarity !== 'unique' && free.value[g] > 0
@@ -1570,7 +1564,14 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .stepOn { border-color: var(--w-frame-lit, var(--w-accent)); background: var(--w-chip-on, transparent); box-shadow: 0 0 0 1px var(--w-frame-lit, var(--w-accent)), 0 0 8px rgba(227, 183, 95, 0.35); }
 .stepAfter { opacity: 0.5; }
 .layout { display: grid; grid-template-columns: auto minmax(20rem, 25rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
-.left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; }
+/* The left column stays put while the mod lists scroll (Guy, 17 Dec, pick A). */
+.left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; position: sticky; top: 0; max-height: calc(92vh - 9rem); overflow-y: auto; scrollbar-width: thin; }
+.log { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
+.logHead { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2); cursor: pointer; font-family: var(--w-head); font-size: var(--w-fs-md); color: var(--w-gold, #d9b25a); }
+.logRow { display: flex; align-items: center; gap: var(--w-s2); padding: 2px var(--w-s2); font-size: var(--w-fs-sm); text-align: left; border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.logRow:hover { background: rgba(255, 255, 255, 0.04); }
+.logOn { background: rgba(226, 187, 94, 0.1); }
+.heldList { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: var(--w-s1); }
 .last { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s1) var(--w-s2); display: flex; align-items: center; gap: var(--w-s2); font-size: var(--w-fs-md); overflow-wrap: anywhere; background: rgba(0, 0, 0, 0.25); }
 .lastTag { flex: none; font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: 2px; padding: 0 4px; }
 .fullRow { display: flex; align-items: center; gap: var(--w-s2); }
@@ -1600,7 +1601,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .wrap { min-width: 0; overflow-wrap: anywhere; }
 .rail { display: flex; flex-direction: column; gap: var(--w-s1); position: sticky; top: 0; }
 .railItem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.gradeMark { position: absolute; right: 2px; bottom: 0; font-family: var(--w-head); font-size: calc(11px * var(--w-text-scale, 1)); font-weight: 700; line-height: 1; color: var(--w-gold-hi, #ffe2a0); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+/* The grade as a small framed numeral, I / II / III (Guy, 17 Dec, pick A). */
+.gradeMark { position: absolute; right: 1px; bottom: 1px; min-width: 13px; padding: 1px 2px; text-align: center; font-family: var(--w-head); font-size: calc(11px * var(--w-text-scale, 1)); font-weight: 700; line-height: 1; color: var(--w-gold-hi, #ffe2a0); background: rgba(10, 8, 5, 0.88); border: 1px solid var(--w-frame, #6b5a3a); border-radius: 2px; pointer-events: none; }
 .orb { position: relative; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); background: var(--w-chip-ground, transparent); }
 .orb img { width: 34px; height: 34px; object-fit: contain; }
 .orb:hover { border-color: var(--w-accent); }
@@ -1652,7 +1654,8 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .lord { font-weight: 700; font-size: var(--w-fs-xs); }
 .filters { display: flex; align-items: center; gap: var(--w-s1); flex-wrap: wrap; }
 .sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-s2) var(--w-s4); align-items: start; }
-@container (min-width: 50rem) { .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Side by side from 36rem (Guy, 17 Dec): the essences left this column, so its rows are short. */
+@container (min-width: 36rem) { .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .side { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.28); padding: 0 var(--w-s2) var(--w-s2); }
 .sideHead { display: flex; align-items: center; gap: var(--w-s2); margin: 0 calc(-1 * var(--w-s2)); padding: var(--w-s1) var(--w-s3); font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-gold, #d9b25a); background: linear-gradient(180deg, rgba(226, 187, 94, 0.12), rgba(226, 187, 94, 0.03)); border-bottom: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md) var(--w-r-md) 0 0; }
 .sideHead > span:first-child { margin-right: auto; }
@@ -1676,7 +1679,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .row { display: grid; grid-template-columns: 1em 5.4rem minmax(0, 1fr) 5rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-md); padding: 4px var(--w-s2); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
-.listNote { text-align: right; font-size: var(--w-fs-xs); padding: 2px var(--w-s2); }
+.listNote { margin-left: auto; font-family: var(--w-body, inherit); font-size: var(--w-fs-xs); white-space: nowrap; }
 /* One list per side: the item's own mods green in place, a lock where a mod can't roll now. */
 .onRow { background: linear-gradient(90deg, color-mix(in srgb, var(--w-up) 16%, transparent), color-mix(in srgb, var(--w-up) 4%, transparent)); box-shadow: inset 3px 0 0 var(--w-up); }
 .onNote { justify-self: end; font-size: var(--w-fs-xs); color: var(--w-up); }

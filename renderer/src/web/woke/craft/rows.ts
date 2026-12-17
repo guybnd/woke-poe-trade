@@ -119,7 +119,7 @@ export function essencesForRow (key: string, pool: ModPool): EssenceMod[] {
 }
 
 /** An essence's type, its rank left off: "Screaming Essence of Greed" is "Essence of Greed". */
-export const essenceType = (name: string) => name.replace(/^(?:Muttering|Weeping|Wailing|Screaming|Shrieking|Deafening|Lesser|Greater|Perfect) /, '')
+export const essenceType = (name: string) => name.replace(/^(?:Whispering|Muttering|Weeping|Wailing|Screaming|Shrieking|Deafening|Lesser|Greater|Perfect) /, '')
 
 export interface EssenceGroup {
   type: string
@@ -222,4 +222,30 @@ export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSectio
     out.push({ pool: name, rows: rows.sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0)) })
   }
   return out
+}
+
+// Ranks low to high, as each game names them; the plain name sits between
+// Lesser and Greater in PoE 2, and holds PoE 1's corrupted essences at the end.
+const RANKS_POE2 = ['Lesser', '', 'Greater', 'Perfect']
+const RANKS_POE1 = ['Whispering', 'Muttering', 'Weeping', 'Wailing', 'Screaming', 'Shrieking', 'Deafening', '']
+export const essenceRank = (name: string) => name.slice(0, name.length - essenceType(name).length).trim()
+
+export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceMod | null> }
+
+/** The essence grid under the card (Guy, 17 Dec): one row per type, one
+ *  column per rank, low to high; a rank the type lacks is a gap. Only the
+ *  ranks some essence here has get a column. */
+export function essenceGrid (list: EssenceMod[]): { ranks: string[], rows: EssenceGridRow[] } {
+  const named = list.map(e => ({ e, rank: essenceRank(e.essence), type: essenceType(e.essence) }))
+  const order = named.some(x => RANKS_POE2.includes(x.rank) && x.rank) ? RANKS_POE2 : RANKS_POE1
+  const ranks = order.filter(r => named.some(x => x.rank === r))
+  const by = new Map<string, EssenceGridRow>()
+  for (const x of named) {
+    const at = ranks.indexOf(x.rank)
+    if (at < 0) continue
+    let row = by.get(x.type)
+    if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(x.type, row) }
+    if (!row.cells[at]) row.cells[at] = x.e
+  }
+  return { ranks, rows: [...by.values()] }
 }

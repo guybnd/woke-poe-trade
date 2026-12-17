@@ -48,7 +48,9 @@ for (const [game, fixture, name, rollText, before, after] of [
     await expect(card.locator('[data-craft-open]')).toHaveAttribute('title', /Open: \d prefix/)
     const line = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()
     await expect(line).toContainText(before)
-    await expect(line).toHaveAttribute('title', /\(\d+–\d+\)/)
+    // The range shows on the bar only, not as a second tooltip on the line (Guy, 17 Dec).
+    await expect(line).not.toHaveAttribute('title', /./)
+    await expect(line.locator('[data-craft-roll-bar]').first()).toHaveAttribute('title', /of \d+–\d+/)
 
     // The roll bar: scroll up a step, twice; one Roll step for both.
     const bar = line.locator('[data-craft-roll-bar]').first()
@@ -158,5 +160,58 @@ for (const [game, fixture, name, rollText, before] of [
     await expect(steps).toHaveCount(n + 1)
     await expect(steps.last()).toContainText('Roll')
     await expect(line()).not.toContainText(before)
+  })
+}
+
+// Guy, 17 Dec (left-side picks): essences in a grid under the card, the held
+// orb's outcomes under it, a folded craft log, the rail's real essence icon
+// and framed grades, and Prefixes beside Suffixes at this width.
+for (const [game, fixture, name] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
+] as const) {
+  test(`Craft left side, ${game}: essence grid, held outcomes, craft log, rail icons, sides`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const card = win.locator('[data-craft-card]')
+    await expect(card).toContainText(name, SLOW)
+
+    // The rail's Essence button is a real essence, not the generic crystal.
+    await expect(win.locator('[data-craft-essences] img')).toHaveAttribute('src', /^(?!.*\/images\/essence\.png)/)
+
+    // The grid under the card; hovering an essence shows its mod on the card.
+    const grid = win.locator('[data-craft-essence-grid]')
+    const cell = grid.locator('[data-craft-essence]:not([data-craft-essence-dim])').first()
+    await expect(cell).toBeVisible(SLOW)
+    await cell.hover()
+    await expect(card.locator('[data-craft-preview]')).toHaveCount(1)
+    await overlay.snap(`craft-left-grid-${game}`)
+    await cell.click()
+    await expect(win.locator('[data-craft-picked]')).toBeVisible()
+    await expect(grid).toHaveClass(/lit/)
+    await win.locator('[data-craft-tabs]').click({ button: 'right' })
+    await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
+
+    // Prefixes beside Suffixes, their note in the heading.
+    const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
+    const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!
+    expect(Math.abs(pre.y - suf.y)).toBeLessThan(2)
+    await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText('share of the pool')
+
+    // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
+    await win.locator('[data-craft-action="vaal"]').click()
+    await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
+    await overlay.snap(`craft-left-vaal-${game}`)
+    await win.locator('[data-craft-tabs]').click({ button: 'right' })
+
+    // The craft log: folded, the count and cost in its heading; open, a row per step.
+    await win.locator('[data-craft-setup] [data-craft-rarity="magic"]').click()
+    const log = win.locator('[data-craft-log]')
+    await expect(log).toContainText('1 step')
+    await expect(log.locator('[data-craft-log-row]')).toHaveCount(0)
+    await log.locator('[data-craft-log-fold]').click()
+    await expect(log.locator('[data-craft-log-row]')).toHaveCount(2)
+    await log.locator('[data-craft-log-row]').first().click()
+    await expect(win.locator('[data-craft-setup] [data-craft-rarity="rare"]')).toHaveAttribute('aria-pressed', 'true')
   })
 }
