@@ -6,6 +6,9 @@ import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 import type { Overlay } from './harness'
 
+// Its own fake app: turning the reader and the sync on stays behind otherwise.
+test.use({ ownApp: true })
+
 const signedIn = (url: string) => new URL(url).pathname === '/my-account'
   ? { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
   : null
@@ -14,8 +17,12 @@ async function turnOnReader (overlay: Overlay) {
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
+  // The file's two tests share one fake app: the reader may be on already.
+  const reader = settings.getByRole('switch', { name: 'Net worth' })
+  if (await reader.getAttribute('aria-checked') !== 'true') {
+    await reader.click()
+    await settings.getByRole('button', { name: 'Turn on' }).click()
+  }
   await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
   return settings
 }
