@@ -35,4 +35,3 @@ export const uiArt = computed<UiArt>({
   get: () => (artGame.value === 'poe2' ? poe2Art : poe1Art).value,
   set: (v) => { (artGame.value === 'poe2' ? poe2Art : poe1Art).value = v }
 })
-
