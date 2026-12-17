@@ -6,6 +6,7 @@ import { matchRumour, matchRumourMap, rateRumourLines, ratingRank } from '@/web/
 import { lookupCombination, matchGlyph, parseRewardText, rewardOf, runeFromTooltip, RUNES, scoreRows } from '@/web/woke/runeshape/runes'
 import { editDistance, normalizeWords } from '@/web/woke/runeshape/text'
 import seed from '@/web/woke/runeshape/data/seed.json'
+import { normalizeRuneshapeScanWidget, seedRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 
 describe('rumours', () => {
   it('names mangled handwriting', () => {
@@ -83,6 +84,13 @@ describe('socketed rune tooltip', () => {
     expect(runeFromTooltip(['Opu1ent Rune'])?.id).toBe('opulent')
   })
 
+  it('does not take PoE 2\'s own socketable runes for Runeshape runes', () => {
+    expect(runeFromTooltip(['Iron Rune', 'Stackable Currency'])).toBeNull()
+    expect(runeFromTooltip(['Lesser Storm Rune'])).toBeNull()
+    expect(runeFromTooltip(['Body Rune'])).toBeNull()
+    expect(runeFromTooltip(['Socketed: the rune'])).toBeNull()
+  })
+
   it('names nothing in a tooltip with no rune', () => {
     expect(runeFromTooltip(['Divine Orb', 'Stack Size: 3/20'])).toBeNull()
     expect(runeFromTooltip([])).toBeNull()
@@ -96,5 +104,14 @@ describe('named glyphs', () => {
     const named = scoreRows([row], { weights: {}, carried: [], glyphs: [['f0f0f0f0f0f0f0f0', 3, 'bond']] })
     expect(named[0].keys[0].runeId).toBe('bond')
     expect(matchGlyph('f0f0f0f0f0f0f0f0', 4, [['f0f0f0f0f0f0f0f0', 3, 'bond']])).not.toBe('bond')
+  })
+})
+
+describe('saved settings', () => {
+  it('drops a malformed named glyph instead of breaking the marks', () => {
+    const w = seedRuneshapeScanWidget(1)
+    ;(w as any).glyphs = [null, ['ab', 3], ['f0f0', 2, 'bond'], 'x'] // eslint-disable-line @typescript-eslint/no-explicit-any
+    normalizeRuneshapeScanWidget(w)
+    expect(w.glyphs).toEqual([['f0f0', 2, 'bond']])
   })
 })

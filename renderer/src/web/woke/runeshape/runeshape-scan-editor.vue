@@ -25,6 +25,14 @@
         </label>
       </div>
     </div>
+    <div v-if="glyphs.length">
+      <div class="mb-1">Glyphs you named</div>
+      <div v-for="(g, i) in glyphs" :key="g[0] + g[1]" class="flex items-center gap-2" data-no-item-tip="A Runeshape glyph, not an item">
+        <img v-if="icon(g[2])" :src="icon(g[2])!" alt="" style="width: 20px; height: 20px;">
+        <span class="flex-1 w-trunc">{{ runeName(g[2]) }}</span>
+        <button type="button" class="btn text-sm" title="Forget this name: the glyph shows ? again" @click="forgetGlyph(i)">Forget</button>
+      </div>
+    </div>
     <div class="flex items-center gap-2 text-sm" style="color: var(--w-dim);">
       How it decides
       <w-info :text="'Reads the screen while it runs (PoE 2); you pick the runes yourself.\n- **Gold glow:** worth carrying. **Green line:** new. **Slash:** you carry it already.\n- **Star:** the best pick: the heaviest new rune in the row whose new runes weigh the most.\n- Each gilded rune is named from the reward beside it, or from its glyph.\n- **Island Rumours:** each gets its tier, the map it charts and what it holds; a star on the best.\n\nWeights and tiers are from RuneTracker. Needs Windows and the OCR files.'" />
@@ -47,12 +55,16 @@ export default defineComponent({
   props: configProp<RuneshapeScanWidget>(),
   setup (props) {
     const weights = configModelValue(() => props.configWidget, 'weights')
+    const glyphs = configModelValue(() => props.configWidget, 'glyphs')
     // Heaviest first, as the scan ranks them.
     const runes = computed(() => [...RUNES].sort((a, b) => runeWeight(b.id, { weights: weights.value }) - runeWeight(a.id, { weights: weights.value }) || a.name.localeCompare(b.name)))
     return {
       HIGH: HIGH_VALUE_WEIGHT,
       runes,
       weights,
+      glyphs,
+      runeName: (id: string) => RUNES.find(r => r.id === id)?.name ?? id,
+      forgetGlyph: (i: number) => { glyphs.value = glyphs.value.filter((_, j) => j !== i) },
       changed: computed(() => Object.keys(weights.value).length > 0),
       icon: runeIconUrl,
       // The glyph's colour in the game: blue, purple or gold tier.

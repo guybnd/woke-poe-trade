@@ -225,7 +225,8 @@ const unnamed = computed(() => {
 
 function nameGlyph (u: { carryId: string, hash: string, hue: number }, runeId: string) {
   if (!runeById(runeId)) return
-  props.config.glyphs = [...props.config.glyphs, [u.hash, u.hue, runeId]]
+  // Named again: the new name replaces the old one.
+  props.config.glyphs = [...props.config.glyphs.filter(g => g[0] !== u.hash || g[1] !== u.hue), [u.hash, u.hue, runeId]]
   // Carried while unnamed: carried by its name from now on.
   if (props.config.carried.includes(u.carryId)) {
     setCarried([...new Set(props.config.carried.map(id => id === u.carryId ? runeId : id))])

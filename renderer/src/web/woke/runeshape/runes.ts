@@ -263,11 +263,13 @@ function beats (a: ScoredRow, b: ScoredRow): boolean {
 }
 
 // A socketed rune's tooltip, read on the carry key: which rune it names.
-// RuneTracker's RuneTooltipReader: the line above "Runes gain …", then lines
-// ending in "Rune", then any line; within 3 edits of a rune's name, trying
-// the line with its first words dropped too (OCR junk in front).
-const TIP_MAX_DISTANCE = 3
+// After RuneTracker's RuneTooltipReader: the line above "Runes gain …", then
+// lines ending in "Rune", trying each with its first words dropped too (OCR
+// junk in front). Tighter than RuneTracker's 3 edits: PoE 2's own socketable
+// runes are named alike ("Iron Rune" is 2 from Moon Rune, "Storm Rune" 2 from
+// Stone Rune), so 1 edit for a short name, 2 for a long one.
 const RUNE_NAMES = RUNES.map(r => [normalizeWords(r.name), r] as const)
+const tipMaxDistance = (name: string) => name.length >= 12 ? 2 : 1
 
 function bestRuneIn (line: string): RuneDef | null {
   const words = normalizeWords(line).split(' ').filter(Boolean)
@@ -276,7 +278,7 @@ function bestRuneIn (line: string): RuneDef | null {
   for (let skip = 0; skip < words.length; skip++) {
     const cand = words.slice(skip).join(' ')
     for (const [name, rune] of RUNE_NAMES) {
-      const d = editDistance(cand, name, TIP_MAX_DISTANCE)
+      const d = editDistance(cand, name, tipMaxDistance(name))
       if (d < 0 || d >= bestD) continue
       best = rune
       bestD = d
@@ -297,7 +299,6 @@ export function runeFromTooltip (lines: string[]): RuneDef | null {
     const last = norm[i].split(' ').pop() ?? ''
     if (editDistance(last, 'rune', 1) >= 0) order.push(i)
   }
-  for (let i = 0; i < lines.length; i++) order.push(i)
   for (const i of order) {
     if (tried.has(i)) continue
     tried.add(i)

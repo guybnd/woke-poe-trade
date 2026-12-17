@@ -78,7 +78,11 @@ export function normalizeRuneshapeScanWidget (w: RuneshapeScanWidget) {
   if (w.resetHotkey === undefined) w.resetHotkey = null
   if (!w.weights || typeof w.weights !== 'object' || Array.isArray(w.weights)) w.weights = {}
   if (!Array.isArray(w.carried)) w.carried = []
-  if (!Array.isArray(w.glyphs)) w.glyphs = []
+  // Only well-formed [hash, hue, rune id] entries: one bad entry would stop
+  // the marks showing.
+  w.glyphs = Array.isArray(w.glyphs)
+    ? w.glyphs.filter(g => Array.isArray(g) && g.length === 3 && typeof g[0] === 'string' && typeof g[1] === 'number' && typeof g[2] === 'string')
+    : []
   if (typeof w.showPrices !== 'boolean') w.showPrices = true
   if (typeof w.showRumours !== 'boolean') w.showRumours = true
 }
