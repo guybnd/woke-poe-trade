@@ -28,6 +28,9 @@ export interface RuneshapeScanWidget extends Widget {
   showPrices: boolean
   // Tier chips beside the Island Rumours.
   showRumours: boolean
+  // Where the Combinations panel is, set by hand (fractions of the game
+  // window); null: the built-in place for the resolution.
+  area: { x: number, y: number, width: number, height: number } | null
 }
 
 export function runeshapeHotkeyTarget (wmId: number, what: 'scan' | 'carry' | 'reset'): string {
@@ -51,6 +54,7 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
   w.glyphs = []
   w.showPrices = true
   w.showRumours = true
+  w.area = null
 }
 
 // Seeded hidden with its keys, each dropped when already used (`taken`).
@@ -88,4 +92,6 @@ export function normalizeRuneshapeScanWidget (w: RuneshapeScanWidget) {
     : []
   if (typeof w.showPrices !== 'boolean') w.showPrices = true
   if (typeof w.showRumours !== 'boolean') w.showRumours = true
+  const a = w.area as Record<string, unknown> | null | undefined
+  if (!a || !['x', 'y', 'width', 'height'].every(k => typeof a[k] === 'number' && Number.isFinite(a[k]))) w.area = null
 }

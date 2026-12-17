@@ -105,6 +105,8 @@ export interface ScannerKind {
   // essence label's few lines, which the scan's own worker reads.
   warmPool?: boolean
   read: (worker: OcrWorker, image: { width: number, height: number, data: Uint8Array }, opts: ScanOptions) => Promise<ScanResult>
+  // More options for every frame (Expedition Solver's scan area).
+  extraOpts?: () => Partial<ScanOptions>
 }
 
 export const MAP_SCAN: ScannerKind = {
@@ -131,6 +133,16 @@ export const ESSENCE_SCAN: ScannerKind = {
 // PoE 2's Runeshape Combinations and Uncharted Waters panels. They aren't
 // tooltips at the cursor, so the whole window is sent; nothing is OCR'd
 // until a panel is found and has held still for a frame.
+// Expedition Solver's scan area, set by hand in the overlay (fractions of the
+// game window), or null for the built-in place per resolution.
+let runeshapeArea: ScanOptions['area'] | null = null
+export function setRuneshapeArea (area: unknown): void {
+  const a = area as Record<string, unknown> | null
+  const ok = a && ['x', 'y', 'width', 'height'].every(k => typeof a[k] === 'number' && Number.isFinite(a[k])) &&
+    (a.width as number) > 0.02 && (a.height as number) > 0.02
+  runeshapeArea = ok ? { x: a.x as number, y: a.y as number, width: a.width as number, height: a.height as number } : null
+}
+
 export const RUNESHAPE_SCAN: ScannerKind = {
   topic: 'runeshape-scan',
   name: 'Runeshape scan',
@@ -144,7 +156,8 @@ export const RUNESHAPE_SCAN: ScannerKind = {
   // Every frame is the whole window: with no panel on screen for this long,
   // it stops rather than run all session.
   noReadingStopMs: 10 * 60 * 1000,
-  read: async (worker, image, opts) => await worker.scanRuneshape(image, opts)
+  read: async (worker, image, opts) => await worker.scanRuneshape(image, opts),
+  extraOpts: () => runeshapeArea ? { area: runeshapeArea } : {}
 }
 
 // Tesseract model trained on the game's tooltip font (Fontin SmallCaps), see
@@ -539,7 +552,8 @@ export class ScreenScanner {
           refHeight: bounds.height,
           whole: Boolean(lock),
           stableSig: this.prevSig,
-          lastReadSig: this.lastReadSig
+          lastReadSig: this.lastReadSig,
+          ...this.kind.extraOpts?.()
         })
       perfRecord(`${this.kind.name}: ${lock ? 'locked frame' : 'frame'}`, performance.now() - t0)
       // Stopped or paused while the worker was reading: drop the result.

@@ -75,6 +75,30 @@ describe.skipIf(!haveOcr)('Runeshape scan: Combinations panel', () => {
     expect(scored.flatMap(r => r.keys).filter(k => k.topPick).map(k => k.runeId), read).toEqual(['power'])
   })
 
+  it('a scan area set by hand finds the panel where the built-in place misses it', () => {
+    // The 1080p capture moved right and down: the built-in box sees empty
+    // screen; the hand-set area (fractions of the window) reads the rows.
+    const cap = load('combos-1080p-1.png')
+    const W = 1920
+    const H = 1080
+    const at = { x: 900, y: 300 }
+    const w = Math.min(cap.width, W - at.x)
+    const h = Math.min(cap.height, H - at.y)
+    const data = new Uint8Array(W * H * 4)
+    for (let y = 0; y < h; y++) data.set(cap.data.subarray(y * cap.width * 4, (y * cap.width + w) * 4), ((at.y + y) * W + at.x) * 4)
+    const img = { width: W, height: H, data }
+    const cursor = { x: 5, y: 5 }
+    const auto = V.scanRuneshape({ ...img, data: data.slice() }, { cursor, stableSig: null, lastReadSig: null })
+    expect(auto.data?.kind).not.toBe('combos')
+    const area = { x: at.x / W, y: at.y / H, width: w / W, height: h / H }
+    const first = V.scanRuneshape({ ...img, data: data.slice() }, { cursor, stableSig: null, lastReadSig: null, area })
+    expect(first.sig, 'panel found').toBeTruthy()
+    const second = V.scanRuneshape(img, { cursor, stableSig: first.sig, lastReadSig: null, area })
+    expect(second.data?.kind).toBe('combos')
+    const scored = scoreRows(second.data.rows as ScannedRow[], { weights: {}, carried: [] })
+    expect(scored.filter(r => r.keys.length && r.cellCount !== 8).flatMap(r => r.keys.map(k => k.runeId))).toEqual(['power', 'power', 'power'])
+  })
+
   it('at 4K too: the 1080p screen at twice the size names Power in the three whole rows', () => {
     // The fake game's 1080p screen, each pixel doubled: a stand-in for a 4K
     // window (no 4K capture yet). The fixed 1440p pixel tolerances once lost

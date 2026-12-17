@@ -31,6 +31,10 @@
       <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
       <div v-else-if="setupProblem" class="w-warn text-xs px-3 pt-2"><i class="fas fa-exclamation-triangle" /> {{ setupProblem }}</div>
       <div :class="$style.carriedHead">
+        <span class="flex-1">Scan area: {{ config.area ? 'set by hand' : 'automatic' }}</span>
+        <WButton size="sm" data-goto-spot="scan-area" data-testid="runeshape-area-open" title="Show where it reads the Combinations panel, and move it" @click="startAreaSetup()">Set scan area</WButton>
+      </div>
+      <div :class="$style.carriedHead">
         <span class="flex-1">Carried this run</span>
         <WButton v-if="carriedRunes.length" size="sm" title="Forget the carried runes. You can undo." @click="resetRun()">Reset run</WButton>
       </div>
@@ -88,6 +92,7 @@
           <span :class="$style.tier" :style="{ color: tierColor(mapTip.rumour.rating) }">{{ mapTip.rumour.rating }}</span>
         </div>
       </div>
+      <AreaSetup v-if="areaInitial" :initial="areaInitial" @save="saveArea" @auto="saveArea(null)" @cancel="areaInitial = null" />
     </Teleport>
   </Widget>
 </template>
@@ -99,7 +104,9 @@ export default { widget: widgetRuneshapeScanSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, inject, onUnmounted, shallowRef } from 'vue'
+import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
+import AreaSetup from './AreaSetup.vue'
+import { useGoto } from '../tab-bar/goto'
 import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -358,9 +365,31 @@ onUnmounted(() => {
   if (running.value) hostRequest('runeshape-scan-stop', null).catch(() => {})
 })
 
+// What's new's Show me: the panel is open already; the spot flashes.
+useGoto(props.config, 'woke-runeshape-scan', { panel: () => {}, spots: { 'scan-area': () => {} } })
+
+// The scan area: main reads the Combinations panel there.
+type Area = NonNullable<RuneshapeScanWidget['area']>
+const areaInitial = shallowRef<Area | null>(null)
+watch(() => props.config.area, (area) => {
+  hostRequest('runeshape-scan-area', { area: area ?? null }).catch(() => {})
+}, { immediate: true, deep: true })
+
+async function startAreaSetup () {
+  const res = await hostRequest('runeshape-scan-area', { area: props.config.area ?? null }).catch(() => null)
+  areaInitial.value = props.config.area ?? res?.auto ?? { x: 0.03, y: 0.14, width: 0.26, height: 0.5 }
+}
+
+function saveArea (area: Area | null) {
+  areaInitial.value = null
+  props.config.area = area
+  toast(area ? 'Scan area saved' : 'Scan area: automatic again', { anchor: dockIconEl('runeshape-scan'), dock: true })
+}
+
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: running.value && !paused.value ? 'Stop scanning' : 'Start scanning', icon: running.value && !paused.value ? 'fas fa-stop' : 'fas fa-play', action: () => { toggle().catch(() => {}) } },
-  { label: 'Reset run', icon: 'fas fa-redo', disabled: !props.config.carried.length, action: () => { resetRun('icon') } }
+  { label: 'Reset run', icon: 'fas fa-redo', disabled: !props.config.carried.length, action: () => { resetRun('icon') } },
+  { label: 'Set scan area', icon: 'fas fa-vector-square', action: () => { startAreaSetup().catch(() => {}) } }
 ])
 </script>
 

@@ -36,6 +36,9 @@ export interface ScanOptions {
   // two frames, so not mid-animation) and differs from `lastReadSig`.
   stableSig: string | null
   lastReadSig: string | null
+  // Expedition Solver: where the Combinations panel is, set by hand, as
+  // fractions of the game window (none: the built-in place for the resolution).
+  area?: { x: number, y: number, width: number, height: number }
 }
 
 // One text line, dark text on white, 1 byte per pixel.

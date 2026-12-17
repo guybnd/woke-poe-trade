@@ -72,3 +72,18 @@ describe('the scans on Alt + V', () => {
     expect(taken).not.toContain('Alt + V')
   })
 })
+
+describe('Expedition Solver scan area', () => {
+  it('starts automatic; a saved box stays; a broken one goes back to automatic', async () => {
+    const { seedRuneshapeScanWidget, normalizeRuneshapeScanWidget } = await import('@/web/woke/runeshape/widget')
+    const w = seedRuneshapeScanWidget(1)
+    expect(w.area).toBeNull()
+    expect(w.wmTitle).toBe('Expedition Solver')
+    w.area = { x: 0.4, y: 0.2, width: 0.3, height: 0.5 }
+    normalizeRuneshapeScanWidget(w)
+    expect(w.area).toEqual({ x: 0.4, y: 0.2, width: 0.3, height: 0.5 })
+    w.area = { x: 'a' } as unknown as typeof w.area
+    normalizeRuneshapeScanWidget(w)
+    expect(w.area).toBeNull()
+  })
+})

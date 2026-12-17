@@ -65,7 +65,7 @@ export function scanRuneshape (img: ImageData, opts: ScanOptions): ScanResult {
   const read = (sig: string) => sig === opts.stableSig && sig !== opts.lastReadSig
 
   // The Combinations panel.
-  const region = combinationsRegion(W, img.height)
+  const region = opts.area ? areaRect(opts.area, W, img.height) : combinationsRegion(W, img.height)
   if (region.width > 0 && region.height > 0) {
     const panel = crop(img, region)
     const rows = readCombinationRows(panel).filter(r => r.cells.length >= MIN_ROW_CELLS)
@@ -172,4 +172,11 @@ export function readTooltipText (img: ImageData, cursor: { x: number, y: number 
     if (text) out.push(text)
   }
   return out.reverse()
+}
+
+// The scan area set by hand (fractions of the window) in pixels, inside the image.
+function areaRect (a: { x: number, y: number, width: number, height: number }, W: number, H: number) {
+  const x = Math.max(0, Math.min(W - 1, Math.round(a.x * W)))
+  const y = Math.max(0, Math.min(H - 1, Math.round(a.y * H)))
+  return { x, y, width: Math.max(1, Math.min(W - x, Math.round(a.width * W))), height: Math.max(1, Math.min(H - y, Math.round(a.height * H))) }
 }

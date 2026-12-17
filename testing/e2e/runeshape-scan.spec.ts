@@ -74,6 +74,44 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   await expect(overlay.page.locator('[data-testid="runeshape-map-tip"]')).toHaveCount(0)
 })
 
+test('PoE 2: Set scan area shows the box at the built-in place; a moved box is saved, Automatic undoes it', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  await overlay.showScreen('screens/runeshape-combos-1080p.png')
+  const { page } = overlay
+  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  const box = page.locator('[data-testid="runeshape-area-box"]')
+  await expect(box).toBeVisible()
+  // The built-in place at 1080p: the left of the screen, under the top bar.
+  const vw = page.viewportSize()!.width
+  const at = (await box.boundingBox())!
+  expect(at.x / vw).toBeLessThan(0.1)
+  await overlay.snap('runeshape scan area setup')
+
+  // Drag it right by a quarter of the screen and save.
+  const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + vw / 4, from.y, { steps: 5 })
+  await page.mouse.up()
+  await page.locator('[data-testid="runeshape-area-save"]').click()
+  await expect(box).toHaveCount(0)
+  await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area?.x ?? 0).toBeGreaterThan(0.2)
+  await expect(overlay.widget('woke-runeshape-scan')).toContainText('set by hand')
+
+  // The panel isn't under the moved box: nothing is marked.
+  await overlay.moveMouse(1400, 900)
+  await overlay.pressHotkey('Alt + V')
+  const marks = page.locator('[data-testid="runeshape-marks"] [data-rune]')
+  await page.waitForTimeout(3000)
+  await expect(marks).toHaveCount(0)
+
+  // Automatic again: the built-in place reads the panel.
+  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  await page.getByRole('button', { name: 'Automatic' }).click()
+  await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area ?? null).toBeNull()
+  await expect(page.locator('[data-testid="runeshape-marks"] [data-rune="power"]').first()).toBeVisible({ timeout: 20_000 })
+})
+
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
