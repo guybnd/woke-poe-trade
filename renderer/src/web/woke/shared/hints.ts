@@ -127,6 +127,9 @@ export interface HintOptions {
   shows?: number
   // false: a tooltip line, which doesn't take the one window slot.
   slot?: boolean
+  // Inside a card the player opened on purpose (a dock card they hovered):
+  // may show in a map too, where that card lives.
+  anywhere?: boolean
   // Shown only while this is true (the thing it teaches is on screen).
   when?: () => boolean
 }
@@ -143,7 +146,7 @@ export function useHint (id: string, opts: HintOptions = {}): Hint {
   const usesSlot = opts.slot !== false
   const eligible = computed(() => {
     if (opts.when && !opts.when()) return false
-    if (!hintPlaceOk()) return false
+    if (!opts.anywhere && !hintPlaceOk()) return false
     if (usesSlot && tourUp.value) return false
     return hintEligible(hintsOf(), id, max, counted.get(id) === session.value)
   })

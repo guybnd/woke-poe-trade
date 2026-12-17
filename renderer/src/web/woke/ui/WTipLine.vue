@@ -15,7 +15,7 @@
 import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { useHint } from '../shared/hints'
 
-const props = defineProps<{ id: string, shows?: number }>()
+const props = defineProps<{ id: string, shows?: number, anywhere?: boolean }>()
 const probe = shallowRef<HTMLElement>()
 const onScreen = shallowRef(typeof IntersectionObserver === 'undefined')
 let io: IntersectionObserver | undefined
@@ -25,7 +25,7 @@ onMounted(() => {
   io.observe(probe.value)
 })
 onBeforeUnmount(() => io?.disconnect())
-const hint = useHint(props.id, { shows: props.shows, when: () => onScreen.value })
+const hint = useHint(props.id, { shows: props.shows, anywhere: props.anywhere, when: () => onScreen.value })
 </script>
 
 <style module>

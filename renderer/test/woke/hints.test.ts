@@ -85,6 +85,16 @@ describe('useHint', () => {
     a.stop(); b.stop(); line.stop()
   })
 
+  it('a card tip marked anywhere shows in a map too, others do not', () => {
+    zone.kind = 'map'
+    const card = inScope(() => useHint('card', { anywhere: true, slot: false }))
+    const plain = inScope(() => useHint('plain', { slot: false }))
+    expect(card.value.show.value).toBe(true)
+    expect(plain.value.show.value).toBe(false)
+    card.stop()
+    plain.stop()
+  })
+
   it('waits for its `when`', async () => {
     let on = false
     const flag = reactive({ on })
