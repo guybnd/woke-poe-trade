@@ -31,6 +31,8 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   const prices = overlay.page.locator('[data-testid="runeshape-price"]')
   await expect.poll(async () => await prices.count()).toBeGreaterThanOrEqual(3)
   await expect(overlay.page.locator('[data-testid="runeshape-price"][data-priced="false"]')).toHaveCount(0, { timeout: 15_000 })
+  // Whole divines read as divines: "1x Divine Orb" once showed "404" exalts.
+  await expect(prices.filter({ hasText: /\b40\d\b/ })).toHaveCount(0)
   await overlay.snap('runeshape combinations marks')
 
   // The carry key over a Power rune: every Power is carried now (slashed).
