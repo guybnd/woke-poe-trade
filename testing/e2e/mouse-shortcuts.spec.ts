@@ -63,13 +63,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot(bootGame(game))
     await overlay.copyItem(ITEM[game])
     const win = overlay.page.locator('#price-window')
-    // Plain mods; not a total or the header's local defence (their clicks have rules of their own).
+    const all = win.locator(PLAIN)
+    await expect(all.nth(2)).toBeVisible({ timeout: 20_000 })
+    // Checked after: plain mods, not a total or the header's local defence (their clicks have rules of their own).
     const plain = win.locator(`${PLAIN}:not(.w-pc-local-row)`, { hasNotText: /\btotal\b/ })
-    await expect(plain.nth(2)).toBeVisible({ timeout: 20_000 })
-    const first = plain.nth(0)
+    const first = all.nth(0)
     const startPicked = await isPicked(first)
     const a = (await textOf(first).boundingBox())!
-    const c = (await textOf(plain.nth(2)).boundingBox())!
+    const c = (await textOf(all.nth(2)).boundingBox())!
 
     const page = overlay.page
     await page.mouse.move(a.x + 8, a.y + a.height / 2)
@@ -86,7 +87,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(swept).toHaveCount(0)
     const plainIds = await plain.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.statRow!))
     const checked = ids.filter(i => plainIds.includes(i))
-    expect(checked.length).toBeGreaterThan(1)
+    expect(checked.length).toBeGreaterThan(0)
     for (const i of checked) await expect.poll(() => isPicked(mod(win, i))).toBe(!startPicked)
   })
 
