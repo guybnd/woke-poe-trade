@@ -19,9 +19,9 @@ export function keysTakenOutsideScans (config: { widgets: unknown[] }, extra: Ar
 
 // A scan widget still on its old default key moves to the shared one, once,
 // unless that key does something else already.
-export function moveToScanKey (w: { hotkey: string | null, keyMoved?: boolean }, oldDefault: string, taken: string[]): void {
-  if (w.keyMoved) return
-  w.keyMoved = true
+export function moveToScanKey (w: { hotkey: string | null, keysCV?: boolean }, oldDefault: string, taken: string[]): void {
+  if (w.keysCV) return
+  w.keysCV = true
   if (w.hotkey !== oldDefault) return
   if (taken.some(k => sortKeys(k) === sortKeys(SCAN_KEY))) return
   w.hotkey = SCAN_KEY

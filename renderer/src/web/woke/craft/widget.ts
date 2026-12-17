@@ -17,7 +17,10 @@ export interface CraftWidget extends Widget {
   moved: boolean
   hotkey: string | null
   // The old default key has been moved to the new one, once.
+  // Moved to Alt + C / Alt + V once (2026-12-17). keyMoved: the first try,
+  // which stopped on a scan's own Alt + C key.
   keyMoved?: boolean
+  keysCV?: boolean
   // Pinned: stays open when the game takes focus back.
   pinned: boolean
   // The currency picked last (CraftAction.id), kept between items.
@@ -52,8 +55,8 @@ export function initCraftWidget (wmId: number): CraftWidget {
 // Alt + C from Craft of Exile's key (the item info buttons still open it);
 // a key you set to anything else keeps the crafter on Alt + V.
 export function moveCraftKey (w: CraftWidget, itemCheck: { craftOfExileKey: string | null }, taken: string[]): void {
-  if (w.keyMoved) return
-  w.keyMoved = true
+  if (w.keysCV) return
+  w.keysCV = true
   // Old default Alt + V, or Alt + C on a Craft just added to an existing
   // profile: Craft takes Alt + C from Craft of Exile; another tool on it keeps it.
   const fresh = w.hotkey === CRAFT_DEFAULT_KEY
@@ -67,4 +70,13 @@ export function moveCraftKey (w: CraftWidget, itemCheck: { craftOfExileKey: stri
   }
   if (fromCoe) itemCheck.craftOfExileKey = null
   w.hotkey = CRAFT_DEFAULT_KEY
+}
+
+// Before moveCraftKey: Expedition Solver's own carry / new run key on Alt + C
+// goes back to its default (Alt + G / Ctrl + Alt + G), so Craft gets Alt + C.
+export function freeAltCForCraft (craft: CraftWidget, rune: { carryHotkey: string | null, resetHotkey: string | null }): void {
+  if (craft.keysCV) return
+  const isC = (k: string | null) => k != null && sortKeys(k) === sortKeys(CRAFT_DEFAULT_KEY)
+  if (isC(rune.carryHotkey)) rune.carryHotkey = 'Alt + G'
+  if (isC(rune.resetHotkey)) rune.resetHotkey = 'Ctrl + Alt + G'
 }

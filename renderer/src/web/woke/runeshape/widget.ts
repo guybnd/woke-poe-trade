@@ -13,7 +13,10 @@ export interface RuneshapeScanWidget extends Widget {
   // Turns the scan on and off.
   hotkey: string | null
   // Moved from the old default (Alt + U) to the shared scan key, once.
+  // Moved to Alt + C / Alt + V once (2026-12-17). keyMoved: the first try,
+  // which stopped on a scan's own Alt + C key.
   keyMoved?: boolean
+  keysCV?: boolean
   // Marks the gilded rune under the mouse as carried this run (or unmarks it).
   carryHotkey: string | null
   // Forgets the carried runes: a new run.
@@ -61,7 +64,7 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
 export function seedRuneshapeScanWidget (wmId: number, taken: string[] = []): RuneshapeScanWidget {
   const w = { wmId, wmType: RUNESHAPE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as RuneshapeScanWidget
   initRuneshapeScanWidget(w)
-  w.keyMoved = true
+  w.keysCV = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
   if (w.carryHotkey && used.has(sortKeys(w.carryHotkey))) w.carryHotkey = null

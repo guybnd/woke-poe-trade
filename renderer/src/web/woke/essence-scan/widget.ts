@@ -10,7 +10,10 @@ export interface EssenceScanWidget extends Widget {
   // Toggles scan mode on and off.
   hotkey: string | null
   // Moved from the old default (Alt + E) to the shared scan key, once.
+  // Moved to Alt + C / Alt + V once (2026-12-17). keyMoved: the first try,
+  // which stopped on a scan's own Alt + C key.
   keyMoved?: boolean
+  keysCV?: boolean
   // Reads every essence label on screen once.
   onceHotkey: string | null
   // Essence types that make a monolith worth corrupting.
@@ -64,7 +67,7 @@ export function initEssenceScanWidget (w: EssenceScanWidget) {
 export function seedEssenceScanWidget (wmId: number, taken: string[] = []): EssenceScanWidget {
   const w = { wmId, wmType: ESSENCE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as EssenceScanWidget
   initEssenceScanWidget(w)
-  w.keyMoved = true
+  w.keysCV = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
   return w

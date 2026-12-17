@@ -1,7 +1,7 @@
 // Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17): fresh
 // installs get them, old default keys move once, keys you set stay.
 import { describe, it, expect } from 'vitest'
-import { initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
+import { freeAltCForCraft, initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
 import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { SCAN_KEY, keysTakenOutsideScans, moveToScanKey } from '@/web/woke/shared/scan-key'
@@ -42,6 +42,19 @@ describe('the crafter on Alt + C', () => {
     const other = initCraftWidget(2)
     moveCraftKey(other, { craftOfExileKey: null }, ['Alt + C'])
     expect(other.hotkey).toBeNull()
+  })
+
+  it('a profile with Expedition Solver\'s new run key on Alt + C: Craft gets Alt + C, the scan Alt + V', () => {
+    // Guy's own: the first move stopped there, so Craft stayed on Alt + V and
+    // the scan on Alt + U. The move runs again (keysCV) and gets through.
+    const craft = { ...initCraftWidget(1), hotkey: 'Alt + V', keyMoved: true }
+    const rune = { hotkey: 'Alt + U' as string | null, carryHotkey: 'Alt + G' as string | null, resetHotkey: 'Alt + C' as string | null, keyMoved: true }
+    freeAltCForCraft(craft, rune)
+    expect(rune.resetHotkey).toBe('Ctrl + Alt + G')
+    moveCraftKey(craft, { craftOfExileKey: null }, [rune.carryHotkey!, rune.resetHotkey!])
+    expect(craft.hotkey).toBe('Alt + C')
+    moveToScanKey(rune, 'Alt + U', ['Alt + C', 'Alt + G', 'Ctrl + Alt + G'])
+    expect(rune.hotkey).toBe('Alt + V')
   })
 
   it('leaves a key you chose', () => {
