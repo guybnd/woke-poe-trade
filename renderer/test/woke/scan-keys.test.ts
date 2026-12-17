@@ -3,7 +3,8 @@
 import { describe, it, expect } from 'vitest'
 import { freeAltCForCraft, initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
-import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
+import { addRuneshapeScanWidget, moveRuneshapeKeys } from '@/web/woke/runeshape/widget'
+import type { RuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { SCAN_KEY, keysTakenOutsideScans, moveToScanKey } from '@/web/woke/shared/scan-key'
 
 describe('the crafter on Alt + C', () => {
@@ -53,8 +54,9 @@ describe('the crafter on Alt + C', () => {
     expect(rune.resetHotkey).toBe('Ctrl + Alt + G')
     moveCraftKey(craft, { craftOfExileKey: null }, [rune.carryHotkey!, rune.resetHotkey!])
     expect(craft.hotkey).toBe('Alt + C')
-    moveToScanKey(rune, 'Alt + U', ['Alt + C', 'Alt + G', 'Ctrl + Alt + G'])
-    expect(rune.hotkey).toBe('Alt + V')
+    moveRuneshapeKeys(rune as unknown as RuneshapeScanWidget, ['Alt + C'])
+    expect(rune.hotkey).toBe('Alt + Q')
+    expect((rune as unknown as RuneshapeScanWidget).scanHotkey).toBe('Alt + V')
   })
 
   it('leaves a key you chose', () => {
@@ -65,18 +67,31 @@ describe('the crafter on Alt + C', () => {
 })
 
 describe('the scans on Alt + V', () => {
-  it('both get Alt + V on a fresh install: they never run in the same game', () => {
+  it('Expedition Solver: Alt + Q mode, Alt + V reads now; Essence scan Alt + V: never in the same game', () => {
     const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + C' }] as object[] }
     addEssenceScanWidget(config, 'Ctrl + D')
     addRuneshapeScanWidget(config, 'Ctrl + D')
-    const keys = (config.widgets as Array<{ wmType: string, hotkey: string | null }>).map(w => [w.wmType, w.hotkey])
-    expect(keys).toEqual([['woke-craft', 'Alt + C'], ['woke-essence-scan', SCAN_KEY], ['woke-runeshape-scan', SCAN_KEY]])
+    const keys = (config.widgets as Array<{ wmType: string, hotkey: string | null, scanHotkey?: string | null }>).map(w => [w.wmType, w.hotkey, w.scanHotkey])
+    expect(keys).toEqual([['woke-craft', 'Alt + C', undefined], ['woke-essence-scan', SCAN_KEY, undefined], ['woke-runeshape-scan', 'Alt + Q', SCAN_KEY]])
   })
 
   it('a fresh scan skips Alt + V when another tool uses it', () => {
     const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + V' }] as object[] }
     addRuneshapeScanWidget(config, null)
-    expect((config.widgets[1] as { hotkey: string | null }).hotkey).toBeNull()
+    expect((config.widgets[1] as { scanHotkey: string | null }).scanHotkey).toBeNull()
+  })
+
+  it('Expedition Solver moves once: its on/off key to Alt + Q, Alt + V reads now; a chosen key stays', () => {
+    const fromU = { hotkey: 'Alt + U' } as unknown as RuneshapeScanWidget
+    moveRuneshapeKeys(fromU, [])
+    expect([fromU.hotkey, fromU.scanHotkey]).toEqual(['Alt + Q', 'Alt + V'])
+    const mine = { hotkey: 'F4' } as unknown as RuneshapeScanWidget
+    moveRuneshapeKeys(mine, [])
+    expect([mine.hotkey, mine.scanHotkey]).toEqual(['F4', 'Alt + V'])
+    // Alt + Q in use: on/off stays on Alt + V, so Alt + V isn't also the read key.
+    const busy = { hotkey: 'Alt + V' } as unknown as RuneshapeScanWidget
+    moveRuneshapeKeys(busy, ['Alt + Q'])
+    expect([busy.hotkey, busy.scanHotkey]).toEqual(['Alt + V', null])
   })
 
   it('old defaults move once (Essence Alt + E, Runeshape Alt + U); a chosen key stays', () => {

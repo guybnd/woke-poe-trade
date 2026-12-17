@@ -8,7 +8,7 @@
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
         <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
         <div v-else-if="!running" class="w-dim text-xs px-3 pt-2">
-          Off. Start it with<template v-if="config.hotkey"> <WKbd :keys="config.hotkey" /> or</template> a click on the icon.
+          Off. <template v-if="config.scanHotkey"><WKbd :keys="config.scanHotkey" /> reads the screen now. </template><template v-if="config.hotkey"><WKbd :keys="config.hotkey" /> keeps watching.</template><template v-else>A click on the icon starts it.</template>
         </div>
         <div v-else class="w-dim text-xs px-3 pt-2">Open the Runeshape Combinations panel, or hover a charted island.</div>
         <div :class="$style.carriedHead">
@@ -54,6 +54,7 @@
       </div>
       <WEmpty v-if="!carriedRunes.length && !unnamed.length" :art="{ mechanic: 'runeshape' }">
         <template v-if="running">Open the Combinations panel: gilded runes get marked. Press <WKbd v-if="config.carryHotkey" :keys="config.carryHotkey" /> over one you took.</template>
+        <template v-else-if="config.scanHotkey">Open the Combinations panel and press <WKbd :keys="config.scanHotkey" />.</template>
         <template v-else-if="config.hotkey">Press <WKbd :keys="config.hotkey" /> in game to start scanning.</template>
         <template v-else>Start scanning, then open the Combinations panel or hover a charted island.</template>
       </WEmpty>
@@ -351,6 +352,45 @@ async function toggle () {
   }
 }
 
+// The read key (Alt + V): what's on screen now. With Expedition mode on it
+// reads again; off, it scans until the panel or tooltip is gone (or nothing
+// shows at all), then stops by itself. Pressed again while reading: stops.
+const readOnce = shallowRef(false)
+let readTimer: ReturnType<typeof setTimeout> | null = null
+const NOTHING_MS = 6000
+const GONE_MS = 1500
+function armReadStop (ms: number) {
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = setTimeout(() => {
+    readTimer = null
+    if (readOnce.value && running.value) toggle().catch(() => {})
+  }, ms)
+}
+async function readNow () {
+  if (running.value && !readOnce.value) {
+    await hostRequest('runeshape-scan-reread', null)
+    return
+  }
+  if (running.value) { await toggle(); return }
+  readOnce.value = true
+  await toggle()
+  if (running.value) armReadStop(NOTHING_MS)
+  else readOnce.value = false
+}
+watch(panelRead, (p, was) => {
+  if (!readOnce.value) return
+  if (p) {
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
+  } else if (was) armReadStop(GONE_MS)
+})
+watch(running, (r) => {
+  if (r) return
+  readOnce.value = false
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = null
+})
+
 function startFromIcon () {
   if (!running.value) toggle().catch(() => {})
 }
@@ -358,7 +398,13 @@ function startFromIcon () {
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const t = parseRuneshapeHotkeyTarget(e.target)
   if (t?.id !== props.config.wmId) return
-  if (t.what === 'scan') toggle().catch(() => {})
+  if (t.what === 'read') readNow().catch(() => {})
+  else if (t.what === 'scan' && readOnce.value && running.value) {
+    // Reading once, then Expedition mode: it keeps watching from here.
+    readOnce.value = false
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
+  } else if (t.what === 'scan') toggle().catch(() => {})
   else if (t.what === 'carry') carryUnderMouse().catch(() => {})
   else resetRun('icon')
 })
@@ -369,6 +415,7 @@ hostRequest('runeshape-scan-status', null)
 
 onUnmounted(() => {
   events.abort()
+  if (readTimer) clearTimeout(readTimer)
   hotkeys.abort()
   // Removed or switched off: nothing else could stop the screenshots.
   if (running.value) hostRequest('runeshape-scan-stop', null).catch(() => {})

@@ -10,13 +10,15 @@ export const RUNESHAPE_SCAN_TYPE = 'woke-runeshape-scan'
 
 export interface RuneshapeScanWidget extends Widget {
   anchor: Anchor
-  // Turns the scan on and off.
+  // Expedition mode on and off: the scan keeps watching (Alt + Q).
   hotkey: string | null
-  // Moved from the old default (Alt + U) to the shared scan key, once.
-  // Moved to Alt + C / Alt + V once (2026-12-17). keyMoved: the first try,
-  // which stopped on a scan's own Alt + C key.
+  // Reads what's on screen now, and stops once it's gone (Alt + V, the
+  // shared context-scan key; Essence scan's in PoE 1).
+  scanHotkey: string | null
+  // Earlier key moves (2026-12-17); keysQV: Alt + Q mode, Alt + V read.
   keyMoved?: boolean
   keysCV?: boolean
+  keysQV?: boolean
   // Marks the gilded rune under the mouse as carried this run (or unmarks it).
   carryHotkey: string | null
   // Forgets the carried runes: a new run.
@@ -36,20 +38,35 @@ export interface RuneshapeScanWidget extends Widget {
   area: { x: number, y: number, width: number, height: number } | null
 }
 
-export function runeshapeHotkeyTarget (wmId: number, what: 'scan' | 'carry' | 'reset'): string {
+export const MODE_KEY = 'Alt + Q'
+type KeyWhat = 'scan' | 'read' | 'carry' | 'reset'
+
+export function runeshapeHotkeyTarget (wmId: number, what: KeyWhat): string {
   return `woke-runeshape-${what}:${wmId}`
 }
 
-export function parseRuneshapeHotkeyTarget (target: string): { id: number, what: 'scan' | 'carry' | 'reset' } | null {
-  const m = /^woke-runeshape-(scan|carry|reset):(\d+)$/.exec(target)
-  return m ? { id: Number(m[2]), what: m[1] as 'scan' | 'carry' | 'reset' } : null
+export function parseRuneshapeHotkeyTarget (target: string): { id: number, what: KeyWhat } | null {
+  const m = /^woke-runeshape-(scan|read|carry|reset):(\d+)$/.exec(target)
+  return m ? { id: Number(m[2]), what: m[1] as KeyWhat } : null
+}
+
+// Once: the mode key moves to Alt + Q and Alt + V reads the screen now
+// (Guy, 2026-12-17). A key you set yourself stays; a key in use stays free.
+export function moveRuneshapeKeys (w: RuneshapeScanWidget, taken: string[]): void {
+  if (w.keysQV) return
+  w.keysQV = true
+  const used = new Set(taken.map(sortKeys))
+  const free = (k: string) => !used.has(sortKeys(k))
+  if ((w.hotkey === 'Alt + U' || w.hotkey === SCAN_KEY) && free(MODE_KEY)) w.hotkey = MODE_KEY
+  if (w.scanHotkey === undefined) w.scanHotkey = w.hotkey !== SCAN_KEY && free(SCAN_KEY) ? SCAN_KEY : null
 }
 
 export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
   w.wmTitle = 'Expedition Solver'
   w.wmFlags = ['invisible-on-blur']
   w.anchor = { pos: 'tr', x: 98, y: 30 }
-  w.hotkey = SCAN_KEY
+  w.hotkey = MODE_KEY
+  w.scanHotkey = SCAN_KEY
   w.carryHotkey = 'Alt + G'
   w.resetHotkey = 'Ctrl + Alt + G'
   w.weights = {}
@@ -65,8 +82,10 @@ export function seedRuneshapeScanWidget (wmId: number, taken: string[] = []): Ru
   const w = { wmId, wmType: RUNESHAPE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as RuneshapeScanWidget
   initRuneshapeScanWidget(w)
   w.keysCV = true
+  w.keysQV = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
+  if (w.scanHotkey && used.has(sortKeys(w.scanHotkey))) w.scanHotkey = null
   if (w.carryHotkey && used.has(sortKeys(w.carryHotkey))) w.carryHotkey = null
   if (w.resetHotkey && used.has(sortKeys(w.resetHotkey))) w.resetHotkey = null
   return w

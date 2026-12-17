@@ -713,7 +713,8 @@ function commandEntries (): ActionEntry[] {
       add(w, 'Map scan on or off', 'scanHotkey', scanHotkeyTarget(w.wmId))
       add(w, 'Map scan: rolling mode on or off', 'scanRollHotkey', rollHotkeyTarget(w.wmId))
     } else if (w.wmType === RUNESHAPE_SCAN_TYPE && isPoe2Data()) {
-      add(w, 'Expedition Solver on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
+      add(w, 'Expedition mode on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
+      add(w, 'Expedition Solver: read the screen now', 'scanHotkey', runeshapeHotkeyTarget(w.wmId, 'read'))
       add(w, 'Expedition Solver: new run', 'resetHotkey', runeshapeHotkeyTarget(w.wmId, 'reset'))
     } else if (w.wmType === ESSENCE_SCAN_TYPE) {
       add(w, 'Essence scan on or off', 'hotkey', essenceHotkeyTarget(w.wmId))

@@ -8,7 +8,8 @@ import type * as widget from './overlay/widgets'
 import { wokeGlobalShortcuts, wokeShortcutsFor } from './woke/shortcuts'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
 import { addEssenceScanWidget } from './woke/essence-scan/widget'
-import { addRuneshapeScanWidget } from './woke/runeshape/widget'
+import { addRuneshapeScanWidget, moveRuneshapeKeys } from './woke/runeshape/widget'
+import type { RuneshapeScanWidget } from './woke/runeshape/widget'
 import { ensureWokeConfig, renameOldDefaultTitles, filterAptShortcuts, isModuleOn, needsGameLog, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
 import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './woke/death-recap/widget'
@@ -21,7 +22,7 @@ import { SCRYING_TYPE, initScryingWidget } from './woke/scrying/widget'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './woke/watchers-eye/widget'
 import { CRAFT_TYPE, freeAltCForCraft, initCraftWidget, moveCraftKey } from './woke/craft/widget'
 import type { CraftWidget } from './woke/craft/widget'
-import { keysTakenOutsideScans, moveToScanKey, SCAN_TYPES } from './woke/shared/scan-key'
+import { keysTakenOutsideScans, moveToScanKey } from './woke/shared/scan-key'
 import { SEARCH_TYPE, initSearchWidget, moveSearchKey } from './woke/search/widget'
 import type { SearchWidget } from './woke/search/widget'
 import { moveStashSearchToLibrary } from './woke/regex-library/apt-import'
@@ -650,8 +651,9 @@ function upgradeConfig (_config: Config): Config {
     }
     const takenByOthers = keysTakenOutsideScans(config, [priceKey])
     for (const w of config.widgets) {
-      if (!SCAN_TYPES.includes(w.wmType)) continue
-      moveToScanKey(w as unknown as { hotkey: string | null, keysCV?: boolean }, w.wmType === 'woke-essence-scan' ? 'Alt + E' : 'Alt + U', takenByOthers)
+      if (w.wmType === 'woke-essence-scan') moveToScanKey(w as unknown as { hotkey: string | null, keysCV?: boolean }, 'Alt + E', takenByOthers)
+      // Expedition Solver: Alt + Q turns Expedition mode on, Alt + V reads now.
+      else if (w.wmType === 'woke-runeshape-scan') moveRuneshapeKeys(w as unknown as RuneshapeScanWidget, takenByOthers)
     }
   }
   // woke: map mod ratings follow mods the game has reworded.
