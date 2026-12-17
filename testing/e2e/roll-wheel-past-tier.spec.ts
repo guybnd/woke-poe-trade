@@ -1,7 +1,7 @@
 // A price check roll box's wheel runs past the copy's own tier, up to the top
 // of the mod's best tier (WOKEPOET-1039). It used to stop at the tier's top:
 // a T2 life roll (160-174) couldn't wheel to a T1 search. Both games.
-import { test, expect } from './harness'
+import { test, expect, fixtureText } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -14,7 +14,9 @@ const poe = (config: any) => {
 
 const CASES = [
   { game: 'poe1' as const, item: 'items/rare-body-armour-tiers.txt', line: 'maximum Life' },
-  { game: 'poe2' as const, item: 'poe2/FracturedFireResBody.txt', line: 'maximum Life' }
+  // PoE 2: the armour rare whose Strength ladder the tidy spec opens, its Strength
+  // rolled at a lower tier so the best tier's top is above the copy's.
+  { game: 'poe2' as const, item: fixtureText('poe2/ArmourHighValueRareItem.txt').replace(/\r\n/g, '\n').replace('{ Suffix Modifier "of the Titan" (Tier: 1) — Attribute }\n+32(31-33) to Strength', '{ Suffix Modifier "of the Wrestler" (Tier: 4) — Attribute }\n+19(17-20) to Strength'), line: 'Strength' }
 ]
 
 for (const c of CASES) {
