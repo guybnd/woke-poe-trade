@@ -73,3 +73,22 @@ describe('ring mods', () => {
     expect(slotModsLookup('poe2', p2file)('waystone mods', ctx)).toEqual([])
   })
 })
+
+describe('stat sources', () => {
+  it('PoE 2 "spirit": the gear that rolls it and the bases that have it', async () => {
+    const { statSourcesLookup } = await import('@/web/woke/search/lookups/stat-sources')
+    const [card] = statSourcesLookup('poe2', p2file, p2bases)('spirit', ctx)
+    expect(card.name).toBe('Where to get spirit')
+    const gear = card.sections[0].table!.rows.map(r => r.cells[0])
+    expect(gear).toContain('Amulets')
+    expect(statSourcesLookup('poe2', p2file, p2bases)('spirit sources', ctx)[0].id).toBe(card.id)
+  })
+  it('PoE 1: no Spirit; "crit multi" and "movement speed" answer; longer mod words don\'t', async () => {
+    const { statSourcesLookup } = await import('@/web/woke/search/lookups/stat-sources')
+    const look = statSourcesLookup('poe1', p1file, p1bases)
+    expect(look('spirit', ctx)).toEqual([])
+    expect(look('crit multi', ctx)[0].name).toBe('Where to get critical damage bonus')
+    expect(look('movement speed', ctx)[0].sections[0].table!.rows.map(r => r.cells[0])).toContain('Boots')
+    expect(look('life boots', ctx)).toEqual([])
+  })
+})

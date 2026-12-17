@@ -337,6 +337,7 @@ import { forgetUniques, loadUniques, uniqueListLookup } from './lookups/unique-l
 import { gearData } from './lookups/gear-data'
 import { baseListLookup, basesOf, slotModsLookup } from './lookups/gear-lists'
 import { skillData, skillListLookup } from './lookups/skill-lists'
+import { huntedStat, statSourcesLookup } from './lookups/stat-sources'
 import { loadVaults } from '../vaults/vaults'
 import type { VaultTable } from '../vaults/vaults'
 import { loadViscera, visceraByName, visceraItemText } from '../wickerman/viscera'
@@ -1139,14 +1140,16 @@ const netWorthWidget = () => AppConfig().widgets.find(w => w.wmType === NET_WORT
 // woke: PoE 2 answers what works there (WOKEPOET-732): sums, currency, saved
 // lines, hotkeys and every PoE 2 provider (poe2/registry.ts, WOKEPOET-803). The rest
 // read PoE 1's bosses, cards, tree and tools.
-// "crossbow bases", "ring mods": the Craft data, loaded once a query names one.
+// "crossbow bases", "ring mods", "crit bonus": the Craft data, loaded once a query names one.
 function gearLists (): Lookup {
-  if (!/\b(bases?|mods?|modifiers?|affix(es)?)\b/i.test(query.value)) return () => []
+  if (!/\b(bases?|mods?|modifiers?|affix(es)?)\b/i.test(query.value) && !huntedStat(query.value, 'poe1')) return () => []
   const gear = gearData()
   if (!gear) return () => []
-  const bases = baseListLookup(basesOf(gear.game, gear.mods, gear.stats, () => ITEMS_ITERATOR('"craftable"')), loadUniques())
+  const list = basesOf(gear.game, gear.mods, gear.stats, () => ITEMS_ITERATOR('"craftable"'))
+  const bases = baseListLookup(list, loadUniques())
   const mods = slotModsLookup(gear.game, gear.mods)
-  return (q, ctx) => [...bases(q, ctx), ...mods(q, ctx)]
+  const stats = statSourcesLookup(gear.game, gear.mods, list)
+  return (q, ctx) => [...bases(q, ctx), ...mods(q, ctx), ...stats(q, ctx)]
 }
 // "bow skills", "minion supports": the gem tooltip file, loaded once a query names one.
 function skillLists (): Lookup {
