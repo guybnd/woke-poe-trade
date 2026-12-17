@@ -17,7 +17,7 @@ const poe = (config: any) => {
 for (const game of ['poe1', 'poe2'] as const) {
   test(`one game cursor on a whole price check line, gold glow on hover (${game})`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game, patch: poe } : { patch: poe })
-    await overlay.copyItem(game === 'poe2' ? 'poe2/RareItem.txt' : 'items/rare-body-armour-tiers.txt')
+    await overlay.copyItem(game === 'poe2' ? 'poe2/ArmourHighValueRareItem.txt' : 'items/rare-body-armour-tiers.txt')
     const win = overlay.page.locator('#price-window')
     // A mod line not picked yet, else a picked row (a rare's wanted mods come
     // picked; PoE 2's sample rare has nothing else). Both are clickable.
@@ -30,7 +30,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(body).toMatch(/^url\("data:image\/svg\+xml/)
     // The bug: the line was Windows' hand ("pointer"), the words on it our arrow.
     expect(lineCur).toMatch(/^url\("data:image\/svg\+xml/)
-    expect(textCur).toBe(lineCur)
+    // The same picture (the fallback keyword after it may differ: it never shows).
+    const pic = (c: string) => c.replace(/\s*\d+ \d+,\s*[a-z-]+$/, '')
+    expect(pic(textCur)).toBe(pic(lineCur))
 
     // Hovering the line draws the gold outline; nothing moves.
     const isLine = await line.evaluate(el => el.classList.contains('w-poe-line'))

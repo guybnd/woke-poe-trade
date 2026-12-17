@@ -14,7 +14,7 @@ const poe = (config: any) => {
 
 const CASES = [
   { game: 'poe1' as const, item: 'items/rare-body-armour-tiers.txt', line: 'maximum Life' },
-  { game: 'poe2' as const, item: 'poe2/RareItem.txt', line: 'Lightning Damage' }
+  { game: 'poe2' as const, item: 'poe2/ArmourHighValueRareItem.txt', line: 'Strength' }
 ]
 
 for (const c of CASES) {
