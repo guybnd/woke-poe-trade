@@ -1103,6 +1103,11 @@
    "renderer/src/web/woke/ui/poe-frame.css",
    "renderer/src/web/woke/ui/title-tip.ts"
   ],
+  "toolkit-health.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/settings/",
+   "renderer/src/web/woke/switchboard/hotkey-health.ts"
+  ],
   "toolkit.spec.ts": [
    "main/src/woke/essence-scan-vision.ts",
    "main/src/woke/market-store.ts",
