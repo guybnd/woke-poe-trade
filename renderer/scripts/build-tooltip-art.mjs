@@ -25,6 +25,15 @@ export const FRAMES = { White: 'normal', Magic: 'magic', Rare: 'rare', Unique: '
 export const HEIGHTS = { single: 34, double: 54, separator: 8 }
 // PoE 2's support socket ring: the Skills panel's empty socket, drawn 24px.
 export const SOCKET = { art: 'Art/2DArt/UIImages/InGame/SkillPanel/4K/SkillPanelSocketSupportWhite', file: 'support-socket.png', size: 24 }
+// PoE 2's skill tooltip ("SmartHover"): its green title bar (fades out to the
+// right), the icon's frame, the green divider and the tabs. As the game ships
+// them; the 4K title is 2x the size it's drawn at.
+export const SKILL_TIP = [
+  ['SmartHover/4K/GemHoverTitle', 'skill-title.png'],
+  ['SmartHover/HoverFrameGem', 'skill-icon-frame.png'],
+  ['SmartHover/GemHoverDividerGreenBig', 'skill-divider.png'],
+  ...['Active', 'Inactive'].flatMap(on => ['Left', 'Center', 'Right'].map(side => [`SmartHover/GemHoverTab${on}${side}`, `skill-tab-${on.toLowerCase()}-${side.toLowerCase()}.png`]))
+]
 
 /** Each piece the tooltip uses: { file, art, box } from uiimages1.txt's text. */
 export function piecesFrom (uiText, frames = Object.keys(FRAMES)) {
@@ -87,6 +96,14 @@ async function build (game) {
     const img = crop(bcFormat(buf) ? decodeBcDds(buf) : decodeDds(buf), m.slice(2).map(Number))
     fs.writeFileSync(path.join(out, SOCKET.file), encodePng(resize(img, SOCKET.size * 2, SOCKET.size * 2)))
     console.log(`poe2/${SOCKET.file}`)
+    for (const [name, file] of SKILL_TIP) {
+      const l = text.split(/\r?\n/).find(l => l.startsWith(`"Art/2DArt/UIImages/InGame/${name}" `))
+      const p = l && /^"[^"]*" "([^"]*)" (\d+) (\d+) (\d+) (\d+)/.exec(l)
+      if (!p) throw new Error(`${name} is not in uiimages1.txt`)
+      const b = Buffer.from(await g.file(p[1]))
+      fs.writeFileSync(path.join(out, file), encodePng(crop(bcFormat(b) ? decodeBcDds(b) : decodeDds(b), p.slice(2).map(Number))))
+      console.log(`poe2/${file}`)
+    }
   }
 }
 

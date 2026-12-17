@@ -105,12 +105,21 @@ test('a gem\'s card: its tooltip, the wheel moves its level, numbers by level to
   await panel.getByRole('button', { name: /Levels 21 to 40/ }).click()
   await expect(panel.getByText('3561–5342', { exact: true }).first()).toBeAttached()
   // The tooltip starts at the gem's lowest level, its "Level: 3" line as the
-  // game words it (no bar in PoE 2); the wheel over it moves the level.
+  // game words it (no bar in PoE 2). Guy (17 Dec): the wheel moves the level
+  // only in the box by that line, not anywhere over the tooltip.
   const tip = panel.locator('[data-tip-frame^="gem-"]').first()
   await expect(tip).toContainText('Level: 3')
-  await tip.hover()
+  await tip.locator('header').hover()
+  await overlay.page.mouse.wheel(0, -100)
+  await overlay.page.waitForTimeout(150)
+  await expect(tip).toContainText('Level: 3')
+  const wheelBox = tip.locator('[data-level-wheel]')
+  await wheelBox.hover()
+  await expect(wheelBox).toContainText('Scroll: level')
   await overlay.page.mouse.wheel(0, -100)
   await expect(tip).toContainText('Level: 4')
+  // The game's skill tooltip header: the skill's own icon, not the gem's orb.
+  await expect(tip.locator('[data-skill-head] [data-skill-icon]')).toHaveAttribute('src', /poe2-skill-icons\/Fireball\.webp$/)
   await expect(tip.locator('[data-tip="gem-level"]')).toHaveCount(0)
   // The table lights the row of the level the tooltip shows.
   await expect(panel.locator('tbody tr').filter({ has: overlay.page.locator('td:first-child', { hasText: /^4$/ }) }).first()).toHaveAttribute('data-at-level', '')

@@ -37,6 +37,8 @@ export function headerArt (frame: string, double: boolean, opts: { relic?: boole
 /** The separator line between sections, as a CSS url, or undefined for the plain fading line. */
 export function separatorArt (frame: string, opts: { relic?: boolean, poe2?: boolean } = {}) {
   const poe2 = opts.poe2 ?? isPoe2Data()
+  // A PoE 2 gem: its skill tooltip's green divider (skill-tip.css sizes it).
+  if (poe2 && frame.startsWith('gem-')) return `url(${dir(true)}skill-divider.png)`
   const name = artName(frame, opts.relic)
   if (!(poe2 ? POE2 : POE1).separator.has(name)) return undefined
   return `url(${dir(poe2)}separator-${name}.png)`

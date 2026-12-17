@@ -1,0 +1,47 @@
+/* PoE 2's skill tooltip (a gem's), drawn with the game's own pieces
+ * (scripts/build-tooltip-art.mjs, "SmartHover"): the green title bar that
+ * fades out to the right with the skill's icon in its glowing frame, the green
+ * dividers and the game's tabs. Shared by GameTooltip.vue and TipInline.vue,
+ * which mark the parts with data-skill-*. Guy's Sunder, 17 Dec 2026. */
+[data-tip-game="poe2"] [data-skill-head] {
+  min-height: 76px;
+  padding: 9px 14px 9px 26px;
+  background: url(/images/item-frame/poe2/skill-title.png) left top / auto 76px no-repeat;
+  column-gap: 10px;
+}
+[data-tip-game="poe2"] [data-skill-head] > [data-skill-icon] {
+  box-sizing: border-box;
+  width: 58px;
+  height: 58px;
+  padding: 5px;
+  border: 0;
+  background: #000 url(/images/item-frame/poe2/skill-icon-frame.png) center / 100% 100% no-repeat;
+}
+/* Its kind ("Attack") is a keyword the game underlines. */
+[data-tip-game="poe2"] [data-skill-head] [data-skill-kind] { color: var(--w-r-gem); }
+
+/* Its sections part on the game's green divider. */
+[data-tip-game="poe2"][data-tip-gem] {
+  --sep: url(/images/item-frame/poe2/skill-divider.png);
+  --sep-size: 92% 2px;
+}
+
+/* Its tabs: the game's tab art, the picked one lit. */
+[data-tip-game="poe2"] [data-tip-tabs] [role="tab"] {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  color: #7d8f8a;
+  background:
+    url(/images/item-frame/poe2/skill-tab-inactive-left.png) left / auto 100% no-repeat,
+    url(/images/item-frame/poe2/skill-tab-inactive-right.png) right / auto 100% no-repeat,
+    url(/images/item-frame/poe2/skill-tab-inactive-center.png) center / auto 100% repeat-x;
+}
+[data-tip-game="poe2"] [data-tip-tabs] [role="tab"][aria-selected="true"] {
+  color: #c8e8e0;
+  background:
+    url(/images/item-frame/poe2/skill-tab-active-left.png) left / auto 100% no-repeat,
+    url(/images/item-frame/poe2/skill-tab-active-right.png) right / auto 100% no-repeat,
+    url(/images/item-frame/poe2/skill-tab-active-center.png) center / auto 100% repeat-x;
+}

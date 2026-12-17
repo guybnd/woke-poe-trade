@@ -10,7 +10,7 @@ import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { UNCUT_NAME, uncutLine, uncutOf } from '../../../pob-builds/uncut'
 import { gemAttributes } from './gem-attributes'
 import { ITEM_BY_REF } from '@/assets/data'
-import { POE2_GEM_ART } from '@/assets/data/poe2/gem-art'
+import { POE2_GEM_ART, POE2_SKILL_ICON } from '@/assets/data/poe2/gem-art'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
@@ -145,7 +145,9 @@ export function poe2GemSource (g: Poe2Gem): TipSource {
 
 const pair = (label: string, value: string, tone: TipTone = 'value'): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone }]
 
+// The skill's own icon, as the game's skill tooltip draws it; else the gem's.
 function gemIcon (name: string): { icon?: string } {
+  if (POE2_SKILL_ICON[name]) return { icon: `/images/poe2-skill-icons/${POE2_SKILL_ICON[name]}` }
   const icon = ITEM_BY_REF('GEM', name)?.find(r => r.icon && r.icon !== '%NOT_FOUND%')?.icon
   return icon ? { icon } : {}
 }

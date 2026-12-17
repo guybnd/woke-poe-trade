@@ -3,11 +3,11 @@
     <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
       <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="closeTip">×</button>
-      <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: poe2 && !!lookup?.model.icon && frameName.startsWith('gem-') }]" :style="headArt">
+      <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
-        <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon">
+        <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon" :data-skill-icon="skillHead || undefined">
         <span v-if="poe2 && lookup?.model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
-        <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }">{{ l }}</div>
+        <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }" :data-skill-kind="skillHead && i > 0 || undefined"><KwText v-if="skillHead && i > 0" :text="l" /><template v-else>{{ l }}</template></div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
 
@@ -246,6 +246,7 @@ import TipSections from './TipSections.vue'
 import { SUPPORT_SOCKET_ART, headerArt, separatorArt } from './tip-art'
 import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
+import './skill-tip.css'
 import { useHint } from '../../shared/hints'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
@@ -388,6 +389,8 @@ const lines = computed<string[]>(() => {
 // The game's own header art and separators, per game (tip-art.ts). Frames
 // with none keep the plain colour band and fading line.
 const poe2 = isPoe2Data()
+// A PoE 2 gem: the game's skill tooltip header (skill-tip.css).
+const skillHead = computed(() => poe2 && !!lookup.value?.model.icon && frameName.value.startsWith('gem-'))
 const relic = computed(() => item.value?.rarity === 'RELIC')
 const headArt = computed(() => headerArt(frameName.value, lines.value.length > 1, { relic: relic.value }))
 const sepArt = computed(() => separatorArt(frameName.value, { relic: relic.value }))
@@ -749,7 +752,7 @@ onUnmounted(() => {
 .block { padding: 5px 14px; }
 /* A line that fades out at both ends, as between the game's tooltip sections. */
 .block + .block {
-  background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat;
+  background: var(--sep, none) center top / var(--sep-size, auto 8px) no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat;
 }
 .label { color: var(--tt-label, var(--w-faint)); }
 .value { color: var(--tt-value, #fff); }

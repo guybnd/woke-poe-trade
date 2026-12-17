@@ -11,6 +11,7 @@ import { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { toTreeNodes } from '@/web/woke/pob-builds/poe2/tree-nodes'
 import { poe2GemTip, poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
 import { GEMLING_LABEL, GEMLING_ONLY_LABEL } from '@/web/woke/ui/tooltip/poe2/gem-tip'
+import { separatorArt } from '@/web/woke/ui/tooltip/tip-art'
 import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '@/web/woke/search/poe2/cards'
 
@@ -120,6 +121,15 @@ describe("PoE 2's full gem tooltip", () => {
   const text = new Poe2ItemText(JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'item-text.json'), 'utf8')))
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
+
+  // Guy (17 Dec): the header shows the skill's own icon (Sunder's slashes), not the gem's orb.
+  it("heads Sunder with its skill icon, as the game's skill tooltip", () => {
+    const icon = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).icon
+    expect(icon).toBe('/images/poe2-skill-icons/Sunder.webp')
+    expect(fs.existsSync(path.join(POE2_DATA, '../../images/poe2-skill-icons/Sunder.webp'))).toBe(true)
+    expect(separatorArt('gem-s', { poe2: true })).toBe('url(/images/item-frame/poe2/skill-divider.png)')
+    expect(separatorArt('gem-s', { poe2: false })).not.toContain('skill-divider')
+  })
 
   // Guy (17 Dec): the game's skill tooltip has the skill's picture top right.
   it("gives Sunder the game's skill picture, and a gem without one (Incendiary Shot) none", () => {

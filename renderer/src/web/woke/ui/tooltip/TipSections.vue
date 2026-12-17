@@ -11,6 +11,8 @@
     </div>
     <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l">
       <span v-for="(p, i) in line" :key="i" v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span>
+      <!-- The level's own control, by its line (TipInline.vue's wheel box). -->
+      <slot v-if="line[0]?.tone === 'label' && line[0].text === 'Level: '" name="level" />
     </div>
   </section>
 </template>

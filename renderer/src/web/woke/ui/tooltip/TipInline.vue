@@ -6,19 +6,29 @@
   <div
     :class="[$style.tip, $style[shown.frame]]" data-no-item-tip="the item's own tooltip, drawn in place"
     :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="shown.frame.startsWith('gem-') || undefined" :data-tip-frame="shown.frame"
-    :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="onWheel"
+    :style="sepArt ? { '--sep': sepArt } : undefined" @wheel="poe2 ? undefined : onWheel($event)"
   >
     <img v-if="poe2 && model.skillArt" :src="model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
-    <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: poe2 && !!shown.icon && shown.frame.startsWith('gem-') }]" :style="headArt">
-      <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon">
+    <header :class="[$style.head, { [$style.headArt]: headArt, [$style.double]: !!shown.base, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
+      <img v-if="shown.icon" :src="shown.icon" alt="" :class="$style.headIcon" :data-skill-icon="skillHead || undefined">
       <span v-if="poe2 && model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(shown.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in model.sockets" :key="n" /></span>
       <div>{{ shown.name }}</div>
-      <div v-if="shown.base" :class="$style.sub">{{ shown.base }}</div>
+      <div v-if="shown.base" :class="$style.sub" :data-skill-kind="skillHead || undefined"><KwText v-if="skillHead" :text="shown.base" live /><template v-else>{{ shown.base }}</template></div>
       <TipSourceBadge v-if="hasBadge(shown.source)" :source="shown.source" />
     </header>
     <!-- PoE 2 says "Level: 7" in its lines, as the game does; the wheel still moves it. -->
     <TipLevelBar v-if="shown.level && !poe2" :level="shown.level" />
-    <TipSections :model="shown" :block-class="$style.block" live item-links />
+    <TipSections :model="shown" :block-class="$style.block" live item-links>
+      <!-- PoE 2: the wheel moves the level only in this box by its line, not over the whole tooltip. -->
+      <template v-if="poe2 && shown.level && at" #level>
+        <span :class="$style.levelBox" data-level-wheel @wheel="onWheel">
+          <span :class="$style.levelTrack"><i :style="{ width: levelPct }" /><b :style="{ left: levelPct }" /></span>
+          <span :class="$style.levelRange">{{ shown.level.min }}–{{ shown.level.max }}</span>
+          <svg width="12" height="18" viewBox="0 0 14 20" aria-hidden="true"><rect x="1" y="1" width="12" height="18" rx="6" fill="none" stroke="currentColor" stroke-width="1.4" /><line x1="7" y1="4.5" x2="7" y2="8" stroke="#e8e3da" stroke-width="1.8" stroke-linecap="round" /></svg>
+          <span :class="$style.levelHint"><svg width="8" height="12" viewBox="0 0 10 14" aria-hidden="true"><path d="M5 1 L8.5 5 H1.5 Z M5 13 L8.5 9 H1.5 Z" fill="currentColor" /></svg>Scroll: level</span>
+        </span>
+      </template>
+    </TipSections>
     <img v-if="shown.art" :src="shown.art" alt="" :class="$style.art">
   </div>
 </template>
@@ -33,6 +43,8 @@ import TipSections from './TipSections.vue'
 import { SUPPORT_SOCKET_ART, headerArt, separatorArt } from './tip-art'
 import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
+import './skill-tip.css'
+import KwText from './KwText.vue'
 import { loadKeywords } from './keywords'
 import { levelWheel } from './level-wheel'
 import type { LevelWheel } from './level-wheel'
@@ -50,6 +62,13 @@ watch(level, l => emit('level', l))
 const shown = computed(() => level.value != null && props.at ? props.at(level.value) : props.model)
 loadKeywords()
 const poe2 = isPoe2Data()
+// A PoE 2 gem: the game's skill tooltip header (skill-tip.css).
+const skillHead = computed(() => poe2 && !!shown.value.icon && shown.value.frame.startsWith('gem-'))
+// Where the level sits in its range, for the level box's bar.
+const levelPct = computed(() => {
+  const l = shown.value.level
+  return l && l.max > l.min ? `${(l.at - l.min) / (l.max - l.min) * 100}%` : '0%'
+})
 const headArt = computed(() => headerArt(shown.value.frame, !!shown.value.base))
 const sepArt = computed(() => separatorArt(shown.value.frame))
 
@@ -107,7 +126,7 @@ function onWheel (e: WheelEvent) {
   border-bottom: 1px solid rgba(var(--tip-rgb), 0.7);
 }
 .block { padding: 5px 14px; }
-.block + .block { background: var(--sep, none) center top / auto 8px no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat; }
+.block + .block { background: var(--sep, none) center top / var(--sep-size, auto 8px) no-repeat, linear-gradient(90deg, transparent, var(--tt-sep, rgba(var(--tip-rgb), var(--sep-line, 0.6))), transparent) top / 80% 1px no-repeat; }
 /* The game's header art (tip-art.ts): ends fixed, the middle repeats. */
 .headArt {
   display: flex;
@@ -147,6 +166,15 @@ function onWheel (e: WheelEvent) {
  * (an absolute grid child is placed in its own cell otherwise). */
 .gemHead > :global([data-tip="gem-source"]), .gemHead > .sockets { grid-column: 1 / -1; grid-row: 1 / -1; }
 .gemHead > :global([data-tip="gem-source"]) { top: 8px; transform: none; }
+/* PoE 2's level box: the wheel moves the level while the pointer is in it. */
+.levelBox { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 2px 7px; vertical-align: middle; color: #a38d6d; border: 1px solid #3b362c; border-radius: 4px; cursor: ns-resize; }
+.levelBox:hover { border-color: #a38d6d; background: rgba(163, 141, 109, 0.12); }
+.levelTrack { position: relative; width: 84px; height: 5px; background: #2b2620; border-radius: 3px; }
+.levelTrack > i { position: absolute; inset: 0 auto 0 0; background: var(--tt-mod, #8888ff); border-radius: 3px; }
+.levelTrack > b { position: absolute; top: -4px; width: 3px; height: 13px; margin-left: -1px; background: #e8e3da; }
+.levelRange { font-family: var(--w-body); font-size: var(--w-fs-xs); font-variant: normal; }
+.levelHint { position: absolute; bottom: calc(100% + 5px); left: 50%; display: flex; align-items: center; gap: 5px; padding: 2px 7px; white-space: nowrap; font-family: var(--w-body); font-size: var(--w-fs-xs); font-variant: normal; color: #e8e3da; background: #000; border: 1px solid #6f6550; opacity: 0; transform: translateX(-50%); pointer-events: none; }
+.levelBox:hover > .levelHint { opacity: 1; }
 .sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .headIcon { position: absolute; left: 6px; top: 50%; width: 40px; height: 40px; transform: translateY(-50%); object-fit: contain; }
 </style>
