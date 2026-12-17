@@ -52,7 +52,7 @@
         <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
         <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
         <span :class="$style.lines">
-          <span v-for="(l, j) in m.lines" :key="j" class="block" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
+          <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && !m.anim && $style.withRolls]" :title="m.rolls[j]?.length ? spacedRange(l) : undefined">
             <CraftText :text="m.rolls[j]?.length ? noRange(l) : l" />
             <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
             <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="[$style.rolls, !rollable && $style.rollsOff]">
@@ -311,13 +311,15 @@ const openText = computed(() => {
 .t8 { color: #8a8070; border-color: #3e372c; }
 /* The roll bars: thin, gold to where the roll sits, bright at the top of its range. */
 /* Under the line's text, in its own padding: the row's middle stays on the text, so a click there opens or uses the mod. */
-.lines > :global(.block):has(> .rolls) { position: relative; padding-bottom: 7px; }
+.withRolls { position: relative; padding-bottom: 7px; }
 .rolls { position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; display: flex; justify-content: center; gap: var(--w-s2); pointer-events: none; }
 .rolls > .roll { pointer-events: auto; }
 .rollsOff { visibility: hidden; }
-.roll { -webkit-appearance: none; appearance: none; width: 6.5rem; height: 4px; margin: 0; border-radius: 2px; cursor: ew-resize; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
-.roll.max { background: linear-gradient(90deg, var(--w-gold-hi, #ffe2a0) var(--fill), var(--w-well-line, #3a3023) var(--fill)); }
-.roll::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 6px; height: 10px; border-radius: 1px; background: var(--w-gold, #d9c08a); border: 1px solid #000; opacity: 0; }
+/* !important over the game look's own sliders (controls.css), which are 16px tall with a bronze handle. */
+.roll { -webkit-appearance: none !important; appearance: none !important; display: block; width: 6.5rem; height: 5px !important; margin: 0; padding: 0; border: 0; border-radius: 2px; cursor: ew-resize !important; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
+.roll.max { background: linear-gradient(90deg, var(--w-gold-hi, #ffe2a0) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
+.roll::-webkit-slider-runnable-track { height: 5px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.roll::-webkit-slider-thumb { -webkit-appearance: none !important; width: 6px !important; height: 9px !important; margin-top: -2px !important; border-radius: 1px; background: var(--w-gold, #d9c08a) !important; border: 1px solid #000 !important; box-shadow: none !important; opacity: 0; }
 .live:hover .roll::-webkit-slider-thumb, .roll:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .roll:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 2px; }
 .glow { box-shadow: 0 0 0 1px rgba(255, 226, 160, 0.55), 0 0 10px rgba(255, 200, 90, 0.35); background: rgba(255, 210, 120, 0.07); }
