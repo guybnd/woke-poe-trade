@@ -33,13 +33,14 @@
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
         :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap, [$style.lit]: item.checked }]"
         :title="item.title" @mouseenter="hl = i" @click="pick(item)">
-        <!-- Drawing only: the row's name stays its label. Art keeps its place when the
-             row is on, with a small ✓ on the square's corner. -->
+        <!-- Drawing only: the row's name stays its label. Its own art or icon keeps its
+             place when the row is on, with a small ✓ on the square's corner. -->
         <span :class="$style.sq" data-menu-icon aria-hidden="true">
           <img v-if="item.gameIcon" :src="item.gameIcon" class="w-game-icon" alt="">
+          <i v-else-if="item.icon" :class="item.icon" />
           <i v-else-if="item.checked" class="fas fa-check" />
-          <i v-else :class="item.icon || autoIcon(item.label)" />
-          <i v-if="item.checked && item.gameIcon" class="fas fa-check" :class="$style.badge" />
+          <i v-else :class="autoIcon(item.label)" />
+          <i v-if="item.checked && (item.gameIcon || item.icon)" class="fas fa-check" :class="$style.badge" />
         </span>
         <span :class="[$style.label, item.wrap ? $style.wrap : 'w-trunc']"><span :class="{ [$style.drawn]: item.labelStyle }" :style="item.labelStyle">{{ item.label }}</span><span v-if="item.note" :class="$style.note"> {{ item.note }}</span></span>
         <span v-if="item.value" class="w-num" :class="$style.val" data-menu-value>{{ item.value }}</span>
