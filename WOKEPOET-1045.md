@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1045
 title: 'Loot filter: price-driven chancing bases (PoE 1 + PoE 2)'
-status: In Progress
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -72,12 +72,36 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-17T07:19:09.767Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-17T08:14:57.915Z'
+    comment: Updated implementation link.
+    id: a-2026-12-17t08-14-57-915z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1664. Chancing bases now follow today's unique prices, with
+      a chance-weighted average and a 2 div line by default, in PoE 1 and PoE 2.
+      They replace NeverSink's fixed chancing tiers, and the card sits on Loot ›
+      Uniques. Heavy and Leather Belt fall under the line: follow-up
+      WOKEPOET-1049.
+    date: '2026-12-17T08:15:02.810Z'
+    completionComment: true
+    id: c-2026-12-17t08-15-02-810z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-17T08:15:02.810Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-17T08:15:04.646Z'
 swimlane: null
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-17T07:19:09.767Z'
-  expiresAt: '2026-12-17T08:36:20.476Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1664'
+reviewState: null
 ---
 > **TL;DR:** In our own filter, replace NeverSink's fixed chancing list with a price-driven one: a normal base shows as a chancing base when the chance-weighted average of the uniques it can become is 2 div or more.
 
