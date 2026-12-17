@@ -118,7 +118,7 @@ function onMenu (e: MouseEvent, r: AlwaysRow) {
   const items: MenuEntry[] = []
   if (isSection(r)) {
     const now = sectionMode(c.value, r.cat)
-    for (const o of SECTION_MODES) items.push({ label: o.label, checked: o.value === now, action: () => setSectionMode(c.value, r.cat, o.value) })
+    for (const o of SECTION_MODES) items.push({ label: o.label, icon: o.icon, checked: o.value === now, action: () => setSectionMode(c.value, r.cat, o.value) })
   } else if (isStepRow(r) && r.item) {
     const now = r.step ?? 0
     const item = r.item

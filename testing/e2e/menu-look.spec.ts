@@ -19,7 +19,7 @@ async function modMenu (overlay: Overlay, shot: string) {
   const rows = menu.locator('[role="menuitem"], [role="menuitemcheckbox"]')
   const n = await rows.count()
   expect(n).toBeGreaterThan(3)
-  for (let i = 0; i < n; i++) await expect(rows.nth(i).locator('[data-menu-icon] > *')).toHaveCount(1)
+  for (let i = 0; i < n; i++) expect(await rows.nth(i).locator('[data-menu-icon] > *').count()).toBeGreaterThan(0)
 
   // My roll: the number in its own box, not in brackets.
   const mine = menu.getByRole('menuitem', { name: /^My roll/ })

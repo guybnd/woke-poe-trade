@@ -85,7 +85,14 @@ export function openMenu (at: MouseEvent | { x: number, y: number, from?: Elemen
 }
 export function closeMenu () { menuState.value = null }
 // Redraws the open menu after a switch changed its options in place.
-export function refreshMenu () { if (menuState.value) menuState.value = { ...menuState.value } }
+export let menuRefreshing = false
+export function refreshMenu () {
+  if (!menuState.value) return
+  // Same menu, new state: OverlayLayer keeps its highlight, focus and place.
+  menuRefreshing = true
+  menuState.value = { ...menuState.value }
+}
+export function menuRefreshed () { menuRefreshing = false }
 
 export interface Toast {
   id: number

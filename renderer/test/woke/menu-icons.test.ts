@@ -25,6 +25,12 @@ describe('menu icons', () => {
     expect(autoIcon('Show the mod behind it')).toBe('fas fa-code-branch')
   })
 
+  it('never uses the ✓, which marks the chosen row', () => {
+    for (const l of ['Always hide', 'Always show', 'Always', 'Tick it', 'Include', 'By price estimate']) expect(autoIcon(l)).not.toBe('fas fa-check')
+    expect(autoIcon('Always hide')).toBe('fas fa-eye-slash')
+    expect(autoIcon('Always show')).toBe('fas fa-eye')
+  })
+
   it('falls back to a small dot, never a blank square', () => {
     expect(autoIcon('Zzz')).toContain('w-menu-dot')
   })

@@ -59,7 +59,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import WKbd from './WKbd.vue'
 import ToastRow from './ToastRow.vue'
-import { closeMenu, menuState, toasts, undoToast, type MenuEntry, type MenuItemAction } from './layer'
+import { closeMenu, menuRefreshed, menuRefreshing, menuState, toasts, undoToast, type MenuEntry, type MenuItemAction } from './layer'
 import { autoIcon, headingIcon } from './menu-icons'
 import { snapGuides } from './snap'
 import { Host } from '@/web/background/IPC'
@@ -95,6 +95,8 @@ onUnmounted(() => clearInterval(anchorTimer))
 
 watch(toasts, readScale)
 watch(menu, async (m) => {
+  // A switch redrew it (refreshMenu): keep highlight, focus and the anchor timer.
+  if (menuRefreshing) { menuRefreshed(); return }
   hl.value = -1
   watchAnchor(m?.anchor)
   if (!m) return
@@ -158,6 +160,8 @@ function stripKey (e: KeyboardEvent): boolean {
 
 function onMenuKey (e: KeyboardEvent) {
   if (stripKey(e)) return
+  // Enter or Space on a switch button is that button's, not the highlighted row's.
+  if ((e.target as Element | null)?.closest?.('[data-menu-switch]') && e.key !== 'Escape') return
   if (e.key === 'ArrowDown') { e.preventDefault(); move(1) } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) } else if (e.key === 'Escape') { e.preventDefault(); closeMenu() } else if (e.key === 'Enter' && hl.value >= 0) {
     e.preventDefault()
     pick(menu.value!.items[hl.value])
@@ -200,7 +204,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 }
 /* The row's icon in a small framed square; lit when the row is on. */
 .sq {
-  width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 2px;
+  width: calc(22px * var(--w-text-scale, 1)); height: calc(22px * var(--w-text-scale, 1)); flex: none; display: inline-grid; place-items: center; border-radius: 2px;
   background: color-mix(in srgb, var(--w-panel-solid-base, #0a0806) 70%, var(--w-gold, var(--w-accent)) 6%);
   border: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 55%, transparent);
   color: var(--w-gold, var(--w-accent)); font-size: calc(11px * var(--w-text-scale, 1));

@@ -28,7 +28,7 @@ function open () {
   const pick = (v: string) => { if (v !== props.modelValue) emit('update:modelValue', v); el.focus() }
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
     ...(props.title ? [{ separator: true as const, heading: props.title }] : []),
-    ...props.options.map(o => ({ label: o.label, labelStyle: o.labelStyle, checked: o.value === props.modelValue, action: () => { pick(o.value) } }))
+    ...props.options.map(o => ({ label: o.label, icon: o.icon, labelStyle: o.labelStyle, checked: o.value === props.modelValue, action: () => { pick(o.value) } }))
   ])
 }
 </script>
