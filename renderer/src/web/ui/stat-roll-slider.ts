@@ -52,5 +52,7 @@ export function leftClickEnd (k: number, range: SliderRange, bounds: { min: numb
   const [min, max] = range
   if (typeof min !== 'number' || typeof max !== 'number') return 'min'
   const h = handleAt(range, bounds)
+  // Stacked handles (min = max): the side clicked says which end, so neither is lost.
+  if (h.min === h.max) return k > h.max ? 'max' : 'min'
   return Math.abs(k - h.max) < Math.abs(k - h.min) ? 'max' : 'min'
 }

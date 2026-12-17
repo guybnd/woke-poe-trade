@@ -1,5 +1,5 @@
 // The roll bar (Guy, 2026-12-17). A right-click on it sets the max: the bar is only
-// 10 px tall, so a right-click on its numbers or just above it used to open the
+// 10 px tall, so a right-click on its numbers or just off it used to open the
 // row's menu instead. Now the whole strip takes it. Both ends also get a grab
 // handle you drag with the left button (pick B). PoE 1 and PoE 2.
 import type { Locator } from '@playwright/test'
@@ -29,9 +29,10 @@ async function rollBar (overlay: Overlay, shot: string) {
   await expect(menu).toHaveCount(0)
   await expect(bar).toHaveAttribute('data-max', top)
 
-  // 2 px above the bar, a third of the way along: still the bar, not the row's menu.
+  // 5 px below the bar, a third of the way along: in the strip's extra room, still
+  // the bar, not the row's menu.
   const box = (await track.boundingBox())!
-  await page.mouse.move(box.x + box.width / 3, box.y - 2)
+  await page.mouse.move(box.x + box.width / 3, box.y + box.height + 5)
   await page.mouse.down({ button: 'right' })
   await page.mouse.up({ button: 'right' })
   await expect(menu).toHaveCount(0)
@@ -59,13 +60,13 @@ async function rollBar (overlay: Overlay, shot: string) {
   await expect(menu).toBeVisible()
 }
 
-test('poe1: the roll bar takes a right-click on its numbers or just above it, and drags by its handles', async ({ overlay }) => {
+test('poe1: the roll bar takes a right-click on its numbers or just below it, and drags by its handles', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-tiers.txt')
   await rollBar(overlay, 'roll bar poe1')
 })
 
-test('poe2: the roll bar takes a right-click on its numbers or just above it, and drags by its handles', async ({ overlay }) => {
+test('poe2: the roll bar takes a right-click on its numbers or just below it, and drags by its handles', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('RareRingResLife'))

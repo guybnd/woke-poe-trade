@@ -29,7 +29,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, computed, PropType, shallowRef } from 'vue'
+import { defineComponent, computed, onBeforeUnmount, PropType, shallowRef } from 'vue'
 import { SliderEnd, editRange, handleAt, leftClickEnd, sliderEnd, sliderValueAt } from './stat-roll-slider'
 import { catalystBands, onlyCatalysed } from './catalyst-zone'
 
@@ -113,6 +113,16 @@ export default defineComponent({
       dirty.value = null
     }
 
+    // A row gone mid-drag (a new price check) leaves no listener, class or edit behind.
+    onBeforeUnmount(() => {
+      if (!dragging) return
+      dragging = false
+      document.documentElement.classList.remove('w-drag-ew')
+      setTimeout(() => document.removeEventListener('contextmenu', swallowMenu, true), 0)
+      document.removeEventListener('mousemove', handleMousemove)
+      document.removeEventListener('mouseup', removeMousemove)
+      window.removeEventListener('blur', removeMousemove)
+    })
     const shown = computed(() => dirty.value ?? props.modelValue)
     return {
       rootEl,
@@ -137,11 +147,12 @@ export default defineComponent({
         if (end === 'min') {
           // The left button: a grabbed handle's end, else the nearer handle's.
           const grabbed = (e.target as HTMLElement).closest<HTMLElement>('[data-end]')?.dataset.end
-          if (grabbed === 'min' || grabbed === 'max') end = grabbed
-          else {
-            const rect = rootEl.value.getBoundingClientRect()
-            end = leftClickEnd(Math.max(0, Math.min((e.clientX - rect.x) / rect.width, 1)), props.modelValue, props.bounds)
-          }
+          const rect = rootEl.value.getBoundingClientRect()
+          const k = Math.max(0, Math.min((e.clientX - rect.x) / rect.width, 1))
+          const h = handleAt(props.modelValue, props.bounds)
+          // Two handles on one spot: the side of the stack you grab picks the end.
+          if ((grabbed === 'min' || grabbed === 'max') && h.min !== h.max) end = grabbed
+          else end = leftClickEnd(k, props.modelValue, props.bounds)
         }
         dragging = true
         if (end === 'max') document.addEventListener('contextmenu', swallowMenu, true)
@@ -164,10 +175,10 @@ export default defineComponent({
   display: flex;
   align-items: center;
   gap: 6px;
-  /* A taller target than it looks: 6 px more above and below, given back by
-     the margin so nothing around it moves. */
-  padding: 6px 0;
-  margin-top: -6px;
+  /* A taller target than it looks, given back by the margin so nothing moves:
+     2 px above (the mod's text sits just over it), 6 px below. */
+  padding: 2px 0 6px;
+  margin-top: -2px;
   margin-bottom: -6px;
   cursor: pointer;
   min-width: 6rem;

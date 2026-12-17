@@ -84,6 +84,9 @@ describe('roll bar', () => {
     // With one end set, a left click sets the min, as it always did.
     expect(leftClickEnd(0.9, [20, undefined], bounds)).toBe('min')
     expect(leftClickEnd(0.9, [undefined, 50], bounds)).toBe('min')
+    // Stacked handles: the side clicked, so neither end is lost.
+    expect(leftClickEnd(0.6, [40, 40], bounds)).toBe('max')
+    expect(leftClickEnd(0.2, [40, 40], bounds)).toBe('min')
   })
 })
 
