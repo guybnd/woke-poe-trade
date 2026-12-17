@@ -2,12 +2,15 @@
 // in both games, with their real rows, so the item tooltip gate sees them.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
 async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ game, widgets: [] })
+  // PoE 2's prices from real poe.ninja replies (poe2-world.ts), for the history card.
+  if (game === 'poe2') await routePoe2(overlay)
+  await overlay.boot({ game, widgets: [], ...game === 'poe2' ? { patch: poe2League } : {} })
   const panel = overlay.widget('woke-search')
   const box = panel.getByRole('textbox', { name: 'Search', exact: true })
   await expect(async () => {
@@ -27,7 +30,7 @@ test('PoE 2: dps, xp, history, compare', async ({ overlay }) => {
   const show = await palette(overlay, 'poe2')
   await show('dps 45-87 1.5', '99.0 DPS')
   await show('xp 92 t15', 'Level 92 in tier 15')
-  await show('divine orb history', 'Divine Orb, this week')
+  await show('exalted orb history', 'Exalted Orb, this week')
   await show('ab aeterno vs atziri\'s disdain', /^Ab Aeterno vs /)
 })
 
