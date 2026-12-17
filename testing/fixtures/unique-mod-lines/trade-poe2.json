@@ -551,7 +551,7 @@
 ["explicit.stat_2308632835","#% increased Reservation Efficiency of Skills which create Undead Minions"],
 ["explicit.stat_1137305356","Small Passive Skills in Radius also grant #% increased Spell Damage"],
 ["explicit.stat_933768533","#% increased Global Armour, Evasion and Energy Shield per Socket filled"],
-["explicit.stat_175767143","Every 4 seconds, Recover 4 Life for every # Life Recovery per second from Regeneration"],
+["explicit.stat_2262081212","Every 4 seconds, Recover 4 Life for every 0.5 Life Recovery per second from Regeneration"],
 ["explicit.stat_911712882","#% increased Maximum Mana per Socket filled"],
 ["explicit.stat_3665922113","Small Passive Skills in Radius also grant #% increased maximum Energy Shield"],
 ["explicit.stat_313223231","#% increased Rarity of Items found per Socket filled"],
