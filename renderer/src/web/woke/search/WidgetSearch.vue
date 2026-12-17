@@ -713,8 +713,8 @@ function commandEntries (): ActionEntry[] {
       add(w, 'Map scan on or off', 'scanHotkey', scanHotkeyTarget(w.wmId))
       add(w, 'Map scan: rolling mode on or off', 'scanRollHotkey', rollHotkeyTarget(w.wmId))
     } else if (w.wmType === RUNESHAPE_SCAN_TYPE && isPoe2Data()) {
-      add(w, 'Runeshape scan on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
-      add(w, 'Runeshape: new run', 'resetHotkey', runeshapeHotkeyTarget(w.wmId, 'reset'))
+      add(w, 'Expedition Solver on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
+      add(w, 'Expedition Solver: new run', 'resetHotkey', runeshapeHotkeyTarget(w.wmId, 'reset'))
     } else if (w.wmType === ESSENCE_SCAN_TYPE) {
       add(w, 'Essence scan on or off', 'hotkey', essenceHotkeyTarget(w.wmId))
       add(w, 'Read every essence once', 'onceHotkey', essenceOnceTarget(w.wmId))
@@ -1646,7 +1646,7 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     if (!e.repeat) openTrade(itemEntry()!)
   } else if (craftKeyNow.value && pressedKeys(e) === sortKeys(craftKeyNow.value)) {
-    // The Craft key (Alt + V): Craft on the picked item, as in game.
+    // The Craft key (Alt + C): Craft on the picked item, as in game.
     e.preventDefault()
     if (!e.repeat) craftSelected(keyboardPoint())
   } else if (e.key === 'Enter' && e.ctrlKey && itemEntry()) {

@@ -11,7 +11,7 @@ async function open (overlay: Overlay, fixture: string, game: 'poe1' | 'poe2') {
   await overlay.page.route('**/web.poecdn.com/**', route => route.fulfill({ body: PNG, contentType: 'image/png' }))
   await overlay.boot(game === 'poe2' ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem(fixture, 'Alt + V')
+  await overlay.copyItem(fixture, 'Alt + C')
   const win = overlay.widget('woke-craft')
   await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
   // The card, not just the window: tests count its mods next.
@@ -98,7 +98,7 @@ for (const [game, fixture, unid] of [
   test(`Craft, ${game}: an unidentified item asks to be identified`, async ({ overlay }) => {
     await overlay.boot(game === 'poe2' ? { game } : {})
     await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-    await overlay.copyItem(unid, 'Alt + V')
+    await overlay.copyItem(unid, 'Alt + C')
     const win = overlay.widget('woke-craft')
     await expect(win).toContainText('Identify it first', SLOW)
     await expect(win.locator('[data-craft-card]')).toHaveCount(0)

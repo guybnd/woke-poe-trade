@@ -50,7 +50,7 @@ import { HIGH_VALUE_WEIGHT, RUNES, runeIconUrl, runeWeight } from './runes'
 import type { RuneshapeScanWidget } from './widget'
 
 export default defineComponent({
-  name: 'Runeshape scan',
+  name: 'Expedition Solver',
   components: { WHotkeyCell, WToggle, WInfo },
   props: configProp<RuneshapeScanWidget>(),
   setup (props) {

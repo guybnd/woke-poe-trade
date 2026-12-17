@@ -19,7 +19,9 @@ import { MEGALO_TYPE, initMegaloWidget } from './woke/megalo/widget'
 import { FORBIDDEN_TYPE, initForbiddenWidget } from './woke/forbidden/widget'
 import { SCRYING_TYPE, initScryingWidget } from './woke/scrying/widget'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './woke/watchers-eye/widget'
-import { CRAFT_TYPE, initCraftWidget } from './woke/craft/widget'
+import { CRAFT_TYPE, initCraftWidget, moveCraftKey } from './woke/craft/widget'
+import type { CraftWidget } from './woke/craft/widget'
+import { keysTakenOutsideScans, moveToScanKey, SCAN_TYPES } from './woke/shared/scan-key'
 import { SEARCH_TYPE, initSearchWidget, moveSearchKey } from './woke/search/widget'
 import type { SearchWidget } from './woke/search/widget'
 import { moveStashSearchToLibrary } from './woke/regex-library/apt-import'
@@ -629,6 +631,24 @@ function upgradeConfig (_config: Config): Config {
   if (!modules.woke?.runeshapeScanSeeded && isModuleOn(modules, 'runeshape-scan')) {
     addRuneshapeScanWidget(config, `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
     ensureWokeConfig(modules).woke.runeshapeScanSeeded = true
+  }
+  // woke: Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17).
+  // Old default keys move once; a key you set yourself stays.
+  {
+    const priceKey = `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`
+    const craft = config.widgets.find(w => w.wmType === CRAFT_TYPE) as unknown as CraftWidget | undefined
+    const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as unknown as { craftOfExileKey: string | null }
+    if (craft && itemCheck) {
+      const others = { ...config, widgets: config.widgets.filter(w => w !== craft as unknown) }
+      const taken = [...JSON.stringify(others).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
+      taken.push(priceKey)
+      moveCraftKey(craft, itemCheck, taken)
+    }
+    const takenByOthers = keysTakenOutsideScans(config, [priceKey])
+    for (const w of config.widgets) {
+      if (!SCAN_TYPES.includes(w.wmType)) continue
+      moveToScanKey(w as unknown as { hotkey: string | null, keyMoved?: boolean }, w.wmType === 'woke-essence-scan' ? 'Alt + E' : 'Alt + U', takenByOthers)
+    }
   }
   // woke: map mod ratings follow mods the game has reworded.
   for (const w of config.widgets as Array<{ wmType: string, profiles?: Array<{ ratings?: Record<string, ModRating> }> }>) {

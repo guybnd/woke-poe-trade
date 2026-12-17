@@ -1,0 +1,74 @@
+// Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17): fresh
+// installs get them, old default keys move once, keys you set stay.
+import { describe, it, expect } from 'vitest'
+import { initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
+import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
+import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
+import { SCAN_KEY, keysTakenOutsideScans, moveToScanKey } from '@/web/woke/shared/scan-key'
+
+describe('the crafter on Alt + C', () => {
+  it('is Alt + C on a fresh install', () => {
+    expect(initCraftWidget(1).hotkey).toBe('Alt + C')
+  })
+
+  it('moves off the old Alt + V once, taking Alt + C from Craft of Exile', () => {
+    const craft = { ...initCraftWidget(1), hotkey: 'Alt + V' }
+    const itemCheck = { craftOfExileKey: 'Alt + C' as string | null }
+    moveCraftKey(craft, itemCheck, ['Alt + C'])
+    expect(craft.hotkey).toBe('Alt + C')
+    expect(itemCheck.craftOfExileKey).toBeNull()
+    // Once only: setting it back to Alt + V later stays.
+    craft.hotkey = 'Alt + V'
+    moveCraftKey(craft, itemCheck, [])
+    expect(craft.hotkey).toBe('Alt + V')
+  })
+
+  it('stays on Alt + V when another tool already uses Alt + C', () => {
+    const craft = { ...initCraftWidget(1), hotkey: 'Alt + V' }
+    moveCraftKey(craft, { craftOfExileKey: null }, ['Alt + C'])
+    expect(craft.hotkey).toBe('Alt + V')
+  })
+
+  it('leaves a key you chose', () => {
+    const craft = { ...initCraftWidget(1), hotkey: 'Ctrl + K' }
+    moveCraftKey(craft, { craftOfExileKey: null }, [])
+    expect(craft.hotkey).toBe('Ctrl + K')
+  })
+})
+
+describe('the scans on Alt + V', () => {
+  it('both get Alt + V on a fresh install: they never run in the same game', () => {
+    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + C' }] as unknown[] }
+    addEssenceScanWidget(config, 'Ctrl + D')
+    addRuneshapeScanWidget(config, 'Ctrl + D')
+    const keys = (config.widgets as Array<{ wmType: string, hotkey: string | null }>).map(w => [w.wmType, w.hotkey])
+    expect(keys).toEqual([['woke-craft', 'Alt + C'], ['woke-essence-scan', SCAN_KEY], ['woke-runeshape-scan', SCAN_KEY]])
+  })
+
+  it('a fresh scan skips Alt + V when another tool uses it', () => {
+    const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + V' }] as unknown[] }
+    addRuneshapeScanWidget(config, null)
+    expect((config.widgets[1] as { hotkey: string | null }).hotkey).toBeNull()
+  })
+
+  it('old defaults move once (Essence Alt + E, Runeshape Alt + U); a chosen key stays', () => {
+    const essence = { hotkey: 'Alt + E' as string | null }
+    const rune = { hotkey: 'Alt + U' as string | null }
+    const mine = { hotkey: 'Ctrl + F2' as string | null }
+    moveToScanKey(essence, 'Alt + E', [])
+    moveToScanKey(rune, 'Alt + U', [])
+    moveToScanKey(mine, 'Alt + E', [])
+    expect([essence.hotkey, rune.hotkey, mine.hotkey]).toEqual(['Alt + V', 'Alt + V', 'Ctrl + F2'])
+    const busy = { hotkey: 'Alt + E' as string | null }
+    moveToScanKey(busy, 'Alt + E', ['Alt + V'])
+    expect(busy.hotkey).toBe('Alt + E')
+  })
+
+  it('counts every key but the scans\' own as taken', () => {
+    const config = { widgets: [{ wmType: 'woke-essence-scan', hotkey: 'Alt + V' }, { wmType: 'woke-craft', hotkey: 'Alt + C' }] }
+    const taken = keysTakenOutsideScans(config, ['Ctrl + D', null])
+    expect(taken).toContain('Alt + C')
+    expect(taken).toContain('Ctrl + D')
+    expect(taken).not.toContain('Alt + V')
+  })
+})

@@ -85,7 +85,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Mapping | Map mods | Danger strip on price check, map regex, and map scan (reads hovered maps on screen) |
 | Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
 | Mapping | Death recap | Where you died, and the mods of maps you checked |
-| Mapping | Runeshape scan | PoE 2: marks the gilded runes worth carrying and rates Island Rumours |
+| Mapping | Expedition Solver | PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
 | Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |
 | Mapping | Atlas strategies | Atlas tree, Threads and regex per strategy |
@@ -99,7 +99,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Builds & trade | Trade searches | Saved trade site searches |
 | Builds & trade | Trades | Trade whispers, quick replies and a sales log |
 | Builds & trade | Megalomaniac searcher | A trade search for the Megalomaniac notables your build wants |
-| Builds & trade | Craft | Hover an item and press Alt + V: its tiers, free slots, and what each currency, essence and omen can add, with chances |
+| Builds & trade | Craft | Hover an item and press Alt + C: its tiers, free slots, and what each currency, essence and omen can add, with chances |
 | Builds & trade | Watcher's Eye finder | Every Watcher's Eye mod for the auras you run, picked and priced in one search |
 | Builds & trade | Forbidden pair finder | The Forbidden Flame and Flesh notables your class can take, with what each pair costs |
 | Builds & trade | Regex library | Saved stash search strings |

@@ -111,7 +111,7 @@ export const DOCK_NAMES: Record<string, string> = {
   'boss-runs': 'Boss runs',
   'map-scan': 'Map scan',
   'essence-scan': 'Essence scan',
-  'runeshape-scan': 'Runeshape scan',
+  'runeshape-scan': 'Expedition Solver',
   'trade-live': 'Live search',
   'atlas': 'Atlas strategy',
   'regex-library': 'Regex library',

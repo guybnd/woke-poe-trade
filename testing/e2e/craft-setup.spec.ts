@@ -80,7 +80,7 @@ for (const [game, type, sub, base, other, only] of [
 
 test('Craft setup on a hovered PoE 1 rare: Magic drops mods, Back to my item undoes it', async ({ overlay }) => {
   await overlay.boot()
-  await overlay.copyItem('items/rare-body-armour-tiers.txt', 'Alt + V')
+  await overlay.copyItem('items/rare-body-armour-tiers.txt', 'Alt + C')
   const craft = overlay.widget('woke-craft')
   const card = craft.locator('[data-craft-card]')
   await expect(card).toContainText('Doom Shell', SLOW)

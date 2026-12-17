@@ -584,7 +584,7 @@ onMounted(() => { if (!props.press) load() })
 interface BaseCtx { pool: ModPool, copy: string, weapon: WeaponBase | null, defence: DefenceBase | null, itemClass: string }
 const ctxs = new Map<string, BaseCtx>()
 let extrasClass = ''
-// The copy last pressed: Alt + V on it again carries on, even after a base change.
+// The copy last pressed: Alt + C on it again carries on, even after a base change.
 let lastPress = ''
 function applyCtx (c: BaseCtx) {
   pool.value = c.pool
@@ -595,7 +595,7 @@ function applyCtx (c: BaseCtx) {
 }
 
 async function read (p: CraftPress) {
-  // The same item again (Alt + V after closing): carry on where it was left.
+  // The same item again (Alt + C after closing): carry on where it was left.
   if (p.clipboard === lastPress && steps.value.length) return
   loadError.value = false
   notCraftable.value = null

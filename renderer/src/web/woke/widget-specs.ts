@@ -144,7 +144,7 @@ export const widgetEssenceScanSpec = {
 export const widgetRuneshapeScanSpec = {
   type: RUNESHAPE_SCAN_TYPE,
   instances: 'multi',
-  trNameKey: 'Runeshape scan'
+  trNameKey: 'Expedition Solver'
 } satisfies WidgetSpec
 
 export const widgetLabGemsSpec = {

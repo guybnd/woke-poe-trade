@@ -1,6 +1,7 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { MEDS } from './essences'
 import { sortKeys } from '../loot-filter/hotkey-match'
+import { SCAN_KEY, keysTakenOutsideScans } from '../shared/scan-key'
 
 export const ESSENCE_SCAN_TYPE = 'woke-essence-scan'
 
@@ -8,6 +9,8 @@ export interface EssenceScanWidget extends Widget {
   anchor: Anchor
   // Toggles scan mode on and off.
   hotkey: string | null
+  // Moved from the old default (Alt + E) to the shared scan key, once.
+  keyMoved?: boolean
   // Reads every essence label on screen once.
   onceHotkey: string | null
   // Essence types that make a monolith worth corrupting.
@@ -47,7 +50,7 @@ export function initEssenceScanWidget (w: EssenceScanWidget) {
   // The panel shows with the overlay open; while you play, its dock icon does.
   w.wmFlags = ['invisible-on-blur']
   w.anchor = { pos: 'tr', x: 98, y: 30 }
-  w.hotkey = 'Alt + E'
+  w.hotkey = SCAN_KEY
   w.onceHotkey = null
   w.flagTypes = [...MEDS]
   w.valueAlertChaos = 50
@@ -61,6 +64,7 @@ export function initEssenceScanWidget (w: EssenceScanWidget) {
 export function seedEssenceScanWidget (wmId: number, taken: string[] = []): EssenceScanWidget {
   const w = { wmId, wmType: ESSENCE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as EssenceScanWidget
   initEssenceScanWidget(w)
+  w.keyMoved = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
   return w
@@ -70,8 +74,7 @@ export function seedEssenceScanWidget (wmId: number, taken: string[] = []): Esse
 // `priceCheckKey` is the price check's held + pressed key, kept out of reach.
 export function addEssenceScanWidget<W extends object> (config: { widgets: W[] }, priceCheckKey: string | null): boolean {
   if (config.widgets.some(w => (w as unknown as Widget).wmType === ESSENCE_SCAN_TYPE)) return false
-  const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
-  if (priceCheckKey) taken.push(priceCheckKey)
+  const taken = keysTakenOutsideScans(config, [priceCheckKey])
   const wmId = Math.max(0, ...config.widgets.map(w => (w as unknown as Widget).wmId)) + 1
   config.widgets.push(seedEssenceScanWidget(wmId, taken) as unknown as W)
   return true

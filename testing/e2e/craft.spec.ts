@@ -1,4 +1,4 @@
-// Craft (Alt + V): the hovered item as a game tooltip, every mod its kind of
+// Craft (Alt + C): the hovered item as a game tooltip, every mod its kind of
 // gear has (on it, can roll with chances, blocked with why), and pressing a
 // currency for one real result, with undo. Real items from each game.
 import { test, expect, type Overlay } from './harness'
@@ -19,7 +19,7 @@ async function roomy (overlay: Overlay, win: ReturnType<Overlay['widget']>) {
 async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
   await overlay.boot(game ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem(fixture, 'Alt + V')
+  await overlay.copyItem(fixture, 'Alt + C')
   const win = overlay.widget('woke-craft')
   await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
   return win
@@ -281,7 +281,7 @@ test('Craft, PoE 2: a corrupted unique takes a Vaal Cultivation Orb; one that is
 test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2' })
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem('poe2/RareMap.txt', 'Alt + V')
+  await overlay.copyItem('poe2/RareMap.txt', 'Alt + C')
   const win = overlay.widget('woke-craft')
   await expect(win).toContainText('No mod list for Waystones yet.', SLOW)
   await expect(win.locator('[data-craft-card]')).toHaveCount(0)
@@ -290,7 +290,7 @@ test('Craft, PoE 2: a waystone has no mod list, and says so', async ({ overlay }
 test('Craft, PoE 1: a rare map has no mod list, and says so', async ({ overlay }) => {
   await overlay.boot()
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
-  await overlay.copyItem('items/map-rare-t16.txt', 'Alt + V')
+  await overlay.copyItem('items/map-rare-t16.txt', 'Alt + C')
   const win = overlay.widget('woke-craft')
   await expect(win).toContainText('No mod list for Maps yet.', SLOW)
   await expect(win.locator('[data-craft-card]')).toHaveCount(0)
@@ -393,7 +393,7 @@ test('Craft, PoE 2: a new item drops the Architect\'s Orb kept from a corrupted 
   // Guy, 16 Dec: a new item opened on the Architect's outcomes until a Vaal Orb was pressed.
   // Back in game, as closing the window would leave it.
   overlay.app.focusGame(true)
-  await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + V')
+  await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + C')
   await expect(card).toContainText('Glyph Turn', SLOW)
   await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
   await expect(win.locator('[data-craft-outcomes]')).toHaveCount(0)
@@ -410,7 +410,7 @@ test('Craft, PoE 1: a new item drops a currency it doesn\'t take', async ({ over
   await overlay.page.keyboard.press('Escape')
   // Back in game, as closing the window would leave it.
   overlay.app.focusGame(true)
-  await overlay.copyItem('items/magic-ring.txt', 'Alt + V')
+  await overlay.copyItem('items/magic-ring.txt', 'Alt + C')
   await expect(win.locator('[data-craft-card]')).toContainText('Ring', SLOW)
   await expect(win.locator('[data-craft-action="exalt"]')).toHaveCount(0)
   await expect(win.locator('[data-craft-picked]')).toHaveCount(0)

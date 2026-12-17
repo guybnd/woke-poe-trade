@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <DockItem :menu="dockMenu" id="runeshape-scan" title="Runeshape scan" :show="running || paused || !!message || carriedRunes.length > 0"
+    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="running || paused || !!message || carriedRunes.length > 0"
       :game-click="running ? undefined : startFromIcon"
       :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
@@ -23,7 +23,7 @@
         <div v-else class="w-faint text-xs px-3 pb-2">None yet.<template v-if="config.carryHotkey"> Hover a gilded rune and press <WKbd :keys="config.carryHotkey" />.</template></div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Runeshape scan'" icon="runeshape" width="19rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="19rem">
       <template #actions>
         <span :class="[$style.led, { [$style.on]: running }]" />
         <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle">{{ running ? 'Stop' : 'Start' }}</WButton>
@@ -61,7 +61,7 @@
             :class="[$style.mark, $style[k.mark], { [$style.pick]: k.topPick }]" :style="rectStyle(k.rect)"
             :data-rune="k.runeId ?? 'unknown'" :data-mark="k.mark" :title="runeTitle(k)">
             <span v-if="k.topPick" :class="$style.star"><i class="fas fa-star" /></span>
-            <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Runeshape scan panel">?</span>
+            <span v-else-if="!k.runeId" :class="$style.unknown" title="Not named yet: name it in the Expedition Solver panel">?</span>
           </div>
           <div v-if="config.showPrices && row.reward" :class="$style.priceChip" :style="chipStyle(row.textRect)" data-testid="runeshape-price" :data-priced="row.price != null"
             v-item-tip="{ name: row.reward.name }">

@@ -946,7 +946,7 @@ test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
   await backdrop(overlay, 'landing/screenshot-0025.jpg')
   const cursor = cursorOf('essence-real-25')
   await overlay.moveMouse(cursor.x, cursor.y)
-  await overlay.pressHotkey('Alt + E')
+  await overlay.pressHotkey('Alt + V')
   const card = overlay.page.getByText('Corrupt', { exact: true }).filter({ visible: true })
   await expect(card).toBeVisible({ timeout: 20_000 })
   await saveAround(overlay, 'hl-essence-scan', [card], 1280)

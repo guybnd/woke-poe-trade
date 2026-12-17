@@ -11,7 +11,7 @@ export { craftsCopy, craftsEntry, entryText } from './copy-text'
 /** Whether the Craft tool is on (its module switched on in Settings). */
 export const craftOn = () => isWidgetTypeOn(AppConfig(), CRAFT_TYPE)
 
-/** The Craft key, as the player set it ("Alt + V"); null when they cleared it. */
+/** The Craft key, as the player set it ("Alt + C"); null when they cleared it. */
 export function craftKey (): string | null {
   const w = AppConfig<CraftWidget>(CRAFT_TYPE)
   return w ? w.hotkey : CRAFT_DEFAULT_KEY

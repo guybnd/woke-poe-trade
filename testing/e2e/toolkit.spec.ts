@@ -4,7 +4,7 @@
 import { test, expect } from './harness'
 import { MODULES } from './woke-modules'
 
-// PoE 1's tools: the boot is PoE 1, which hides PoE 2-only ones (Runeshape scan).
+// PoE 1's tools: the boot is PoE 1, which hides PoE 2-only ones (Expedition Solver).
 const WIDGET_TYPES = MODULES.filter(m => !m.games || m.games.includes('poe1')).flatMap(m => m.widgetTypes)
 
 test('every module\'s widget mounts and shows without errors', async ({ overlay }) => {
@@ -32,7 +32,7 @@ test('a module switched off: no widget, no hotkeys', async ({ overlay, fakeApp }
   })
   await expect(overlay.widget('woke-essence-scan')).toBeAttached()
   await expect(overlay.widget('woke-map-mods')).not.toBeAttached()
-  await expect.poll(() => fakeApp.registeredHotkeys()).toContain('Alt+E')
+  await expect.poll(() => fakeApp.registeredHotkeys()).toContain('Alt+V')
   const keys = fakeApp.registeredHotkeys()
   expect(keys).not.toContain('Alt+S') // map scan
   expect(keys).not.toContain('Alt+R') // map scan rolling

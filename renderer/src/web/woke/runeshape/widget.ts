@@ -4,6 +4,7 @@
 // carried runes live on the widget.
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { sortKeys } from '../loot-filter/hotkey-match'
+import { SCAN_KEY, keysTakenOutsideScans } from '../shared/scan-key'
 
 export const RUNESHAPE_SCAN_TYPE = 'woke-runeshape-scan'
 
@@ -11,6 +12,8 @@ export interface RuneshapeScanWidget extends Widget {
   anchor: Anchor
   // Turns the scan on and off.
   hotkey: string | null
+  // Moved from the old default (Alt + U) to the shared scan key, once.
+  keyMoved?: boolean
   // Marks the gilded rune under the mouse as carried this run (or unmarks it).
   carryHotkey: string | null
   // Forgets the carried runes: a new run.
@@ -37,10 +40,10 @@ export function parseRuneshapeHotkeyTarget (target: string): { id: number, what:
 }
 
 export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
-  w.wmTitle = 'Runeshape scan'
+  w.wmTitle = 'Expedition Solver'
   w.wmFlags = ['invisible-on-blur']
   w.anchor = { pos: 'tr', x: 98, y: 30 }
-  w.hotkey = 'Alt + U'
+  w.hotkey = SCAN_KEY
   w.carryHotkey = 'Alt + G'
   w.resetHotkey = 'Ctrl + Alt + G'
   w.weights = {}
@@ -54,6 +57,7 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
 export function seedRuneshapeScanWidget (wmId: number, taken: string[] = []): RuneshapeScanWidget {
   const w = { wmId, wmType: RUNESHAPE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as RuneshapeScanWidget
   initRuneshapeScanWidget(w)
+  w.keyMoved = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
   if (w.carryHotkey && used.has(sortKeys(w.carryHotkey))) w.carryHotkey = null
@@ -64,8 +68,7 @@ export function seedRuneshapeScanWidget (wmId: number, taken: string[] = []): Ru
 // Puts a seeded widget on `config` when there's none. Returns whether it did.
 export function addRuneshapeScanWidget<W extends object> (config: { widgets: W[] }, priceCheckKey: string | null): boolean {
   if (config.widgets.some(w => (w as unknown as Widget).wmType === RUNESHAPE_SCAN_TYPE)) return false
-  const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
-  if (priceCheckKey) taken.push(priceCheckKey)
+  const taken = keysTakenOutsideScans(config, [priceCheckKey])
   const wmId = Math.max(0, ...config.widgets.map(w => (w as unknown as Widget).wmId)) + 1
   config.widgets.push(seedRuneshapeScanWidget(wmId, taken) as unknown as W)
   return true
