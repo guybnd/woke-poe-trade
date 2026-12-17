@@ -208,6 +208,14 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
           let cut = ''
           for (let n = walker.nextNode(), i = 0; n && i < 300; n = walker.nextNode(), i++) {
             if (!n.nodeValue?.trim() || !n.parentElement || !visible(n.parentElement)) continue
+            // Text an inner box already cuts (an ellipsis line, a scroller) isn't cut by this one:
+            // that inner box is audited by itself. A resizable window's edge sits 3px outside it,
+            // so without this every long ellipsis line read as cut by the window.
+            let inner = false
+            for (let p: Element | null = n.parentElement; p && p !== el; p = p.parentElement) {
+              if (getComputedStyle(p).overflowX !== 'visible') { inner = true; break }
+            }
+            if (inner) continue
             const range = document.createRange()
             range.selectNodeContents(n)
             const t = range.getBoundingClientRect()
