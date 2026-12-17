@@ -5,7 +5,7 @@
     <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
     <div v-else ref="box" :class="$style.map">
       <canvas ref="base" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`" />
-      <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
+      <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
         @wheel.prevent="zoom" @mousedown="startPan" @mousemove="moved" @mouseleave="left" @dblclick="fit" />
     </div>
   </div>
@@ -50,7 +50,7 @@
     <div v-else :class="$style.wrap">
       <div ref="box" :class="$style.map">
         <canvas ref="base" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`" />
-        <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
+        <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
           @wheel.prevent="zoom" @mousedown="startPan" @mousemove="moved" @mouseleave="left" @dblclick="fit" />
       </div>
       <div v-if="sideOpen" :class="$style.side">

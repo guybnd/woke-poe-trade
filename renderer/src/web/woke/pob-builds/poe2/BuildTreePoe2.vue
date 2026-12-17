@@ -6,7 +6,7 @@
     <div v-else ref="box" :class="$style.map">
       <canvas ref="base" :class="$style.layer" aria-hidden="true" />
       <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
-        :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
+        :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
         @wheel.prevent="wheel" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
     </div>
   </div>
@@ -48,7 +48,7 @@
         <canvas ref="base" :class="$style.layer" aria-hidden="true" />
         <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
           :data-art="art ? 'ready' : 'none'" :data-middle="middleState"
-          :style="{ cursor: panning ? 'grabbing' : hovered ? 'pointer' : 'grab' }"
+          :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
           @wheel.prevent="wheel" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
       </div>
       <div v-if="sideOpen" :class="$style.side">

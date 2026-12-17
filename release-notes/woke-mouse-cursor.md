@@ -1,0 +1,1 @@
+- One game-style cursor across the whole overlay: no more Windows hand flicking in on some rows, and clickable things glow gold on hover. Roll boxes in the price check scroll past the item's tier, up to the mod's best tier.

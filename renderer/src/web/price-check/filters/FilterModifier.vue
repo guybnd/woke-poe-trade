@@ -56,12 +56,12 @@
               @click.stop="catalyst!.toggle()">Q{{ qTag }}</button>
             <img v-for="img of rollTags"
               :class="$style.rollTag" :src="img">
-            <div class="flex gap-x-px" :class="$style.nums">
-              <input :class="[$style['rollInput'], 'w-roll-input', { 'w-poe-drag': poe, [$style.catOnly]: catOnly === 'above', 'w-roll-cat': catOnly === 'above' }]" :placeholder="t('min')" :title="minTitle" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
+            <div class="flex gap-x-px" :class="$style.nums" @pointerenter="loadWheelTop">
+              <input :class="[$style['rollInput'], 'w-roll-input', { 'w-poe-drag': poe, [$style.catOnly]: catOnly === 'above', 'w-roll-cat': catOnly === 'above' }]" :placeholder="t('min')" :title="minTitle" :min="roll?.bounds?.min" :max="rollMax" :step="changeStep" type="number"
                 ref="inputMinEl"
                 v-model.number="inputMin" :data-wheel-from="roll?.default.min" @focus="inputFocus($event, 'min')" @input="wheeled"
                 v-on="minDrag ?? {}">
-              <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :title="maxTitle" :min="roll?.bounds?.min" :max="roll?.bounds?.max" :step="changeStep" type="number"
+              <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :title="maxTitle" :min="roll?.bounds?.min" :max="rollMax" :step="changeStep" type="number"
                 ref="inputMaxEl"
                 v-model.number="inputMax" :data-wheel-from="roll?.default.max" @focus="inputFocus($event, 'max')" @input="wheeled">
               <!-- woke: keep the line, drop its numbers: one click on hover (Guy, timeless jewel thread).
@@ -211,6 +211,17 @@ export default defineComponent({
     const qTag = computed(() => catalyst?.filter.value ? tagQuality(props.filter, catalyst.filter.value) : undefined)
     const qOn = computed(() => catalyst?.filter.value?.disabled === false)
     // woke: the search leaves out every item without catalyst quality (Guy's pick B).
+    // woke: the wheel runs past this copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
+    const wheelMax = ref<number | null>(null)
+    let wheelAsked: StatFilter | null = null
+    function loadWheelTop () {
+      if (wheelAsked === props.filter) return
+      const f = wheelAsked = props.filter
+      wheelMax.value = null
+      import('@/web/woke/price-insight/mod-tip').then(m => m.wheelTop(props.item, f)).then(top => { if (wheelAsked === f) wheelMax.value = top }).catch(() => {})
+    }
+    const rollMax = computed(() => wheelMax.value ?? props.filter.roll?.bounds?.max)
+
     const catOnly = computed(() => props.filter.roll && !props.filter.disabled
       ? onlyCatalysed(props.filter.roll.min, props.filter.roll.max, props.filter.roll.plain, props.filter.roll.bounds)
       : undefined)
@@ -409,6 +420,8 @@ export default defineComponent({
     const tierSpot = computed(() => props.filter.tradeId[0] === 'item.base_percentile' ? 'base-percentile' : mayHaveTiers(props.filter) ? 'mod-tiers' : undefined)
 
     return {
+      rollMax,
+      loadWheelTop,
       modTipEnter,
       modTipEnterNow,
       modTipLeave,

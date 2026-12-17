@@ -456,7 +456,17 @@
    "renderer/src/parser/",
    "renderer/src/web/overlay/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/ui/theme.css"
+   "renderer/src/web/woke/ui/theme.css",
+   "renderer/scripts/postcss-game-cursor.cjs",
+   "renderer/package.json",
+   "renderer/src/web/woke/price-insight/poe-mode.css"
+  ],
+  "roll-wheel-past-tier.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/number-wheel.ts",
+   "renderer/src/web/woke/ui/tooltip/mod-tiers.ts"
   ],
   "mod-tip.spec.ts": [
    "renderer/src/parser/",

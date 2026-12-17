@@ -232,3 +232,16 @@ async function eldritchTip (item: ParsedItem, f: StatFilter): Promise<ModTip | n
     mine: found.mine.rank
   }
 }
+
+/** How high a price check roll box's wheel may go (WOKEPOET-1039): the top of
+ *  the mod's best tier, never below the copy's own bound. Null when there's
+ *  nothing to raise: no range, a negated roll, or no tiers for the mod. The
+ *  tooltip gives the tier list 1.5 s; the wheel waits for it (PoE 2's is bigger). */
+export async function wheelTop (item: ParsedItem, f: StatFilter): Promise<number | null> {
+  const roll = f.roll
+  if (!roll?.bounds || roll.isNegated || roll.bounds.max <= 0) return null
+  await tierDataSoon(10_000).catch(() => null)
+  const tip = await modTipFor(item, f).catch(() => null)
+  if (tip?.kind !== 'mod' || !tip.steps?.length) return null
+  return Math.max(roll.bounds.max, ...tip.steps.map(s => s.max))
+}

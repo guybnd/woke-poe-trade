@@ -21,9 +21,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const RESULTS = path.resolve(here, '../perf-results')
 const BUDGETS = path.join(here, 'budgets.json')
 // All JS (lazy chunks too): a fixed target (Guy raised 5120 to 5600 KB on
-// 2026-11-28, for the loot filter work, to 7000 KB on 2026-11-30 (the
-// headroom is for PoE 2's lazy chunks, which PoE 1 never loads), and to
-// 7100 KB on 2026-12-17, when master sat at 6999.8). Startup JS is the strict one.
+// 2026-11-28, for the loot filter work, to 7000 KB on 2026-11-30 and to 7100 KB on 2026-12-17: the
+// headroom is for PoE 2's lazy chunks, which PoE 1 never loads). Startup JS
+// is the strict one.
 const ALL_JS_TARGET_KB = 7100
 const RENDERER_DIST = path.resolve(here, '../../renderer/dist')
 
