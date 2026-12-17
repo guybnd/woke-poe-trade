@@ -25,7 +25,7 @@ function neverSinkFolder (): string {
   return folder
 }
 
-test('PoE 1 Uniques page: chancing bases at 2 div, the filter has the rule, the line moves the list', async ({ overlay, fakeApp }) => {
+test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the filter has the rule', async ({ overlay, fakeApp }) => {
   test.slow()
   const recorded = fs.readFileSync(DENSE, 'utf8')
   await overlay.page.route('**/dense/overviews*', route => route.fulfill({
@@ -49,6 +49,15 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the filter has the rule, the 
   await card.scrollIntoViewIfNeeded()
   await overlay.snap('poe1 uniques page, chancing bases at 2 div')
 
+  // A line above Soul Taker's 11 div takes Siege Axe off the list.
+  const box = card.getByRole('spinbutton', { name: 'Chancing line in divines' })
+  await box.fill('20')
+  await box.press('Enter')
+  await expect(row).toHaveCount(0)
+  await box.fill('2')
+  await box.press('Enter')
+  await expect(row).toBeVisible()
+
   // Saved, the file has our rule with Siege Axe, and its pack sound.
   await page.getByRole('button', { name: /^Save/ }).click()
   const out = path.join(folder, 'NeverSink (woke).filter')
@@ -58,12 +67,6 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the filter has the rule, the 
   }
   await expect.poll(() => rule().includes('"Siege Axe"') && rule().includes('Rarity Normal'), { timeout: 20_000 }).toBe(true)
   await expect.poll(() => fs.existsSync(path.join(folder, '7chancing.mp3'))).toBe(true)
-
-  // A line above Soul Taker's 11 div takes Siege Axe off the list.
-  const box = card.getByRole('spinbutton', { name: 'Chancing line in divines' })
-  await box.fill('20')
-  await box.press('Enter')
-  await expect(row).toHaveCount(0)
 })
 
 test('PoE 2 Uniques page: chancing bases from PoE 2 prices', async ({ overlay, fakeApp }) => {
