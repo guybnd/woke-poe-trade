@@ -464,6 +464,7 @@ const foldState = reactive<Record<string, boolean>>({})
 </script>
 
 <script setup lang="ts">
+import { takeMouseNav } from '../ui/mouse-nav'
 import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
@@ -783,6 +784,7 @@ function mouseKeys (e: MouseEvent) {
   const win = (e.target as Element | null)?.closest?.('[id^="widget-"]')
   if (win && !win.querySelector('[data-craft]')) return
   e.preventDefault()
+  takeMouseNav(e)
   go(pos.value + (e.button === 3 ? -1 : 1))
 }
 

@@ -20,7 +20,7 @@ const poe2 = (config: any) => { poe2League(config); poe(config) }
 const bootGame = (game: 'poe1' | 'poe2', extra: Record<string, unknown> = {}) =>
   game === 'poe2' ? { game, patch: poe2, ...extra } : { patch: poe, ...extra }
 
-const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/RareItem.txt' } as const
+const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/ArmourHighValueRareItem.txt' } as const
 
 // Plain mods (not a hybrid's line, not a split's part): all, not picked, picked.
 const PLAIN = '[data-stat-row]:not(.w-poe-hybrid):not(.w-poe-child)'
@@ -106,31 +106,33 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(row).toHaveAttribute('data-whisper-copied', '')
   })
 
-  test(`mouse Back closes Settings, and over the price check goes back to the game (${game})`, async ({ overlay }) => {
+  test(`mouse Back closes Settings, as Esc does (${game})`, async ({ overlay }) => {
     await overlay.boot(bootGame(game, { overlayActive: true }))
-    const back = (sel: string) => overlay.page.evaluate((s) => {
-      const el = document.querySelector(s)!
-      for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { button: 3, bubbles: true, cancelable: true }))
-    }, sel)
-
-    // Settings: Back anywhere in it closes it, as Esc does.
     await overlay.widget('menu').locator('.fa-cog').click()
     const settings = overlay.widget('settings')
     const inSettings = settings.getByText('Hotkeys', { exact: true }).first()
     await expect(inSettings).toBeVisible()
     await inSettings.evaluate(el => el.setAttribute('data-back-here', ''))
-    await back('[data-back-here]')
+    await back(overlay.page, '[data-back-here]')
     await expect(inSettings).toBeHidden()
+  })
 
-    // The price check (a window that stays up): Back goes back to the game.
+  test(`mouse Back over the price check goes back to the game (${game})`, async ({ overlay }) => {
+    await overlay.boot(bootGame(game))
     await overlay.copyItem(ITEM[game])
     await expect(overlay.page.locator('#price-window')).toBeVisible()
     const sent = () => overlay.app.received.filter(e => e.name === 'OVERLAY->MAIN::focus-game').length
     const was = sent()
-    await back('#price-window')
+    await back(overlay.page, '#price-window')
     await expect.poll(sent).toBeGreaterThan(was)
   })
 }
+
+// The mouse's Back button (XButton1): Playwright's mouse has no side buttons.
+const back = (page: Page, sel: string) => page.evaluate((s) => {
+  const el = document.querySelector(s)!
+  for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { button: 3, bubbles: true, cancelable: true }))
+}, sel)
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const ITEMS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))

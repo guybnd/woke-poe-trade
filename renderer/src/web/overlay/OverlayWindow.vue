@@ -283,6 +283,11 @@ export default defineComponent({
     installCtrlHeld()
     // woke: the mouse's Back button closes the panel under it, else back to the game (WOKEPOET-1039).
     installMouseBack({
+      ignore: (target) => {
+        const el = (target as Element | null)?.closest?.('[id^="widget-"]')
+        const w = el && AppConfig().widgets.find(w => `widget-${w.wmId}` === el.id)
+        return !!w && !isVisible(w.wmId)
+      },
       widgetAt: (target) => {
         const el = (target as Element | null)?.closest?.('[id^="widget-"]')
         const id = el?.id.slice('widget-'.length)

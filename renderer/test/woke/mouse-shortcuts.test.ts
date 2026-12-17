@@ -23,6 +23,7 @@ describe('mouse Back', () => {
     expect(backAction(w({ wmId: 7, wmZorder: 'exclusive' }), isBackClosable)).toEqual({ close: 7 })
     expect(backAction(w({ wmType: 'price-check', wmFlags: ['invisible-on-blur'] }), isBackClosable)).toBe('game')
     expect(backAction(null, isBackClosable)).toBe('game')
+    expect(backAction(w({ wmType: 'menu', wmFlags: ['hide-on-blur'] }), isBackClosable)).toBe(null)
   })
 })
 

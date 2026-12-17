@@ -8,14 +8,16 @@
 // as Esc does. Back's press is stopped everywhere so Chromium never steps the
 // page back through its history.
 
-import { MOUSE_BACK, MOUSE_FORWARD } from './mouse-nav'
+import { MOUSE_BACK, MOUSE_FORWARD, mouseNavTaken } from './mouse-nav'
 
 export interface BackWidget { wmId: number | string, wmType: string, wmFlags: string[], wmZorder?: unknown }
 
 export type BackAction = { close: BackWidget['wmId'] } | 'game' | null
 
-/** What a Back press does: close the panel it landed on, else back to the game. */
+/** What a Back press does: close the panel it landed on, else back to the game.
+ *  On the rail (the menu) it does nothing: the rail isn't a window. */
 export function backAction (under: BackWidget | null, closable: (w: BackWidget) => boolean): BackAction {
+  if (under?.wmType === 'menu') return null
   if (under && closable(under)) return { close: under.wmId }
   return 'game'
 }
@@ -31,6 +33,8 @@ export function isBackClosable (w: BackWidget): boolean {
 // check under the pointer), so every Back that arrives is meant for it.
 export function installMouseBack (opts: {
   widgetAt: (target: EventTarget | null) => BackWidget | null
+  // A press on a window that isn't shown (only a test can make one): nothing.
+  ignore?: (target: EventTarget | null) => boolean
   close: (wmId: BackWidget['wmId']) => void
   toGame: () => void
 }) {
@@ -41,7 +45,7 @@ export function installMouseBack (opts: {
     if (e.button !== MOUSE_BACK) return
     // After every other listener: a window that took Back has prevented it.
     setTimeout(() => {
-      if (e.defaultPrevented) return
+      if (mouseNavTaken(e) || opts.ignore?.(e.target)) return
       const act = backAction(opts.widgetAt(e.target), isBackClosable)
       if (act === 'game') opts.toGame()
       else if (act) opts.close(act.close)

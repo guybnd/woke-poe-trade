@@ -35,7 +35,9 @@
     </div>
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
-      <form data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }">
+      <!-- woke: paint to tick (paint-tick.ts) listens on the form: a wrapper would break `form > row` rules. -->
+      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
+        @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts) with sockets, runes and a granted skill as
              chips beside them (item-chips.ts). A picked number or chip is a one-line row at the top of
              the list, like any picked mod (Guy's picks 2026-12-16 and 17). -->
@@ -55,7 +57,6 @@
               @click="c.filter.disabled = !c.filter.disabled"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span>{{ c.text }}</button>
           </div>
         </div>
-        <div ref="paintRoot" class="contents" @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -102,7 +103,6 @@
             :filter="filter"
             :sources="sourcesShown.get(filter)!" />
         </template>
-        </div>
         <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length)"
           class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">

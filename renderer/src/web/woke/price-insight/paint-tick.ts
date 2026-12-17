@@ -6,7 +6,8 @@
 // row's own click, as before.
 //
 // Rows are found by their data-stat-row index (FiltersBlock); the sweep's value
-// is the opposite of the first row's: starting on a ticked row unticks.
+// is the opposite of the first row's: starting on a ticked row unticks. Letting
+// go clicks each row that isn't that yet, as a click on it would.
 
 import { onUnmounted, type Ref } from 'vue'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
@@ -79,9 +80,12 @@ export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: numbe
     from = to = null
     mark()
     if (range.length < 2) return
+    // Each row as its own click would: a total, a group or a split keeps its rules.
     for (const el of range) {
       const f = filterAt(el)
-      if (paintable(f)) f.disabled = !value
+      if (!paintable(f) || f.disabled === !value) continue
+      const toggle = el.classList.contains('w-poe-line') ? el : el.querySelector<HTMLElement>('.w-pc-check')
+      toggle?.click()
     }
     // The release may land back on a row: its click would undo that row.
     swallowClick = true
