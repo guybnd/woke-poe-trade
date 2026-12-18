@@ -22,7 +22,7 @@
         <div :class="[$style.marked, { [$style.markedOn]: ticked.length }]" data-qa="rare-marked">
           <i class="fas fa-check" aria-hidden="true" /> {{ ticked.length }} marked<template v-if="mustCount"> · <i class="fas fa-lock" aria-hidden="true" /> {{ mustCount }}</template>
         </div>
-        <button v-for="t in tagList" :key="t.id" type="button" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
+        <button v-for="t in tagList" :key="t.id" type="button" :title="t.marked ? `${t.id}: ${t.marked} marked of ${t.count}` : t.id" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
           :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" @click="toggleTag(t.id)">
           <i class="fas" :class="[t.icon, $style.ico]" />
           <span :class="$style.tname">{{ t.id }}</span>
@@ -38,7 +38,7 @@
         <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
         <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
         <div v-if="!mods.length" :class="$style.dim">{{ loadNote }}</div>
-        <table v-else :class="$style.grid" data-qa="rare-grid">
+        <table v-else :class="$style.grid" data-qa="rare-grid" @mouseleave="refreshPins" @focusout="onGridFocusOut">
           <thead>
             <tr>
               <th />
@@ -196,10 +196,25 @@ const visible = computed(() => {
   const extra = mods.value.filter(m => state.value.picks[pk(m)]?.on && !list.includes(m))
   return [...list, ...extra]
 })
+// Marked mods pinned on top (Musts first). The order is taken when the list
+// changes or the mouse leaves it, never while you tick: a row never moves out
+// from under the cursor (Guy's rule: hover never moves the UI).
+const pinRank = shallowRef(new Map<string, number>())
+function refreshPins () {
+  const next = new Map<string, number>()
+  for (const m of mods.value) { const s = stateOf(m); if (s !== 'off') next.set(pk(m), s === 'must' ? 0 : 1) }
+  pinRank.value = next
+}
+function onGridFocusOut (e: FocusEvent) {
+  const to = e.relatedTarget as Node | null
+  if (!to || !(e.currentTarget as Element).contains(to)) refreshPins()
+}
+watch([words, litTags, () => state.value.pool, mods], refreshPins, { immediate: true })
 const sides = computed(() => (['prefix', 'suffix'] as const).map(gen => {
-  // Marked mods pinned on top (Musts first), the rest in the list's order.
   const all = visible.value.filter(m => m.gen === gen)
-  const rank = (m: RareMod) => { const s = stateOf(m); return s === 'must' ? 0 : s === 'want' ? 1 : 2 }
+  // While searching, the hits lead; marked mods kept in view sit after them.
+  const hit = new Set(words.value.length ? searchHits.value : [])
+  const rank = (m: RareMod) => (words.value.length && !hit.has(m) ? 10 : 0) + (pinRank.value.get(pk(m)) ?? 2)
   const rows = all.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map(x => x.m)
   return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[pk(m)]?.on).length }
 }).filter(s => s.rows.length))
@@ -208,6 +223,7 @@ function art (base: string): string | null { return itemArt({ name: base }) }
 
 // ---- picks ----
 function clearPool () {
+  setTimeout(refreshPins)
   const own = `${state.value.pool}|`
   state.value.picks = Object.fromEntries(Object.entries(state.value.picks).filter(([k]) => !k.startsWith(own)))
 }
@@ -256,6 +272,7 @@ function onTradeSaved (name: string) {
   saveFilter()
 }
 function load (name: string) {
+  setTimeout(refreshPins)
   current.value = name
   const s = savedHere.value.find(x => x.name === name)
   if (!s) return

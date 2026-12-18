@@ -138,7 +138,6 @@ export function tagCounts (mods: readonly RareMod[]): Map<string, number> {
   return out
 }
 
-/** Rows with any of these tags; every row when none are picked. */
 /** Words typed in the search: every word in the mod's text, any order, case
  *  ignored ("crit multi" finds "Critical Strike Multiplier"). */
 export function searchWords (query: string): string[] {
@@ -149,6 +148,7 @@ export function textMatches (text: string, words: readonly string[]): boolean {
   return words.every(w => t.includes(w))
 }
 
+/** Rows with any of these tags; every row when none are picked. */
 export function shownMods (mods: readonly RareMod[], tags: readonly string[]): RareMod[] {
   if (!tags.length) return [...mods]
   const want = new Set(tags)

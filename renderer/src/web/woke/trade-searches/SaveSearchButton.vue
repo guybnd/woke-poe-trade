@@ -28,7 +28,7 @@
           </datalist>
         </label>
         <div :class="$style.foot">
-          <span v-if="replacing" class="w-faint text-xs">Saving replaces its search.</span>
+          <span v-if="replacing" class="w-faint text-xs">{{ savedAs && savedAs !== replacing ? `Saving replaces it and removes the copy saved as "${savedAs.name}".` : 'Saving replaces its search.' }}</span>
           <span v-else-if="savedAs" class="w-faint text-xs">Already saved. Saving renames it.</span>
           <span class="grow" />
           <WButton size="sm" variant="ghost" @click="close">Cancel</WButton>
@@ -75,7 +75,7 @@ const replacing = computed(() => replaceId.value == null ? undefined : target.va
 function pickReplace (raw: string) {
   const e = raw === '' ? undefined : target.value?.entries.find(x => x.id === Number(raw))
   replaceId.value = e ? e.id : null
-  if (e) { name.value = e.name; folder.value = e.category }
+  if (e) { name.value = e.name; folder.value = e.category } else fillDefaults()
 }
 const listId = `w-save-folders-${Math.random().toString(36).slice(2, 8)}`
 
@@ -97,6 +97,13 @@ function proposedName (link: string): string {
   return props.suggestName?.() || nameFromTradeUrl(link) || 'Saved search'
 }
 
+// What the box starts with: the saved copy's name and folder, or a new name.
+function fillDefaults () {
+  const existing = savedAs.value
+  name.value = existing?.name || proposedName(url.value)
+  folder.value = existing ? existing.category : (target.value?.lastFolder ?? SAVED_FROM_PRICE_CHECK)
+}
+
 async function toggle () {
   if (open.value) { close(); return }
   const link = props.getLink()
@@ -104,8 +111,7 @@ async function toggle () {
   url.value = link
   const existing = savedAs.value
   replaceId.value = null
-  name.value = existing?.name || proposedName(link)
-  folder.value = existing ? existing.category : (target.value.lastFolder ?? SAVED_FROM_PRICE_CHECK)
+  fillDefaults()
   open.value = true
   await nextTick()
   place()
@@ -140,6 +146,9 @@ function save () {
   if (!widget || !label || !open.value) return
   const category = folder.value.trim() || SAVED_FROM_PRICE_CHECK
   const existing = replacing.value ?? savedAs.value
+  // Replacing B with a link already saved as A: one entry keeps it, not two.
+  const twin = replacing.value && savedAs.value && savedAs.value !== replacing.value ? savedAs.value : undefined
+  if (twin) widget.entries.splice(widget.entries.indexOf(twin), 1)
   if (existing) {
     existing.name = label
     existing.category = category
