@@ -215,6 +215,11 @@
             :essences="essenceShown" :takes="takesEssence"
             :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
             @pick="pickEssence" @fold="flip('ess')" />
+          <CraftAnoint
+            v-if="ANOINT_CLASS.test(item.itemClass)"
+            :game="game" :recipes="anointList" :current-name="item.anoints?.[0] ?? null"
+            :refusal="anointRefusal(item)" :price="price" :open="!isShut('anoint')"
+            @apply="applyAnoint" @fold="flip('anoint')" />
         </div>
 
         <!-- Every mod there is -->
@@ -503,7 +508,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type K
 import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
-import { press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
+import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
@@ -515,6 +520,8 @@ import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
 import CraftEssenceGrid from './CraftEssenceGrid.vue'
+import CraftAnoint from './CraftAnoint.vue'
+import { ANOINT_CLASS, anointLines, anointRefusal, type AnointRecipe } from './anoint'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
@@ -626,6 +633,9 @@ async function read (p: CraftPress) {
   }
   const pl = new ModPool(game, raw.kind ?? '', file.value)
   const start = simItemOf(matchMods(raw, pl), game === 'poe2' ? parsed.runeSockets ?? 0 : 0, parsed.runeMods ?? [])
+  // Its anoint (PoE 2: instilled notable), both games.
+  const anointed = anointLines(p.clipboard)
+  if (anointed.length) start.anoints = anointed
   // A corrupted copy's enchantments: two make it twice corrupted.
   if (game === 'poe2' && raw.corrupted) {
     const [e1, e2] = enchantLines(p.clipboard)
@@ -791,6 +801,22 @@ async function loadPoe2Extras (itemClass: string) {
 }
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
+
+// Anoint (PoE 1, three oils) or Instil (PoE 2, three Distilled Emotions) an
+// amulet (Guy, 18 Dec, pick A). The recipes load once an amulet shows.
+const anointList = shallowRef<AnointRecipe[] | null>(null)
+let anointAsked = false
+watch(() => !!item.value && ANOINT_CLASS.test(item.value.itemClass), (amulet) => {
+  if (!amulet || anointList.value || anointAsked) return
+  anointAsked = true
+  import('./anoint-load').then(m => m.loadAnointRecipes(game)).then(list => { anointList.value = list })
+    .catch((e) => { anointAsked = false; console.warn('[craft] anoint recipes', e) })
+}, { immediate: true })
+function applyAnoint (r: AnointRecipe) {
+  const i = item.value
+  if (!i || anointRefusal(i)) return
+  push(anointStep(i, r, game))
+}
 const prevItem = computed(() => fresh.value && pos.value > 0 ? steps.value[pos.value - 1].item : null)
 // Undo and redo across a base change: the lists follow the item's base.
 watch(() => item.value?.base, (b) => { const c = b ? ctxs.get(b) : null; if (c && c.pool !== pool.value) applyCtx(c) })
@@ -1583,7 +1609,8 @@ function pct (p: number) {
 const prices = usePrice()
 const price = (name: string) => prices.priceOf(name, { ns: 'ITEM' })?.chaos ?? null
 const spent = computed(() => {
-  const used = steps.value.slice(1, pos.value + 1).map(s => s.used).filter((u): u is string => !!u)
+  // An anoint's three oils count one by one.
+  const used = steps.value.slice(1, pos.value + 1).flatMap(s => s.uses ?? (s.used ? [s.used] : []))
   return { count: used.length, chaos: used.reduce<number | null>((n, u) => { const p = price(u); return p == null ? n : (n ?? 0) + p }, null) }
 })
 

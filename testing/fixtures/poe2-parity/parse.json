@@ -5080,6 +5080,169 @@
    }
   ]
  },
+ "RareAmuletInstilled.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Gold Amulet",
+   "refName": "Gold Amulet",
+   "tradeTag": null
+  },
+  "category": "Amulet",
+  "rarity": "Rare",
+  "itemLevel": 82,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Allocates #",
+    "type": "enchant",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2954116742"
+     ],
+     "fractured": [
+      "fractured.stat_2954116742"
+     ],
+     "crafted": [
+      "crafted.stat_2954116742"
+     ],
+     "enchant": [
+      "enchant.stat_2954116742"
+     ]
+    },
+    "values": [
+     94
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "enchant.stat_2954116742",
+         "value": {
+          "option": 94
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "accessory.amulet"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "enchant.stat_2954116742",
+         "value": {
+          "option": 94
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "ilvl": {
+         "min": 82
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Gold Amulet"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareBuckler.txt": {
   "item": {
    "namespace": "ITEM",

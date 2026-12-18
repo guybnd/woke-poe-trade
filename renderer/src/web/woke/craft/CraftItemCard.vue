@@ -30,7 +30,8 @@
     <div :class="$style.block"><div><span :class="$style.label">Item Level: </span><b class="w-num" :class="$style.value">{{ item.itemLevel }}</b></div></div>
 
     <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>{{ item.destroyed === true ? 'Destroyed' : item.destroyed }}</div>
-    <div v-if="implicits.length || item.enchant" :class="$style.block">
+    <div v-if="implicits.length || item.enchant || item.anoints?.length" :class="$style.block">
+      <div v-for="a in item.anoints ?? []" :key="a" :class="[$style.enchant, fresh && !prev?.anoints?.includes(a) && $style.new]" data-craft-anoint>Allocates <span :class="$style.anoint">{{ a }}</span></div>
       <div v-for="(l, i) in implicits" :key="i" :class="$style.implicit"><CraftText :text="l" /></div>
       <div v-if="item.enchant" :class="[$style.enchant, fresh && !prev?.enchant && $style.new]"><CraftText :text="item.enchant" /></div>
       <div v-if="item.enchant2" :class="[$style.enchant, fresh && !prev?.enchant2 && $style.new]" data-craft-enchant2><CraftText :text="item.enchant2" /></div>
@@ -309,6 +310,7 @@ const openText = computed(() => {
 .socket { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid var(--w-frame-hi, #8a6d33); display: inline-block; }
 .implicit { color: var(--w-r-magic, #8888ff); }
 .enchant { color: var(--w-mod-enchant); }
+.anoint { color: var(--w-gold-hi, #ffe2a0); }
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; }
 /* The tag in a left gutter and the chips in a right one as wide: the line stays centred, as in game. */
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; align-items: baseline; gap: var(--w-s1); border-radius: var(--w-r-sm); }

@@ -24,6 +24,8 @@ export interface SimItem extends CraftItem {
   enchant: string | null
   // A second one, from an Architect's Orb (PoE 2).
   enchant2?: string | null
+  // The notables its anoint allocates (PoE 2: instilled); most amulets take one.
+  anoints?: string[]
   // An Architect's Orb that failed: the item is gone.
   // Gone: an Architect's Orb that failed (true), or a unique a Vaal Cultivation Orb replaced (its stamp).
   destroyed?: boolean | string
@@ -38,6 +40,8 @@ export interface Step {
   odds: string
   // The currency's name (for its icon), when one was used.
   used?: string
+  // Every currency it took, when more than one (an anoint's three oils); spent counts these.
+  uses?: string[]
   // A roll set from the card's bar: which mod and line, so moves in a row are one step.
   rollOf?: CraftMod | null
   rollLine?: number
@@ -584,6 +588,20 @@ export function socket (item: SimItem, rune: { name: string, effect: { extra?: P
 
 /** Free rune sockets. A copy with rune lines has its sockets full: it doesn't say which runes, or how many. */
 export const freeSockets = (item: SimItem) => item.runeLines.length ? 0 : Math.max(0, item.sockets - item.runes.length)
+
+/** Anoint (PoE 2: instil) an amulet: its notable replaces the one it had. */
+export function anointStep (item: SimItem, recipe: { name: string, oils: string[] }, game: 'poe1' | 'poe2'): Step {
+  const verb = game === 'poe2' ? 'Instilled' : 'Anointed'
+  const was = item.anoints?.length ? ` (was ${item.anoints.join(', ')})` : ''
+  return {
+    item: { ...item, anoints: [recipe.name] },
+    label: game === 'poe2' ? 'Instil' : 'Anoint',
+    note: `${verb} ${recipe.name}${was}`,
+    odds: 'Always',
+    used: recipe.oils[recipe.oils.length - 1],
+    uses: [...recipe.oils]
+  }
+}
 
 export function simItemOf (item: CraftItem, sockets: number, runeLines: string[]): SimItem {
   return { ...item, runes: [], runeLines, sockets, enchant: null }

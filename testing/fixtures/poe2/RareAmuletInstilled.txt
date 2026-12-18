@@ -1,0 +1,14 @@
+Item Class: Amulets
+Rarity: Rare
+Doom Clasp
+Gold Amulet
+--------
+Item Level: 82
+--------
+Allocates Efficient Killing (enchant)
+--------
+16% increased Rarity of Items found (implicit)
+--------
++74 to maximum Life
++31% to Fire Resistance
+--------

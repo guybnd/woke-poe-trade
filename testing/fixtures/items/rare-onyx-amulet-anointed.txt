@@ -1,0 +1,15 @@
+Item Class: Amulets
+Rarity: Rare
+Doom Clasp
+Onyx Amulet
+--------
+Item Level: 84
+--------
+Allocates Whispers of Doom (enchant)
+--------
++12 to all Attributes (implicit)
+--------
++74 to maximum Life
++31% to Fire Resistance
++28% to Cold Resistance
+--------

@@ -8060,6 +8060,179 @@
    }
   ]
  },
+ "items/rare-onyx-amulet-anointed.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Onyx Amulet",
+   "refName": "Onyx Amulet",
+   "tradeTag": null
+  },
+  "category": "Amulet",
+  "rarity": "Rare",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Allocates Whispers of Doom",
+    "type": "enchant",
+    "trade": {
+     "enchant": [
+      "enchant.stat_2954116742|22535"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "enchant.stat_2954116742|22535",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "accessory.amulet"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "enchant.stat_2954116742|22535",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "split": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        },
+        "ilvl": {
+         "min": 84
+        }
+       }
+      }
+     },
+     "type": "Onyx Amulet"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/rare-ring-fractured.txt": {
   "item": {
    "namespace": "ITEM",
