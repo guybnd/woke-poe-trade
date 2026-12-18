@@ -118,8 +118,22 @@ export function enchantLines (text: string): string[] {
  *  is poe2/kind.ts, loaded on demand. */
 export type KindOf = (item: ParsedItem, file: CraftModFile) => string | null
 
-/** PoE 1: the item's class and defences (the price check's tier tables do the same). */
+// PoE 1's jewels: one mod list per base (build-craft-mods.mjs JEWEL_KINDS).
+export const POE1_JEWEL_KIND: Record<string, string> = {
+  'Crimson Jewel': 'Jewels_Crimson',
+  'Viridian Jewel': 'Jewels_Viridian',
+  'Cobalt Jewel': 'Jewels_Cobalt',
+  'Prismatic Jewel': 'Jewels_Prismatic',
+  'Murderous Eye Jewel': 'Abyss_Jewels_Murderous',
+  'Searching Eye Jewel': 'Abyss_Jewels_Searching',
+  'Hypnotic Eye Jewel': 'Abyss_Jewels_Hypnotic',
+  'Ghastly Eye Jewel': 'Abyss_Jewels_Ghastly'
+}
+
+/** PoE 1: the item's class and defences (the price check's tier tables do the same); a jewel by its base. */
 export const poe1KindOf: KindOf = (item, file) => {
+  const jewel = POE1_JEWEL_KIND[item.info.refName]
+  if (jewel) return Object.prototype.hasOwnProperty.call(file.classes, jewel) ? jewel : null
   const key = tierClassKey(item.category, {
     ar: item.armourAR ? [1, 1] : undefined,
     ev: item.armourEV ? [1, 1] : undefined,

@@ -17,6 +17,12 @@ export function limitsOf (rarity: Rarity, kind: string | null): Limits {
   return { prefix: 0, suffix: 0 }
 }
 
+/** How many mods a reroll rolls: a PoE 1 rare jewel takes 3 or 4, not gear's 4 to 6. */
+export function rollsOf (action: CraftAction, kind: string | null): [number, number] {
+  const r = action.rolls ?? [1, 1]
+  return action.game === 'poe1' && kind && JEWEL.test(kind) && r[1] > 4 ? [3, 4] : r
+}
+
 /** The item's room for this rarity, with any extra a rune gives. */
 export function limitsFor (item: CraftItem, rarity: Rarity = item.rarity): Limits {
   const l = limitsOf(rarity, item.kind)
@@ -353,7 +359,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       o.mode = chances.size ? 'share' : 'none'
       o.unknown = all.filter(m => !(m.weight > 0)).length
       o.adds = linesOf(all, chances.size ? chances : null)
-      const [lo, hi] = action.rolls ?? [1, 1]
+      const [lo, hi] = rollsOf(action, item.kind)
       o.notes.push(`Rolls ${lo === hi ? lo : `${lo} to ${hi}`} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.`)
       const most = omens.find(x => x.most)?.most
       if (most) o.notes.push(`Most ${most}es (${omens.find(x => x.most)!.name}).`)

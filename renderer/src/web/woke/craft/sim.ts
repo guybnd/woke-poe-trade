@@ -3,7 +3,7 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
+import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
@@ -127,6 +127,9 @@ export const modText = (m: ItemMod) => m.unrevealed ? `Unrevealed desecrated ${m
 
 const pct = (p: number) => p >= 0.1 ? `${(p * 100).toFixed(0)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
 
+/** What a press says when no weight is known for the mods it adds. */
+export const UNKNOWN_ODDS = 'Odds unknown: no weights for these mods (each taken as equally likely)'
+
 /** One pick, weighted. */
 function weighted<T> (list: Array<{ x: T, w: number }>, rnd: Random): T | null {
   const total = list.reduce((n, e) => n + e.w, 0)
@@ -206,7 +209,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
         if (!r) break
         next = r.item
         notes.push(modText(r.mod))
-        if (!odds) odds = `This tier: ${pct(r.chance)} · this line: ${pct(r.line)}`
+        if (!odds) odds = r.chance > 0 ? `This tier: ${pct(r.chance)} · this line: ${pct(r.line)}` : UNKNOWN_ODDS
       }
       if (!notes.length) return null
       return { item: next, note: `Added ${notes.join(', and ')}`, odds }
@@ -218,7 +221,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       const rest: SimItem = { ...item, mods: item.mods.filter(m => m !== gone) }
       const r = addOne(rest, pool, { ...action, op: 'add' }, omens.filter(o => !o.side && !o.lowest), rnd)
       if (!r) return { item: rest, note: `Removed ${modText(gone)}; nothing could be added`, odds: `Each of ${out.length} could go` }
-      return { item: r.item, note: `Removed ${modText(gone)}, added ${modText(r.mod)}`, odds: `Removed: 1 in ${out.length} · added tier: ${pct(r.chance)}` }
+      return { item: r.item, note: `Removed ${modText(gone)}, added ${modText(r.mod)}`, odds: `Removed: 1 in ${out.length} · added: ${r.chance > 0 ? `tier ${pct(r.chance)}` : 'odds unknown'}` }
     }
     case 'remove': {
       let next = item
@@ -239,7 +242,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
     case 'reroll': {
       // Fractured mods stay; the rest roll anew, lo to hi mods.
       let next: SimItem = { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }
-      const [lo, hi] = action.rolls ?? [1, 1]
+      const [lo, hi] = rollsOf(action, item.kind)
       const n = lo + Math.floor(rnd() * (hi - lo + 1))
       const most = omens.find(o => o.most)?.most
       const added: string[] = []
