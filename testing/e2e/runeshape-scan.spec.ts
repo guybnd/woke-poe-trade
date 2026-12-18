@@ -191,6 +191,9 @@ test('PoE 2: once Expedition mode was on, its icon stays; a click turns it off a
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
   await overlay.page.waitForTimeout(4000)
   await expect(power.first()).toBeVisible()
+  // Off again: main's scanner outlives the page, and the next test starts from off.
+  await overlay.restAndClickDockIcon('runeshape-scan')
+  await expect(power).toHaveCount(0, { timeout: 10_000 })
 })
 
 test('PoE 2: Alt + Q, then Expedition mode: a click in the game no longer stops it', async ({ overlay }) => {

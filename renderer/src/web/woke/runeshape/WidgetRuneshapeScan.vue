@@ -427,10 +427,7 @@ function modeOnOff () {
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
     // Main drops the read's "any click puts it away" too.
-    // A stop from the read may land at the same moment (its timer, a click
-    // as the key went down): then start once more, as the key asked.
-    const start = async () => await hostRequest('runeshape-scan-start', null)
-    start().then(async res => res.running ? res : await start()).then((res) => {
+    hostRequest('runeshape-scan-start', null).then((res) => {
       running.value = res.running
       if (res.running) iconStays()
     }).catch((err) => {
