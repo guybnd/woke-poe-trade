@@ -412,7 +412,8 @@ describe('soul cores and runes switch', () => {
     for (const n of CORES) {
       expect(isLvDefault(n, c), n).toBe(true)
       expect(at(n), n).toMatchObject({ visibility: 'Show', tier: 's1' })
-      expect(at(n).note, n).toMatch(/levelling/)
+      // One with no price now or last league shows from its own row first (Guy 18 Dec).
+      expect(at(n).note, n).toMatch(/levelling|^small: (runes2|cores2)$/)
     }
   })
 

@@ -24,7 +24,9 @@ export const UNIQUE_CATEGORIES: LootCategory[] = [
   // 6-linked uniques, Tabula too (Guy 2026-11-28): their own look, not Tink.
   { id: 'uniqlinks', name: '6-links', art: 'Vaal Regalia' },
   // PoE 2: Runeforged and Runemastered bases (own-lists2.ts CRAFTED2).
-  { id: 'uniqcraft2', name: 'Runeforged (crafted, never drop)', art: 'Runeforged Fur Plate' }
+  { id: 'uniqcraft2', name: 'Runeforged (crafted, never drop)', art: 'Runeforged Fur Plate' },
+  // PoE 2: unique Precursor tablets (Guy 2026-12-18), Always show.
+  { id: 'uniqtablet2', name: 'Unique tablets', art: 'Irradiated Tablet' }
 ]
 export const SIXLINK_CAT = 'uniqlinks'
 // NeverSink's 6-link unique look, brown on maroon, with the edge and beam
@@ -50,7 +52,8 @@ export const UNIQUE_LOOK: Record<string, { text: [number, number, number], color
   uniqspec: { text: [230, 160, 80], color: 'Brown', shape: 'Star' },
   uniqrep: { text: [235, 120, 90], color: 'Orange', shape: 'Star' },
   uniqlinks: { text: [130, 235, 130], color: 'Green', shape: 'Star' },
-  uniqcraft2: { text: [160, 110, 70], color: 'Brown', shape: 'Star' }
+  uniqcraft2: { text: [160, 110, 70], color: 'Brown', shape: 'Star' },
+  uniqtablet2: { text: [175, 96, 37], color: 'Brown', shape: 'Star' }
 }
 
 // Boss-only bases show whatever they are (Guy: "boss-only likely always on"),
@@ -80,7 +83,7 @@ export const CHASE_DEFAULT = 'T6'
 // Boss drops, also world drops stays By price estimate (Guy 2026-11-30):
 // cheap world uniques may hide, since players check a boss's drops
 // unfiltered anyway; someone farming that boss sets it to Always show.
-export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqchase: 'always', uniqrep: 'always' }
+export const UNIQUE_MODES: Record<string, SectionMode> = { uniqboss: 'always', uniqchase: 'always', uniqrep: 'always', uniqtablet2: 'always' }
 
 // NeverSink's tiers that list bases by price. Every other unique tier is a
 // special rule and stays NeverSink's.

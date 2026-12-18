@@ -14,10 +14,15 @@ export const FRAGMENT_CATEGORIES: LootCategory[] = [
   { id: 'lab', name: 'Labyrinth offerings', art: 'Offering to the Goddess' },
   { id: 'fragother', name: 'Other fragments', art: 'Simulacrum' },
   // PoE 2's (own-lists2.ts).
-  { id: 'frag2', name: 'Fragments and tablets', art: 'Breachstone' },
+  { id: 'frag2', name: 'Fragments', art: 'Breachstone' },
+  // Precursor tablets, their own section, Always show (Guy 2026-12-18: "tablets
+  // should be always on on all tiers"; a 0.3 ex Irradiated Tablet hid).
+  { id: 'tablets2', name: 'Precursor tablets', art: 'Irradiated Tablet' },
   { id: 'keys2', name: 'Reliquary keys and sagas', art: 'Twilight Reliquary Key' }
 ]
 export const FRAGMENT_IDS = new Set(FRAGMENT_CATEGORIES.map(x => x.id))
+// Shown whatever their price or the steps turned off, until you set them.
+export const FRAGMENT_MODES: Record<string, 'always'> = { tablets2: 'always' }
 
 // The purple family, a shade per fold.
 export const FRAGMENT_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
@@ -29,6 +34,7 @@ export const FRAGMENT_LOOK: Record<string, { text: [number, number, number], col
   lab: { text: [215, 185, 235], color: 'Purple', shape: 'Kite' },
   fragother: { text: [180, 120, 240], color: 'Purple', shape: 'Kite' },
   frag2: { text: [205, 140, 255], color: 'Purple', shape: 'Kite' },
+  tablets2: { text: [220, 160, 255], color: 'Purple', shape: 'Kite' },
   keys2: { text: [190, 110, 210], color: 'Purple', shape: 'Kite' }
 }
 

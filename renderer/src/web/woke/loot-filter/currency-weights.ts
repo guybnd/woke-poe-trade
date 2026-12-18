@@ -27,7 +27,7 @@ import type { StylePatch } from './edits'
 import { fullStack } from './stack-sizes'
 import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import { topStepActions } from './top-step'
-import { FRAGMENT_CATEGORIES, FRAGMENT_IDS, FRAGMENT_LOOK, fragmentCategoryOf } from './fragment-classes'
+import { FRAGMENT_CATEGORIES, FRAGMENT_IDS, FRAGMENT_LOOK, FRAGMENT_MODES, fragmentCategoryOf } from './fragment-classes'
 import { CARD_CATEGORIES, CARD_IDS, CARD_LOOK } from './card-classes'
 import type { CardFacts } from './card-classes'
 import { FOULBORN_PREFIX, FOULBORN_TYPE, REPLICA_GUESS, REPLICA_PREFIX, REPLICA_TYPE, SIXLINK_CAT, SIXLINK_LOOK, SPECIAL_ROLLS, UNIQUE_CATEGORIES, UNIQUE_CLS, UNIQUE_IDS, UNIQUE_LOOK, UNIQUE_MODES, chaseLookOf, foulCategoryOf, foulGuess, uniqueCategoryOf, uniqueGuess } from './unique-classes'
@@ -64,6 +64,9 @@ const UNTIERED_GUESS = 0.3
 const P2_SINGLE = new Set(['gems', 'jewels', 'league'])
 // NeverSink tiers that it hides: worth nothing much.
 const HIDDEN_TIERS = /^(exhide|restex)$/
+// PoE 2's Precursor tablet bases (a unique on one goes to Unique tablets).
+const TABLET_BASE2 = / Tablet$/
+const NOT_UNIQUE: FilterCondition = { key: 'Rarity', op: '', count: null, values: ['Normal', 'Magic', 'Rare'] } as FilterCondition
 // League threads (Breach Thread, Ritual Thread...), from the fragment rules.
 const THREAD = /^[A-Z][a-z]+ Thread$/
 
@@ -121,7 +124,7 @@ export type LootKind = 'currency' | 'gold' | 'fragments' | 'cards' | 'uniques' |
 export const kindOf = (cat: string): LootKind => cat === 'gold' ? 'gold' : FRAGMENT_IDS.has(cat) ? 'fragments' : CARD_IDS.has(cat) ? 'cards' : UNIQUE_IDS.has(cat) ? 'uniques' : GEM_IDS.has(cat) ? 'gems' : MAP_IDS.has(cat) ? 'maps' : JEWEL_IDS.has(cat) ? 'jewels' : LEAGUE_IDS.has(cat) ? 'league' : SPECIAL_IDS.has(cat) ? 'special' : FLASK_IDS.has(cat) ? 'flasks' : 'currency'
 // A section's Off / Weighted / Always: yours, else its default (boss-only
 // uniques: Always).
-export const sectionMode = (c: Pick<CurrencySettings, 'catMode'>, cat: string): SectionMode => c.catMode?.[cat] ?? UNIQUE_MODES[cat] ?? GEM_MODES[cat] ?? LEAGUE_MODES[cat] ?? JEWEL_MODES[cat] ?? SPECIAL_MODES[cat] ?? MAP_MODES[cat] ?? 'auto'
+export const sectionMode = (c: Pick<CurrencySettings, 'catMode'>, cat: string): SectionMode => c.catMode?.[cat] ?? FRAGMENT_MODES[cat] ?? UNIQUE_MODES[cat] ?? GEM_MODES[cat] ?? LEAGUE_MODES[cat] ?? JEWEL_MODES[cat] ?? SPECIAL_MODES[cat] ?? MAP_MODES[cat] ?? 'auto'
 
 const BY_TYPE: Record<string, string> = {
   'currency->essence': 'essences',
@@ -454,7 +457,9 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // most a set (10 until the sizes are read).
         // PoE 2's gems, jewels and relics don't stack either.
         full: card ? cards?.get(name)?.stack ?? 10 : (frags && !thread) || (p2 && P2_SINGLE.has(kindOf(categoryOf(name, b.type)))) ? 1 : fullStack(name),
-        ...((card ? STACK_CARDS : STACK_SINGLES).has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {})
+        ...((card ? STACK_CARDS : STACK_SINGLES).has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {}),
+        // A plain tablet's row leaves unique ones to Unique tablets' rows.
+        ...(p2 && categoryOf(name, b.type) === 'tablets2' ? { conds: [NOT_UNIQUE] } : {})
       })
     }
   }
@@ -742,6 +747,16 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   }
   // PoE 2's jewels: rows by rarity, Time-Lost and corruption (JEWEL_ROWS2).
   if (!p1) for (const j of JEWEL_ROWS2) setRow(j, 'jewels', j.bts[0])
+  // PoE 2's unique Precursor tablets (Guy 2026-12-18): a row per tablet base
+  // with uniques, in Unique tablets (Always show), apart from the plain
+  // tablet's row; priced by its uniques, else 1 ex.
+  if (!p1) {
+    for (const [base] of lists?.bases?.() ?? []) {
+      if (!TABLET_BASE2.test(base)) continue
+      const p = lookup?.(UNIQUE_PAGE, base) ?? null
+      setRow({ name: `Unique ${base}`, cls: 'Tablet', cat: 'uniqtablet2', guess: p != null && p.chaos > 0 ? p.chaos : 1, bts: [base], conds: [{ key: 'Rarity', op: '', count: null, values: ['Unique'] } as FilterCondition] }, 'uniques', base)
+    }
+  }
   // Cluster jewels (WOKEPOET-726): band rows at the cheapest cluster jewel
   // of the band on poe.ninja, else a guess, and a row for each money enchant.
   const enchants = clusters?.length ? clusterEnchantRows(clusters) : []
@@ -1211,7 +1226,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
   // League start mode: every currency and fragment shows, at least Small.
-  const supply = e?.supply ?? (mode === 'always' || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)
@@ -1265,9 +1280,15 @@ export function faintLook (rgb: readonly number[]): StylePatch {
   }
 }
 
+// PoE 2: an item with no price now or last league (`none`) is always shown,
+// at least Small, whatever steps are off, until you set a step or price (Guy
+// 2026-12-18: "we should show if we do not know price"; Calamity fragments
+// hid). PoE 1 keeps its 1c rule (Guy 2026-11-30) until Guy decides.
+const noPriceShows = (it: { none?: true }): boolean => Boolean(it.none) && isPoe2Loot()
+
 // Steps turned off (Guy 2026-11-28: they hide, they don't fall to the
 // quieter step) for this item: never its own step or its Collecting floor.
-export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor' | 'type'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode' | 'start'>>): number[] {
+export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor' | 'type' | 'none'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode' | 'start'>>): number[] {
   const e = c.items[it.name]
   if (e?.step != null || fixedOf(it, e, sectionMode({ catMode: c.catMode ?? {} }, it.cat))) return []
   // League start mode shows them on any step.
@@ -1279,6 +1300,8 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
   // whatever steps are turned off (Guy 2026-11-28: chase bases hid with
   // Small and Normal off).
   if (!e?.priced && sectionMode({ catMode: c.catMode ?? {} }, it.cat) === 'always') return []
+  // No price now or last league: shown whatever steps are off, as above.
+  if (noPriceShows(it) && e?.price == null && !e?.priced) return []
   // A row's own floor (6-links at Big) stays on, like Collecting: turning
   // Big off on the Uniques page mustn't hide every 6-linked unique.
   const floor = it.floor && e?.price == null ? it.floor : undefined
