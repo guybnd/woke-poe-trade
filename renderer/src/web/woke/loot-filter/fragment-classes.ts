@@ -15,7 +15,7 @@ export const FRAGMENT_CATEGORIES: LootCategory[] = [
   { id: 'fragother', name: 'Other fragments', art: 'Simulacrum' },
   // PoE 2's (own-lists2.ts).
   { id: 'frag2', name: 'Fragments and tablets', art: 'Breachstone' },
-  { id: 'keys2', name: 'Keys, logbooks and sagas', art: 'Expedition Logbook' }
+  { id: 'keys2', name: 'Reliquary keys and sagas', art: 'Twilight Reliquary Key' }
 ]
 export const FRAGMENT_IDS = new Set(FRAGMENT_CATEGORIES.map(x => x.id))
 

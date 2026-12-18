@@ -69,7 +69,8 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   wombgifts2: { item: 'Lavish Wombgift', fa: 'fas fa-egg' },
   currother2: { item: 'Albino Rhoa Feather', fa: 'fas fa-feather' },
   frag2: { item: 'Breachstone', fa: 'fas fa-puzzle-piece' },
-  keys2: { item: 'Expedition Logbook', fa: 'fas fa-book' }
+  keys2: { item: 'Twilight Reliquary Key', fa: 'fas fa-key' },
+  logbook2: { item: 'Expedition Logbook', fa: 'fas fa-book' }
 }
 
 // The Levelling page's headings.

@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): clicking an item in the search box now opens its row on the Loot tab (it did nothing for any PoE 2 item). Expedition logbooks get their own orange section under League items, as in PoE 1, instead of showing purple with the keys. The search box no longer offers Normal / Magic / Rare for currency, keys, fragments and logbooks.

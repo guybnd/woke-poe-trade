@@ -621,7 +621,7 @@ const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel
 const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 const liveLevel = computed(() => shownLevel(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
 // PoE 2's pages sample their own sections.
-const SAMPLE_CATS2: Partial<Record<LootKind, string[]>> = { jewels: ['jewels2'], league: ['relics2'], gems: ['gemskill2', 'gemspirit2', 'gemsup2'] }
+const SAMPLE_CATS2: Partial<Record<LootKind, string[]>> = { jewels: ['jewels2'], league: ['relics2', 'logbook2'], gems: ['gemskill2', 'gemspirit2', 'gemsup2'] }
 const SAMPLE_CATS = (isPoe2Loot() ? SAMPLE_CATS2[props.kind] : undefined) ?? ({ gold: ['gold'], maps: ['mapblight', 'mapravaged'], jewels: ['jewabyss', 'jewplain'], league: ['lgexped', 'lgheist', 'lgviscera'], special: ['sgveil', 'sgmods', 'sginfl'], flasks: ['flasklife'], gems: ['gemexc', 'gemawk', 'gemtrans', 'gemsup', 'gemskill'], uniques: ['uniqplain', 'uniqvar', 'uniqearly', 'uniqboss', 'uniqfoul'], cards: ['cardcur', 'carduniq', 'cardgem', 'cardgear', 'cardmap'], fragments: isPoe2Loot() ? ['frag2', 'keys2'] : ['invites', 'uber', 'shaper', 'crests', 'emblems'] } as Partial<Record<LootKind, string[]>>)[props.kind] ?? (isPoe2Loot() ? ['orbs2', 'essences2', 'omens2', 'catalysts2'] : ['orbs', 'essences', 'oils', 'fossils', 'catalysts'])
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])

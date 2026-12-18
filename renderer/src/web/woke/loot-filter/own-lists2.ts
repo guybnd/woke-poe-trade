@@ -71,8 +71,11 @@ export function category2 (cat: string, name: string): string | null {
     case 'Relic': return 'relics2'
     case 'BrequelFruit': return 'wombgifts2'
     case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
-      return name === 'Expedition Logbook' ? 'keys2' : 'frag2'
-    case 'VaultKey': case 'ExpeditionLogbook': return 'keys2'
+      // The data files one copy of the logbook as a fragment.
+      return name === 'Expedition Logbook' ? 'logbook2' : 'frag2'
+    case 'VaultKey': return 'keys2'
+    // Its own League section, orange, as PoE 1's (Guy 2026-12-18).
+    case 'ExpeditionLogbook': return 'logbook2'
   }
   return null
 }

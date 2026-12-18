@@ -40,13 +40,15 @@ export const LEAGUE_CATEGORIES: LootCategory[] = [
   { id: 'lgcorpse', name: 'Corpses', art: 'Perfect Forest Tiger' },
   { id: 'lgwomb', name: 'Wombgifts', art: 'Ancient Wombgift' },
   // PoE 2's (own-lists2.ts).
-  { id: 'relics2', name: 'Sanctum relics', art: 'Urn Relic' }
+  { id: 'relics2', name: 'Sanctum relics', art: 'Urn Relic' },
+  // PoE 1's own logbook rows go by item level; PoE 2's is one row, priced.
+  { id: 'logbook2', name: 'Expedition logbooks', art: 'Expedition Logbook' }
 ]
 export const LEAGUE_IDS = new Set(LEAGUE_CATEGORIES.map(x => x.id))
 
 // Always by default (Guy, 2026-11-28): one drop a run, from an encounter you
 // chose to do, not ground litter, so price only lifts them above Small.
-export const LEAGUE_MODES: Record<string, SectionMode> = { lgchron: 'always', lgviscera: 'always', lgkeys: 'always', lgult: 'always', lgmerc: 'always', lgexped: 'always', lgcorpse: 'always', relics2: 'always' }
+export const LEAGUE_MODES: Record<string, SectionMode> = { lgchron: 'always', lgviscera: 'always', lgkeys: 'always', lgult: 'always', lgmerc: 'always', lgexped: 'always', lgcorpse: 'always', relics2: 'always', logbook2: 'always' }
 
 export const LEAGUE_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   lgexped: { text: [220, 170, 120], color: 'Orange', shape: 'Pentagon' },
@@ -61,7 +63,8 @@ export const LEAGUE_LOOK: Record<string, { text: [number, number, number], color
   lgheistgear: { text: [200, 160, 130], color: 'Brown', shape: 'Pentagon' },
   lgcorpse: { text: [190, 210, 180], color: 'Grey', shape: 'Pentagon' },
   lgwomb: { text: [249, 150, 25], color: 'Orange', shape: 'Pentagon' },
-  relics2: { text: [140, 200, 230], color: 'Cyan', shape: 'Pentagon' }
+  relics2: { text: [140, 200, 230], color: 'Cyan', shape: 'Pentagon' },
+  logbook2: { text: [220, 170, 120], color: 'Orange', shape: 'Pentagon' }
 }
 
 const JOBS = ['Bunker', 'Laboratory', 'Mansion', 'Prohibited Library', 'Records Office', 'Repository', "Smuggler's Den", 'Tunnels', 'Underbelly']

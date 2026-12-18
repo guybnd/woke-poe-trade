@@ -66,6 +66,7 @@ const CLASS_OF_CATEGORY: Record<string, string> = {
   'Sanctum Relic': 'Relics',
   'Trinket': 'Trinkets',
   'Expedition Logbook': 'Expedition Logbooks',
+  ExpeditionLogbook: 'Expedition Logbooks',
   'Idol': 'Idols',
   'Unique Fragment': 'Pieces',
   'Chart': 'Chart',
@@ -74,7 +75,11 @@ const CLASS_OF_CATEGORY: Record<string, string> = {
 }
 
 // Gear rolls a rarity; these drop as they are.
-const NO_RARITY_CATEGORIES = new Set(['Heist Contract', 'Heist Blueprint', 'Expedition Logbook', 'Sanctum Relic', 'Unique Fragment', 'Invitation', 'Viscera'])
+// PoE 2's data files currency, keys and fragments under a craft category too
+// (no space: "ExpeditionLogbook"); tablets, relics, jewels, charms and
+// waystones do roll a rarity there.
+const NO_RARITY_CATEGORIES = new Set(['Heist Contract', 'Heist Blueprint', 'Expedition Logbook', 'Sanctum Relic', 'Unique Fragment', 'Invitation', 'Viscera',
+  'Currency', 'SoulCore', 'Omen', 'UncutSkillGem', 'QuestItem', 'VaultKey', 'PinnacleKey', 'MapFragment', 'MiscMapItem', 'BrequelFruit', 'Incubator', 'ExpeditionLogbook', 'Breachstone', 'AssassinCoin'])
 
 function flaskClass (name: string): string {
   if (/Life Flask$/.test(name)) return 'Life Flasks'

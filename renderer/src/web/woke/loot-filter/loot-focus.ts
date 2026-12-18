@@ -10,7 +10,8 @@ export type LootClassId = 'currency' | 'gold' | 'fragments' | 'cards' | 'uniques
 // "cat:<category>:<item>", the map floor, Recipes, a league section, a unique special.
 export function lootFocus (tier: string | null | undefined): { cls: LootClassId, item: string | null } | null {
   if (!tier) return null
-  const m = /^cat:([a-z]+):(.*)$/.exec(tier)
+  // PoE 2's section ids end in a 2 ("keys2", "orbs2").
+  const m = /^cat:([a-z][a-z0-9]*):(.*)$/.exec(tier)
   if (m) return { cls: kindOf(m[1]), item: m[2] || null }
   if (tier === 'mapfloor') return { cls: 'maps', item: null }
   if (tier === 'recipes') return { cls: 'recipes', item: null }
