@@ -25,8 +25,8 @@
       <div :class="$style.head"><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
       <template v-for="r in g.rows" :key="r.name">
       <div :class="[$style.row, { [$style.on]: rowOn(r) }]" data-qa="pale-row">
-        <button type="button" :class="$style.name" :aria-expanded="isOpen(r.name)" :title="isOpen(r.name) ? 'Close' : 'Show every line and the items it needs'"
-          data-qa="pale-open" @click="toggleOpen(r.name)"><i :class="['fas', isOpen(r.name) ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />{{ r.name }}</button>
+        <button type="button" :class="$style.name" :aria-expanded="isOpen(r.name)" :aria-controls="`pale-drill-${r.name}`" :title="isOpen(r.name) ? 'Close' : 'Show every line and the items it needs'"
+          data-qa="pale-open" @click="toggleOpen(r.name)"><i aria-hidden="true" :class="['fas', isOpen(r.name) ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />{{ r.name }}</button>
         <span :class="$style.tiers">
           <template v-for="t in TIERS" :key="t">
             <button v-if="r.tiers[t]" type="button" :class="[$style.box, { [$style.boxOn]: isPicked(t, r.name) }]" role="checkbox" :aria-checked="isPicked(t, r.name)"
@@ -37,11 +37,11 @@
         <span v-mod-tip="tipFor(bestOf(r))" :class="$style.line">{{ bestOf(r).lines[0] }}</span>
       </div>
       <!-- Drilldown: each tier's lines, with the items with the tag each one needs -->
-      <div v-if="isOpen(r.name)" :class="$style.drill" data-qa="pale-drill">
+      <div v-if="isOpen(r.name)" :id="`pale-drill-${r.name}`" :class="$style.drill" data-qa="pale-drill">
         <div v-for="a in tiersOf(r)" :key="a.tier" v-mod-tip="tipFor(a)" :class="[$style.tierBlock, { [$style.tierOn]: isPicked(a.tier, r.name) }]" :data-qa="`pale-drill-${TIER_LETTER[a.tier]}`">
-          <div :class="$style.tierHead"><span>{{ a.tier }}</span><span :class="$style.dim"><i class="fas fa-gem" /> {{ a.tag }} items</span></div>
+          <div :class="$style.tierHead"><span>{{ a.tier }}</span><span :class="$style.dim"><i class="fas fa-gem" aria-hidden="true" /> {{ a.tag }} items</span></div>
           <div v-for="s in unlockSteps(a)" :key="s.items" :class="$style.step" data-qa="pale-step">
-            <span :class="$style.count" :title="`Unlocks with ${s.items} equipped ${s.items === 1 ? 'item' : 'items'} with ${a.tag} modifiers`">{{ s.items }}</span>
+            <span :class="$style.count" data-qa="pale-step-count">{{ s.items }}</span>
             <span :class="$style.stepLine">{{ s.line }}</span>
           </div>
         </div>

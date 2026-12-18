@@ -22,7 +22,6 @@ export interface AffinityFile { built: string, tiers: Array<{ tier: Tier, lines:
 // The tool's tag order: damage kinds, then defences, then the rest.
 export const TAG_ORDER = ['Attack', 'Caster', 'Physical', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Minion', 'Critical', 'Speed', 'Ailment', 'Curse', 'Aura', 'Life', 'Mana', 'Armour', 'Evasion', 'Energy Shield', 'Resistance']
 
-// A pick's key: "Moderate|Crushing".
 // A row's drilldown: each line with the number of equipped items carrying the
 // Affinity's tag that unlocks it (the game's lines are in unlock order, one per
 // item: Lesser 3, Moderate 5, Greater 7).
@@ -30,6 +29,7 @@ export function unlockSteps (a: Affinity): Array<{ items: number, line: string }
   return a.lines.map((line, i) => ({ items: i + 1, line }))
 }
 
+// A pick's key: "Moderate|Crushing".
 export function pickKey (tier: Tier, name: string): string { return `${tier}|${name}` }
 export function parseKey (key: string): { tier: Tier, name: string } | null {
   const [tier, name] = key.split('|')
