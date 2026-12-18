@@ -206,7 +206,7 @@
                 @click="go(i)">
                 <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
                 <span class="grow min-w-0"><CraftText :text="i ? s.note : 'Your item'" /></span>
-                <WPrice v-if="s.used" :chaos="price(s.used)" />
+                <WPrice v-if="s.used" :chaos="s.uses ? recipeCost(s.uses, price) : price(s.used)" />
               </button>
             </template>
           </div>
@@ -522,6 +522,7 @@ import CraftScratch from './CraftScratch.vue'
 import CraftEssenceGrid from './CraftEssenceGrid.vue'
 import CraftAnoint from './CraftAnoint.vue'
 import { ANOINT_CLASS, anointLines, anointRefusal, type AnointRecipe } from './anoint'
+import { recipeCost } from '../search/lookups/anoint-list'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
@@ -634,7 +635,7 @@ async function read (p: CraftPress) {
   const pl = new ModPool(game, raw.kind ?? '', file.value)
   const start = simItemOf(matchMods(raw, pl), game === 'poe2' ? parsed.runeSockets ?? 0 : 0, parsed.runeMods ?? [])
   // Its anoint (PoE 2: instilled notable), both games.
-  const anointed = anointLines(p.clipboard)
+  const anointed = ANOINT_CLASS.test(raw.itemClass) ? anointLines(p.clipboard) : []
   if (anointed.length) start.anoints = anointed
   // A corrupted copy's enchantments: two make it twice corrupted.
   if (game === 'poe2' && raw.corrupted) {
@@ -720,7 +721,7 @@ function setBase (b: CraftBase) {
   if (!white) return
   const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
   const sameClass = white.itemClass === i.itemClass
-  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0 }) }
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
   remember(b.name, i.itemLevel)
   push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
 }
@@ -806,8 +807,9 @@ const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null
 // amulet (Guy, 18 Dec, pick A). The recipes load once an amulet shows.
 const anointList = shallowRef<AnointRecipe[] | null>(null)
 let anointAsked = false
-watch(() => !!item.value && ANOINT_CLASS.test(item.value.itemClass), (amulet) => {
-  if (!amulet || anointList.value || anointAsked) return
+// Asked again on the next item after a failed load.
+watch(item, (i) => {
+  if (!i || !ANOINT_CLASS.test(i.itemClass) || anointList.value || anointAsked) return
   anointAsked = true
   import('./anoint-load').then(m => m.loadAnointRecipes(game)).then(list => { anointList.value = list })
     .catch((e) => { anointAsked = false; console.warn('[craft] anoint recipes', e) })

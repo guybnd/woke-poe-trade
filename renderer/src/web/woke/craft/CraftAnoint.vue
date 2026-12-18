@@ -22,7 +22,7 @@
             :data-craft-anoint-row="r.name"
             @click="pick(r)">
             <span :class="$style.text">
-              <span :class="$style.name" class="w-trunc">{{ r.name }}</span>
+              <span :class="$style.name" class="w-trunc" data-no-item-tip="a passive notable, not an item">{{ r.name }}</span>
               <span :class="$style.stats" class="w-trunc" :title="r.stats.join('\n')">{{ r.stats.join(' · ') }}</span>
             </span>
             <span :class="$style.oils">

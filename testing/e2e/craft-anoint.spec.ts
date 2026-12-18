@@ -16,7 +16,7 @@ async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
 }
 
 for (const g of [
-  { game: undefined, fixture: 'items/rare-onyx-amulet-anointed.txt', had: 'Whispers of Doom', head: 'Anoint', find: 'acuity', pick: 'Acuity', oil: 'Black Oil' },
+  { game: undefined, fixture: 'items/rare-onyx-amulet-anointed.txt', had: 'Whispers of Doom', head: 'Anoint', find: 'winter', pick: "Winter's Embrace", oil: null },
   { game: 'poe2' as const, fixture: 'poe2/RareAmuletInstilled.txt', had: 'Efficient Killing', head: 'Instil', find: 'insightful', pick: 'Insightfulness', oil: 'Concentrated Liquid Fear' }
 ]) {
   test(`Craft, ${g.game ?? 'poe1'}: ${g.head.toLowerCase()} an amulet from the row under its card`, async ({ overlay }) => {

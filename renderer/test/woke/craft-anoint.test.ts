@@ -33,6 +33,10 @@ describe('the copy\'s anoint', () => {
   it('PoE 2: an advanced copy\'s bare lines, two on a Twisted Amulet', () => {
     expect(anointLines(readFileSync(join(FIXTURES, 'poe2/AnointedAmuletAdvanced.txt'), 'utf8'))).toEqual(['Touch of the Grave', 'Shattering Claws'])
   })
+  it('a unique jewel\'s own "Allocates" mods aren\'t an anoint (Megalomaniac)', () => {
+    const mega = 'Item Class: Jewels\nRarity: Unique\nMegalomaniac\nMedium Cluster Jewel\n--------\nItem Level: 84\n--------\nAdds 4 Passive Skills (enchant)\n--------\nAllocates Pure Agony\nAllocates Disease Vector\n--------\n'
+    expect(anointLines(mega)).toEqual([])
+  })
   it('none on a plain item', () => {
     expect(anointLines(readFileSync(join(FIXTURES, 'items/rare-body-armour-tiers.txt'), 'utf8'))).toEqual([])
   })
@@ -58,6 +62,9 @@ describe('PoE 1: anoint with three oils', () => {
     expect(anointRefusal(amulet())).toBeNull()
     expect(anointRefusal({ ...amulet(), corrupted: true })).toMatch(/corrupted/)
     expect(anointRefusal({ ...amulet(), itemClass: 'Rings' })).toMatch(/Only amulets/)
+    // A talisman is always corrupted, and still takes one (PoE 1).
+    expect(anointRefusal({ ...amulet(), base: 'Wereclaw Talisman', corrupted: true })).toBeNull()
+    expect(anointRefusal({ ...amulet(), game: 'poe2', base: 'Wereclaw Talisman', corrupted: true })).toMatch(/corrupted/)
   })
 })
 

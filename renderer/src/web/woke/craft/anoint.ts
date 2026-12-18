@@ -10,9 +10,18 @@ export type { AnointRecipe }
 /** Only amulets take an anoint (PoE 1 talismans are amulets too). */
 export const ANOINT_CLASS = /^Amulets?$/
 
-/** The notables a copy already allocates: "Allocates X (enchant)", or an advanced copy's bare line. */
+/** The notables a copy's anoint allocates: "Allocates X (enchant)", or an
+ *  advanced copy's bare line under "{ Enhancement }". A bare "Allocates" line
+ *  elsewhere is a mod (Megalomaniac, Forbidden Flame), not an anoint. */
 export function anointLines (text: string): string[] {
-  return [...text.matchAll(/^Allocates (.+?)(?: \(enchant\))?\r?$/gm)].map(m => m[1].trim())
+  const out: string[] = []
+  for (const section of text.split(/\r?\n--------\r?\n/)) {
+    const enhancement = /^\{ Enhancement\b/m.test(section)
+    for (const m of section.matchAll(/^Allocates (.+?)( \(enchant\))?\r?$/gm)) {
+      if (m[2] || enhancement) out.push(m[1].trim())
+    }
+  }
+  return out
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9%+ ]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -34,9 +43,10 @@ export function findAnoints (list: readonly AnointRecipe[], query: string, limit
 }
 
 /** Why the item can't take one now, or null. */
-export function anointRefusal (item: { itemClass: string, corrupted: boolean, mirrored?: boolean }): string | null {
+export function anointRefusal (item: { game?: string, base: string, itemClass: string, corrupted: boolean, mirrored?: boolean }): string | null {
   if (!ANOINT_CLASS.test(item.itemClass)) return 'Only amulets take an anoint.'
-  if (item.corrupted) return 'The amulet is corrupted: it can\'t be anointed.'
+  // PoE 1 talismans are always corrupted, and still take an anoint.
+  if (item.corrupted && !(item.game !== 'poe2' && /Talisman$/.test(item.base))) return 'The amulet is corrupted: it can\'t be anointed.'
   if (item.mirrored) return 'The amulet is mirrored: it can\'t be changed.'
   return null
 }

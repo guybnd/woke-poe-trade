@@ -31,7 +31,7 @@
 
     <div v-if="item.destroyed" :class="$style.destroyed" data-craft-destroyed>{{ item.destroyed === true ? 'Destroyed' : item.destroyed }}</div>
     <div v-if="implicits.length || item.enchant || item.anoints?.length" :class="$style.block">
-      <div v-for="a in item.anoints ?? []" :key="a" :class="[$style.enchant, fresh && !prev?.anoints?.includes(a) && $style.new]" data-craft-anoint>Allocates <span :class="$style.anoint">{{ a }}</span></div>
+      <div v-for="a in item.anoints ?? []" :key="a" :class="[$style.enchant, fresh && !prev?.anoints?.includes(a) && $style.new]" data-craft-anoint>Allocates <span :class="$style.anoint" data-no-item-tip="a passive notable, not an item">{{ a }}</span></div>
       <div v-for="(l, i) in implicits" :key="i" :class="$style.implicit"><CraftText :text="l" /></div>
       <div v-if="item.enchant" :class="[$style.enchant, fresh && !prev?.enchant && $style.new]"><CraftText :text="item.enchant" /></div>
       <div v-if="item.enchant2" :class="[$style.enchant, fresh && !prev?.enchant2 && $style.new]" data-craft-enchant2><CraftText :text="item.enchant2" /></div>
