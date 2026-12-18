@@ -8060,6 +8060,224 @@
    }
   ]
  },
+ "items/rare-murderous-eye-jewel.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Murderous Eye Jewel",
+   "refName": "Murderous Eye Jewel",
+   "tradeTag": null
+  },
+  "category": "Abyss Jewel",
+  "rarity": "Rare",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     38
+    ]
+   },
+   {
+    "ref": "Adds # to # Physical Damage to Attacks",
+    "type": "explicit",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_adds_physical_damage_to_attacks"
+     ],
+     "explicit": [
+      "explicit.stat_3032590688"
+     ],
+     "implicit": [
+      "implicit.stat_3032590688"
+     ],
+     "fractured": [
+      "fractured.stat_3032590688"
+     ],
+     "crafted": [
+      "crafted.stat_3032590688"
+     ]
+    },
+    "values": [
+     5.5
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_life",
+         "value": {
+          "min": 36
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3032590688",
+         "value": {
+          "min": 5
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_affix_mods",
+         "value": {
+          "min": 6
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_affix_mods",
+         "value": {
+          "min": 6
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "jewel.abyss"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/rare-ring-fractured.txt": {
   "item": {
    "namespace": "ITEM",
@@ -9783,6 +10001,205 @@
       }
      },
      "type": "Spiked Gloves"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/rare-viridian-jewel.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Viridian Jewel",
+   "refName": "Viridian Jewel",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Rare",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_983749596"
+     ],
+     "implicit": [
+      "implicit.stat_983749596"
+     ],
+     "fractured": [
+      "fractured.stat_983749596"
+     ],
+     "enchant": [
+      "enchant.stat_983749596"
+     ],
+     "crafted": [
+      "crafted.stat_983749596"
+     ]
+    },
+    "values": [
+     6
+    ]
+   },
+   {
+    "ref": "#% increased Attack Speed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_681332047"
+     ],
+     "implicit": [
+      "implicit.stat_681332047"
+     ],
+     "fractured": [
+      "fractured.stat_681332047"
+     ],
+     "crafted": [
+      "crafted.stat_681332047"
+     ]
+    },
+    "values": [
+     4
+    ]
+   },
+   {
+    "ref": "+#% to Global Critical Strike Multiplier",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3556824919"
+     ],
+     "implicit": [
+      "implicit.stat_3556824919"
+     ],
+     "fractured": [
+      "fractured.stat_3556824919"
+     ],
+     "enchant": [
+      "enchant.stat_3556824919"
+     ],
+     "crafted": [
+      "crafted.stat_3556824919"
+     ]
+    },
+    "values": [
+     11
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_attack_speed",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_global_critical_strike_multiplier",
+         "value": {
+          "min": 9
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_983749596",
+         "value": {
+          "min": 5
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_affix_mods",
+         "value": {
+          "min": 6
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "jewel"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
     },
     "sort": {
      "price": "asc"
