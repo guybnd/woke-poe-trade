@@ -9,8 +9,8 @@ import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 import { POOLS, mergeTiers, rareMods, shownMods, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { tagsFromBuild, tagsOf } from '@/web/woke/megalo/rare/tags'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery } from '@/web/woke/megalo/rare/query'
-import { rareStatId } from '@/web/woke/megalo/rare/trade'
+import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { rareStat, rareStatId } from '@/web/woke/megalo/rare/trade'
 import { initMegaloWidget, jewelTabs } from '@/web/woke/megalo/widget'
 
 const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/jewel-mods.json'), 'utf8')) as JewelModFile
@@ -51,6 +51,9 @@ describe('Rare jewels tab, PoE 1', () => {
     const life = find(abyss, '# to maximum Life')
     expect(life.text).toBe('+(21-40) to maximum Life')
     expect([life.lo, life.hi]).toEqual([21, 40])
+    // The site's value for "Adds # to #" is the average of the two numbers.
+    const phys = find(abyss, 'Adds # to # Physical Damage to Attacks')
+    expect([phys.lo, phys.hi]).toEqual([2, 6])
     expect(find(abyss, 'Adds # to # Physical Damage to Attacks').text).toBe('Adds (1-5) to (3-7) Physical Damage to Attacks')
     expect(mergeTiers(['+2% Chance', '+(3-4)% Chance'])).toBe('+(2-4)% Chance')
   })
@@ -75,6 +78,14 @@ describe('Rare jewels tab, PoE 1', () => {
       expect(row!.kinds).toContain('Cobalt_Jewel')
       expect(rareStatId(row!.text), l.ref).toBe(l.id)
     }
+  })
+
+  it('a "reduced" line the site stores as negative "increased" is searched the other way round', () => {
+    const bleed = jewels.find(m => /reduced Bleed Duration on you$/.test(m.text))!
+    expect(rareStat(bleed.text)).toEqual({ id: expect.stringMatching(/^explicit\./), flip: true })
+    expect(rareStat(find(jewels, '#% increased Spell Damage').text)!.flip).toBe(false)
+    const q = rareQuery([{ statId: 'explicit.bleed', flip: true, min: 30, weight: 2, must: false }], { mode: 'weight', need: 1, minWeight: null, maxDiv: null, category: 'jewel.base' })
+    expect(q.stats).toEqual([{ type: 'weight2', filters: [{ id: 'explicit.bleed', value: { max: -30, weight: -2 }, disabled: false }] }])
   })
 
   it('searches with Must as a hard filter, raw weights and each Min', () => {
@@ -103,6 +114,7 @@ describe('Rare jewels tab, PoE 1', () => {
     expect(onlyJewel([life], POOLS.poe1.jewels)).toBeUndefined()
     const strOnly = jewels.find(m => m.kinds.length === 1 && m.kinds[0] === 'Crimson_Jewel')!
     expect(noJewelFits([spell, strOnly], POOLS.poe1.jewels)).toBe(true)
+    expect(searchBase([spell], POOLS.poe1.jewels)).toBe('Cobalt Jewel')
     expect(bestTotal([{ hi: 12, weight: 1 }, { hi: 4, weight: 5 }])).toBe(32)
   })
 })

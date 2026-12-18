@@ -21,7 +21,13 @@ export interface JewelCol {
   colour: string
 }
 
-export interface RarePool { label: string, cols: readonly JewelCol[], category: string }
+export interface RarePool {
+  label: string
+  cols: readonly JewelCol[]
+  category: string
+  // A base that rolls every column too (PoE 2 Diamond): the search never names one base.
+  alsoRolls?: string
+}
 
 const col = (kind: string, base: string, short: string, colour: string): JewelCol => ({ kind, base, short, colour })
 const RED = '#d2483a'
@@ -31,7 +37,7 @@ const BLUE = '#4a7fe0'
 export const POOLS: Record<RareGame, Record<RarePoolId, RarePool>> = {
   poe2: {
     // Diamond rolls the Ruby, Emerald and Sapphire pools together.
-    jewels: { label: 'Jewels', category: 'jewel', cols: [col('Ruby', 'Ruby', 'Ruby', RED), col('Emerald', 'Emerald', 'Emerald', GREEN), col('Sapphire', 'Sapphire', 'Sapphire', BLUE)] },
+    jewels: { label: 'Jewels', category: 'jewel', alsoRolls: 'Diamond', cols: [col('Ruby', 'Ruby', 'Ruby', RED), col('Emerald', 'Emerald', 'Emerald', GREEN), col('Sapphire', 'Sapphire', 'Sapphire', BLUE)] },
     alt: { label: 'Time-Lost', category: 'jewel', cols: [col('Time-Lost_Ruby', 'Time-Lost Ruby', 'Ruby', RED), col('Time-Lost_Emerald', 'Time-Lost Emerald', 'Emerald', GREEN), col('Time-Lost_Sapphire', 'Time-Lost Sapphire', 'Sapphire', BLUE)] }
   },
   poe1: {
@@ -109,7 +115,9 @@ export function rareMods (file: JewelModFile, pool: RarePool): RareMod[] {
   const out: RareMod[] = []
   for (const [key, r] of rows) {
     const text = mergeTiers(r.texts)
-    const first = ranges(text)[0]
+    // "Adds # to #": the trade site's value is the average of the two.
+    const nums = ranges(text)
+    const first: [number, number] | undefined = /^Adds \S+ to \S+ /.test(text) && nums.length >= 2 ? [(nums[0][0] + nums[1][0]) / 2, (nums[0][1] + nums[1][1]) / 2] : nums[0]
     out.push({
       key,
       gen: r.gen,

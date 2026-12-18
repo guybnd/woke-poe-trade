@@ -12,6 +12,9 @@ export interface RareSearchPick {
   // Raw trade weight (the site multiplies the rolled number by it).
   weight: number
   must: boolean
+  // The site stores the line the other way round ("reduced" as negative
+  // "increased"): search -min as the max, and a negative weight.
+  flip?: boolean
 }
 
 export interface RareSearchOpts {
@@ -28,9 +31,10 @@ export interface RareSearchOpts {
 // The trade site takes 35 stat filters; keep room for a little more.
 export const MAX_RARE_FILTERS = 30
 
-type Value = { min?: number, weight?: number }
+type Value = { min?: number, max?: number, weight?: number }
 const filter = (p: RareSearchPick, value: Value) => ({ id: p.statId, ...(Object.keys(value).length ? { value } : {}), disabled: false })
-const minOf = (p: RareSearchPick): Value => p.min != null ? { min: p.min } : {}
+const minOf = (p: RareSearchPick): Value => p.min == null ? {} : p.flip ? { max: -p.min } : { min: p.min }
+const weightOf = (p: RareSearchPick) => p.flip ? -p.weight : p.weight
 
 export function rareQuery (picks: readonly RareSearchPick[], opts: RareSearchOpts) {
   const all = picks.slice(0, MAX_RARE_FILTERS)
@@ -39,9 +43,12 @@ export function rareQuery (picks: readonly RareSearchPick[], opts: RareSearchOpt
   const stats: Array<{ type: string, value?: { min: number }, filters: ReturnType<typeof filter>[] }> = []
   if (must.length) stats.push({ type: 'and', filters: must.map(p => filter(p, minOf(p))) })
   if (opts.mode === 'weight') {
-    // Must mods count toward the total too; each one's Min still applies.
+    // Must mods count toward the total too. A Want with a Min stays optional:
+    // v2 leaves a mod below its Min out of the sum instead of dropping the
+    // listing (v1 makes every mod's own range hold).
     const weighted = [...must, ...rest]
-    if (weighted.length) stats.push({ type: 'weight', ...(opts.minWeight != null && opts.minWeight > 0 ? { value: { min: opts.minWeight } } : {}), filters: weighted.map(p => filter(p, { ...minOf(p), weight: p.weight })) })
+    const type = rest.some(p => p.min != null) ? 'weight2' : 'weight'
+    if (weighted.length) stats.push({ type, ...(opts.minWeight != null && opts.minWeight > 0 ? { value: { min: opts.minWeight } } : {}), filters: weighted.map(p => filter(p, { ...minOf(p), weight: weightOf(p) })) })
   } else if (rest.length) {
     const need = Math.max(0, Math.min(opts.need, rest.length))
     if (need > 0) stats.push({ type: 'count', value: { min: need }, filters: rest.map(p => filter(p, minOf(p))) })
@@ -63,6 +70,11 @@ export function onlyJewel (ticked: readonly RareMod[], pool: RarePool): JewelCol
   if (!ticked.length) return undefined
   const fits = pool.cols.filter(c => ticked.every(m => m.kinds.includes(c.kind)))
   return fits.length === 1 ? fits[0] : undefined
+}
+
+/** The base the search names: none when another base (Diamond) rolls it too. */
+export function searchBase (ticked: readonly RareMod[], pool: RarePool): string | undefined {
+  return pool.alsoRolls ? undefined : onlyJewel(ticked, pool)?.base
 }
 
 /** Ticked mods that no single jewel can carry together. */

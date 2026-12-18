@@ -9,7 +9,7 @@ import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
 import { POOLS, rareMods, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
-import { onlyJewel, rareQuery } from '@/web/woke/megalo/rare/query'
+import { onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
 import { rareStatId } from '@/web/woke/megalo/rare/trade'
 
 const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/poe2/mod-tiers.json'), 'utf8')) as JewelModFile
@@ -48,10 +48,13 @@ describe('Rare jewels tab, PoE 2', () => {
     expect(byWords(jewels, '#% increased Bleeding Duration')!.tags).toEqual(['Physical', 'Ailment'])
   })
 
-  it('searches the jewel category, with the base when one jewel fits', () => {
+  it('searches the jewel category with no base: Diamond rolls what one jewel does', () => {
     const attack = byWords(jewels, '#% increased Attack Damage')!
-    const fits = onlyJewel([attack], POOLS.poe2.jewels)
-    const q = rareQuery([{ statId: rareStatId(attack.text)!, min: 10, weight: 1, must: false }], { mode: 'count', need: 1, minWeight: null, maxDiv: null, category: 'jewel', type: fits?.base })
+    const rubyOnly = jewels.find(m => m.kinds.length === 1 && m.kinds[0] === 'Ruby')!
+    expect(onlyJewel([rubyOnly], POOLS.poe2.jewels)?.base).toBe('Ruby')
+    expect(searchBase([rubyOnly], POOLS.poe2.jewels)).toBeUndefined()
+    const q = rareQuery([{ statId: rareStatId(attack.text)!, min: 10, weight: 1, must: false }], { mode: 'count', need: 1, minWeight: null, maxDiv: null, category: 'jewel', type: searchBase([attack], POOLS.poe2.jewels) })
+    expect(q.type).toBeUndefined()
     expect(q.filters.type_filters.filters.category.option).toBe('jewel')
     expect(q.stats[0].filters[0]).toEqual({ id: rareStatId(attack.text), value: { min: 10 }, disabled: false })
   })

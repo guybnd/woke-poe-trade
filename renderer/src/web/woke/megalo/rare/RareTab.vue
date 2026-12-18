@@ -89,7 +89,7 @@
       <input :class="$style.num" type="number" min="0" step="0.5" placeholder="any" :value="state.maxDiv ?? ''"
         aria-label="Highest price in divines" data-qa="rare-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
       <span :class="$style.dim">div</span>
-      <WButton size="sm" variant="ghost" :class="$style.end" :disabled="!ticked.length" data-qa="rare-clear" @click="state.picks = {}">Clear</WButton>
+      <WButton size="sm" variant="ghost" :class="$style.end" :disabled="!ticked.length" data-qa="rare-clear" @click="clearPool">Clear</WButton>
       <span data-qa="rare-save-search"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" /></span>
       <WButton size="sm" variant="primary" data-qa="rare-search" :disabled="!ticked.length" @click="search">Search</WButton>
     </div>
@@ -116,9 +116,9 @@ import SaveSearchButton from '../../trade-searches/SaveSearchButton.vue'
 import { POOLS, POOL_FILES, rareMods, shownMods, tagCounts } from './pool'
 import type { JewelModFile, RareGame, RareMod, RarePoolId } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery } from './query'
+import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
-import { rareStatId } from './trade'
+import { rareStat } from './trade'
 import { initRareState } from '../widget'
 import type { MegaloWidget, RarePick, RareState } from '../widget'
 
@@ -164,7 +164,10 @@ onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2;
 const loadNote = computed(() => failed.value ? "Couldn't read the jewel mod list. Close the window and open it again to retry." : 'Reading the jewel mod list…')
 
 const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value) : [] })
-const byKey = computed(() => new Map(mods.value.map(m => [m.key, m])))
+// Picks are kept per pool: the PoE 1 pools share some wordings (resistances,
+// attributes), and a tick on one must not carry over to the other.
+function pk (m: RareMod): string { return `${state.value.pool}|${m.key}` }
+const byKey = computed(() => new Map(mods.value.map(m => [pk(m), m])))
 
 // ---- tags: your build's until you change them ----
 const fromBuild = computed(() => tagsFromBuild(props.buildTags))
@@ -178,25 +181,29 @@ function toggleTag (id: string) {
 const visible = computed(() => {
   const list = shownMods(mods.value, litTags.value)
   // Ticked mods stay in view when their tag is off: they still search.
-  const extra = mods.value.filter(m => state.value.picks[m.key]?.on && !list.includes(m))
+  const extra = mods.value.filter(m => state.value.picks[pk(m)]?.on && !list.includes(m))
   return [...list, ...extra]
 })
 const sides = computed(() => (['prefix', 'suffix'] as const).map(gen => {
   const rows = visible.value.filter(m => m.gen === gen)
-  return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[m.key]?.on).length }
+  return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[pk(m)]?.on).length }
 }).filter(s => s.rows.length))
 function colourOf (m: RareMod): string { return TAG_BY_ID.get(m.tags[0])?.colour ?? OTHER_TAG.colour }
 function art (base: string): string | null { return itemArt({ name: base }) }
 
 // ---- picks ----
-function pickOf (m: RareMod): RarePick | undefined { return state.value.picks[m.key] }
+function clearPool () {
+  const own = `${state.value.pool}|`
+  state.value.picks = Object.fromEntries(Object.entries(state.value.picks).filter(([k]) => !k.startsWith(own)))
+}
+function pickOf (m: RareMod): RarePick | undefined { return state.value.picks[pk(m)] }
 function stateOf (m: RareMod): 'off' | 'want' | 'must' { const p = pickOf(m); return !p?.on ? 'off' : p.must ? 'must' : 'want' }
 function weightOf (m: RareMod): number { return pickOf(m)?.weight ?? 1 }
 function put (m: RareMod, change: Partial<RarePick>) {
-  const p = { on: false, ...state.value.picks[m.key], ...change }
-  state.value.picks = { ...state.value.picks, [m.key]: p }
+  const p = { on: false, ...state.value.picks[pk(m)], ...change }
+  state.value.picks = { ...state.value.picks, [pk(m)]: p }
 }
-const mustCount = computed(() => Object.values(state.value.picks).filter(p => p.on && p.must).length)
+const mustCount = computed(() => ticked.value.filter(m => pickOf(m)?.must).length)
 function cycle (m: RareMod) {
   const s = stateOf(m)
   if (s === 'off') put(m, { on: true, must: false })
@@ -265,7 +272,7 @@ const summary = computed(() => {
   const rule = state.value.mode === 'count'
     ? `${must ? `${must} must, ` : ''}needs ${Math.min(state.value.need, n - must)} of the other ${n - must}`
     : `weighted total ${state.value.minWeight ?? suggested.value}+${must ? `, ${must} must` : ''}`
-  return `${n} ticked · ${rule} · ${only.value ? `${only.value.base} only` : `any ${pool.value.label === 'Jewels' ? 'jewel' : pool.value.label + ' jewel'}`}`
+  return `${n} ticked · ${rule} · ${only.value ? `${only.value.base}${pool.value.alsoRolls ? ` or ${pool.value.alsoRolls}` : ''} only` : `any ${pool.value.label === 'Jewels' ? 'jewel' : pool.value.label + ' jewel'}`}`
 })
 
 function searchLink (quiet = false): string {
@@ -273,9 +280,9 @@ function searchLink (quiet = false): string {
   const league = leagues.selectedId.value
   if (!league) { say('Pick a league in the settings first'); return '' }
   const picks: RareSearchPick[] = ticked.value.flatMap(m => {
-    const id = rareStatId(m.text)
+    const stat = rareStat(m.text)
     const p = pickOf(m)!
-    return id ? [{ statId: id, min: p.min ?? null, weight: weightOf(m), must: Boolean(p.must) }] : []
+    return stat ? [{ statId: stat.id, flip: stat.flip, min: p.min ?? null, weight: weightOf(m), must: Boolean(p.must) }] : []
   })
   if (!picks.length) { say('Tick at least one mod first'); return '' }
   const missed = ticked.value.length - picks.length
@@ -286,7 +293,7 @@ function searchLink (quiet = false): string {
     minWeight: state.value.minWeight ?? suggested.value,
     maxDiv: state.value.maxDiv,
     category: pool.value.category,
-    type: only.value?.base
+    type: searchBase(ticked.value, pool.value)
   })
   const full = { ...q, status: priceCheckTradeStatus() }
   return game.value === 'poe2' ? poe2Url(league, full) : tradeUrl(league, full, getTradeEndpoint())
