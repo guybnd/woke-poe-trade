@@ -111,7 +111,12 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     const scanner = new ScreenScanner(server, logger, poeWindow, kind)
     if (kind === RUNESHAPE_SCAN) runeshapeScanner = scanner
     const topic = kind.topic
-    registerWokeHandler(`${topic}-start`, async (args) => (args as { once?: boolean } | null)?.once === true ? await scanner.startOnce() : await scanner.start())
+    registerWokeHandler(`${topic}-start`, async (args) => {
+      if ((args as { once?: boolean } | null)?.once === true) return await scanner.startOnce()
+      const res = await scanner.start()
+      scanner.keepWatching()
+      return res
+    })
     registerWokeHandler(`${topic}-stop`, async () => scanner.stop())
     registerWokeHandler(`${topic}-reread`, async () => scanner.reread())
     registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, rolling: scanner.isRolling, auto: scanner.isAuto }))

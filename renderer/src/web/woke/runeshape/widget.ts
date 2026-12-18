@@ -27,6 +27,9 @@ export interface RuneshapeScanWidget extends Widget {
   carried: string[]
   // Glyphs you named: [hash, hue, rune id], for ones the reward can't name.
   glyphs: Array<[string, number, string]>
+  // Expedition mode was turned on: the dock icon stays, on or off, until
+  // it's dismissed.
+  iconOn?: boolean
   // Price chips before each reward name.
   showPrices: boolean
   // Tier chips beside the Island Rumours.

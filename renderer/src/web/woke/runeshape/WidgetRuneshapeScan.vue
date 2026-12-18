@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
+    <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="!!config.iconOn || ((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
       :game-click="modeOnOff"
       :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
@@ -127,7 +127,7 @@ import { WPanel, WButton, WEmpty, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { dockIconEl, hideWhilePlaying, openOverlay } from '../dock/dock'
+import { dockConfig, dockIconEl, hideWhilePlaying, isDismissed, openOverlay, wakeIcon } from '../dock/dock'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
 import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
@@ -364,6 +364,7 @@ async function toggle (once = false) {
     } else {
       const res = await hostRequest('runeshape-scan-start', once ? { once: true } : null)
       running.value = res.running
+      if (res.running && !once) iconStays()
       if (res.running) wm.show(props.config.wmId)
     }
   } catch (err) {
@@ -423,10 +424,22 @@ function modeOnOff () {
     readOnce.value = false
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
+    // Main drops the read's "any click puts it away" too.
+    hostRequest('runeshape-scan-start', null).then(iconStays).catch(() => {})
     return
   }
   toggle().catch(() => {})
 }
+
+// Expedition mode turned on: the icon is back in the row (unless dismissed for
+// good) and stays there, on or off, until it's dismissed.
+function iconStays () {
+  props.config.iconOn = true
+  wakeIcon('runeshape-scan')
+}
+watch(() => isDismissed('runeshape-scan') || dockConfig().hidden.includes('runeshape-scan'), (gone) => {
+  if (gone && props.config.iconOn) props.config.iconOn = false
+}, { immediate: true })
 
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const t = parseRuneshapeHotkeyTarget(e.target)

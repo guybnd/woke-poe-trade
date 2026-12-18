@@ -460,6 +460,14 @@ export class ScreenScanner {
     return res
   }
 
+  // Watching from here on (Expedition mode): a one-off read running now no
+  // longer stops at the next click.
+  keepWatching () {
+    if (!this.once) return
+    this.once = false
+    uIOhook.removeListener('mousedown', this.onAnyClick)
+  }
+
   private once = false
   private readonly onAnyClick = (e: UiohookMouseEvent) => {
     if (!this.once || !this.poeWindow.isActive) return
