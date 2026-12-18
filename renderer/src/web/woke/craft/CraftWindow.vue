@@ -215,6 +215,11 @@
             :essences="essenceShown" :takes="takesEssence"
             :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
             @pick="pickEssence" @fold="flip('ess')" />
+          <CraftEmotions
+            v-if="emotionList.length && !item.corrupted && item.rarity !== 'unique'"
+            :rows="emotionList" :takes="takesEmotion"
+            :held="essence?.emotion ? essence.essence : null" :open="!isShut('emo')" :lit="!!essence?.emotion"
+            @pick="pickEmotion" @fold="flip('emo')" />
         </div>
 
         <!-- Every mod there is -->
@@ -515,6 +520,8 @@ import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
 import CraftEssenceGrid from './CraftEssenceGrid.vue'
+import CraftEmotions from './CraftEmotions.vue'
+import { emotionRows, emotionHold, type EmotionFile, type EmotionRow } from './poe2/emotions'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
@@ -564,6 +571,8 @@ const enchants = shallowRef<string[]>([])
 const special = shallowRef<SpecialData | null>(null)
 // PoE 2's Bloodforged suffixes (forgemarks.json), once loaded.
 const forge = shallowRef<ForgeData | null>(null)
+// PoE 2's Liquid Emotions on jewels (emotions.json), once loaded.
+const emotionFile = shallowRef<EmotionFile | null>(null)
 const weaponBase = shallowRef<WeaponBase | null>(null)
 const defenceBase = shallowRef<DefenceBase | null>(null)
 let kindOf: KindOf | null = null
@@ -788,6 +797,11 @@ async function loadPoe2Extras (itemClass: string) {
   try {
     forge.value ??= await (await fetch(dataFileUrl('poe2/forgemarks.json'))).json() as ForgeData
   } catch { forge.value = null }
+  if (/^Jewels?$/.test(itemClass)) {
+    try {
+      emotionFile.value ??= await (await fetch(dataFileUrl('poe2/emotions.json'))).json() as EmotionFile
+    } catch { emotionFile.value = null }
+  }
 }
 
 const item = computed<SimItem | null>(() => steps.value[pos.value]?.item ?? null)
@@ -884,9 +898,11 @@ function gradeWheel (a: CraftAction, e: WheelEvent) {
   gradeMemo.value = { ...gradeMemo.value, [a.id]: next.id }
   if (family(a) === family(action.value) && !essence.value) pick(next.id)
 }
-const shortName = (a: CraftAction) => a.op === 'essence' ? 'essence' : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
+const shortName = (a: CraftAction) => a.id === 'emotion' ? a.name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '') : a.op === 'essence' ? 'essence' : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
 
-const essenceActionOf = (e: EssenceMod): CraftAction => ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
+const essenceActionOf = (e: EssenceMod): CraftAction => e.emotion
+  ? { id: 'emotion', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare jewel and adds its own, crafted' }
+  : ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
 const essenceAction = computed<CraftAction | null>(() => essence.value ? essenceActionOf(essence.value) : null)
 const action = computed<CraftAction | null>(() => {
   if (essence.value) return essenceAction.value
@@ -1063,6 +1079,18 @@ function essenceFromRow (r: ModRow) {
   const e = all.find(x => essenceOutcome(i, p, x, essenceActionOf(x), []).ok) ?? all[0]
   if (!e) return
   if (essence.value?.essence !== e.essence) pickEssence(e)
+}
+// Liquid Emotions (PoE 2 jewels): the jewel's colour picks each one's mod.
+const emotionList = computed<EmotionRow[]>(() => game === 'poe2' && emotionFile.value && pool.value ? emotionRows(emotionFile.value, pool.value.kind, pool.value) : [])
+function takesEmotion (r: EmotionRow) {
+  const i = item.value
+  const p = pool.value
+  const h = emotionHold(r)
+  return !!i && !!p && !!h && essenceOutcome(i, p, h, essenceActionOf(h)).ok
+}
+function pickEmotion (r: EmotionRow) {
+  const h = emotionHold(r)
+  if (h) pickEssence(h)
 }
 function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence) { essence.value = null; held.value = false; return }
@@ -1471,7 +1499,7 @@ const lit = computed<string[]>(() => {
   const a = action.value
   if (!a) return []
   const both = (k: string) => SIDES.map(s => k.replace('#', s))
-  if (essence.value) return ['ess']
+  if (essence.value) return essence.value.emotion ? ['emo'] : ['ess']
   if (corruptHeld.value) return ['imp']
   if (a.op === 'desecrate') return both('b|#')
   // A forge mark lights what it can become; an Upgrading or Blood mark, the mods it can go on.
@@ -1531,7 +1559,7 @@ const essenceShown = computed(() => {
 })
 // The rail's Essence button shows a real essence (Guy, 17 Dec, pick A): the
 // held one, else the best this item takes.
-const essenceIcon = computed(() => essence.value?.essence ??
+const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.value?.essence) ??
   [...essenceList.value].sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
   essenceList.value[0]?.essence ?? 'Essence of Greed')
 
