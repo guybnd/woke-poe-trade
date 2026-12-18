@@ -94,8 +94,8 @@ test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weig
   await routePoe2(overlay)
   const opened = await catchOpens(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  // A Trade searches window: the bookmark saves into it.
-  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }, { wmType: 'woke-trade-searches', wmWants: 'hide' }] })
+  // A Trade searches window, set up and hidden (a new one shows itself over the tabs): the bookmark saves into it.
+  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }, { wmType: 'woke-trade-searches', wmWants: 'hide', wmFlags: ['invisible-on-blur'], wmTitle: 'Trade searches', anchor: { pos: 'tl', x: 10, y: 12 }, enableHotkeys: false, entries: [] }] })
   const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   await win.getByRole('tablist').getByRole('tab', { name: 'Rare jewels' }).click()
   const rare = win.locator('[data-qa="rare"]')
