@@ -1,0 +1,1 @@
+- Jewel searcher: Rare jewels and Pale Sovereign now have a search box that looks through every mod or Affinity, whatever tags are picked. On Rare jewels, the tag list shows how many mods you've marked, in total and per tag, and marked mods sit at the top of the list.

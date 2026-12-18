@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
-import { PALE_NAME, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts, unlockSteps } from '@/web/woke/megalo/pale/affinities'
+import { PALE_NAME, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, searchAffinities, tagCounts, unlockSteps } from '@/web/woke/megalo/pale/affinities'
 import type { AffinityFile } from '@/web/woke/megalo/pale/affinities'
 import { poe2TradeUrl } from '@/web/woke/megalo/poe2/pool'
 
@@ -13,6 +13,16 @@ const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public
 beforeAll(async () => {
   Data.useGameData('poe2')
   await Data.init('en')
+})
+
+describe('the search box', () => {
+  it('finds Affinities by name or by a line, across tags', () => {
+    const ambush = searchAffinities(file.list, 'ambush')
+    expect(ambush.list.map(a => a.name)).toContain('Skulking')
+    expect(searchAffinities(file.list, 'SKULK').list.every(a => a.name === 'Skulking')).toBe(true)
+    expect(searchAffinities(file.list, 'crit ambush').tags).toEqual(['Critical'])
+    expect(searchAffinities(file.list, 'zzz').list).toEqual([])
+  })
 })
 
 describe('a row opened: each line with the items it needs', () => {

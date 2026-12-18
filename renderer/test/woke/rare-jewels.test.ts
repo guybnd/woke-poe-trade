@@ -6,7 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
-import { POOLS, mergeTiers, rareMods, shownMods, wording } from '@/web/woke/megalo/rare/pool'
+import { POOLS, mergeTiers, rareMods, searchWords, shownMods, textMatches, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { tagsFromBuild, tagsOf } from '@/web/woke/megalo/rare/tags'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
@@ -56,6 +56,15 @@ describe('Rare jewels tab, PoE 1', () => {
     expect([phys.lo, phys.hi]).toEqual([2, 6])
     expect(find(abyss, 'Adds # to # Physical Damage to Attacks').text).toBe('Adds (1-5) to (3-7) Physical Damage to Attacks')
     expect(mergeTiers(['+2% Chance', '+(3-4)% Chance'])).toBe('+(2-4)% Chance')
+  })
+
+  it('the search finds every word in any order, case ignored, across all tags', () => {
+    const hits = (q: string) => jewels.filter(m => textMatches(m.text, searchWords(q))).map(m => wording(m.text))
+    expect(hits('crit multi')).toContain('#% to Global Critical Strike Multiplier')
+    expect(hits('SPELL damage staff')).toContain('#% increased Spell Damage while wielding a Staff')
+    expect(hits('SPELL damage staff').every(w => /staff/i.test(w))).toBe(true)
+    expect(hits('  ')).toHaveLength(jewels.length)
+    expect(hits('nonsense words')).toEqual([])
   })
 
   it('tags by what the line names, with Energy Shield never read as a shield', () => {

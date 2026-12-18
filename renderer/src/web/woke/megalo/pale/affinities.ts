@@ -22,6 +22,14 @@ export interface AffinityFile { built: string, tiers: Array<{ tier: Tier, lines:
 // The tool's tag order: damage kinds, then defences, then the rest.
 export const TAG_ORDER = ['Attack', 'Caster', 'Physical', 'Fire', 'Cold', 'Lightning', 'Chaos', 'Minion', 'Critical', 'Speed', 'Ailment', 'Curse', 'Aura', 'Life', 'Mana', 'Armour', 'Evasion', 'Energy Shield', 'Resistance']
 
+/** The search: Affinities whose name or a line has every typed word (case
+ *  ignored), and their tags in the list's order, to show them across tags. */
+export function searchAffinities (list: readonly Affinity[], query: string): { list: Affinity[], tags: string[] } {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const hit = list.filter(a => { const t = `${a.name}\n${a.lines.join('\n')}`.toLowerCase(); return words.every(w => t.includes(w)) })
+  return { list: hit, tags: TAG_ORDER.filter(tag => hit.some(a => a.tag === tag)) }
+}
+
 // A row's drilldown: each line with the number of equipped items carrying the
 // Affinity's tag that unlocks it (the game's lines are in unlock order, one per
 // item: Lesser 3, Moderate 5, Greater 7).

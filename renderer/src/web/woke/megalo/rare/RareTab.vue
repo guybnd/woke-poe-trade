@@ -19,11 +19,15 @@
     <div :class="$style.split">
       <!-- Tags -->
       <div :class="$style.rail" data-qa="rare-tags">
+        <div :class="[$style.marked, { [$style.markedOn]: ticked.length }]" data-qa="rare-marked">
+          <i class="fas fa-check" aria-hidden="true" /> {{ ticked.length }} marked<template v-if="mustCount"> · <i class="fas fa-lock" aria-hidden="true" /> {{ mustCount }}</template>
+        </div>
         <button v-for="t in tagList" :key="t.id" type="button" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
           :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" @click="toggleTag(t.id)">
           <i class="fas" :class="[t.icon, $style.ico]" />
           <span :class="$style.tname">{{ t.id }}</span>
           <span v-if="fromBuild.includes(t.id)" :class="$style.dot" title="Your build uses it">•</span>
+          <span v-if="t.marked" :class="$style.mk" :title="`${t.marked} marked`" data-qa="rare-tag-marked">{{ t.marked }}</span>
           <span :class="$style.n">{{ t.count }}</span>
         </button>
         <button v-if="litTags.length" type="button" :class="$style.clear" data-qa="rare-tags-clear" @click="state.tags = []">Show all</button>
@@ -31,6 +35,8 @@
 
       <!-- Mods -->
       <div :class="$style.list">
+        <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
+        <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
         <div v-if="!mods.length" :class="$style.dim">{{ loadNote }}</div>
         <table v-else :class="$style.grid" data-qa="rare-grid">
           <thead>
@@ -106,6 +112,7 @@ import { computed, onBeforeUnmount, reactive, shallowRef, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { WButton, WSegmented, itemArt, toast, vItemTip } from '../../ui'
+import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
@@ -113,7 +120,7 @@ import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import { activeGame } from '../../game'
 import { tradeUrl } from '../../search/search'
 import SaveSearchButton from '../../trade-searches/SaveSearchButton.vue'
-import { POOLS, POOL_FILES, rareMods, shownMods, tagCounts } from './pool'
+import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
 import type { JewelModFile, RareGame, RareMod, RarePoolId } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
@@ -173,19 +180,27 @@ const byKey = computed(() => new Map(mods.value.map(m => [pk(m), m])))
 const fromBuild = computed(() => tagsFromBuild(props.buildTags))
 const litTags = computed(() => state.value.tags ?? fromBuild.value)
 const counts = computed(() => tagCounts(mods.value))
-const tagList = computed(() => [...RARE_TAGS, OTHER_TAG].filter(t => counts.value.get(t.id)).map(t => ({ ...t, count: counts.value.get(t.id)! })))
+const tagList = computed(() => [...RARE_TAGS, OTHER_TAG].filter(t => counts.value.get(t.id)).map(t => ({ ...t, count: counts.value.get(t.id)!, marked: ticked.value.filter(m => m.tags.includes(t.id)).length })))
 function toggleTag (id: string) {
   const now = litTags.value
   state.value.tags = now.includes(id) ? now.filter(t => t !== id) : [...now, id]
 }
+// The search looks through every mod, whatever tags are lit.
+const query = shallowRef('')
+const words = computed(() => searchWords(query.value))
+const searchHits = computed(() => mods.value.filter(m => textMatches(m.text, words.value)))
+const searchNote = computed(() => searchHits.value.length ? `${searchHits.value.length} ${searchHits.value.length === 1 ? 'mod' : 'mods'} in every tag` : 'No mod has those words.')
 const visible = computed(() => {
-  const list = shownMods(mods.value, litTags.value)
+  const list = words.value.length ? searchHits.value : shownMods(mods.value, litTags.value)
   // Ticked mods stay in view when their tag is off: they still search.
   const extra = mods.value.filter(m => state.value.picks[pk(m)]?.on && !list.includes(m))
   return [...list, ...extra]
 })
 const sides = computed(() => (['prefix', 'suffix'] as const).map(gen => {
-  const rows = visible.value.filter(m => m.gen === gen)
+  // Marked mods pinned on top (Musts first), the rest in the list's order.
+  const all = visible.value.filter(m => m.gen === gen)
+  const rank = (m: RareMod) => { const s = stateOf(m); return s === 'must' ? 0 : s === 'want' ? 1 : 2 }
+  const rows = all.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map(x => x.m)
   return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[pk(m)]?.on).length }
 }).filter(s => s.rows.length))
 function colourOf (m: RareMod): string { return TAG_BY_ID.get(m.tags[0])?.colour ?? OTHER_TAG.colour }
@@ -330,6 +345,10 @@ function saveName (): string {
 .name { width: 9rem; }
 .num { width: 3.6em; font-variant-numeric: tabular-nums; text-align: right; }
 .split { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
+.marked { color: var(--w-dim); padding: 2px 6px 4px; border-bottom: 1px solid var(--w-line-soft); margin-bottom: 2px; white-space: nowrap; }
+.markedOn { color: var(--w-gold-hi); }
+.mk { margin-left: auto; min-width: 1.4em; text-align: center; border-radius: 2px; background: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); font-variant-numeric: tabular-nums; }
+.mk + .n { margin-left: 6px; }
 .rail { display: grid; gap: 1px; border-right: 1px solid var(--w-line); padding-right: 6px; position: sticky; top: 0; }
 .tag {
   display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; background: none; cursor: pointer;

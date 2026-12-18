@@ -17,8 +17,10 @@
       </div>
     </section>
 
+    <WSearchField v-if="list.length" v-model="query" things="Affinities" placeholder="Search Affinities: name or line, e.g. ambush, crit" data-qa="pale-search-box" @keydown.stop />
     <div v-if="!list.length" :class="$style.dim">{{ loadNote }}</div>
-    <div v-else-if="!groups.length" :class="$style.dim">Pick a tag to see its Affinities.</div>
+    <div v-else-if="query.trim() && !groups.length" :class="$style.dim">No Affinity has those words.</div>
+    <div v-else-if="!groups.length" :class="$style.dim">Pick a tag or search to see Affinities.</div>
 
     <!-- One row per name, with its tiers -->
     <section v-for="g in groups" :key="g.tag" :class="$style.sec" data-qa="pale-group">
@@ -75,11 +77,12 @@ import { STAT_BY_REF_V2 } from '@/assets/data'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { WButton, WChip, WInfo, WSegmented, toast } from '../../ui'
+import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
 import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
-import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts, unlockSteps } from './affinities'
+import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, searchAffinities, tagCounts, unlockSteps } from './affinities'
 import type { Affinity, AffinityFile, NameRow, PalePick, Tier } from './affinities'
 import type { MegaloWidget } from '../widget'
 
@@ -113,7 +116,13 @@ function toggleTag (tag: string) {
   const tags = config.pale.tags
   config.pale.tags = tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag]
 }
-const groups = computed(() => groupByTag(list.value, config.pale.tags))
+// The search looks through every Affinity, whatever tags are picked.
+const query = shallowRef('')
+const groups = computed(() => {
+  if (!query.value.trim()) return groupByTag(list.value, config.pale.tags)
+  const hit = searchAffinities(list.value, query.value)
+  return groupByTag(hit.list, hit.tags)
+})
 
 // ---- ticks ----
 const pickSet = computed(() => new Set(config.pale.picks))

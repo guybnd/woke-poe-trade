@@ -21,7 +21,11 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
 
   const pale = win.locator('[data-qa="pale"]')
   await expect(pale.locator('[data-qa="pale-tag-Attack"]')).toBeVisible(SLOW)
-  await expect(pale.getByText('Pick a tag to see its Affinities.')).toBeVisible()
+  await expect(pale.getByText('Pick a tag or search to see Affinities.')).toBeVisible()
+  // The search box finds Affinities whatever tags are picked.
+  await pale.locator('[data-qa="pale-search-box"] input').fill('ambush')
+  await expect(pale.locator('[data-qa="pale-row"]', { has: overlay.page.getByText('Skulking', { exact: true }) })).toBeVisible()
+  await pale.locator('[data-qa="pale-search-box"] input').fill('')
   await pale.locator('[data-qa="pale-tag-Attack"]').click()
   await pale.locator('[data-qa="pale-tag-Physical"]').click()
   const groups = pale.locator('[data-qa="pale-group"]')
@@ -112,6 +116,13 @@ test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weig
   await attack.locator('[data-qa="rare-weight"]').press('Tab')
   await expect(attack).toHaveAttribute('data-state', 'want')
   await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('2 ticked')
+  // The rail counts the marked mods, in all and per tag; marked rows sit on top of their side.
+  await expect(rare.locator('[data-qa="rare-marked"]')).toContainText('2 marked')
+  await expect(rare.locator('[data-qa="rare-tag-Critical"] [data-qa="rare-tag-marked"]')).toHaveText('1')
+  await expect(rare.locator('[data-qa="rare-row"][data-state="must"]').first()).toBeVisible()
+  const states = await rare.locator('[data-qa="rare-row"]').evaluateAll(rows => rows.map(r => r.getAttribute('data-state')))
+  const firstOff = states.indexOf('off')
+  expect(states.slice(firstOff).filter(x => x !== 'off').length <= 1).toBe(true)
 
   await crit.locator('td').nth(2).hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Rolls on')
@@ -141,6 +152,11 @@ test('PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool tha
   const rare = win.locator('[data-qa="rare"]')
   await expect(rare.locator('[data-qa="rare-grid"]')).toBeVisible(SLOW)
   await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(3)
+  // The search looks through every mod, whatever tags are lit.
+  await rare.locator('[data-qa="rare-search-mods"] input').fill('crit multi')
+  await expect(rare.locator('[data-qa="rare-search-note"]')).toContainText('in every tag')
+  await expect(rareRow(rare, /Global Critical Strike Multiplier$/)).toBeVisible()
+  await rare.locator('[data-qa="rare-search-mods"] input').fill('')
   await rare.locator('[data-qa="rare-tag-Caster"]').click()
   await rareRow(rare, /^\(\d+-\d+\)% increased Spell Damage$/).locator('[data-qa="rare-tick"]').click()
   await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('Cobalt Jewel only')
