@@ -2,7 +2,7 @@
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="!!config.iconOn || ((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
       :game-click="modeOnOff"
-      :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
+      :led="message ? 'error' : paused ? 'warn' : running && !readOnce ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
@@ -425,7 +425,12 @@ function modeOnOff () {
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
     // Main drops the read's "any click puts it away" too.
-    hostRequest('runeshape-scan-start', null).then(iconStays).catch(() => {})
+    hostRequest('runeshape-scan-start', null).then((res) => {
+      running.value = res.running
+      if (res.running) iconStays()
+    }).catch((err) => {
+      message.value = err instanceof Error ? err.message : String(err)
+    })
     return
   }
   toggle().catch(() => {})
