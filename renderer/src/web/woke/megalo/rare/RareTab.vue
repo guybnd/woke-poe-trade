@@ -321,7 +321,7 @@ function saveName (): string {
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
 .warn { color: var(--w-bad-fg, var(--w-down)); }
-.n { color: var(--w-dim); font-size: 0.9em; margin-left: auto; }
+.n { color: var(--w-dim); margin-left: auto; }
 .sel, .name, .num {
   background: var(--w-well); border: 1px solid var(--w-well-line, var(--w-line)); color: var(--w-fg);
   font: inherit; padding: 1px 4px; border-radius: 2px; min-width: 0;
