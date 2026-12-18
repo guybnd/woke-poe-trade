@@ -1,0 +1,1 @@
+- Jewel searcher (PoE 2): on the Pale Sovereign tab, clicking an Affinity's name now opens it. Each tier's lines are numbered by how many equipped items with that tag unlock them, 1 to 3 for Lesser, 5 for Moderate and 7 for Greater.

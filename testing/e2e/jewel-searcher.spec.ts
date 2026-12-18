@@ -41,6 +41,20 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
   await expect(overlay.page.getByRole('tooltip')).toContainText('12% increased Global Physical Damage')
   await overlay.snap('jewel searcher pale sovereign')
 
+  // A name opens the row: each tier's lines, numbered by the Physical items that unlock them.
+  await row('Crushing').locator('[data-qa="pale-open"]').click()
+  await expect(row('Crushing').locator('[data-qa="pale-open"]')).toHaveAttribute('aria-expanded', 'true')
+  const drill = pale.locator('[data-qa="pale-drill"]')
+  await expect(drill).toHaveCount(1)
+  const moderate = drill.locator('[data-qa="pale-drill-M"]')
+  await expect(moderate.locator('[data-qa="pale-step"]')).toHaveCount(5)
+  await expect(moderate.locator('[data-qa="pale-step"]').first()).toContainText(/^1/)
+  await expect(moderate.locator('[data-qa="pale-step"]').last()).toContainText(/^5/)
+  await expect(moderate).toContainText('Physical items')
+  await overlay.snap('jewel searcher pale sovereign drilldown')
+  await row('Crushing').locator('[data-qa="pale-open"]').click()
+  await expect(drill).toHaveCount(0)
+
   await pale.locator('[data-qa="pale-search"]').click()
   await expect.poll(opened).toHaveLength(1)
   const url = new URL((await opened())[0])

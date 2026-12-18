@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
-import { PALE_NAME, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts } from '@/web/woke/megalo/pale/affinities'
+import { PALE_NAME, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts, unlockSteps } from '@/web/woke/megalo/pale/affinities'
 import type { AffinityFile } from '@/web/woke/megalo/pale/affinities'
 import { poe2TradeUrl } from '@/web/woke/megalo/poe2/pool'
 
@@ -13,6 +13,24 @@ const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public
 beforeAll(async () => {
   Data.useGameData('poe2')
   await Data.init('en')
+})
+
+describe('a row opened: each line with the items it needs', () => {
+  it("Moderate Skulking's 5 lines unlock with 1 to 5 Critical items, in the game's order", () => {
+    const a = file.list.find(x => x.tier === 'Moderate' && x.name === 'Skulking')!
+    expect(a.tag).toBe('Critical')
+    expect(unlockSteps(a)).toEqual([
+      { items: 1, line: '15% increased Critical Damage Bonus with Ambushing Skills' },
+      { items: 2, line: 'Hits against you have 20% reduced Critical Damage Bonus' },
+      { items: 3, line: '15% increased Critical Hit chance with Ambushing Skills' },
+      { items: 4, line: '12% increased Critical Damage Bonus' },
+      { items: 5, line: '+2% to Critical Hit chance with Ambushing Skills' }
+    ])
+  })
+
+  it('every Affinity steps 1 item at a time up to its tier: Lesser 3, Moderate 5, Greater 7', () => {
+    for (const a of file.list) expect(unlockSteps(a).map(s => s.items), `${a.tier} ${a.name}`).toEqual(Array.from({ length: { Lesser: 3, Moderate: 5, Greater: 7 }[a.tier] }, (_, i) => i + 1))
+  })
 })
 
 describe('the Affinity list (data/poe2/affinities.json)', () => {

@@ -7,7 +7,8 @@
         <WInfo :text="`Each **${PALE_NAME}** rolls 1 Lesser, 1 Moderate and sometimes 1 Greater Affinity.
 - Pick the tags your build uses: the list shows the Affinities with those tags.
 - Each Affinity's lines unlock as more of your equipped items carry its tag (Lesser 3 lines, Moderate 5, Greater 7).
-- Tick **L**, **M** or **G** on a row for that tier. Hover a box for its lines.`" />
+- Tick **L**, **M** or **G** on a row for that tier. Hover a box for its lines.
+- Click a name to open it: each tier's lines with how many items with the tag unlock each one.`" />
         <WButton v-if="config.pale.tags.length" size="sm" variant="ghost" :class="$style.end" data-qa="pale-clear-tags" @click="config.pale.tags = []">Clear tags</WButton>
       </div>
       <div :class="$style.chips" data-qa="pale-tags">
@@ -22,8 +23,10 @@
     <!-- One row per name, with its tiers -->
     <section v-for="g in groups" :key="g.tag" :class="$style.sec" data-qa="pale-group">
       <div :class="$style.head"><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
-      <div v-for="r in g.rows" :key="r.name" :class="[$style.row, { [$style.on]: rowOn(r) }]" data-qa="pale-row">
-        <span :class="$style.name">{{ r.name }}</span>
+      <template v-for="r in g.rows" :key="r.name">
+      <div :class="[$style.row, { [$style.on]: rowOn(r) }]" data-qa="pale-row">
+        <button type="button" :class="$style.name" :aria-expanded="isOpen(r.name)" :title="isOpen(r.name) ? 'Close' : 'Show every line and the items it needs'"
+          data-qa="pale-open" @click="toggleOpen(r.name)"><i :class="['fas', isOpen(r.name) ? 'fa-chevron-down' : 'fa-chevron-right', $style.chev]" />{{ r.name }}</button>
         <span :class="$style.tiers">
           <template v-for="t in TIERS" :key="t">
             <button v-if="r.tiers[t]" type="button" :class="[$style.box, { [$style.boxOn]: isPicked(t, r.name) }]" role="checkbox" :aria-checked="isPicked(t, r.name)"
@@ -33,6 +36,17 @@
         </span>
         <span v-mod-tip="tipFor(bestOf(r))" :class="$style.line">{{ bestOf(r).lines[0] }}</span>
       </div>
+      <!-- Drilldown: each tier's lines, with the items with the tag each one needs -->
+      <div v-if="isOpen(r.name)" :class="$style.drill" data-qa="pale-drill">
+        <div v-for="a in tiersOf(r)" :key="a.tier" v-mod-tip="tipFor(a)" :class="[$style.tierBlock, { [$style.tierOn]: isPicked(a.tier, r.name) }]" :data-qa="`pale-drill-${TIER_LETTER[a.tier]}`">
+          <div :class="$style.tierHead"><span>{{ a.tier }}</span><span :class="$style.dim"><i class="fas fa-gem" /> {{ a.tag }} items</span></div>
+          <div v-for="s in unlockSteps(a)" :key="s.items" :class="$style.step" data-qa="pale-step">
+            <span :class="$style.count" :title="`Unlocks with ${s.items} equipped ${s.items === 1 ? 'item' : 'items'} with ${a.tag} modifiers`">{{ s.items }}</span>
+            <span :class="$style.stepLine">{{ s.line }}</span>
+          </div>
+        </div>
+      </div>
+      </template>
     </section>
 
     <!-- The search -->
@@ -65,7 +79,7 @@ import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
 import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
-import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts } from './affinities'
+import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, tagCounts, unlockSteps } from './affinities'
 import type { Affinity, AffinityFile, NameRow, PalePick, Tier } from './affinities'
 import type { MegaloWidget } from '../widget'
 
@@ -109,6 +123,15 @@ function toggle (tier: Tier, name: string) {
   config.pale.picks = pickSet.value.has(k) ? config.pale.picks.filter(p => p !== k) : [...config.pale.picks, k]
 }
 function rowOn (r: NameRow): boolean { return TIERS.some(t => isPicked(t, r.name)) }
+// Open rows (not saved: a drilldown is for reading).
+const open = shallowRef(new Set<string>())
+function isOpen (name: string): boolean { return open.value.has(name) }
+function toggleOpen (name: string) {
+  const next = new Set(open.value)
+  if (!next.delete(name)) next.add(name)
+  open.value = next
+}
+function tiersOf (r: NameRow): Affinity[] { return TIERS.flatMap(t => r.tiers[t] ? [r.tiers[t]!] : []) }
 // The row's line: from its highest tier, as that has the most to say.
 function bestOf (r: NameRow): Affinity { return r.tiers.Greater ?? r.tiers.Moderate ?? r.tiers.Lesser! }
 
@@ -160,7 +183,22 @@ async function search () {
 .row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 1px 4px; border-bottom: 1px solid var(--w-line-soft); }
 .row:hover { background: var(--w-well); }
 .row.on { background: var(--w-well); box-shadow: inset 2px 0 0 var(--w-gold-hi); }
-.name { flex: none; width: 7rem; color: var(--w-gold-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name {
+  flex: none; width: 7rem; color: var(--w-gold-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer;
+}
+.name:hover, .name:focus-visible { color: var(--w-fg); outline: none; }
+.chev { color: var(--w-dim); margin-right: 4px; width: 0.8em; }
+.drill { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 6px; padding: 4px 4px 6px 18px; border-bottom: 1px solid var(--w-line-soft); background: var(--w-well); }
+.tierBlock { display: grid; gap: 1px; align-content: start; padding: 3px 6px; border: 1px solid var(--w-line-soft); border-radius: 2px; }
+.tierBlock.tierOn { border-color: var(--w-gold-hi); }
+.tierHead { display: flex; justify-content: space-between; gap: 6px; color: var(--w-label); }
+.step { display: flex; align-items: baseline; gap: 6px; }
+.count {
+  flex: none; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--w-chip-line, var(--w-line)); border-radius: 2px; color: var(--w-gold-hi);
+}
+.stepLine { color: var(--w-r-magic, #8888ff); }
 .tiers { display: inline-flex; gap: 3px; flex: none; }
 .box, .gap { width: calc(20px * var(--w-text-scale, 1)); height: calc(20px * var(--w-text-scale, 1)); }
 .box {
