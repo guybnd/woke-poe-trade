@@ -109,7 +109,6 @@ async function toggle () {
   const link = props.getLink()
   if (!isValidUrl(link) || !target.value) return
   url.value = link
-  const existing = savedAs.value
   replaceId.value = null
   fillDefaults()
   open.value = true
