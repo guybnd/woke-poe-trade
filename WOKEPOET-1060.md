@@ -87,6 +87,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T06:42:28.095Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up shipped: https://github.com/guybnd/woke-poe-trade/pull/1694. Big
+      now plays game sound 3 instead of 1, for both currency and gear, in PoE 1
+      and PoE 2. Tink keeps sound 6. Tested in filter-big-sound.test.ts: 2/2
+      pass, and both fail against master's code.
+    date: '2026-12-18T08:18:53.049Z'
+    selfAttested: true
+    id: c-2026-12-18t08-18-53-049z
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1692'
