@@ -1,6 +1,7 @@
 <template>
-  <div :class="$style.wrap" data-qa="rare">
-    <!-- Build, saved filters, pool -->
+  <div :class="$style.wrap" :style="{ '--rare-head': `${headH}px` }" data-qa="rare">
+    <!-- Build, saved filters, pool, search: pinned to the window's top while the mods scroll -->
+    <div ref="headEl" :class="$style.pinTop" data-qa="rare-head">
     <div :class="$style.top">
       <span :class="$style.dim" class="w-trunc" :title="buildLabel" data-qa="rare-build">{{ buildLabel }}</span>
       <WSegmented :class="$style.end" :model-value="state.pool" :options="poolOptions" data-qa="rare-pool" @update:model-value="state.pool = $event as RarePoolId" />
@@ -14,6 +15,9 @@
       <input v-model="saveAs" :class="$style.name" type="text" placeholder="Name" aria-label="Filter name" data-qa="rare-save-name" @keydown.stop @keydown.enter="saveFilter">
       <WButton size="sm" variant="ghost" :disabled="!saveAs.trim() || !ticked.length" data-qa="rare-save" @click="saveFilter">Save filter</WButton>
       <WButton v-if="current" size="sm" variant="ghost" icon="fas fa-trash" title="Remove this saved filter" data-qa="rare-delete" @click="deleteFilter">Remove</WButton>
+    </div>
+    <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
+    <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
     </div>
 
     <div :class="$style.split">
@@ -35,8 +39,6 @@
 
       <!-- Mods -->
       <div :class="$style.list">
-        <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
-        <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
         <div v-if="!mods.length" :class="$style.dim">{{ loadNote }}</div>
         <table v-else :class="$style.grid" data-qa="rare-grid" @mouseleave="refreshPins" @focusout="onGridFocusOut">
           <thead>
@@ -79,7 +81,8 @@
       </div>
     </div>
 
-    <!-- The search -->
+    <!-- The search: pinned to the window's bottom -->
+    <div :class="$style.pinBottom">
     <div :class="$style.foot" data-qa="rare-foot">
       <WSegmented v-model="state.mode" :options="MODES" data-qa="rare-mode" />
       <template v-if="state.mode === 'count'">
@@ -100,6 +103,7 @@
       <WButton size="sm" variant="primary" data-qa="rare-search" :disabled="!ticked.length" @click="search">Search</WButton>
     </div>
     <div :class="[$style.dim, { [$style.warn]: noFit }]" data-qa="rare-summary">{{ summary }}</div>
+    </div>
   </div>
 </template>
 
@@ -187,6 +191,12 @@ function toggleTag (id: string) {
 }
 // The search looks through every mod, whatever tags are lit.
 const query = shallowRef('')
+// The pinned header's height, so the tag rail sticks just under it.
+const headEl = shallowRef<HTMLElement | null>(null)
+const headH = shallowRef(0)
+const headObs = new ResizeObserver(([e]) => { headH.value = Math.round(e.borderBoxSize?.[0]?.blockSize ?? e.target.getBoundingClientRect().height) })
+watch(headEl, (el, old) => { if (old) headObs.unobserve(old); if (el) headObs.observe(el) })
+onBeforeUnmount(() => headObs.disconnect())
 const words = computed(() => searchWords(query.value))
 const searchHits = computed(() => mods.value.filter(m => textMatches(m.text, words.value)))
 const searchNote = computed(() => searchHits.value.length ? `${searchHits.value.length} ${searchHits.value.length === 1 ? 'mod' : 'mods'} in every tag` : 'No mod has those words.')
@@ -371,7 +381,10 @@ function saveName (): string {
 .markedOn { color: var(--w-gold-hi); }
 .mk { margin-left: auto; min-width: 1.4em; text-align: center; border-radius: 2px; background: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); font-variant-numeric: tabular-nums; }
 .mk + .n { margin-left: 6px; }
-.rail { display: grid; gap: 1px; border-right: 1px solid var(--w-line); padding-right: 6px; position: sticky; top: 0; }
+.rail { display: grid; gap: 1px; border-right: 1px solid var(--w-line); padding-right: 6px; position: sticky; top: calc(var(--rare-head, 0px) + 8px); align-self: start; }
+.pinTop, .pinBottom { position: sticky; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; background: var(--w-panel-solid-base, #13110f); }
+.pinTop { top: 0; padding-bottom: 6px; border-bottom: 1px solid var(--w-line); }
+.pinBottom { bottom: 0; padding: 0 0 4px; }
 .tag {
   display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; background: none; cursor: pointer;
   color: var(--w-dim); font: inherit; font-family: var(--w-label); text-align: left; border-radius: 2px;

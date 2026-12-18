@@ -186,6 +186,14 @@ test('PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool tha
   await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('Cobalt Jewel only')
   await overlay.snap('jewel searcher rare jewels poe1')
 
+  // Scrolled to the last mod: the top (pool, search box) and bottom (Search) stay on screen.
+  await rare.locator('[data-qa="rare-tags-clear"]').click()
+  await rare.locator('[data-qa="rare-row"]').last().scrollIntoViewIfNeeded()
+  await expect(rare.locator('[data-qa="rare-search"]')).toBeInViewport()
+  await expect(rare.locator('[data-qa="rare-search-mods"]')).toBeInViewport()
+  await expect(rare.locator('[data-qa="rare-pool"]')).toBeInViewport()
+  await rare.locator('[data-qa="rare-tag-Caster"]').click()
+
   await rare.locator('[data-qa="rare-pool"]').getByRole('button', { name: 'Abyss' }).click()
   await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(4)
   await rare.locator('[data-qa="rare-tags-clear"]').click()
