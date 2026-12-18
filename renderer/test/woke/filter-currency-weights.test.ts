@@ -386,7 +386,9 @@ describe('currency weights', () => {
     expect(currencyLook(4, 'uniqplain', c).background?.slice(0, 3)).toEqual([125, 55, 15])
     // One map icon per class; red stays Tink's.
     const icon = (s: 3 | 4 | 5, cat: string) => currencyLook(s, cat, c).icon
-    expect(icon(3, 'essences')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
+    // Core currency keeps the yellow circle; a mechanic's section shows its own colour (Guy 2026-12-18).
+    expect(icon(3, 'orbs')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
+    expect(icon(3, 'essences')).toMatchObject({ color: 'Pink', shape: 'Circle' })
     expect(icon(3, 'cardgem')).toMatchObject({ color: 'Blue', shape: 'Moon' })
     expect(icon(3, 'invites')).toMatchObject({ color: 'Purple', shape: 'UpsideDownHouse' })
     expect(icon(3, 'flasklife')).toMatchObject({ color: 'Pink', shape: 'Raindrop' })
