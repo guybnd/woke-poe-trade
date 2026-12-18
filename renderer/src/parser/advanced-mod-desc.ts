@@ -81,7 +81,12 @@ export function parseModInfoLine (line: string): ModifierInfo {
     // PoE 2's advanced copy heads an anointment ("Allocates Touch of the
     // Grave") with "{ Enhancement }": it's the enchantment the plain copy marks
     // " (enchant)". Read as an explicit, the anointment got no filter.
-    if (_$.ENCHANT_MODIFIER && match.groups!.type === _$.ENCHANT_MODIFIER) {
+    // A Vaal Orb outcome is headed "{ Corruption Enhancement }": an enchantment
+    // too (trade2 lists Vaal outcomes only as enchant). Read as an implicit,
+    // "19% reduced Attribute Requirements" had no filter and showed as "Not
+    // recognized", and a line with an implicit id searched the wrong kind.
+    // Only PoE 2 has ENCHANT_MODIFIER; PoE 1's corruption implicit is unchanged.
+    if (_$.ENCHANT_MODIFIER && (match.groups!.type === _$.ENCHANT_MODIFIER || match.groups!.type === _$.CORRUPTED_IMPLICIT)) {
       type = ModifierType.Enchant
     }
 
