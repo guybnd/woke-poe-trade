@@ -332,6 +332,8 @@ export class ScreenScanner {
   // A frame is being read; lookSoon: the next one comes quickly (quickHide).
   private inFrame = false
   private lookSoon = false
+  // Bumped by Esc: a frame shot before it drops what it read.
+  private hideSeq = 0
 
   constructor (
     private readonly server: ServerEvents,
@@ -536,8 +538,10 @@ export class ScreenScanner {
     this.timer = setTimeout(() => {
       this.inFrame = true
       this.frame().finally(() => {
+        // A frame from a stopped run: the flags are the new run's now.
+        if (id !== this.loopId) return
         this.inFrame = false
-        if (!this.running || id !== this.loopId) return
+        if (!this.running) return
         const soon = this.lookSoon
         this.lookSoon = false
         this.schedule(soon ? QUICK_LOOK_MS : this.kind.frameMs)
@@ -566,6 +570,7 @@ export class ScreenScanner {
     this.lastReadSig = null
     this.prevSig = null
     this.instant = true
+    this.hideSeq++
     this.send({ type: 'clear' })
     this.lookAgainSoon()
   }
@@ -627,6 +632,7 @@ export class ScreenScanner {
 
     try {
       const t0 = performance.now()
+      const hide = this.hideSeq
       const shot = this.poeWindow.screenshot()
       // Send only part of the screen: a vertical strip around the cursor, or
       // the locked tooltip box. Less to copy into the worker and convert there.
@@ -662,8 +668,9 @@ export class ScreenScanner {
         res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data: again }, { ...opts, stableSig: res.sig })
       }
       perfRecord(`${this.kind.name}: ${lock ? 'locked frame' : 'frame'}`, performance.now() - t0)
-      // Stopped or paused while the worker was reading: drop the result.
-      if (!this.running || this.paused) return
+      // Stopped or paused while the worker was reading, or Esc took it down
+      // since the shot: drop the result.
+      if (!this.running || this.paused || hide !== this.hideSeq) return
       this.failures = 0
       if (this.rolling && res.rect) {
         const found = { ...res.rect, x: res.rect.x + crop.x, y: res.rect.y + crop.y }
@@ -703,7 +710,7 @@ export class ScreenScanner {
         res.lines = res.lines.filter(l => l.length > 2)
         perfRecord(`${this.kind.name}: OCR ${res.lineImages.length} lines`, performance.now() - t1)
         res.elapsed += performance.now() - t1
-        if (!this.running || this.paused) return
+        if (!this.running || this.paused || hide !== this.hideSeq) return
       }
       if (res.lines) {
         perfRecord(`${this.kind.name}: read text`, res.elapsed)
