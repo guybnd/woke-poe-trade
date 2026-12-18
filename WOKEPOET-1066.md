@@ -3,7 +3,7 @@ id: WOKEPOET-1066
 title: >-
   Jewel searcher: Rare jewels tab, build a weighted trade search by jewel type
   and mod tag (PoE 1 + PoE 2)
-status: Require Input
+status: Todo
 priority: None
 effort: L
 assignee: unassigned
@@ -25,6 +25,25 @@ history:
     date: '2026-12-18T13:37:52.093Z'
     selfAttested: true
     id: c-2026-12-18t13-37-52-093z
+  - type: comment
+    user: Agent
+    comment: >-
+      Picks (2026-12-18): where A (Rare jewels tab in Jewel searcher); layout B
+      (tag list left, grid with a column per jewel) + a per-mod Min column
+      beside Wt (Guy: min alongside or instead of weight); weight B (raw trade
+      weights); start A (light build's tags, nothing pre-ticked); save A (named
+      filters in tab, kept per build, also in Trade searches); poe1 B (Abyss
+      jewels included from the start). Mock updated with the Min column.
+    date: '2026-12-18T13:41:44.588Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-18t13-41-44-588z
+  - type: status_change
+    from: Require Input
+    to: Todo
+    user: Agent
+    date: '2026-12-18T13:41:46.252Z'
+needsAction: null
 ---
 > **TL;DR:** A new way to build and save a trade search for good rare jewels for your build: pick the jewel (Diamond = all pools, Ruby / Emerald / Sapphire, Time-Lost), filter mods by tag, tick Want/Must, weight them, save as a named filter. Waiting on picks.
 
