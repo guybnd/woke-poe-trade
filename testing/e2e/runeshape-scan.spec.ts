@@ -214,6 +214,30 @@ test('PoE 2: Alt + Q, then Expedition mode: a click in the game no longer stops 
   await expect(power.first()).toBeVisible()
 })
 
+test('PoE 2: Esc takes the marks down at once; a panel still open shows them again', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  await overlay.showScreen('screens/runeshape-combos-1080p.png')
+  await overlay.moveMouse(1400, 900)
+  await overlay.pressHotkey('Ctrl + Alt + Q')
+  const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
+  await expect(power.first()).toBeVisible({ timeout: 20_000 })
+  // Watched every frame: the gap before the panel (still on screen here) is
+  // read again is short.
+  const gone = overlay.page.waitForFunction(() => document.querySelectorAll('[data-testid="runeshape-marks"] [data-rune="power"]').length === 0, null, { polling: 'raf', timeout: 5000 })
+  overlay.app.pressKey('Escape')
+  await gone
+  await expect(power.first()).toBeVisible({ timeout: 10_000 })
+  // A left click in the game: it looks again soon, and keeps watching.
+  overlay.app.pressMouse(1400, 900, 1)
+  overlay.app.releaseMouse(1)
+  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+  await expect(power.first()).toBeVisible()
+  // Off again: main's scanner outlives the page.
+  await overlay.pressHotkey('Ctrl + Alt + Q')
+  await expect(power).toHaveCount(0, { timeout: 10_000 })
+})
+
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')

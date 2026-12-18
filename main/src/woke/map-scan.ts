@@ -13,9 +13,14 @@ import { OcrWorker } from '../vision/link-main'
 import type { ScanOptions, ScanResult, LineImage } from './map-scan-vision'
 import { perfRecord } from './perf'
 import { uIOhook } from 'uiohook-napi'
-import type { UiohookMouseEvent } from 'uiohook-napi'
+import { UiohookKey } from 'uiohook-napi'
+import type { UiohookKeyboardEvent, UiohookMouseEvent } from 'uiohook-napi'
 import { cursorInScreenPixels } from './unid-art'
 import { ocrDir, USER_OCR_DIR, OCR_GUIDE_URL, missingOcrFiles, ensureOcrFiles, lastOcrDownloadError, ocrDownloading } from './ocr-dir'
+
+// quickHide: how soon after Esc or a click it looks again (the panel's
+// closing has to have drawn).
+const QUICK_LOOK_MS = 120
 
 // About one quad-tab cell, as a fraction of the game window height.
 const LOCK_LEAVE = 0.024
@@ -93,6 +98,9 @@ export interface ScannerKind {
   // { type: 'right-click', at } (window fractions): Runeshape scan marks the
   // rune clicked as carried.
   rightClicks?: boolean
+  // While something is read: Esc (it closes the game's panel) takes it down
+  // at once, and a left click looks again shortly, not at the next frame.
+  quickHide?: boolean
   // What counts as something to read for noReadingStopMs (default: any
   // frame that found something).
   keepsAlive?: (res: ScanResult) => boolean
@@ -150,6 +158,7 @@ export const RUNESHAPE_SCAN: ScannerKind = {
   cropHalfWidth: 0,
   wholeWindow: true,
   rightClicks: true,
+  quickHide: true,
   // A panel on screen, or a charted island's tooltip once read: an item's
   // tooltip doesn't keep it running.
   keepsAlive: res => res.data != null || /^[cr]:/.test(res.sig ?? ''),
@@ -320,6 +329,9 @@ export class ScreenScanner {
   // that wait wins: these let the waiting start tell.
   private stopCount = 0
   private startSeq = 0
+  // A frame is being read; lookSoon: the next one comes quickly (quickHide).
+  private inFrame = false
+  private lookSoon = false
 
   constructor (
     private readonly server: ServerEvents,
@@ -431,6 +443,10 @@ export class ScreenScanner {
       this.paused = false
       runningScanners.add(this)
       if (this.kind.rightClicks) uIOhook.on('mousedown', this.onMouseDown)
+      if (this.kind.quickHide) {
+        uIOhook.on('keydown', this.onQuickKey)
+        uIOhook.on('mousedown', this.onQuickClick)
+      }
       this.fresh()
       this.loopId++
       claimOcr(this)
@@ -487,6 +503,10 @@ export class ScreenScanner {
       this.running = false
       this.paused = false
       if (this.kind.rightClicks) uIOhook.removeListener('mousedown', this.onMouseDown)
+      if (this.kind.quickHide) {
+        uIOhook.removeListener('keydown', this.onQuickKey)
+        uIOhook.removeListener('mousedown', this.onQuickClick)
+      }
       this.unlock()
       this.loopId++
       clearTimeout(this.timer)
@@ -514,8 +534,46 @@ export class ScreenScanner {
   private schedule (delayMs = this.kind.frameMs) {
     const id = this.loopId
     this.timer = setTimeout(() => {
-      this.frame().finally(() => { if (this.running && id === this.loopId) this.schedule() })
+      this.inFrame = true
+      this.frame().finally(() => {
+        this.inFrame = false
+        if (!this.running || id !== this.loopId) return
+        const soon = this.lookSoon
+        this.lookSoon = false
+        this.schedule(soon ? QUICK_LOOK_MS : this.kind.frameMs)
+      })
     }, delayMs)
+  }
+
+  // The next frame now-ish: after the one being read, or instead of the wait.
+  private lookAgainSoon () {
+    if (!this.running || this.paused) return
+    if (this.inFrame) { this.lookSoon = true; return }
+    clearTimeout(this.timer)
+    this.schedule(QUICK_LOOK_MS)
+  }
+
+  private inGame (x: number, y: number): boolean {
+    if (!this.poeWindow.isActive) return false
+    const b = this.poeWindow.bounds
+    return b.width > 0 && b.height > 0 && x >= b.x && y >= b.y && x < b.x + b.width && y < b.y + b.height
+  }
+
+  // Esc closes the game's open panel: its marks go now. Still open after all:
+  // the next frame shows them again.
+  private readonly onQuickKey = (e: UiohookKeyboardEvent) => {
+    if (e.keycode !== UiohookKey.Escape || this.paused || !this.poeWindow.isActive || this.lastReadSig == null) return
+    this.lastReadSig = null
+    this.prevSig = null
+    this.instant = true
+    this.send({ type: 'clear' })
+    this.lookAgainSoon()
+  }
+
+  // A left click may close the panel (its X, a button in it): look again soon.
+  private readonly onQuickClick = (e: UiohookMouseEvent) => {
+    if (e.button !== 1 || this.paused || this.lastReadSig == null || !this.inGame(e.x, e.y)) return
+    this.lookAgainSoon()
   }
 
   private async frame () {

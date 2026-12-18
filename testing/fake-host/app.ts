@@ -142,6 +142,14 @@ export class FakeApp {
     fakeHook.emit({ type: EventType.EVENT_MOUSE_PRESSED, x: game.cursor.x, y: game.cursor.y, button, clicks: 1, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, time: Date.now() })
   }
 
+  // Taps a key in the game ("Escape"), as the global keyboard hook sees it.
+  pressKey (key: keyof typeof UiohookKey) {
+    const keycode = UiohookKey[key]
+    for (const type of [EventType.EVENT_KEY_PRESSED, EventType.EVENT_KEY_RELEASED]) {
+      fakeHook.emit({ type, keycode, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, time: Date.now() })
+    }
+  }
+
   releaseMouse (button = 1) {
     fakeHook.emit({ type: EventType.EVENT_MOUSE_RELEASED, x: game.cursor.x, y: game.cursor.y, button, clicks: 1, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, time: Date.now() })
   }

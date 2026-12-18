@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): the rune marks go away as soon as you press Esc to close the panel, and sooner after a click that closes it.
