@@ -1,0 +1,1 @@
+- Craft (PoE 2): jewels, flasks and charms say "odds unknown" over their mod lists, with a dash per mod, instead of a made-up "<0.1%" after a Chaos Orb or Exalted Orb. No spawn weights are published for them. PoE 1 and weighted PoE 2 gear keep their chances.

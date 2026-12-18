@@ -37,6 +37,9 @@ export interface ModRow {
   range?: string
   // The item's mod this row is, when on the item (its "on item" note removes it).
   onMod?: ItemMod
+  // It can roll, but no weight is known for this gear (PoE 2's jewels, flasks,
+  // charms): its chance is unknown, never an even guess (Guy, 18 Dec).
+  unknown?: boolean
 }
 
 // What "could it roll at all" means: a plain add, any level.
@@ -91,6 +94,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       // Which tiers this press can give: "T4-T7", or "T3".
       const can = fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)
       row.badge = can.length ? (can.length > 1 ? `T${Math.min(...can)}–T${Math.max(...can)}` : `T${can[0]}`) : 'Can roll'
+      if (p == null && !pool.weighted) row.unknown = true
     } else {
       row.state = 'blocked'
       const by = item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))
