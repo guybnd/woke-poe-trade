@@ -52,7 +52,18 @@ history:
       2. Big's sound: every class plays game sound 1 on Big. PoE 2's sound bank
       isn't on this PC, so I can't hear which sound is the Tink-like one. Which
       should Big play: Decent's sound 3, or sound 1 at a lower volume?
-swimlane: require-input
+  - type: comment
+    user: Agent
+    comment: 'Guy: PoE 2 Big starts at 25 ex from Strict up, 50 ex from Uber.'
+    date: '2026-12-18T06:27:34.496Z'
+    id: c-2026-12-18t06-27-34-496z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-18T06:27:34.496Z'
+    comment: 'Guy: PoE 2 Big starts at 25 ex from Strict up, 50 ex from Uber.'
+swimlane: null
 needsAction: null
 ---
 > **TL;DR:** PoE 2 used PoE 1's chaos step prices (1/3/10/60) as exalts, so ~2c uniques showed Big. And unique Big (brown on white) looked and sounded too much like Tink.
