@@ -1,0 +1,1 @@
+- Loot filter: chancing bases have their own page on the Loot tab (PoE 1 and PoE 2), each base with its own tick: untick one at the line to leave it out, tick one under the line to add it. Runemastered and Runeforged bases no longer show: they only come as uniques.

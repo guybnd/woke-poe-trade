@@ -63,6 +63,16 @@ describe('chancing bases (PoE 2, real data)', () => {
     expect(c.avg).toBeCloseTo(world.reduce((n, u) => n + (PRICE_EX[u] ?? 1), 0) / world.length)
   })
 
+  it('leaves out Runemastered and Runeforged bases, however dear their uniques (Guy 2026-12-18)', () => {
+    const bases = [...own.bases!().keys()]
+    const runic = bases.filter(b => /^(Runemastered|Runeforged) /.test(b))
+    expect(runic.length).toBeGreaterThan(0)
+    const dear = lookups2({ exalt: EXALT, item: () => null, unique: () => 5000, uniquesOn: b => own.bases?.().get(b) ?? [], restricted }).loot
+    const list = chanceBases(dear, bases).map(c => c.base)
+    expect(list.length).toBeGreaterThan(0)
+    expect(list.filter(b => runic.includes(b))).toEqual([])
+  })
+
   it('writes the bases at 2 div onto PoE 2\'s own filter', () => {
     const divine = lootDivine(DIVINE_CHAOS, EXALT)!
     expect(divine).toBe(100)

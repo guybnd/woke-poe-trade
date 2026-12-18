@@ -11,7 +11,8 @@ import type { ComposeInput } from '@/web/woke/loot-filter/compose'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets, normalizePresets, presetsOn } from '@/web/woke/loot-filter/presets'
 import { ECONOMY_GROUPS, dropLookup } from '@/web/woke/loot-filter/economy'
-import { CHANCING_TYPE, chanceBase, chanceBases, chancingBlocks } from '@/web/woke/loot-filter/chancing'
+import { CHANCING_TYPE, chanceBase, chanceBases, chanceableBase, chancingBlocks } from '@/web/woke/loot-filter/chancing'
+import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { bossDrop, randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import { basesOfUnique, uniqueBases, uniquesOnBase } from '@/web/woke/shared/uniques-on-base'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -146,20 +147,36 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
     expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).toBe(CHANCING_TYPE)
   })
 
+  it('a base switched off at the line leaves the rule; one ticked under the line joins it (Guy 2026-12-18)', () => {
+    const bases = (doc: ReturnType<typeof composeFilter>['doc']) => doc.blocks.find(b => b.type === CHANCING_TYPE)?.conditions.find(c => c.key === 'BaseType')?.values
+    // 0.25 div: Heavy Belt and Siege Axe at the line; Siege Axe switched off.
+    const off = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.off = ['Siege Axe'] })).doc
+    expect(bases(off)).toEqual(['Heavy Belt'])
+    expect(matchItem(off, normal('Siege Axe')).final?.block.type).not.toBe(CHANCING_TYPE)
+    // 2 div: Heavy Belt is under the line; ticked, it shows with Siege Axe.
+    const extra = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.extra = ['Heavy Belt'] })).doc
+    expect(bases(extra)).toEqual(['Heavy Belt', 'Siege Axe'])
+    // Every base at the line switched off: no chancing rule at all.
+    const both = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.off = ['Siege Axe'] })).doc
+    expect(both.blocks.some(b => b.type === CHANCING_TYPE)).toBe(false)
+  })
+
   it('on our own skeleton too', () => {
     const { doc } = composeFilter('#TYPE: 3-STRICT', { ...input(), ownBase: true })
     expect(matchItem(doc, normal('Siege Axe')).final?.block.type).toBe(CHANCING_TYPE)
   })
 
   it('on by default at 2 div, also for settings saved before it', () => {
-    expect(defaultPresets().chancing).toEqual({ on: true, div: 2 })
+    expect(defaultPresets().chancing).toEqual({ on: true, div: 2, off: [], extra: [] })
     const old = defaultPresets() as Partial<ReturnType<typeof defaultPresets>>
     delete old.chancing
-    expect(normalizePresets(old).chancing).toEqual({ on: true, div: 2 })
-    expect(normalizePresets({ ...defaultPresets(), chancing: { on: false, div: 5 } }).chancing).toEqual({ on: false, div: 5 })
+    expect(normalizePresets(old).chancing).toEqual({ on: true, div: 2, off: [], extra: [] })
+    // Saved before the per-base switches: none switched.
+    expect(normalizePresets({ ...defaultPresets(), chancing: { on: false, div: 5 } as never }).chancing).toEqual({ on: false, div: 5, off: [], extra: [] })
+    expect(normalizePresets({ ...defaultPresets(), chancing: { on: true, div: 2, off: ['Heavy Belt', 'Heavy Belt', 7], extra: 'x' } as never }).chancing).toEqual({ on: true, div: 2, off: ['Heavy Belt'], extra: [] })
     // On by default doesn't count as a preset you switched on.
     expect(presetsOn(defaultPresets())).toBe(false)
-    expect(presetsOn({ ...defaultPresets(), chancing: { on: false, div: 2 } })).toBe(true)
+    expect(presetsOn({ ...defaultPresets(), chancing: { on: false, div: 2, off: [], extra: [] } })).toBe(true)
   })
 
   it('the safety net doesn\'t read the chancing bases as unique bases', () => {
@@ -171,5 +188,17 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
 
   it('no bases, no rule', () => {
     expect(chancingBlocks([], '2 div')).toEqual([])
+  })
+})
+
+// Runemastered and Runeforged bases only come as uniques: never a chancing
+// base, whatever the uniques on them are worth (Guy 2026-12-18).
+describe('Runemastered and Runeforged bases', () => {
+  const dear = (() => ({ drop: { uniques: [{ name: 'Prism Guardian', chaos: 5000, tier: 1 }] } })) as unknown as PriceLookup
+  it('are left out of the list', () => {
+    expect(chanceableBase('Runemastered Intricate Crest Shield')).toBe(false)
+    expect(chanceableBase('Runeforged Morning Star')).toBe(false)
+    expect(chanceableBase('Intricate Crest Shield')).toBe(true)
+    expect(chanceBases(dear, ['Runemastered Intricate Crest Shield', 'Runeforged Morning Star', 'Intricate Crest Shield']).map(c => c.base)).toEqual(['Intricate Crest Shield'])
   })
 })

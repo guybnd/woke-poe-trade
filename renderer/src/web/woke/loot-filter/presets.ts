@@ -55,8 +55,9 @@ export interface Presets {
   cheapUniques: { on: boolean, chaos: number }
   // Normal bases worth chancing (chancing.ts): the uniques a Chance Orb can
   // make on them average `div` divines or more. Replaces NeverSink's fixed
-  // chancing tiers. On by default (Guy 2026-12-17: 2 div).
-  chancing: { on: boolean, div: number }
+  // chancing tiers. On by default (Guy 2026-12-17: 2 div). `off`: bases at
+  // the line you switched off; `extra`: bases under it you switched on.
+  chancing: { on: boolean, div: number, off: string[], extra: string[] }
   // Splinter and shard stacks worth less than `chaos` in maps.
   cheapSplinters: { on: boolean, chaos: number }
   // Magic and rare boots with movement speed while levelling.
@@ -106,7 +107,7 @@ export function defaultPresets (): Presets {
     lowMaps: { on: false, tier: 14 },
     hideFlasks: { on: false },
     cheapUniques: { on: false, chaos: 1 },
-    chancing: { on: true, div: CHANCING_DIV },
+    chancing: { on: true, div: CHANCING_DIV, off: [], extra: [] },
     cheapSplinters: { on: false, chaos: 1 },
     msBoots: { on: false },
     hideRgb: { on: false },
@@ -152,6 +153,9 @@ export function isNeverSinkDustTier (b: Pick<FilterBlock, 'type' | 'tier'>): boo
 export const MIN_KEEP_TIERS = 2
 
 // `opts.restored`: an older copy taken back (weight-settings.ts NormalizeOpts).
+// A saved list of base names: strings only, each once.
+const baseList = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0))] : []
+
 export function normalizePresets (p: Partial<Presets> | undefined, opts: NormalizeOpts = {}): Presets {
   const d = defaultPresets()
   const num = (v: unknown, lo: number, hi: number, dflt: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt
@@ -170,7 +174,7 @@ export function normalizePresets (p: Partial<Presets> | undefined, opts: Normali
     hideFlasks: { on: on(p?.hideFlasks) },
     cheapUniques: { on: on(p?.cheapUniques), chaos: num(p?.cheapUniques?.chaos, 0.1, 50, d.cheapUniques.chaos) },
     // On unless switched off: saved settings from before it existed get it.
-    chancing: { on: typeof p?.chancing?.on === 'boolean' ? p.chancing.on : d.chancing.on, div: num(p?.chancing?.div, 0.1, 1000, d.chancing.div) },
+    chancing: { on: typeof p?.chancing?.on === 'boolean' ? p.chancing.on : d.chancing.on, div: num(p?.chancing?.div, 0.1, 1000, d.chancing.div), off: baseList(p?.chancing?.off), extra: baseList(p?.chancing?.extra) },
     cheapSplinters: { on: on(p?.cheapSplinters), chaos: num(p?.cheapSplinters?.chaos, 0.1, 50, d.cheapSplinters.chaos) },
     msBoots: { on: on(p?.msBoots) },
     hideRgb: { on: on(p?.hideRgb) },

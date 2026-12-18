@@ -1,7 +1,8 @@
-// Chancing bases from today's prices (WOKEPOET-1045) on the Loot tab's
-// Uniques page, in PoE 1 and PoE 2: the switch, the divine line, and each
-// base with the uniques a Chance Orb can make on it, every name with its
-// item tooltip (tip-audit gate). What's new's Show me flashes the card.
+// Chancing bases from today's prices (WOKEPOET-1045) on the Loot tab's own
+// Chancing bases page (Guy 2026-12-18), in PoE 1 and PoE 2: the switch, the
+// divine line, each base with the uniques a Chance Orb can make on it and its
+// own tick, every name with its item tooltip (tip-audit gate). What's new's
+// Show me opens the page.
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -25,7 +26,7 @@ function neverSinkFolder (): string {
   return folder
 }
 
-test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the filter has the rule', async ({ overlay, fakeApp }) => {
+test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base unticks, the filter has the rule', async ({ overlay, fakeApp }) => {
   test.slow()
   const recorded = fs.readFileSync(DENSE, 'utf8')
   await overlay.page.route('**/dense/overviews*', route => route.fulfill({
@@ -37,7 +38,12 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the 
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: /^Loot/ }).click()
+  // Not on the Uniques page any more: a page of its own.
   await page.locator('[data-loot-class="uniques"]').click()
+  await expect(page.locator('[data-loot-class="uniques"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
+  await expect(page.locator('[data-presets-chancing]')).toHaveCount(0)
+  await expect(page.locator('[data-loot-class="chancing"]')).toContainText('On')
+  await page.locator('[data-loot-class="chancing"]').click()
   const card = page.locator('[data-presets-chancing]')
   await expect(card).toBeVisible({ timeout: 20_000 })
   await expect(card.getByRole('switch', { name: /bases worth chancing/ })).toHaveAttribute('aria-checked', 'true')
@@ -47,7 +53,9 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the 
   await expect(row).toContainText('Soul Taker')
   await expect(row).toContainText('100%')
   await card.scrollIntoViewIfNeeded()
-  await overlay.snap('poe1 uniques page, chancing bases at 2 div')
+  // No Runemastered or Runeforged base on the list.
+  await expect(card.locator('[data-chancing-base]', { hasText: /Runemastered|Runeforged/ })).toHaveCount(0)
+  await overlay.snap('poe1 chancing bases page at 2 div')
 
   // A line above Soul Taker's 11 div takes Siege Axe off the list.
   const box = card.getByRole('spinbutton', { name: 'Chancing line in divines' })
@@ -67,9 +75,17 @@ test('PoE 1 Uniques page: chancing bases at 2 div, the line moves the list, the 
   }
   await expect.poll(() => rule().includes('"Siege Axe"') && rule().includes('Rarity Normal'), { timeout: 20_000 }).toBe(true)
   await expect.poll(() => fs.existsSync(path.join(folder, '7chancing.mp3'))).toBe(true)
+
+  // Unticked, Siege Axe stays listed, struck out, and leaves the rule.
+  await row.getByRole('checkbox', { name: 'Show Siege Axe for chancing' }).uncheck()
+  await expect(row).not.toHaveAttribute('data-chancing-on')
+  await expect(card.locator('[data-chancing-note]')).toContainText('1 switched off')
+  await overlay.snap('poe1 chancing bases, Siege Axe unticked')
+  await page.getByRole('button', { name: /^Save/ }).click()
+  await expect.poll(() => /"Siege Axe"/.test(rule()), { timeout: 20_000 }).toBe(false)
 })
 
-test('PoE 2 Uniques page: chancing bases from PoE 2 prices', async ({ overlay, fakeApp }) => {
+test('PoE 2 Chancing bases page: bases from PoE 2 prices', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   // Original Sin on Amethyst Ring at 50 divines (poe.ninja's PoE 2 lines are in divines).
   await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => {
@@ -84,7 +100,7 @@ test('PoE 2 Uniques page: chancing bases from PoE 2 prices', async ({ overlay, f
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await expect(page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
-  await page.locator('[data-loot-class="uniques"]').click()
+  await page.locator('[data-loot-class="chancing"]').click()
   const card = page.locator('[data-presets-chancing]')
   await expect(card).toBeVisible({ timeout: 20_000 })
   const row = card.locator('[data-chancing-base]', { hasText: 'Amethyst Ring' })
@@ -92,11 +108,17 @@ test('PoE 2 Uniques page: chancing bases from PoE 2 prices', async ({ overlay, f
   await expect(row).toContainText('Original Sin')
   // Veilpiercer only drops from a boss: a Chance Orb can't make it.
   await expect(row).not.toContainText('Veilpiercer')
-  await card.scrollIntoViewIfNeeded()
-  await overlay.snap('poe2 uniques page, chancing bases')
+  await expect(card.locator('[data-chancing-base]', { hasText: /Runemastered|Runeforged/ })).toHaveCount(0)
+  // Its own tick, in PoE 2 too.
+  const tick = row.getByRole('checkbox', { name: 'Show Amethyst Ring for chancing' })
+  await expect(tick).toBeChecked()
+  await tick.uncheck()
+  await expect(row).not.toHaveAttribute('data-chancing-on')
+  await tick.check()
+  await overlay.snap('poe2 chancing bases page')
 })
 
-test('What\'s new: Show me opens the Uniques page and flashes the chancing card', async ({ overlay }) => {
+test('What\'s new: Show me opens the Chancing bases page', async ({ overlay }) => {
   const folder = neverSinkFolder()
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-chancing-bases'], widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   const page = overlay.page
@@ -105,6 +127,7 @@ test('What\'s new: Show me opens the Uniques page and flashes the chancing card'
   await (await overlay.whatsNewLine('worth chancing')).getByRole('button', { name: 'Show me' }).click()
   const card = page.locator('[data-presets-chancing]')
   await expect(card).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-loot-class="chancing"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(card).toHaveAttribute('data-goto-flashed', '', { timeout: 10_000 })
   await overlay.snap('What\'s new Show me flashes the chancing card')
 })

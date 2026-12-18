@@ -32,8 +32,8 @@
     <CurrencyTab v-else-if="PRICED.has(sel)" :key="sel" :kind="lootKind" :store="store" :config="config" :focus-item="focusItem" top-to="[data-loot-all-top]" :class="$style.main">
       <template v-if="sel === 'maps'" #extra><MapsTab :config="config" /></template>
       <template v-if="sel === 'jewels' && !poe2" #after><JewelsTab :store="store" :config="config" @open-rule="r => emit('open-rule', r)" @open-unique="openUnique" /></template>
-      <template v-else-if="sel === 'uniques'" #after><PresetsTab :store="store" :config="config" :only="CHANCING_PRESETS" /></template>
     </CurrencyTab>
+    <ChancingTab v-else-if="sel === 'chancing'" :store="store" :config="config" :class="$style.main" />
     <RecipesTab v-else-if="sel === 'recipes'" :store="store" :config="config" :class="$style.main">
       <PresetsTab :store="store" :config="config" :only="RECIPE_PRESETS" />
     </RecipesTab>
@@ -56,6 +56,7 @@ import JewelsTab from './JewelsTab.vue'
 import RecipesTab from './RecipesTab.vue'
 import LevellingTab from './LevellingTab.vue'
 import PresetsTab from './PresetsTab.vue'
+import ChancingTab from './ChancingTab.vue'
 import OwnRulesPage from './OwnRulesPage.vue'
 import AlwaysOnPage from './AlwaysOnPage.vue'
 import { alwaysLists, mineCount } from './always-on'
@@ -81,7 +82,7 @@ const emit = defineEmits<{
 // The classes, in the order Guy picked (round 1 and 2 mockups), each with an
 // item's art that stands for it (Guy 2026-11-28: "this needs icons").
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
-type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'charms' | 'lifemana' | 'recipes' | 'levelling'
+type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'chancing' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'charms' | 'lifemana' | 'recipes' | 'levelling'
 interface Row { id: ClassId, name: string, art?: string, ns?: Ns, src?: string, fa: string }
 const GROUPS_1: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }> = [
   { id: 'own', name: '', rows: [{ id: 'own', name: 'Your rules', fa: 'fas fa-sliders-h' }, { id: 'always', name: 'Always on', fa: 'fas fa-thumbtack' }] },
@@ -101,6 +102,7 @@ const GROUPS_1: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     name: 'Uniques, gems, maps',
     rows: [
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
+      { id: 'chancing', name: 'Chancing bases', art: 'Orb of Chance', ns: 'ITEM', fa: 'fas fa-dice' },
       { id: 'gems', name: 'Gems', art: 'Enlighten Support', ns: 'GEM', fa: 'fas fa-gem' },
       { id: 'maps', name: 'Maps', art: 'Map', ns: 'ITEM', fa: 'fas fa-map' },
       { id: 'jewels', name: 'Jewels', art: 'Large Cluster Jewel', ns: 'ITEM', fa: 'fas fa-circle' }
@@ -137,6 +139,7 @@ const GROUPS_2: ReadonlyArray<{ id: string, name: string, rows: readonly Row[] }
     name: 'Uniques, gems, jewels',
     rows: [
       { id: 'uniques', name: 'Uniques', art: 'Headhunter', ns: 'UNIQUE', fa: 'fas fa-gem' },
+      { id: 'chancing', name: 'Chancing bases', art: 'Orb of Chance', ns: 'ITEM', fa: 'fas fa-dice' },
       { id: 'gems', name: 'Uncut gems', art: "Gemcutter's Prism", ns: 'ITEM', fa: 'fas fa-gem' },
       { id: 'jewels', name: 'Jewels', art: 'Timeless Jewel', ns: 'ITEM', fa: 'fas fa-circle' },
       { id: 'maps', name: 'Waystones', fa: 'fas fa-map' }
@@ -162,12 +165,11 @@ const SPOT: Partial<Record<ClassId, string>> = { always: 'loot-always', gold: 'l
 // Presets that still mean something, on the page they belong to.
 const RECIPE_PRESETS: ReadonlyArray<keyof Presets> = ['chaosRecipe']
 const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
-// Chancing bases sit with the uniques they're chanced for, in both games.
-const CHANCING_PRESETS: ReadonlyArray<keyof Presets> = ['chancing']
 
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
   if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
+  if (id === 'chancing') return props.config.presets.chancing.on ? 'On' : 'Off'
   if (id === 'recipes' || id === 'levelling' || id === 'charms' || id === 'lifemana') return ''
   return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? 'On' : 'Off'
 }

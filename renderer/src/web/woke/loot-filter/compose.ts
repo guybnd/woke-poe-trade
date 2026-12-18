@@ -44,7 +44,7 @@ import { holdSteps } from './step-hold'
 import type { PriceReview, ReviewMode, StepHold } from './step-hold'
 import type { BaseRow } from './weights'
 import { keepPoe2Conditions } from './game-conditions'
-import { chancingBlocks, chancingPicks, retireNeverSinkChancing } from './chancing'
+import { chancingBlocks, chancingShown, retireNeverSinkChancing } from './chancing'
 import type { ChanceBase } from './chancing'
 
 // The safety net's rule names (safetyBlocks): items, uniques, stacks20...
@@ -258,7 +258,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   let chancing: FilterBlock[] = []
   if (cfg.presets.chancing.on && chance && divine && divine > 0) {
     retireNeverSinkChancing(next)
-    chancing = chancingBlocks(chancingPicks(chance, cfg.presets.chancing.div * divine), `${cfg.presets.chancing.div} div`)
+    chancing = chancingBlocks(chancingShown(chance, cfg.presets.chancing.div * divine, cfg.presets.chancing), `${cfg.presets.chancing.div} div`)
     insertBuildBlocks(next, chancing)
   }
   insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next)))

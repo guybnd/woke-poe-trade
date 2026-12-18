@@ -44,10 +44,16 @@ export function chanceBase (lookup: PriceLookup, base: string): ChanceBase | nul
   return { base, avg, uniques }
 }
 
+// Runemastered and Runeforged bases only come as uniques (Guy 2026-12-18:
+// "shouldn't have runeforged stuff"): a white one never drops to chance.
+const RUNIC_BASE = /^(Runemastered|Runeforged) /
+export const chanceableBase = (base: string) => !RUNIC_BASE.test(base)
+
 // Every base with a chancing worth, dearest first.
 export function chanceBases (lookup: PriceLookup, bases: Iterable<string>): ChanceBase[] {
   const out: ChanceBase[] = []
   for (const base of new Set(bases)) {
+    if (!chanceableBase(base)) continue
     const c = chanceBase(lookup, base)
     if (c) out.push(c)
   }
@@ -57,6 +63,15 @@ export function chanceBases (lookup: PriceLookup, bases: Iterable<string>): Chan
 // The bases at the line or above. `line` is in the list's unit.
 export function chancingPicks (list: readonly ChanceBase[], line: number): ChanceBase[] {
   return list.filter(c => c.avg >= line)
+}
+
+// What the rule shows: the bases at the line, less the ones you switched
+// off, plus the ones under it you switched on (Guy 2026-12-18: "turn
+// individually on off").
+export function chancingShown (list: readonly ChanceBase[], line: number, pick: { off: readonly string[], extra: readonly string[] }): ChanceBase[] {
+  const off = new Set(pick.off)
+  const extra = new Set(pick.extra)
+  return list.filter(c => c.avg >= line ? !off.has(c.base) : extra.has(c.base))
 }
 
 // The rule: plain, unmirrored, uncorrupted copies of the picked bases, in
