@@ -66,7 +66,7 @@ const CLASS_OF_CATEGORY: Record<string, string> = {
   'Sanctum Relic': 'Relics',
   'Trinket': 'Trinkets',
   'Expedition Logbook': 'Expedition Logbooks',
-  ExpeditionLogbook: 'Expedition Logbooks',
+  'ExpeditionLogbook': 'Expedition Logbooks',
   'Idol': 'Idols',
   'Unique Fragment': 'Pieces',
   'Chart': 'Chart',
