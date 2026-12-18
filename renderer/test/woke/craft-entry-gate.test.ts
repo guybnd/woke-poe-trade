@@ -17,6 +17,8 @@ describe('PoE 1', () => {
     expect(craftsCopy(fixture('items/rare-murderous-eye-jewel.txt'))).toBe(true)
     expect(craftsCopy(fixture('items/unique-baleful-dominion.txt'))).toBe(true)
     expect(craftsCopy(fixture('items/rare-cluster-large.txt'))).toBe(false)
+    // A magic cluster jewel names its base inside its own name.
+    expect(craftsCopy(['Item Class: Jewels', 'Rarity: Magic', 'Feverish Large Cluster Jewel of Potency', '--------', 'Item Level: 84', '--------', 'Adds 8 Passive Skills (enchant)'].join('\n'))).toBe(false)
     expect(craftsCopy(fixture('items/magic-flask.txt'))).toBe(false)
     expect(craftsCopy(fixture('items/chart-sandy-seabed.txt'))).toBe(false)
     expect(craftsCopy(fixture('items/rare-unid-gloves.txt'))).toBe(false)

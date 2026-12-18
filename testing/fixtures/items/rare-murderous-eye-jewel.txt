@@ -6,7 +6,7 @@ Murderous Eye Jewel
 Abyss
 --------
 Requirements:
-Level: 61
+Level: 65
 --------
 Item Level: 84
 --------

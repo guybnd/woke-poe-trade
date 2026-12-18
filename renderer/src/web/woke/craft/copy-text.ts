@@ -21,8 +21,9 @@ export function craftsCopy (text: string): boolean {
   return isPoe2Data() || /^Rarity: Unique\r?$/m.test(text) || (POE1_MOD_LIST.test(text) && !POE1_NO_LIST_JEWEL.test(text))
 }
 // PoE 1 jewels with no list of their own (cluster jewels wait for their enchant
-// setup; Timeless jewels and Mycelium Core roll none): their copy names the base.
-const POE1_NO_LIST_JEWEL = /^(?:(?:Large|Medium|Small) Cluster Jewel|Timeless Jewel|Mycelium Core|Assembled Eye Jewel)\r?$/m
+// setup; Timeless jewels and Mycelium Core roll none): their copy names the base,
+// on its own line or inside a magic one's name ("Feverish Large Cluster Jewel of Potency").
+const POE1_NO_LIST_JEWEL = /^(?:.+ )?(?:(?:Large|Medium|Small) Cluster Jewel|Timeless Jewel|Mycelium Core|Assembled Eye Jewel)(?: .+)?\r?$/m
 
 /** "+(10-20) to Strength" as a rolled copy line at the middle of its range:
  *  "+15(10-20) to Strength". Craft's Divine Orb reads the range. */
