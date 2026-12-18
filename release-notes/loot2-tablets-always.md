@@ -1,1 +1,1 @@
-- Loot filter (PoE 2): Precursor tablets and unique tablets get their own sections and show at every Strictness, whatever their price; and any item with no price now or last league (Calamity fragments...) always shows, at least Small, until you set it (PoE 1 and PoE 2).
+- Loot filter (PoE 2): Precursor tablets and unique tablets get their own sections and show at every Strictness, whatever their price; and any item with no price now or last league (Calamity fragments, Baryas...) always shows, at least Small, until you set it.

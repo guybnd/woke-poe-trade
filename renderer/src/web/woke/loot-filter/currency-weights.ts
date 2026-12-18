@@ -1226,10 +1226,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
   // League start mode: every currency and fragment shows, at least Small.
-  // No price now or last league (`none`): always shown, at least Small, until
-  // you set a step or price (Guy 2026-12-18: "we should show if we do not
-  // know price"; Calamity fragments and tablets hid).
-  const supply = e?.supply ?? (mode === 'always' || it.none || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)
@@ -1283,6 +1280,12 @@ export function faintLook (rgb: readonly number[]): StylePatch {
   }
 }
 
+// PoE 2: an item with no price now or last league (`none`) is always shown,
+// at least Small, whatever steps are off, until you set a step or price (Guy
+// 2026-12-18: "we should show if we do not know price"; Calamity fragments
+// hid). PoE 1 keeps its 1c rule (Guy 2026-11-30) until Guy decides.
+const noPriceShows = (it: { none?: true }): boolean => Boolean(it.none) && isPoe2Loot()
+
 // Steps turned off (Guy 2026-11-28: they hide, they don't fall to the
 // quieter step) for this item: never its own step or its Collecting floor.
 export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor' | 'type' | 'none'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode' | 'start'>>): number[] {
@@ -1298,7 +1301,7 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
   // Small and Normal off).
   if (!e?.priced && sectionMode({ catMode: c.catMode ?? {} }, it.cat) === 'always') return []
   // No price now or last league: shown whatever steps are off, as above.
-  if (it.none && e?.price == null && !e?.priced) return []
+  if (noPriceShows(it) && e?.price == null && !e?.priced) return []
   // A row's own floor (6-links at Big) stays on, like Collecting: turning
   // Big off on the Uniques page mustn't hide every 6-linked unique.
   const floor = it.floor && e?.price == null ? it.floor : undefined

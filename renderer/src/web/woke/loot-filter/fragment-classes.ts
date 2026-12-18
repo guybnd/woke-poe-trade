@@ -34,7 +34,7 @@ export const FRAGMENT_LOOK: Record<string, { text: [number, number, number], col
   lab: { text: [215, 185, 235], color: 'Purple', shape: 'Kite' },
   fragother: { text: [180, 120, 240], color: 'Purple', shape: 'Kite' },
   frag2: { text: [205, 140, 255], color: 'Purple', shape: 'Kite' },
-  tablets2: { text: [220, 160, 255], color: 'Purple', shape: 'Hexagon' },
+  tablets2: { text: [220, 160, 255], color: 'Purple', shape: 'Kite' },
   keys2: { text: [190, 110, 210], color: 'Purple', shape: 'Kite' }
 }
 

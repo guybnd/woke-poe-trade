@@ -53,7 +53,7 @@ export const UNIQUE_LOOK: Record<string, { text: [number, number, number], color
   uniqrep: { text: [235, 120, 90], color: 'Orange', shape: 'Star' },
   uniqlinks: { text: [130, 235, 130], color: 'Green', shape: 'Star' },
   uniqcraft2: { text: [160, 110, 70], color: 'Brown', shape: 'Star' },
-  uniqtablet2: { text: [175, 96, 37], color: 'Brown', shape: 'Hexagon' }
+  uniqtablet2: { text: [175, 96, 37], color: 'Brown', shape: 'Star' }
 }
 
 // Boss-only bases show whatever they are (Guy: "boss-only likely always on"),
