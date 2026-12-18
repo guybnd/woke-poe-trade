@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -27,6 +27,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-18T13:39:48.691Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-18T13:44:15.503Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1698 opened; CI running.
+      Before/after label shots on the pick page
+      (https://claude.ai/artifact/PTNq4DWWTCVaixvewwueYN, "Built").
+    id: a-2026-12-18t13-44-15-503z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
