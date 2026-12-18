@@ -1092,6 +1092,16 @@ function pickEmotion (r: EmotionRow) {
   const h = emotionHold(r)
   if (h) pickEssence(h)
 }
+// A new base (setup strip, undo, redo) changes what a held emotion adds: hold
+// the new jewel's mod of the same emotion, or let it go when this one has none.
+watch(emotionList, (rows) => {
+  const e = essence.value
+  if (!e?.emotion) return
+  const r = rows.find(x => x.name === e.essence)
+  const h = r && emotionHold(r)
+  if (h) essence.value = h
+  else { essence.value = null; held.value = false }
+})
 function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence) { essence.value = null; held.value = false; return }
   if (family(action.value) !== 'essence') props.config.omens = []

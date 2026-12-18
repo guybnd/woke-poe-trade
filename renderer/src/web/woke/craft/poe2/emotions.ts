@@ -12,8 +12,9 @@ export interface EmotionFile {
   v: number
   source: string
   built: string
-  // adds[colour]: [gen (1 prefix, 2 suffix), mod name, text]; two entries: one or the other.
-  emotions: Array<{ name: string, timeLost: boolean, adds: Partial<Record<JewelColour, Array<[number, string, string]>>> }>
+  // adds[colour]: [gen (1 prefix, 2 suffix), mod name, text, the game's families joined by "+"];
+  // two entries: one or the other.
+  emotions: Array<{ name: string, timeLost: boolean, adds: Partial<Record<JewelColour, Array<[number, string, string, string?]>>> }>
 }
 
 /** One emotion as the list shows it for this jewel. */
@@ -50,9 +51,11 @@ export function emotionRows (file: EmotionFile, kind: string | null, pool: ModPo
     const list = e.adds[j.colour] ?? []
     // Potent Liquid Contempt's mod is fractured as well as crafted (its own text).
     const fractured = /Liquid Contempt$/.test(e.name)
-    const adds = list.map(([g, name, text]): EssenceMod => {
+    const adds = list.map(([g, name, text, family]): EssenceMod => {
       const gen: Gen = g === 1 ? 'prefix' : 'suffix'
-      return { essence: e.name, gen, family: families.get(`${gen}|${template(text)}`) ?? `Emotion: ${name}`, level: 1, text, emotion: { name, fractured, slots: slotsOf(text) } }
+      // The game's own family; else the jewel's mod of that text; else one of its own.
+      const own = family || families.get(`${gen}|${template(text)}`) || `Emotion: ${e.name}|${j.colour}|${gen}`
+      return { essence: e.name, gen, family: own, level: 1, text, emotion: { name, fractured, slots: slotsOf(text) } }
     })
     return { name: e.name, grade: gradeOf(e.name), adds }
   })

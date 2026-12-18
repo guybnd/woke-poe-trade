@@ -20,7 +20,7 @@
           :data-craft-emotion="r.name"
           :data-craft-emotion-dim="takes(r) ? undefined : ''"
           :aria-pressed="held === r.name"
-          :disabled="!r.adds.length"
+          :aria-disabled="!r.adds.length || undefined"
           @click="r.adds.length && emit('pick', r)">
           <WIcon :item="r.name" size="sm" fallback="fas fa-droplet" title="" />
           <span v-item-tip="{ name: r.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(r.name) }}</span>
@@ -69,8 +69,8 @@ const short = (name: string) => name.replace(/^(?:Ancient )?(?:Diluted |Concentr
 .grade { font-family: var(--w-head); font-size: var(--w-fs-xs); color: var(--w-gold, #d9b25a); padding: var(--w-s1) var(--w-s2) 1px; }
 .row { display: grid; grid-template-columns: 22px minmax(4.5rem, 7rem) minmax(0, 1fr); gap: var(--w-s1); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
 .row img { width: 20px; height: 20px; object-fit: contain; }
-.row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.04); }
-.row:disabled { cursor: default; }
+.row:hover:not([aria-disabled]) { background: rgba(255, 255, 255, 0.04); }
+.row[aria-disabled] { cursor: default; }
 .on { background: rgba(80, 140, 70, 0.25); box-shadow: inset 3px 0 0 #6fb060; }
 .dim { opacity: 0.45; }
 .name { color: var(--w-gold-hi, #ffe2a0); min-width: 0; }

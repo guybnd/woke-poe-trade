@@ -47,7 +47,7 @@ export function buildEmotions (raw, rows, modId, baseName) {
         const m = raw.mods[modId(r[col])]
         const text = m && textOf(m)
         if (!text) throw new Error(`${name}: no text for its ${col} mod ${modId(r[col])}`)
-        list.push([gen, m.name, text])
+        list.push([gen, m.name, text, (m.families ?? []).join('+')])
       }
       if (list.length) adds[c] = list
     }

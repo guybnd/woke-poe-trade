@@ -72,12 +72,14 @@ describe('PoE 2', () => {
     expect(r.item.mods.length).toBe(4)
     const added = r.item.mods.find(m => m.crafted)!
     expect(added.gen).toBe('prefix')
+    // The old Attack Damage went: one of it on the jewel.
+    expect(r.item.mods.filter(m => /increased Attack Damage$/.test(m.lines[0]))).toEqual([added])
     const n = Number(/^(\d+)% increased Attack Damage$/.exec(added.lines[0])?.[1])
     expect(n).toBeGreaterThanOrEqual(8); expect(n).toBeLessThanOrEqual(12)
     expect(r.odds).toBe('Removed: 1 in 1')
   })
 
-  it('Concentrated Liquid Fear: any of the four can go when it leaves room for its suffix', () => {
+  it('Concentrated Liquid Fear: only the Critical Damage Bonus can go, to leave room for its own', () => {
     const { item, pool } = ruby()
     const hold = emotionHold(emotionRows(emotions, item.kind, pool).find(r => r.name === 'Concentrated Liquid Fear')!)!
     // The Ruby has Critical Damage Bonus already: only that one can make room for Fear's.
@@ -99,6 +101,30 @@ describe('PoE 2', () => {
       expect(r.odds).toMatch(/which of its two: not published/)
     }
     expect(sides.size).toBe(2)
+  })
+
+  it('two Delirium mods that share a name don\'t block a third: each keeps the game\'s own family', () => {
+    const { item, pool } = ruby()
+    const rows = emotionRows(emotions, item.kind, pool)
+    const hold = (n: string) => emotionHold(rows.find(r => r.name === n)!)!
+    // Melancholy's "of Delirium" and Ferocity's "Delirious" on the Ruby.
+    let it = simItemOf(item, 0, [])
+    for (const n of ['Potent Liquid Melancholy', 'Potent Liquid Ferocity']) {
+      // A draw that keeps the earlier crafted mod.
+      const was = it.mods.filter(m => m.crafted).length
+      it = Array.from({ length: 40 }, (_, s) => pressEssence(it, pool, hold(n), ACTION, [], seeded(s + 1))!.item)
+        .find(x => x.mods.filter(m => m.crafted).length === was + 1)!
+    }
+    expect(it.mods.filter(m => m.crafted).length).toBe(2)
+    expect(essenceOutcome(it, pool, hold('Potent Liquid Contempt'), ACTION).ok).toBe(true)
+    expect(hold('Potent Liquid Contempt').family).toBe('MaxPrefixMaxSuffix')
+  })
+
+  it('a Sapphire lists the same emotions with its own mods', () => {
+    const { pool } = ruby()
+    const ruby1 = emotionRows(emotions, 'Ruby', pool).find(r => r.name === 'Liquid Paranoia')!
+    const sapphire = emotionRows(emotions, 'Sapphire', null).find(r => r.name === 'Liquid Paranoia')!
+    expect(sapphire.adds[0].text).not.toBe(ruby1.adds[0].text)
   })
 
   it('a magic jewel can\'t take one', () => {
