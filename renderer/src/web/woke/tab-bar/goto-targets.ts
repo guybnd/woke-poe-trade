@@ -55,6 +55,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-exceptional-uniques': 'exceptional-uniques',
   'loot-exceptional-rows': 'exceptional-uniques',
   'loot-poe2-port': 'poe2-pages',
+  'loot-poe2-tablet-sections': 'poe2-pages',
   'loot-filter-price-review': 'price-review',
   'loot-poe2-levelling': 'loot-levelling',
   'loot-poe2-gear-tab': 'editor-tabs',

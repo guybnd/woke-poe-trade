@@ -109,7 +109,10 @@ describe('levelling in PoE 2', () => {
     const aug = (n: string) => ['Item Class: Augment', 'Rarity: Currency', n, '--------', 'Stack Size: 1/10']
     const uber = poe2Filter('5-UBER-STRICT')
     for (const n of ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']) {
-      expect(verdict(uber, aug(n), 30)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: ' + (/Rune/.test(n) ? 'runes2' : 'cores2') })
+      // One with no price now or last league shows from its own row (Guy 18 Dec).
+      const v = verdict(uber, aug(n), 30)
+      expect(v).toMatchObject({ visibility: 'Show', tier: 's1' })
+      expect(v.note).toMatch(new RegExp(`^small: (levelling: )?${/Rune/.test(n) ? 'runes2' : 'cores2'}$`))
       expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
     }
     // A pricier one keeps its own louder step: Decent at Uber strict, where
@@ -304,13 +307,16 @@ describe('endgame rules in PoE 2', () => {
     expect(drop(['Item Class: Body Armours', 'Rarity: Unique', 'Some Unique', 'Pathfinder Coat', '--------', 'Item Level: 80'], 80)).toMatchObject({ vaalUnique: false, vaalUniqueMod: false })
     expect(doc.blocks.filter(b => /vaal/.test(b.tier ?? '')).every(b => !b.disabled)).toBe(true)
   })
-  it('unique tablets show at every Strictness, above the Tablet row (Guy 2026-12-18)', () => {
+  it('unique tablets show at every Strictness, from their own Unique tablets rows (Guy 2026-12-18)', () => {
     const tablet = (rarity: string) => ['Item Class: Tablet', `Rarity: ${rarity}`, ...(rarity === 'Unique' ? ['Clear Skies'] : []), 'Delirium Tablet', '--------', 'Item Level: 80']
     for (const level of ['0-SOFT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) {
       const doc = poe2Filter(level)
-      expect(verdict(doc, tablet('Unique'), 80), level).toMatchObject({ visibility: 'Show', tier: 'uniquetablets' })
-      // A plain one still goes by its own row.
-      expect(verdict(doc, tablet('Normal'), 80).tier ?? '', level).not.toBe('uniquetablets')
+      expect(verdict(doc, tablet('Unique'), 80), level).toMatchObject({ visibility: 'Show' })
+      expect(verdict(doc, tablet('Unique'), 80).note, level).toMatch(/uniqtablet2$/)
+      // A plain one goes by its own row, in Precursor tablets.
+      expect(verdict(doc, tablet('Normal'), 80), level).toMatchObject({ visibility: 'Show' })
+      expect(verdict(doc, tablet('Normal'), 80).note, level).toMatch(/tablets2$/)
+      expect(verdict(doc, tablet('Normal'), 80).note, level).not.toMatch(/uniq/)
     }
   })
 })

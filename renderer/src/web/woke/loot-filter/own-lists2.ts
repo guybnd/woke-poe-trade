@@ -70,7 +70,9 @@ export function category2 (cat: string, name: string): string | null {
     case 'Jewel': return 'jewels2'
     case 'Relic': return 'relics2'
     case 'BrequelFruit': return 'wombgifts2'
-    case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem': case 'TowerAugment':
+    // Precursor tablets: their own section, Always show (fragment-classes.ts).
+    case 'TowerAugment': return 'tablets2'
+    case 'MapFragment': case 'PinnacleKey': case 'Breachstone': case 'MiscMapItem':
       // The data files one copy of the logbook as a fragment.
       return name === 'Expedition Logbook' ? 'logbook2' : 'frag2'
     case 'VaultKey': return 'keys2'

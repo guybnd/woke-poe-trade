@@ -30,6 +30,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   uniqspec: { item: 'Impossible Escape' },
   uniqrep: { item: "Replica Farrul's Fur" },
   uniqcraft2: { item: 'Blackbraid', fa: 'fas fa-hammer' },
+  uniqtablet2: { item: 'Irradiated Tablet', fa: 'fas fa-tablet-alt' },
   uniqlinks: { item: 'Tabula Rasa' },
   // Gems. The data gives Vaal gems their plain gem's art, so Vaal Grace ships.
   gemskill: { item: 'Fireball' },
@@ -69,6 +70,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   wombgifts2: { item: 'Lavish Wombgift', fa: 'fas fa-egg' },
   currother2: { item: 'Albino Rhoa Feather', fa: 'fas fa-feather' },
   frag2: { item: 'Breachstone', fa: 'fas fa-puzzle-piece' },
+  tablets2: { item: 'Irradiated Tablet', fa: 'fas fa-tablet-alt' },
   keys2: { item: 'Twilight Reliquary Key', fa: 'fas fa-key' },
   logbook2: { item: 'Expedition Logbook', fa: 'fas fa-book' }
 }
