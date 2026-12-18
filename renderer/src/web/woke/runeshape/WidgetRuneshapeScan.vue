@@ -400,7 +400,9 @@ async function readNow () {
   if (running.value) { await toggle(); return }
   readOnce.value = true
   await toggle(true)
-  if (running.value) armReadStop(NOTHING_MS)
+  // The first reading may be here already (it can beat the start's reply):
+  // then the panel is up, and its going away stops the read.
+  if (running.value && !panelRead.value) armReadStop(NOTHING_MS)
   else readOnce.value = false
 }
 watch(panelRead, (p, was) => {
