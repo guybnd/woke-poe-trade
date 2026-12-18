@@ -9,9 +9,9 @@ import type { LookupContext } from '@/web/woke/search/lookups/types'
 const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-megalo']), divine: 200, now: 0, league: null }
 
 describe('Jewel searcher tabs', () => {
-  it('PoE 1: Megalomaniac and Forbidden Flame and Flesh; PoE 2: Megalomaniac and Pale Sovereign', () => {
-    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden'])
-    expect(jewelTabs(true)).toEqual(['megalo', 'pale'])
+  it('PoE 1: Megalomaniac, Forbidden Flame and Flesh, Rare jewels; PoE 2: Megalomaniac, Pale Sovereign, Rare jewels', () => {
+    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare'])
+    expect(jewelTabs(true)).toEqual(['megalo', 'pale', 'rare'])
   })
 
   it('a new window starts on Megalomaniac with an empty Pale Sovereign tab', () => {

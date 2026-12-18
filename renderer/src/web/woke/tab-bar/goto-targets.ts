@@ -23,7 +23,7 @@ export const GOTO_TARGETS = {
   // No tabs (NO_TABS): its one place is the panel.
   'woke-runeshape-scan': { panel: 'Panel' },
   // The Jewel searcher: Forbidden is PoE 1's tab, Pale Sovereign PoE 2's (megalo/widget.ts jewelTabs).
-  'woke-megalo': { megalo: 'Megalomaniac', forbidden: 'Forbidden Flame and Flesh', pale: 'Pale Sovereign' }
+  'woke-megalo': { megalo: 'Megalomaniac', forbidden: 'Forbidden Flame and Flesh', pale: 'Pale Sovereign', rare: 'Rare jewels' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,

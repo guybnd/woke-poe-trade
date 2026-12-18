@@ -2,7 +2,7 @@
 // so its type and saved fields keep that name). One tab per jewel:
 // Megalomaniac in both games, Forbidden Flame and Flesh in PoE 1 (its own
 // saved state stays in the old Forbidden window's config), Pale Sovereign's
-// Demand in PoE 2. No app imports here: Config.ts
+// Demand in PoE 2, Rare jewels in both. No app imports here: Config.ts
 // adds the window to old configs, and the tests load it on its own.
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { popupAnchor } from '../ui/window-anchor'
@@ -12,11 +12,31 @@ export const MEGALO_TYPE = 'woke-megalo'
 
 export type MegaloSource = 'pob' | 'character' | 'none'
 
-export type JewelTab = 'megalo' | 'forbidden' | 'pale'
+export type JewelTab = 'megalo' | 'forbidden' | 'pale' | 'rare'
 
 // The Pale Sovereign tab: picked tags, ticked Affinities ("Moderate|Crushing"),
 // and the search rule ('tier': one of your ticks per tier; 'any': at least `need`).
 export interface PaleConfig { tags: string[], picks: string[], mode: 'tier' | 'any', need: number, maxDiv: number | null }
+
+// The Rare jewels tab, per game (rare/RareTab.vue). Picks by mod key
+// (rare/pool.ts RareMod.key). tags: null follows the build's tags.
+export interface RarePick { on: boolean, must?: boolean, min?: number | null, weight?: number }
+export interface RareState {
+  pool: 'jewels' | 'alt'
+  tags: string[] | null
+  picks: Record<string, RarePick>
+  mode: 'count' | 'weight'
+  need: number
+  minWeight: number | null
+  maxDiv: number | null
+}
+// A filter you named and saved, kept with the build (key: "<game>|<buildKey>").
+export interface SavedRare { name: string, state: RareState }
+export interface RareConfig { poe1: RareState, poe2: RareState, saved: Record<string, SavedRare[]> }
+
+export function initRareState (): RareState {
+  return { pool: 'jewels', tags: null, picks: {}, mode: 'weight', need: 2, minWeight: null, maxDiv: null }
+}
 
 // Your changes to one notable, for one build.
 // `must`: every result has it (right-click); the count or weight covers the rest.
@@ -38,6 +58,7 @@ export type MegaloWidget = Widget & {
   maxDiv: number | null
   tab: JewelTab
   pale: PaleConfig
+  rare: RareConfig
 }
 
 export function initMegaloWidget (wmId: number): MegaloWidget {
@@ -57,13 +78,14 @@ export function initMegaloWidget (wmId: number): MegaloWidget {
     minWeight: null,
     maxDiv: null,
     tab: 'megalo',
-    pale: { tags: [], picks: [], mode: 'tier', need: 2, maxDiv: null }
+    pale: { tags: [], picks: [], mode: 'tier', need: 2, maxDiv: null },
+    rare: { poe1: initRareState(), poe2: initRareState(), saved: {} }
   }
 }
 
 // The tabs each game has.
 export function jewelTabs (poe2: boolean): JewelTab[] {
-  return poe2 ? ['megalo', 'pale'] : ['megalo', 'forbidden']
+  return poe2 ? ['megalo', 'pale', 'rare'] : ['megalo', 'forbidden', 'rare']
 }
 
 export function buildKey (source: MegaloSource, id: string): string {

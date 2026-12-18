@@ -1,10 +1,11 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" width="34rem" max-height="80vh">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : '34rem'" max-height="80vh">
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>
       <ForbiddenWindow v-if="tab === 'forbidden' && forbidden" :config="forbidden" :shown="shown" :anchor="panelEl" />
       <PaleTab v-else-if="tab === 'pale'" :config="config" :shown="shown" :anchor="panelEl" />
+      <RareTab v-else-if="tab === 'rare'" :config="config" :shown="shown" :anchor="panelEl" :build-tags="found.found" :build-key="source.key" :build-label="source.label" />
       <div v-else :class="$style.wrap" data-qa="megalo">
         <!-- Where the build comes from -->
         <div :class="$style.row">
@@ -146,6 +147,7 @@ import { PALE_NAME } from './pale/affinities'
 // Each tab's own code loads when it's first shown.
 const ForbiddenWindow = defineAsyncComponent(() => import('../forbidden/ForbiddenWindow.vue'))
 const PaleTab = defineAsyncComponent(() => import('./pale/PaleTab.vue'))
+const RareTab = defineAsyncComponent(() => import('./rare/RareTab.vue'))
 
 const props = defineProps<{ config: MegaloWidget }>()
 const config = props.config
@@ -168,9 +170,12 @@ const poe2 = computed(() => activeGame.value === 'poe2')
 const TAB_LABEL: Record<JewelTab, string> = GOTO_TARGETS['woke-megalo']
 const tab = computed<JewelTab>(() => jewelTabs(poe2.value).includes(config.tab) ? config.tab : 'megalo')
 // Each tab names its jewel, so it shows that jewel's item tooltip.
-const TAB_ITEM: Record<JewelTab, string> = { megalo: 'Megalomaniac', forbidden: FLAME, pale: PALE_NAME }
-const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t], tip: { name: TAB_ITEM[t] } })))
-const tabIcon = computed(() => (tab.value === 'forbidden' ? itemArt({ name: FLAME }) : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : null) ?? '/images/art/o-eternal.png')
+// Rare jewels names no one item: that tab has no item tooltip.
+const TAB_ITEM: Record<JewelTab, string | null> = { megalo: 'Megalomaniac', forbidden: FLAME, pale: PALE_NAME, rare: null }
+const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t], ...(TAB_ITEM[t] ? { tip: { name: TAB_ITEM[t]! } } : {}) })))
+const tabIcon = computed(() => (tab.value === 'forbidden'
+  ? itemArt({ name: FLAME })
+  : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : tab.value === 'rare' ? itemArt({ name: poe2.value ? 'Sapphire' : 'Cobalt Jewel' }) : null) ?? '/images/art/o-eternal.png')
 // The Forbidden tab keeps its saved state (source, class) in the old Forbidden
 // pair finder's config, which every config has.
 const forbidden = computed(() => tab.value === 'forbidden' ? forbiddenConfig() : null)
@@ -178,7 +183,8 @@ const forbidden = computed(() => tab.value === 'forbidden' ? forbiddenConfig() :
 useGoto(config, 'woke-megalo', {
   megalo: () => { config.tab = 'megalo' },
   forbidden: () => { config.tab = 'forbidden' },
-  pale: () => { config.tab = 'pale' }
+  pale: () => { config.tab = 'pale' },
+  rare: () => { config.tab = 'rare' }
 })
 const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
 // PoE 2 notable name -> its node hash (the trade option).

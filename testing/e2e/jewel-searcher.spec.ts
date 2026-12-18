@@ -1,7 +1,8 @@
 // The Jewel searcher (it was the Megalomaniac searcher): a tab per jewel.
 // PoE 2: Megalomaniac and Pale Sovereign's Demand, whose tab lists the
 // Affinities by tag with L / M / G boxes and searches trade2 with one count
-// group per tier. PoE 1: Megalomaniac and Forbidden Flame and Flesh.
+// group per tier. PoE 1: Megalomaniac and Forbidden Flame and Flesh. Both:
+// Rare jewels (WOKEPOET-1066), a weighted search built from jewel mods by tag.
 import { test, expect } from './harness'
 import { POE2_LEAGUE, catchOpens, poe2League, routePoe2 } from './poe2-world'
 
@@ -15,7 +16,7 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
   // The config always has a Jewel searcher window too, so find the shown one by its tabs.
   const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   const tabs = win.getByRole('tablist')
-  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Pale Sovereign'], SLOW)
+  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Pale Sovereign', 'Rare jewels'], SLOW)
   await tabs.getByRole('tab', { name: 'Pale Sovereign' }).click()
 
   const pale = win.locator('[data-qa="pale"]')
@@ -61,10 +62,86 @@ test('PoE 1: the Jewel searcher has Megalomaniac and Forbidden Flame and Flesh, 
   // The config always has a Jewel searcher window too, so find the shown one by its tabs.
   const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   const tabs = win.getByRole('tablist')
-  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Forbidden Flame and Flesh'], SLOW)
+  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Forbidden Flame and Flesh', 'Rare jewels'], SLOW)
   await expect(win.locator('[data-qa="megalo"]')).toBeVisible()
   await tabs.getByRole('tab', { name: 'Forbidden Flame and Flesh' }).click()
   await expect(win.locator('[data-qa="forbidden"]')).toBeVisible(SLOW)
   await expect(win.locator('[data-qa="megalo"]')).toHaveCount(0)
   await overlay.snap('jewel searcher poe1 forbidden tab')
+})
+
+// ---- Rare jewels (WOKEPOET-1066) ----
+const rareRow = (rare: import('@playwright/test').Locator, text: RegExp) => rare.locator('[data-qa="rare-row"]').filter({ hasText: text }).first()
+
+test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weight, saves and searches trade2', async ({ overlay }) => {
+  await routePoe2(overlay)
+  const opened = await catchOpens(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
+  const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
+  await win.getByRole('tablist').getByRole('tab', { name: 'Rare jewels' }).click()
+  const rare = win.locator('[data-qa="rare"]')
+  await expect(rare.locator('[data-qa="rare-grid"]')).toBeVisible(SLOW)
+  // One column per jewel, with its item tooltip.
+  await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(3)
+
+  await rare.locator('[data-qa="rare-tag-Critical"]').click()
+  await expect(rare.locator('[data-qa="rare-tag-Critical"]')).toHaveAttribute('aria-pressed', 'true')
+  const crit = rareRow(rare, /increased Critical Damage Bonus$/)
+  await crit.locator('[data-qa="rare-tick"]').click()
+  await crit.locator('[data-qa="rare-tick"]').click()
+  await expect(crit).toHaveAttribute('data-state', 'must')
+  await crit.locator('[data-qa="rare-min"]').fill('14')
+  await crit.locator('[data-qa="rare-min"]').press('Tab')
+  await rare.locator('[data-qa="rare-tag-Attack"]').click()
+  const attack = rareRow(rare, /increased Attack Damage$/)
+  await attack.locator('[data-qa="rare-weight"]').fill('2')
+  await attack.locator('[data-qa="rare-weight"]').press('Tab')
+  await expect(attack).toHaveAttribute('data-state', 'want')
+  await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('2 ticked')
+
+  await crit.locator('td').nth(2).hover()
+  await expect(overlay.page.getByRole('tooltip')).toContainText('Rolls on')
+  await overlay.snap('jewel searcher rare jewels poe2')
+
+  await rare.locator('[data-qa="rare-save-name"]').fill('Crit attack jewels')
+  await rare.locator('[data-qa="rare-save"]').click()
+  await expect(rare.locator('[data-qa="rare-saved-pick"]')).toHaveValue('Crit attack jewels')
+
+  await rare.locator('[data-qa="rare-search"]').click()
+  await expect.poll(opened).toHaveLength(1)
+  const url = new URL((await opened())[0])
+  expect(url.pathname).toBe(`/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
+  const q = JSON.parse(new URLSearchParams(url.search).get('q')!)
+  expect(q.query.stats.map((g: { type: string }) => g.type)).toEqual(['and', 'weight'])
+  expect(q.query.stats[0].filters[0].value).toEqual({ min: 14 })
+  expect(q.query.stats[1].filters.map((f: { value: { weight: number } }) => f.value.weight)).toEqual([1, 2])
+  expect(q.query.filters.type_filters.filters.category.option).toBe('jewel')
+})
+
+test('PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool that searches Abyss jewels', async ({ overlay }) => {
+  const opened = await catchOpens(overlay)
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
+  const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
+  await win.getByRole('tablist').getByRole('tab', { name: 'Rare jewels' }).click()
+  const rare = win.locator('[data-qa="rare"]')
+  await expect(rare.locator('[data-qa="rare-grid"]')).toBeVisible(SLOW)
+  await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(3)
+  await rare.locator('[data-qa="rare-tag-Caster"]').click()
+  await rareRow(rare, /^\(\d+-\d+\)% increased Spell Damage$/).locator('[data-qa="rare-tick"]').click()
+  await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('Cobalt Jewel only')
+  await overlay.snap('jewel searcher rare jewels poe1')
+
+  await rare.locator('[data-qa="rare-pool"]').getByRole('button', { name: 'Abyss' }).click()
+  await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(4)
+  await rare.locator('[data-qa="rare-tags-clear"]').click()
+  await rareRow(rare, /to maximum Life$/).locator('[data-qa="rare-tick"]').click()
+  await rare.locator('[data-qa="rare-search"]').click()
+  await expect.poll(opened).toHaveLength(1)
+  const url = new URL((await opened())[0])
+  expect(url.pathname).toMatch(/^\/trade\/search\//)
+  const q = JSON.parse(new URLSearchParams(url.search).get('q')!)
+  expect(q.query.filters.type_filters.filters.category.option).toBe('jewel.abyss')
+  expect(q.query.stats[0].type).toBe('weight')
 })

@@ -44,10 +44,10 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 // The search palette: "forbidden" or "forbidden:<notable>" opens that tab
-// (and marks the notable), "pale" the Pale Sovereign tab.
+// (and marks the notable), "pale" the Pale Sovereign tab, "rare" Rare jewels.
 onSavedOpen(MEGALO_TYPE, (id) => {
   if (id === 'forbidden' || id.startsWith('forbidden:')) { openForbidden(wm, { focus: id.slice('forbidden:'.length) || undefined }); return }
-  if (id === 'pale' || id === 'megalo') props.config.tab = id
+  if (id === 'pale' || id === 'megalo' || id === 'rare') props.config.tab = id
   wm.show(props.config.wmId)
 })
 
