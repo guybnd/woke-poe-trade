@@ -79,7 +79,7 @@ describe('PoE 2', () => {
     expect(pool.weighted).toBe(true)
     const rows = modRows(roomy(item), pool, 'prefix', null, null)
     expect(rows.some(r => r.state === 'can' && (r.chance ?? 0) > 0)).toBe(true)
-    expect(rows.some(r => r.unknown)).toBe(false)
+    expect(rows.some(r => r.unknown)).toBe(rows.some(r => r.state === 'can' && !r.weight))
     const r = press(simItemOf(item, 0, []), pool, act(POE2_ACTIONS, 'chaos'), [], seeded(1), { game: 'poe2' })!
     expect(r.odds).toMatch(/added: tier [\d.<]+%/)
   })
@@ -96,5 +96,18 @@ describe('PoE 1', () => {
     expect(rows.some(r => r.unknown)).toBe(false)
     const aug = press(simItemOf(roomy(item), 0, []), pool, act(POE1_ACTIONS, 'aug'), [], seeded(2), { game: 'poe1' })!
     expect(aug.odds).toMatch(/This tier: [\d.<]+%/)
+  })
+})
+
+describe('PoE 2, partly weighted gear', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2'); await Data.init('en')
+    useGameReader(POE2_READER)
+  })
+  it('a can-roll row with no weight gets a dash; weighted rows keep their share', () => {
+    const { item, pool } = read('poe2', 'poe2/RareRingResLife.txt')
+    const rows = [...modRows(roomy(item), pool, 'prefix', null, null), ...modRows(roomy(item), pool, 'suffix', null, null)]
+    for (const r of rows.filter(r => r.state === 'can')) expect(Boolean(r.unknown)).toBe(!r.weight)
+    expect(rows.some(r => r.unknown)).toBe(rows.some(r => r.state === 'can' && !r.weight))
   })
 })
