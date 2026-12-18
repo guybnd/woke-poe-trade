@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1060
 title: 'Loot filter: PoE 2 step prices in exalts; calmer unique Big'
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -63,8 +63,34 @@ history:
     user: Agent
     date: '2026-12-18T06:27:34.496Z'
     comment: 'Guy: PoE 2 Big starts at 25 ex from Strict up, 50 ex from Uber.'
+  - type: activity
+    user: Agent
+    date: '2026-12-18T06:42:20.237Z'
+    comment: Updated implementation link.
+    id: a-2026-12-18t06-42-20-237z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1692: PoE 2 Big starts at 25 ex from Strict and 50 ex from
+      Uber strict (main and section rulers). Unique Big is now light brown on
+      deep brown in both games. Still open: Big's sound (game sound 1).
+    date: '2026-12-18T06:42:26.110Z'
+    completionComment: true
+    id: c-2026-12-18t06-42-26-110z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-18T06:42:26.110Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-18T06:42:28.095Z'
 swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1692'
+reviewState: null
 ---
 > **TL;DR:** PoE 2 used PoE 1's chaos step prices (1/3/10/60) as exalts, so ~2c uniques showed Big. And unique Big (brown on white) looked and sounded too much like Tink.
 
