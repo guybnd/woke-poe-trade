@@ -396,6 +396,35 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 // PoE 2 essences that swap a mod on a Rare item (the rest upgrade a Magic item to Rare).
 const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$/
 
+/** The (removed, added) pairs a Liquid Emotion can make: the added mod needs
+ *  room on its side once the removed one is gone, and no mod of its family left. */
+export function emotionPairs (item: CraftItem, emotion: EssenceMod): Array<{ gone: ItemMod, add: EssenceMod }> {
+  const limits = limitsFor(item, 'rare')
+  const out: Array<{ gone: ItemMod, add: EssenceMod }> = []
+  for (const gone of removable(item, [])) {
+    const s = stateOf(item.mods.filter(m => m !== gone), limits)
+    for (const add of [emotion, ...(emotion.emotion?.alts ?? [])]) {
+      if (s.free[add.gen] > 0 && !familyParts(add.family).some(x => s.families.has(x))) out.push({ gone, add })
+    }
+  }
+  return out
+}
+
+/** A Liquid Emotion on a rare jewel: a random modifier goes, its crafted one comes. */
+function emotionOutcome (o: Outcome, item: CraftItem, emotion: EssenceMod): Outcome {
+  if (item.rarity !== 'rare') return refuse(o, 'Liquid Emotions take a Rare jewel.')
+  o.rarity = 'rare'
+  o.destructive = true
+  const pairs = emotionPairs(item, emotion)
+  if (!pairs.length) return refuse(o, removable(item, []).length ? 'No room for its modifier once one is gone.' : 'No modifier it can remove.')
+  // Craft takes the removal to leave room (as with a Perfect essence); the game's own rule isn't published.
+  const gone = [...new Set(pairs.map(p => p.gone))]
+  o.removes = gone.map(m => ({ mod: m, chance: 1 / gone.length }))
+  o.notes.push('Removes a random modifier, then adds its own, crafted.')
+  if (emotion.emotion?.alts?.length) o.notes.push('It adds one of its two modifiers: which one isn\'t published, so Craft picks one that fits.')
+  return o
+}
+
 /** An essence's outcome: its guaranteed mod, and what it removes or rolls besides. */
 /** Whether the item has a mod only an essence gives: one the simulator added
  *  from an essence, or one whose text no orb rolls on this kind of item. */
@@ -411,6 +440,7 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   o.mode = 'none'
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
+  if (essence.emotion) return emotionOutcome(o, item, essence)
   if (item.game === 'poe2') {
     // One essence modifier per item (Guy, 17 Dec).
     if (hasEssenceMod(item, pool)) return refuse(o, 'The item already has an essence modifier: one per item.')

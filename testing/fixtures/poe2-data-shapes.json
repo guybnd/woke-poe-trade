@@ -749,5 +749,32 @@
     "p[]: array",
     "p[][]: string",
     "v: string"
+  ],
+  "renderer/public/data/poe2/emotions.json": [
+    ".: object",
+    "built: string",
+    "emotions: array",
+    "emotions[].adds.Diamond: array",
+    "emotions[].adds.Diamond[]: array",
+    "emotions[].adds.Diamond[][]: number",
+    "emotions[].adds.Diamond[][]: string",
+    "emotions[].adds.Emerald: array",
+    "emotions[].adds.Emerald[]: array",
+    "emotions[].adds.Emerald[][]: number",
+    "emotions[].adds.Emerald[][]: string",
+    "emotions[].adds.Ruby: array",
+    "emotions[].adds.Ruby[]: array",
+    "emotions[].adds.Ruby[][]: number",
+    "emotions[].adds.Ruby[][]: string",
+    "emotions[].adds.Sapphire: array",
+    "emotions[].adds.Sapphire[]: array",
+    "emotions[].adds.Sapphire[][]: number",
+    "emotions[].adds.Sapphire[][]: string",
+    "emotions[].adds: object",
+    "emotions[].name: string",
+    "emotions[].timeLost: boolean",
+    "emotions[]: object",
+    "source: string",
+    "v: number"
   ]
 }

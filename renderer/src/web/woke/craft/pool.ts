@@ -54,6 +54,10 @@ export interface EssenceMod {
   family: string
   level: number
   text: string
+  // A Liquid Emotion's mod (PoE 2, poe2/emotions.ts): added crafted once a random
+  // mod goes. name: the mod's own; fractured: it stays (Potent Liquid Contempt);
+  // slots: the room it gives; alts: the other mod it may add instead.
+  emotion?: { name: string, fractured: boolean, slots?: Partial<Record<Gen, number>>, alts?: EssenceMod[] }
 }
 
 const genOf = (g: number): Gen => g === 1 ? 'prefix' : 'suffix'
