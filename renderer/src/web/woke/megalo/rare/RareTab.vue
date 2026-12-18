@@ -13,7 +13,7 @@
       </select>
       <input v-model="saveAs" :class="$style.name" type="text" placeholder="Name" aria-label="Filter name" data-qa="rare-save-name" @keydown.stop @keydown.enter="saveFilter">
       <WButton size="sm" variant="ghost" :disabled="!saveAs.trim() || !ticked.length" data-qa="rare-save" @click="saveFilter">Save filter</WButton>
-      <WButton v-if="current" size="sm" variant="ghost" title="Delete this saved filter" data-qa="rare-delete" @click="deleteFilter">Delete</WButton>
+      <WButton v-if="current" size="sm" variant="ghost" icon="fas fa-trash" title="Remove this saved filter" data-qa="rare-delete" @click="deleteFilter">Remove</WButton>
     </div>
 
     <div :class="$style.split">
@@ -200,7 +200,7 @@ function pickOf (m: RareMod): RarePick | undefined { return state.value.picks[pk
 function stateOf (m: RareMod): 'off' | 'want' | 'must' { const p = pickOf(m); return !p?.on ? 'off' : p.must ? 'must' : 'want' }
 function weightOf (m: RareMod): number { return pickOf(m)?.weight ?? 1 }
 function put (m: RareMod, change: Partial<RarePick>) {
-  const p = { on: false, ...state.value.picks[pk(m)], ...change }
+  const p: RarePick = { ...(state.value.picks[pk(m)] ?? { on: false }), ...change }
   state.value.picks = { ...state.value.picks, [pk(m)]: p }
 }
 const mustCount = computed(() => ticked.value.filter(m => pickOf(m)?.must).length)

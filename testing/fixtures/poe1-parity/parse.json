@@ -8060,6 +8060,239 @@
    }
   ]
  },
+ "items/rare-jewel-cobalt.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Cobalt Jewel",
+   "refName": "Cobalt Jewel",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Rare",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased maximum Energy Shield",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2482852589"
+     ],
+     "implicit": [
+      "implicit.stat_2482852589"
+     ],
+     "fractured": [
+      "fractured.stat_2482852589"
+     ],
+     "crafted": [
+      "crafted.stat_2482852589"
+     ]
+    },
+    "values": [
+     7
+    ]
+   },
+   {
+    "ref": "#% increased Spell Damage",
+    "type": "explicit",
+    "trade": {
+     "pseudo": [
+      "pseudo.pseudo_increased_spell_damage"
+     ],
+     "explicit": [
+      "explicit.stat_2974417149"
+     ],
+     "implicit": [
+      "implicit.stat_2974417149"
+     ],
+     "fractured": [
+      "fractured.stat_2974417149"
+     ],
+     "enchant": [
+      "enchant.stat_2974417149"
+     ],
+     "crafted": [
+      "crafted.stat_2974417149"
+     ]
+    },
+    "values": [
+     11
+    ]
+   },
+   {
+    "ref": "#% increased Cast Speed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2891184298"
+     ],
+     "implicit": [
+      "implicit.stat_2891184298"
+     ],
+     "fractured": [
+      "fractured.stat_2891184298"
+     ],
+     "enchant": [
+      "enchant.stat_2891184298"
+     ],
+     "crafted": [
+      "crafted.stat_2891184298"
+     ]
+    },
+    "values": [
+     3
+    ]
+   },
+   {
+    "ref": "+#% to Global Critical Strike Multiplier",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3556824919"
+     ],
+     "implicit": [
+      "implicit.stat_3556824919"
+     ],
+     "fractured": [
+      "fractured.stat_3556824919"
+     ],
+     "enchant": [
+      "enchant.stat_3556824919"
+     ],
+     "crafted": [
+      "crafted.stat_3556824919"
+     ]
+    },
+    "values": [
+     10
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_increased_energy_shield",
+         "value": {
+          "min": 6
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_total_cast_speed",
+         "value": {
+          "min": 2
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_global_critical_strike_multiplier",
+         "value": {
+          "min": 9
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_increased_spell_damage",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_crafted_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1,
+        "max": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1,
+          "max": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "pseudo.pseudo_number_of_affix_mods",
+         "value": {
+          "min": 6
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "jewel"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/rare-ring-fractured.txt": {
   "item": {
    "namespace": "ITEM",
