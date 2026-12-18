@@ -3,7 +3,7 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
+import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
@@ -235,7 +235,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
     case 'reroll': {
       // Fractured mods stay; the rest roll anew, lo to hi mods.
       let next: SimItem = { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }
-      const [lo, hi] = action.rolls ?? [1, 1]
+      const [lo, hi] = rollsOf(action, item.kind)
       const n = lo + Math.floor(rnd() * (hi - lo + 1))
       const most = omens.find(o => o.most)?.most
       const added: string[] = []
