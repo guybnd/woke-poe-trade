@@ -303,6 +303,15 @@ describe('endgame rules in PoE 2', () => {
     expect(drop(['Item Class: Body Armours', 'Rarity: Unique', 'Some Unique', 'Pathfinder Coat', '--------', 'Item Level: 80'], 80)).toMatchObject({ vaalUnique: false, vaalUniqueMod: false })
     expect(doc.blocks.filter(b => /vaal/.test(b.tier ?? '')).every(b => !b.disabled)).toBe(true)
   })
+  it('unique tablets show at every Strictness, above the Tablet row (Guy 2026-12-18)', () => {
+    const tablet = (rarity: string) => ['Item Class: Tablet', `Rarity: ${rarity}`, ...(rarity === 'Unique' ? ['Clear Skies'] : []), 'Delirium Tablet', '--------', 'Item Level: 80']
+    for (const level of ['0-SOFT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']) {
+      const doc = poe2Filter(level)
+      expect(verdict(doc, tablet('Unique'), 80), level).toMatchObject({ visibility: 'Show', tier: 'uniquetablets' })
+      // A plain one still goes by its own row.
+      expect(verdict(doc, tablet('Normal'), 80).tier ?? '', level).not.toBe('uniquetablets')
+    }
+  })
 })
 
 describe('over-socketed gear in PoE 2 (pick oversock2 A, 13 Dec)', () => {

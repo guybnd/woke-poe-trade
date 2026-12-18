@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): unique tablets (Clear Skies and the rest) always show, at every Strictness. They used to follow the plain tablet's price and hid from Very strict.

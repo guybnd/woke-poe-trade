@@ -147,6 +147,21 @@ export function vaalUniqueBlocks (): FilterBlock[] {
     '\tPlayAlertSound 3 300',
     '\tPlayEffect Brown',
     '\tMinimapIcon 1 Brown Star',
+    '',
+    // Unique tablets (Clear Skies...) at every Strictness (Guy 2026-12-18:
+    // they're rare enough never to be spam). The Tablet row names the base
+    // only, so without this a unique one went by the plain tablet's price
+    // and hid from Very strict.
+    `Show # $type->${OWN_REST_TYPE} $tier->uniquetablets`,
+    '\tClass == "Tablet"',
+    '\tRarity Unique',
+    '\tSetFontSize 42',
+    '\tSetTextColor 188 96 37 255',
+    '\tSetBorderColor 188 96 37 255',
+    '\tSetBackgroundColor 53 13 13 255',
+    '\tPlayAlertSound 3 300',
+    '\tPlayEffect Brown',
+    '\tMinimapIcon 1 Brown Star',
     ''
   ].join('\n')).blocks
   for (const b of blocks) { b.dirty = true; b.added = true }
