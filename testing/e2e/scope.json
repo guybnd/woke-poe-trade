@@ -106,6 +106,12 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-odds-unknown.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-setup.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

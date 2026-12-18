@@ -7182,6 +7182,207 @@
    }
   ]
  },
+ "RareRubyJewel.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Ruby",
+   "refName": "Ruby",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Rare",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Attack Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2843214518"
+     ],
+     "fractured": [
+      "fractured.stat_2843214518"
+     ],
+     "desecrated": [
+      "desecrated.stat_2843214518"
+     ],
+     "crafted": [
+      "crafted.stat_2843214518"
+     ]
+    },
+    "values": [
+     11
+    ]
+   },
+   {
+    "ref": "#% increased Armour",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1062208444",
+      "explicit.stat_2866361420"
+     ],
+     "fractured": [
+      "fractured.stat_1062208444",
+      "fractured.stat_2866361420"
+     ],
+     "enchant": [
+      "enchant.stat_1062208444",
+      "enchant.stat_2866361420"
+     ],
+     "desecrated": [
+      "desecrated.stat_1062208444",
+      "desecrated.stat_2866361420"
+     ],
+     "sanctum": [
+      "sanctum.stat_1737465970"
+     ],
+     "crafted": [
+      "crafted.stat_1062208444",
+      "crafted.stat_2866361420"
+     ]
+    },
+    "values": [
+     15
+    ]
+   },
+   {
+    "ref": "#% increased Critical Damage Bonus",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3556824919"
+     ],
+     "fractured": [
+      "fractured.stat_3556824919"
+     ],
+     "enchant": [
+      "enchant.stat_3556824919"
+     ],
+     "desecrated": [
+      "desecrated.stat_3556824919"
+     ],
+     "crafted": [
+      "crafted.stat_3556824919"
+     ]
+    },
+    "values": [
+     16
+    ]
+   },
+   {
+    "ref": "#% increased Bleeding Duration",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1459321413"
+     ],
+     "implicit": [
+      "implicit.stat_1459321413"
+     ],
+     "fractured": [
+      "fractured.stat_1459321413"
+     ],
+     "desecrated": [
+      "desecrated.stat_1459321413"
+     ]
+    },
+    "values": [
+     8
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_2843214518",
+         "value": {
+          "min": 9
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3556824919",
+         "value": {
+          "min": 14
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1459321413",
+         "value": {
+          "min": 7
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_1062208444",
+         "value": {
+          "min": 13
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2866361420",
+         "value": {
+          "min": 13
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "jewel"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareSpear.txt": {
   "item": {
    "namespace": "ITEM",
