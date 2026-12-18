@@ -1,16 +1,16 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <DockItem :menu="dockMenu" id="runeshape-scan" title="Expedition Solver" :show="((running || paused) && !readOnce) || !!message || carriedRunes.length > 0"
-      :game-click="running ? undefined : startFromIcon"
+      :game-click="modeOnOff"
       :led="message ? 'error' : paused ? 'warn' : running ? 'on' : null"
       :wm-id="config.wmId" card-width="18rem">
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
         <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
         <div v-else-if="!running" class="w-dim text-xs px-3 pt-2">
-          Off. <template v-if="config.scanHotkey"><WKbd :keys="config.scanHotkey" /> reads the screen now. </template><template v-if="config.hotkey"><WKbd :keys="config.hotkey" /> keeps watching.</template><template v-else>A click on the icon starts it.</template>
+          Off. <template v-if="config.scanHotkey"><WKbd :keys="config.scanHotkey" /> reads the screen now. </template><template v-if="config.hotkey"><WKbd :keys="config.hotkey" /> keeps watching.</template><template v-else>A click on the icon starts it, another stops it.</template>
         </div>
-        <div v-else class="w-dim text-xs px-3 pt-2">Open the Runeshape Combinations panel, or hover a charted island.</div>
+        <div v-else class="w-dim text-xs px-3 pt-2">Open the Runeshape Combinations panel, or hover a charted island. A click on the icon stops it.</div>
         <div :class="$style.carriedHead">
           <span class="flex-1">Carried this run</span>
           <button v-if="carriedRunes.length" type="button" class="w-icon-btn" title="Reset run: forget the carried runes. You can undo." @click="resetRun('icon')"><i class="fas fa-redo" /></button>
@@ -416,20 +416,23 @@ watch(running, (r) => {
   readTimer = null
 })
 
-function startFromIcon () {
-  if (!running.value) toggle().catch(() => {})
+// Expedition mode on or off: its key, or a click on the dock icon. Reading
+// once (Alt + Q) turns into watching from here.
+function modeOnOff () {
+  if (readOnce.value && running.value) {
+    readOnce.value = false
+    if (readTimer) clearTimeout(readTimer)
+    readTimer = null
+    return
+  }
+  toggle().catch(() => {})
 }
 
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const t = parseRuneshapeHotkeyTarget(e.target)
   if (t?.id !== props.config.wmId) return
   if (t.what === 'read') readNow().catch(() => {})
-  else if (t.what === 'scan' && readOnce.value && running.value) {
-    // Reading once, then Expedition mode: it keeps watching from here.
-    readOnce.value = false
-    if (readTimer) clearTimeout(readTimer)
-    readTimer = null
-  } else if (t.what === 'scan') toggle().catch(() => {})
+  else if (t.what === 'scan') modeOnOff()
   else if (t.what === 'carry') carryUnderMouse().catch(() => {})
   else resetRun('icon')
 })

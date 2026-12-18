@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): a click on its icon turns Expedition mode on, and another click turns it off. Before, the click only started it.

@@ -171,6 +171,22 @@ test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away', as
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
 })
 
+test('PoE 2: a click on the icon turns Expedition mode on, another turns it off', async ({ overlay }) => {
+  await routePoe2(overlay)
+  // No mode key, as shipped: the icon is the way in.
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...WIDGET, hotkey: null }] })
+  await overlay.showScreen('screens/runeshape-combos-1080p.png')
+  const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
+  await overlay.restAndClickDockIcon('runeshape-scan')
+  await expect(power.first()).toBeVisible({ timeout: 20_000 })
+  // Still watching after a while: not a one-off read.
+  await overlay.page.waitForTimeout(4000)
+  await expect(power.first()).toBeVisible()
+  await overlay.restAndClickDockIcon('runeshape-scan')
+  await expect(power).toHaveCount(0, { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
+})
+
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
