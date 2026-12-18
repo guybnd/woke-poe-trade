@@ -1,1 +1,0 @@
-- Price check (PoE 2): a Vaal Orb outcome such as "19% reduced Attribute Requirements" no longer shows as "Not recognized modifier"; it reads as the corruption enchantment it is and searches with trade's enchant filter.

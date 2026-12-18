@@ -1,1 +1,0 @@
-- Runeshape scan (PoE 2): Uncut Skill Gem rewards such as "Uncut Skill Gem (Level 19)" now show their poe.ninja price, and the scan names their runes.

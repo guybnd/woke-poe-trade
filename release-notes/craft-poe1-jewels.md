@@ -1,1 +1,0 @@
-- Craft: jewels. Alt + C on a PoE 1 rare or magic jewel or abyss jewel opens it with its own mods and the game's odds. A Chaos or Alchemy Orb rolls 3 or 4 mods on it. The type menu has a Jewels group (PoE 1: Jewel, Abyss Jewel; PoE 2: Ruby, Emerald, Sapphire, Diamond and the Time-Lost ones). Cluster jewels come later.

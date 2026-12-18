@@ -1,1 +1,0 @@
-- Price check: armour, evasion and energy shield read AR / EV / ES with shorter bars, so all three fit on one line (PoE 1 and PoE 2). With three defences the boxes show the bar without its low and high numbers; hover a box for its range.

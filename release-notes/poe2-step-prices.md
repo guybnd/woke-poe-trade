@@ -1,1 +1,0 @@
-- Loot filter: in PoE 2, Big now starts at 25 ex from Strict and 50 ex from Uber strict, so a common ~16 ex unique no longer plays Big. Unique Big is light brown on deep brown instead of brown on white, so it no longer looks like Tink (PoE 1 and PoE 2).

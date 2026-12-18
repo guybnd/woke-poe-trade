@@ -1,1 +1,0 @@
-- Loot filter: every mechanic now shows its own colour like PoE 1's mechanic currency, in both games. PoE 2 league currency (Abyss bones, Liquid emotions, Breach, Expedition...) uses the currency boxes with its colour on the edge, PoE 1 mechanic currency gets its mechanic's colour on the map icon and beam, and league items get a full-colour edge with gold text on Big.

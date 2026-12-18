@@ -1,1 +1,0 @@
-- Craft: anoint an amulet. Under an amulet's card, an Anoint row (PoE 2: Instil) finds a notable by name or by what it does, shows the three oils (PoE 2: Distilled Emotions) it takes and what they cost on poe.ninja, and puts "Allocates ..." on the amulet as a step; the oils count in what the craft spent. A copied amulet's own anoint shows on the card.
