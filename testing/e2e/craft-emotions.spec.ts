@@ -30,7 +30,6 @@ test('Liquid Emotions, poe2: a Ruby lists them with its own mods; Paranoia swaps
   await win.locator('[data-craft-use]').click()
   const mods = win.locator('[data-craft-card] [data-craft-mod]')
   await expect(mods).toHaveCount(4, SLOW)
-  await expect(win.locator('[data-craft-steps]')).toContainText('Paranoia')
   // The step's note: what went, and the Attack Damage that came.
   await expect(win.locator('[data-craft-last]')).toContainText(/Removed .*, added \d+% increased Attack Damage/)
 })

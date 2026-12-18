@@ -494,7 +494,7 @@ const foldState = reactive<Record<string, boolean>>({})
 
 <script setup lang="ts">
 import { takeMouseNav } from '../ui/mouse-nav'
-import { computed, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, defineAsyncComponent, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
 import { dataFileUrl } from '@/web/woke/app/live-data'
@@ -520,8 +520,7 @@ import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
 import CraftEssenceGrid from './CraftEssenceGrid.vue'
-import CraftEmotions from './CraftEmotions.vue'
-import { emotionRows, emotionHold, type EmotionFile, type EmotionRow } from './poe2/emotions'
+import type { EmotionFile, EmotionRow } from './poe2/emotions'
 import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
@@ -571,8 +570,10 @@ const enchants = shallowRef<string[]>([])
 const special = shallowRef<SpecialData | null>(null)
 // PoE 2's Bloodforged suffixes (forgemarks.json), once loaded.
 const forge = shallowRef<ForgeData | null>(null)
-// PoE 2's Liquid Emotions on jewels (emotions.json), once loaded.
+// PoE 2's Liquid Emotions on jewels (emotions.json and its code), once loaded.
 const emotionFile = shallowRef<EmotionFile | null>(null)
+const emotionCode = shallowRef<typeof import('./poe2/emotions') | null>(null)
+const CraftEmotions = defineAsyncComponent(() => import('./poe2/CraftEmotions.vue'))
 const weaponBase = shallowRef<WeaponBase | null>(null)
 const defenceBase = shallowRef<DefenceBase | null>(null)
 let kindOf: KindOf | null = null
@@ -799,6 +800,7 @@ async function loadPoe2Extras (itemClass: string) {
   } catch { forge.value = null }
   if (/^Jewels?$/.test(itemClass)) {
     try {
+      emotionCode.value ??= await import('./poe2/emotions')
       emotionFile.value ??= await (await fetch(dataFileUrl('poe2/emotions.json'))).json() as EmotionFile
     } catch { emotionFile.value = null }
   }
@@ -1081,7 +1083,8 @@ function essenceFromRow (r: ModRow) {
   if (essence.value?.essence !== e.essence) pickEssence(e)
 }
 // Liquid Emotions (PoE 2 jewels): the jewel's colour picks each one's mod.
-const emotionList = computed<EmotionRow[]>(() => game === 'poe2' && emotionFile.value && pool.value ? emotionRows(emotionFile.value, pool.value.kind, pool.value) : [])
+const emotionList = computed<EmotionRow[]>(() => game === 'poe2' && emotionCode.value && emotionFile.value && pool.value ? emotionCode.value.emotionRows(emotionFile.value, pool.value.kind, pool.value) : [])
+const emotionHold = (r: EmotionRow) => emotionCode.value?.emotionHold(r) ?? null
 function takesEmotion (r: EmotionRow) {
   const i = item.value
   const p = pool.value

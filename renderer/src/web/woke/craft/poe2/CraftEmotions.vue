@@ -40,10 +40,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WIcon, vItemTip } from '../ui'
-import WFoldCaret from '../ui/WFoldCaret.vue'
-import CraftText from './CraftText.vue'
-import { GRADES, type EmotionRow } from './poe2/emotions'
+import { WIcon, vItemTip } from '../../ui'
+import WFoldCaret from '../../ui/WFoldCaret.vue'
+import CraftText from '../CraftText.vue'
+import { GRADES, type EmotionRow } from './emotions'
 
 const props = defineProps<{
   rows: EmotionRow[]
