@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): Start on its panel now turns Expedition mode on, so it keeps marking every rune panel. Before, it read only the first one and stopped at the next click in the game.
