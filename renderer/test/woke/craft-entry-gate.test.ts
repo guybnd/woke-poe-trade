@@ -11,19 +11,25 @@ const info = (ns: 'ITEM' | 'UNIQUE', name: string) => Data.ITEM_BY_REF(ns, name)
 describe('PoE 1', () => {
   beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
 
-  it('price check: gear and uniques yes; jewels, flasks, charts and unidentified copies no', () => {
+  it('price check: gear, jewels, abyss jewels and uniques yes; cluster jewels, flasks, charts and unidentified copies no', () => {
     expect(craftsCopy(fixture('items/rare-body-armour-tiers.txt'))).toBe(true)
+    expect(craftsCopy(fixture('items/rare-viridian-jewel.txt'))).toBe(true)
+    expect(craftsCopy(fixture('items/rare-murderous-eye-jewel.txt'))).toBe(true)
     expect(craftsCopy(fixture('items/unique-baleful-dominion.txt'))).toBe(true)
     expect(craftsCopy(fixture('items/rare-cluster-large.txt'))).toBe(false)
+    // A magic cluster jewel names its base inside its own name.
+    expect(craftsCopy(['Item Class: Jewels', 'Rarity: Magic', 'Feverish Large Cluster Jewel of Potency', '--------', 'Item Level: 84', '--------', 'Adds 8 Passive Skills (enchant)'].join('\n'))).toBe(false)
     expect(craftsCopy(fixture('items/magic-flask.txt'))).toBe(false)
     expect(craftsCopy(fixture('items/chart-sandy-seabed.txt'))).toBe(false)
     expect(craftsCopy(fixture('items/rare-unid-gloves.txt'))).toBe(false)
   })
 
-  it('search: gear bases yes; jewels, viscera, logbooks and flasks no', () => {
+  it('search: gear, jewel and abyss jewel bases yes; cluster and Timeless jewels, viscera, logbooks and flasks no', () => {
     expect(craftsEntry(info('ITEM', 'Astral Plate'))).toBe(true)
     expect(craftsEntry(info('ITEM', 'Jewelled Foil'))).toBe(true)
-    for (const name of ['Cobalt Jewel', 'Searching Eye Jewel', 'Large Cluster Jewel', 'Expedition Logbook', 'Divine Life Flask']) {
+    expect(craftsEntry(info('ITEM', 'Cobalt Jewel'))).toBe(true)
+    expect(craftsEntry(info('ITEM', 'Searching Eye Jewel'))).toBe(true)
+    for (const name of ['Large Cluster Jewel', 'Timeless Jewel', 'Expedition Logbook', 'Divine Life Flask']) {
       expect(craftsEntry(info('ITEM', name)), name).toBe(false)
     }
     const viscera = Data.ITEM_BY_REF('ITEM', 'Ghostly Claw')?.[0]

@@ -1,0 +1,15 @@
+Item Class: Jewels
+Rarity: Rare
+Corpse Eye
+Viridian Jewel
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Vivid" (Tier: 1) — Life }
+6(5-7)% increased maximum Life
+{ Suffix Modifier "of Berserking" (Tier: 1) — Attack, Speed }
+4(3-5)% increased Attack Speed
+{ Suffix Modifier "of Potency" (Tier: 1) — Damage, Critical }
++11(9-12)% to Global Critical Strike Multiplier
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
