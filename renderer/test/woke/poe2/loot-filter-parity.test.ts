@@ -112,8 +112,9 @@ describe('levelling in PoE 2', () => {
       expect(verdict(uber, aug(n), 30)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: ' + (/Rune/.test(n) ? 'runes2' : 'cores2') })
       expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
     }
-    // A pricier one keeps its own louder step.
-    expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s4')
+    // A pricier one keeps its own louder step: Decent at Uber strict, where
+    // Big starts at 50 ex (Guy 2026-12-18).
+    expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s3')
   })
   it('flask sizes and their drop levels are the game\'s', () => {
     for (const { sizes } of LV_FLASK_SIZES2) for (const [base, level] of sizes) expect([base, DROPS[base]]).toEqual([base, level])
