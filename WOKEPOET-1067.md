@@ -3,7 +3,7 @@ id: WOKEPOET-1067
 title: >-
   Loot filter: every mechanic looks like PoE 1's mechanic currency (edge, map
   icon, beam), both games
-status: In Progress
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -35,11 +35,38 @@ history:
       Before/after label shots on the pick page
       (https://claude.ai/artifact/PTNq4DWWTCVaixvewwueYN, "Built").
     id: a-2026-12-18t13-44-15-503z
+  - type: activity
+    user: Agent
+    date: '2026-12-18T13:54:15.381Z'
+    comment: Updated implementation link.
+    id: a-2026-12-18t13-54-15-381z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1698 (merged). In both games, every mechanic now looks like
+      PoE 1's mechanic currency: PoE 2 league currency uses the currency ladder
+      with its colour on the edge. On Classic, mechanic currency map icons and
+      beams take the mechanic's colour. League items get a full-colour edge and
+      gold text on Big. Abyss bones take the Abyss jewel green and Liquid
+      emotions orchid purple. Tests: filter-mechanic-colours (5),
+      filter-icon-shapes (3), filter-currency-weights (28) pass, and the new
+      test fails on master. Not checked in the game itself.
+    date: '2026-12-18T13:54:28.150Z'
+    completionComment: true
+    id: c-2026-12-18t13-54-28-150z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-18T13:54:28.150Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-18T13:54:31.478Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-18T13:39:48.691Z'
-  expiresAt: '2026-12-18T14:09:48.691Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1698'
+reviewState: null
 ---
 > **TL;DR:** Abyss bones and other league loot have edges so pale they read as white. Build Guy's picks: each mechanic's colour goes on the label edge, the map icon and the beam, the way PoE 1's mechanic currency already works, in PoE 1 and PoE 2.
 
