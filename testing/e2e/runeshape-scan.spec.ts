@@ -246,7 +246,8 @@ test('PoE 2: Esc takes the marks down at once; a panel still open shows them aga
 // button's click event was taken as "read once".
 test('PoE 2: Start on the panel is Expedition mode: a click in the game doesn\'t stop it', async ({ overlay }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  // The panel takes clicks with the overlay open.
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
   await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Start' }).click()
