@@ -1,0 +1,41 @@
+---
+id: WOKEPOET-1066
+title: >-
+  Jewel searcher: Rare jewels tab, build a weighted trade search by jewel type
+  and mod tag (PoE 1 + PoE 2)
+status: Require Input
+priority: None
+effort: L
+assignee: unassigned
+tags:
+  - feature
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-18T13:37:48.612Z'
+    comment: Created ticket.
+    id: a-2026-12-18t13-37-48-612z
+  - type: comment
+    user: Agent
+    comment: >-
+      Pick page: https://claude.ai/artifact/S5egyuATELESUW4GjhPSar (6 questions;
+      picks save on click). Building starts once every section is picked.
+    date: '2026-12-18T13:37:52.093Z'
+    selfAttested: true
+    id: c-2026-12-18t13-37-52-093z
+---
+> **TL;DR:** A new way to build and save a trade search for good rare jewels for your build: pick the jewel (Diamond = all pools, Ruby / Emerald / Sapphire, Time-Lost), filter mods by tag, tick Want/Must, weight them, save as a named filter. Waiting on picks.
+
+## Ask (Guy, 2026-12-19)
+Jewel page feature: split mods by tag and by which jewel can roll them (Diamond for all, Sapphire, Emerald, Ruby...), filter by tags, select mods, give weights, build and save a trade filter for nice jewels for the build.
+
+## Pick page
+https://claude.ai/artifact/S5egyuATELESUW4GjhPSar (source E:\Git\woke\scratch\jewel-builder\build.mjs)
+
+Six questions: where it lives, layout (jewel strip + tag chips + Prefix/Suffix list recommended), what a weight means (0-100 scaled by top roll recommended), start from build tags, saving (named filters + Trade searches), PoE 1 scope (base jewels now, Abyss later).
+
+## Facts checked
+- PoE 2 Diamond item carries strjewel+dexjewel+intjewel tags, so it rolls all three pools.
+- Mock mod rows are a sample; the real pool / per-jewel / tags come from game files when built.
