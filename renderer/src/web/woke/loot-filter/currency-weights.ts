@@ -1333,7 +1333,8 @@ export function currencyActions (step: CStep): FilterAction[] {
     case 1: return [a('SetFontSize', 32), a('SetTextColor', 235, 210, 150, 255), a('SetBorderColor', 106, 95, 68, 255), a('SetBackgroundColor', 0, 0, 0, 215)]
     case 2: return [a('SetFontSize', 37), a('SetTextColor', 255, 219, 111, 255), a('SetBorderColor', 255, 219, 111, 255), a('SetBackgroundColor', 51, 44, 22, 255), a('PlayAlertSound', 2, 180), a('MinimapIcon', 2, 'Yellow', 'Circle')]
     case 3: return [a('SetFontSize', 41), a('SetTextColor', 0, 0, 0, 255), a('SetBorderColor', 235, 210, 150, 255), a('SetBackgroundColor', 255, 190, 0, 255), a('PlayAlertSound', 3, 250), a('PlayEffect', 'Yellow', 'Temp'), a('MinimapIcon', 1, 'Yellow', 'Circle')]
-    case 4: return [a('SetFontSize', 45), a('SetTextColor', 0, 0, 0, 255), a('SetBorderColor', 235, 210, 150, 255), a('SetBackgroundColor', 255, 93, 27, 255), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Yellow'), a('MinimapIcon', 0, 'Yellow', 'Circle')]
+    // Big: sound 3, calmer than Tink's 6 (Guy 2026-12-18: sound 1 was too close).
+    case 4: return [a('SetFontSize', 45), a('SetTextColor', 0, 0, 0, 255), a('SetBorderColor', 235, 210, 150, 255), a('SetBackgroundColor', 255, 93, 27, 255), a('PlayAlertSound', 3, 300), a('PlayEffect', 'Yellow'), a('MinimapIcon', 0, 'Yellow', 'Circle')]
     case 5: return topStepActions('currency')
   }
 }

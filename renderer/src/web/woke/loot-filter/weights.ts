@@ -81,7 +81,8 @@ export function stepActions (step: Step): FilterAction[] {
     // since item level 86's lime text; the icon stays green.
     case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Green', 'Hexagon')]
     // Not red: red beams are kept for sure-profit drops (Guy 2026-11-27).
-    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 1, 300), a('PlayEffect', 'Purple'), a('MinimapIcon', 0, 'Purple', 'Hexagon')]
+    // Sound 3, not 1: sound 1 was too close to Tink's 6 (Guy 2026-12-18).
+    case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 3, 300), a('PlayEffect', 'Purple'), a('MinimapIcon', 0, 'Purple', 'Hexagon')]
   }
 }
 

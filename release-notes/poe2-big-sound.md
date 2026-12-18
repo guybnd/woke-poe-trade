@@ -1,0 +1,1 @@
+- Loot filter: Big plays the calmer game sound 3 instead of sound 1, so it no longer sounds like Tink (PoE 1 and PoE 2).
