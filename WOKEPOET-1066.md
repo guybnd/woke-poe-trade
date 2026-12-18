@@ -3,14 +3,14 @@ id: WOKEPOET-1066
 title: >-
   Jewel searcher: Rare jewels tab, build a weighted trade search by jewel type
   and mod tag (PoE 1 + PoE 2)
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -63,11 +63,53 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-18T14:08:18.608Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-18T15:24:27.909Z'
+    comment: Updated implementation link.
+    id: a-2026-12-18t15-24-27-909z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1701 (c3a979f11): a Rare jewels tab in the Jewel searcher,
+      PoE 1 and PoE 2.
+
+      - Tags with icons and colours, and a mod grid with a column per jewel.
+
+      - Want/Must ticks, a Min and a raw weight per mod, Count or Weight mode.
+
+      - Named filters saved per build.
+
+      - Pools: Time-Lost (PoE 2) and Abyss (PoE 1).
+
+      - PoE 1 jewel pools come from the new public/data/jewel-mods.json.
+
+      - soul-cores.json moved to public/data to keep All JS under 7100 KB.
+
+
+      Open:
+
+      - No run against the live trade site yet (weighted sum v2, trade2).
+
+      - PoE 2 Time-Lost trade ids are unverified.
+
+      - PoE 2 has no build import, so no tags are lit on open.
+    date: '2026-12-18T15:24:32.157Z'
+    completionComment: true
+    id: c-2026-12-18t15-24-32-157z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-18T15:24:32.157Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-18T15:24:33.953Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-18T14:08:18.608Z'
-  expiresAt: '2026-12-18T15:43:16.940Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1701'
+reviewState: null
 ---
 > **TL;DR:** A new way to build and save a trade search for good rare jewels for your build: pick the jewel (Diamond = all pools, Ruby / Emerald / Sapphire, Time-Lost), filter mods by tag, tick Want/Must, weight them, save as a named filter. Waiting on picks.
 
