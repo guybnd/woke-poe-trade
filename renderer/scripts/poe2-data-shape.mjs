@@ -120,6 +120,7 @@ export const FILES = {
   // Special corruptions (Craft): built from saved poe2db pages, not by the refresh.
   [`${P2}/corruption-special.json`]: { maps: ['cultivation'], ids: j => ({ 'cultivated uniques': Object.fromEntries(Object.entries(j.cultivation).map(([k, v]) => [k, v.join(' / ')])), 'upgraded enchantments': byField(j.upgrades, o => `${o.text} (${o.on.join(', ')})`) }) },
   // Forgemarks (Craft): the Bloodforged suffixes per class page, built from saved poe2db pages, not by the refresh.
+  [`${P2}/emotions.json`]: { maps: [], ids: j => ({ 'liquid emotions': Object.fromEntries(j.emotions.map(e => [e.name, Object.entries(e.adds).map(([c, l]) => `${c}: ${l.map(a => a[2]).join(' | ')}`).join(' / ')])) }) },
   [`${P2}/forgemarks.json`]: { maps: ['blood'], ids: j => ({ 'bloodforged mods': Object.fromEntries(Object.entries(j.blood).map(([k, v]) => [k, v.map(r => `${r.text} (${r.vials.join(', ')})`).join(' / ')])) }) },
   [`${P2}/base-drops.json`]: { maps: ['drops', 'reqs', 'implicits', 'weapons'], ids: j => ({ 'base drop levels': Object.fromEntries(Object.entries(j.drops).map(([k, v]) => [k, String(v)])) }) },
   // Day-one stand-in prices (scripts/gen-poe2-day1-prices.mjs), not built by the refresh.

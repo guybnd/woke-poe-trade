@@ -59,6 +59,22 @@ export const ESSENCE_COLUMN = {
   'Wand': 'Wand_ModsKey'
 }
 
+// PoE 1's jewels, one kind per base: each base spawns its own mods (Crimson
+// the strength ones, Murderous Eye the melee ones). Cluster jewels wait for
+// their enchant setup; Timeless, Mycelium Core and Assembled Eye roll none.
+// [item class, base, mod domain]
+export const JEWEL_KINDS = {
+  Jewels_Crimson: ['Jewel', 'Crimson Jewel', 'jewel'],
+  Jewels_Viridian: ['Jewel', 'Viridian Jewel', 'jewel'],
+  Jewels_Cobalt: ['Jewel', 'Cobalt Jewel', 'jewel'],
+  Jewels_Prismatic: ['Jewel', 'Prismatic Jewel', 'jewel'],
+  Abyss_Jewels_Murderous: ['AbyssJewel', 'Murderous Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Searching: ['AbyssJewel', 'Searching Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Hypnotic: ['AbyssJewel', 'Hypnotic Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Ghastly: ['AbyssJewel', 'Ghastly Eye Jewel', 'abyss_jewel']
+}
+const DOMAINS = new Set(['item', ...Object.values(JEWEL_KINDS).map(k => k[2])])
+
 const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return Number(w.weight) || 0; return 0 }
 
 /**
@@ -75,20 +91,26 @@ export function buildCraftMods (src, essences = []) {
   const replaced = id => Object.hasOwn(src.mods, `${id}New`)
   const retired = m => (m.stats ?? []).some(s => s.id.endsWith('_-2%_per_1'))
   const plain = Object.entries(src.mods).filter(([id, m]) =>
-    m.domain === 'item' && (m.generation_type === 'prefix' || m.generation_type === 'suffix') &&
+    DOMAINS.has(m.domain) && (m.generation_type === 'prefix' || m.generation_type === 'suffix') &&
     !m.is_essence_only && !/Royale/i.test(id) && !replaced(id) && !retired(m))
 
   const classes = {}
-  for (const [key, [cls, armour]] of Object.entries(CLASSES)) {
+  const kinds = [
+    ...Object.entries(CLASSES).map(([key, [cls, armour]]) => ({ key, cls, armour, base: null, domain: 'item' })),
+    ...Object.entries(JEWEL_KINDS).map(([key, [cls, base, domain]]) => ({ key, cls, armour: null, base, domain }))
+  ]
+  for (const { key, cls, armour, base, domain } of kinds) {
     const tagSets = []
     for (const b of Object.values(src.base_items)) {
-      if (b.item_class !== cls || b.release_state !== 'released' || b.domain !== 'item') continue
+      if (b.item_class !== cls || b.release_state !== 'released' || b.domain !== domain) continue
       if (armour && !b.tags.includes(armour)) continue
+      if (base && b.name !== base) continue
       const k = [...b.tags].sort().join(',')
       if (!tagSets.some(t => t.k === k)) tagSets.push({ k, tags: new Set([...b.tags, cls.toLowerCase().replace(/ /g, '_')]) })
     }
     const rolled = []
     for (const [id, m] of plain) {
+      if (m.domain !== domain) continue
       const weight = Math.max(0, ...tagSets.map(t => spawn(m, t.tags)))
       if (weight <= 0) continue
       const text = modText(src, m.stats ?? [], m.grants_effects)

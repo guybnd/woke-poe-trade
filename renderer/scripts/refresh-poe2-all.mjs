@@ -213,6 +213,7 @@ const STEPS = [
     run: () => node('scripts/build-poe2-wiki-data.mjs', [...(flag('--cached') ? [] : ['--fresh']), ...(flag('--wiki-item-text') ? ['--item-text'] : [])])
   },
   { id: 'item-text', files: [`${P2}/item-text.json`], run: () => node('scripts/build-poe2-item-text.mjs') },
+  { id: 'emotions', files: [`${P2}/emotions.json`], run: () => node('scripts/build-poe2-emotions.mjs') },
   {
     id: 'modtiers',
     files: [`${P2}/mod-tiers.json`],

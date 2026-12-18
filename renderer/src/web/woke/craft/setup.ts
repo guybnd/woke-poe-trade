@@ -7,6 +7,7 @@ import type { CraftGame, CraftModFile, ModPool } from './pool'
 import { template } from './pool'
 import type { ItemMod, Rarity, CraftItem } from './item'
 import { limitsFor } from './engine'
+import { POE1_JEWEL_KIND } from './item'
 
 export interface CraftBase {
   name: string
@@ -91,7 +92,11 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
     // PoE 2's Runeforged and Runemastered bases only come as uniques (Guy, 16 Dec): not a base to craft on.
     if (game === 'poe2' && /^Rune(?:forged|mastered) /.test(b.refName)) continue
     const itemClass = itemClassOf(game, category)
-    if (!has(itemClass)) continue
+    // Jewels have a list per base (PoE 2's is named after it, "Time-Lost_Ruby"):
+    // Timeless and the like have none.
+    if (/Jewel$/.test(category)) {
+      if (!kinds.includes(game === 'poe1' ? POE1_JEWEL_KIND[b.refName] : b.refName.replace(/ /g, '_'))) continue
+    } else if (!has(itemClass)) continue
     seen.add(b.refName)
     const defs = DEFENCES.filter(([k]) => b.armour?.[k])
     const st = statsOf(b.refName)
@@ -126,7 +131,8 @@ const GROUPS: Array<[string, string[]]> = [
   ['Armour', ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus', 'Quiver']],
   ['One hand', ['Claw', 'Dagger', 'Rune Dagger', 'One-Handed Axe', 'One Hand Axe', 'One-Handed Mace', 'One Hand Mace', 'One-Handed Sword', 'One Hand Sword', 'Flail', 'Spear', 'Sceptre', 'Wand']],
   ['Two hand', ['Bow', 'Crossbow', 'Staff', 'Warstaff', 'Two-Handed Axe', 'Two Hand Axe', 'Two-Handed Mace', 'Two Hand Mace', 'Two-Handed Sword', 'Two Hand Sword', 'Talisman', 'TrapTool']],
-  ['Jewellery', ['Amulet', 'Ring', 'Belt']]
+  ['Jewellery', ['Amulet', 'Ring', 'Belt']],
+  ['Jewels', ['Jewel', 'Abyss Jewel']]
 ]
 // The data's category where the game calls it something else.
 const LABELS: Record<CraftGame, Record<string, string>> = { poe1: {}, poe2: { TrapTool: 'Trap', Warstaff: 'Quarterstaff' } }

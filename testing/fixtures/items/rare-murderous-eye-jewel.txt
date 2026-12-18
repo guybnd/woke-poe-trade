@@ -1,0 +1,18 @@
+Item Class: Abyss Jewels
+Rarity: Rare
+Grim Glance
+Murderous Eye Jewel
+--------
+Abyss
+--------
+Requirements:
+Level: 65
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "Stalwart" (Tier: 1) — Life }
++38(36-40) to maximum Life
+{ Suffix Modifier "of Collision" (Tier: 1) — Damage, Physical, Attack }
+Adds 5(4-5) to 6(6-7) Physical Damage to Attacks
+--------
+Place into an Abyssal Socket on an Item or into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

@@ -10,15 +10,20 @@ export const BASE_ITEM_LEVEL = 82
 // anything else with no mod list.
 const RARITY = /^Rarity: (?:Normal|Magic|Rare|Unique)\r?$/m
 const NO_MOD_LIST = /^Item Class: (?:Maps|Waystones|Tablets?|Expedition Logbooks|Heist .+|Blueprints|Contracts|Misc Map Items|Map Fragments|Divination Cards|Skill Gems|Support Gems|Uncut .+|Stackable Currency|Relics|Trial Coins|Inscribed Ultimatums?|Pieces)\r?$/m
-// PoE 1's mod list (craft-mods.json) is weapons, armour, jewellery, belts and
-// quivers only: a jewel, flask, chart or the like opens nowhere but a unique.
-const POE1_MOD_LIST = /^Item Class: (?:Helmets|Gloves|Boots|Shields|Body Armours|Rings|Amulets|Belts|Quivers|(?:Thrusting )?One Hand Swords|One Hand Axes|One Hand Maces|Sceptres|Daggers|Rune Daggers|Claws|Wands|Two Hand Swords|Two Hand Axes|Two Hand Maces|Staves|Warstaves|Bows)\r?$/m
+// PoE 1's mod list (craft-mods.json) is weapons, armour, jewellery, belts,
+// quivers, jewels and abyss jewels: a cluster jewel, flask, chart or the like
+// opens nowhere but a unique.
+const POE1_MOD_LIST = /^Item Class: (?:Jewels|Abyss Jewels|Helmets|Gloves|Boots|Shields|Body Armours|Rings|Amulets|Belts|Quivers|(?:Thrusting )?One Hand Swords|One Hand Axes|One Hand Maces|Sceptres|Daggers|Rune Daggers|Claws|Wands|Two Hand Swords|Two Hand Axes|Two Hand Maces|Staves|Warstaves|Bows)\r?$/m
 
 /** Whether a copy is one Craft takes. Unidentified: no modifiers to read yet. */
 export function craftsCopy (text: string): boolean {
   if (!RARITY.test(text) || !/^Item Class: /m.test(text) || NO_MOD_LIST.test(text) || /^Unidentified(?: \(Tier \d+\))?\r?$/m.test(text)) return false
-  return isPoe2Data() || /^Rarity: Unique\r?$/m.test(text) || POE1_MOD_LIST.test(text)
+  return isPoe2Data() || /^Rarity: Unique\r?$/m.test(text) || (POE1_MOD_LIST.test(text) && !POE1_NO_LIST_JEWEL.test(text))
 }
+// PoE 1 jewels with no list of their own (cluster jewels wait for their enchant
+// setup; Timeless jewels and Mycelium Core roll none): their copy names the base,
+// on its own line or inside a magic one's name ("Feverish Large Cluster Jewel of Potency").
+const POE1_NO_LIST_JEWEL = /^(?:.+ )?(?:(?:Large|Medium|Small) Cluster Jewel|Timeless Jewel|Mycelium Core|Assembled Eye Jewel)(?: .+)?\r?$/m
 
 /** "+(10-20) to Strength" as a rolled copy line at the middle of its range:
  *  "+15(10-20) to Strength". Craft's Divine Orb reads the range. */
@@ -67,10 +72,11 @@ export function craftsEntry (info: BaseType | undefined): boolean {
   if (!info) return false
   if (info.namespace === 'UNIQUE') return !!info.unique && !!ITEM_BY_REF('ITEM', info.unique.base)?.[0]?.craftable
   if (info.namespace !== 'ITEM' || !info.craftable) return false
-  return (isPoe2Data() ? POE2_BASES : POE1_BASES).test(info.craftable.category)
+  if (isPoe2Data()) return POE2_BASES.test(info.craftable.category)
+  return POE1_BASES.test(info.craftable.category) && !POE1_NO_LIST_JEWEL.test(info.refName)
 }
 // The base categories each game's mod list has.
-const POE1_BASES = /^(?:Helmet|Gloves|Boots|Shield|Body Armour|Ring|Amulet|Belt|Quiver|One-Handed (?:Sword|Axe|Mace)|Two-Handed (?:Sword|Axe|Mace)|Sceptre|Dagger|Rune Dagger|Claw|Wand|Staff|Warstaff|Bow)$/
+const POE1_BASES = /^(?:Jewel|Abyss Jewel|Helmet|Gloves|Boots|Shield|Body Armour|Ring|Amulet|Belt|Quiver|One-Handed (?:Sword|Axe|Mace)|Two-Handed (?:Sword|Axe|Mace)|Sceptre|Dagger|Rune Dagger|Claw|Wand|Staff|Warstaff|Bow)$/
 const POE2_BASES = /^(?:Helmet|Gloves|Boots|Shield|Buckler|Focus|Body Armour|Ring|Amulet|Belt|Quiver|One Hand (?:Sword|Axe|Mace)|Two Hand (?:Sword|Axe|Mace)|Sceptre|Dagger|Claw|Wand|Staff|Warstaff|Bow|Crossbow|Spear|Flail|Talisman|TrapTool|Jewel|Flask|Charm)$/
 
 /** The copy Craft opens for a search entry: a Normal base at item level 82,

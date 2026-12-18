@@ -3,7 +3,7 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { boneReplaces, essenceOutcome, limitsFor, markable, outcomeOf } from './engine'
+import { boneReplaces, emotionPairs, essenceOutcome, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { familyParts, template } from './pool'
@@ -238,7 +238,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
     case 'reroll': {
       // Fractured mods stay; the rest roll anew, lo to hi mods.
       let next: SimItem = { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }
-      const [lo, hi] = action.rolls ?? [1, 1]
+      const [lo, hi] = rollsOf(action, item.kind)
       const n = lo + Math.floor(rnd() * (hi - lo + 1))
       const most = omens.find(o => o.most)?.most
       const added: string[] = []
@@ -520,6 +520,7 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
 export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod, action: CraftAction, omens: CraftOmen[], rnd: Random): PressResult | null {
   const out = essenceOutcome(item, pool, essence, action, omens)
   if (!out.ok) return null
+  if (essence.emotion) return pressEmotion(item, essence, rnd)
   const forced = essenceMod(essence, rnd)
   if (item.game === 'poe2') {
     let mods = item.mods
@@ -545,6 +546,24 @@ export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod,
     next = r.item
   }
   return { item: next, note: `Reforged with ${modText(forced)}`, odds: 'The essence\'s modifier: always; the rest by weight' }
+}
+
+/** A Liquid Emotion on a rare jewel: one removal that leaves room, then its crafted mod. */
+function pressEmotion (item: SimItem, emotion: EssenceMod, rnd: Random): PressResult | null {
+  const pairs = emotionPairs(item, emotion)
+  if (!pairs.length) return null
+  const gones = [...new Set(pairs.map(p => p.gone))]
+  const gone = one(gones, rnd)
+  const add = one(pairs.filter(p => p.gone === gone), rnd).add
+  const e = add.emotion
+  const mod: ItemMod = { ...essenceMod(add, rnd), name: e?.name ?? add.essence, crafted: true, fractured: !!e?.fractured }
+  const x = e?.slots
+  const extraSlots = x ? { prefix: (item.extraSlots?.prefix ?? 0) + (x.prefix ?? 0), suffix: (item.extraSlots?.suffix ?? 0) + (x.suffix ?? 0) } : item.extraSlots
+  return {
+    item: { ...item, rarity: 'rare', mods: [...item.mods.filter(m => m !== gone), mod], extraSlots },
+    note: `Removed ${modText(gone)}, added ${modText(mod)}`,
+    odds: `Removed: 1 in ${gones.length}${emotion.emotion?.alts?.length ? ' · which of its two: not published' : ''}`
+  }
 }
 
 /** The desecrated mods a veiled mod can be revealed as. */
