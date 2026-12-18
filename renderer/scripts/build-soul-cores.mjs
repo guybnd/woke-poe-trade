@@ -1,4 +1,4 @@
-// Writes src/web/woke/soul-cores/soul-cores.json: for each PoE 1 skill gem (and each
+// Writes public/data/soul-cores.json: for each PoE 1 skill gem (and each
 // transfigured version), the supports a Soul Core can imbue it with. From the
 // game's own data files (scripts/game-data):
 //
@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const OUT = join(here, '../src/web/woke/soul-cores/soul-cores.json')
+const OUT = join(here, '../public/data/soul-cores.json')
 const ITEMS = join(here, '../public/data/en/items.ndjson')
 
 const COLOUR = { 1: 'r', 2: 'g', 3: 'b' }

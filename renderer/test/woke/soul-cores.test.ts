@@ -1,7 +1,7 @@
 // Imbue it?: which supports a Soul Core can roll on a skill (built from the
 // game's files), the odds, and the average against real poe.ninja prices.
 import { describe, expect, it } from 'vitest'
-import data from '@/web/woke/soul-cores/soul-cores.json'
+import data from '../../public/data/soul-cores.json'
 import { coreResult, CORES, imbueResults, MIN_LISTINGS, rankSkills, readImbuedLines, type SoulCoreData } from '@/web/woke/soul-cores/imbue'
 import { cleanLevel20 } from '@/web/woke/soul-cores/clean-price'
 import { matchTypes, supports, NEVER_DROP } from '../../scripts/build-soul-cores.mjs'
