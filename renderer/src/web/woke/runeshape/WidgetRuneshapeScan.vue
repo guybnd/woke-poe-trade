@@ -26,7 +26,7 @@
     <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="19rem">
       <template #actions>
         <span :class="[$style.led, { [$style.on]: running }]" />
-        <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle">{{ running ? 'Stop' : 'Start' }}</WButton>
+        <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle()">{{ running ? 'Stop' : 'Start' }}</WButton>
       </template>
       <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
       <div v-else-if="setupProblem" class="w-warn text-xs px-3 pt-2"><i class="fas fa-exclamation-triangle" /> {{ setupProblem }}</div>
@@ -353,7 +353,10 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
   }
 })
 
-async function toggle (once = false) {
+// `once` only from the read key: a button's click event must never count as
+// it (the panel's Start was a one-off read that the next click stopped).
+async function toggle (once?: boolean) {
+  once = once === true
   message.value = null
   const stopping = running.value && !paused.value
   try {
