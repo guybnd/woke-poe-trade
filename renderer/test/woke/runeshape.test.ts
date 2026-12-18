@@ -79,8 +79,9 @@ describe('Combinations table', () => {
     // Swift Alloy's recipe ends in Fire now; Rune of Acrobatics is Rune of Liberation.
     expect(lookupCombination('Swift Alloy', 4, 3)).toBe('fire')
     expect(lookupCombination('Rune of Acrobatics', 4, 0)).toBeNull()
-    // A leveled gem reward still isn't taken for the plain gem.
-    expect(rewardOf('Uncut Skill Gem (Level 19)')).toBeNull()
+    // A leveled gem reward is named with its level, as the table and poe.ninja
+    // name it, never as the plain gem.
+    expect(rewardOf('Uncut Skill Gem (Level 19)')).toEqual({ name: 'Uncut Skill Gem (Level 19)', quantity: 1 })
     // A clipped read names the one reward that holds it (Guy's 2-row panel, 2026-12-18).
     expect(rewardOf('ater Regal O')).toEqual({ name: 'Greater Regal Orb', quantity: 1 })
     expect(rewardOf("1x Medved's Saga")).toEqual({ name: "Medved's Saga", quantity: 1 })

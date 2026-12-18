@@ -105,17 +105,27 @@ function combosFor (key: string): Combination[] {
   return out
 }
 
+// The table names a leveled gem with its level ("Uncut Skill Gem (Level 19)",
+// key "uncutskillgemlevel19"), while the read's key drops it: look that up first.
+function combosForRead (key: string, level: number): Combination[] {
+  if (level > 0) {
+    const leveled = combosFor(`${key}level${level}`)
+    if (leveled.length) return leveled
+  }
+  return combosFor(key)
+}
+
 // The reward's own name and stack, as the Combinations table spells it, for
 // pricing it ("10x Divlne 0rb" gives Divine Orb x10). Null when unknown.
 export function rewardOf (rowText: string | null | undefined): { name: string, quantity: number } | null {
   if (!rowText?.trim()) return null
-  const { key, quantity } = parseRewardText(rowText)
+  const { key, level, quantity } = parseRewardText(rowText)
   if (!key) return null
-  const list = combosFor(key)
+  const list = combosForRead(key, level)
   if (list.some(c => c.name !== list[0].name)) return null
   if (list.length) return { name: list[0].name, quantity: Math.max(1, quantity) }
   // A leveled gem off the table isn't priced as the plain gem.
-  if (parseRewardText(rowText).level > 0) return null
+  if (level > 0) return null
   // A clipped read ("ater Regal O"): the one table name that holds it.
   if (key.length >= 6) {
     const names = new Set<string>()
@@ -140,7 +150,7 @@ export function lookupCombination (rowText: string | null | undefined, cellCount
   if (!rowText?.trim() || cellIndex < 0) return null
   const { key, level, quantity } = parseRewardText(rowText)
   if (!key) return null
-  let list = combosFor(key)
+  let list = combosForRead(key, level)
   if (cellCount > 0) list = list.filter(c => c.runes.length === cellCount)
   // "1x Divine Orb" is the single-orb recipe, listed with no stack at all.
   if (quantity > 0) list = list.filter(c => c.quantity === quantity || (quantity === 1 && c.quantity === 0))

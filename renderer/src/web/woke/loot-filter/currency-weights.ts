@@ -1400,9 +1400,11 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   augments2: { text: [200, 170, 255], color: 'Purple', shape: 'Circle' },
   legacy2: { text: [175, 150, 215], color: 'Purple', shape: 'Circle' },
   catalysts2: { text: [120, 220, 230], color: 'Cyan', shape: 'Circle' },
-  emotions2: { text: [255, 200, 90], color: 'Orange', shape: 'Circle' },
+  // Orchid, not Delirium's white (Guy 2026-12-18: "white reads too common").
+  emotions2: { text: [215, 120, 255], color: 'Purple', shape: 'Circle' },
   splinters2: { text: [180, 220, 255], color: 'Cyan', shape: 'Circle' },
-  abyss2: { text: [140, 220, 140], color: 'Green', shape: 'Circle' },
+  // PoE 1's Abyss jewel green, so Abyss is one colour in both games.
+  abyss2: { text: [150, 215, 120], color: 'Green', shape: 'Circle' },
   wombgifts2: { text: [249, 150, 25], color: 'Orange', shape: 'Circle' },
   exped2: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
   verisium2: { text: [170, 230, 255], color: 'Blue', shape: 'Circle' },
@@ -1522,12 +1524,19 @@ export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
 // brightest channel is this (Small darkest, Big brightest).
 const LEAGUE_GROUND = [64, 76, 88, 100]
 // PoE 2's league-mechanic currency (Guy 2026-12-12, Crimson Copper looked
-// like any orb: "league currency should have special color"): on Classic it
-// takes the league treatment, its mechanic's colour on the icon and a dark
-// ground of it, with light text of that colour. Core crafting currency
-// (orbs, essences, omens, runes, soul cores) keeps the currency ladder.
+// like any orb: "league currency should have special color").
 export const LEAGUE_CURRENCY2: ReadonlySet<string> = new Set(['forge2', 'alloys2', 'verisium2', 'exped2', 'abyss2', 'emotions2', 'catalysts2', 'splinters2', 'wombgifts2'])
-const leagueLook = (cat: string) => kindOf(cat) === 'league' || LEAGUE_CURRENCY2.has(cat)
+// Core crafting currency: the yellow currency circle on Classic. Every other
+// currency section is a mechanic's (Guy's picks 2026-12-18, "like PoE 1"):
+// in both games it keeps the currency ladder with its colour on the edge,
+// and takes that colour for its map icon and beam too.
+export const CORE_CURRENCY: ReadonlySet<string> = new Set(['orbs', 'other', 'orbs2', 'essences2', 'omens2', 'runes2', 'cores2', 'idols2', 'augments2', 'legacy2', 'currother2'])
+const mechanicIcon = (cat: string) => kindOf(cat) === 'league' || (kindOf(cat) === 'currency' && !CORE_CURRENCY.has(cat))
+const leagueLook = (cat: string) => kindOf(cat) === 'league'
+// League items on Big (Guy's pick 2026-12-18): gold text on a deep tint of
+// the mechanic, its colour on the edge, so Big reads as big in any colour.
+const LEAGUE_BIG_TEXT: Rgb = [255, 214, 90]
+const LEAGUE_BIG_GROUND = 70
 const tintDark = (c: number[], top: number) => { const m = Math.max(1, ...c); return c.map(v => Math.round(v * top / m)) }
 // One map icon per class on Classic (Guy's shapes: square maps, circle
 // currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
@@ -1552,10 +1561,11 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   const d = cat === 'uniqchase' ? { ...UNIQUE_LOOK.uniqchase, text: chaseLookOf(c.chaseLook).text as [number, number, number], color: chaseLookOf(c.chaseLook).color } : CAT_LOOK[cat] ?? FRAGMENT_LOOK[cat] ?? CARD_LOOK[cat] ?? UNIQUE_LOOK[cat] ?? GEM_LOOK[cat] ?? MAP_LOOK[cat] ?? JEWEL_LOOK[cat] ?? LEAGUE_LOOK[cat] ?? SPECIAL_LOOK[cat] ?? FLASK_LOOK[cat] ?? CAT_LOOK.other
   const own = c.cats[cat]
   const strict = classicOf(cat, c) ? CLASS_ICON[kindOf(cat)] : undefined
-  // League sections keep their own icon colour on Classic too (Guy
-  // 2026-12-12: "why do sanctum relics not have a special color"): the
-  // pentagon says league, its colour which mechanic.
-  if (strict && leagueLook(cat)) return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
+  // League and mechanic currency sections keep their own icon colour on
+  // Classic too (Guy 2026-12-12: "why do sanctum relics not have a special
+  // color"; 2026-12-18 for PoE 1's mechanic currency): the shape says the
+  // class, its colour which mechanic.
+  if (strict && mechanicIcon(cat)) return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
     color: own?.icon?.color ?? strict?.color ?? d.color,
@@ -1587,16 +1597,17 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   const lad = step >= 1 && step <= 4 && classicOf(cat, c) ? CLASSIC_LADDER[kindOf(cat)] : undefined
   if (lad) {
     const [t, b] = lad[step - 1]
-    const text = step === 1 && c.cats[cat]?.text ? rgb : LEAGUE_CURRENCY2.has(cat) ? mixTo(rgb, 255, 0.45) : t
+    const league = leagueLook(cat)
+    const text = step === 1 && c.cats[cat]?.text ? rgb : league && step === 4 ? LEAGUE_BIG_TEXT : t
     // League items: a ground tinted by their section's colour (relics teal,
     // Expedition orange...), deeper on quiet steps; the text stays the
     // item's rarity colour, so the ground stays dark whatever the colour
     // (a white section is grey, never light).
     // (A dark colour of your own as Small's text: its ground goes darker still.)
-    const league = leagueLook(cat)
-    const ground = league ? tintDark(rgb, step === 1 && c.cats[cat]?.text ? Math.min(LEAGUE_GROUND[0], Math.max(...rgb) * 0.4) : LEAGUE_GROUND[step - 1]) : b
-    // A league ground is always dark: its edge is always the lighter tint.
-    const edge = step === 1 ? rgb : league || lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
+    const ground = league ? tintDark(rgb, step === 1 && c.cats[cat]?.text ? Math.min(LEAGUE_GROUND[0], Math.max(...rgb) * 0.4) : step === 4 ? LEAGUE_BIG_GROUND : LEAGUE_GROUND[step - 1]) : b
+    // League items: the mechanic's colour itself on the edge (it was mixed
+    // half way to white and read as white, Guy 2026-12-18).
+    const edge = step === 1 || league ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
