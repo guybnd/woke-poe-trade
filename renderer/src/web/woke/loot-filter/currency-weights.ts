@@ -1044,6 +1044,21 @@ export function slotFollows (c: CurrencySettings, strictness: string | null) {
   c.rulers = Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => r3(v * (i ? m : k)))]))
   c.slotV = 1
 }
+// PoE 2's Big starts at least here, in exalts, by level (Guy 2026-12-18: a
+// 16 ex Coming Calamity showed Big; "25 ex from strict and up, on uber to
+// 50"). Under Strict, and in PoE 1, Big starts where you put it.
+export const POE2_BIG_FLOOR = [0, 0, 0, 25, 25, 50, 50] as const
+export const poe2BigFloor = (level: number): number => isPoe2Loot() ? POE2_BIG_FLOOR[Math.max(0, Math.min(6, level))] : 0
+// Big (from[2]) raised to the floor; Tink never under Big.
+function bigFrom (from: CurrencySettings['from'], floor: number): CurrencySettings['from'] {
+  if (!floor || from[2] >= floor) return from
+  return [from[0], from[1], floor, Math.max(from[3], floor)]
+}
+// A section's own ruler (Small, Normal, Decent, Big, Tink): the same floor.
+function bigRuler (r: number[], floor: number): number[] {
+  if (!floor || r.length !== 5 || r[3] >= floor) return r
+  return [r[0], r[1], r[2], floor, Math.max(r[4], floor)]
+}
 // The settings as they apply. Per slot (slotV 1): Small (the line, and each
 // section ruler's first price) × the level's slot floor; the louder steps
 // stay at their prices. Before (slotV 0): every step's price × the
@@ -1057,7 +1072,8 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
     // Small gold piles hide from Very strict up (Guy 2026-11-30): Small is
     // squeezed out, so a pile under Normal's size hides.
     if (shownLevel(c, strictness) >= tuning().goldSmallOffFrom) gold[0] = gold[1]
-    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => i ? v : v * k)])) }
+    const big = poe2BigFloor(shownLevel(c, strictness))
+    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, from: bigFrom(c.from, big), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, bigRuler(r.map((v, i) => i ? v : v * k), big)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
@@ -1469,7 +1485,9 @@ export const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
   // rarityText). Dark grounds so any rarity colour reads on them.
   league: [[[190, 200, 215], DK], [[190, 200, 215], [40, 50, 65]], [[210, 220, 235], [60, 75, 95]], [WH, [85, 100, 125]]],
   flasks: [[[136, 136, 255], DK], [[136, 136, 255], [40, 40, 10]], [[136, 136, 255], [70, 70, 15]], [[136, 136, 255], [100, 100, 20]]],
-  uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [[175, 96, 37], [95, 35, 10]], [[175, 96, 37], WH]],
+  // Big: light brown on a deep brown, not NeverSink's brown on white (Guy
+  // 2026-12-18: "big looks much like tink"); white stays Tink's.
+  uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [[175, 96, 37], [95, 35, 10]], [[255, 215, 170], [125, 55, 15]]],
   cards: [[[39, 141, 192], DK], [BK, [39, 141, 192]], [BK, [0, 220, 240]], [WH, [0, 20, 180]]],
   fragments: [[[175, 120, 230], DK], [BK, [175, 120, 230]], [BK, [180, 0, 255]], [WH, [110, 0, 170]]],
   gems: [[[30, 190, 190], DK], [BK, [30, 190, 190]], [BK, [20, 240, 240]], [[20, 240, 240], [6, 0, 60]]],

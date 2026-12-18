@@ -381,8 +381,9 @@ describe('currency weights', () => {
     expect(currencyLook(3, 'essences', c).border).not.toEqual(orb[2].border)
     // Each class its own ladder.
     expect(currencyLook(3, 'cardcur', c).background?.slice(0, 3)).toEqual([0, 220, 240])
-    expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([175, 96, 37])
-    expect(currencyLook(4, 'uniqplain', c).background?.slice(0, 3)).toEqual([255, 255, 255])
+    // Unique Big: light brown on deep brown, white stays Tink's (2026-12-18).
+    expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 215, 170])
+    expect(currencyLook(4, 'uniqplain', c).background?.slice(0, 3)).toEqual([125, 55, 15])
     // One map icon per class; red stays Tink's.
     const icon = (s: 3 | 4 | 5, cat: string) => currencyLook(s, cat, c).icon
     expect(icon(3, 'essences')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
