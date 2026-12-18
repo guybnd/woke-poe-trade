@@ -241,6 +241,36 @@ test('PoE 2: Esc takes the marks down at once; a panel still open shows them aga
   await expect(power).toHaveCount(0, { timeout: 10_000 })
 })
 
+// Guy's report: Expedition mode on, a rune panel is marked, the panel closes,
+// and the next panel gets nothing. Closed by Esc and by a click, onto the
+// Expedition screen (an island tooltip) and onto a screen with nothing on it.
+for (const how of ['Esc', 'click'] as const) {
+  for (const between of ['screens/runeshape-map-tooltip.png', 'screens/atlas-tree-planner.png']) {
+    test(`PoE 2: Expedition mode keeps marking the next panel after one is closed (${how}, then ${between.replace(/^screens\/|\.png$/g, '')})`, async ({ overlay }) => {
+      await routePoe2(overlay)
+      await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+      await overlay.showScreen('screens/runeshape-combos-1080p.png')
+      await overlay.moveMouse(1400, 900)
+      await overlay.pressHotkey('Ctrl + Alt + Q')
+      const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
+      await expect(power.first()).toBeVisible({ timeout: 20_000 })
+      // The panel closes.
+      if (how === 'Esc') overlay.app.pressKey('Escape')
+      else { overlay.app.pressMouse(1400, 900, 1); overlay.app.releaseMouse(1) }
+      await overlay.showScreen(between)
+      await expect(power).toHaveCount(0, { timeout: 10_000 })
+      await overlay.page.waitForTimeout(2000)
+      await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+      // A panel again: marked again.
+      await overlay.showScreen('screens/runeshape-combos-1080p.png')
+      await expect(power.first()).toBeVisible({ timeout: 10_000 })
+      // Off again: main's scanner outlives the page.
+      await overlay.pressHotkey('Ctrl + Alt + Q')
+      await expect(power).toHaveCount(0, { timeout: 10_000 })
+    })
+  }
+}
+
 test('PoE 1: no Expedition Solver, and its key does nothing', async ({ overlay }) => {
   await overlay.boot({ widgets: [WIDGET] })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
