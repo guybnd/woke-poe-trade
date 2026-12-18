@@ -43,6 +43,16 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-18T13:41:46.252Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy also asked for more character in the mod list. Mock updated: each tag
+      gets an icon and colour (fire/cold/lightning match price-insight COLORS),
+      shown on the tag rail and on each row, with a coloured row edge for the
+      main tag and gem-coloured Ruby/Emerald/Sapphire columns.
+    date: '2026-12-18T13:43:06.218Z'
+    selfAttested: true
+    id: c-2026-12-18t13-43-06-218z
 needsAction: null
 ---
 > **TL;DR:** A new way to build and save a trade search for good rare jewels for your build: pick the jewel (Diamond = all pools, Ruby / Emerald / Sapphire, Time-Lost), filter mods by tag, tick Want/Must, weight them, save as a named filter. Waiting on picks.
