@@ -226,7 +226,7 @@ These still show:
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WChip, WField, WInfo, WSegmented, WSelect, WToggle, vItemTip } from '../ui'
+import { WChip, WField, WInfo, WSegmented, WSelect, WToggle } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'

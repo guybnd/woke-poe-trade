@@ -66,6 +66,16 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
   await box.press('Enter')
   await expect(row).toBeVisible()
 
+  // Unticked, Siege Axe stays listed, struck out (the rule leaving it out is
+  // filter-chancing.test.ts); ticked again for the save below.
+  const tick = row.getByRole('checkbox', { name: 'Show Siege Axe for chancing' })
+  await tick.uncheck()
+  await expect(row).not.toHaveAttribute('data-chancing-on')
+  await expect(card.locator('[data-chancing-note]')).toContainText('1 switched off')
+  await overlay.snap('poe1 chancing bases, Siege Axe unticked')
+  await tick.check()
+  await expect(row).toHaveAttribute('data-chancing-on', '')
+
   // Saved, the file has our rule with Siege Axe, and its pack sound.
   await page.getByRole('button', { name: /^Save/ }).click()
   const out = path.join(folder, 'NeverSink (woke).filter')
@@ -75,14 +85,6 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
   }
   await expect.poll(() => rule().includes('"Siege Axe"') && rule().includes('Rarity Normal'), { timeout: 20_000 }).toBe(true)
   await expect.poll(() => fs.existsSync(path.join(folder, '7chancing.mp3'))).toBe(true)
-
-  // Unticked, Siege Axe stays listed, struck out, and leaves the rule.
-  await row.getByRole('checkbox', { name: 'Show Siege Axe for chancing' }).uncheck()
-  await expect(row).not.toHaveAttribute('data-chancing-on')
-  await expect(card.locator('[data-chancing-note]')).toContainText('1 switched off')
-  await overlay.snap('poe1 chancing bases, Siege Axe unticked')
-  await page.getByRole('button', { name: /^Save/ }).click()
-  await expect.poll(() => /"Siege Axe"/.test(rule()), { timeout: 20_000 }).toBe(false)
 })
 
 test('PoE 2 Chancing bases page: bases from PoE 2 prices', async ({ overlay, fakeApp }) => {

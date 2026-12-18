@@ -232,7 +232,7 @@ type Key = keyof Presets
 export const HARSHEST: { [K in Key]: Presets[K] } = {
   cheapCurrency: { on: true, chaos: 50 },
   // Shows bases, hides nothing: no harsher setting.
-  chancing: { on: true, div: 2 },
+  chancing: { on: true, div: 2, off: [], extra: [] },
   chaosRecipe: { on: true, slots: RECIPE_SLOTS.map(s => s.key) },
   clusterPrices: { on: true, top: 100, good: 15, pins: {} },
   quiet: { on: true, keepTiers: 2 },
