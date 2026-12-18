@@ -5,10 +5,13 @@ Gold Amulet
 --------
 Item Level: 82
 --------
-Allocates Efficient Killing (enchant)
+{ Enhancement }
+Allocates Efficient Killing
 --------
-16% increased Rarity of Items found (implicit)
+{ Implicit Modifier }
+16(12-20)% increased Rarity of Items found
 --------
-+74 to maximum Life
-+31% to Fire Resistance
---------
+{ Prefix Modifier "Virile" (Tier: 3) — Life }
++74(70-84) to maximum Life
+{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }
++31(31-35)% to Fire Resistance

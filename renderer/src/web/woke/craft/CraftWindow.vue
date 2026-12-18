@@ -210,16 +210,17 @@
               </button>
             </template>
           </div>
-          <CraftEssenceGrid
-            v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
-            :essences="essenceShown" :takes="takesEssence"
-            :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
-            @pick="pickEssence" @fold="flip('ess')" />
+          <!-- Above the essences: short, and the essence grid is long on amulets. -->
           <CraftAnoint
             v-if="ANOINT_CLASS.test(item.itemClass)"
             :game="game" :recipes="anointList" :current-name="item.anoints?.[0] ?? null"
             :refusal="anointRefusal(item)" :price="price" :open="!isShut('anoint')"
             @apply="applyAnoint" @fold="flip('anoint')" />
+          <CraftEssenceGrid
+            v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
+            :essences="essenceShown" :takes="takesEssence"
+            :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
+            @pick="pickEssence" @fold="flip('ess')" />
         </div>
 
         <!-- Every mod there is -->
