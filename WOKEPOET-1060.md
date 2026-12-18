@@ -14,6 +14,46 @@ history:
     user: Agent
     date: '2026-12-18T06:07:30.413Z'
     comment: Created ticket.
+    id: a-2026-12-18t06-07-30-413z
+  - type: comment
+    user: Agent
+    comment: >-
+      Big's look is changed in wt\poe2-step-prices (light brown on deep brown).
+      Two things to settle before going further:
+
+      1. Step prices: my "9x too cheap" was wrong. A PoE 2 chaos is about 1/24
+      div, but PoE 1's chaos is about 1/200 div. Measured against a divine, PoE
+      2's 1/3/10/60 ex is close to PoE 1's 1/3/10/60c. The Coming Calamity is
+      0.072 div = 16 ex on poe.ninja (4,673 listings), so it's priced right.
+      Should Big start higher in PoE 2 anyway (say 25 ex), or should the ladder
+      stay?
+
+      2. Big's sound: every class plays game sound 1 on Big. PoE 2's sound bank
+      isn't on this PC, so I can't hear which sound is the Tink-like one. Which
+      should Big play: Decent's sound 3, or sound 1 at a lower volume?
+    date: '2026-12-18T06:08:53.003Z'
+    id: c-2026-12-18t06-08-53-003z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-18T06:08:53.003Z'
+    comment: >-
+      Big's look is changed in wt\poe2-step-prices (light brown on deep brown).
+      Two things to settle before going further:
+
+      1. Step prices: my "9x too cheap" was wrong. A PoE 2 chaos is about 1/24
+      div, but PoE 1's chaos is about 1/200 div. Measured against a divine, PoE
+      2's 1/3/10/60 ex is close to PoE 1's 1/3/10/60c. The Coming Calamity is
+      0.072 div = 16 ex on poe.ninja (4,673 listings), so it's priced right.
+      Should Big start higher in PoE 2 anyway (say 25 ex), or should the ladder
+      stay?
+
+      2. Big's sound: every class plays game sound 1 on Big. PoE 2's sound bank
+      isn't on this PC, so I can't hear which sound is the Tink-like one. Which
+      should Big play: Decent's sound 3, or sound 1 at a lower volume?
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** PoE 2 used PoE 1's chaos step prices (1/3/10/60) as exalts, so ~2c uniques showed Big. And unique Big (brown on white) looked and sounded too much like Tink.
 
