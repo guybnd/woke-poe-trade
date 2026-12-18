@@ -67,7 +67,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-18T14:08:18.608Z'
-  expiresAt: '2026-12-18T14:38:18.608Z'
+  expiresAt: '2026-12-18T14:54:28.598Z'
 ---
 > **TL;DR:** A new way to build and save a trade search for good rare jewels for your build: pick the jewel (Diamond = all pools, Ruby / Emerald / Sapphire, Time-Lost), filter mods by tag, tick Want/Must, weight them, save as a named filter. Waiting on picks.
 
