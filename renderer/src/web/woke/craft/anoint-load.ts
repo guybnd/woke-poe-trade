@@ -10,7 +10,7 @@ const cache: Partial<Record<'poe1' | 'poe2', Promise<AnointRecipe[]>>> = {}
 
 export function loadAnointRecipes (game: 'poe1' | 'poe2'): Promise<AnointRecipe[]> {
   const p = cache[game] ??= read(game)
-  p.catch(() => { delete cache[game] })
+  p.catch(() => { cache[game] = undefined })
   return p
 }
 
