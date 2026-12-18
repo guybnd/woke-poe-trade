@@ -1,5 +1,5 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : '34rem'" max-height="80vh">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : tab === 'pale' ? '37rem' : '34rem'" max-height="80vh">
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>

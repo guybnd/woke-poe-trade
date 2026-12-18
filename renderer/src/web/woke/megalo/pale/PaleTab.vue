@@ -220,7 +220,7 @@ async function search () {
 .box:hover, .box:focus-visible { color: var(--w-fg); border-color: var(--w-frame-hi, var(--w-accent)); outline: none; }
 .box.boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); }
 .line { flex: 1 1 auto; min-width: 0; color: var(--w-r-magic, #8888ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pinBottom { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; padding-bottom: 4px; background: var(--w-panel-solid-base, #13110f); }
+.pinBottom { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 4px; background: var(--w-panel-solid-base, #13110f); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--w-line); padding-top: 6px; }
 .num {
   width: 4.5em; background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-fg);
