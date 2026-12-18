@@ -212,6 +212,9 @@ test('PoE 2: Alt + Q, then Expedition mode: a click in the game no longer stops 
   await overlay.page.waitForTimeout(2000)
   await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
   await expect(power.first()).toBeVisible()
+  // Off again: main's scanner outlives the page.
+  await overlay.pressHotkey('Ctrl + Alt + Q')
+  await expect(power).toHaveCount(0, { timeout: 10_000 })
 })
 
 test('PoE 2: Esc takes the marks down at once; a panel still open shows them again', async ({ overlay }) => {
