@@ -9,6 +9,13 @@
       <form ref="box" :class="[$style.box, 'w-surface', 'w-corners', 'w-enter']" :style="pos" @submit.prevent
         @keydown.esc.stop.prevent="close">
         <div class="w-group-label" :class="$style.head">{{ savedAs ? 'Saved search' : 'Save search' }}</div>
+        <label v-if="entries.length" :class="$style.row">
+          <span :class="$style.label">Replace</span>
+          <select :value="replaceId ?? ''" class="w-field" :class="$style.input" aria-label="Replace a saved search" data-qa="save-search-replace" @change="pickReplace(($event.target as HTMLSelectElement).value)">
+            <option value="">New search</option>
+            <option v-for="e in entries" :key="e.id" :value="e.id">{{ e.category ? `${e.category} › ${e.name}` : e.name }}</option>
+          </select>
+        </label>
         <label :class="$style.row">
           <span :class="$style.label">Name</span>
           <input ref="nameInput" v-model="name" @keydown.enter.prevent="save" class="w-field" :class="$style.input" maxlength="120" spellcheck="false">
@@ -21,7 +28,8 @@
           </datalist>
         </label>
         <div :class="$style.foot">
-          <span v-if="savedAs" class="w-faint text-xs">Already saved. Saving renames it.</span>
+          <span v-if="replacing" class="w-faint text-xs">Saving replaces its search.</span>
+          <span v-else-if="savedAs" class="w-faint text-xs">Already saved. Saving renames it.</span>
           <span class="grow" />
           <WButton size="sm" variant="ghost" @click="close">Cancel</WButton>
           <WButton size="sm" variant="primary" :disabled="!name.trim()" @click="save">Save</WButton>
@@ -43,6 +51,8 @@ import type { TradeSearchesWidget } from './widget'
 import { gameList } from './game-list'
 
 const props = defineProps<{ getLink: () => string, suggestName?: () => string }>()
+// Saved: the name it was saved under (a tool can keep its own copy by it).
+const emit = defineEmits<{ (e: 'saved', name: string): void }>()
 
 // PoE 1's list, or PoE 2's own in PoE 2.
 const target = computed(() => {
@@ -58,6 +68,15 @@ const btn = shallowRef<HTMLElement | null>(null)
 const box = shallowRef<HTMLElement | null>(null)
 const nameInput = shallowRef<HTMLInputElement | null>(null)
 const pos = shallowRef<Record<string, string>>({ visibility: 'hidden' })
+// An existing search to overwrite with this one (its link, name and folder).
+const replaceId = shallowRef<number | null>(null)
+const entries = computed(() => [...(target.value?.entries ?? [])].filter(e => e.url).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)))
+const replacing = computed(() => replaceId.value == null ? undefined : target.value?.entries.find(e => e.id === replaceId.value))
+function pickReplace (raw: string) {
+  const e = raw === '' ? undefined : target.value?.entries.find(x => x.id === Number(raw))
+  replaceId.value = e ? e.id : null
+  if (e) { name.value = e.name; folder.value = e.category }
+}
 const listId = `w-save-folders-${Math.random().toString(36).slice(2, 8)}`
 
 // The link in the box, if it's saved already: saving then renames it.
@@ -84,6 +103,7 @@ async function toggle () {
   if (!isValidUrl(link) || !target.value) return
   url.value = link
   const existing = savedAs.value
+  replaceId.value = null
   name.value = existing?.name || proposedName(link)
   folder.value = existing ? existing.category : (target.value.lastFolder ?? SAVED_FROM_PRICE_CHECK)
   open.value = true
@@ -119,15 +139,17 @@ function save () {
   const label = name.value.trim()
   if (!widget || !label || !open.value) return
   const category = folder.value.trim() || SAVED_FROM_PRICE_CHECK
-  const existing = savedAs.value
+  const existing = replacing.value ?? savedAs.value
   if (existing) {
     existing.name = label
     existing.category = category
+    existing.url = url.value
   } else {
     widget.entries.push({ ...emptyEntry(widget.entries), name: label, url: url.value, category })
   }
   widget.lastFolder = category
   saveConfig()
+  emit('saved', label)
   close()
   justSaved.value = true
   setTimeout(() => { justSaved.value = false }, 1500)

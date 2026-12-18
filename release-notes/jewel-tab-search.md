@@ -1,1 +1,2 @@
-- Jewel searcher: Rare jewels and Pale Sovereign now have a search box that looks through every mod or Affinity, whatever tags are picked. On Rare jewels, the tag list shows how many mods you've marked, in total and per tag, and marked mods sit at the top of the list.
+- Jewel searcher: Rare jewels and Pale Sovereign now have a search box that looks through every mod or Affinity, whatever tags are picked. On Rare jewels, the tag list shows how many mods you've marked, in total and per tag, and marked mods sit at the top of the list. Saving a Rare jewels search to Trade searches also puts it in the tab's Saved list.
+- Save search box (Jewel searcher): pick an existing saved search under Replace to overwrite it with this one.

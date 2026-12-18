@@ -96,7 +96,7 @@
         aria-label="Highest price in divines" data-qa="rare-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
       <span :class="$style.dim">div</span>
       <WButton size="sm" variant="ghost" :class="$style.end" :disabled="!ticked.length" data-qa="rare-clear" @click="clearPool">Clear</WButton>
-      <span data-qa="rare-save-search"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" /></span>
+      <span data-qa="rare-save-search"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" @saved="onTradeSaved" /></span>
       <WButton size="sm" variant="primary" data-qa="rare-search" :disabled="!ticked.length" @click="search">Search</WButton>
     </div>
     <div :class="[$style.dim, { [$style.warn]: noFit }]" data-qa="rare-summary">{{ summary }}</div>
@@ -249,6 +249,11 @@ function saveFilter () {
   rare.saved = { ...rare.saved, [savedKey.value]: [...list, { name, state: copy(state.value) }] }
   current.value = name
   toast(`Saved "${name}" with this build`, { anchor: props.anchor() })
+}
+// Saved to Trade searches: kept in the tab's Saved list too, under that name.
+function onTradeSaved (name: string) {
+  saveAs.value = name
+  saveFilter()
 }
 function load (name: string) {
   current.value = name
