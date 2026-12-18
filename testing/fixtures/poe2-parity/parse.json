@@ -815,6 +815,186 @@
    }
   ]
  },
+ "CorruptedHelmetVaalAdvanced.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Fierce Greathelm",
+   "refName": "Fierce Greathelm",
+   "tradeTag": null
+  },
+  "category": "Helmet",
+  "rarity": "Rare",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Attribute Requirements",
+    "type": "enchant",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3639275092"
+     ],
+     "fractured": [
+      "fractured.stat_3639275092"
+     ],
+     "enchant": [
+      "enchant.stat_3639275092"
+     ],
+     "desecrated": [
+      "desecrated.stat_3639275092"
+     ]
+    },
+    "values": [
+     -19
+    ]
+   },
+   {
+    "ref": "#% increased Armour",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1062208444",
+      "explicit.stat_2866361420"
+     ],
+     "fractured": [
+      "fractured.stat_1062208444",
+      "fractured.stat_2866361420"
+     ],
+     "enchant": [
+      "enchant.stat_1062208444",
+      "enchant.stat_2866361420"
+     ],
+     "desecrated": [
+      "desecrated.stat_1062208444",
+      "desecrated.stat_2866361420"
+     ],
+     "sanctum": [
+      "sanctum.stat_1737465970"
+     ],
+     "crafted": [
+      "crafted.stat_1062208444",
+      "crafted.stat_2866361420"
+     ]
+    },
+    "values": [
+     81
+    ]
+   },
+   {
+    "ref": "# to maximum Life",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3299347043"
+     ],
+     "implicit": [
+      "implicit.stat_3299347043"
+     ],
+     "fractured": [
+      "fractured.stat_3299347043"
+     ],
+     "enchant": [
+      "enchant.stat_3299347043"
+     ],
+     "rune": [
+      "rune.stat_3299347043"
+     ],
+     "desecrated": [
+      "desecrated.stat_3299347043"
+     ],
+     "crafted": [
+      "crafted.stat_3299347043"
+     ]
+    },
+    "values": [
+     209
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_life",
+         "value": {
+          "min": 188
+         },
+         "disabled": false
+        },
+        {
+         "id": "enchant.stat_3639275092",
+         "value": {
+          "max": -17
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "count",
+       "value": {
+        "min": 1
+       },
+       "disabled": false,
+       "filters": [
+        {
+         "id": "explicit.stat_1062208444",
+         "value": {
+          "min": 80
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2866361420",
+         "value": {
+          "min": 80
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "armour.helmet"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "true"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "ar": {
+         "min": 561
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "DjinnBarya.txt": {
   "item": {
    "namespace": "ITEM",
