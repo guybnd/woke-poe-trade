@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -35,11 +35,29 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T05:15:30.510Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T05:35:48.697Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t05-35-48-697z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T05:35:51.332Z'
+    comment: >-
+      Step 1 merged (PR 1713): a unit per game (PoE 2 Exalted/Chaos/Divines, PoE
+      1 Chaos/Divines) in Settings › Game & league › Prices, plus a right-click
+      "Prices in" switch on any price. Divines shows every
+      WPrice/formatChaos/price check value in divines. Tests: price-unit.test.ts
+      (19), price-unit.spec.ts in PoE 1 + PoE 2; all CI green. Next:
+      WOKEPOET-1073 (Loot tab), 1074 (typed fields, Market alerts), 1075
+      (hand-written units, orb toggles, listings).
+    id: a-2026-12-19t05-35-51-332z
 needsAction: null
 subtasks:
   - WOKEPOET-1073
   - WOKEPOET-1074
   - WOKEPOET-1075
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1713'
 ---
 > **TL;DR:** Store every price and price setting in divines. Show it in one unit per game (PoE 2: Exalted/Chaos/Divines, PoE 1: Chaos/Divines), switched in one place or by right-clicking any price. The loot filter stops drifting as exalts inflate.
 
