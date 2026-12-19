@@ -13,8 +13,11 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   // The card opens with the mouse on the icon (a click opens the full window).
   await icon.hover()
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
-  await expect(card.getByTestId('runeshape-watch')).toHaveText(/Always on/)
-  await expect(card).toContainText('Same as a left-click on the dock icon')
+  // The mode switch: Passive lit, Always on beside it.
+  await expect(card.getByTestId('runeshape-passive')).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.getByTestId('runeshape-watch')).toHaveAttribute('aria-pressed', 'false')
+  await expect(card).toContainText('Reads only when you press Alt + Q')
+  await expect(card).toContainText('a left-click on the dock icon switches too')
   await expect(card).toContainText('Open the Expedition Combinations panel in game.')
   await expect(card).toContainText('reads the panel once (OCR)')
   await expect(card).toContainText('or right-click it')
@@ -31,7 +34,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   await overlay.snap('expedition solver card off')
 })
 
-test('PoE 2: Always on in the card starts watching; the card says how to stop', async ({ overlay }) => {
+test('PoE 2: the switch goes Passive to Always on and back', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   const icon = overlay.dockIcon('runeshape-scan')
@@ -40,13 +43,13 @@ test('PoE 2: Always on in the card starts watching; the card says how to stop', 
   await expect(watch).toBeVisible()
   // Straight from the icon into the card: the card stays open under the mouse.
   await watch.click()
-  await expect(watch).toHaveText(/Turn off/, { timeout: 10_000 })
+  await expect(watch).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
-  await expect(card).toContainText('Always on')
+  await expect(card).toContainText('Stops by itself after 30 min out of game')
   await expect(card).toContainText('Marks appear on their own')
   await expect(card).toContainText('What the marks mean')
   await overlay.snap('expedition solver card watching')
   // Starting opens the Expedition Solver window, which may sit over the card.
-  await watch.dispatchEvent('click')
-  await expect(watch).toHaveText(/^\s*Always on\s*$/, { timeout: 10_000 })
+  await icon.getByTestId('runeshape-passive').dispatchEvent('click')
+  await expect(icon.getByTestId('runeshape-passive')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
 })

@@ -1,1 +1,1 @@
-- Expedition Solver (PoE 2): the dock card now has an Always on button, three steps that say exactly what its read key, its carry key and a right-click do, a legend for the marks on the Combinations panel, and the runes list is called "Taking to the next Remnant".
+- Expedition Solver (PoE 2): the dock card now has a Passive / Always on switch, three steps that say exactly what its read key, its carry key and a right-click do, a legend for the marks on the Combinations panel, and the runes list is called "Taking to the next Remnant".

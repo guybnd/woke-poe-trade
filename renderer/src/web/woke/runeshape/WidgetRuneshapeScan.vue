@@ -7,15 +7,19 @@
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
         <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
-        <!-- Guy's pick B: an Always on button, three steps with the marks legend under step 2. -->
+        <!-- Guy's pick B: a Passive / Always on switch, three steps with the marks legend under step 2. -->
         <div :class="$style.watchRow" data-testid="runeshape-card">
-          <WButton size="sm" :variant="watching ? 'default' : 'primary'" data-testid="runeshape-watch" @click="modeOnOff">
-            <i :class="watching ? 'fas fa-stop' : 'fas fa-play'" /> {{ watching ? 'Turn off' : paused ? 'Always on (stops the other scan)' : 'Always on' }}
-          </WButton>
-          <span v-if="watching" class="w-up"><span :class="$style.dot" />Always on</span>
+          <div :class="$style.mode" role="group" aria-label="Mode">
+            <button type="button" :class="[$style.modeBtn, { [$style.picked]: !watching }]" :aria-pressed="!watching" data-testid="runeshape-passive"
+              @click="watching && modeOnOff()">Passive</button>
+            <button type="button" :class="[$style.modeBtn, { [$style.picked]: watching, [$style.live]: watching }]" :aria-pressed="watching" data-testid="runeshape-watch"
+              @click="!watching && modeOnOff()"><span v-if="watching" :class="$style.dot" />Always on</button>
+          </div>
           <span :class="$style.hint">{{ watching
-            ? 'Stops by itself after 30 min out of game.'
-            : (config.hotkey ? `Re-reads the screen while a panel below is open. Same as a left-click on the dock icon, or ${config.hotkey}.` : 'Re-reads the screen while a panel below is open. Same as a left-click on the dock icon.') }}</span>
+            ? 'Re-reads the screen whenever a panel below is open. Stops by itself after 30 min out of game.'
+            : paused
+              ? 'Another scan has the screen. Always on takes it over.'
+              : (config.scanHotkey ? `Reads only when you press ${config.scanHotkey}. Always on re-reads by itself; a left-click on the dock icon switches too.` : 'Always on re-reads the screen by itself; a left-click on the dock icon switches too.') }}</span>
         </div>
         <ol :class="$style.steps">
           <li><span :class="$style.n">1</span><div>Open the <b>Expedition Combinations</b> panel in game.<template v-if="watching"> Marks appear on their own, no key needed.</template></div></li>
@@ -549,6 +553,12 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .led.on { background: var(--w-up); }
 .carriedHead { display: flex; align-items: center; gap: 6px; padding: 6px var(--w-pad) 2px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .watchRow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px var(--w-pad) 2px; }
+.mode { display: inline-flex; border: 1px solid var(--w-frame); border-radius: var(--w-r-sm); overflow: hidden; }
+.modeBtn { padding: 2px 10px; font-size: var(--w-fs-sm); color: var(--w-dim); background: var(--w-well); display: inline-flex; align-items: center; }
+.modeBtn + .modeBtn { border-left: 1px solid var(--w-frame); }
+.modeBtn:hover { color: var(--w-gold-hi); }
+.modeBtn.picked { background: var(--w-head-ground); color: var(--w-gold-hi); box-shadow: inset 0 -2px 0 var(--w-frame-hi); }
+.modeBtn.live { color: var(--w-up); box-shadow: inset 0 -2px 0 var(--w-up); }
 .hint { flex-basis: 100%; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--w-up); margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 5px var(--w-up); }
 .steps { list-style: none; margin: 6px 0 0; padding: 0 var(--w-pad); display: grid; gap: 6px; font-size: var(--w-fs-sm); }
