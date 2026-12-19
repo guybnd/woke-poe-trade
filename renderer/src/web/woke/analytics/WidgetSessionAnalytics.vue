@@ -1,35 +1,40 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true">
     <WPanel ref="panel" :keys="windowKeys.help" :title="config.wmTitle || 'Session analytics'" :icon="panelIcon" width="34rem" :busy="busy">
-      <template v-if="store.error.value || storyOn" #banner>
-        <WBanner v-if="store.error.value">Couldn't read your saved sessions: {{ store.error.value }}
-          <template #actions><WButton size="sm" @click="reload">Retry</WButton></template>
-        </WBanner>
+      <!-- Status dots in the title bar (pick a1 B): amber while prices load, red
+           when the saved sessions can't be read (a click tries again). -->
+      <template v-if="priceWait || (store.error.value && !farmingTab)" #actions>
+        <button v-if="store.error.value && !farmingTab" type="button" :class="[$style.dot, $style.dotBad]" data-analytics-error
+          :title="errTip(`Couldn't read your saved sessions: ${store.error.value}`)" data-tip-acts="click:Try again" @click="reload" />
+        <span v-else-if="priceWait" :class="$style.dot" data-price-wait title="Waiting for poe.ninja prices: sessions saved without a divine rate need today's" />
+      </template>
+      <template v-if="storyOn" #banner>
         <!-- Tonight's strip and totals stay on top of every tab (Session story's card). -->
         <div v-if="storyOn" :class="$style.tonight" data-analytics-tonight><TonightBand pickable :selected="focusAt" :night-id="nightId" @pick="pickMap" /></div>
       </template>
       <template #tabs>
-        <WTabs v-model="tab" :options="tabOptions" />
+        <!-- Pick a4 B: Farming's leftover tabs after a divider, dimmed. -->
+        <div :class="{ [$style.frozenTabs]: frozenSplit }" data-analytics-tabs><WTabs v-model="tab" :options="tabOptions" /></div>
       </template>
       <template #meta>
         <div class="flex flex-wrap items-center gap-1">
           <WSegmented v-model="config.range" :options="rangeOptions" />
-          <span class="text-xs w-dim ml-2">Show in</span>
-          <WOrbToggle v-model="config.unit" :options="['chaos', 'div']" :small="exaltChaos ? 'ex' : 'chaos'" />
+          <!-- The unit is the app's own (Settings › General, or right-click a price). -->
           <span class="text-xs w-dim ml-2">Per hour of</span>
           <RateTimePick />
-          <span v-if="config.unit === 'div' && !divineNow" class="text-xs" style="color: var(--w-warn);" title="Sessions saved without a divine rate need today's poe.ninja prices">Waiting for poe.ninja prices.</span>
         </div>
       </template>
 
-      <div class="flex flex-col gap-2 py-2" style="padding-left: var(--w-pad); padding-right: var(--w-pad);">
-        <WSkeleton v-if="!store.loaded.value && !store.error.value" :rows="5" />
+      <div class="flex flex-col gap-2 py-2" style="padding-left: var(--w-pad); padding-right: var(--w-pad);" @contextmenu="offerPriceMenu">
+        <!-- Pick a5 A: the saved sessions' tabs wait, fail and stand empty in their own shape. -->
+        <GhostRows v-if="farmingTab && store.error.value" state="error" line="Couldn't read" retry
+          :tip="`Couldn't read your saved sessions: ${store.error.value}`" @retry="reload" />
+        <GhostRows v-else-if="farmingTab && !store.loaded.value" state="loading" :rows="5" />
 
         <!-- ===== Strategies (A1) ===== -->
         <template v-else-if="tab === 'strategies'">
-          <WEmpty v-if="!rows.length" :art="{ mechanic: 'map' }">
-            Strategies came from Farming sessions. Farming is retired for now, so only past sessions show here.
-          </WEmpty>
+          <GhostRows v-if="!rows.length" state="empty" :art="{ mechanic: 'map' }" line="No strategies"
+            tip="Strategies came from Farming sessions. Farming is retired for now, so only past sessions show here." />
           <template v-else>
             <div>
               <div class="w-row w-row--head px-0" :class="$style.stratGrid">
@@ -107,9 +112,9 @@
             <div v-if="strategyFilter" class="flex items-center gap-1 text-xs">
               <WChip active clickable @click="strategyFilter = ''">{{ strategyFilter }} <i class="fas fa-times" /></WChip>
             </div>
-            <WEmpty v-if="!sessionList.length" icon="fas fa-history">No sessions in this range.
-              <template v-if="config.range !== 'all'" #actions><WButton size="sm" variant="ghost" @click="config.range = 'all'">Show all time</WButton></template>
-            </WEmpty>
+            <GhostRows v-if="!sessionList.length" state="empty" icon="fas fa-history" line="None in range" tip="No saved sessions in this range.">
+              <WButton v-if="config.range !== 'all'" size="sm" variant="ghost" @click="config.range = 'all'">Show all time</WButton>
+            </GhostRows>
             <div v-else>
               <div class="w-row w-row--head px-0" :class="$style.sessGrid">
                 <span>When</span><span>Strategy</span><span class="text-right">Maps</span><span class="text-right">Time</span><span class="text-right">{{ unitLabel }}</span><span class="text-right">/ hour</span>
@@ -191,12 +196,12 @@
 
         <!-- ===== Stacked decks (woke/stacked-decks) ===== -->
         <!-- Only while the window is open: it reads every map day from disk, and the window mounts hidden at startup. -->
-        <template v-else-if="tab === 'history'"><MapHistory v-if="config.wmWants === 'show'" :range="config.range" :league="league" :now="now" :focus="focusAt" :unit="config.unit" :divine="divineNow" @select="focusAt = $event" /></template>
-        <DeckHistory v-else-if="tab === 'decks'" :range="config.range" :unit="config.unit" :league="league" :now="now" />
+        <template v-else-if="tab === 'history'"><MapHistory v-if="config.wmWants === 'show'" :range="config.range" :league="league" :now="now" :focus="focusAt" :unit="unit" :divine="divineNow" @select="focusAt = $event" /></template>
+        <DeckHistory v-else-if="tab === 'decks'" :range="config.range" :unit="unit" :league="league" :now="now" />
 
         <!-- ===== Maps ===== -->
         <template v-else>
-          <WEmpty v-if="!tiles.length" :art="{ mechanic: 'map' }">Maps show up here once sessions record them one by one.</WEmpty>
+          <GhostRows v-if="!tiles.length" state="empty" :art="{ mechanic: 'map' }" line="No maps" tip="Maps show up here once sessions record them one by one." />
           <div v-else>
             <div class="w-row w-row--head px-0" :class="$style.tileGrid">
               <span>Map</span><span class="text-right">Runs</span><span class="text-right">Avg</span><span class="text-right" title="Median map">Typical</span><span class="text-right">Best</span><span class="text-right">Time</span>
@@ -229,10 +234,14 @@ import { defineAsyncComponent, inject, computed, nextTick, shallowRef, watch } f
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { formatDuration, NO_PRICE } from '../ui/format'
-import { exaltChaos, smallLabel } from '../ui/small-unit'
+import { exaltChaos, priceUnit, smallLabel } from '../ui/small-unit'
+import { analyticsUnit } from './analytics-unit'
+import { errTip } from '../session-story/history-days'
+import { offerPriceMenu } from '../ui/layer'
+import GhostRows from '../session-story/GhostRows.vue'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
-import { WInfo, WPanel, WTabs, WSegmented, WOrbToggle, WButton, WEmpty, WChip, WSpark, WIcon, WBanner, WSkeleton, WLineActs, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
+import { WInfo, WPanel, WTabs, WSegmented, WButton, WChip, WSpark, WIcon, WLineActs, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
 import LootChip from './LootChip.vue'
 import { useWindowKeys } from '../ui/window-keys'
@@ -292,8 +301,15 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 
 const storyOn = computed(() => isModuleOn(AppConfig(), 'session-story'))
+const decksOn = computed(() => isModuleOn(AppConfig(), 'stacked-decks'))
 // With Session story on, the window opens on the maps you ran: tonight's strip sits above them.
-const tab = shallowRef<'strategies' | 'sessions' | 'maps' | 'history' | 'nights' | 'decks'>(storyOn.value ? 'history' : 'sessions')
+// Live tabs come first (pick a4 B).
+const tab = shallowRef<'strategies' | 'sessions' | 'maps' | 'history' | 'nights' | 'decks'>(storyOn.value ? 'history' : decksOn.value ? 'decks' : 'sessions')
+// The tabs that read Farming's saved sessions.
+const farmingTab = computed(() => tab.value === 'strategies' || tab.value === 'sessions' || tab.value === 'maps')
+// Prices read in the app's one unit (divine units pick "where" A; this window's
+// orb toggle went, pick a1 B): divines, else the small unit (exalts in PoE 2).
+const unit = computed(() => analyticsUnit(priceUnit.value))
 // A map picked on tonight's strip (or its row): Map history shows and scrolls to it.
 const focusAt = shallowRef<number | null>(null)
 // A saved night picked in Nights, shown on top; null: tonight.
@@ -327,15 +343,20 @@ watch(storyOn, (on) => {
 const store = useSessionStore()
 // Until the saved sessions load, keep the tabs: they may have some.
 const farmingHistory = computed(() => !store.loaded.value || store.sessions.value.length > 0)
-const decksOn = computed(() => isModuleOn(AppConfig(), 'stacked-decks'))
+// Live tabs first; Farming's leftovers after them, behind a divider and dimmed
+// (pick a4 B), unless they're the only tabs.
+const frozenSplit = computed(() => storyOn.value || decksOn.value)
+const FROZEN_TIP = 'From Farming\'s old history'
 const tabOptions = computed(() => [
   ...(storyOn.value ? [{ value: 'history', label: 'Map history' }, { value: 'nights', label: 'Play sessions' }] : []),
+  ...(decksOn.value ? [{ value: 'decks', label: 'Stacked decks' }] : []),
   // Strategies is retired (Guy, Nov 2026): it only had Farming's sessions.
   // Its tab body stays below for when Farming comes back.
   // Sessions and Maps only had Farming's sessions too: shown while there are
   // some saved, or when no other tab is left (veteran critique pick A1).
-  ...(farmingHistory.value || (!storyOn.value && !decksOn.value) ? [{ value: 'sessions', label: 'Sessions' }, { value: 'maps', label: 'Maps' }] : []),
-  ...(decksOn.value ? [{ value: 'decks', label: 'Stacked decks' }] : [])
+  ...(farmingHistory.value || !frozenSplit.value
+    ? [{ value: 'sessions', label: 'Sessions', title: frozenSplit.value ? FROZEN_TIP : undefined }, { value: 'maps', label: 'Maps', title: frozenSplit.value ? FROZEN_TIP : undefined }]
+    : [])
 ])
 // A tab that went away (no Farming sessions, a tool switched off): show the first one left.
 watch(tabOptions, (opts) => {
@@ -349,6 +370,8 @@ store.load()
 
 const prices = usePriceIndex()
 const divineNow = computed(() => prices.snapshot.value?.divine ?? null)
+// Divines picked, no divine rate yet: the title bar's amber dot.
+const priceWait = computed(() => unit.value === 'div' && !divineNow.value)
 
 // Trading: sales and purchases from the trade assistant, in the same range.
 const tradeLog = useTradeLog()
@@ -364,7 +387,7 @@ const trading = computed(() => {
   let sold = 0
   let spent = 0
   for (const t of list) {
-    const rate = props.config.unit === 'div' ? (t.divine ?? divineNow.value) : (exaltChaos.value ?? 1)
+    const rate = unit.value === 'div' ? (t.divine ?? divineNow.value) : (exaltChaos.value ?? 1)
     if (!rate || t.chaos == null) continue
     if (t.dir === 'sell') sold += t.chaos / rate
     else spent += t.chaos / rate
@@ -375,7 +398,7 @@ const trading = computed(() => {
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value ?? '')
 // The 'chaos' unit is the small one: exalts in PoE 2 (exaltChaos is set only there).
-const unitLabel = computed(() => props.config.unit === 'div' ? 'div' : smallLabel())
+const unitLabel = computed(() => unit.value === 'div' ? 'div' : smallLabel())
 
 // "Last 7 days" and "Today" are counted from now: read the clock when the
 // panel comes on screen (the overlay runs for days) and when data changes.
@@ -390,7 +413,7 @@ const bossRows = computed<StrategyRow[]>(() => {
   if (!props.config.bosses) return []
   const w = AppConfig().widgets.find(x => x.wmType === BOSS_RUNS_TYPE) as BossRunsWidget | undefined
   if (!w?.kills) return []
-  const rate = props.config.unit === 'div' ? divineNow.value : (exaltChaos.value ?? 1)
+  const rate = unit.value === 'div' ? divineNow.value : (exaltChaos.value ?? 1)
   if (!rate) return []
   const px = priceResolver(prices.snapshot.value?.items ?? [])
   const out: StrategyRow[] = []
@@ -417,7 +440,7 @@ const bossRows = computed<StrategyRow[]>(() => {
   return out
 })
 
-const rows = computed(() => sortRows([...strategyRows(inView.value, props.config.unit, divineNow.value, rateTime()), ...bossRows.value]))
+const rows = computed(() => sortRows([...strategyRows(inView.value, unit.value, divineNow.value, rateTime()), ...bossRows.value]))
 
 const selectedKey = shallowRef<string | null>(null)
 const selectedRow = computed(() => rows.value.find(r => r.key === selectedKey.value) ?? rows.value[0] ?? null)
@@ -462,7 +485,7 @@ function rangeTitle (row: StrategyRow): string {
 
 function num (v: number, signed = false): string {
   const sign = signed && v > 0 ? '+' : ''
-  if (props.config.unit === 'div') return `${sign}${v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)}`
+  if (unit.value === 'div') return `${sign}${v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)}`
   return `${sign}${Math.round(v).toLocaleString()}`
 }
 function maybe (v: number | null, signed = false): string {
@@ -474,7 +497,7 @@ const strategyFilter = shallowRef('')
 const openId = shallowRef<string | null>(null)
 
 function rate (s: SessionRecord): number | null {
-  return rateFor(s, props.config.unit, divineNow.value)
+  return rateFor(s, unit.value, divineNow.value)
 }
 function summary (s: SessionRecord) {
   const r = rate(s)
@@ -482,7 +505,7 @@ function summary (s: SessionRecord) {
   return {
     s,
     profit: r ? t.profit / r : null,
-    perHour: perHour(sessionUnits(s, props.config.unit, divineNow.value, rateTime(), true))
+    perHour: perHour(sessionUnits(s, unit.value, divineNow.value, rateTime(), true))
   }
 }
 const sessionList = computed(() => inView.value
@@ -641,7 +664,7 @@ async function exportCsv () {
 }
 
 // --- Maps ---
-const tiles = computed(() => mapTileRows(inView.value, props.config.unit, divineNow.value, rateTime()))
+const tiles = computed(() => mapTileRows(inView.value, unit.value, divineNow.value, rateTime()))
 
 </script>
 
@@ -683,5 +706,14 @@ const tiles = computed(() => mapTileRows(inView.value, props.config.unit, divine
   border-radius: var(--w-r-sm);
 }
 .input:focus { outline: none; border-color: var(--w-accent); }
+/* Title bar status dot (pick a1 B). */
+.dot { display: inline-block; width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: var(--w-warn); box-shadow: 0 0 5px var(--w-warn); }
+.dotBad { background: var(--w-down); box-shadow: 0 0 5px var(--w-down); cursor: pointer; padding: 0; border: 0; }
+/* Farming's leftover tabs (pick a4 B): a divider before the first, dimmed until picked. */
+.frozenTabs :global([data-tab="sessions"]) { position: relative; margin-left: 13px; }
+.frozenTabs :global([data-tab="sessions"])::before { content: ""; position: absolute; left: -9px; top: 6px; bottom: 6px; width: 1px; background: var(--w-line-strong); }
+.frozenTabs :global([data-tab="sessions"][aria-selected="false"]),
+.frozenTabs :global([data-tab="maps"][aria-selected="false"]),
+.frozenTabs :global([data-tab="strategies"][aria-selected="false"]) { color: var(--w-faint); }
 .trading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 0 2px; border-top: 1px solid var(--w-line); font-size: calc(12px * var(--w-text-scale, 1)); }
 </style>

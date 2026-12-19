@@ -55,7 +55,9 @@ test('deaths and mechanics show in a map, and the last map stays up out of maps'
 
   await overlay.log([...lines.einhar(at(46)), ...lines.slain(at(66))])
   await expect(bar.locator('[data-glance-deaths]')).toHaveText('1')
-  await expect(bar.locator('[data-glance-mechanics]')).toHaveText('Einhar')
+  // Einhar has art: the icon, his name in its tip (pick s2 A).
+  await expect(bar.locator('[data-glance-mech="Einhar"]')).toBeVisible()
+  await expect(bar.locator('[data-glance-mech="Einhar"]')).toHaveAttribute('title', 'Einhar')
   await overlay.snap('glance-bar-fields-in-map')
 
   // Out to the hideout: "All the time in game" keeps it, with the map you left.

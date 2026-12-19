@@ -8,7 +8,7 @@
     </template>
     <template v-if="decodeError || (atlasDataError && !atlasData)" #banner>
       <WBanner>{{ decodeError ? `This atlas tree link can't be read: ${decodeError}` : `Atlas tree data didn't load: ${atlasDataError}` }}
-        <template v-if="!decodeError" #actions><WButton size="sm" @click="emit('retry')">Retry</WButton></template>
+        <template v-if="!decodeError" #actions><WButton size="sm" @click="emit('retry')">Try again</WButton></template>
       </WBanner>
     </template>
 
@@ -22,21 +22,34 @@
       <div :class="$style.heading" class="flex items-center">
         <span>Threads per map</span>
         <span v-if="oneType" class="ml-auto normal-case tracking-normal w-dim" title="Unwavering Vision: one type, up to 10">One type, up to {{ cap }}</span>
+        <span v-else class="ml-auto normal-case tracking-normal w-dim w-num" title="Thread types in the map device">{{ strategy.threads.length }} of {{ slotCount }}</span>
       </div>
-      <div :class="$style.slots">
-        <div v-for="(t, i) in strategy.threads" :key="i" :class="$style.slot">
-          <select class="w-select" :value="t.type" :class="$style.select" :title="`Thread type ${i + 1}`" @change="setType(i, ($event.target as HTMLSelectElement).value)">
-            <option v-for="type in THREAD_TYPES" :key="type" :value="type" :disabled="type !== t.type && strategy.threads.some(o => o.type === type)">{{ type }}</option>
-          </select>
-          <div class="flex items-center gap-1">
-            <button class="w-icon-btn" title="One fewer" :disabled="t.count <= 1" @click="setCount(i, t.count - 1)"><i class="fas fa-minus" /></button>
-            <span class="w-num" :class="t.count > cap ? 'w-down' : ''">{{ t.count }}</span>
-            <button class="w-icon-btn" title="One more" :disabled="t.count >= cap" @click="setCount(i, t.count + 1)"><i class="fas fa-plus" /></button>
+      <!-- Each slot (pick atlthreads A): the mechanic's art in its colour edge
+           (click: pick another type), the name with the Thread's tooltip, a
+           stepper and the cost with its orb. -->
+      <div :class="$style.slots" @keydown.esc.stop="picking = null">
+        <template v-for="(t, i) in strategy.threads" :key="i">
+          <div :class="$style.slot" data-thread-slot>
+            <button type="button" :class="$style.artBtn" class="w-focusable" :aria-expanded="picking === i" :aria-label="`Thread type ${i + 1}: ${t.type}. Pick another`"
+              title="Pick another type" @click="picking = picking === i ? null : i"><ThreadArt :type="t.type" /></button>
+            <span v-item-tip="threadTip(pricedThreads[i] ?? { ...t, item: null }, fmt)" class="w-trunc" :class="$style.threadName">{{ t.type }} Thread</span>
+            <span :class="$style.step" @wheel.prevent="setCount(i, t.count + ($event.deltaY < 0 ? 1 : -1))">
+              <button type="button" title="One fewer" :disabled="t.count <= 1" @click="setCount(i, t.count - 1)"><i class="fas fa-minus" /></button>
+              <b class="w-num" :class="t.count > cap ? 'w-down' : ''">{{ t.count }}</b>
+              <button type="button" title="One more" :disabled="t.count >= cap" @click="setCount(i, t.count + 1)"><i class="fas fa-plus" /></button>
+            </span>
+            <WPrice :class="$style.cost" :chaos="pricedThreads[i]?.item ? pricedThreads[i].item!.chaos * t.count : null" :divine="divine"
+              none="No poe.ninja price yet: it lists Threads once the league has some" />
+            <button class="w-icon-btn" :class="$style.drop" title="Take this slot out" @click="removeThread(i)"><i class="fas fa-times" /></button>
           </div>
-          <span v-if="pricedThreads[i]?.item" class="w-num w-dim text-xs" :title="pricedThreads[i].item!.name">{{ fmt(pricedThreads[i].item!.chaos * t.count) }}</span>
-          <WPrice v-else :chaos="null" class="text-xs" none="No poe.ninja price yet: it lists Threads once the league has some" />
-          <button class="w-icon-btn" :class="$style.drop" title="Take this slot out" @click="removeThread(i)"><i class="fas fa-times" /></button>
-        </div>
+          <!-- The type picker: a grid of mechanics, types other slots use faded. -->
+          <div v-if="picking === i" :class="$style.picker" role="listbox" :aria-label="`Thread type ${i + 1}`">
+            <button v-for="type in THREAD_TYPES" :key="type" type="button" role="option" :aria-selected="type === t.type" class="w-focusable"
+              :class="[$style.pick, { [$style.pickOn]: type === t.type }]" :disabled="type !== t.type && strategy.threads.some(o => o.type === type)"
+              :title="type !== t.type && strategy.threads.some(o => o.type === type) ? `${type}: already in another slot` : `${type} Thread`"
+              @click="setType(i, type); picking = null"><ThreadArt :type="type" /><span class="w-trunc">{{ type }}</span></button>
+          </div>
+        </template>
         <button v-if="strategy.threads.length < slotCount" type="button" :class="[$style.slot, $style.empty]" class="w-focusable" @click="addThread">
           <i class="fas fa-plus" /> Add a Thread
         </button>
@@ -47,7 +60,7 @@
       <!-- Currency per map -->
       <div :class="$style.heading" class="flex items-center">
         <span>Currency per map</span>
-        <span v-if="mapCost != null" class="ml-auto normal-case tracking-normal w-accent">{{ fmt(mapCost) }} per map</span>
+        <WPrice v-if="mapCost != null" class="ml-auto normal-case tracking-normal w-accent" :class="$style.headEnd" :chaos="mapCost" :divine="divine" title="What a map costs: its Threads and currency" />
       </div>
       <textarea class="w-input" v-if="editing" :value="strategy.scarabs" rows="4" :class="$style.textarea" placeholder="One per line: 1x Orb of Alchemy, 1x Vaal Orb…"
         @change="strategy.scarabs = ($event.target as HTMLTextAreaElement).value" />
@@ -56,20 +69,43 @@
           <WIcon :src="p.item ? ninjaIcon(p.item.type, p.item.name) ?? undefined : undefined" fallback="fas fa-coins" />
           <span class="w-num w-dim">{{ p.qty }}×</span>
           <span class="w-trunc" :title="p.item ? undefined : 'No poe.ninja match'">{{ p.item?.name ?? p.name }}</span>
-          <span v-if="p.item" class="ml-auto w-num w-dim">{{ fmt(p.item.chaos * p.qty) }}</span>
+          <WPrice v-if="p.item" class="ml-auto w-dim" :chaos="p.item.chaos * p.qty" :divine="divine" />
           <WPrice v-else :chaos="null" class="ml-auto" />
         </div>
       </template>
       <button v-else type="button" class="w-faint text-left hover:underline" @click="editing = true">None yet. Add what each map takes.</button>
-      <div v-if="earn && (earn.perHour != null || earn.perMap != null)" class="w-dim text-xs" title="From Net worth's runs of the same name" data-goto-spot="results">
-        Your results: <span v-if="earn.perHour != null" class="w-num" :class="earn.perHour >= 0 ? 'w-up' : 'w-down'">{{ fmt(earn.perHour) }}/h</span>{{ earn.perHour != null && earn.perMap != null ? ', ' : '' }}<span v-if="earn.perMap != null" class="w-num">{{ fmt(earn.perMap) }}/{{ unitOf(earn.maps, earn.fights) }}</span> over {{ countLabel(earn.maps, earn.fights) }}
+      <!-- Your results (pick atlresults A): chips for per hour, per map and the
+           count, and a button to those runs in Net worth. -->
+      <div :class="$style.heading" class="flex flex-wrap items-center gap-1" data-goto-spot="results" data-results>
+        <span class="whitespace-nowrap">Your results</span>
+        <!-- Narrow loadout: the chips wrap under the heading instead of running out. -->
+        <span class="ml-auto flex flex-wrap justify-end items-center gap-1 normal-case tracking-normal" :class="$style.headEnd">
+          <template v-if="earn && (earn.perHour != null || earn.perMap != null)">
+            <WChip v-if="earn.perHour != null" title="Per hour" data-result="hour"><WPrice :class="earn.perHour >= 0 ? 'w-up' : 'w-down'" :chaos="earn.perHour" :divine="divine" /><span class="w-faint">/h</span></WChip>
+            <WChip v-if="earn.perMap != null" :title="`Per ${unitOf(earn.maps, earn.fights)}`" data-result="map"><WPrice :chaos="earn.perMap" :divine="divine" /><span class="w-faint">/{{ unitOf(earn.maps, earn.fights) }}</span></WChip>
+            <WChip :title="`From ${earn.runs} Net worth ${earn.runs === 1 ? 'run' : 'runs'} named &quot;${strategy.name || 'Untitled'}&quot;`" data-result="count"><span class="w-num">{{ countLabel(earn.maps, earn.fights) }}</span></WChip>
+            <button v-if="netWorth" type="button" class="w-icon-btn" title="Open Net worth's runs (By strategy groups them by name)" @click="openRuns">
+              <ToolIcon :art="artFor('woke-net-worth')" :icon="iconFor('woke-net-worth')" :class="$style.toolIcon" />
+            </button>
+          </template>
+          <template v-else>
+            <WChip title="No runs yet" data-result="none"><span class="w-faint">– /h</span></WChip>
+            <WInfo :text="`Net worth runs named **${strategy.name || 'Untitled'}** show here: per hour, per map and how many maps. Name a run as the strategy when you start it.`" />
+          </template>
+        </span>
       </div>
-      <div v-else class="w-faint text-xs" data-goto-spot="results">Your results: none yet. Net worth runs named "{{ strategy.name || 'Untitled' }}" show here.</div>
 
       <!-- Regexes, kept in the Regex library -->
       <div :class="$style.heading" class="flex items-center">
         <span>Regex</span>
-        <button v-if="libraryOn" class="ml-auto w-icon-btn" title="Add a regex" @click="adding = !adding"><i class="fas fa-plus" /></button>
+        <span class="ml-auto flex items-center gap-1 normal-case tracking-normal" :class="$style.headEnd">
+          <!-- The folder as a chip that opens it in the Regex library (pick atlresults A). -->
+          <WChip v-if="libraryOn" clickable :class="$style.folderChip" :title="`Open ${folderLabel} in the Regex library`" data-regex-folder @click="openFolder">
+            <i class="fas fa-folder-open" /><span class="w-trunc">{{ folderLabel }}</span>
+          </WChip>
+          <button v-if="libraryOn" class="w-icon-btn" title="Add a regex" @click="adding = !adding"><i class="fas fa-plus" /></button>
+          <WButton v-else size="sm" title="Keeps this strategy's regexes in the Regex library, under its own folder" @click="turnLibraryOn">Turn on Regex library</WButton>
+        </span>
       </div>
       <div v-for="r in regexes" :key="r.id" :class="$style.regex" @contextmenu="regexMenu($event, r)">
         <span class="w-trunc" :title="r.name">{{ r.name || 'Regex' }}</span>
@@ -90,9 +126,7 @@
           <WButton size="sm" variant="primary" :disabled="!newText.trim()" @click="saveRegex">Add</WButton>
         </div>
       </div>
-      <div v-if="!libraryOn && !strategy.regex" class="w-faint text-xs">Turn on the Regex library in Settings → Modules to keep regexes here.</div>
-      <div v-else-if="!regexes.length && !strategy.regex && !adding" class="w-faint text-xs">None yet.</div>
-      <div v-if="libraryOn" class="w-faint text-xs">In the Regex library under {{ folderLabel }}</div>
+      <div v-if="libraryOn && !regexes.length && !strategy.regex && !adding" class="w-faint text-xs">None yet.</div>
 
       <!-- Map device and notes -->
       <template v-if="editing || strategy.device.trim()">
@@ -135,8 +169,9 @@
       <template v-else-if="view">
         <div v-for="g in view.groups" :key="g.mechanic" :class="$style.group">
           <div class="w-accent text-xs flex items-center gap-1"><WIcon :mechanic="g.mechanic.toLowerCase()" fallback="fas fa-circle" />{{ g.mechanic }} <span class="w-faint w-num">{{ g.nodes.length }}</span></div>
-          <div class="flex flex-wrap gap-x-2">
-            <span v-for="n in g.nodes" :key="n.id" :title="nodeText(n)" :class="n.kind === 'keystone' ? 'font-semibold' : ''">{{ n.name }}<span v-if="pickOf(n.id)" class="w-dim"> ({{ pickOf(n.id) }})</span></span>
+          <!-- Passives as chips with their frame and the game-look tip (pick atlnodes A). -->
+          <div :class="$style.chips">
+            <AtlasPassiveChip v-for="n in g.nodes" :key="n.id" :node="n" :model="atlasTree" :pick="pickNumber(n.id)" :pick-text="pickOf(n.id)" :mechanic="g.mechanic" @show="emit('show-tree')" />
           </div>
         </div>
         <div v-if="view.unknown" class="w-faint text-xs">{{ view.unknown }} not in the tree data (an old link, or old data)</div>
@@ -149,9 +184,16 @@
           <option v-for="s in otherStrategies" :key="s.id" :value="s.id">{{ s.name || 'Untitled' }}</option>
         </select>
         <div v-if="compareError" class="w-down">{{ compareError }}</div>
+        <!-- +N / −N rows of passive chips, green and red edges (pick atlnodes A). -->
         <template v-else-if="diff">
-          <div v-if="diff.added.length"><span class="w-up">Also take:</span> {{ diff.added.join(', ') }}</div>
-          <div v-if="diff.removed.length"><span class="w-down">Refund:</span> {{ diff.removed.join(', ') }}</div>
+          <div v-if="diff.added.length" :class="$style.chips" data-compare="add">
+            <span class="w-up w-num" :title="`Also take: ${diff.added.length} the other strategy has`">+{{ diff.added.length }}</span>
+            <AtlasPassiveChip v-for="n in diff.added" :key="n.id" :node="n" :model="atlasTree" tone="add" @show="emit('show-tree')" />
+          </div>
+          <div v-if="diff.removed.length" :class="$style.chips" data-compare="rem">
+            <span class="w-down w-num" :title="`Refund: ${diff.removed.length} the other strategy doesn't take`">−{{ diff.removed.length }}</span>
+            <AtlasPassiveChip v-for="n in diff.removed" :key="n.id" :node="n" :model="atlasTree" tone="rem" @show="emit('show-tree')" />
+          </div>
           <div v-if="!diff.added.length && !diff.removed.length" class="w-faint">Same notables.</div>
         </template>
       </template>
@@ -163,8 +205,16 @@
 // The strategy on the right of the Atlas window: what each map takes (Threads,
 // currency), its regexes (kept in the Regex library), notes, and the tree read
 // as notables by mechanic.
-import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { WButton, WField, WPanel, WBanner, WIcon, WPrice, WSkeleton, openMenu, toast, useCopy, vItemTip } from '../ui'
+import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { WButton, WChip, WField, WPanel, WBanner, WIcon, WPrice, WSkeleton, openMenu, toast, useCopy, vItemTip } from '../ui'
+import WInfo from '../ui/WInfo.vue'
+import ToolIcon from '../tab-bar/ToolIcon.vue'
+import { artFor, iconFor } from '../tab-bar/tools'
+import ThreadArt from './ThreadArt.vue'
+import AtlasPassiveChip from './AtlasPassiveChip.vue'
+import { threadTip } from './thread-art'
+import { netWorthOn, openNetWorthRuns, openRegexFolder, setRegexLibraryOn } from './open-elsewhere'
+import type { WidgetManager } from '@/web/overlay/interfaces'
 import { ninjaIcon } from '../ui/game-icons'
 import { usePriceText } from '../shared/price'
 import { usePriceIndex } from '../market/price-index'
@@ -179,7 +229,7 @@ import type { AtlasNode, DecodedTree } from './tree'
 import type { AtlasTreeModel } from './atlas-tree'
 import { atlasTotals, filterTotals } from './totals'
 import { totalsHover } from './totals-hover'
-import { hasOneTypeKeystone, parseCostLines, priceLines, priceThreads, threadCap, treeWarnings } from './loadout'
+import { hasOneTypeKeystone, mapCostOf, parseCostLines, priceLines, priceThreads, threadCap, treeWarnings } from './loadout'
 import { MAX_THREAD_SLOTS, THREAD_TYPES, dropDraft, regexFolderOf } from './widget'
 import { strategyCode } from './strategy-code'
 import type { AtlasStrategy, AtlasWidget } from './widget'
@@ -203,9 +253,10 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const editing = shallowRef(false)
 const { copied, copy } = useCopy()
 const prices = usePriceIndex()
-const { fmt } = usePriceText(prices.snapshot)
+const { fmt, divine } = usePriceText(prices.snapshot)
+const wm = inject<WidgetManager>('wm')!
 
-watch(() => props.strategy.id, () => { editing.value = false; adding.value = false; compareId.value = null })
+watch(() => props.strategy.id, () => { editing.value = false; adding.value = false; compareId.value = null; picking.value = null })
 
 // ---- the tree link ----
 
@@ -248,9 +299,12 @@ function pickOf (id: number): string {
   if (!choices) return ''
   return (choices.find(c => c.effect === effect) ?? choices[0]).text
 }
-function nodeText (n: AtlasNode): string {
-  const pick = pickOf(n.id)
-  return n.stats.map(s => pick ? `${s}: ${pick}` : s).join('\n')
+// The picked type's number among the notable's types ("1"), for its chip.
+function pickNumber (id: number): string {
+  const choices = props.atlasTree?.variants.get(id)
+  if (!choices) return ''
+  const at = choices.findIndex(c => c.effect === picks.value.get(id))
+  return String((at < 0 ? 0 : at) + 1)
 }
 
 // ---- Threads ----
@@ -259,6 +313,8 @@ const oneType = computed(() => hasOneTypeKeystone(props.atlasTree, taken.value))
 const cap = computed(() => threadCap(oneType.value))
 const slotCount = computed(() => oneType.value ? 1 : MAX_THREAD_SLOTS)
 const warnings = computed(() => treeWarnings(props.atlasTree, taken.value, props.strategy.threads))
+// The slot whose type picker is open.
+const picking = shallowRef<number | null>(null)
 
 function addThread () {
   const used = new Set(props.strategy.threads.map(t => t.type))
@@ -274,6 +330,8 @@ function setCount (i: number, count: number) {
 }
 // No "are you sure": take it out now, offer Undo (P9).
 function removeThread (i: number) {
+  // The open picker belongs to a slot that moves or goes.
+  picking.value = null
   const strategy = props.strategy
   const before = strategy.threads
   const gone = before[i]
@@ -287,20 +345,25 @@ function removeThread (i: number) {
 const items = computed(() => prices.snapshot.value?.items ?? null)
 const pricedLines = computed(() => items.value ? priceLines(parseCostLines(props.strategy.scarabs), items.value) : parseCostLines(props.strategy.scarabs).map(l => ({ ...l, item: null })))
 const pricedThreads = computed(() => items.value ? priceThreads(props.strategy.threads, items.value) : props.strategy.threads.map(t => ({ ...t, item: null })))
-const mapCost = computed(() => {
-  const parts = [
-    ...pricedLines.value.filter(p => p.item).map(p => p.item!.chaos * p.qty),
-    ...pricedThreads.value.filter(p => p.item).map(p => p.item!.chaos * p.count)
-  ]
-  return parts.length ? parts.reduce((a, b) => a + b, 0) : null
-})
+const mapCost = computed(() => mapCostOf(pricedLines.value, pricedThreads.value))
 
 followRunBoard()
 const earn = computed(() => strategyEarnings.value.get(props.strategy.name) ?? null)
+const netWorth = computed(() => netWorthOn())
+function openRuns () {
+  if (!openNetWorthRuns(wm)) toast('Net worth is off: turn it on in Settings › Modules', { anchor: panel.value?.el })
+}
 
 // ---- regexes ----
 
 const libraryOn = computed(() => isLibraryOn())
+function openFolder () {
+  if (!openRegexFolder(wm, folder.value)) toast('The Regex library window isn\'t there yet', { anchor: panel.value?.el })
+}
+function turnLibraryOn () {
+  setRegexLibraryOn(true)
+  toast('Regex library turned on', { anchor: panel.value?.el, undo: () => setRegexLibraryOn(false) })
+}
 const folder = computed(() => regexFolderOf(props.strategy))
 const folderLabel = computed(() => folder.value.split('/').join(' › '))
 // Read through the config, so an edit in the library shows here at once.
@@ -372,12 +435,11 @@ const diff = computed(() => {
   const data = props.atlasData
   if (!a || !b || !data) return null
   const d = diffTrees(a, b)
-  const names = (ids: number[]) => ids
+  const named = (ids: number[]) => ids
     .map(id => data.get(id))
-    .filter(n => n && (n.kind === 'notable' || n.kind === 'keystone'))
-    .map(n => n!.name)
-    .sort()
-  return { added: names(d.added), removed: names(d.removed) }
+    .filter((n): n is AtlasNode => !!n && (n.kind === 'notable' || n.kind === 'keystone'))
+    .sort((x, y) => x.name.localeCompare(y.name))
+  return { added: named(d.added), removed: named(d.removed) }
 })
 </script>
 
@@ -392,21 +454,69 @@ const diff = computed(() => {
 }
 .slots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 .slot {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 3px 6px;
   border: 1px solid var(--w-line);
   border-radius: var(--w-r-sm);
   background: var(--w-panel-2);
-  text-align: center;
 }
+.artBtn { flex: none; display: inline-flex; border-radius: var(--w-r-sm); }
+.artBtn:hover > span, .artBtn[aria-expanded="true"] > span { outline: 1px solid var(--w-accent); }
+.threadName { flex: 1; min-width: 0; }
+.step {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--w-line-strong);
+  border-radius: var(--w-r-sm);
+}
+.step button { width: 20px; height: 20px; display: grid; place-items: center; color: var(--w-dim); font-size: calc(10px * var(--w-text-scale, 1)); }
+.step button:hover:not(:disabled) { color: var(--w-fg); }
+.step button:disabled { opacity: 0.35; }
+.step b {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--w-fg);
+  border-left: 1px solid var(--w-line);
+  border-right: 1px solid var(--w-line);
+}
+.cost { min-width: 3.5rem; justify-content: flex-end; }
+.picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--w-line-strong);
+  border-radius: var(--w-r-sm);
+  background: var(--w-panel-solid-base);
+}
+/* Long names (Ultimatum, Expedition) stay inside their cell. */
+.pick > span { max-width: 100%; font-size: var(--w-fs-xs); }
+.pick {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 0;
+  border-radius: var(--w-r-sm);
+  font-size: var(--w-fs-caps);
+  color: var(--w-dim);
+}
+.pick:hover:not(:disabled) { background: var(--w-line-soft); color: var(--w-fg); }
+.pick:disabled { opacity: 0.4; cursor: default; }
+.pickOn { color: var(--w-accent); background: var(--w-panel-2); }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding-top: 2px; }
+.folderChip { max-width: 11rem; gap: 4px; }
+.headEnd { font-family: var(--w-body); font-size: var(--w-fs-sm); letter-spacing: 0; }
+.toolIcon { width: 16px; height: 16px; }
 .empty {
   justify-content: center;
   border-style: dashed;
@@ -415,9 +525,7 @@ const diff = computed(() => {
 }
 button.empty:hover { color: var(--w-fg); }
 .drop {
-  position: absolute;
-  top: 0;
-  right: 0;
+  flex: none;
   visibility: hidden;
 }
 .slot:hover .drop, .slot:focus-within .drop { visibility: visible; }

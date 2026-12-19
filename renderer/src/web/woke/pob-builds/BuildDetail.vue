@@ -1,11 +1,23 @@
 <template>
   <WPanel :title="entry.name" size-key="detail" width="30rem" max-height="70vh">
+    <!-- Not the build in use: a small "preview" by the name, and Use build glows (Guy's round 2 pick). -->
+    <template #title>{{ entry.name }}<span v-if="!isActive" :class="$style.preview" data-build-preview :title="useHint">preview</span></template>
+    <template v-if="readError" #banner>
+      <!-- The read failed: the detail stays at its size, with a way back. -->
+      <WBanner data-build-read-error>
+        Couldn't read this build <span class="w-dim text-xs" :class="$style.errWords">{{ readError }}</span>
+        <template #actions>
+          <WButton size="sm" @click="emit('retry')">Try again</WButton>
+          <WButton size="sm" variant="ghost" icon="fas fa-external-link-alt" @click="run(pobApi.open(config, entry.relPath))">Open in PoB</WButton>
+        </template>
+      </WBanner>
+    </template>
     <template #actions>
       <button @click="emit('close')" class="w-icon-btn" title="Close"><i class="fas fa-times" /></button>
     </template>
     <template #toolbar>
       <WButton size="sm" :variant="isActive ? 'default' : 'primary'" :icon="isActive ? 'fas fa-check-circle' : undefined" :disabled="isActive"
-        :title="isActive ? 'Other windows use this build' : 'Make other windows use this build'" @click="setActive">{{ isActive ? 'In use' : 'Use build' }}</WButton>
+        :class="{ [$style.glow]: !isActive }" :title="useHint" data-build-use @click="setActive">{{ isActive ? 'In use' : 'Use build' }}</WButton>
       <WButton size="sm" icon="fas fa-external-link-alt" @click="run(pobApi.open(config, entry.relPath))">Open in PoB</WButton>
       <WButton v-if="trees.length" size="sm" icon="fas fa-project-diagram" aria-label="Passive tree" title="This loadout's passive tree" @click="emit('tree', loadout?.tree?.title ?? trees[0].title)" />
       <WButton size="sm" variant="ghost" icon="fas fa-ellipsis-h" title="More" @click="moreMenu" />
@@ -19,16 +31,44 @@
     </template>
 
     <div :class="$style.body">
-      <WEmpty v-if="!details" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
+      <!-- Loading: grey bars where the numbers, the loadout and the gem links land, so nothing jumps. -->
+      <div v-if="!details && !readError" :class="$style.placeholder" aria-busy="true" aria-label="Loading" data-build-loading>
+        <div :class="$style.stats"><span v-for="i in 5" :key="i" :class="$style.phStat"><span :class="$style.bar" /><span :class="[$style.bar, $style.barSm]" /></span></div>
+        <div :class="$style.phChips"><span v-for="i in 3" :key="i" :class="[$style.bar, $style.phChip]" /></div>
+        <WSkeleton :rows="6" :value="false" />
+      </div>
       <div v-if="oldTree" class="text-xs" style="color: var(--w-warn);">{{ oldTree }}</div>
 
       <div v-if="statCells.length" :class="$style.stats" :title="details?.statsSet ? `Saved in PoB for ${details.statsSet}` : 'Saved in PoB'">
-        <div v-for="c in statCells" :key="c.label" :class="$style.stat">
-          <span class="w-num" :style="c.tone ? { color: `var(--w-${c.tone})` } : undefined">{{ c.value }}</span>
-          <span class="w-faint text-xs">{{ c.label }}</span>
+        <div v-for="c in statCells" :key="c.label" :class="$style.stat" :data-stat="c.label">
+          <span v-if="c.res" class="w-num">
+            <template v-for="(r, i) in c.res" :key="r.ele"><template v-if="i"><span class="w-faint"> / </span></template><span class="w-ele" :data-ele="r.ele"
+              :class="{ [$style.short]: r.value < RES_CAP }" :title="r.value < RES_CAP ? `${r.name} ${r.value}%: under ${RES_CAP}%` : `${r.name} ${r.value}%`">{{ r.value }}</span></template>
+          </span>
+          <span v-else class="w-num" :class="{ 'w-ele': c.ele }" :data-ele="c.ele">{{ c.value }}</span>
+          <span :class="$style.statLabel">{{ c.label }}</span>
         </div>
         <div v-if="statsElsewhere" :class="$style.statsFor" class="w-faint text-xs">Saved for {{ details?.statsSet }}</div>
       </div>
+
+      <!-- The loadout: one segmented strip per kind, the set in use lit. The mark at its start says how it was
+           chosen: an arrow while it follows your level, a pin once picked by hand (click the pin to follow again). -->
+      <template v-if="details && (tab === 'leveling' || tab === 'gear')">
+        <div v-for="row in setChips" :key="row.label" :class="$style.stripRow" data-loadout-strip>
+          <span v-if="row.label" :class="$style.stripLabel">{{ row.label }}</span>
+          <div :class="$style.strip" role="group" :aria-label="row.label || 'Loadout'">
+            <button v-if="row.mode === 'pin'" type="button" :class="[$style.mode, $style.pinned]" :title="row.modeHint" data-loadout-mode="pin" @click="row.unpick()">
+              <i class="fas fa-thumbtack" />
+            </button>
+            <span v-else-if="row.mode === 'level'" :class="$style.mode" :title="row.modeHint" data-loadout-mode="level"><i class="fas fa-level-up-alt" /></span>
+            <button v-for="(c, i) in row.chips" :key="i" type="button" :class="[$style.seg, { [$style.segOn]: c.active }]" :aria-pressed="c.active" :title="c.hint"
+              @click="c.choose()">{{ c.title }}</button>
+          </div>
+          <button v-if="canUnlink && row.first" type="button" class="w-icon-btn" :class="{ 'w-icon-btn--on': linked }" data-loadout-link
+            :title="linked ? 'Gems and gear move together. Click to pick them apart' : 'Gems and gear are picked apart. Click to move them together'"
+            :aria-pressed="linked" @click="toggleLinked"><i class="fas" :class="linked ? 'fa-link' : 'fa-unlink'" /></button>
+        </div>
+      </template>
 
       <!-- Leveling -->
       <template v-if="details && tab === 'leveling'">
@@ -36,17 +76,6 @@
           <template v-if="level != null">Level {{ level }}<template v-if="act != null && act <= 10"> · Act {{ act }}</template></template>
           <template v-else>Level unknown: Campaign reads it from Client.txt.</template>
         </div>
-        <div v-for="row in setChips" :key="row.label" class="flex flex-wrap items-center gap-1 pt-1">
-          <WChip v-if="canUnlink && row.first" clickable :active="linked" :title="linked ? 'Gems and gear move together. Click to pick them apart' : 'Gems and gear are picked apart. Click to move them together'" @click="toggleLinked">
-            <i class="fas text-xs" :class="linked ? 'fa-link' : 'fa-unlink'" /><template v-if="!linked"> {{ row.label }}</template>
-          </WChip>
-          <span v-else-if="row.label" class="w-faint text-xs">{{ row.label }}</span>
-          <WChip v-if="pick && row.first" clickable :title="AUTO_HINT" @click="clearPick">Auto</WChip>
-          <WChip v-for="(c, i) in row.chips" :key="i" clickable :active="c.active" :title="c.hint" @click="c.choose()">
-            <i v-if="pick && c.active" class="fas fa-thumbtack text-xs" /> {{ c.title }}<span v-if="c.active" class="w-accent"> · now</span>
-          </WChip>
-        </div>
-        <div v-if="!isActive" class="pt-1 text-xs" style="color: var(--w-warn);">Other windows use your active build. Press Use build to use this loadout there.</div>
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
           :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
         <!-- Two views of the build's gems: its skills with their supports, or the list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). -->
@@ -54,9 +83,9 @@
         <template v-if="gemView === 'skills' || !hasGemList">
         <div :class="$style.heading" class="flex items-center">
           <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
-          <button v-if="personalOn && character" type="button" class="w-chip ml-auto normal-case tracking-normal w-focusable" :class="[$style.mineToggle, { on: config.characterGemMarks === true }]"
+          <WChip v-if="personalOn && character" clickable class="ml-auto normal-case tracking-normal" :active="config.characterGemMarks === true" data-gem-mine
             :aria-pressed="config.characterGemMarks === true" :title="config.characterGemMarks === true ? 'Hide the marks for your character\'s gems' : 'Show your level beside gems where yours is lower or missing'"
-            @click="toggleGemMarks">● Mine</button>
+            @click="toggleGemMarks"><i class="fas fa-user text-xs" /> Mine</WChip>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
           <!-- PoE 2 with no item named: no row of its own, the pin sits on the skill line. -->
@@ -83,15 +112,15 @@
 
         <div v-if="!poe2" :class="$style.heading" class="flex">
           <span>Gems by campaign order</span>
-          <span class="ml-auto normal-case tracking-normal">{{ canTick ? 'click a gem once you have it' : '' }}</span>
+          <span v-if="canTick" class="ml-auto w-num normal-case tracking-normal" :class="$style.gotCount" data-gems-got title="Gems you have, of this list">{{ gotOf(gems) }}</span>
         </div>
         <template v-for="grp in gemGroups" :key="grp.key">
         <div v-if="grp.newAct" :class="$style.actRule">{{ grp.act != null ? `Act ${grp.act}` : 'Trade or drop' }}</div>
         <div v-if="grp.quest" :class="$style.quest">{{ grp.quest }}</div>
         <button v-for="g in grp.gems" :key="g.name" :class="[$style.gemRow, { [$style.later]: g.when === 'later' || got.includes(g.name) }]"
-          :disabled="!canTick" @click="toggleGot(g.name)">
+          :disabled="!canTick" :aria-pressed="canTick ? got.includes(g.name) : undefined" @click="toggleGot(g.name)">
           <span class="w-num w-faint text-xs" :class="$style.lvl">{{ g.requiredLevel }}</span>
-          <i v-if="got.includes(g.name)" class="fas fa-check text-xs w-up" />
+          <span v-if="canTick" :class="[$style.tick, { [$style.ticked]: got.includes(g.name) }]" aria-hidden="true"><i v-if="got.includes(g.name)" class="fas fa-check" /></span>
           <GemName :class="$style.gemName" :name="g.name" :struck="got.includes(g.name)" :note="gemNote(g)" />
           <span v-if="g.when === 'soon' && !got.includes(g.name)" class="w-accent text-xs whitespace-nowrap">soon</span>
           <span class="ml-auto w-dim text-xs w-trunc" :class="$style.src" :title="g.source ?? 'Not sold in the campaign: buy or drop'">{{ g.npc ? `${g.reward ? 'Reward' : 'Buy'} · ${g.npc}` : '' }}</span>
@@ -102,14 +131,14 @@
         <template v-if="poe2 && uncutList.length">
           <div :class="$style.heading" class="flex" data-goto-spot="uncut-gems">
             <span>Gems by uncut gem</span>
-            <span class="ml-auto normal-case tracking-normal">{{ canTick ? 'click a gem once you have it' : '' }}</span>
+            <span v-if="canTick" class="ml-auto w-num normal-case tracking-normal" :class="$style.gotCount" data-gems-got title="Gems you have, of this list">{{ gotOf(uncutList.flatMap(x => x.rows)) }}</span>
           </div>
           <template v-for="grp in uncutList" :key="grp.key">
             <div :class="$style.actRule"><span v-if="grp.key !== 'none'" v-item-tip="{ name: grp.title }">{{ grp.title }}</span><template v-else>{{ grp.title }}</template></div>
             <button v-for="g in grp.rows" :key="g.name" :class="[$style.gemRow, { [$style.later]: got.includes(g.name) }]"
-              :disabled="!canTick" @click="toggleGot(g.name)">
+              :disabled="!canTick" :aria-pressed="canTick ? got.includes(g.name) : undefined" @click="toggleGot(g.name)">
               <span class="w-num w-faint text-xs" :class="$style.lvl" :title="g.level != null ? `An ${grp.title} of level ${g.level} or higher cuts it` : undefined">{{ g.level ?? '' }}</span>
-              <i v-if="got.includes(g.name)" class="fas fa-check text-xs w-up" />
+              <span v-if="canTick" :class="[$style.tick, { [$style.ticked]: got.includes(g.name) }]" aria-hidden="true"><i v-if="got.includes(g.name)" class="fas fa-check" /></span>
               <GemName :class="$style.gemName" :name="g.name" :struck="got.includes(g.name)" :note="canTick ? `Click to mark as ${got.includes(g.name) ? 'not got yet' : 'got'}` : undefined" />
               <span v-if="g.note" class="ml-auto w-dim text-xs w-trunc" :class="$style.src">{{ g.note }}</span>
             </button>
@@ -120,17 +149,6 @@
 
       <!-- Gear -->
       <template v-else-if="details && tab === 'gear'">
-        <div v-for="row in setChips" :key="row.label" class="flex flex-wrap items-center gap-1 pt-1">
-          <WChip v-if="canUnlink && row.first" clickable :active="linked" :title="linked ? 'Gems and gear move together. Click to pick them apart' : 'Gems and gear are picked apart. Click to move them together'" @click="toggleLinked">
-            <i class="fas text-xs" :class="linked ? 'fa-link' : 'fa-unlink'" /><template v-if="!linked"> {{ row.label }}</template>
-          </WChip>
-          <span v-else-if="row.label" class="w-faint text-xs">{{ row.label }}</span>
-          <WChip v-if="pick && row.first" clickable :title="AUTO_HINT" @click="clearPick">Auto</WChip>
-          <WChip v-for="(c, i) in row.chips" :key="i" clickable :active="c.active" :title="c.hint" @click="c.choose()">
-            <i v-if="pick && c.active" class="fas fa-thumbtack text-xs" /> {{ c.title }}<span v-if="c.active" class="w-accent"> · now</span>
-          </WChip>
-        </div>
-        <div v-if="!isActive" class="pt-1 text-xs" style="color: var(--w-warn);">Other windows use your active build. Press Use build to use this loadout there.</div>
         <WEmpty v-if="!hasGear" icon="fas fa-tshirt">No items or gems in this set. Add them in PoB to see what to look for.</WEmpty>
 
         <template v-if="layout.main">
@@ -188,25 +206,22 @@
       <template v-else-if="details && tab === 'filter'">
         <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your NeverSink filter.</WEmpty>
         <template v-else>
-          <div class="w-dim pb-1">
-            Rules from the <span class="w-accent">active</span> build go at the top of your saved filter copy.
-            Save in the loot filter editor<template v-if="filterWidget.editorHotkey"> (<WKbd :keys="filterWidget.editorHotkey" />)</template> to write them.
+          <div :class="$style.heading" class="flex items-center gap-1" data-build-filter-head>
+            <span>Loot filter rules</span>
+            <span v-if="!isActive" class="normal-case tracking-normal w-dim" data-build-filter-from :title="useHint">· from {{ activeName || 'no build' }}</span>
+            <WInfo text="Rules from the build in use go at the top of your saved filter copy. Save in the loot filter editor to write them." />
+            <WKbd v-if="filterWidget.editorHotkey" class="ml-auto" :keys="filterWidget.editorHotkey" title="Opens the loot filter editor, where Save writes them" />
           </div>
-          <div v-if="!isActive" class="pb-1" style="color: var(--w-warn);">This isn't the active build; press Use build to use it for the filter.</div>
-          <div v-else-if="skillSets.length > 1" class="w-dim pb-1">Uses {{ shownSet?.title }}<template v-if="shownItemSet && shownItemSet.title !== shownSet?.title"> and {{ shownItemSet.title }}</template>.</div>
+          <div v-if="isActive && skillSets.length > 1" class="w-dim pb-1">Uses {{ shownSet?.title }}<template v-if="shownItemSet && shownItemSet.title !== shownSet?.title"> and {{ shownItemSet.title }}</template>.</div>
           <template v-if="poe2Rules">
-            <div v-for="r in BUILD2_ROWS" :key="r.key" class="flex items-center gap-2 py-1" :data-build2-rule="r.key">
-              <WChip clickable :active="poe2Rules[r.key]" @click="poe2Rules[r.key] = !poe2Rules[r.key]">
-                {{ poe2Rules[r.key] ? 'On' : 'Off' }}
-              </WChip>
+            <div v-for="r in BUILD2_ROWS" :key="r.key" :class="$style.ruleRow" :data-build2-rule="r.key">
               <span>{{ r.label }}</span>
+              <WToggle :model-value="poe2Rules[r.key]" :aria-label="r.label" @update:model-value="poe2Rules[r.key] = $event" />
             </div>
           </template>
-          <div v-for="r in FILTER_ROWS" v-else :key="r.key" class="flex items-center gap-2 py-1">
-            <WChip clickable :active="filterWidget.buildRules[r.key]" @click="filterWidget.buildRules[r.key] = !filterWidget.buildRules[r.key]">
-              {{ filterWidget.buildRules[r.key] ? 'On' : 'Off' }}
-            </WChip>
+          <div v-for="r in FILTER_ROWS" v-else :key="r.key" :class="$style.ruleRow" :data-build-rule="r.key">
             <span>{{ r.label }}</span>
+            <WToggle :model-value="filterWidget.buildRules[r.key]" :aria-label="r.label" @update:model-value="filterWidget.buildRules[r.key] = $event" />
           </div>
         </template>
       </template>
@@ -220,7 +235,7 @@
 
       <!-- Notes -->
       <template v-else-if="details">
-        <div :class="$style.heading" class="flex"><span>Your notes</span><span class="ml-auto normal-case tracking-normal">kept by this app, not in the build file</span></div>
+        <div :class="$style.heading" class="flex items-center gap-1"><span>Your notes</span><WInfo text="Kept by this app, not in the build file: PoB rewrites the whole file when it saves." /></div>
         <textarea :value="myNotes" :class="['w-field', $style.myNotes]" spellcheck="false" rows="4"
           placeholder="What to buy next, what to swap at which act…" @input="editNotes" @blur="saveNotes" />
         <div :class="$style.heading">Regex</div>
@@ -236,7 +251,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, inject, onBeforeUnmount, provide, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { WPanel, WButton, WEmpty, WTabs, WChip, WKbd, WSegmented, openMenu } from '../ui'
+import { WPanel, WButton, WEmpty, WTabs, WChip, WKbd, WSegmented, WBanner, WInfo, WSkeleton, WToggle, openMenu } from '../ui'
 import { openMegalo } from '../megalo/open'
 import { openForbidden } from '../forbidden/open'
 import { buildRegexFolder } from '../regex-library/folder-names'
@@ -269,8 +284,8 @@ import { gemsPin, groupKey, nextPin, slotPin } from './build-pins'
 import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } from './gems'
 import type { NextGem } from './gems'
 import {
-  allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
-  buildDps, gearChange, gemChange, nextSet, realSets, relevantGems, shortNumber, skillSetsOf, slotLabel, treeStep
+  RES_CAP, statCellsOf, allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
+  gearChange, gemChange, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -285,8 +300,10 @@ const props = defineProps<{
   config: PobBuildsWidget
   entry: PobBuildEntry
   details: PobDetails | null
+  // The build file couldn't be read: the detail shows it with Try again.
+  readError?: string
 }>()
-const emit = defineEmits<{ (e: 'close'): void, (e: 'tree' | 'compare' | 'tree-character', value: string): void }>()
+const emit = defineEmits<{ (e: 'close' | 'retry'): void, (e: 'tree' | 'compare' | 'tree-character', value: string): void }>()
 
 const build = useActiveBuild()
 const level = build.level
@@ -318,6 +335,15 @@ const isActive = computed(() => props.config.activeBuild === props.entry.relPath
 const followers = computed(() => Object.entries(props.config.followChars)
   .filter(([, rel]) => rel === props.entry.relPath).map(([name]) => name))
 const followsMe = computed(() => props.config.followChars[charName.value] === props.entry.relPath)
+
+// The build in use now, by its file name.
+const activeName = computed(() => props.config.activeBuild?.split('/').pop()?.replace(/\.xml$/i, '') ?? '')
+// Use build's hover: what it switches, and the build in use now.
+const useHint = computed(() => {
+  if (isActive.value) return 'Other windows use this build'
+  const now = activeName.value
+  return `Preview: other windows use ${now ? `"${now}"` : 'no build'}. Use build to make them use this one`
+})
 
 function setActive () {
   props.config.activeBuild = props.entry.relPath
@@ -358,21 +384,7 @@ const statsElsewhere = computed(() => {
 const statCells = computed(() => {
   const st = props.details?.stats
   if (!st) return []
-  const cells: Array<{ label: string, value: string, tone?: 'up' | 'warn' }> = []
-  const dps = buildDps(st)
-  if (dps) cells.push({ label: 'DPS', value: shortNumber(dps) })
-  if (st.Life && st.Life > 1) cells.push({ label: 'life', value: shortNumber(st.Life) })
-  if (st.EnergyShield) cells.push({ label: 'ES', value: shortNumber(st.EnergyShield) })
-  if (st.TotalEHP) cells.push({ label: 'EHP', value: shortNumber(st.TotalEHP) })
-  const res = [st.FireResist, st.ColdResist, st.LightningResist]
-  if (res.every(r => r != null)) {
-    cells.push({
-      label: 'res',
-      value: res.join(' / '),
-      tone: res.every(r => (r as number) >= 75) ? 'up' : 'warn'
-    })
-  }
-  return cells
+  return statCellsOf(st)
 })
 
 function toggleFollow () {
@@ -394,7 +406,6 @@ function toggleFollow () {
 // ---- loadout: saved per build, so the campaign card, the price check and
 // the filter rules see the same sets as this panel ----
 
-const AUTO_HINT = 'Go back to following your level'
 const pick = computed<LoadoutPick | undefined>(() => props.config.loadouts[props.entry.relPath])
 const loadout = computed(() => props.details ? loadoutOf(props.details, level.value, act.value, pick.value) : null)
 
@@ -530,6 +541,11 @@ function gemNote (g: NextGem): string {
   return `${source}\nClick to mark as ${got.value.includes(g.name) ? 'not got yet' : 'got'}`
 }
 
+// "3 / 14": gems of the list you have.
+function gotOf (list: Array<{ name: string }>): string {
+  return `${list.filter(g => got.value.includes(g.name)).length} / ${list.length}`
+}
+
 function toggleGot (name: string) {
   const state = campaignState.value
   if (!state) return
@@ -575,6 +591,26 @@ function toggleLinked () {
   saveConfig()
 }
 
+type LoadoutChip = { title: string, active: boolean, hint: string, choose: () => void }
+type LoadoutRow = { label: string, first: boolean, chips: LoadoutChip[], mode: 'pin' | 'level' | null, modeHint: string, unpick: () => void }
+
+// The strip's mark: a pin when this kind was picked by hand (click it to
+// follow your level again), an arrow while it follows your level.
+function modeOf (kind: 'both' | keyof LoadoutPick): Pick<LoadoutRow, 'mode' | 'modeHint' | 'unpick'> {
+  const p = pick.value
+  // One strip for both kinds (or only one kind has sets): any pick shows,
+  // a leftover half included.
+  const byHand = kind === 'both' || !canUnlink.value || linked.value ? Boolean(p) : Boolean(p?.[kind])
+  if (byHand) {
+    // Like the old Auto chip: the whole loadout follows your level again.
+    return { mode: 'pin', modeHint: 'Picked by hand. Click to follow your level again', unpick: clearPick }
+  }
+  const part = kind === 'itemSet' ? loadout.value?.itemSet : loadout.value?.skillSet
+  return part?.byStage
+    ? { mode: 'level', modeHint: 'Follows your level. Click a set to keep it', unpick: () => {} }
+    : { mode: null, modeHint: '', unpick: () => {} }
+}
+
 const setChips = computed(() => {
   const skills = skillSets.value
   const items = itemSets.value
@@ -593,12 +629,15 @@ const setChips = computed(() => {
     hint: pickHint(set === shownItemSet.value, pick.value?.itemSet === set.title, loadout.value?.itemSet?.byStage),
     choose: () => chooseItemSet(set.title)
   }))
-  const rows: Array<{ label: string, first: boolean, chips: typeof skillChips }> = []
+  const rows: LoadoutRow[] = []
   if (together) {
-    if (skills.length > 1 || items.length > 1) rows.push({ label: '', first: true, chips: skills.length > 1 ? skillChips : itemChips })
+    if (skills.length > 1 || items.length > 1) {
+      const kind = skills.length > 1 && items.length > 1 ? 'both' : skills.length > 1 ? 'skillSet' : 'itemSet'
+      rows.push({ label: '', first: true, chips: skills.length > 1 ? skillChips : itemChips, ...modeOf(kind) })
+    }
   } else {
-    if (skills.length > 1) rows.push({ label: 'Gems', first: true, chips: skillChips })
-    if (items.length > 1) rows.push({ label: 'Gear', first: !rows.length, chips: itemChips })
+    if (skills.length > 1) rows.push({ label: 'Gems', first: true, chips: skillChips, ...modeOf('skillSet') })
+    if (items.length > 1) rows.push({ label: 'Gear', first: !rows.length, chips: itemChips, ...modeOf('itemSet') })
   }
   // A tree named unlike the gem set in use (a build with its own tree
   // titles, or a set picked apart): its own row says which, and opens it.
@@ -606,6 +645,9 @@ const setChips = computed(() => {
     rows.push({
       label: 'Tree',
       first: !rows.length,
+      mode: null,
+      modeHint: '',
+      unpick: () => {},
       chips: trees.value.map(t => ({
         title: t.title,
         active: t === loadout.value?.tree,
@@ -724,7 +766,86 @@ function run (p: Promise<unknown>) {
   line-height: 1.4;
   font-size: var(--w-fs-md);
 }
-.mineToggle { cursor: pointer; }
+.preview {
+  margin-left: 6px;
+  font-size: var(--w-fs-xs);
+  font-family: var(--w-caps-face);
+  color: var(--w-faint);
+  letter-spacing: 0.04em;
+}
+/* Use build while you preview another build: a soft gold glow. */
+.glow { box-shadow: 0 0 0 1px var(--w-accent), 0 0 10px color-mix(in srgb, var(--w-accent) 55%, transparent); }
+.errWords { margin-left: 4px; overflow-wrap: anywhere; }
+.statLabel {
+  font-size: var(--w-fs-caps);
+  font-family: var(--w-caps-face);
+  font-variant: small-caps;
+  color: var(--w-faint);
+}
+/* A resist under the cap: underlined in warning yellow. */
+.short { text-decoration: underline 2px var(--w-warn); text-underline-offset: 3px; }
+.placeholder { display: flex; flex-direction: column; gap: 6px; }
+.bar {
+  display: block;
+  height: 10px;
+  border-radius: var(--w-r-sm);
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+.phStat { display: flex; flex-direction: column; gap: 4px; width: 3rem; }
+.phStat .bar { height: 12px; }
+.phStat .barSm { height: 7px; width: 60%; }
+.phChips { display: flex; gap: 4px; }
+.phChip { width: 4.5rem; height: 18px; }
+/* The loadout strip: joined segments, the set in use lit gold. */
+.stripRow { display: flex; align-items: center; gap: 6px; padding-top: 4px; min-width: 0; }
+.stripLabel { font-size: var(--w-fs-caps); font-family: var(--w-caps-face); color: var(--w-faint); width: 2.6rem; flex: none; }
+.strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  border: 1px solid var(--w-line-strong);
+  border-radius: var(--w-r-sm);
+  overflow: hidden;
+  background: var(--w-panel-2);
+}
+.mode {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; flex: none;
+  font-size: calc(10px * var(--w-text-scale, 1));
+  color: var(--w-dim);
+  border-right: 1px solid var(--w-line-strong);
+}
+.pinned { color: var(--w-accent); cursor: pointer; }
+.pinned:hover { background: var(--w-line-soft); }
+.seg {
+  padding: 2px 9px;
+  font-size: var(--w-fs-sm);
+  color: var(--w-dim);
+  white-space: nowrap;
+  border-right: 1px solid var(--w-line-soft);
+}
+.seg:last-child { border-right: 0; }
+.seg:hover { color: var(--w-fg); background: var(--w-line-soft); }
+.segOn, .segOn:hover {
+  color: var(--w-accent-fg, #1a1208);
+  background: var(--w-accent);
+  box-shadow: inset 0 0 6px color-mix(in srgb, #fff 25%, transparent);
+}
+.gotCount { color: var(--w-dim); }
+.tick {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 12px; height: 12px;
+  border: 1px solid var(--w-line-strong);
+  border-radius: 2px;
+  font-size: calc(8px * var(--w-text-scale, 1));
+  color: var(--w-accent-fg, #1a1208);
+}
+.ticked { background: var(--w-up); border-color: var(--w-up); }
+.ruleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--w-line-soft); }
 .heading {
   padding: 8px 0 2px;
   font-size: var(--w-fs-caps);

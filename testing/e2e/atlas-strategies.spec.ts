@@ -199,7 +199,7 @@ test('unsaved changes: a gold frame and label on the tree, and closing asks firs
   test.setTimeout(90_000)
   const atlas = await bootAtlas(overlay, await smallTreeLink())
   await takeAPassive(overlay, atlas)
-  await expect(atlas.getByTitle('Tree changes not saved')).toBeVisible()
+  await expect(atlas.locator('[data-unsaved]')).toBeVisible()
   await overlay.snap('unsaved tree: gold frame and a label with Save')
 
   // Hiding the tree asks; Keep editing leaves it as it was.
@@ -245,7 +245,7 @@ test('the tree button in the loadout asks too, and an answered draft isn\'t aske
   await atlas.getByTitle('Hide the tree').last().click()
   await dialog.getByRole('button', { name: 'Hide without saving' }).click()
   await expect(atlas.getByText(/\d+ \/ \d+ points/)).toHaveCount(0)
-  await expect(atlas.getByTitle('Tree changes not saved')).toBeVisible()
+  await expect(atlas.locator('[data-unsaved]')).toBeVisible()
   await atlas.getByTitle(/Show the tree/).first().click()
   await expect(atlas.getByTitle("The tree has changes you haven't saved")).toBeVisible()
   // Same draft, already answered: hides without asking.
@@ -273,7 +273,16 @@ test('Threads, regexes in the library, and importing a guide', async ({ overlay,
   const atlas = await bootAtlas(overlay, '')
   await expect(atlas.getByText('Threads per map')).toBeVisible()
   await atlas.getByRole('button', { name: /Add a Thread/ }).click()
-  await expect(atlas.locator('select').filter({ hasText: 'Ritual' })).toHaveCount(2)
+  const slots = atlas.locator('[data-thread-slot]')
+  await expect(slots).toHaveCount(2)
+  await expect(slots.nth(1)).toContainText('Ritual Thread')
+  // Clicking a Thread's art picks another type; types other slots use are faded.
+  await slots.nth(1).getByRole('button', { name: /Pick another/ }).click()
+  await expect(atlas.getByRole('option', { name: /Breach/ })).toBeDisabled()
+  await overlay.snap('the Thread type picker')
+  await atlas.getByRole('option', { name: /Legion/ }).click()
+  await expect(slots.nth(1)).toContainText('Legion Thread')
+  await expect(atlas.getByRole('listbox')).toHaveCount(0)
 
   // A regex lands in the Regex library under the strategy's folder.
   await atlas.getByTitle('Add a regex').click()
@@ -292,7 +301,7 @@ test('Threads, regexes in the library, and importing a guide', async ({ overlay,
   await atlas.locator('select').first().selectOption('Leaguestart')
   await atlas.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(atlas.locator('[data-w-panel]').filter({ hasText: 'Threads per map' }).getByText('Ritual farm', { exact: true })).toBeVisible()
-  await expect(atlas.locator('select').filter({ hasText: 'Ritual' }).first()).toHaveValue('Ritual')
+  await expect(atlas.locator('[data-thread-slot]').first()).toContainText('Ritual Thread')
   await overlay.snap('imported a guide into Leaguestart')
 })
 
@@ -502,8 +511,9 @@ test('a strategy shows what Net worth runs of its name earned', async ({ overlay
   const rate = atlas.getByTitle('Net worth: 3 runs of this name')
   await expect(rate).toBeVisible()
   await expect(rate).toContainText('/h')
-  await expect(atlas.getByText('Your results:')).toBeVisible()
-  await expect(atlas.getByText('over 41 maps · 1 fight')).toBeVisible()
+  await expect(atlas.locator('[data-results]')).toBeVisible()
+  await expect(atlas.locator('[data-result="count"]')).toHaveText('41 maps · 1 fight')
+  await expect(atlas.locator('[data-result="hour"]')).toContainText('/h')
   await overlay.snap('atlas strategy results from Net worth runs')
 })
 
@@ -516,13 +526,13 @@ test("What's new's Show me opens the strategy with runs and flashes its results"
   }))
   // Alch and go is open and has no runs: it says where results come from.
   const atlas = await bootAtlas(overlay, '', { selectedId: 2, whatsNew: ['atlas-results-from-runs'] })
-  await expect(atlas.locator('[data-goto-spot="results"]')).toContainText('none yet')
+  await expect(atlas.locator('[data-goto-spot="results"] [data-result="none"]')).toBeVisible()
   await expect(atlas.getByTitle('Net worth: 3 runs of this name')).toBeVisible()
   const icon = overlay.dockIcon('whats-new')
   await icon.click()
   await overlay.page.mouse.move(5, 5)
   await icon.locator('[data-whats-new-line]').getByRole('button', { name: 'Show me' }).click()
   const results = atlas.locator('[data-goto-spot="results"]')
-  await expect(results).toContainText('over 41 maps · 1 fight')
+  await expect(results).toContainText('41 maps · 1 fight')
   await expect(results).toHaveAttribute('data-goto-flashed', '')
 })

@@ -1,7 +1,9 @@
 <template>
   <!-- Tonight's card: on the dock and on top of Session analytics. -->
   <NightCard v-if="shown" :story="shown.story" :live="shown.live" :farm="farmOf(shown.story)" :title="shown.live ? 'This session' : nightTitle(shown.story)"
-    :pickable="pickable" :selected="selected" @pick="emit('pick', $event)" />
+    :pickable="pickable" :selected="selected" @pick="emit('pick', $event)">
+    <template v-if="$slots.head" #head><slot name="head" /></template>
+  </NightCard>
 </template>
 
 <script setup lang="ts">

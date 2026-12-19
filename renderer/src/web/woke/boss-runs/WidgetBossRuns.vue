@@ -48,8 +48,8 @@
           <div class="w-group-label">Profitable now</div>
           <WListItem v-for="r in ranked.good" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
             <span class="flex justify-between gap-2 w-full min-w-0">
-              <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span><WChip v-if="r.estimated" title="Uses estimated drop chances, not measured kills">estimate</WChip></span>
-              <span :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span></span>
+              <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
+              <span :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
             </span>
             <template #sub>{{ subline(r) }}</template>
           </WListItem>
@@ -58,8 +58,8 @@
             <div class="w-group-label">Losing money</div>
             <WListItem v-for="r in ranked.losing" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
               <span class="flex justify-between gap-2 w-full min-w-0">
-                <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span><WChip v-if="r.estimated" title="Uses estimated drop chances, not measured kills">estimate</WChip></span>
-                <span class="w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span></span>
+                <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
+                <span class="w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
               </span>
               <template #sub>{{ subline(r) }}</template>
             </WListItem>
@@ -85,19 +85,21 @@
             <span :class="$style.bossName" class="grow w-trunc">{{ sel.boss.name }}</span>
             <WChip v-if="sel.boss.source?.kills" :class="sel.boss.source.kills >= 1000 ? 'w-up' : ''">{{ sel.boss.source.kills.toLocaleString() }} community kills</WChip>
             <WChip v-if="sel.kills">{{ sel.kills }} of my kills</WChip>
-            <label v-if="isNightmare(sel.boss)" class="flex items-center gap-1 w-dim text-sm" title="Uber fragments the boss drops a kill. More with higher Atlas Drops on the map.">Fragments a kill
-              <input class="w-input" :value="fragsPerKill" :class="$style.input" style="width: 3rem;" inputmode="decimal"
-                @change="setFragsPerKill(($event.target as HTMLInputElement).value, $event)">
-            </label>
-            <label class="flex items-center gap-1 w-dim text-sm">Run time
-              <input class="w-input" :value="formatRunTime(sel.runSeconds)" :class="$style.input" style="width: 4rem;" title="m:ss, or minutes"
-                @change="setRunTime(sel.boss.id, ($event.target as HTMLInputElement).value, $event)">
-            </label>
           </div>
-          <div :class="$style.hero">
+          <!-- Run time sits beside Per hour, which it drives; Fragments a kill
+               beside Loot / run (Guy's pick b4). Click to type, wheel to step. -->
+          <div :class="$style.hero" :style="{ gridTemplateColumns: `repeat(${isNightmare(sel.boss) ? 6 : 5}, minmax(0, 1fr))` }">
             <div><div :class="$style.k">Entry</div><div :class="$style.big"><WPrice :chaos="sel.entryMissing.length ? null : sel.entry" :divine="divine" /></div></div>
             <div><div :class="$style.k">Loot / run</div><div :class="$style.big"><WPrice :chaos="sel.hasRates ? sel.loot : null" :divine="divine" /></div></div>
+            <div v-if="isNightmare(sel.boss)" data-frags-cell><div :class="$style.k" title="Fragments a kill" style="white-space: nowrap;">Frags / kill <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" /></div>
+              <div :class="$style.big"><SetCell :text="String(fragsPerKill)" label="Fragments a kill" step-word="±0.5"
+                title="Uber fragments the boss drops a kill. More with higher Atlas Drops on the map."
+                @set="setFragsPerKill" @step="cfg.nightmareFrags = stepFrags(fragsPerKill, $event)" /></div></div>
             <div><div :class="$style.k">Profit / run</div><div :class="[$style.big, sel.profit >= 0 ? 'w-up' : 'w-down']"><WPrice :chaos="sel.ready ? sel.profit : null" :divine="divine" /></div></div>
+            <div data-run-time-cell><div :class="$style.k">Run time <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" /></div>
+              <div :class="$style.big"><SetCell :text="formatRunTime(sel.runSeconds)" label="Run time" :step-word="`±${RUN_STEP_S} s`"
+                title="Run time, as m:ss or minutes"
+                @set="setRunTime(sel.boss.id, $event)" @step="cfg.runSeconds[sel.boss.id] = stepRunTime(sel.runSeconds, $event)" /></div></div>
             <div><div :class="$style.k">Per hour</div><div :class="[$style.big, sel.perHour >= 0 ? 'w-up' : 'w-down']"><WPrice :chaos="sel.ready ? sel.perHour : null" :divine="divine" /></div></div>
           </div>
           <div style="padding: 0 var(--w-pad);">
@@ -122,7 +124,9 @@
                       <span v-if="!d.included && !d.tooRare" class="w-line-tag">left out</span>
                       <WChip v-if="d.tooRare" :title="`Rarer than 1 in ${cfg.plannedRuns} runs`">rare</WChip>
                     </span>
-                    <span class="text-right w-num" :class="d.rateSource === 'community' ? 'w-dim' : d.rateSource === 'none' ? 'w-faint' : d.rateSource === 'estimate' ? '' : 'w-accent'" :style="d.rateSource === 'estimate' ? 'color: var(--w-warn);' : ''" :title="rateTitle(d.rateSource)">{{ d.chance == null ? '?' : (d.rateSource === 'estimate' ? '~' : '') + pct(d.chance) }}</span>
+                    <!-- Where the chance comes from: a glyph and a colour, the words in the tip (pick b2). -->
+                    <span class="w-num" :class="[$style.chance, $style['tone-' + rateCue(d.rateSource).tone]]" :title="rateCue(d.rateSource).words"
+                      data-tip-acts="click:Change it in Rates &amp; sources" :data-rate-source="d.rateSource" @click="tab = 'rates'"><span :class="$style.src" aria-hidden="true"><i v-if="rateCue(d.rateSource).icon" :class="rateCue(d.rateSource).icon" /><template v-else-if="d.chance != null">{{ rateCue(d.rateSource).glyph }}</template></span>{{ d.chance == null ? '?' : pct(d.chance) }}</span>
                     <span class="flex items-center justify-end gap-1">
                       <WChip v-if="d.priceMode && pricing !== d.name" clickable :active="d.priceMode === 'custom'" :title="spreadTitle(d)" @click="editing = editing === d.name ? null : d.name">{{ modeLabel(d) }}</WChip>
                       <WChip v-else-if="d.priceSource === 'trade' && pricing !== d.name" :title="`poe.ninja doesn't list this. Price from ${d.listings} instant buyouts on trade.`">trade</WChip>
@@ -147,19 +151,15 @@
                     <WButton size="sm" icon="fas fa-external-link-alt" @click="openUnidSearch(editingRow.name)">Unidentified on trade</WButton>
                   </div>
                   </template>
-                  <div v-if="sel.excluded" class="text-xs w-dim" style="padding: 6px var(--w-pad) 0;">{{ sel.excluded }} {{ sel.excluded === 1 ? 'drop' : 'drops' }} left out of the loot<template v-if="cfg.plannedRuns"> (rarer than 1 in {{ cfg.plannedRuns }} runs, or switched off)</template>.</div>
-                  <div v-if="sel.entryMissing.length" class="text-xs" style="padding: 6px var(--w-pad) 0; color: var(--w-warn);">No price for {{ sel.entryMissing.join(', ') }}. Profit is hidden. <button type="button" class="w-accent hover:underline" @click="cfg.ownEntry = true">Count the entry as free</button></div>
-                  <div class="text-xs w-faint flex items-center gap-2" style="padding: 6px var(--w-pad) 0;">
-                    <span v-if="sel.kills >= OWN_RATE_KILLS">Using your own drop rates from {{ sel.kills }} logged kills</span>
-                    <span v-else-if="sel.boss.source">Rates: {{ sel.boss.source.label }} · {{ sel.kills }} of {{ OWN_RATE_KILLS }} kills</span>
-                    <WInfo v-if="(sel.kills < OWN_RATE_KILLS && sel.boss.source) || sel.unrated" :text="[
-                      sel.kills < OWN_RATE_KILLS && sel.boss.source ? `Your own rates take over after ${OWN_RATE_KILLS} logged kills.` : '',
-                      sel.unrated ? '? has no known drop rate and counts as 0. Log kills or type a rate under Rates & sources.' : ''
-                    ].filter(Boolean).join('\n\n')" />
+                  <!-- The notes under the table as one chip row: each chip short, its
+                       sentence in the tip, an action a click on it (Guy's pick b1). -->
+                  <div v-if="notes.length" :class="$style.notes" data-boss-notes>
+                    <WChip v-for="n in notes" :key="n.key" :clickable="!!n.act" :class="n.warn ? $style.warnChip : ''" :title="n.tip"
+                      :data-tip-acts="n.act ? `click:${n.act.label}` : undefined" :data-note="n.key" :data-testid="n.key === 'varies' ? 'boss-varies-drops' : undefined"
+                      @click="n.act && noteAct(n.act.id)">
+                      <i v-if="n.icon" :class="n.icon" aria-hidden="true" /><b v-else :class="$style.noteGlyph" aria-hidden="true">{{ n.glyph }}</b> {{ n.text }}<template v-if="n.act"> · <span class="w-accent">{{ n.act.label }}</span></template>
+                    </WChip>
                   </div>
-                  <div v-if="sel.estimated" class="text-xs" style="padding: 6px var(--w-pad) 0; color: var(--w-warn);">~ is an estimated chance ({{ estimateLabel(sel.boss) }}). Loot and profit are rough.</div>
-                  <div v-if="sel.varies.length" class="text-xs w-dim" style="padding: 6px var(--w-pad) 0;" data-testid="boss-varies-drops">Unidentified {{ sel.varies.join(', ') }}: price depends on the hidden roll, counted as 0 until checked. <button type="button" class="w-accent hover:underline" @click="searchTrade">Check on trade</button></div>
-                  <div v-if="sel.unpriced" class="text-xs" style="padding: 0 var(--w-pad) 6px; color: var(--w-warn);">{{ sel.unpriced }} {{ sel.unpriced === 1 ? 'drop has' : 'drops have' }} no price yet and count as 0.</div>
                 </template>
               </template>
 
@@ -168,7 +168,7 @@
                 <div v-if="logging" class="flex flex-col gap-2" style="padding: 8px var(--w-pad);">
                   <div class="w-dim text-sm">Tick what this kill dropped.<template v-if="isNightmare(sel.boss)"> Click again for 2 or 3 of one.</template></div>
                   <div class="flex flex-wrap gap-1">
-                    <WChip v-for="d in sel.drops" :key="d.name" v-item-tip="{ name: d.name, type: typeByName.get(d.name), variant: d.variant }" clickable :active="!!logging[d.name]" @click="toggleLogged(d.name, d.variant)">{{ d.name }}<template v-if="(logging[d.name]?.qty ?? 0) > 1"> ×{{ logging[d.name].qty }}</template></WChip>
+                    <WChip v-for="d in sel.drops" :key="d.name" v-item-tip="{ name: d.name, type: typeByName.get(d.name), variant: d.variant }" clickable :active="!!logging[d.name]" @click="toggleLogged(d.name, d.variant)"><WIcon :src="art(d.name)" fallback="fas fa-gem" :class="$style.chipArt" />{{ d.name }}<template v-if="(logging[d.name]?.qty ?? 0) > 1"> ×{{ logging[d.name].qty }}</template></WChip>
                   </div>
                   <WItemPicker v-if="!poe2" v-model="logQuery" :items="logResults" :item-key="pickKey" icon="fas fa-plus" placeholder="Something else… (search prices)"
                     @pick="item => { toggleLogged(item.name, item.variant || undefined); logQuery = '' }">
@@ -190,10 +190,16 @@
                   </div>
                   <div v-for="(kill, i) in killsOf(sel.boss.id).slice().reverse()" :key="kill.ts" class="w-row" :class="$style.killGrid"
                     @contextmenu="killMenu($event, sel.boss.id, killsOf(sel.boss.id).length - 1 - i)">
-                    <span class="w-dim w-num text-xs">{{ new Date(kill.ts).toLocaleDateString() }}</span>
-                    <span class="w-trunc">{{ kill.drops.map(d => d.qty > 1 ? `${d.name} ×${d.qty}` : d.name).join(', ') || 'nothing of note' }}</span>
+                    <span class="w-dim w-num text-xs" :title="new Date(kill.ts).toLocaleString()">{{ killDate(kill.ts) }}</span>
+                    <!-- Each drop as its art and a count, with the item tooltip (pick b5). -->
+                    <span v-if="kill.drops.length" :class="$style.killIcons" data-kill-drops>
+                      <span v-for="k in killIcons(kill)" :key="k.name" v-item-tip="{ name: k.name, type: typeByName.get(k.name), variant: k.variant }" :class="$style.killIcon" data-kill-drop>
+                        <WIcon :src="art(k.name)" fallback="fas fa-gem" /><em v-if="k.qty > 1">×{{ k.qty }}</em>
+                      </span>
+                    </span>
+                    <span v-else class="w-faint text-xs">nothing of note</span>
                     <WPrice :chaos="killValue(kill)" :divine="divine" />
-                    <button class="w-icon-btn" title="Remove. You can undo." @click="deleteKill(sel.boss.id, killsOf(sel.boss.id).length - 1 - i)"><i class="fas fa-times" /></button>
+                    <button class="w-icon-btn" title="More" data-tip-acts="click:More|right:More" aria-label="Kill menu" @click="killMenu($event, sel.boss.id, killsOf(sel.boss.id).length - 1 - i)"><i class="fas fa-ellipsis-h" /></button>
                   </div>
                 </template>
               </template>
@@ -256,8 +262,13 @@ Prices are from poe.ninja. **Search trade** prices jewels from unidentified trad
                     <span class="w-dim">Profit without it</span><span :class="lk.profitWithoutTop >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="lk.profitWithoutTop" :divine="divine" /></span>
                   </template>
                 </div>
-                <div v-if="lk.topShare >= 0.4" class="text-xs" style="color: var(--w-warn);">Swingy: {{ Math.round(lk.topShare * 100) }}% of the value is one drop. Plan for many runs.</div>
-                <div v-else class="text-xs w-up">Steady: no single drop carries most of the value.</div>
+                <!-- The top drop's share of the value as a bar, a tick where Steady
+                     turns to Swingy, the advice in the tip (Guy's pick b3). -->
+                <div class="flex items-center gap-2" :title="luckBar(lk.topShare).tip" data-luck-bar>
+                  <span class="w-dim text-xs">Top drop</span>
+                  <span :class="$style.swing"><i :class="luckBar(lk.topShare).swingy ? $style.swingHot : ''" :style="{ width: luckBar(lk.topShare).share * 100 + '%' }" /><u :style="{ left: SWINGY_AT * 100 + '%' }" /></span>
+                  <WChip :class="luckBar(lk.topShare).swingy ? $style.warnChip : 'w-up'">{{ luckBar(lk.topShare).word }}</WChip>
+                </div>
               </div>
               <div :class="$style.box">
                 <div :class="$style.k">Entry</div>
@@ -298,7 +309,7 @@ import { smallSuffix, toSmall, typedUnit, typedWord } from '../ui/small-unit'
 import type { TypedUnit } from '../ui/small-unit'
 import WItemPicker from '../ui/WItemPicker.vue'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
-import { ninjaIcon } from '../ui/game-icons'
+import { itemArt, ninjaIcon } from '../ui/game-icons'
 import { usePriceIndex } from '../market/price-index'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
@@ -313,12 +324,14 @@ import { bossesAtLevel, cardDrops, evaluateBoss, formatRunTime, killDropPrice, l
 import type { BossResult, DropRow, KillRecord, PriceMode, RateSource } from './calc'
 import { ESTIMATE_SOURCE_LABEL, estimateUrl } from './estimates'
 import { useTradePrices } from '../shared/unid-prices'
-import { OWN_RATE_KILLS } from './calc'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
 import { isPoe2Data } from '@/assets/data'
 import { gamePrefs } from './game-prefs'
 import type { Poe2BossRuns } from './poe2/runtime'
+import SetCell from './SetCell.vue'
+import { RUN_STEP_S, SWINGY_AT, dropNotes, killIcons, luckBar, rateCue, stepFrags, stepRunTime } from './notes'
+import type { NoteAct } from './notes'
 
 const props = defineProps<{
   config: BossRunsWidget
@@ -446,11 +459,11 @@ const fragsPerKill = computed(() => cfg.value.nightmareFrags ?? DEFAULT_FRAGMENT
 const allBosses = computed(() => poe2 ? poe2Data.value?.bosses ?? [] : [...BOSSES, ...nightmareBosses(fragsPerKill.value)])
 // The icon's card in a PoE 2 arena needs prices even with the window shut.
 if (poe2) watch(() => arenaBosses.value.length > 0, (here) => { if (here) ninja.queuePricesFetch() })
-function setFragsPerKill (text: string, e: Event) {
+// A number out of range is dropped: the cell shows the old one again.
+function setFragsPerKill (text: string) {
   const n = Number(text.trim().replace(',', '.'))
   const rounded = Math.round(n * 10) / 10
   if (Number.isFinite(rounded) && rounded > 0 && rounded <= 20) cfg.value.nightmareFrags = rounded
-  else (e.target as HTMLInputElement).value = String(fragsPerKill.value)
 }
 function estimateLabel (boss: Boss) {
   return boss.estimateSource?.label ?? ESTIMATE_SOURCE_LABEL
@@ -526,10 +539,21 @@ function entryPrice (name: string, qty: number) {
   return p == null ? null : p * qty
 }
 
-function setRunTime (id: string, text: string, e: Event) {
+function setRunTime (id: string, text: string) {
   const s = parseRunTime(text)
   if (s) cfg.value.runSeconds[id] = s
-  else (e.target as HTMLInputElement).value = formatRunTime(sel.value!.runSeconds)
+}
+
+// The Drops tab's notes, as chips (pick b1).
+const notes = computed(() => sel.value ? dropNotes(sel.value, { poe2, plannedRuns: cfg.value.plannedRuns, estimateLabel: estimateLabel(sel.value.boss) }) : [])
+function noteAct (id: NoteAct) {
+  if (id === 'checkTrade') searchTrade()
+  else cfg.value.ownEntry = true
+}
+// "Dec 19"; the year too when it isn't this one.
+function killDate (ts: number) {
+  const d = new Date(ts)
+  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function setRate (id: string, drop: string, text: string) {
@@ -686,8 +710,10 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 // Item art by name, using poe.ninja's category to pick the right namespace.
 const typeByName = computed(() => new Map((prices.snapshot.value?.items ?? []).map(i => [i.name, i.type])))
 function art (name?: string) {
-  // PoE 2 has no saved poe.ninja rows to pick the art's kind by: the fallback icon.
-  if (!name || poe2) return undefined
+  if (!name) return undefined
+  // PoE 2 has no saved poe.ninja rows to pick the art's kind by: the art by
+  // name from the game data, else the fallback icon.
+  if (poe2) return itemArt({ name }) ?? undefined
   return ninjaIcon(typeByName.value.get(name) ?? 'Currency', name) ?? undefined
 }
 
@@ -745,7 +771,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 .bossName { font-family: var(--w-head); font-size: var(--w-fs-xl); letter-spacing: var(--w-head-track); }
 .hero {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   padding: 0 var(--w-pad) 8px;
 }
@@ -779,6 +805,28 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 .share { height: 6px; background: var(--w-panel-3); border-radius: var(--w-r-sm); overflow: hidden; }
 .share i { display: block; height: 100%; background: var(--w-accent); }
 .variesNote { padding: 6px var(--w-pad); }
+.estMark { color: var(--w-warn); margin-left: 3px; }
+.pen { font-size: 0.75em; opacity: .7; }
+/* The chance and its source glyph (pick b2): one colour for both. */
+.chance { display: flex; align-items: center; justify-content: flex-end; gap: 3px; cursor: pointer; }
+.src { display: inline-flex; justify-content: center; min-width: 0.9em; font-size: 0.75em; }
+.tone-gold { color: var(--w-gold); }
+.tone-dim { color: var(--w-dim); }
+.tone-warn { color: var(--w-warn); }
+.tone-faint { color: var(--w-faint); }
+.notes { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px var(--w-pad); }
+.notes i { font-size: 0.85em; opacity: .85; }
+.noteGlyph { font-weight: 600; }
+.warnChip { color: var(--w-warn); }
+.chipArt { margin-right: 3px; }
+.killIcons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.killIcon { display: inline-flex; align-items: center; gap: 1px; }
+.killIcon em { font-style: normal; font-size: var(--w-fs-xs); color: var(--w-dim); }
+/* The top drop's share (pick b3), with the Steady / Swingy mark at 40%. */
+.swing { position: relative; flex: 1; height: 6px; background: var(--w-panel-3); border-radius: var(--w-r-sm); }
+.swing i { position: absolute; inset: 0 auto 0 0; background: var(--w-up, var(--w-accent)); border-radius: var(--w-r-sm); }
+.swing i.swingHot { background: var(--w-warn); }
+.swing u { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--w-fg); opacity: .6; }
 .input {
   height: 24px;
   padding: 0 6px;

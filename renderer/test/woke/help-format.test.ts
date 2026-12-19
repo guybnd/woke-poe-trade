@@ -24,8 +24,7 @@ const DYNAMIC: Record<string, string> = {
   'price-insight/BulkVerdict.vue :text="junkLine ?? undefined"': 'one sentence: how many junk asks were left out',
   'session-story/MapHistory.vue tip($event, readTip(line.read))': 'one sentence: the stash read\'s time and change',
   'session-story/NightCard.vue tip($event, partTitle(p))': 'a map name, clock and deaths',
-  'session-story/NightCard.vue tip($event, profit.from)': 'a short "From …" line',
-  'session-story/NightCard.vue tip($event, OUT_TIPS[r.label])': 'OUT_TIPS: one line each',
+  'session-story/NightCard.vue tip($event, tileTip(t))': 'a tile\'s one line: the profit\'s source, the Per hour line, OUT_TIPS',
   'loot-filter/SafetyNetControl.vue :text="info"': 'passes the info its page gives (PricesTab, Loot2Always): a lead line and bullets'
 }
 

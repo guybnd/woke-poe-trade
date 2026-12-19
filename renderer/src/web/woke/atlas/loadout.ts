@@ -83,3 +83,19 @@ export function treeWarnings (model: AtlasTreeModel | null, nodes: Set<number>, 
   }
   return out
 }
+
+// What one map costs: the priced currency lines and Threads. Null when
+// nothing on it has a price.
+export function mapCostOf (lines: PricedLine[], threads: PricedThread[]): number | null {
+  const parts = [
+    ...lines.filter(p => p.item).map(p => p.item!.chaos * p.qty),
+    ...threads.filter(t => t.item).map(t => t.item!.chaos * t.count)
+  ]
+  return parts.length ? parts.reduce((a, b) => a + b, 0) : null
+}
+
+// A strategy's cost per map from its currency text and Threads (the list's rows).
+export function strategyMapCost (s: { scarabs: string, threads: ThreadSlot[] }, items: PriceItem[] | null): number | null {
+  if (!items) return null
+  return mapCostOf(priceLines(parseCostLines(s.scarabs), items), priceThreads(s.threads, items))
+}

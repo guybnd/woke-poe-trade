@@ -24,7 +24,17 @@
               <i class="fas fa-plus w-accent" />
             </button>
           </div>
-          <div :class="$style.stripHint" class="w-dim w-trunc">{{ stripHint }}</div>
+          <!-- Idle: what the mouse does, as glyphs (pick d1). Hovered: the tile's name and detail. Same height both ways. -->
+          <div :class="$style.stripHint" class="w-dim" data-strip-hint>
+            <template v-if="stripHint">
+              <span v-if="stripHint.name" v-item-tip="{ name: stripHint.name, type: stripHint.type }" class="w-trunc" style="color: var(--w-fg);">{{ stripHint.name }}</span>
+              <span class="w-trunc">{{ stripHint.detail }}</span>
+            </template>
+            <template v-else>
+              <span :class="$style.cue" aria-label="Click adds one"><span v-html="MOUSE_GLYPHS.click" />+1</span>
+              <span :class="$style.cue" aria-label="Right-click takes one off"><span v-html="MOUSE_GLYPHS.right" />&minus;1</span>
+            </template>
+          </div>
         </template>
         <template v-else>
           <div :class="$style.mapsRow">
@@ -66,17 +76,41 @@
           <button type="button" class="w-icon-btn" aria-label="One map more" @click="changeMaps(counts, 1)"><i class="fas fa-plus text-xs" /></button>
           <span :class="$style.rowEnd" />
         </div>
-        <WEmpty v-if="!counts.items.length" icon="fas fa-hashtag">Add the drops you want to count.</WEmpty>
-        <div v-for="line in counts.items" :key="line.name" :class="$style.panelRow">
+        <!-- Empty: a faint row in the shape a counted drop takes (pick d4), not a sentence. -->
+        <div v-if="!counts.items.length" :class="[$style.panelRow, $style.ghost]" aria-hidden="true" data-drop-ghost>
+          <WIcon :src="art(GHOST)" fallback="fas fa-hashtag" size="lg" />
+          <div class="min-w-0 grow">
+            <div v-item-tip="{ name: GHOST.name, type: GHOST.type, noMenu: true }" class="w-trunc">{{ GHOST.name }}</div>
+            <div :class="$style.detail" class="w-dim w-trunc"><span :class="$style.rate">1 in 10</span><span :class="$style.gapBar"><i style="width: 60%;" /><u style="left: 100%;" /></span></div>
+          </div>
+          <span :class="$style.ghostBtn"><i class="fas fa-minus text-xs" /></span>
+          <span :class="$style.mapsCount" class="w-num">0</span>
+          <span :class="$style.ghostBtn"><i class="fas fa-plus text-xs" /></span>
+          <span :class="$style.rowEnd" />
+        </div>
+        <!-- Remove sits behind the row's hover ⋯ (and right-click), away from + (pick d2). -->
+        <div v-for="line in counts.items" :key="line.name" :class="$style.panelRow" data-row data-drop-row @contextmenu.prevent="rowMenu($event, line)">
           <WIcon :src="art(line)" fallback="fas fa-hashtag" size="lg" />
           <div v-item-tip="{ name: line.name, type: line.type }" class="min-w-0 grow">
             <div class="w-trunc">{{ line.name }}</div>
-            <div :class="$style.detail" class="w-dim w-trunc">{{ lineDetail(line, counts.maps) }}</div>
+            <!-- Rate first, then maps since the last drop against the usual gap (pick d3). -->
+            <div :class="$style.detail" class="w-dim w-trunc" data-drop-detail>
+              <template v-if="dry(line).since == null">{{ lineDetail(line, counts.maps) }}</template>
+              <template v-else>
+                <template v-if="dry(line).rate != null">
+                  <span :class="$style.rate" class="w-num">1 in {{ dry(line).rate }}</span>
+                  <span :class="[$style.gapBar, { [$style.over]: dry(line).over }]" data-drop-dry><i :style="{ width: `${dry(line).fill * 100}%` }" /><u :style="{ left: `${dry(line).tick * 100}%` }" /></span>
+                </template>
+                <span :class="{ [$style.overText]: dry(line).over }" class="w-num">{{ sinceText(dry(line).since!) }}</span>
+              </template>
+            </div>
           </div>
           <button type="button" class="w-icon-btn" :aria-label="`Take one ${line.name} off`" @click="unbump(line)"><i class="fas fa-minus text-xs" /></button>
           <span :class="$style.mapsCount" class="w-num">{{ line.drops.length }}</span>
           <button type="button" class="w-icon-btn" :aria-label="`Add one ${line.name}`" @click="bump(line)"><i class="fas fa-plus text-xs" /></button>
-          <button type="button" class="w-icon-btn" :class="$style.rowEnd" :aria-label="`Remove ${line.name}`" title="Remove. You can undo." @click="remove(line)"><i class="fas fa-times" /></button>
+          <span :class="$style.rowEnd">
+            <button type="button" class="w-icon-btn" :class="$style.more" title="More" :aria-label="`More for ${line.name}`" aria-haspopup="menu" data-drop-more @click="rowMenu($event, line)"><i class="fas fa-ellipsis-h" /></button>
+          </span>
         </div>
         <WButton v-if="counts.maps || counts.items.length" variant="ghost" size="sm" icon="fas fa-undo" class="self-start" title="You can undo" @click="reset()">Reset counts</WButton>
       </div>
@@ -97,7 +131,10 @@ import Widget from '@/web/overlay/Widget.vue'
 import { saveConfig } from '@/web/Config'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
-import { WPanel, WField, WButton, WEmpty, WIcon, toast, vItemTip } from '../ui'
+import { WPanel, WField, WButton, WIcon, openMenu, toast, vItemTip } from '../ui'
+import type { MenuEntry } from '../ui'
+import { itemMenuHead } from '../ui/tooltip/item-menu'
+import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
 import { ninjaIcon, moduleIcon } from '../ui/game-icons'
 import { popupAnchor } from '../ui/window-anchor'
 import DockItem from '../dock/DockItem.vue'
@@ -111,7 +148,7 @@ import type { Poe2Drops } from './poe2/drops'
 import { searchPrices, typeLabel } from '../search/search'
 import { onGameLog } from '../shared/game-log'
 import { useZone } from '../shared/zone'
-import { DROP_COUNTER_TARGET, addLine, changeMaps, countsFor, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, restoreCounts, restoreLine } from './drop-counter'
+import { DROP_COUNTER_TARGET, addLine, changeMaps, countsFor, drySpell, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, resetLine, restoreCounts, restoreLine, sinceText } from './drop-counter'
 import type { DropCounterWidget, DropLine } from './drop-counter'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('drop-counter').art ?? 'divine'
@@ -150,13 +187,19 @@ const cardOpen = shallowRef(false)
 // The strip's hovered tile: 'maps', 'add', or an item name. Worked out live, so
 // it follows a click.
 const stripHover = shallowRef<string | null>(null)
-const stripHint = computed(() => {
+// Null when idle: the line shows the mouse glyphs instead.
+const stripHint = computed<{ name?: string, type?: string, detail: string } | null>(() => {
   const hover = stripHover.value
-  if (hover === 'maps') return 'Maps run'
-  if (hover === 'add') return 'Add an item'
+  if (hover === 'maps') return { detail: 'Maps run' }
+  if (hover === 'add') return { detail: 'Add an item' }
   const line = hover ? findLine(counts.value.items, hover) : null
-  return line ? `${line.name}: ${lineDetail(line, counts.value.maps)}` : 'Click adds one. Right-click takes one off.'
+  return line ? { name: line.name, type: line.type, detail: lineDetail(line, counts.value.maps) } : null
 })
+
+// The empty window's example row: each game's own Divine Orb art.
+const GHOST = { type: 'Currency', name: 'Divine Orb' }
+
+const dry = (line: DropLine) => drySpell(line, counts.value.maps)
 
 // Not while levelling: nothing here is about the campaign.
 // PoE 2's act ids (G1_1) aren't PoE 1's, so its area table says.
@@ -252,6 +295,29 @@ function remove (line: DropLine) {
     anchor: panel.value?.el,
     undo: () => { restoreLine(counts.value, removed); saveConfig() }
   })
+}
+
+// One line back to zero, from its ⋯ menu.
+function resetOne (line: DropLine) {
+  const name = line.name
+  const had = resetLine(line)
+  saveConfig()
+  toast(`${name} back to 0`, {
+    anchor: panel.value?.el,
+    undo: () => { const l = findLine(counts.value.items, name); if (l) { l.drops = [...had, ...l.drops].sort((a, b) => a - b); saveConfig() } }
+  })
+}
+
+// The row's ⋯ and right-click: the same menu, with the item on top.
+function rowMenu (e: MouseEvent, line: DropLine) {
+  const entries: MenuEntry[] = [
+    { label: 'Reset this one', icon: 'fas fa-undo', disabled: !line.drops.length, action: () => { resetOne(line) } },
+    { label: 'Remove', icon: 'fas fa-times', danger: true, action: () => { remove(line) } }
+  ]
+  if (e.type === 'contextmenu') { openMenu(e, entries); return }
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  openMenu({ x: r.right, y: r.bottom, from: el }, entries, itemMenuHead({ name: line.name, type: line.type }, e) ?? undefined)
 }
 
 function reset (dock = false) {
@@ -351,5 +417,17 @@ onUnmounted(() => { itemListener.abort() })
 .tile:hover { background: var(--w-accent-soft); border-color: var(--w-line-strong); }
 .tileLabel { height: 34px; display: grid; place-items: center; }
 .tileCount { font-size: var(--w-fs-lg); font-weight: 600; }
-.stripHint { padding: 3px var(--w-pad) 5px; border-top: 1px solid var(--w-line); font-size: var(--w-fs-xs); }
+.stripHint { display: flex; align-items: center; gap: 12px; min-height: 22px; padding: 3px var(--w-pad) 5px; border-top: 1px solid var(--w-line); font-size: var(--w-fs-xs); white-space: nowrap; overflow: hidden; }
+.cue { display: inline-flex; align-items: center; gap: 4px; font-family: var(--w-num); }
+.cue :global(.w-mouse-glyph) { width: 11px; height: 14px; }
+.more { visibility: hidden; }
+.panelRow:hover .more, .panelRow:focus-within .more, .more:focus-visible { visibility: visible; }
+.rate { color: var(--w-fg); font-weight: 600; }
+.gapBar { position: relative; display: inline-block; width: 46px; height: 3px; margin: 0 6px; vertical-align: middle; background: var(--w-line); }
+.gapBar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--w-dim); }
+.gapBar u { position: absolute; top: -2px; height: 7px; width: 1px; margin-left: -1px; background: var(--w-dim); }
+.gapBar.over i { background: var(--w-warn); }
+.overText { color: var(--w-warn); }
+.ghost { opacity: 0.35; }
+.ghostBtn { width: 22px; display: inline-flex; justify-content: center; color: var(--w-dim); }
 </style>
