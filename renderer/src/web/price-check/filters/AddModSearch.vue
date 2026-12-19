@@ -10,7 +10,7 @@
         @keydown="onKey">
     </div>
     <div v-if="open" class="w-add-drop" role="listbox" @mousedown.prevent>
-      <div class="w-add-chips">
+      <div class="w-add-chips" data-layout-ok="the kinds are a filter list: in a narrow window they take a second line rather than cut a kind off">
         <button v-for="k in CHIPS" :key="k.kind" type="button" tabindex="-1"
           :class="{ on: k.kind === kind, none: !counts[k.kind] }" :title="k.title"
           :data-add-kind="k.kind"
