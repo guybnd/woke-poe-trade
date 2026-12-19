@@ -42,10 +42,16 @@ test('a notable found in Ctrl+Space opens the finder on its class, and Price sho
     await expect(overlay.page.getByRole('tooltip')).toContainText('Witch jewels only', { timeout: 1000 })
   }).toPass({ timeout: 10_000 })
 
+  // One price cell, the same width before and after Price (jewel polish 5).
+  const cell = row.locator('[data-qa="forbidden-price-cell"]')
+  const before = (await cell.boundingBox())!.width
+  const rowH = (await row.boundingBox())!.height
   await row.locator('[data-qa="forbidden-price"]').click()
   const pair = row.locator('[data-qa="forbidden-pair"]')
-  await expect(pair).toContainText('Flame')
-  await expect(pair).toContainText('Flesh')
+  await expect(pair.locator('img[alt="Flame"]')).toHaveCount(1)
+  await expect(pair.locator('img[alt="Flesh"]')).toHaveCount(1)
+  expect((await cell.boundingBox())!.width).toBe(before)
+  expect((await row.boundingBox())!.height).toBe(rowH)
   const searches = overlay.app.requests.filter(r => r.url.includes('api/trade/search') && r.body.includes('stat_2460506030'))
   expect(searches.length).toBe(1)
   expect(searches[0].body).toContain('"option":')

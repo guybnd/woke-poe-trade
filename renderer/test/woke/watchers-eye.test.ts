@@ -9,7 +9,7 @@ import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { weStatId } from '@/web/woke/watchers-eye/trade'
 import { watchersEyeLookup } from '@/web/woke/search/lookups/watchers-eye'
-import { WATCHERS_EYE, WE_AURAS, auraOfGem, byAura, clampMin, rolledLine, weItemText, weMods, weTradeQuery } from '@/web/woke/watchers-eye/mods'
+import { WATCHERS_EYE, WE_AURAS, auraOfGem, byAura, clampMin, rolledLine, weItemText, weMods, weRowParts, weTradeQuery } from '@/web/woke/watchers-eye/mods'
 
 beforeAll(loadGameData)
 
@@ -73,6 +73,25 @@ describe("Watcher's Eye mods", () => {
     expect(f.roll!.min).toBeGreaterThanOrEqual(12)
     const adds = MODS.find(m => m.line.startsWith('Adds'))!
     expect(adds.tunable).toBe(false)
+  })
+
+  it('a row reads with # for its roll and the range beside it', () => {
+    const sup = MODS.find(m => m.line.includes('Suppress Spell Damage while affected by Grace'))!
+    expect(weRowParts(sup)).toEqual({ text: '+#% chance to Suppress Spell Damage while affected by Grace', range: '12–15' })
+    // A fixed line keeps its text and leaves the cell empty.
+    const fixed = MODS.find(m => m.line === 'Unaffected by Vulnerability while affected by Determination')!
+    expect(weRowParts(fixed)).toEqual({ text: fixed.line, range: '' })
+    // Fixed numbers stay; only the range becomes #.
+    const clarity = MODS.find(m => m.line.startsWith('(10-15)% chance to Recover 10% of Mana'))!
+    expect(weRowParts(clarity).text).toBe('#% chance to Recover 10% of Mana when you use a Skill while affected by Clarity')
+    // A falling range reads low to high.
+    const cost = MODS.find(m => m.line.includes('Total Mana Cost'))!
+    expect(weRowParts(cost)).toEqual({ text: 'Non-Channelling Skills have -# to Total Mana Cost while affected by Clarity', range: '5–10' })
+    // Two ranges keep their numbers: one cell can't hold both.
+    const adds = MODS.find(m => m.line.startsWith('Adds (58-70) to (88-104)'))!
+    expect(weRowParts(adds)).toEqual({ text: adds.line, range: '' })
+    // Every one-range row has a range for its cell.
+    for (const m of MODS) if (m.ranges.length === 1) expect(weRowParts(m).range, m.line).toMatch(/^-?[\d.]+–-?[\d.]+$/)
   })
 
   it('the trade search asks for all picks, or a count of them', () => {
