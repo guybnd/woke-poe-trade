@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): rare traps (Hook Trap, Amphora Trap...) are now weighed by Gear weights like other rare gear, instead of falling to Everything else › Rares.

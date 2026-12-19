@@ -177,9 +177,9 @@ export function termsOf (it: WeightItem): WeightKey[] {
 // ---- Bases ------------------------------------------------------------------
 
 // Endgame rare gear, as NeverSink's last rare hide rule names it.
-// PoE 2's: every gear class but traps, flasks and charms (gear-classes2.ts),
+// PoE 2's: every gear class but flasks and charms (gear-classes2.ts),
 // with its three shield classes.
-export const GEAR_CLASSES_POE2 = [...new Set([...Object.values(GEAR_CLASS2).filter(x => x !== 'Charms' && x !== 'Traps'), 'Tower Shields', 'Targes', 'Crest Shields'])].sort()
+export const GEAR_CLASSES_POE2 = [...new Set([...Object.values(GEAR_CLASS2).filter(x => x !== 'Charms'), 'Tower Shields', 'Targes', 'Crest Shields'])].sort()
 export const gearClasses = (): string[] => isPoe2Loot() ? GEAR_CLASSES_POE2 : GEAR_CLASSES
 export const GEAR_CLASSES = ['Amulets', 'Belts', 'Body Armours', 'Boots', 'Bows', 'Claws', 'Daggers', 'Gloves', 'Helmets', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Quivers', 'Rings', 'Rune Daggers', 'Sceptres', 'Shields', 'Staves', 'Thrusting One Hand Swords', 'Two Hand Axes', 'Two Hand Maces', 'Two Hand Swords', 'Wands', 'Warstaves']
 // Old bases: armour pieces under drop level 40 (NeverSink hides them in maps).
