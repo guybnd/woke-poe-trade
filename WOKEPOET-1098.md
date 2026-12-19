@@ -3,7 +3,7 @@ id: WOKEPOET-1098
 title: >-
   Map mods polish: reward columns, search card, load states, rewards pane, scan
   tiles, PoE 2 cues
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - map-mods
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -28,11 +28,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T14:18:11.952Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T14:48:38.455Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t14-48-38-455z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T14:49:01.349Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T14:18:11.952Z'
-  expiresAt: '2026-12-19T14:48:11.952Z'
 ---
 > **TL;DR:** Build Guy's six A picks from the Map mods polish page (2026-12-19). The Planner legend (idea 5) wasn't picked: leave it as it is.
 
