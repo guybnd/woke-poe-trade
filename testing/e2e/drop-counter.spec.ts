@@ -1,10 +1,19 @@
 // The tally of drops you choose: +1 from the hover card while playing, maps
 // counted from Client.txt, items added from the search in the overlay.
+import type { Locator } from '@playwright/test'
 import { test, expect } from './harness'
+import type { Overlay } from './harness'
 
 const TYPE = 'woke-drop-counter'
 const area = (id: string, seed: number) => `2026/11/06 12:00:00 3725546 1186a8a3 [DEBUG Client 25552] Generating level 83 area "${id}" with seed ${seed}`
 const HIDEOUT = area('HideoutLuxurious', 1)
+
+// A row's Remove: its hover ⋯, then Remove in the menu.
+async function removeRow (overlay: Overlay, panel: Locator, name: string) {
+  await panel.locator('[data-drop-row]', { hasText: name }).hover()
+  await panel.getByRole('button', { name: `More for ${name}` }).click()
+  await overlay.page.getByRole('menuitem', { name: 'Remove' }).click()
+}
 
 function seed (extra: Record<string, unknown> = {}) {
   return {
@@ -67,10 +76,15 @@ test('strip card: a tile click adds one, and the name shows under the row', asyn
   await overlay.hoverDockIcon('drop-counter')
   const tile = icon.getByRole('button', { name: 'Divine Orb' })
   await expect(tile).toBeVisible()
+  // Idle, the line under the tiles is the two mouse glyphs, no sentence.
+  const hint = icon.locator('[data-strip-hint]')
+  await expect(hint.getByLabel('Click adds one')).toBeVisible()
+  await expect(hint.getByLabel('Right-click takes one off')).toBeVisible()
   const box = await tile.boundingBox()
   await overlay.moveMouse(Math.round(box!.x + box!.width / 2), Math.round(box!.y + box!.height / 2))
   await tile.hover()
-  await expect(icon.getByText('Divine Orb: 6 maps ago · 1 in 10')).toBeVisible()
+  await expect(hint).toContainText('Divine Orb')
+  await expect(hint).toContainText('6 maps ago · 1 in 10')
   await overlay.snap('drop counter strip card')
   await tile.click()
   await expect(tile).toContainText('2')
@@ -86,7 +100,9 @@ test('panel: search adds any text as its own counter, and removing can be undone
   await expect(search).toHaveValue('')
   await overlay.snap('drop counter panel')
 
-  await panel.getByRole('button', { name: 'Remove Foil unique' }).click()
+  // Remove sits behind the row's hover ⋯, away from +.
+  await expect(panel.getByRole('button', { name: 'Remove Foil unique' })).toHaveCount(0)
+  await removeRow(overlay, panel, 'Foil unique')
   await expect(panel.getByText('Foil unique', { exact: true })).toHaveCount(0)
   await overlay.page.getByRole('button', { name: 'Undo' }).click()
   await expect(panel.getByText('Foil unique', { exact: true })).toBeVisible()
@@ -103,15 +119,17 @@ test('panel: Reset counts can be undone, and removing keeps a +1 made since', as
   await panel.getByRole('button', { name: 'Reset counts' }).click()
   await expect(panel.getByText('None yet')).toHaveCount(2)
   await undo.click()
-  await expect(panel.getByText('6 maps ago · 1 in 10')).toBeVisible()
+  // The rate leads, then maps since the last one against the usual gap.
+  const divine = panel.locator('[data-drop-row]', { hasText: 'Divine Orb' }).locator('[data-drop-detail]')
+  await expect(divine).toHaveText(/^1 in 10\s*6 maps$/)
   await expect(panel.getByText('10', { exact: true })).toBeVisible()
 
-  await panel.getByRole('button', { name: 'Remove Foil unique' }).click()
+  await removeRow(overlay, panel, 'Foil unique')
   await panel.getByRole('button', { name: 'Add one Divine Orb' }).click()
-  await expect(panel.getByText('This map · 1 in 5')).toBeVisible()
+  await expect(divine).toHaveText(/^1 in 5\s*This map$/)
   await undo.click()
   await expect(panel.getByText('Foil unique', { exact: true })).toBeVisible()
-  await expect(panel.getByText('This map · 1 in 5')).toBeVisible()
+  await expect(divine).toHaveText(/^1 in 5\s*This map$/)
 })
 
 test('Add an item on the card opens the overlay with the cursor in the search', async ({ overlay }) => {
@@ -130,5 +148,7 @@ test('Add an item on the card opens the overlay with the cursor in the search', 
 test('a new widget starts empty and opens',async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: TYPE }] })
   const panel = overlay.widget(TYPE)
-  await expect(panel.getByText('Add the drops you want to count.')).toBeVisible()
+  // A faint example row instead of a sentence; the search stays.
+  await expect(panel.locator('[data-drop-ghost]')).toBeVisible()
+  await expect(panel.getByPlaceholder('Add an item')).toBeVisible()
 })

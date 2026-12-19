@@ -49,16 +49,24 @@
       <div v-else :class="$style.columns">
         <div :class="$style.left">
           <div class="w-group-label">Deaths</div>
-          <template v-for="d in visible" :key="d.id">
-            <button type="button" :class="[$style.death, { [$style.on]: selected?.id === d.id }]" data-death-row @click="picked = d.id">
-              <div class="flex items-center gap-2">
-                <span class="flex-1 w-trunc font-semibold">{{ d.name }}</span>
-                <span v-if="runOf(d)?.byTier" class="w-dim text-xs" :title="BY_TIER_TIP">likely</span>
-                <span v-else-if="d.runKey" :class="[$style.state, $style[stateOf(d)]]">{{ STATE_LABEL[stateOf(d)] }}</span>
-              </div>
-              <div class="w-dim text-xs">{{ rowText(d) }}</div>
-            </button>
-            <div v-if="selected?.id === d.id && d.runKey" :class="$style.detail"><DeathMods :run="runOf(d)" /></div>
+          <!-- Day headings like Map history (pick r3); rows keep the time only. -->
+          <template v-for="day in days" :key="day.key">
+            <div :class="$style.day" data-death-day>
+              <span class="w-head-font w-accent" :class="$style.dayTitle">{{ day.title }}</span>
+              <span v-if="day.date" class="w-dim text-xs">{{ day.date }}</span>
+              <span class="ml-auto text-xs w-num w-down" :title="`${day.deaths} ${day.deaths === 1 ? 'death' : 'deaths'}`"><i class="fas fa-skull" :class="$style.dayIcon" /> {{ day.deaths }}</span>
+            </div>
+            <template v-for="d in day.rows" :key="d.id">
+              <button type="button" :class="[$style.death, { [$style.on]: selected?.id === d.id }]" data-death-row @click="picked = d.id">
+                <div class="flex items-center gap-2">
+                  <span class="flex-1 w-trunc font-semibold">{{ d.name }}</span>
+                  <!-- How sure the mods are, as one pip (pick r1): the word is its tip. -->
+                  <span v-if="pipOf(d)" :class="[$style.pip, $style[pipOf(d)!.level]]" :title="pipOf(d)!.tip" :aria-label="pipOf(d)!.tip" :data-death-pip="pipOf(d)!.level" />
+                </div>
+                <div class="w-dim text-xs">{{ rowText(d) }}</div>
+              </button>
+              <div v-if="selected?.id === d.id && d.runKey" :class="$style.detail"><DeathMods :run="runOf(d)" /></div>
+            </template>
           </template>
           <button v-if="shown.length > visible.length" type="button" class="w-accent text-xs" :class="$style.showMore" @click="limit += ROW_PAGE">
             Show more ({{ shown.length - visible.length }} older)
@@ -69,16 +77,16 @@
             <span class="flex-1">Mods you die to</span>
             <span class="w-dim text-xs" style="text-transform: none;">From {{ noun }}s you checked</span>
           </div>
+          <!-- Each bar has a tick at your usual rate (pick r2); its words are the bar's tip. -->
           <div v-for="r in stats.rows" :key="r.matcher" :class="$style.stat" data-death-stat>
             <div class="flex gap-2">
               <span class="flex-1">{{ r.matcher }}</span>
-              <span class="font-semibold whitespace-nowrap w-num">{{ r.deaths }} deaths in {{ r.maps }} {{ r.maps === 1 ? 'map' : 'maps' }}</span>
+              <span class="font-semibold whitespace-nowrap w-num" :title="`${r.deaths} ${r.deaths === 1 ? 'death' : 'deaths'} in ${r.maps} checked ${r.maps === 1 ? noun : `${noun}s`}`">{{ modCountText(r.deaths, r.maps, noun) }}</span>
             </div>
-            <div :class="$style.bar"><div :class="$style.fill" :style="{ width: `${Math.min(100, r.rate * 100)}%` }" /></div>
+            <div :class="$style.bar" :title="usualTip"><div :class="$style.fill" :style="{ width: `${barPercent(r.rate)}%` }" /><span :class="$style.usual" :style="{ left: `${barPercent(stats.usual)}%` }" data-death-usual /></div>
           </div>
-          <div class="w-dim text-xs" :class="$style.stat">
-            <template v-if="stats.rows.length">Your usual rate: {{ usualText(stats.usual, noun) }} <WInfo text="Only mods above that show." /></template>
-            <template v-else-if="stats.maps">{{ stats.maps }} checked {{ stats.maps === 1 ? noun : `${noun}s` }} and {{ stats.deaths }} {{ stats.deaths === 1 ? 'death' : 'deaths' }} so far <WInfo text="A mod shows here once it has 2 deaths and beats your usual rate." /></template>
+          <div v-if="!stats.rows.length" class="w-dim text-xs" :class="$style.stat">
+            <template v-if="stats.maps">{{ stats.maps }} checked {{ stats.maps === 1 ? noun : `${noun}s` }} and {{ stats.deaths }} {{ stats.deaths === 1 ? 'death' : 'deaths' }} so far <WInfo text="A mod shows here once it has 2 deaths and beats your usual rate." /></template>
             <template v-else-if="poe2">Nothing yet. This fills in as you check waystones before opening them, then die in their maps.</template>
             <template v-else>Nothing yet. This fills in as you check maps before opening them, then die in them.</template>
           </div>
@@ -113,6 +121,8 @@ import { allAreaMods } from '../map-mods/data'
 import DeathMods from './DeathMods.vue'
 import { parseAreaModLines } from './area-list'
 import { DeathTracker, modDeathStats, ordinal, shortTime, usualText, whenText } from './death-log'
+import { barPercent, deathDays, modCountText, modPip } from './death-view'
+import { formatTimeOfDay } from '../ui/format'
 import type { AreaRules, DeathRecord, LogEvents, MapCheck, MapEntry, RunRecord } from './death-log'
 import type { Poe2DeathRules } from './poe2/rules'
 import { checkFromItem, useDeathRecap } from './store'
@@ -242,17 +252,11 @@ function addCheck (check: MapCheck) {
 const last = computed(() => store.deaths.value[0] ?? null)
 const earlier = computed(() => store.deaths.value.slice(1, 3))
 
-const STATE_LABEL = { screen: 'From screen', exact: 'Exact', likely: 'Likely', unknown: 'Mods unknown' }
-// A check matched by tier alone (the copied map had no area name): said quietly.
-const BY_TIER_TIP = poe2
-  ? "A waystone doesn't name its map: these are the mods of the last waystone of this tier you checked"
-  : 'Your copied map had no area name: these are the mods of the last map of this tier you checked'
-
 function runOf (d: DeathRecord): RunRecord | null {
   return d.runKey ? store.runByKey.value.get(d.runKey) ?? null : null
 }
-function stateOf (d: DeathRecord): keyof typeof STATE_LABEL {
-  return runOf(d)?.match ?? 'unknown'
+function pipOf (d: DeathRecord) {
+  return modPip(runOf(d), !!d.runKey, poe2)
 }
 function tierText (d: DeathRecord) {
   const tier = runOf(d)?.tier
@@ -261,10 +265,11 @@ function tierText (d: DeathRecord) {
 function subText (d: DeathRecord) {
   return `${tierText(d)} · ${whenText(d.at)} · ${d.character}`
 }
+// The day is its heading: the row keeps the time.
 function rowText (d: DeathRecord) {
   const when = d.nth > 1 ? `${ordinal(d.nth)} here` : `${shortTime(d.sinceEnterMs)} in`
   const voice = d.voice ? ` · ${d.voice.name}, ${shortTime(d.voice.msBefore)} before` : ''
-  return `${whenText(d.at)} · ${tierText(d)} · ${when}${voice}`
+  return `${formatTimeOfDay(d.at)} · ${tierText(d)} · ${when}${voice}`
 }
 
 const ALL = ''
@@ -286,6 +291,9 @@ const picked = shallowRef<string | null>(null)
 const selected = computed(() => shown.value.find(d => d.id === picked.value) ?? shown.value[0] ?? null)
 
 const stats = computed(() => modDeathStats(store.runs.value, shown.value))
+const usualTip = computed(() => `Your usual rate (the tick): ${usualText(stats.value.usual, noun)}. Only mods above it show.`)
+// Read when the list draws: a list open over midnight gets new headings on its next change.
+const days = computed(() => deathDays(visible.value, shown.value))
 
 function openLog () {
   showWithOverlay(wm, props.config.wmId)
@@ -329,19 +337,16 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 }
 .death:hover, .on { background: var(--w-panel-2); }
 .detail { background: var(--w-panel-2); padding-bottom: 8px; }
-.state {
-  flex: none;
-  padding: 0 6px;
-  border-radius: var(--w-r-sm);
-  font-size: 0.85em;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.screen, .exact { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 14%, transparent); }
-.likely { color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 14%, transparent); }
-.unknown { color: var(--w-dim); background: var(--w-panel-3); }
+.pip { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--w-gold, var(--w-accent)); }
+.pip.full { background: var(--w-gold, var(--w-accent)); box-shadow: 0 0 4px color-mix(in srgb, var(--w-gold, var(--w-accent)) 50%, transparent); }
+.pip.half { background: linear-gradient(90deg, var(--w-gold, var(--w-accent)) 50%, transparent 50%); }
+.pip.none { border-color: var(--w-faint, var(--w-dim)); }
+.day { display: flex; align-items: baseline; gap: 8px; padding: 8px var(--w-pad) 3px; border-top: 1px solid var(--w-line); }
+.dayTitle { font-size: 1.05em; }
+.dayIcon { font-size: 0.8em; }
 .showMore { display: block; width: 100%; padding: 7px var(--w-pad); text-align: left; }
 .stat { padding: 7px var(--w-pad); border-top: 1px solid var(--w-line-soft); }
-.bar { height: 4px; margin-top: 5px; border-radius: var(--w-r-sm); background: var(--w-panel-3); }
+.bar { position: relative; height: 4px; margin-top: 5px; border-radius: var(--w-r-sm); background: var(--w-panel-3); }
+.usual { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--w-fg); }
 .fill { height: 4px; border-radius: var(--w-r-sm); background: var(--w-down); }
 </style>

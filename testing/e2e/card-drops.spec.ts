@@ -37,7 +37,10 @@ test('a div card says which maps it drops in, and a map chip lists its cards', a
   await expect(drops.locator('[data-card-drop-map]', { hasText: 'Burial Chambers' })).toBeVisible()
   // Likeliest map first, each with its share of that map's own cards.
   await expect(drops.locator('[data-card-drop-chance]').first()).toHaveText(/^1 in [\d,]+$/)
-  await expect(drops).toContainText('how many of that map\'s own cards it takes')
+  // The sources are two chips; what 1 in N means is on each number's tip (pick c1).
+  await expect(drops.locator('[data-card-drop-chance]').first()).toHaveAttribute('title', /how many of .+'s own cards it takes/)
+  await expect(drops.locator('[data-card-drop-source]')).toHaveText(['Divcord', 'Prohibited Library'])
+  await expect(drops).not.toContainText('Sources:')
 
   await chip.hover()
   const tip = overlay.page.getByRole('tooltip')

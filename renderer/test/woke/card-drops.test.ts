@@ -1,7 +1,7 @@
 // Where divination cards drop: the data script, the card's facts and the map
 // lookup in Ctrl+Space.
 import { describe, it, expect } from 'vitest'
-import { cardChanceIn, cardDropFacts, cardPageUrl, cardsInMap, factLine, mapPool, mapTip, mapsByChance, mapsMatching, oneInText, rarityText, rarityWords, valuePerCardDrop } from '@/web/woke/card-drops/card-drops'
+import { CARD_DROP_SOURCES, cardChanceIn, chanceWords, cardDropFacts, cardPageUrl, cardsInMap, factLine, mapPool, mapTip, mapsByChance, mapsMatching, oneInText, rarityText, rarityWords, valuePerCardDrop } from '@/web/woke/card-drops/card-drops'
 import type { CardDropData } from '@/web/woke/card-drops/card-drops'
 import { mapCardsLookup } from '@/web/woke/search/lookups/card-drops'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
@@ -187,5 +187,25 @@ describe('card chance per map', () => {
     const doctor = card.sections[0].rows!.find(r => r.label === 'The Doctor')!
     expect(doctor.note).toBe('1 in 135')
     expect(card.sub).toContain('per card')
+  })
+})
+
+// Guy's pick c1 (2026-12-20): the long source line became two source chips,
+// and "1 in N" explains itself on each map's number.
+describe('card drop sources and the 1 in N tip', () => {
+  it('names the map in the 1 in N tip, short enough for a hover', () => {
+    const t = chanceWords(2140, 'Tropical Island')
+    expect(t).toContain('1 in 2,140')
+    expect(t).toContain("Tropical Island's own cards it takes, on average, to get this one")
+    expect(t.length).toBeLessThanOrEqual(150)
+    expect(chanceWords(22)).toContain("this map's own cards")
+  })
+  it('has two source chips, each saying what it gives', () => {
+    expect(CARD_DROP_SOURCES.map(s => s.name)).toEqual(['Divcord', 'Prohibited Library'])
+    for (const s of CARD_DROP_SOURCES) {
+      expect(s.tip.startsWith(s.name)).toBe(true)
+      expect(s.tip.length).toBeLessThanOrEqual(150)
+      expect(s.tip).not.toMatch(/\u2014/)
+    }
   })
 })

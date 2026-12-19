@@ -140,3 +140,32 @@ export function dayLabel (at: number, now: number): { title: string, date: strin
 export function clockTime (ts: number): string {
   return formatTimeOfDay(ts)
 }
+
+// A map's pace against your usual time for it (Guy's pick a3 A, 2026-12-20):
+// green when faster, amber when slower, and a hairline bar from your usual
+// (a tick in the middle) to this run. Within PACE_EVEN of the usual it reads even.
+export const PACE_EVEN = 0.05
+export type PaceTone = 'fast' | 'slow' | 'even'
+export interface MapPace {
+  usualMs: number
+  // This run minus the usual: below 0 is faster.
+  diffMs: number
+  tone: PaceTone
+  // The bar's place on its track, in % (the usual is the tick at 50).
+  left: number
+  width: number
+}
+export function mapPace (mapMs: number, usualMs: number | null | undefined): MapPace | null {
+  if (usualMs == null || !(usualMs > 0) || mapMs <= QUICK_MS) return null
+  const diffMs = mapMs - usualMs
+  const share = diffMs / usualMs
+  if (Math.abs(share) < PACE_EVEN) return { usualMs, diffMs, tone: 'even', left: 49, width: 2 }
+  // Each half of the track is half your usual: further runs stop at its edge.
+  const width = Math.min(50, Math.abs(share) * 100)
+  return share < 0
+    ? { usualMs, diffMs, tone: 'fast', left: 50 - width, width }
+    : { usualMs, diffMs, tone: 'slow', left: 50, width }
+}
+
+// A hover tip that carries a raw error: cut to the 150-character hover limit.
+export const errTip = (text: string, max = 150): string => text.length > max ? `${text.slice(0, max - 1)}…` : text

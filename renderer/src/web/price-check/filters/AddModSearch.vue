@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'

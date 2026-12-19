@@ -110,7 +110,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-test('PoE 2: runs quit early fold under their own heading; the cross shows on hover', async ({ overlay }) => {
+test('PoE 2: runs quit early fold under their own heading; their menu shows on hover', async ({ overlay }) => {
   // A finished PoE 2 run (every act and interlude split) and one quit in Act 3.
   const full = run(T0 + 3, [1, 2, 3, 4, 22, 21, 23], { finished: true, act: 23, endedAt: T0 + 75 * MIN, charName: 'Finisher', level: 52 })
   const quit = run(T0 + 2, [1, 2], { finished: true, endedAt: T0 + 25 * MIN, charName: 'Quitter' })
@@ -127,11 +127,11 @@ test('PoE 2: runs quit early fold under their own heading; the cross shows on ho
   await expect(panel).not.toContainText('Quitter')
   await head.click()
   const row = panel.locator('.w-row', { hasText: 'Quitter' })
-  await expect(row).toContainText('quit in')
-  const cross = row.locator('button')
-  await expect(cross).toHaveCSS('opacity', '0')
+  await expect(row).toContainText('Act 3')
+  const more = row.locator('[data-run-more]')
+  await expect(more).toBeHidden()
   await row.hover()
-  await expect(cross).toHaveCSS('opacity', '1')
+  await expect(more).toBeVisible()
   await overlay.snap('poe2 run timer quit fold')
 })
 
@@ -140,6 +140,6 @@ test('PoE 1: with no finished run yet, quit runs are the list itself', async ({ 
   await overlay.boot({ widgets: [{ ...RUN_TIMER, expanded: true, history: [quit] }], overlayActive: true })
   const panel = overlay.widget('woke-run-timer')
   await panel.getByRole('tab', { name: /Past runs/ }).click()
-  await expect(panel.locator('.w-row', { hasText: 'Quitter' })).toContainText('quit in Act 3')
+  await expect(panel.locator('.w-row', { hasText: 'Quitter' })).toContainText('Act 3')
   await expect(panel.getByTestId('run-timer-quits')).toHaveCount(0)
 })

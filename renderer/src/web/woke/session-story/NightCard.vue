@@ -5,6 +5,8 @@
       <!-- When it began, so "1 map" reads right next to a list of earlier ones. -->
       <span class="w-dim text-xs w-num" data-night-span>{{ live ? `since ${clock(story.startedAt)}` : `${clock(story.startedAt)} → ${clock(story.endedAt)}` }}</span>
       <span class="ml-auto text-xs w-num">{{ formatDuration(played) }} · {{ story.maps.length }} {{ story.maps.length === 1 ? 'map' : 'maps' }}</span>
+      <!-- The dock card's settings cog (WidgetSessionStory). -->
+      <slot name="head" />
     </div>
     <div :class="$style.strip" data-night-strip>
       <span v-for="(p, i) in story.strip" :key="i"
@@ -13,18 +15,16 @@
         @click="p.map != null && pickable && emit('pick', story.maps[p.map].enteredAt)" />
       <span v-for="(x, i) in deathMarks" :key="'d' + i" :class="$style.death" :style="{ left: `${x}%` }" />
     </div>
-    <div :class="$style.totals" class="w-num" data-night-totals>
-      <span v-if="profit" @mouseenter="tip($event, profit.from)" @mouseleave="untip"><span class="w-dim">Profit</span> <span :class="profit.chaos >= 0 ? 'w-up' : 'w-down'">{{ signed(profit.chaos) }}</span></span>
-      <span v-if="perHour != null" @mouseenter="tip($event, hoursTip)" @mouseleave="untip">{{ formatChaos(perHour, story.divine) }}<span class="w-dim">/h</span></span>
-      <span v-if="perMap != null" data-night-per-map @mouseenter="tip($event, PER_MAP_TIP)" @mouseleave="untip"><span class="w-dim">Per map</span> {{ signed(perMap) }}</span>
-      <span v-if="story.maps.length"><span class="w-dim">Avg map</span> {{ formatClock(story.mapMs / story.maps.length) }}</span>
-      <span v-if="mapsPerHour != null"><span class="w-dim">Maps/h</span> {{ mapsPerHour }}</span>
-      <span v-for="r in outRows" :key="r.label" :data-night-out="r.label" @mouseenter="tip($event, OUT_TIPS[r.label])" @mouseleave="untip"><span class="w-dim">{{ r.label }}</span> {{ formatDuration(r.ms) }}</span>
-      <span v-if="(story.afkMs ?? 0) >= 60_000" @mouseenter="tip($event, AFK_TIP)" @mouseleave="untip"><span class="w-dim">AFK</span> {{ formatDuration(story.afkMs!) }}</span>
-      <span v-if="story.longestBreakMs && story.longestBreakMs >= 60_000"><span class="w-dim">Longest break</span> {{ formatClock(story.longestBreakMs) }}</span>
-      <span><span class="w-dim">Deaths</span> {{ story.deathsAt.length }}</span>
-      <RateTimePick :class="$style.ratePick" />
+    <!-- Ten tiles, label over value, always in the same places (pick s1 B);
+         one the session hasn't got shows a dash. -->
+    <div :class="$style.tiles" class="w-num" data-night-totals>
+      <div v-for="t in tiles" :key="t.key" :class="$style.tile" :data-night-tile="t.key" :data-night-out="t.key === 'out' || t.key === 'other' ? t.label : undefined"
+        :data-night-per-map="t.key === 'perMap' ? '' : undefined" @mouseenter="tileTip(t) && tip($event, tileTip(t))" @mouseleave="untip">
+        <span class="w-dim w-trunc" :class="$style.k">{{ t.label }}</span>
+        <span :class="[$style.v, toneOf(t)]"><WPriceText v-if="t.value != null && (t.kind === 'chaos' || t.kind === 'signed')" :text="tileText(t)" /><template v-else>{{ tileText(t) }}</template></span>
+      </div>
     </div>
+    <div :class="$style.rateRow"><RateTimePick /></div>
     <div v-if="story.levelUps?.length" :class="$style.line" class="w-num" data-night-levels>
       <span v-for="l in story.levelUps" :key="l.char"><span class="w-dim">{{ story.levelUps.length > 1 ? l.char : 'Level' }}</span> {{ l.from }} → {{ l.to }}</span>
     </div>
@@ -43,7 +43,10 @@ import { rateTime } from '../shared/rate-time-now'
 import RateTimePick from '../shared/RateTimePick.vue'
 import { clockTime } from './history-days'
 import { formatChaos, formatClock, formatDuration, formatSigned } from '../ui/format'
-import { bestItem, outOfMapsRows } from './story'
+import { bestItem } from './story'
+import { nightTiles } from './night-tiles'
+import type { NightTile } from './night-tiles'
+import WPriceText from '../ui/WPriceText.vue'
 import { itemArt } from '../ui/game-icons'
 import type { NightStory, StripPart } from './story'
 import { vItemTip } from '../ui'
@@ -76,18 +79,40 @@ const profit = computed(() => {
   if (props.farm) return { chaos: props.farm.chaos, from: `From Farming's loot, ${props.farm.sessions} ${props.farm.sessions === 1 ? 'session' : 'sessions'}` }
   return null
 })
-const perHour = computed(() => {
-  const hours = rateHours.value
-  return profit.value && hours >= 0.25 ? profit.value.chaos / hours : null
-})
-// PoE 2: profit over the maps run (sales can't be pinned on one map).
-const perMap = computed(() => props.farm?.perMap && profit.value && props.story.maps.length ? profit.value.chaos / props.story.maps.length : null)
+const tiles = computed(() => nightTiles(props.story, profit.value?.chaos ?? null, rateHours.value))
+// PoE 2: sales can't be pinned on one map, so they are shared out over the maps run.
 const PER_MAP_TIP = 'What sold during the session, shared out over its maps'
-const mapsPerHour = computed(() => {
-  const hours = rateHours.value
-  // A night of bosses or Delve only has no maps to count.
-  return hours >= 0.25 && props.story.maps.length ? (props.story.maps.length / hours).toFixed(1) : null
-})
+const PER_MAP_TIP_STASH = 'Profit shared out over the maps run'
+const DASH = '\u2014'
+function tileText (t: NightTile): string {
+  if (t.value == null) return DASH
+  switch (t.kind) {
+    case 'signed': return signed(t.value)
+    case 'chaos': return formatChaos(t.value, props.story.divine)
+    case 'duration': return formatDuration(t.value)
+    case 'clock': return formatClock(t.value)
+    case 'rate': return t.value.toFixed(1)
+    default: return String(t.value)
+  }
+}
+function toneOf (t: NightTile): string | undefined {
+  if (t.value == null) return 'w-faint'
+  if (t.key === 'profit' || t.key === 'perMap') return t.value >= 0 ? 'w-up' : 'w-down'
+  if (t.key === 'deaths' && t.value > 0) return 'w-down'
+  return undefined
+}
+function tileTip (t: NightTile): string {
+  switch (t.key) {
+    case 'profit': return profit.value?.from ?? 'No stash read or sales this session'
+    case 'perHour': return hoursTip.value
+    case 'perMap': return props.farm?.perMap ? PER_MAP_TIP : PER_MAP_TIP_STASH
+    case 'out': case 'other': return OUT_TIPS[t.label as keyof typeof OUT_TIPS]
+    case 'afk': return AFK_TIP
+    case 'break': return 'Longest break: the longest time out of maps between two maps'
+    case 'mapsPerHour': return hoursTip.value
+    default: return ''
+  }
+}
 const deathMarks = computed(() => {
   // The strip is drawn by the clock, AFK included.
   const span = props.story.endedAt - props.story.startedAt
@@ -101,7 +126,6 @@ const OUT_TIPS = {
   'Other': 'Out of maps but not in the hideout: Delve, Heist, the lab, bosses, vaults, game closed. AFK left out',
   'Out of maps': "Hideout, town, vaults and anything else that isn't a map, AFK left out"
 }
-const outRows = computed(() => outOfMapsRows(props.story))
 const AFK_TIP = 'AFK in the game, left out of the time played. 15 minutes AFK ends the session'
 
 // The app's own tooltip card, not the browser's.
@@ -162,13 +186,24 @@ function signed (chaos: number): string {
   pointer-events: none;
   z-index: 2;
 }
-.ratePick { margin-left: auto; }
-.totals {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+/* Two rows of five, each tile the same width whatever it holds. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
   padding: 6px var(--w-pad) 0;
 }
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 6px 3px;
+  border: 1px solid var(--w-line-soft, var(--w-line));
+  background: color-mix(in srgb, var(--w-fg) 3%, transparent);
+}
+.k { font-size: var(--w-fs-xs, 11px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rateRow { display: flex; justify-content: flex-end; padding: 4px var(--w-pad) 0; }
 .best { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
 .bestArt { width: var(--w-icon-sm); height: var(--w-icon-sm); object-fit: contain; flex: none; }
 .line { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 3px var(--w-pad) 0; }

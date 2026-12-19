@@ -4,7 +4,7 @@
     <div :class="$style.chips">
       <span v-if="compact" class="w-dim">Drops:</span>
       <WChip v-for="m in maps" :key="m.name" v-item-tip="{ name: m.name, content: m.tip }" data-card-drop-map>
-        {{ m.label }}<span v-if="m.tier != null" :class="$style.tier">T{{ m.tier }}</span><span v-if="!compact && m.oneIn" :class="$style.tier" :title="chanceWords(m.oneIn)" data-card-drop-chance>{{ oneInText(m.oneIn) }}</span>
+        {{ m.label }}<span v-if="m.tier != null" :class="$style.tier">T{{ m.tier }}</span><span v-if="!compact && m.oneIn" :class="$style.tier" :title="chanceWords(m.oneIn, m.label)" data-card-drop-chance>{{ oneInText(m.oneIn) }}</span>
       </WChip>
       <span v-if="compact && !maps.length && !facts.other.length" class="w-dim">{{ facts.disabled ? 'no longer drops' : 'no verified source yet' }}</span>
       <!-- One line on the small card: the first source, the rest on hover. -->
@@ -19,8 +19,9 @@
         {{ facts.disabled ? 'Not in the game right now.' : 'Divcord has no verified source for this card yet.' }}
       </div>
       <div :class="$style.foot">
-        <span :class="$style.note">Sources: Divcord · weights: Prohibited Library<template v-if="maps.some(m => m.oneIn)"> · 1 in N: how many of that map's own cards it takes, on average, to get this one (by drop weight)</template></span>
-        <WButton size="sm" @click="open">Divcord</WButton>
+        <!-- The sources as chips, what each gives in its tip; "1 in N" is explained on each map's number (Guy's pick c1). -->
+        <span :class="$style.sources"><WChip v-for="s in CARD_DROP_SOURCES" :key="s.name" :title="s.tip" data-card-drop-source>{{ s.name }}</WChip></span>
+        <WButton size="sm" icon="fas fa-external-link-alt" title="Open this card on Divcord" @click="open">Divcord</WButton>
       </div>
     </template>
   </section>
@@ -35,7 +36,7 @@ import { WButton, WChip, vItemTip } from '../ui'
 import { formatChaos } from '../ui/format'
 import { usePrice } from '../shared/price'
 import { itemArt } from '../ui/game-icons'
-import { cardDropFacts, cardPageUrl, chanceWords, factLine, loadCardDrops, mapTip, mapsByChance, oneInText, rarityText, rarityWords } from './card-drops'
+import { CARD_DROP_SOURCES, cardDropFacts, cardPageUrl, chanceWords, factLine, loadCardDrops, mapTip, mapsByChance, oneInText, rarityText, rarityWords } from './card-drops'
 import type { CardDropData } from './card-drops'
 
 const props = defineProps<{ name: string, compact?: boolean }>()
@@ -79,6 +80,9 @@ function open () {
 .note { font-size: var(--w-fs-sm); color: var(--w-dim); }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-block: 2px; }
 .tier { margin-left: 4px; color: var(--w-dim); font-size: var(--w-fs-sm); }
+/* A number with a tip: dotted, like other hover-for-meaning numbers. */
+.tier[data-card-drop-chance] { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+.sources { display: flex; flex-wrap: wrap; gap: 4px; }
 .more { color: var(--w-dim); font-size: var(--w-fs-sm); }
 /* Set apart from the chips by space, not a dot that could start a wrapped row. */
 .rarity { margin-left: var(--w-s2); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
