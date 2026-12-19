@@ -146,7 +146,7 @@ const unlistedTitle = computed(() => {
   const line = notes.value.anyPriced
     ? `${n} ${n === 1 ? "card isn't on poe.ninja (too few trades)" : "cards aren't on poe.ninja (too few trades)"} and count as 0.`
     : `${n} ${n === 1 ? 'card has no poe.ninja price' : 'cards have no poe.ninja price'} and count as 0.`
-  return notes.value.anyPriced ? `${line}\n${NO_PRICE}` : line
+  return line
 })
 const heldTitle = computed(() => {
   const n = notes.value.held

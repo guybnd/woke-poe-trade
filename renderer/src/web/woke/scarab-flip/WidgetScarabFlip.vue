@@ -49,6 +49,7 @@
         <i class="fas fa-long-arrow-alt-right" :class="$style.arrow" aria-hidden="true" />
         <span :class="$style.side" data-recipe-out>
           <img v-if="recipe.outItem" v-item-tip="{ name: recipe.outItem, type: family.ninjaType }" :src="art(recipe.outItem)" alt="" :class="$style.art" draggable="false">
+          <i v-if="!recipe.outItem && recipe.avg != null" class="fas fa-dice" :class="$style.die" title="A random item from the pool" aria-label="random item" />
           <template v-if="recipe.avg != null"><span class="w-dim">avg</span> <b><WPriceText :text="fmt(recipe.avg)" /></b></template>
           <span v-else class="w-faint">×1</span>
         </span>
@@ -529,7 +530,7 @@ const recipe = computed(() => {
     const top = buy.value[0] as FlipRow | undefined
     const input = top ?? [...f.model.rows].sort((a, b) => a.chaos - b.chaos)[0]
     if (!input) return null
-    return { inItem: input.name, inCount: method.value.inputs, outItem: odds.value?.sources[0]?.name ?? null, avg: f.model.recipeValue as number | null }
+    return { inItem: input.name, inCount: method.value.inputs, outItem: null, avg: f.model.recipeValue as number | null }
   }
   if (f?.kind === 'upgrade') {
     const top = (buy.value[0] ?? [...f.rows].sort((a, b) => b.profitEach - a.profitEach)[0]) as UpgradeRow | undefined
@@ -614,7 +615,6 @@ const feedNote = computed(() => {
 })
 
 const countOf = (source: WeightSource) => pool.value?.rows.filter(r => r.weightSource === source).length ?? 0
-
 
 // The footer's source chip: the weights' source in a few words, and the marks.
 const sourceChip = computed(() => {
@@ -801,6 +801,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 .stack { display: inline-flex; align-items: center; }
 .art { width: 22px; height: 22px; object-fit: contain; flex: none; }
 .stacked { margin-left: -12px; }
+.die { color: var(--w-gold); font-size: var(--w-fs-lg); }
 .arrow { color: var(--w-gold); }
 .grow { flex: 1 1 0; }
 .count { font-weight: 600; }

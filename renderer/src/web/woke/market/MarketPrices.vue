@@ -13,7 +13,7 @@
     <div v-if="also.length" :class="$style.hits" data-also-in>
       <span class="w-faint">Also in</span>
       <WChip v-for="a in also" :key="a.category.type" clickable :data-also-in-type="a.category.type"
-        :title="`${a.count} ${a.count === 1 ? 'hit' : 'hits'} for &quot;${query.trim()}&quot; in ${a.category.label}`" @click="jump(a.category.type)">
+        :title="`${a.count} ${a.count === 1 ? 'hit' : 'hits'} for &quot;${query.trim()}&quot; in ${a.category.label}, before filters`" @click="jump(a.category.type)">
         <WIcon :src="categoryIcon(a.category)" />{{ a.category.label }} <b class="w-num">{{ a.count }}</b>
       </WChip>
     </div>
@@ -97,7 +97,7 @@
       <span v-if="unpriced.none" class="w-chip" :title="NO_PRICE_TITLE"><span class="w-num">{{ unpriced.none }}</span> no price</span>
       <span v-if="divine" class="w-chip" data-divine-rate :title="`A Divine Orb is worth ${exalt ? `${Math.round(divine / exalt)} Exalted Orbs` : `${Math.round(divine)} Chaos Orbs`} on poe.ninja`">
         1 <WIcon currency="divine" /> = <span class="w-num">{{ exalt ? Math.round(divine / exalt) : Math.round(divine) }}</span><WIcon :currency="exalt ? 'exalted' : 'chaos'" /></span>
-      <WAgeDot :at="loadedAt" :loading="poeninja.isLoading.value" :fresh-min="40" :stale-min="180" source="poe.ninja" />
+      <WAgeDot :at="loadedAt" :loading="!chunks && poeninja.isLoading.value" :fresh-min="40" :stale-min="180" source="poe.ninja" />
     </div>
   </div>
 </template>

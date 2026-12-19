@@ -61,7 +61,7 @@
           <template v-for="d in logDays" :key="d.key">
             <div :class="$style.dayHead" data-day-head>
               <span>{{ d.label }}</span>
-              <span class="w-num" :class="d.net >= 0 ? 'w-up' : 'w-down'">{{ signed(d.net) }}</span>
+              <span class="w-num" :class="d.net >= 0 ? 'w-up' : 'w-down'" :title="d.partial ? 'Net of the trades shown; older trades this day are not listed' : undefined">{{ signed(d.net) }}</span>
             </div>
             <div v-for="t in d.trades" :key="t.id" class="w-row" :class="$style.logRow" data-log-row @contextmenu="logMenu($event, t)">
               <span class="w-faint w-num">{{ timeOf(t.at) }}</span>
@@ -133,7 +133,7 @@ import { offerLabel, parseTradeLine, priceLabel } from './whispers'
 import { bulkDelta, priceChaos } from './value'
 import type { PriceLookup } from './value'
 import { isPoe2Data } from '@/assets/data'
-import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
+import { formatChaos, formatSigned, formatTimeOfDay, nowMinute } from '../ui/format'
 import { usePriceText } from '../shared/price'
 import { tradeTotals, tradesInRange, useOfferHistory, useTradeLog } from './log-store'
 // The header shows the module's own art, the same as the dock and tab bar.
@@ -638,22 +638,27 @@ const statCells = computed<StatCell[]>(() => {
   return cells
 })
 // The log's first 200 trades, by day (newest first), each day with its net.
+// Changes once a day (the 30 s app clock), so the Log isn't regrouped every tick.
+const todayKey = computed(() => new Date(nowMinute.value).toDateString())
 const logDays = computed(() => {
-  const days: Array<{ key: string, label: string, net: number, trades: TradeRecord[] }> = []
-  const todayKey = new Date(now.value).toDateString()
-  const yesterdayKey = new Date(now.value - 86_400_000).toDateString()
-  for (const t of leagueTrades.value.slice(0, 200)) {
+  const days: Array<{ key: string, label: string, net: number, trades: TradeRecord[], partial?: boolean }> = []
+  const today = new Date(todayKey.value)
+  const yesterdayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).toDateString()
+  const listed = leagueTrades.value.slice(0, 200)
+  for (const t of listed) {
     const d = new Date(t.at)
     const key = d.toDateString()
     let day = days[days.length - 1]
     if (!day || day.key !== key) {
-      const label = key === todayKey ? 'Today' : key === yesterdayKey ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+      const label = key === todayKey.value ? 'Today' : key === yesterdayKey ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
       day = { key, label, net: 0, trades: [] }
       days.push(day)
     }
     day.trades.push(t)
     day.net += (t.dir === 'sell' ? 1 : -1) * (t.chaos ?? 0)
   }
+  const last = days[days.length - 1]
+  if (last && leagueTrades.value.length > listed.length && leagueTrades.value[listed.length].at && new Date(leagueTrades.value[listed.length].at).toDateString() === last.key) last.partial = true
   return days
 })
 

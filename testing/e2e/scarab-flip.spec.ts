@@ -133,6 +133,9 @@ test('flips: a Harvest reroll tab and a known-result tab', async ({ overlay }) =
   await expect(recipe.locator('[data-recipe-in] img[data-item-tip]')).toHaveCount(2)
   await expect(recipe.locator('[data-recipe-in]')).toContainText('×1')
   await expect(recipe.locator('[data-recipe-out]')).toContainText('avg')
+  // A pool gives a random item: a die, not one item's art.
+  await expect(recipe.locator('[data-recipe-out] .fa-dice')).toHaveAttribute('title', 'A random item from the pool')
+  await expect(recipe.locator('[data-recipe-out] img[data-item-tip]')).toHaveCount(0)
   await expect(recipe.locator('[data-flip-worth]')).toContainText(/^\d+ worth it$/)
   // Supply is three signal bars, the word in the hover and the label.
   const bars = panel.locator('.w-row:not(.w-row--head) [data-supply]')

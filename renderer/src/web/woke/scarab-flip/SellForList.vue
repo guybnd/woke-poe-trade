@@ -117,7 +117,7 @@ const shown = computed(() => sortGaps(rows.value, sort.value))
 const icon = (name: string) => gameIcon(name)
 const smallCoin = computed(() => coinSrc(props.small === 'exalted' ? 'ex' : 'chaos'))
 // The paragraph that used to open the tab, now the Sell for head's hover.
-const intro = computed(() => `Per currency: sell it for divines, or for ${unitWord(props.small)}? The gap is how much more the better way pays, with the divines counted in ${unitWord(props.small)} at the divine's price. Hover a gap for both ways.`)
+const intro = computed(() => `Sell for divines or for ${unitWord(props.small)}? The gap is how much more the better way pays, divines at the divine's price. Hover a gap for both ways.`)
 // The bar fills at WILD: past it the cell says "check in game" instead.
 const gapWidth = (g: { gap: number }) => Math.max(6, Math.min(1, g.gap / WILD) * 100)
 </script>

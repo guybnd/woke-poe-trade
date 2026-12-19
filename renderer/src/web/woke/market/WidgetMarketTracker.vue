@@ -100,8 +100,9 @@
         </WEmpty>
         <WEmpty v-else-if="moversNote === 'filters'" icon="fas fa-filter" data-market-state="no-movers">
           No items match these filters
-          <template #actions>
-            <button type="button" class="w-btn" @click="clearMoverFilters"><i class="fas fa-times" /> Clear filters</button>
+          <template v-if="moverFiltersOn || minPriceOn" #actions>
+            <button v-if="moverFiltersOn" type="button" class="w-btn" @click="clearMoverFilters"><i class="fas fa-times" /> Clear filters</button>
+            <button v-if="minPriceOn" type="button" class="w-btn" title="The lowest price Movers shows is set in Settings" @click="openSettingsPage(wm, 'market')"><i class="fas fa-cog" /> Min price</button>
           </template>
         </WEmpty>
         <template v-else>
@@ -131,7 +132,7 @@
         </WEmpty>
         <WSkeleton v-else-if="!latest" :rows="Math.min(8, state.watchlist.length)" />
         <div v-for="w in watchRows" :key="key(w.item)" v-item-tip="w.item" class="w-row" :class="$style.watchGrid" tabindex="0"
-          @contextmenu="rowMenu($event, w.item)" @keydown.delete.prevent="toggleWatch(w.item)" @keydown.c.ctrl.prevent="copyName(w.item)">
+          @contextmenu="rowMenu($event, w.item)" @keydown.delete.self.prevent="toggleWatch(w.item)" @keydown.c.ctrl.self.prevent="copyName(w.item)">
           <button @click="toggleWatch(w.item)" title="Remove from watchlist" data-tip-keys="Del" class="w-icon-btn w-icon-btn--on">
             <i class="fas fa-star" />
           </button>
@@ -191,7 +192,7 @@ import type { Mover } from './analysis'
 import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
-import { PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
+import { MIN_DIV, PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
 import { priceUnit, typedNumber, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
@@ -514,6 +515,10 @@ function alertLevels (row: { item: WatchedItem }) {
     title: `Alert ${a.side === 'aboveDiv' ? '≥' : '≤'} ${a.value}${alertUnitOf(w)}`
   }))
 }
+
+// Movers' filters that Clear filters resets, and the Settings minimum price.
+const moverFiltersOn = computed(() => !!state.value.typeFilter || corrupted.value !== 'any' || !props.config.showThin)
+const minPriceOn = computed(() => minDivOf(state.value) > MIN_DIV)
 
 // Movers' filters back to all: every category, corrupted or not, low confidence shown.
 function clearMoverFilters () {

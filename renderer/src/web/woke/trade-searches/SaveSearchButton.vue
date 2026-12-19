@@ -16,7 +16,7 @@
         <!-- ts-save: folders as one-click chips; New types a new one. -->
         <div :class="[$style.row, $style.top]">
           <span :class="$style.label">Folder</span>
-          <div :class="$style.chips" role="group" aria-label="Folder" data-qa="save-search-folders">
+          <div :class="$style.chips" role="group" aria-label="Folder" data-qa="save-search-folders" data-no-item-tip="folder names you typed">
             <button v-for="f in folders" :key="f" type="button" class="w-chip" :class="[$style.fchip, { on: !typingFolder && folder === f }]"
               :aria-pressed="!typingFolder && folder === f" :data-folder="f" @click="pickFolder(f)">
               <img v-if="folderArt(f)" :src="folderArt(f)!" alt="" class="w-game-icon" :class="$style.fart">
@@ -43,7 +43,7 @@
               <span class="w-trunc" :class="$style.gselText">{{ replacing ? optionLabel(replacing) : 'New search' }}</span>
               <i class="fas fa-chevron-down w-faint" />
             </button>
-            <div v-if="listOpen" :id="listId" role="listbox" :class="$style.list" data-qa="save-search-replace-list">
+            <div v-if="listOpen" :id="listId" role="listbox" :class="$style.list" data-qa="save-search-replace-list" @mousedown.prevent>
               <div v-for="(o, i) in replaceOptions" :id="`${listId}-${i}`" :key="o.id ?? 'new'" role="option" :aria-selected="o.id === replaceId"
                 :class="[$style.opt, { [$style.optOn]: i === activeIdx, [$style.optPicked]: o.id === replaceId }]" :data-value="o.id ?? ''"
                 @mousedown.prevent @mouseenter="activeIdx = i" @click="choose(o.id)">
