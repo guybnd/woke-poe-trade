@@ -26,6 +26,12 @@ history:
       card keeps PR #1725's later Passive / Always on design; A goes on the
       window.
     id: a-2026-12-19t17-05-05-194z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:24:08.742Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t17-24-08-742z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1740'
 ---
 > **TL;DR** Build Guy's seven A picks from the "Smaller tools: polish picks" page (https://claude.ai/artifact/Td1o8dnqubAEjeU7SYZ5D7) as one PR.
 

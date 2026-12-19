@@ -1,0 +1,42 @@
+---
+kind: pr
+title: >-
+  PR #1740: Smaller tools polish: regex key slot + chips, lookup load states,
+  dust chips, quiet pin heads, new item rows, solver tiles, temple Search all
+  ticked (PoE 1 and PoE 2)
+branch: polish2-small-tools
+prNumber: 1740
+prState: OPEN
+reviewDecision: ''
+isDraft: false
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1740'
+ciStatus: pending
+members: []
+swimlane: null
+status: Ready
+id: PR-1740
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:24:53.109Z'
+    comment: Created (engine-managed).
+updatedBy: Agent
+---
+Guy's seven A picks from the smaller tools polish page (https://claude.ai/artifact/Td1o8dnqubAEjeU7SYZ5D7, WOKEPOET-1111).
+
+- **Regex library (PoE 1 and PoE 2):** every row ends in a fixed key slot ("+ key" on the hovered row opens Edit), so the hotkey hint line goes. An old patch is a clock chip and a string over 250 is a red scissors chip, with a length meter from 200; the numbers are in the hovers. The dock card's hint line goes (a search glyph per row instead, plus the click glyph in the tip). Generate on poe.re is a button.
+- **Item lookup (PoE 1 and PoE 2):** a gold load bar and grey placeholder bars (they drop at dom-ready, the bar runs on); a failed page shows "<site> didn't load" with Try again and Open in your browser. Key hints move to the footer. Tabs show a site glyph and their key as key caps (WTabs gains `icon` and `keys` options); the badge is only the bookmark count.
+- **Disenchant (PoE 1 only):** the filter sentence is one row of chips with dust, chaos and gold art, edited in place (unset = dashed "any"). Dust and Gold column heads are art. The count is one badge in the title bar. A failed listing count is a banner with Try again.
+- **Pins (PoE 1 and PoE 2, every pin kind):** the head shows only icon and title until hovered; the controls fade in in reserved space. Unpin is a crossed-out thumbtack. The half-moon turns the head into the slider, so the old row below the head is gone.
+- **New item search (PoE 1 and PoE 2):** name in the unique colour, the count badge, the note as a short chip (sentence in the hover), listing rows with coin art (exalted in PoE 2) and the price in your unit, short ages, placeholder rows while searching, and a banner with the reason and Try again.
+- **Expedition Solver window (PoE 2 only):** Read once / Watch tiles with key caps (the Map mods scan tile look), the carried runes as an icon grid with the count badge and a reset icon, and the scan area as an "Area: auto/set" chip. The dock card keeps PR #1725's Passive / Always on design, picked more recently: only its rune chips become the icon grid. The rune marks and rumour tags on the game screen are untouched.
+- **Temple strip (PoE 1 only):** My temple shows its room count in the badge. Each room has one magnifier. One "Search all ticked" button with the count replaces the per-room stack icon and the summary sentence.
+- A shared `.w-count` class (the shell's gold-rimmed count badge, inline) is used for every count above.
+
+No What's new line (polish). Release note: `release-notes/polish2-small-tools.md`.
+
+## Proof
+
+In progress: tests and screenshots are added before merge.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
