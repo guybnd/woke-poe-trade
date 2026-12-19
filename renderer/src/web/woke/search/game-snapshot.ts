@@ -56,12 +56,14 @@ export function poe2Prices (snapshot: boolean, loaded: boolean): Poe2Prices {
   return snapshot ? 'live' : loaded ? 'stand-ins' : 'loading'
 }
 export const NO_LEAGUE_PRICES = 'poe.ninja has no prices for this league yet'
+// A row's line while the prices load (the palette draws dots in its price spot).
+export const PRICES_LOADING = 'Prices loading'
 
 // A PoE 2 item row's line while it isn't an item card (the cards load, or
 // failed): its price when one is loaded, a stand-in marked as the price check
 // marks it (price-insight/ninja-trust.ts), else why there's none.
 export function poe2ItemSub (row: { chaos: number, est?: string } | null | undefined, prices: Poe2Prices, price: (chaos: number) => string): string {
   if (row && row.chaos > 0) return row.est ? `Estimate: ${price(row.chaos)}` : price(row.chaos)
-  if (prices === 'loading') return 'Prices loading'
+  if (prices === 'loading') return PRICES_LOADING
   return prices === 'stand-ins' ? NO_LEAGUE_PRICES : 'No poe.ninja price yet'
 }

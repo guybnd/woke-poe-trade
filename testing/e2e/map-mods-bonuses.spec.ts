@@ -11,15 +11,19 @@ test('rows show their bonuses, sort by one and want them all', async ({ overlay 
 
   // A T17 mod's row: its numbers, its more-X tag and a tooltip with the whole mod.
   await panel.getByRole('searchbox').fill('Bloodstained Sawblades')
-  const row = panel.getByText(/^Drops\s*13\s*Rarity\s*8\s*Pack\s*5$/).first()
-  await expect(row).toBeVisible()
-  await expect(panel.getByText('+47% Currency').first()).toBeVisible()
+  // The numbers sit in columns under one header of icons (Guy's pick A, map mods polish).
+  await expect(panel.getByTestId('map-mods-columns')).toBeVisible()
+  await expect(panel.locator('[data-bonus="d"]').first()).toHaveText('13')
+  await expect(panel.locator('[data-bonus="r"]').first()).toHaveText('8')
+  await expect(panel.locator('[data-bonus="p"]').first()).toHaveText('5')
+  await expect(panel.locator('[data-bonus="more"]').first()).toContainText('+47')
+  await expect(panel.locator('[data-bonus="more"]').first()).toHaveAttribute('title', /\+47% more Currency/)
   await expect(panel.getByTitle(/Ultimate \(T17\)\n/).first()).toBeAttached()
 
   // Sort by more currency: the best one first, and a button to want them all.
   await panel.getByRole('searchbox').fill('')
   await sort.locator('select').selectOption('currency')
-  await expect(panel.getByText(/^\+64% Currency$/).first()).toBeVisible()
+  await expect(panel.locator('[data-bonus="more"][title*="+64% more Currency"]').first()).toBeVisible()
   const wantAll = sort.getByRole('button', { name: /Want all \d+ with more currency/ })
   await expect(wantAll).toBeVisible()
   await overlay.snap('map mods sorted by more currency')

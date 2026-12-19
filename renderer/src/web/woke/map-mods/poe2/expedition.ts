@@ -97,16 +97,21 @@ export function islandBosses (data: ExpeditionData): IslandMod[] {
 }
 
 export const expeditionData = shallowRef<ExpeditionData | null>(null)
+// The last read of the file failed (cleared when a read works).
+export const expeditionFailed = shallowRef(false)
 let job: Promise<ExpeditionData | null> | null = null
-onSharedDataChange(() => { job = null })
+// A read in flight when the data changes is dropped: read again, or the tab
+// would wait for it forever.
+onSharedDataChange(() => { const was = job; job = null; if (was) loadExpeditionData().catch(() => {}) })
 
 export function loadExpeditionData (): Promise<ExpeditionData | null> {
   if (!job) {
     const mine = fetch(dataFileUrl('poe2/expedition-mods.json'))
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<ExpeditionData> })
-      .then(d => { if (job === mine) expeditionData.value = d; return d })
-      // A failed read is tried again on the next ask.
-      .catch(() => { if (job === mine) job = null; return null })
+      .then(d => { if (job === mine) { expeditionData.value = d; expeditionFailed.value = false } return d })
+      // A failed read is tried again on the next ask; the tabs show it failed
+      // and offer Try again (map mods polish, pick A).
+      .catch(() => { if (job === mine) { job = null; expeditionFailed.value = true } return null })
     job = mine
   }
   return job

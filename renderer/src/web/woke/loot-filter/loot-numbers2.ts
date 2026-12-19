@@ -23,8 +23,6 @@ export const POE2_LOOT = {
   // Big starts at least here, by level (Guy 2026-12-18: "25 ex from strict
   // and up, on uber to 50").
   bigFloor: [0, 0, 0, 2, 2, 4, 4] as const,
-  // A chase unique: at least this, and CHASE_RATIO times its base's median.
-  chaseMin: 5,
   // Early league: a base's uniques sold at least this in the first days.
   earlyMin: 0.5,
   // Woke tuned only: at Strict, a currency item shows from this each (Guy

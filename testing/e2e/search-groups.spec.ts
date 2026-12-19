@@ -1,4 +1,4 @@
-// Search palette: each result group shows its top 3 with a "+N more" row, the
+// Search palette: each result group shows its top 3 with an "N more" row and its size on the heading, the
 // cog sets a group Open, Folded or Off, the chips (Ctrl + Left / Right) show
 // one kind of result in full, and Settings > Search holds the same list.
 import { test, expect } from './harness'
@@ -29,7 +29,7 @@ function groupRows (overlay: Overlay, heading: string) {
     const out: string[] = []
     let inside = false
     for (const el of Array.from(list.children)) {
-      if (el.tagName === 'DIV') inside = el.textContent!.trim() === h
+      if (el.tagName === 'DIV') inside = (el.querySelector('[data-search-head]') ?? el).textContent!.trim() === h
       else if (inside) out.push(el.textContent!.replace(/\s+/g, ' ').trim())
     }
     return out
@@ -46,7 +46,7 @@ test('a group shows its top 3, "+N more" opens the rest, and its rows keep their
 
   const tree = await groupRows(overlay, 'Passive tree')
   expect(tree).toHaveLength(4)
-  expect(tree[3]).toMatch(/^\+\d+ more\s*Passive tree$/)
+  expect(tree[3]).toMatch(/^\d+ more$/)
   const items = await groupRows(overlay, 'Other items')
   expect(items).toHaveLength(4)
   await overlay.snap('search-groups-folded')
@@ -57,14 +57,14 @@ test('a group shows its top 3, "+N more" opens the rest, and its rows keep their
   await expect(tip).toContainText('Fire Trap')
 
   // Click "+N more": the whole group, with its first new row picked.
-  await panel.locator('[data-search-more]').filter({ hasText: 'Passive tree' }).click()
+  await panel.locator('[data-search-more="Passive tree"]').click()
   const opened = await groupRows(overlay, 'Passive tree')
   expect(opened.length).toBeGreaterThan(3)
   // A passive's stat line can say "more" too: only the "+N more" row counts.
-  expect(opened.some(r => /^\+\d+ more/.test(r))).toBe(false)
+  expect(opened.some(r => /^\d+ more$/.test(r))).toBe(false)
   await expect(panel.locator('[data-selected]')).toContainText(opened[3].split(' ')[0])
   // Enter on a "+N more" row does the same.
-  const more = panel.locator('[data-search-more]').filter({ hasText: 'Other items' })
+  const more = panel.locator('[data-search-more="Other items"]')
   await more.click()
   expect((await groupRows(overlay, 'Other items')).length).toBeGreaterThan(3)
   expect(overlay.errors).toEqual([])

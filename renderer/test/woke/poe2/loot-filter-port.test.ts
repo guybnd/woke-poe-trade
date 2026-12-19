@@ -50,11 +50,23 @@ const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
 
 // Unique prices for the unique tests, in chaos (real uniques on real bases).
 const UNIQUE_EX: Record<string, number> = {
-  // Amethyst Ring: two cheap world uniques, a chase, and Veilpiercer (boss only).
+  // Amethyst Ring: three world uniques, Original Sin dear but not Mythic, and
+  // Veilpiercer (boss only).
   'Blackflame': 5,
   "Ming's Heart": 3,
   'Original Sin': 400,
   'Veilpiercer': 40,
+  // Heavy Belt: Headhunter (Mythic) and one other world unique, and Zerphi's
+  // Genesis (boss only). The old price test needed three uniques, so it never
+  // found Headhunter.
+  'Headhunter': 800,
+  'Waistgate': 20,
+  "Zerphi's Genesis": 60,
+  // Utility Belt: Mageblood (Mythic) with no price yet is still a chase.
+  'Mageblood': 0,
+  "Cat O' Nine Tails": 10,
+  // Golden Charm: only Rite of Passage, a drop from possessed monsters, Mythic.
+  'Rite of Passage': 50,
   // Solar Amulet: world uniques and Immaculate Adherence (boss only), no chase.
   'Beacon of Azis': 4,
   'Fireflower': 6,
@@ -230,14 +242,41 @@ describe('PoE 2 item classes from real copies', () => {
 describe('PoE 2 uniques sort like PoE 1 uniques', () => {
   const UNIQUE = { ninja: ['UniqueAccessory'], unique: true } as unknown as Parameters<ReturnType<typeof lookups2>['loot']>[0]
 
-  it('prices a base by its world uniques, with the chase and the boss unique left out', () => {
+  it('prices a base by its world uniques, with the boss unique left out; a dear unique that is not Mythic counts', () => {
     for (const n of ['Blackflame', "Ming's Heart", 'Original Sin', 'Veilpiercer']) expect(own.bases?.().get('Amethyst Ring')).toContain(n)
     const p = prices(UNIQUE_EX).loot(UNIQUE, 'Amethyst Ring')!
-    expect(p.chaos).toBeCloseTo(4)
-    expect(p.note).toBe('average of 2')
+    expect(p.chaos).toBeCloseTo((5 + 3 + 400) / 3)
+    expect(p.note).toBe('average of 3')
     expect(p.boss).toBe(true)
-    expect(p.drop?.chase.map(x => x.name)).toEqual(['Original Sin'])
+    expect(p.drop?.chase).toEqual([])
     expect(p.drop?.uniques.find(u => u.name === 'Veilpiercer')).toMatchObject({ boss: true, counted: false })
+  })
+
+  // Guy 2026-12-19: a chase is a Mythic unique (mythic2.ts), never a price test.
+  it('makes a Mythic unique a chase on a base with one other world unique', () => {
+    for (const n of ['Headhunter', 'Waistgate', "Zerphi's Genesis"]) expect(own.bases?.().get('Heavy Belt')).toContain(n)
+    const p = prices(UNIQUE_EX).loot(UNIQUE, 'Heavy Belt')!
+    expect(p.drop?.chase.map(x => x.name)).toEqual(['Headhunter'])
+    expect(p.chaos).toBeCloseTo(20)
+    expect(p.note).toBe('Waistgate')
+    expect(p.drop?.uniques.find(u => u.name === 'Headhunter')).toMatchObject({ chase: true, counted: false })
+  })
+
+  it('makes a Mythic unique a chase before poe.ninja prices it', () => {
+    const p = prices(UNIQUE_EX).loot(UNIQUE, 'Utility Belt')!
+    expect(p.drop?.chase).toEqual([{ name: 'Mageblood', chaos: 0 }])
+    expect(p.chaos).toBeCloseTo(10)
+    expect(p.drop?.uniques.find(u => u.name === 'Mageblood')).toMatchObject({ chase: true, chaos: 0 })
+  })
+
+  it('makes a base with only a Mythic boss or league unique a chase base', () => {
+    const p = prices(UNIQUE_EX).loot(UNIQUE, 'Golden Charm')!
+    expect(p).toMatchObject({ noWorld: true, chaos: 50 })
+    expect(p.drop?.chase.map(x => x.name)).toEqual(['Rite of Passage'])
+    // The list is what decides, not the price: an empty one has no chases.
+    const none = lookups2({ exalt: 1, item: () => null, unique: n => UNIQUE_EX[n] ?? null, uniquesOn: b => own.bases?.().get(b) ?? [], restricted, mythic: new Set() })
+    expect(none.loot(UNIQUE, 'Heavy Belt')!.drop?.chase).toEqual([])
+    expect(none.loot(UNIQUE, 'Golden Charm')!.drop).toBeUndefined()
   })
 
   it('counts a boss unique you ticked, and leaves out one you unticked', () => {
@@ -251,7 +290,8 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
       notAvg: new Set(['Blackflame'])
     })
     const p = l.loot(UNIQUE, 'Amethyst Ring')!
-    expect(p.chaos).toBeCloseTo((3 + 40) / 2)
+    // Original Sin isn't Mythic, so it counts too.
+    expect(p.chaos).toBeCloseTo((3 + 400 + 40) / 3)
     expect(p.drop?.uniques.find(u => u.name === 'Blackflame')?.out).toBe(true)
   })
 
@@ -265,11 +305,14 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
   it('puts PoE 2 unique bases in the PoE 1 sections on the Loot tab', () => {
     const c = compose('3-STRICT', UNIQUE_EX)
     const cat = (base: string) => c.currencyItems.find(i => i.name === base && i.type === 'uniques')?.cat
-    expect(cat('Amethyst Ring')).toBe('uniqchase')
+    expect(cat('Heavy Belt')).toBe('uniqchase')
+    expect(cat('Utility Belt')).toBe('uniqchase')
+    expect(cat('Golden Charm')).toBe('uniqchase')
+    expect(cat('Amethyst Ring')).not.toBe('uniqchase')
     expect(cat('Grand Cuisses')).toBe('uniqboss')
     expect(cat('Solar Amulet')).toBe('uniqbossmix')
-    const ring = c.currencyItems.find(i => i.name === 'Amethyst Ring')!
-    expect(ring.chase?.map(x => x.name)).toEqual(['Original Sin'])
+    const belt = c.currencyItems.find(i => i.name === 'Heavy Belt' && i.type === 'uniques')!
+    expect(belt.chase?.map(x => x.name)).toEqual(['Headhunter'])
     expect(validateFilter(c.doc).map(p => p.message)).toEqual([])
   })
 
@@ -285,7 +328,7 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     expect(cat('Runeforged Fur Plate')).toBe('uniqcraft2')
     expect(cat('Runemastered Grand Cuisses')).toBe('uniqcraft2')
     expect(cat('Grand Cuisses')).toBe('uniqboss')
-    expect(cat('Amethyst Ring')).toBe('uniqchase')
+    expect(cat('Heavy Belt')).toBe('uniqchase')
     const legacy = c.currencyItems.filter(i => /^Legacy of /.test(i.name))
     expect(legacy.length).toBeGreaterThan(60)
     expect(new Set(legacy.map(i => i.cat))).toEqual(new Set(['legacy2']))

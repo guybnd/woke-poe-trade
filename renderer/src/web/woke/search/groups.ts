@@ -14,6 +14,9 @@ export const GROUP_CAP = 3
 export interface GroupInfo { id: string, name: string, mode: GroupMode, note?: string }
 // A mod search's uniques ("item rarity"): mod-index.ts.
 export const MOD_GROUP = 'Uniques with this mod'
+// The web search rows, and the guess shown above them when nothing else matched.
+export const WEB_GROUP = 'Search the web'
+export const CLOSEST_GROUP = 'Closest name'
 export const SEARCH_GROUPS: readonly GroupInfo[] = [
   { id: MOD_GROUP, name: MOD_GROUP, mode: 'folded', note: 'type part of a mod, Foulborn and Vestigial too' },
   { id: 'Other items', name: 'Other items', mode: 'folded', note: 'items with no price' },
@@ -59,7 +62,7 @@ const DEFAULTS = new Map(SEARCH_GROUPS.map(g => [g.id, g.mode]))
 
 // Always shown in full: what you searched for, and the empty box's lists.
 export function isLocked (label: string): boolean {
-  return label === 'Answer' || label === 'Prices' || label === 'Recent' || label === 'Saved' || label === 'Things to try' || label.startsWith('Uniques on ')
+  return label === 'Answer' || label === CLOSEST_GROUP || label === 'Prices' || label === 'Recent' || label === 'Saved' || label === 'Things to try' || label.startsWith('Uniques on ')
 }
 
 export function groupMode (label: string, modes: Readonly<Record<string, GroupMode>> | undefined): GroupMode {
@@ -141,7 +144,7 @@ export const CHIPS: ReadonlyArray<{ id: ChipId, label: string }> = [
 export const ITEM_CHIP_GROUPS = new Set<string>()
 export function chipOf (label: string): ChipId {
   if (label === 'Answer' || label === 'Prices' || label.startsWith('Uniques on ') || label === MOD_GROUP) return 'prices'
-  if (label === 'Other items' || ITEM_CHIP_GROUPS.has(label)) return 'items'
+  if (label === 'Other items' || label === CLOSEST_GROUP || ITEM_CHIP_GROUPS.has(label)) return 'items'
   if (label === 'Tools' || label === 'Do it now') return 'tools'
   if (label === 'Settings') return 'settings'
   if (label === 'Search the web') return 'web'

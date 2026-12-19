@@ -233,3 +233,71 @@ export function arrangeSections<E> (query: string, parts: {
     ...parts.web
   ].filter(s => s.entries.length)
 }
+
+// ---- a typo's closest name ----
+// When a search finds nothing (only the web rows), the name one or two
+// letters away (Guy's pick, Ctrl+Space polish 19 Dec): "three step asault"
+// finds Three-step Assault, "kaltenhat" Kaltenhalt. Letters only, so a
+// hyphen or a space counts for nothing. Up to 1 letter off for short
+// queries, 2 from 10 letters. A name the query is the start of, with a
+// typo, counts too ("mageblod fl" isn't, "kaltenhal" is). Ties: the shorter
+// name, then the first in the list.
+const lettersOf = new Map<string, string>()
+function letters (text: string): string {
+  let l = lettersOf.get(text)
+  if (l == null) {
+    l = normalize(text).replace(/[^\p{L}\p{N}]+/gu, '')
+    if (lettersOf.size > 100_000) lettersOf.clear()
+    lettersOf.set(text, l)
+  }
+  return l
+}
+// Edit distance with swaps of two neighbours, or `max + 1` once it's over.
+function editDistance (a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev2: number[] = []
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let low = i
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      cur.push(v)
+      if (v < low) low = v
+    }
+    if (low > max) return max + 1
+    prev2 = prev
+    prev = cur
+  }
+  return prev[b.length]
+}
+export function closestName (names: Iterable<string>, query: string): string | null {
+  const q = letters(query)
+  if (q.length < 4) return null
+  const max = q.length >= 10 ? 2 : 1
+  let best: { name: string, d: number, len: number } | null = null
+  const seen = new Set<string>()
+  for (const name of names) {
+    if (seen.has(name)) continue
+    seen.add(name)
+    const n = letters(name)
+    if (!n || n.length + max < q.length) continue
+    const whole = editDistance(q, n, max)
+    // The start of a longer name: only past 6 letters, so "mira" isn't
+    // "Mirage"; a start a letter or two longer or shorter, for a letter
+    // missed or doubled.
+    let start = max + 1
+    if (n.length > q.length && q.length >= 6) {
+      for (let k = Math.max(1, q.length - max); k <= Math.min(n.length - 1, q.length + max); k++) start = Math.min(start, editDistance(q, n.slice(0, k), max) + 0.5)
+    }
+    // Same letters ("frost breath", "threestep assault"): the words split
+    // otherwise, which the word search can't find, so the best guess.
+    const d = Math.min(whole, start)
+    // A start counts half a letter more, so a whole name wins a tie.
+    if (d > max + 0.5) continue
+    if (!best || d < best.d || (d === best.d && n.length < best.len)) best = { name, d, len: n.length }
+  }
+  return best?.name ?? null
+}
