@@ -8,13 +8,13 @@ export type WordColour = 'fire' | 'cold' | 'lightning' | 'chaos' | 'physical' | 
 export type ElementPart = { text: string, ele?: WordColour, roll?: true, range?: true }
 
 const COLOUR: Record<string, WordColour> = {
-  Fire: 'fire',
-  Cold: 'cold',
-  Lightning: 'lightning',
-  Chaos: 'chaos',
-  Physical: 'physical',
-  Life: 'life',
-  Mana: 'mana',
+  'Fire': 'fire',
+  'Cold': 'cold',
+  'Lightning': 'lightning',
+  'Chaos': 'chaos',
+  'Physical': 'physical',
+  'Life': 'life',
+  'Mana': 'mana',
   'Energy Shield': 'es'
 }
 // Ailments take their element's colour; Poison and Bleeding their own.

@@ -8,8 +8,6 @@ import { elementParts } from '@/web/woke/ui/element-words'
 import { BUFFS } from '@/web/woke/ui/tooltip/keywords'
 import { GEAR_ART, poe2SlotLine, poe2SlotLines } from '@/web/woke/ui/tooltip/gear-groups'
 import { essenceSections } from '@/web/woke/ui/tooltip/essence-tip'
-import { poe2StackableTip } from '@/web/woke/ui/tooltip/poe2/tip'
-import { Poe2ItemText } from '@/assets/data/poe2/wiki'
 
 const DATA = path.join(__dirname, '../../public/data')
 const json = (f: string) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'))
@@ -56,20 +54,7 @@ describe('gear-group tags', () => {
     expect(Object.values(GEAR_ART.poe2).filter(n => !p2.has(n))).toEqual([])
   })
 
-  it('PoE 2 Perfect Essence of Flames: one line per group, each with its tags', () => {
-    const text = new Poe2ItemText(json('poe2/item-text.json'))
-    const tip = poe2StackableTip('Perfect Essence of Flames', text.stackable('Perfect Essence of Flames')!)
-    const lines = tip.sections.flat()
-    expect(lines.map(l => l.map(p => p.text).join(''))).toEqual([
-      'Removes a random modifier and augments a Rare item with a new guaranteed modifier',
-      'One Handed Melee Weapon or Bow: Gain (15-20)% of Damage as Extra Fire Damage',
-      'Two Handed Melee Weapon or Crossbow: Gain (25-33)% of Damage as Extra Fire Damage',
-      'Right click this item then left click a Rare item to apply it.'
-    ])
-    expect(lines[1][0].tags).toEqual([['One Handed Melee Weapon', 'Cutlass'], ['Bow', 'Crude Bow']])
-    expect(lines[2][0].tags).toEqual([['Two Handed Melee Weapon', 'Jagged Greataxe'], ['Crossbow', 'Makeshift Crossbow']])
-  })
-
+  // The Perfect Essence of Flames tooltip: poe2/essence-groups.test.ts.
   it('PoE 2 rune lines and plural groups', () => {
     expect(poe2SlotLine('Daggers: 40% increased Freeze Buildup', 'mod')[0].tags).toEqual([['Daggers', 'Arcane Dirk']])
     expect(poe2SlotLine('Belt, Boots, Gloves or Helmet: +20 to maximum Life', 'mod')[0].tags?.map(t => t[0])).toEqual(['Belt', 'Boots', 'Gloves', 'Helmet'])
