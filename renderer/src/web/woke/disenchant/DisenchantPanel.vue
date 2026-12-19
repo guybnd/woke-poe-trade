@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <WPanel ref="panel" :title="config.wmTitle || 'Disenchant'" icon="/images/dust.png" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="40rem" resizable>
+    <WPanel ref="panel" data-disenchant :title="config.wmTitle || 'Disenchant'" icon="/images/dust.png" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="40rem" resizable>
       <template #toolbar>
         <WSegmented :model-value="config.mode" :options="RANK_MODES" @update:model-value="pickMode" />
         <WField v-model="text" type="search" placeholder="Unique or base" icon="fas fa-search" style="width: 10rem;" />
@@ -225,6 +225,9 @@ function amount (n: number) {
 </script>
 
 <style module>
+/* The gold coins sit small in their art's frame: grown in place (no layout
+   change) so they read as coins at 16px in the chips and the column head. */
+:global([data-disenchant] img.w-game-icon[src="/images/gold.png"]) { transform: scale(1.6); }
 .grid { grid-template-columns: minmax(0, 1fr) 58px 64px 72px 52px 56px; }
 .grid.withCounts { grid-template-columns: minmax(0, 1fr) 58px 64px 72px 52px 44px 56px; }
 .named { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
