@@ -115,8 +115,11 @@ export function translateStatWithRoll (
         : matchers.find(m => m.value == null && !m.negate)
     }
     if (!translation) {
-      translation = matchers.find(m => m.value == null)
-      if (!translation) throw new Error('never')
+      // woke: some stats have only fixed-value wordings in the data, as PoE 2's
+      // Wind Skills lines on The Taming ("value": 0 on every one). A roll none
+      // of them fits shows in the first wording, rather than throwing and
+      // leaving the price check on the previous item.
+      translation = matchers.find(m => m.value == null) ?? matchers[0]
     }
   }
 
