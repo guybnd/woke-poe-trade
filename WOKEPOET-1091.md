@@ -3,13 +3,13 @@ id: WOKEPOET-1091
 title: >-
   Price check polish: wait strip, steady loading, one count, stack rows, divine
   chip, banners
-status: In Progress
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -55,11 +55,59 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T15:56:47.496Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T16:06:14.615Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t16-06-14-615z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1728 (squash 44f27db65), all six of Guy's A picks, PoE 1 and
+      PoE 2:
+
+      - trade-site wait strip that keeps the listings undimmed and searches
+      again by itself;
+
+      - steady loading skeletons;
+
+      - one shown/found count chip;
+
+      - game-look stack rows;
+
+      - the same divine chip in both games;
+
+      - WBanner messages with Try again.
+
+
+      Also fixed along the way:
+
+      - Craft packs right of the league crest;
+
+      - the count chip is as wide as Search, so the online popover can't open
+      over the rows;
+
+      - the fake-game harness no longer waits 15 s on a navigation-cut poe.ninja
+      download.
+
+
+      Pin-a-trade-search is WOKEPOET-1092, waiting in Require Input.
+    date: '2026-12-19T16:06:20.778Z'
+    completionComment: true
+    id: c-2026-12-19t16-06-20-778z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T16:06:20.778Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T16:06:22.470Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T15:56:47.496Z'
-  expiresAt: '2026-12-19T16:26:47.496Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1728'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's six picks (all A) from the Price check polish pick page in one PR, in PoE 1 and PoE 2.
 
