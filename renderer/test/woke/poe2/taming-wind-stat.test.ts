@@ -76,7 +76,7 @@ describe('The Taming: its mod rows build', () => {
     Data.useGameData('poe1')
     await Data.init('en')
     const item = parseClipboard(TAMING)._unsafeUnwrap()
-    expect(item.name).toBe('The Taming')
+    expect(item.info.refName).toBe('The Taming')
     expect(() => initUiModFilters(item, { searchStatRange: 10 })).not.toThrow()
   })
 })
