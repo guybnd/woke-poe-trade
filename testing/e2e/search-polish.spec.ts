@@ -73,7 +73,7 @@ test('PoE 1: mod hits keep the line\'s width, headings count, keys in the footer
   const line = await hit.boundingBox()
   expect(price && line && price.y + price.height <= line.y + 2).toBe(true)
   // The heading counts the whole group; the fold row says only how many more.
-  const head = panel.locator('[data-search-head]', { hasText: /^Uniques with this mod$/ }).locator('xpath=..').locator('[data-search-count]')
+  const head = panel.locator('[data-search-group="Uniques with this mod"] [data-search-count]')
   const total = Number(await head.textContent())
   expect(total).toBeGreaterThan(3)
   const more = panel.locator('[data-search-more="Uniques with this mod"]')
