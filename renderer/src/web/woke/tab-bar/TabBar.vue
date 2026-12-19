@@ -4,7 +4,7 @@
     <!-- The mark gives way to the rail's settings while the mouse is on the rail. -->
     <span :class="$style.top">
       <img :src="markUrl" alt="" draggable="false" :class="$style.mark">
-      <button :class="[$style.ic, $style.cfg]" aria-label="Rail layout and size"
+      <button :class="[$style.ic, $style.cfg]" aria-label="Toolbar layout and size"
         @click="openLayout" @mouseenter="showTip('Layout and size', false, $event)" @mouseleave="hideTip">
         <i class="fas fa-sliders-h" />
       </button>
@@ -249,6 +249,21 @@ interface Tab {
   hotkey: string | null
 }
 
+// The key that opens a tool's window from the game, by the prop that holds it.
+// Only keys that open the window itself: Map mods' key checks a map, the Drop
+// counter's counts a drop, the scans scan, so their tips show no key.
+const OPEN_KEY_PROP: Record<string, string> = {
+  'woke-search': 'hotkey',
+  'woke-challenges': 'hotkey',
+  'woke-loot-filter': 'editorHotkey',
+  'woke-lab': 'hotkeyOverlay'
+}
+function openKeyOf (w: Widget): string | null {
+  const prop = OPEN_KEY_PROP[w.wmType]
+  const key = prop ? (w as unknown as Record<string, unknown>)[prop] : null
+  return typeof key === 'string' && key ? key : null
+}
+
 function typeName (wmType: string): string {
   const spec = registry.widgets.find(w => w.widget.type === wmType)?.widget
   return spec?.trNameKey ? t(spec.trNameKey) : wmType
@@ -280,7 +295,7 @@ const tabs = computed<Tab[]>(() => {
       copies: allowsCopies(w.wmType) ? 1 : counts.get(w.wmType)!,
       removable: w.wmType !== 'settings',
       hasAnchor: 'anchor' in w,
-      hotkey: (w as { hotkey?: string | null, editorHotkey?: string | null }).hotkey || (w as { editorHotkey?: string | null }).editorHotkey || null
+      hotkey: openKeyOf(w)
     }
   })
 })

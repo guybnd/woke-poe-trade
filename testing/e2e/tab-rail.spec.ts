@@ -79,7 +79,7 @@ test('a rail that was moved stays moved', async ({ overlay }) => {
 test('hovering names the tool, on top of the windows', async ({ overlay }) => {
   await boot(overlay)
   await icon(overlay, 'Boss runs').hover()
-  await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' })).toContainText('open')
+  await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' }).locator('[class*="tipOpen"]')).toBeVisible()
   await overlay.snap('hover')
   await overlay.page.mouse.move(1500, 1200)
   await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' })).toHaveCount(0)
@@ -303,7 +303,7 @@ test('a pinned icon drags to a new place, and a plain click still opens it', asy
 
 test('the settings button appears on hover, and flips and resizes the rail with the mouse alone', async ({ overlay }) => {
   const rail = await boot(overlay)
-  const cfg = overlay.widget('menu').getByRole('button', { name: 'Rail layout and size' })
+  const cfg = overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size' })
   await rail.hover()
   await cfg.click()
   const menu = overlay.page.locator('[data-rail-layout]')
@@ -337,7 +337,7 @@ test('the settings button appears on hover, and flips and resizes the rail with 
 
 test('a rail on the far right lays flat at full length, on screen', async ({ overlay }) => {
   const rail = await boot(overlay, (menu) => { menu.anchor = { pos: 'tl', x: 97, y: 10.5 } })
-  const cfg = overlay.widget('menu').getByRole('button', { name: 'Rail layout and size' })
+  const cfg = overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size' })
   await rail.hover()
   await cfg.click()
   const menu = overlay.page.locator('[data-rail-layout]')
@@ -351,7 +351,7 @@ test('a rail on the far right lays flat at full length, on screen', async ({ ove
 
 test('dropping the rail on the top edge lays it flat under the buffs, and on a side stands it up', async ({ overlay }) => {
   const rail = await boot(overlay)
-  const grip = rail.locator('[title^="Drag to move the rail"]')
+  const grip = rail.locator('[title="Toolbar"]')
   const drag = async (x: number, y: number) => {
     const g = (await grip.boundingBox())!
     await overlay.page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)

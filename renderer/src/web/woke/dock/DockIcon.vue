@@ -40,7 +40,7 @@
             v-bind="host.props.headAction.attr ? { [`data-${host.props.headAction.attr}`]: '' } : {}"
             @click="host.props.headAction.action()"><i :class="host.props.headAction.icon" /></button>
           <button type="button" :class="$style.pinBtn" class="w-focusable" data-dock-pin
-            title="Pin on screen" data-tip-acts="drag:Move it anywhere" aria-label="Pin this card"
+            title="Pin on screen" aria-label="Pin this card"
             @click="pinCard"><i class="fas fa-thumbtack" /></button>
         </span>
       </div>
@@ -400,8 +400,9 @@ const styles = useCssModule()
 }
 :global([data-woke-art]) .hot { box-shadow: none; }
 :global([data-woke-art]) .withRead, :global([data-woke-art]) .peek {
+  /* The strip's edge drawn inside (no border), so the slot keeps its 32px. */
   gap: 8px; padding-right: 10px; background: var(--w-panel-solid-base, var(--w-panel));
-  border: 1px solid var(--w-frame); border-left: 0; height: 32px;
+  box-shadow: inset 0 1px 0 var(--w-frame), inset -1px 0 0 var(--w-frame), inset 0 -1px 0 var(--w-frame);
 }
 :global([data-woke-art]) .twoLine { height: auto; min-height: 32px; }
 :global([data-woke-art]) .twoLine .glyph, :global([data-woke-art]) .readRow { height: 32px; }
@@ -470,6 +471,9 @@ const styles = useCssModule()
 }
 .headActs { margin-left: auto; display: flex; align-items: center; gap: 1px; }
 :global([data-woke-look="game"]) .headActs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+/* Room for the head's buttons, so a long title stops short of them. */
+:global([data-woke-look="game"]) .cardHead:has(.headActs > :nth-child(2)) { padding-right: 58px; padding-left: 58px; }
+:global([data-woke-look="game"]) .cardHead:has(.headActs > :only-child) { padding-right: 32px; padding-left: 32px; }
 .pinBtn {
   padding: 2px 6px;
   border-radius: var(--w-radius-sm);
