@@ -342,10 +342,11 @@ async function loadMovers () {
     then = trend.then
     divThen = trend.divThen
   }
-  // PoE 2 (exalt set): the divine's move in exalts, its trade unit there.
+  // PoE 2 (exalt set): the divine's move in exalts, its trade unit there,
+  // unless the player reads in chaos (moves are in chaos then too).
   const exNow = exalt.value
   const exThen = exNow ? findExaltPrice(then) : null
-  divMove.value = (snap.divine && divThen) ? (exNow && exThen ? (snap.divine / exNow) / (divThen / exThen) - 1 : snap.divine / divThen - 1) : null
+  divMove.value = (snap.divine && divThen) ? (priceUnit.value === 'ex' && exNow && exThen ? (snap.divine / exNow) / (divThen / exThen) - 1 : snap.divine / divThen - 1) : null
   thenPrices.value = new Map(then.map(i => [itemKey(i), i.chaos]))
   divThenPrice.value = divThen
   exThenPrice.value = exThen
