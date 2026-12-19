@@ -199,7 +199,7 @@
                     </span>
                     <span v-else class="w-faint text-xs">nothing of note</span>
                     <WPrice :chaos="killValue(kill)" :divine="divine" />
-                    <button class="w-icon-btn" title="More" data-tip-acts="click:Remove kill|right:Same menu" aria-label="Kill menu" @click="killMenu($event, sel.boss.id, killsOf(sel.boss.id).length - 1 - i)"><i class="fas fa-ellipsis-h" /></button>
+                    <button class="w-icon-btn" title="More" data-tip-acts="click:More|right:More" aria-label="Kill menu" @click="killMenu($event, sel.boss.id, killsOf(sel.boss.id).length - 1 - i)"><i class="fas fa-ellipsis-h" /></button>
                   </div>
                 </template>
               </template>

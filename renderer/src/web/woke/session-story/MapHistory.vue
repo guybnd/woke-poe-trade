@@ -1,9 +1,9 @@
 <template>
   <div ref="root" class="flex flex-col gap-2" data-map-history>
     <GhostRows v-if="readError" shape="maps" state="error" line="Couldn't read" retry
-      :tip="`Couldn't read your map history: ${readError}`" @retry="read" />
+      :tip="errTip(`Couldn't read your map history: ${readError}`)" @retry="read" />
     <GhostRows v-else-if="store.mapsError.value" shape="maps" state="error" line="Couldn't read"
-      :tip="`Couldn't read your recent maps: ${store.mapsError.value}`" />
+      :tip="errTip(`Couldn't read your recent maps: ${store.mapsError.value}`)" retry @retry="store.retryMaps()" />
     <GhostRows v-else-if="!on" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Session story off"
       tip="Turn on Session story (Settings › Sessions) to keep a history of every map you run." />
     <GhostRows v-else-if="loading" shape="maps" state="loading" :rows="4" />
@@ -89,7 +89,7 @@ import { isWidgetTypeOn } from '../modules'
 import { runIsItem, runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
-import { clockTime, dayLabel, dayStart, mapPace, openIndex, withDays } from './history-days'
+import { clockTime, dayLabel, dayStart, mapPace, openIndex, withDays, errTip } from './history-days'
 import type { DayLine, HistoryLine, MapPace } from './history-days'
 import { stashGains } from '../shared/stash-gains'
 import type { StashGain } from '../shared/stash-gain'

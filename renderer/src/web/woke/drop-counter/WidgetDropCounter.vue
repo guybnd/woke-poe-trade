@@ -27,7 +27,7 @@
           <!-- Idle: what the mouse does, as glyphs (pick d1). Hovered: the tile's name and detail. Same height both ways. -->
           <div :class="$style.stripHint" class="w-dim" data-strip-hint>
             <template v-if="stripHint">
-              <span v-if="stripHint.name" class="w-trunc" style="color: var(--w-fg);">{{ stripHint.name }}</span>
+              <span v-if="stripHint.name" v-item-tip="{ name: stripHint.name, type: stripHint.type }" class="w-trunc" style="color: var(--w-fg);">{{ stripHint.name }}</span>
               <span class="w-trunc">{{ stripHint.detail }}</span>
             </template>
             <template v-else>
@@ -188,12 +188,12 @@ const cardOpen = shallowRef(false)
 // it follows a click.
 const stripHover = shallowRef<string | null>(null)
 // Null when idle: the line shows the mouse glyphs instead.
-const stripHint = computed<{ name?: string, detail: string } | null>(() => {
+const stripHint = computed<{ name?: string, type?: string, detail: string } | null>(() => {
   const hover = stripHover.value
   if (hover === 'maps') return { detail: 'Maps run' }
   if (hover === 'add') return { detail: 'Add an item' }
   const line = hover ? findLine(counts.value.items, hover) : null
-  return line ? { name: line.name, detail: lineDetail(line, counts.value.maps) } : null
+  return line ? { name: line.name, type: line.type, detail: lineDetail(line, counts.value.maps) } : null
 })
 
 // The empty window's example row: each game's own Divine Orb art.
@@ -304,7 +304,7 @@ function resetOne (line: DropLine) {
   saveConfig()
   toast(`${name} back to 0`, {
     anchor: panel.value?.el,
-    undo: () => { const l = findLine(counts.value.items, name); if (l) { l.drops = had; saveConfig() } }
+    undo: () => { const l = findLine(counts.value.items, name); if (l) { l.drops = [...had, ...l.drops].sort((a, b) => a - b); saveConfig() } }
   })
 }
 

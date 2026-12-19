@@ -75,6 +75,14 @@ export const useNights = createGlobalState(() => {
     return mapsLoading
   }
 
+  // Try again after a read error (Map history's error rows).
+  function retryMaps (): Promise<void> {
+    mapsLoading = null
+    mapsError.value = ''
+    recentBad = false
+    return loadMaps()
+  }
+
   async function saveMap (rec: MapRecord): Promise<void> {
     await loadMaps()
     // A map entered again after a quiet gap or a restart joins its first
@@ -191,5 +199,5 @@ export const useNights = createGlobalState(() => {
   }
   const keptDraft = () => draft
 
-  return { nights, live, loadError, finished, load, finish, setLive, keptDraft, readDraft, maps, lastSaved, mapsError, loadMaps, addMap }
+  return { nights, live, loadError, finished, load, finish, setLive, keptDraft, readDraft, maps, lastSaved, mapsError, loadMaps, retryMaps, addMap }
 })

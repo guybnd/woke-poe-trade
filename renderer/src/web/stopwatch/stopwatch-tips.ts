@@ -16,7 +16,7 @@ export function stopwatchButtons (isRunning: boolean, toggleKey: string | null |
       icon: isRunning ? 'fas fa-pause' : 'fas fa-play',
       title: verb,
       keys: toggleKey || undefined,
-      acts: `click:${verb}|right:Reset`
+      acts: `click:${verb}`
     },
     reset: {
       icon: 'fas fa-redo',

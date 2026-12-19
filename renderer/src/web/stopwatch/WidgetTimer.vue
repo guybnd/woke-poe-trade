@@ -10,7 +10,7 @@
       <span :class="[$style.slot, isMoving && $style.hidden]">
         <button type="button" :class="$style.btn" :title="buttons.toggle.title" :aria-label="buttons.toggle.title"
           :data-tip-keys="buttons.toggle.keys" :data-tip-acts="buttons.toggle.acts"
-          @click="isRunning ? stop() : start()" @contextmenu.prevent="reset"><i :class="buttons.toggle.icon" /></button>
+          @click="isRunning ? stop() : start()"><i :class="buttons.toggle.icon" /></button>
         <button type="button" :class="$style.btn" :title="buttons.reset.title" :aria-label="buttons.reset.title"
           :data-tip-keys="buttons.reset.keys" :data-tip-acts="buttons.reset.acts"
           @click="reset"><i :class="buttons.reset.icon" /></button>

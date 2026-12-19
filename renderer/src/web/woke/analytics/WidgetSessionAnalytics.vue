@@ -5,7 +5,7 @@
            when the saved sessions can't be read (a click tries again). -->
       <template v-if="priceWait || (store.error.value && !farmingTab)" #actions>
         <button v-if="store.error.value && !farmingTab" type="button" :class="[$style.dot, $style.dotBad]" data-analytics-error
-          :title="`Couldn't read your saved sessions: ${store.error.value}`" data-tip-acts="click:Try again" @click="reload" />
+          :title="errTip(`Couldn't read your saved sessions: ${store.error.value}`)" data-tip-acts="click:Try again" @click="reload" />
         <span v-else-if="priceWait" :class="$style.dot" data-price-wait title="Waiting for poe.ninja prices: sessions saved without a divine rate need today's" />
       </template>
       <template v-if="storyOn" #banner>
@@ -236,6 +236,7 @@ import Widget from '@/web/overlay/Widget.vue'
 import { formatDuration, NO_PRICE } from '../ui/format'
 import { exaltChaos, priceUnit, smallLabel } from '../ui/small-unit'
 import { analyticsUnit } from './analytics-unit'
+import { errTip } from '../session-story/history-days'
 import { offerPriceMenu } from '../ui/layer'
 import GhostRows from '../session-story/GhostRows.vue'
 import { AppConfig } from '@/web/Config'

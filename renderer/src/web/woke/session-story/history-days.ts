@@ -166,3 +166,6 @@ export function mapPace (mapMs: number, usualMs: number | null | undefined): Map
     ? { usualMs, diffMs, tone: 'fast', left: 50 - width, width }
     : { usualMs, diffMs, tone: 'slow', left: 50, width }
 }
+
+// A hover tip that carries a raw error: cut to the 150-character hover limit.
+export const errTip = (text: string, max = 150): string => text.length > max ? `${text.slice(0, max - 1)}…` : text

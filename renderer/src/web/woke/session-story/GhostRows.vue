@@ -30,7 +30,7 @@
         </div>
       </template>
     </div>
-    <div v-if="state !== 'loading'" :class="$style.line" :title="tip" data-ghost-line>
+    <div v-if="state !== 'loading'" :class="$style.line" :title="tip && errTip(tip)" data-ghost-line>
       <i v-if="state === 'error'" class="fas fa-exclamation-triangle w-down" aria-hidden="true" />
       <WIcon v-else-if="art" v-bind="art" size="sm" title="" />
       <i v-else-if="icon" :class="icon" aria-hidden="true" />
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import { errTip } from './history-days'
 import { WButton, WIcon } from '../ui'
 
 withDefaults(defineProps<{
