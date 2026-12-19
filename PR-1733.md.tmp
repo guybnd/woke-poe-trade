@@ -1,0 +1,50 @@
+---
+kind: pr
+title: >-
+  PR #1733: Price check (PoE 2): exclude and add rune / soul core (Augment)
+  lines
+branch: woke/pc-augment-lines
+prNumber: 1733
+prState: OPEN
+reviewDecision: ''
+isDraft: false
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1733'
+ciStatus: pending
+members: []
+swimlane: null
+status: Ready
+id: PR-1733
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:54:50.039Z'
+    comment: Created (engine-managed).
+updatedBy: Agent
+---
+> **TL;DR** — PoE 2 price check: right-click a rune chip → **Exclude it** (or Alt + Click) leaves out listings with that rune line; **Add a mod** offers Augment lines and finds them by rune name ("iron rune"). PoE 1 unchanged.
+
+Guy's picks 2026-12-19 (pick page https://claude.ai/artifact/3C3YxBbKDqNZ5czAUKNXAd): chip = A, add = B, label = A. Ticket WOKEPOET-1101.
+
+## What changed
+
+- **Rune chips** (`FiltersBlock.vue`, `item-chips.ts`, `stat-actions.ts`): `canExclude` takes rune lines (`origin === 'rune'`), so a rune chip gets the mod rows' right-click menu with Exclude it, and Alt + Click. An excluded chip reads "Not …", red and struck through; a left click ends the Not and turns it off. The query sends the line's `rune.stat_*` id in the Not group, with no range.
+- **Add a mod** (`add-mod-search.ts`, `AddModSearch.vue`, `FilterAddMod.vue`): new kind `rune`, labelled Augment, shown only in PoE 2. Typing a rune or soul core name lists `<Rune> · <line it gives on this gear>` with its icon and item tooltip; picking it adds an Augment row with the rune's value as min (blank in a Not group).
+- **Hover** (`augment-runes.ts`): an Augment row and an excluded chip name the runes that give the line ("Given by Lesser Iron Rune, Iron Rune, …"), since the trade site matches the line, not the rune.
+- What's new line (PoE 2, Show me opens the rune armour sample at its chips) and a release note.
+
+## Proof
+
+**Tests**
+- `renderer/test/woke/poe2/augment-lines.test.ts` (new, 6 tests): PoE 1 has no rune ids, no rune lines, no Augment count (real PoE 1 data); PoE 2: Augment copy listed beside Explicit; "iron rune" → Iron Rune 16% on body armour, Physical Damage on a mace, Spell Damage on a wand; an Augment line in a Not group reaches the trade2 request; the real `ArmourHighValueRareItem` rune chip excluded → kind Not, `rune.stat_3523867985` in the Not group with no min, not in And; include restores it; hover names the four Iron Runes.
+- `renderer/test/woke/add-mod.test.ts` (count shape updated), `poe2/item-chips.test.ts`, `poe2/added-groups.test.ts`, `added-groups.test.ts`, `hybrid-mods.test.ts`, `news.test.ts`: all pass locally, 56 tests.
+- `testing/e2e/price-check-augment.spec.ts` (new fake-game spec): PoE 2 right-click Exclude it on the rune chip, Not group in the search, left click back; Add a mod "iron rune" → Augment row min 16 in the search. PoE 1: no Augment chip, no rune hits. Runs in CI (PoE was open on the dev PC).
+
+**Before/after**
+- Master: the Augment search test fails, `expected false to be true` at "Add a mod lists the Augment copy of a line beside its Explicit one" (master's Add a mod has no rune kind); the full file fails to load on master (`Cannot find module '@/web/woke/price-insight/augment-runes'`). Rune chips on master have no right-click menu and Alt + Click does nothing.
+- Branch: all 6 pass.
+
+**Not shown**
+- Live trade2 search with a real Not on an Augment line (the request shape matches the trade site's own stat groups; not run against the live site).
+- Screenshots of the built window: the fake-game spec takes snaps in CI.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
