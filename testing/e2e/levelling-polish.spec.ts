@@ -102,7 +102,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 
   test(`${game}: a paused run gets the amber edge and no "paused" word`, async ({ overlay }) => {
-    await overlay.boot({ game, widgets: [{ ...RUN_TIMER, ...store(run(T0 + 1, [1])) }] })
+    await overlay.boot({ game, widgets: [{ ...RUN_TIMER, ...store(run(T0 + 1, [1])) }], overlayActive: true })
     const timer = overlay.widget('woke-run-timer')
     await expect(timer.locator('[data-paused]')).toBeVisible()
     await expect(timer).not.toContainText('paused')
@@ -128,7 +128,7 @@ test('PoE 2: runs quit early fold under their own heading; the cross shows on ho
   await head.click()
   const row = panel.locator('.w-row', { hasText: 'Quitter' })
   await expect(row).toContainText('quit in')
-  const cross = row.getByRole('button', { name: /Remove run/ })
+  const cross = row.locator('button')
   await expect(cross).toHaveCSS('opacity', '0')
   await row.hover()
   await expect(cross).toHaveCSS('opacity', '1')

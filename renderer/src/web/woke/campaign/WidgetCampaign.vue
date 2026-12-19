@@ -711,7 +711,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .rail { position: relative; display: flex; flex-direction: column; gap: 3px; }
 .rail::before { content: ''; position: absolute; left: 4.5px; top: 8px; bottom: 8px; width: 1px; background: var(--w-line); }
 .mk { position: relative; z-index: 1; flex: none; width: 10px; height: 1.4em; display: inline-flex; align-items: center; justify-content: center; }
-.tick { font-size: 9px; color: var(--w-accent); background: var(--w-panel); }
+.tick { font-size: calc(9px * var(--w-text-scale, 1)); color: var(--w-accent); background: var(--w-panel); }
 .diamond { width: 7px; height: 7px; transform: rotate(45deg); background: var(--w-accent); box-shadow: 0 0 5px var(--w-accent); }
 .ring { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--w-faint); background: var(--w-panel); }
 .lvl { font-size: var(--w-fs-sm); padding-left: 6px; }
@@ -724,7 +724,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 }
 .runLine { white-space: nowrap; }
 .pausedChip { color: var(--w-warn); }
-.pausedChip i { font-size: 9px; }
+.pausedChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
 .arrowBtn { width: calc(24px * var(--w-text-scale, 1)); padding: 0; justify-content: center; }
 .keys { display: flex; align-items: center; gap: 10px; font-size: var(--w-fs-xs); white-space: nowrap; }
 .glyph { display: inline-flex; vertical-align: -2px; }

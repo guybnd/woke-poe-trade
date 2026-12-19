@@ -152,7 +152,7 @@
                   <span class="w-trunc">
                     <template v-if="R.isComplete(r)">{{ r.charName || 'Unknown' }}</template>
                     <span v-else class="w-faint">{{ r.charName || 'Unknown' }} · quit in {{ R.label(r.act) }}</span>
-                    <span v-if="r.className && R.isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
+                    <span v-if="r.className && R.isComplete(r)" class="w-faint" style="margin-left: 4px;">{{ r.className }} {{ r.level ?? '' }}</span>
                     <WChip v-if="pb?.id === r.id" :class="[$style.runChip, $style.pbChip]"><i class="fas fa-crown" /> PB</WChip>
                     <WChip v-else-if="cmp?.id === r.id" :class="$style.runChip"><i class="fas fa-flag" /> Racing</WChip>
                   </span>
@@ -561,10 +561,10 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 .mark { min-height: 22px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .mark > span:first-child { padding-left: 14px; }
 .runChip { margin-left: 4px; gap: 3px; }
-.runChip i { font-size: 9px; }
+.runChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
 .pbChip { color: var(--w-warn); }
 /* A best-ever split (pick R2). */
-.crown { font-size: 9px; margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
+.crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
 /* The remove cross only on the row under the mouse; its slot is always kept (pick R4). */
 .rm { opacity: 0; pointer-events: none; }
 .histRow:hover .rm, .histRow:focus-within .rm, .rm:focus-visible { opacity: 1; pointer-events: auto; }
@@ -572,8 +572,8 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 /* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }
 .paused .time { opacity: 0.5; }
-.pauseMark { margin-left: 6px; font-size: 10px; color: var(--w-warn); }
+.pauseMark { margin-left: 6px; font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-warn); }
 .pausedChip { color: var(--w-warn); gap: 4px; }
-.pausedChip i { font-size: 9px; }
-.playChip i { font-size: 8px; }
+.pausedChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
+.playChip i { font-size: calc(8px * var(--w-text-scale, 1)); }
 </style>
