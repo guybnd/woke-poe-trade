@@ -66,6 +66,8 @@ describe('trade allowance, PoE 2', () => {
       'Gems 18 Exclude', 'Rare flails 16 -', 'Currency 8 Exclude', 'The Eternal Spark 4 -'
     ])
     expect(c.advice[0]).toBe('Stash sync used 30 of these 64, most on gems (18). Exclude a type below, or pause the sync.')
+    // Its chip names the sync and its top type, with Exclude for that type.
+    expect(c.tips[0]).toMatchObject({ kind: 'sync', short: 'sync 30 · gems 18', exclude: { key: 'gem', label: 'Gems' } })
     expect(c.syncShare).toBeCloseTo(30 / 60)
   })
 

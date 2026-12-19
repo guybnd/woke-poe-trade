@@ -30,7 +30,17 @@
           </div>
           <DeckSummary :draws="session.draws" :price="price" :held="held" :deck-chaos="sessionDeck" :divine="sessionDivine" :filter="filter" switchable :luck="luck" :edits="session.edits" editable @count="setCountCheap" @price="setPrice" @out="leaveOut" />
         </template>
-        <WEmpty v-else :art="{ item: STACKED_DECK }">Open a Stacked Deck in game to start a session. It ends after 15 minutes without a card.</WEmpty>
+        <!-- x-states: the deck's art, a short line, the how-to as glyphs (the
+             sentence in the hover), and Past sessions when there are some. -->
+        <WEmpty v-else :art="{ item: STACKED_DECK }" data-deck="no-session">
+          <div>No session running</div>
+          <div class="text-xs w-faint" :class="$style.how" title="Open a Stacked Deck in game to start a session. It ends after 15 minutes without a card.">
+            <i class="fas fa-layer-group" /> open a deck in game <i class="fas fa-long-arrow-alt-right" /> <i class="far fa-clock" /> <span class="w-num">15</span> min quiet ends it
+          </div>
+          <template v-if="store.records.value.length" #actions>
+            <WButton size="sm" icon="fas fa-history" data-deck="to-past" @click="tab = 'past'">Past sessions</WButton>
+          </template>
+        </WEmpty>
       </div>
     </WPanel>
 
@@ -41,7 +51,7 @@
         <!-- The spot goes on this box: the popup's own fade sets transform. -->
         <div :style="spotStyle(config.hitPos)">
         <div :class="[$style.hit, { [$style.hitMove]: wm.active.value, [$style.hitStill]: placing }]" data-deck="big-hit"
-          :title="wm.active.value ? 'Drag to move' : undefined" @pointerdown="moveHit">
+          :title="wm.active.value ? 'Big-hit popup' : undefined" :data-tip-acts="wm.active.value ? 'drag:Move' : undefined" @pointerdown="moveHit">
           <WIcon :src="art(hit.name)" fallback="fas fa-clone" size="lg" />
           <div class="min-w-0">
             <div v-item-tip="{ name: hit.name, type: 'DivinationCard' }" class="w-head-font w-accent w-trunc" :class="$style.hitName">{{ hit.name }}</div>
@@ -344,6 +354,7 @@ followGameLog({
   cursor: pointer;
 }
 .action:hover { color: var(--w-fg); background: var(--w-line-soft); }
+.how { display: inline-flex; align-items: center; gap: 4px; }
 .hitLayer { position: fixed; inset: 0; pointer-events: none; z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding-top: 24vh; }
 .hitMove { pointer-events: auto; cursor: move; user-select: none; }
 .hit {

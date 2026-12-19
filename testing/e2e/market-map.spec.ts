@@ -107,7 +107,16 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   const map = panel.getByRole('group', { name: 'Market map' })
   const divine = map.getByRole('button', { name: /^Divine Orb,/ })
   await expect(divine).toBeVisible({ timeout: 20_000 })
-  await expect(panel).toContainText('Size: traded value · colour: 24h change, −20% to +20%')
+  // The key is a red to green bar with ticks (pick mkt-map A); the caption it replaced is its hover.
+  const legend = panel.locator('[data-map-legend]')
+  await expect(legend).toContainText('traded a day')
+  await expect(legend).toContainText('−20%')
+  await expect(legend).toContainText('+20%')
+  await expect(legend).toHaveAttribute('title', 'Size: traded value · colour: 24h change, −20% to +20%')
+  expect(await legend.evaluate(el => el.querySelector('span span')?.getAttribute('style') ?? '')).toContain('linear-gradient')
+  await expect(panel).not.toContainText('Size: traded value')
+  // The same search box as every other tab.
+  await expect(panel.getByPlaceholder('Search every price')).toBeVisible()
 
   // The most traded item is the biggest tile. Uniques aren't on this map, however much is listed.
   const sizeOf = async (name: RegExp) => map.getByRole('button', { name }).evaluate(el => el.getBoundingClientRect().width * el.getBoundingClientRect().height)
@@ -156,7 +165,8 @@ test('PoE 1: the Map tab sizes tiles by traded value and opens price history', a
   await panel.getByRole('button', { name: 'Uniques', exact: true }).click()
   const hh = map.getByRole('button', { name: /^Headhunter,/ })
   await expect(hh).toBeVisible({ timeout: 20_000 })
-  await expect(panel).toContainText('Size: listed value (listings × price) · colour: 24h change, −20% to +20%')
+  await expect(panel.locator('[data-map-legend]')).toHaveAttribute('title', 'Size: listed value (listings × price) · colour: 24h change, −20% to +20%')
+  await expect(panel.locator('[data-map-legend]')).toContainText('listed value')
   await expect(map.getByRole('button', { name: /^Divine Orb,/ })).toHaveCount(0)
   expect(await sizeOf(/^Headhunter,/)).toBeGreaterThan(await sizeOf(/^Mageblood,/))
   await expect(map.getByRole('button', { name: /^Mageblood, \+14%/ })).toBeVisible()
@@ -236,7 +246,8 @@ test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ 
   const map = panel.getByRole('group', { name: 'Market map' })
   await expect(map.getByRole('button').first()).toBeVisible({ timeout: 20_000 })
   expect(await map.getByRole('button').count()).toBeGreaterThan(5)
-  await expect(panel).toContainText('Size: traded value · colour: 24h change, −20% to +20%')
+  await expect(panel.locator('[data-map-legend]')).toHaveAttribute('title', 'Size: traded value · colour: 24h change, −20% to +20%')
+  await expect(panel.locator('[data-map-legend]')).toContainText('traded a day')
   // Big tiles carry art; a tile of a category's smaller items says so ("12 more Currency"),
   // never the bare category name as if it were an item. No name splits a word.
   expect((await artTiles(map)).filter(t => t.art).length).toBeGreaterThan(0)
@@ -260,7 +271,7 @@ test('PoE 2: the Map tab reads the volumes that come with its prices', async ({ 
 
   // Uniques: poe.ninja's PoE 2 unique pages give listing counts, so the map shows there too.
   await panel.getByRole('button', { name: 'Uniques', exact: true }).click()
-  await expect(panel).toContainText('Size: listed value (listings × price)')
+  await expect(panel.locator('[data-map-legend]')).toHaveAttribute('title', /^Size: listed value \(listings × price\)/)
   await expect(map.getByRole('button', { name: /^Mageblood,/ })).toBeVisible({ timeout: 20_000 })
   expect(await map.getByRole('button').count()).toBeGreaterThan(1)
   await map.getByRole('button', { name: /^Mageblood,/ }).hover()

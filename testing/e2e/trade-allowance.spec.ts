@@ -56,7 +56,15 @@ test('PoE 1: the price check bar past half, its card by tool and item type, and 
   await expect(card.locator('[data-allowance-exclude], [data-allowance-pause]')).toHaveCount(0)
   // A unique keeps its item tooltip.
   await expect(card.locator('[data-allowance-type="=Auxium"] [data-item-tip]')).toHaveCount(1)
-  await expect(card.locator('[data-allowance-advice]').first()).toContainText('Rare gloves: 30 reads from 6 price checks.')
+  // Round-2 polish (ta-card): the advice is an amber chip with its sentence in the hover,
+  // the used share a ring in the head and the time to clear a clock beside it.
+  const advice = card.locator('[data-allowance-advice]')
+  await expect(advice).toHaveCount(1)
+  await expect(advice).toContainText('Rare gloves 30')
+  await expect(advice).toHaveAttribute('title', 'Rare gloves: 30 reads from 6 price checks.')
+  await expect(card.locator('[data-allowance-ring]')).toHaveAttribute('aria-label', '64 of 100 used in 5 min')
+  await expect(card.locator('[data-allowance-clears]')).toHaveAttribute('title', /^The 5 min window clears within /)
+  await expect(card.locator('[data-allowance-advice-exclude]')).toHaveCount(0)
   await overlay.snap('poe1 allowance card')
 
   // Locked out: the error says which limit and who filled it.
@@ -127,13 +135,21 @@ test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net wor
     await expect(card.locator('[data-allowance-type="gem"] [data-allowance-exclude]')).toHaveCount(1)
     await expect(card.locator('[data-allowance-type="Rare flails"] [data-allowance-exclude]')).toHaveCount(0)
     await expect(card.locator('[data-allowance-type="Rare flails"]')).toContainText('price check')
-    await expect(card.locator('[data-allowance-advice]').first()).toContainText('Stash sync used 30 of these 64, most on gems (18)')
+    // The sync's advice is one amber chip (sentence in the hover) with Exclude gems and Pause beside it.
+    const advice = card.locator('[data-allowance-advice]').first()
+    await expect(advice).toContainText('sync 30 · gems 18')
+    await expect(advice).toHaveAttribute('title', /^Stash sync used 30 of these 64, most on gems \(18\)/)
+    await expect(card.locator('[data-allowance-advice-exclude]')).toHaveText('Exclude gems')
+    await expect(card.locator('[data-allowance-pause]')).toHaveText('Pause 1 h')
+    await expect(card.locator('[data-allowance-ring]')).toHaveAttribute('aria-label', '64 of 100 used in 5 min')
     await overlay.snap('poe2 allowance card')
 
     await card.locator('[data-allowance-type="gem"] [data-allowance-exclude]').click()
     await expect(overlay.page.getByText('Left out of the stash sync')).toBeVisible()
     // Gems are left out in Settings too, and the card drops its Exclude.
     await expect(card.locator('[data-allowance-type="gem"] [data-allowance-exclude]')).toHaveCount(0)
+    // The chip's Exclude goes with it; the next sync type is not offered there.
+    await expect(card.locator('[data-allowance-advice-exclude]')).toHaveCount(0)
     await card.locator('[data-allowance-pause]').click()
     await expect(card).toContainText('Stash sync paused for')
     await expect(card.locator('[data-allowance-resume]')).toBeVisible()

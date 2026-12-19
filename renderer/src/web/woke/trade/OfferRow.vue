@@ -4,9 +4,11 @@
       <button type="button" :class="[$style.summary, { [$style.oneLine]: oneLine }]" :aria-expanded="offer.closed ? undefined : expanded" @click="$emit('expand')">
         <template v-if="oneLine">
           <img v-if="art && !artFailed" :src="art" alt="" :class="$style.art" @error="artFailed = true">
-          <span v-if="dot" :class="[$style.dot, dot.up ? $style.dotUp : $style.dotDown]" :title="dot.title" />
+          <!-- tr-status: one icon chip, the same slot on every row so names line up. -->
+          <span :class="$style.stSlot">
+            <span v-if="status" :class="[$style.chip, $style.stIcon, status.tone && $style[status.tone]]" :title="status.word" :data-status="status.kind"><i :class="status.icon" /></span>
+          </span>
           <span :class="$style.whoShort" class="w-trunc" data-no-item-tip="a player's name">{{ offer.who }}</span>
-          <span v-if="statusChip" :class="[$style.chip, statusChip.up && $style.up]">{{ statusChip.text }}</span>
           <span v-if="offer.repeats" :class="$style.chip" :title="`Whispered ${offer.repeats + 1} times`">×{{ offer.repeats + 1 }}</span>
           <span v-item-tip="tip" :class="$style.itemShort" class="w-trunc w-dim">{{ label }}</span>
           <span class="w-num whitespace-nowrap" :class="offer.dir === 'sell' ? 'w-accent' : ''">{{ price }}</span>
@@ -14,7 +16,7 @@
         <template v-else>
           <span :class="$style.line">
             <span :class="$style.who" class="w-trunc" data-no-item-tip="a player's name">{{ offer.who }}</span>
-            <span v-if="statusChip" :class="[$style.chip, statusChip.up && $style.up, statusChip.down && $style.down]">{{ statusChip.text }}</span>
+            <span v-if="status" :class="[$style.chip, status.tone && $style[status.tone]]" :data-status="status.kind"><i :class="status.icon" /> {{ status.word }}</span>
             <span v-if="offer.repeats" :class="$style.chip" :title="`Whispered ${offer.repeats + 1} times`">×{{ offer.repeats + 1 }}</span>
             <span v-if="!canReopen" class="w-faint w-num ml-auto whitespace-nowrap">{{ age }}</span>
           </span>
@@ -34,10 +36,11 @@
           <button type="button" class="w-skin-btn" :class="[$style.btn, $style.iconBtn]" title="Remove from History" aria-label="Remove from History" data-remove @click="$emit('remove')"><i class="fas fa-times" /></button>
         </span>
       </span>
-      <span v-else-if="oneLine" :class="[$style.slot, { [$style.slotHover]: rowStyle === 'hover' && next }]">
+      <span v-else-if="oneLine" :class="[$style.slot, { [$style.slotHover]: rowStyle === 'hover' && next, [$style.slotKey]: keyRoom }]">
         <span v-if="rowStyle === 'hover' || !next" :class="$style.age" class="w-faint w-num" @click="$emit('expand')">{{ age }}</span>
-        <button v-if="next" type="button" class="w-skin-btn w-skin-primary" :class="[$style.btn, $style.primary, $style.action, $style.next]" :title="`${next.label} ${offer.who}`" data-next
-          @click="$emit('reply', next.id)">{{ next.label }}</button>
+        <!-- tr-hints: the top offer's lit button carries the next-step key. -->
+        <button v-if="next" type="button" class="w-skin-btn w-skin-primary" :class="[$style.btn, $style.primary, $style.action, $style.next]" :title="`${next.label} ${offer.who}`"
+          :data-tip-keys="stepKey || undefined" data-next @click="$emit('reply', next.id)">{{ next.label }}<WKbd v-if="stepKey" :keys="stepKey" :class="$style.kbd" /></button>
       </span>
     </div>
     <template v-if="expanded && !offer.closed">
@@ -51,14 +54,21 @@
       <div v-else-if="value" class="w-faint w-num text-xs" title="Today's poe.ninja value of the price">≈ {{ value }}</div>
       <div v-if="offer.note" class="w-dim text-xs w-trunc" :title="offer.note">"{{ offer.note }}"</div>
       <div v-for="(m, i) in offer.messages" :key="i" class="w-dim text-xs w-trunc" :title="m">› {{ m }}</div>
-      <div :class="$style.btns" style="padding-top: 4px;">
-        <button v-for="b in stepButtons" :key="b.id" type="button" class="w-skin-btn" :class="[$style.btn, { [$style.primary]: b.primary, 'w-skin-primary': b.primary }]"
-          :title="b.title" :data-reply="b.id" @click="$emit('reply', b.id)">
-          {{ b.label }}<WKbd v-if="b.primary && stepKey" :keys="stepKey" :class="$style.kbd" />
-        </button>
+      <!-- tr-steps: the steps as a path. Done ones ticked and dim, the line to
+           them gold, the next one lit with your key. Any step can still be clicked. -->
+      <div :class="$style.path" data-step-path>
+        <template v-for="(b, i) in stepButtons" :key="b.id">
+          <i v-if="i" :class="[$style.link, { [$style.linkOn]: stepButtons[i - 1].state === 'done' }]" aria-hidden="true" />
+          <button type="button" class="w-skin-btn" :class="[$style.btn, $style.step, { [$style.primary]: b.state === 'now', 'w-skin-primary': b.state === 'now', [$style.done]: b.state === 'done' }]"
+            :title="b.state === 'now' && stepKey ? 'Next step for the top offer' : b.title" :data-tip-keys="b.state === 'now' && stepKey ? stepKey : undefined"
+            :data-tip-acts="b.state === 'done' ? 'click:Send again' : undefined" :data-reply="b.id" :data-step-state="b.state" @click="$emit('reply', b.id)">
+            <i v-if="b.state === 'done'" class="fas fa-check" :class="$style.tick" aria-hidden="true" />{{ b.label }}<WKbd v-if="b.state === 'now' && stepKey" :keys="stepKey" :class="$style.kbd" />
+          </button>
+        </template>
       </div>
       <div :class="$style.btns">
-        <button v-for="b in otherButtons" :key="b.id" type="button" class="w-skin-btn" :class="$style.btn"
+        <!-- Replies, not steps: small chips. -->
+        <button v-for="b in otherButtons" :key="b.id" type="button" class="w-chip" :class="$style.reply"
           :title="b.title" :data-reply="b.id" @click="$emit('reply', b.id)">{{ b.label }}</button>
         <span class="ml-auto" />
         <button type="button" class="w-skin-btn" :class="$style.btn" :title="offer.dir === 'sell' ? 'Log it as sold without a trade window seen' : 'Log it as bought'"
@@ -88,7 +98,9 @@ const props = withDefaults(defineProps<{
   value?: string | null
   delta?: number | null
   art?: string | null
-}>(), { rowStyle: 'hover', expanded: false })
+  // Room in the one-line slot for the next-step key's cap, on every row so prices line up.
+  keyRoom?: boolean
+}>(), { rowStyle: 'hover', expanded: false, keyRoom: false })
 
 defineEmits<{
   (e: 'expand' | 'traded' | 'dismiss' | 'reopen' | 'remove'): void
@@ -118,23 +130,15 @@ const age = computed(() => {
   return `${Math.floor(s / 86400)}d`
 })
 
-const statusChip = computed<{ text: string, up?: boolean, down?: boolean } | null>(() => {
+// tr-status: where the trade stands, as one icon chip (a word beside it on an
+// open row, the word as its hover on a folded one).
+const status = computed<{ kind: string, icon: string, word: string, tone?: 'up' | 'down' } | null>(() => {
   const o = props.offer
-  if (o.closed === 'done') return { text: 'traded', up: true }
-  if (o.closed) return { text: o.closed }
-  if (o.traded) return { text: 'traded', up: true }
-  // On one line these two are a dot instead.
-  if (oneLine.value) return null
-  if (o.inArea) return { text: o.dir === 'sell' ? 'in your hideout' : 'with you', up: true }
-  if (o.offline) return { text: 'offline', down: true }
-  return null
-})
-
-const dot = computed(() => {
-  const o = props.offer
-  if (o.closed || o.traded) return null
-  if (o.inArea) return { up: true, title: o.dir === 'sell' ? 'In your hideout' : 'With you' }
-  if (o.offline) return { up: false, title: 'Offline' }
+  if (o.closed === 'done' || o.traded) return { kind: 'traded', icon: 'fas fa-check', word: 'traded', tone: 'up' }
+  if (o.closed === 'expired') return { kind: 'expired', icon: 'fas fa-hourglass-end', word: 'expired' }
+  if (o.closed) return { kind: o.closed, icon: 'fas fa-times', word: o.closed }
+  if (o.inArea) return { kind: 'here', icon: 'fas fa-home', word: o.dir === 'sell' ? 'in your hideout' : 'with you', tone: 'up' }
+  if (o.offline) return { kind: 'offline', icon: 'fas fa-moon', word: 'offline', tone: 'down' }
   return null
 })
 
@@ -155,11 +159,11 @@ const cell = computed(() => {
   return (t.top - 1) * gridSize.value + t.left
 })
 
-const stepButtons = computed(() => stepsOf(props.offer).map((id) => ({
+const stepButtons = computed(() => stepsOf(props.offer).map((id, i) => ({
   id,
   label: STEP_LABELS[id],
-  primary: id === next.value?.id,
-  title: undefined as string | undefined
+  state: (id === next.value?.id ? 'now' : i < props.offer.step ? 'done' : 'todo') as 'now' | 'done' | 'todo',
+  title: i < props.offer.step && id !== next.value?.id ? `${STEP_LABELS[id]}: done` : undefined
 })))
 
 const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string }>>(() => props.offer.dir === 'sell'
@@ -184,16 +188,18 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .who { font-weight: 600; }
 .whoShort { font-weight: 600; flex: 0 1 auto; max-width: 7rem; }
 .itemShort { flex: 1 1 0; min-width: 0; }
-.dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.dotUp { background: var(--w-up); }
-.dotDown { background: var(--w-down); }
+/* tr-status: a fixed slot on folded rows, so names line up with or without a chip. */
+.stSlot { flex: none; width: calc(20px * var(--w-text-scale, 1)); display: inline-flex; justify-content: center; }
+.stIcon { padding: 0; width: calc(18px * var(--w-text-scale, 1)); text-align: center; }
 .chip { font-size: var(--w-fs-xs); line-height: calc(14px * var(--w-text-scale, 1)); border-radius: var(--w-r-pill); padding: 0 6px; border: 1px solid var(--w-line-strong, var(--w-line)); color: var(--w-dim); white-space: nowrap; }
+.chip i { font-size: var(--w-fs-xs); }
 .up { color: var(--w-up); border-color: color-mix(in srgb, var(--w-up) 45%, transparent); }
 .down { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 45%, transparent); }
 .item { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .art { width: 18px; height: 18px; object-fit: contain; flex: none; }
 /* The same width whether it holds the age or the button, so nothing jumps. */
 .slot { position: relative; flex: none; width: calc(62px * var(--w-text-scale, 1)); min-height: calc(22px * var(--w-text-scale, 1)); display: flex; align-items: center; justify-content: flex-end; }
+.slotKey { width: calc(92px * var(--w-text-scale, 1)); }
 .age { cursor: pointer; white-space: nowrap; }
 .next { width: 100%; }
 .slotHover .next { position: absolute; inset: 0 0 0 auto; opacity: 0; pointer-events: none; }
@@ -218,5 +224,14 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .btn:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
 .primary { border-color: var(--w-accent); color: var(--w-accent); }
 .kbd { margin-left: 2px; }
+/* tr-steps: the path. */
+.path { display: flex; align-items: center; padding-top: 4px; min-width: 0; }
+.link { flex: 1 1 6px; min-width: 6px; max-width: 18px; height: 2px; background: var(--w-line-strong, var(--w-line)); }
+.linkOn { background: var(--w-gold); }
+.step { flex: none; }
+.done { color: var(--w-dim); border-color: color-mix(in srgb, var(--w-gold) 40%, var(--w-line)); opacity: .75; }
+.done:hover { opacity: 1; }
+.tick { font-size: var(--w-fs-xs); color: var(--w-gold); }
+.reply { cursor: pointer; }
 .action { padding: 0 6px; }
 </style>

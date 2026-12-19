@@ -44,7 +44,8 @@ test('flips: the Tattoos tab ranks tribes by 3 for 1 and opens a tribe', async (
 
   const verdict = panel.locator('[data-flip-tribes]')
   await expect(verdict).toContainText('Best 3 for 1: Kitava')
-  await expect(panel.getByText(/^No one has measured the odds/)).toBeVisible()
+  // The low-confidence note is an amber chip in the verdict, its sentence in the hover.
+  await expect(panel.locator('[data-flip-note="guess"] [title^="No one has measured the odds"]')).toBeVisible()
   // Kitava averages 15c; 3 Rebels at 2c make (15 - 6) / 3 each.
   const kitava = panel.locator('[data-tribe="Kitava"]')
   await expect(kitava).toContainText('Rebel 2 c')

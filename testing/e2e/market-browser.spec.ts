@@ -39,16 +39,39 @@ test('the Prices tab lists every category and filters and sorts one', async ({ o
     await side.getByRole('button', { name: /^Currency/ }).click()
   }
 
-  // Right-click: the item strip, then poe.ninja's 1-day and 7-day change.
-  await panel.locator('.w-row', { hasText: 'Divine Orb' }).first().click({ button: 'right' })
+  // Hover: poe.ninja's 1-day and 7-day change and its priced days are in the
+  // row's item tip (pick mkt-menu A), not greyed rows of the right-click menu.
+  const divineRow = panel.locator('.w-row', { hasText: 'Divine Orb' }).first()
+  await divineRow.hover()
+  const tip = overlay.page.getByRole('tooltip')
+  await expect(tip).toContainText('1 day: ')
+  await expect(tip).toContainText('7 days: ')
+  await expect(tip).toContainText(/[●○]{7}/)
+  await overlay.snap('row tip with poe.ninja numbers')
+  await overlay.page.mouse.move(1800, 1000)
+  // Right-click: the item strip, then the row's one action.
+  await divineRow.click({ button: 'right' })
   const menu = overlay.page.getByRole('menu')
-  await expect(menu).toContainText('1 day')
-  await expect(menu).toContainText('7 days')
   await expect(menu.getByRole('menuitem', { name: 'Open on poe.ninja' })).toBeVisible()
+  await expect(menu).not.toContainText('1 day')
+  await expect(menu).not.toContainText('7 days')
+  await expect(menu).not.toContainText('Priced every day')
   await overlay.snap('row menu')
   // A click outside closes it (Esc would close the whole overlay).
   await overlay.page.mouse.click(1800, 1000)
   await expect(menu).toHaveCount(0)
+
+  // One footer row (pick mkt-foot A): key caps, the count chip, the divine's rate and the age dot.
+  const foot = panel.locator('[data-prices-foot]')
+  await expect(foot.locator('[data-table-keys-hint]')).toBeVisible()
+  await expect(foot.locator('[data-price-count]')).toHaveText(/^\s*\d+\s*\/\s*\d+\s*$/)
+  await expect(foot.locator('[data-divine-rate]')).toContainText(/1\s*=\s*\d+/)
+  await expect(foot.locator('[data-divine-rate] img')).toHaveCount(2)
+  await expect(foot.locator('[data-age-dot]')).toBeVisible()
+  const footBox = (await foot.boundingBox())!
+  expect(footBox.height).toBeLessThan(40)
+  await expect(foot).not.toContainText('poe.ninja')
+  await overlay.snap('prices footer')
 
   // Other time ranges: 3 days from poe.ninja's daily line, 3 hours from the
   // prices this app saved (none in a fresh profile, so "Not enough data").
@@ -78,7 +101,22 @@ test('the Prices tab lists every category and filters and sorts one', async ({ o
   await expect(panel.locator('.w-row:not(.w-row--head)').first()).toContainText(/doctor/i)
   await panel.getByRole('searchbox').fill('zzzz no such card')
   await expect(panel).toContainText('Nothing matches "zzzz no such card"')
-  await panel.getByRole('searchbox').fill('')
+  await expect(panel.locator('[data-also-in]')).toHaveCount(0)
+  // A word with hits elsewhere: "Also in" chips with their counts (pick mkt-search A);
+  // a click goes there with the word kept.
+  await panel.getByRole('searchbox').fill('mirror')
+  const alsoIn = panel.locator('[data-also-in]')
+  await expect(alsoIn).toContainText('Also in')
+  const currencyChip = alsoIn.locator('[data-also-in-type="Currency"]')
+  await expect(currencyChip).toContainText(/Currency\s*\d+/)
+  await overlay.snap('also in chips')
+  await currencyChip.click()
+  await expect(side.getByRole('button', { name: /^Currency/ })).toHaveAttribute('aria-current', 'true')
+  await expect(panel.getByRole('searchbox')).toHaveValue('mirror')
+  await expect(panel.locator('.w-row:not(.w-row--head)').first()).toContainText(/mirror/i)
+  await expect(alsoIn.locator('[data-also-in-type="Currency"]')).toHaveCount(0)
+  await side.getByRole('button', { name: /^Divination Cards/ }).click()
+  await expect(panel.getByRole('searchbox')).toHaveValue('')
 
   // Name sort, A first.
   await panel.getByRole('button', { name: 'Name' }).click()
@@ -86,10 +124,29 @@ test('the Prices tab lists every category and filters and sorts one', async ({ o
   expect([...names].sort((a, b) => a.localeCompare(b))).toEqual(names)
   await overlay.snap('divination cards by name')
 
-  // Movers and the watchlist are tabs of the same window.
+  // Movers and the watchlist are tabs of the same window, as wide as Prices,
+  // with the search box in the same spot under the tabs.
+  const widthOf = async () => (await panel.boundingBox())!.width
+  const boxAt = async (box: import('@playwright/test').Locator) => { const b = (await box.boundingBox())!; return [Math.round(b.x), Math.round(b.y)] }
+  const pricesWidth = await widthOf()
+  const pricesBox = await boxAt(panel.getByRole('searchbox'))
   await panel.getByRole('tab', { name: 'Movers' }).click()
   await expect(panel.getByPlaceholder('Search every price')).toBeVisible()
   await expect(side).toHaveCount(0)
+  expect(Math.abs(await widthOf() - pricesWidth)).toBeLessThanOrEqual(2)
+  const moversBox = await boxAt(panel.getByPlaceholder('Search every price'))
+  expect(Math.abs(moversBox[0] - pricesBox[0])).toBeLessThanOrEqual(4)
+  expect(Math.abs(moversBox[1] - pricesBox[1])).toBeLessThanOrEqual(4)
+  await panel.getByRole('tab', { name: /Watchlist/ }).click()
+  await expect(panel.getByPlaceholder('Search every price')).toBeVisible()
+  expect(Math.abs(await widthOf() - pricesWidth)).toBeLessThanOrEqual(2)
+  // An empty watchlist: a short line, the how-to as glyphs, and the button.
+  await expect(panel.locator('[data-market-state="no-watch"]')).toContainText('Nothing watched yet')
+  await panel.locator('[data-market-state="no-watch"]').getByRole('button', { name: 'Open Movers' }).click()
+  await expect(panel.getByRole('tab', { name: 'Movers' })).toHaveAttribute('aria-selected', 'true')
+  await panel.getByRole('tab', { name: 'Map' }).click()
+  await expect(panel.getByPlaceholder('Search every price')).toBeVisible()
+  expect(Math.abs(await widthOf() - pricesWidth)).toBeLessThanOrEqual(2)
   await panel.getByRole('tab', { name: 'Prices' }).click()
   await expect(side).toBeVisible()
   expect(overlay.errors).toEqual([])
@@ -175,8 +232,18 @@ test('PoE 2: every category and item is listed, priced or not', async ({ overlay
   await row.hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Ab Aeterno')
   await overlay.page.mouse.move(0, 0)
-  await expect(panel).toContainText(/\d+ no price/)
+  await expect(panel.locator('[data-prices-foot]')).toContainText(/\d+ no price/)
+  // PoE 2's divine chip reads in exalts.
+  await expect(panel.locator('[data-divine-rate] img').last()).toHaveAttribute('src', /exa/)
   await overlay.snap('poe2 unpriced uniques')
+  // The row tip says it has no price, rather than numbers it hasn't got.
+  await row.hover()
+  await expect(overlay.page.getByRole('tooltip')).toContainText('poe.ninja has no price for this yet.')
+  await overlay.page.mouse.move(0, 0)
+  // Also in: a word from another category, counted there.
+  await panel.getByRole('searchbox').fill('exalted')
+  await expect(panel.locator('[data-also-in] [data-also-in-type="Currency"]')).toContainText(/\d+/)
+  await panel.getByRole('searchbox').fill('')
   // Currency: poe.ninja's prices first, the rest of the game's currency after them.
   await side.getByRole('button', { name: /^Currency/ }).click()
   await expect(panel.locator('.w-row', { hasText: 'Divine Orb' }).first()).toBeVisible()

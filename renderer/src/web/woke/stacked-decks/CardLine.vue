@@ -9,7 +9,7 @@
     <span class="w-num" :class="cheap ? '' : 'w-dim'">×{{ row.qty }}</span>
     <span class="w-num text-right" :data-held="held && !row.mine ? '' : undefined" :title="held && !row.mine ? valueTitle : undefined">
       <input v-if="editing" ref="box" v-model="draft" type="number" min="0" step="any" class="w-input px-1 rounded" :class="$style.box"
-        :aria-label="`Your price for one ${row.name}, in chaos`" title="Your price for one, in chaos. Enter keeps it, Esc cancels"
+        :aria-label="`Your price for one ${row.name}, in chaos`" title="Your price for one, in chaos. Esc cancels" data-tip-keys="Enter"
         @keydown.enter.prevent="save" @keydown.esc.prevent.stop="editing = false" @blur="save">
       <template v-else><i v-if="held && !row.mine" class="fas fa-pause-circle w-dim" :class="$style.held" /><WLineNum :editable="editable" :mine="row.mine" :out="row.out" :title="valueTitle" :label="`${row.mine ? 'Change your' : 'Set your'} price for ${row.name}`" data-deck-price @edit="startEdit">{{ row.each != null ? money(row.total) : '—' }}</WLineNum></template>
     </span>

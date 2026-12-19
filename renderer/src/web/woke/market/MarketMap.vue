@@ -8,12 +8,18 @@
     </div>
     <div ref="box" :class="$style.map" role="group" aria-label="Market map">
       <WSkeleton v-if="loading" :rows="8" />
-      <WEmpty v-else-if="!leagueId" :art="{ currency: 'divine' }">Select a league in Settings.</WEmpty>
-      <WEmpty v-else-if="!chunks" :art="{ currency: 'divine' }">poe.ninja's prices haven't loaded.
-        <button type="button" class="w-btn" @click="retryPrices">Retry</button></WEmpty>
-      <WEmpty v-else-if="readFailed" :art="{ currency: 'divine' }">
+      <WEmpty v-else-if="!leagueId" :art="{ currency: 'divine' }" data-market-state="no-league">
+        No league picked
+        <template #actions><button type="button" class="w-btn" @click="openSettingsPage(wm, 'Game & league')"><i class="fas fa-cog" /> Pick a league</button></template>
+      </WEmpty>
+      <WEmpty v-else-if="!chunks" :art="{ currency: 'divine' }" data-market-state="no-prices">
+        poe.ninja's prices haven't loaded
+        <template #actions><button type="button" class="w-btn" @click="retryPrices"><i class="fas fa-redo" /> Retry</button></template>
+      </WEmpty>
+      <WEmpty v-else-if="readFailed" :art="{ currency: 'divine' }" data-market-state="read-failed">
         <template v-if="volRead?.limited">poe.ninja asked to slow down. Trying again at {{ retryTime }}.</template>
-        <template v-else>Couldn't read poe.ninja's {{ uniques ? 'unique listings' : 'trade volumes' }}. <button type="button" class="w-btn" @click="retryVolumes">Retry</button></template>
+        <template v-else>Couldn't read poe.ninja's {{ uniques ? 'unique listings' : 'trade volumes' }}</template>
+        <template v-if="!volRead?.limited" #actions><button type="button" class="w-btn" @click="retryVolumes"><i class="fas fa-redo" /> Retry</button></template>
       </WEmpty>
       <WEmpty v-else-if="!tiles.length" :art="{ currency: 'divine' }">poe.ninja has no {{ uniques ? 'unique listings' : 'trade volumes' }} for this league yet.</WEmpty>
       <template v-else>
@@ -28,7 +34,7 @@
             </template>
           </button>
           <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
-            :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}. Click to open them in Prices.`"
+            :title="`${t.item.count} smaller ${t.item.count === 1 ? 'item' : 'items'} together, ${changeText(t.item.change)}.`" data-tip-acts="click:Open in Prices"
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
               <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
@@ -45,7 +51,16 @@
         </template>
       </template>
     </div>
-    <div class="w-faint text-xs" :class="$style.caption">{{ uniques ? 'Size: listed value (listings × price)' : 'Size: traded value' }} · colour: 24h change, −20% to +20%</div>
+    <!-- The map's key (pick mkt-map A): what sets a tile's size, then its colour
+         as a red to green bar with ticks. The whole sentence is the hover. -->
+    <div :class="$style.legend" data-map-legend :title="legendTitle">
+      <span :class="$style.size"><i class="far fa-square" /> {{ uniques ? 'listed value' : 'traded a day' }}</span>
+      <span :class="$style.scale">
+        <span :class="$style.grad" :style="{ background: legendGradient }" />
+        <span :class="$style.ticks"><span>−{{ CHANGE_CLAMP }}%</span><span>0</span><span>+{{ CHANGE_CLAMP }}%</span></span>
+      </span>
+      <span>24h</span>
+    </div>
     <div v-if="partialNote" class="w-faint text-xs" :class="$style.caption">{{ partialNote }}</div>
 
     <div v-if="pickedItem" :class="$style.history">
@@ -79,7 +94,8 @@ import type { HistoryPoint, HistoryRange } from '../price-insight/history'
 import { lastWokePrices, onWokePricesLoaded } from './hook'
 import type { DenseChunk } from './parse'
 import { findExaltPrice } from './parse'
-import { mapTiles, poe1MapItems, poe1UniqueItems, poe2MapItems, poe2UniqueItems, readDenseRows, squarify, tileBackground } from './market-map'
+import { CHANGE_CLAMP, mapTiles, poe1MapItems, poe1UniqueItems, poe2MapItems, poe2UniqueItems, readDenseRows, squarify, tileBackground } from './market-map'
+import { openSettingsPage } from '../dock/dock'
 import type { MapItem, MapTile, Rect } from './market-map'
 import { LISTED, TRADED, createVolumeReader } from './map-feed'
 import type { VolumeRead } from './map-feed'
@@ -104,6 +120,10 @@ const mapView = computed({
   set: (v: string) => { props.config.mapView = v === 'uniques' ? 'uniques' : 'traded' }
 })
 const uniques = computed(() => mapView.value === 'uniques')
+// The legend: the tiles' own colours from a fall of 20% to a rise of 20%, and
+// the caption it replaced as its hover.
+const legendGradient = `linear-gradient(90deg, ${tileBackground(-CHANGE_CLAMP)}, ${tileBackground(0)}, ${tileBackground(CHANGE_CLAMP)})`
+const legendTitle = computed(() => `${uniques.value ? 'Size: listed value (listings × price)' : 'Size: traded value'} · colour: 24h change, −${CHANGE_CLAMP}% to +${CHANGE_CLAMP}%`)
 const source = computed(() => uniques.value ? LISTED : TRADED)
 
 const leagues = useLeagues()
@@ -343,6 +363,11 @@ function series (r: HistoryRange): HistoryPoint[] {
 .pct { flex-shrink: 0; align-self: stretch; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-xs); opacity: 0.85; }
 /* width 0 + min-width 100%: a long note wraps to the window, never widens it. */
 .caption { flex: none; width: 0; min-width: 100%; overflow-wrap: anywhere; }
+.legend { flex: none; display: flex; align-items: center; gap: var(--w-s3); font-size: var(--w-fs-xs); color: var(--w-faint); }
+.size { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.scale { display: inline-flex; flex-direction: column; gap: 1px; width: 9rem; }
+.grad { display: block; height: 6px; border-radius: var(--w-r-sm); border: 1px solid var(--w-line); }
+.ticks { display: flex; justify-content: space-between; font-family: var(--w-num); line-height: 1; }
 .bar { flex: none; display: flex; align-items: center; gap: var(--w-s2); }
 .history { flex: none; border-top: 1px solid var(--w-line-soft); }
 .head { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) 0 0; }

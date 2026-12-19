@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_CHEAP_UNDER, IDLE_END_MS, MAX_SIMULATED_DECKS, cardFilterOf, REPLAY_MAX_MS, calibration, markSeen, replaySince, expectedValue, isBigHit, isOver, luckPercentile, openOrSell, ownAverage,
+  DEFAULT_CHEAP_UNDER, IDLE_END_MS, MAX_SIMULATED_DECKS, cardFilterOf, REPLAY_MAX_MS, calibration, markSeen, replaySince, expectedValue, isBigHit, isOver, luckPercentile, luckRank, openOrSell, ownAverage,
   parseCardLine, recordPrice, runningResult, savedOrToday, setCardEdit, startSession, toRecord, totals, withEdits
 } from '@/web/woke/stacked-decks/deck'
 import type { PriceOf } from '@/web/woke/stacked-decks/deck'
@@ -204,6 +204,14 @@ describe('community weights (D2) and luck (C3)', () => {
     expect(mid).toBeGreaterThan(0.3)
     expect(mid).toBeLessThan(0.7)
     expect(luckPercentile(e, 10, 7.5, 1, 7)).toBe(mid)
+  })
+
+  it('tags the gauge top or bottom, never 0%', () => {
+    expect(luckRank(0.95)).toEqual({ text: 'top 5%', lucky: true })
+    expect(luckRank(0.5)).toEqual({ text: 'top 50%', lucky: true })
+    expect(luckRank(0.2)).toEqual({ text: 'bottom 20%', lucky: false })
+    expect(luckRank(1)).toEqual({ text: 'top 1%', lucky: true })
+    expect(luckRank(0)).toEqual({ text: 'bottom 1%', lucky: false })
   })
 })
 
