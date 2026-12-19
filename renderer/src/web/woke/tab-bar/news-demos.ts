@@ -357,6 +357,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-affix-sides-poe2': { check: { name: 'Rider Bow', rarity: 'rare', base: 'Rider Bow', text: RARE_BOW_POE2 }, spot: 'empty-chip' },
   // PoE 2: its sockets and rune as chips beside the armour number.
   'price-check-item-chips-poe2': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
+  // The same armour: its Greater Iron Rune chip, which right-click Exclude it leaves out.
+  'price-check-augment-lines': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
   // A rare: the Added line under its mods, with "+ group" for Count, Not, Weighted sum.
   'price-check-added-groups': { check: { name: 'Twilight Regalia', rarity: 'rare', base: 'Twilight Regalia', text: MOD_TIERS_ITEM }, spot: 'add-mod' },
   // Worth knowing lines (worth-knowing.ts).
