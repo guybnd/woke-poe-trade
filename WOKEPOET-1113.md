@@ -28,6 +28,17 @@ history:
     date: '2026-12-19T18:16:35.954Z'
     selfAttested: true
     id: c-2026-12-19t18-16-35-954z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR #1742 (League mechanics tools polish, WOKEPOET-1105): All JS 7110.5 KB
+      on CI vs master's 7104.8 KB, so the PR adds about 5.7 KB. Startup JS is
+      1734.8 KB, within its 1850 budget. Every other check is green apart from
+      master's font-floor failure from #1741. Not merged; waiting on Guy's
+      budget decision. https://github.com/guybnd/woke-poe-trade/pull/1742
+    date: '2026-12-19T18:22:25.070Z'
+    selfAttested: true
+    id: c-2026-12-19t18-22-25-070z
 ---
 > **TL;DR:** Master is already over the All JS perf budget (7104.8 KB of 7100), so every open PR fails that check. The polish passes add more. Proposal: raise `bundle.allJs` to **7200 KB**.
 

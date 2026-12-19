@@ -26,6 +26,16 @@ history:
       https://claude.ai/artifact/6ZEoo4kSDGKceWU3jtF4bv. Still open: CH1's
       reward counts are a placeholder (12/24/36 of 40) until there's a source.
     id: a-2026-12-19t17-59-23-422z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T18:22:57.828Z'
+    comment: >-
+      CI for PR 1743 is green except the perf check: unit tests, lint and types
+      pass, and all 4 fake-game e2e shards pass. The perf check measures All JS
+      at 7119.3 KB against a 7100 KB budget, and the "Fake-game tests" gate
+      fails only because of it. The PR is held unmerged until Guy decides on the
+      budget in WOKEPOET-1113.
+    id: a-2026-12-19t18-22-57-828z
 subtasks:
   - WOKEPOET-1112
 ---
