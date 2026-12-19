@@ -3,7 +3,7 @@ id: WOKEPOET-1099
 title: >-
   Shell polish: icon row bag slots, one themed tip, one badge, bar names (picks
   A x6)
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -17,8 +17,54 @@ history:
     date: '2026-12-19T14:18:03.440Z'
     comment: Created ticket.
     id: a-2026-12-19t14-18-03-440z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T16:02:52.282Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t16-02-52-282z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1729 (squash 71ccff39b): all six A picks.
+
+      - Hotkey problems now show only on the Toolkit icon.
+
+      - Icon row icons are bag slots, using PoE 2 art in PoE 2.
+
+      - One gold badge for counts, and "New" in small caps.
+
+      - Tips show mouse glyphs and the tool's hotkey.
+
+      - No hint sentences: Dismiss all moved to the card head, and Ctrl+Wheel
+      shows beside Size.
+
+      - The wording now says Toolbar, All tools and Icon row.
+
+
+      Safe default: a new problem brings a dismissed Toolkit icon back,
+      including at start-up. The question about that is in WOKEPOET-1102.
+
+
+      Proof: CI is green in both games, and help-tip.test.ts passes 21/21 (3 of
+      those fail on master).
+    date: '2026-12-19T16:02:56.004Z'
+    completionComment: true
+    id: c-2026-12-19t16-02-56-004z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T16:02:56.004Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T16:02:57.374Z'
 subtasks:
   - WOKEPOET-1102
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1729'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Build Guy's six A picks from the shell polish pick page (icon row, toolbar, All tools, window chrome), one PR.
 
