@@ -2,10 +2,10 @@
 // data: a tooltip keyword gives the game's definition and what mentions it.
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { keywordsFrom } from '@/web/woke/ui/tooltip/keywords'
 import { buildModIndex } from '@/web/woke/search/mod-index'
-import { KEYWORD_GROUP, MENTION_LIMIT, keywordLookup, keywordsFor, modThings } from '@/web/woke/search/lookups/keyword-search'
+import { KEYWORD_GROUP, MENTION_LIMIT, indexTick, keywordLookup, keywordsFor, modThings } from '@/web/woke/search/lookups/keyword-search'
 import { commonSources, uniqueThings } from '@/web/woke/search/lookups/keyword-sources'
 import { poe2KeywordThings } from '@/web/woke/search/poe2/keywords'
 import { chipOf, groupMode } from '@/web/woke/search/groups'
@@ -85,6 +85,28 @@ describe('keyword search: PoE 2', () => {
     const look = keywordLookup(p2kw, () => [{ label: 'Uniques', things: () => null }])
     const [card] = look('onslaught', ctx)
     expect(card.sections.at(-1)!.text![0]).toBe('Still loading: uniques.')
+  })
+})
+
+describe('keyword search: in the palette', () => {
+  it('builds the index between key presses, then the card fills in', () => {
+    vi.useFakeTimers()
+    try {
+      const things = [...p2things.gems]
+      const look = keywordLookup(p2kw, () => [{ label: 'Gems', things: () => things }], true)
+      expect(look('freeze', ctx)[0].sections.at(-1)!.text).toEqual(['Still loading: gems.'])
+      const tick = indexTick.value
+      vi.runAllTimers()
+      expect(indexTick.value).toBe(tick + 1)
+      expect(names(look('freeze', ctx)[0], 'Gems').length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('PoE 1: a pool unique (can roll the line) is not listed as having it', () => {
+    const things = uniqueThings([{ unique: "Watcher's Eye", line: 'You gain Onslaught', pool: true }, { unique: 'Kaom\'s Roots', line: 'You gain Onslaught' }])
+    expect(things.map(t => t.name)).toEqual(["Kaom's Roots"])
   })
 })
 

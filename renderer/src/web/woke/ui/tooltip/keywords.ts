@@ -90,14 +90,23 @@ const NONE: Keywords = { entry: () => null, split: text => text ? [{ text }] : [
 export const keywords = shallowRef<Keywords>(NONE)
 
 let asked: string | null = null
+let loadedFile: string | null = null
+const fileForGame = () => isPoe2Data() ? 'poe2/keywords.json' : 'tips/keywords.json'
+/** The running game's keywords, or null while they load (right after a game
+ * switch the ref still holds the other game's). Starts the load. */
+export function gameKeywords (): Keywords | null {
+  loadKeywords()
+  const kw = keywords.value
+  return loadedFile === fileForGame() ? kw : null
+}
 /** Loads the game's keywords (once per game); a failed load leaves none. */
 export function loadKeywords (): void {
-  const file = isPoe2Data() ? 'poe2/keywords.json' : 'tips/keywords.json'
+  const file = fileForGame()
   if (asked === file) return
   asked = file
   fetch(dataFileUrl(file))
     .then(r => { if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r.json() as Promise<KeywordFile> })
-    .then((f) => { if (asked === file) keywords.value = keywordsFrom(f) })
+    .then((f) => { if (asked === file) { loadedFile = file; keywords.value = keywordsFrom(f) } })
     .catch((e) => { console.warn('[tip] keywords', e); if (asked === file) asked = null })
 }
 

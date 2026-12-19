@@ -5,6 +5,7 @@
 // (keywords.ts), so "Blinded" and "Blinds" count for Blind, and a plain word
 // that only looks like it doesn't. PoE 1 and PoE 2: each game's palette hands
 // in its own keywords and sources. Plain functions, tested without the palette.
+import { shallowRef } from 'vue'
 import type { KeywordInfo, Keywords } from '../../ui/tooltip/keywords'
 import type { Lookup, LookupCard, LookupContext, LookupRow, LookupSection } from './types'
 
@@ -53,29 +54,62 @@ interface Mention { thing: KeywordThing, line: string }
 const sentences = (text: string) => text.split('\n').flatMap(l => l.split(/(?<=[.!?])\s+(?=[A-Z])/)).map(s => s.trim()).filter(Boolean)
 // Each thing list's mentions by keyword id, built once per list and keywords.
 const built = new WeakMap<Keywords, WeakMap<readonly KeywordThing[], Map<string, Mention[]>>>()
-export function mentionsOf (kw: Keywords, things: readonly KeywordThing[]): Map<string, Mention[]> {
+const perKwOf = (kw: Keywords) => {
   let perKw = built.get(kw)
   if (!perKw) built.set(kw, perKw = new WeakMap())
+  return perKw
+}
+function addMentions (kw: Keywords, thing: KeywordThing, out: Map<string, Mention[]>) {
+  const seen = new Set<string>()
+  // A row shows the one sentence that names it, not a gem's whole description.
+  for (const line of thing.lines.flatMap(sentences)) {
+    const pieces = kw.split(line)
+    for (const p of pieces) {
+      if (!p.kw || seen.has(p.kw)) continue
+      seen.add(p.kw)
+      const list = out.get(p.kw)
+      const m = { thing, line: pieces.map(x => x.text).join('') }
+      if (list) list.push(m)
+      else out.set(p.kw, [m])
+    }
+  }
+}
+export function mentionsOf (kw: Keywords, things: readonly KeywordThing[]): Map<string, Mention[]> {
+  const perKw = perKwOf(kw)
   const had = perKw.get(things)
   if (had) return had
   const out = new Map<string, Mention[]>()
-  for (const thing of things) {
-    const seen = new Set<string>()
-    // A row shows the one sentence that names it, not a gem's whole description.
-    for (const line of thing.lines.flatMap(sentences)) {
-      const pieces = kw.split(line)
-      for (const p of pieces) {
-        if (!p.kw || seen.has(p.kw)) continue
-        seen.add(p.kw)
-        const list = out.get(p.kw)
-        const m = { thing, line: pieces.map(x => x.text).join('') }
-        if (list) list.push(m)
-        else out.set(p.kw, [m])
-      }
-    }
-  }
+  for (const thing of things) addMentions(kw, thing, out)
   perKw.set(things, out)
   return out
+}
+
+// The palette builds an index a slice at a time between key presses (all of
+// PoE 2's mods take a few hundred ms), and shows "Still loading" until it's
+// in; `indexTick` moves when one is done, so the results follow.
+export const indexTick = shallowRef(0)
+const SLICE = 200
+const pending = new WeakMap<Keywords, WeakSet<readonly KeywordThing[]>>()
+export function mentionsLater (kw: Keywords, things: readonly KeywordThing[]): Map<string, Mention[]> | null {
+  void indexTick.value
+  const perKw = perKwOf(kw)
+  const had = perKw.get(things)
+  if (had) return had
+  let started = pending.get(kw)
+  if (!started) pending.set(kw, started = new WeakSet())
+  if (started.has(things)) return null
+  started.add(things)
+  const out = new Map<string, Mention[]>()
+  let at = 0
+  const step = () => {
+    const end = Math.min(at + SLICE, things.length)
+    for (; at < end; at++) addMentions(kw, things[at], out)
+    if (at < things.length) { setTimeout(step, 0); return }
+    perKw.set(things, out)
+    indexTick.value++
+  }
+  setTimeout(step, 0)
+  return null
 }
 
 function section (label: string, mentions: Mention[], ctx: LookupContext): LookupSection {
@@ -93,15 +127,16 @@ function section (label: string, mentions: Mention[], ctx: LookupContext): Looku
   return { label: `${label} · ${count}`, rows }
 }
 
-export function keywordCard (kw: Keywords, k: KeywordInfo, sources: readonly KeywordSource[], ctx: LookupContext): LookupCard {
+export function keywordCard (kw: Keywords, k: KeywordInfo, sources: readonly KeywordSource[], ctx: LookupContext, later = false): LookupCard {
   const definition = plainText(kw, k.definition).split(/\n+/).map(s => s.trim()).filter(Boolean)
   const sections: LookupSection[] = [{ text: definition }]
   const loading: string[] = []
   let total = 0
   for (const src of sources) {
     const things = src.things()
-    if (!things) { loading.push(src.label.toLowerCase()); continue }
-    const list = (mentionsOf(kw, things).get(k.id) ?? []).filter(m => m.thing.name !== k.term)
+    const index = things && (later ? mentionsLater(kw, things) : mentionsOf(kw, things))
+    if (!index) { loading.push(src.label.toLowerCase()); continue }
+    const list = (index.get(k.id) ?? []).filter(m => m.thing.name !== k.term)
     if (!list.length) continue
     total += list.length
     sections.push(section(src.label, list, ctx))
@@ -120,13 +155,14 @@ export function keywordCard (kw: Keywords, k: KeywordInfo, sources: readonly Key
   }
 }
 
-/** The keyword cards for a search. `sources` are only read once a keyword matched. */
-export function keywordLookup (kw: Keywords, sources: () => readonly KeywordSource[]): Lookup {
+/** The keyword cards for a search. `sources` are only read once a keyword
+ * matched. `later`: build each source's index between key presses (the palette). */
+export function keywordLookup (kw: Keywords, sources: () => readonly KeywordSource[], later = false): Lookup {
   return (query, ctx) => {
     const hits = keywordsFor(kw, query)
     if (!hits.length) return []
     const list = sources()
-    return hits.map(k => keywordCard(kw, k, list, ctx))
+    return hits.map(k => keywordCard(kw, k, list, ctx, later))
   }
 }
 

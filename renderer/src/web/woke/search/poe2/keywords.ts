@@ -8,7 +8,7 @@ import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Poe2ItemTextFile, Poe2UniqueFile } from '@/assets/data/poe2/wiki'
 import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'
-import { keywords, loadKeywords } from '../../ui/tooltip/keywords'
+import { gameKeywords } from '../../ui/tooltip/keywords'
 import { gearData } from '../lookups/gear-data'
 import { keywordLookup } from '../lookups/keyword-search'
 import type { KeywordThing } from '../lookups/keyword-search'
@@ -46,12 +46,13 @@ function load () {
     .catch(e => { if (mine === generation) asked = false; console.warn('[search] PoE 2 keyword sources', e) })
   loadPoe2PassiveTreeFile()
     .then(f => { if (mine === generation) passives.value = poe2Passives(f) })
-    .catch(e => console.warn('[search] PoE 2 passive tree for keywords', e))
+    // No passives to list, rather than "Still loading" for good.
+    .catch(e => { if (mine === generation) passives.value = []; console.warn('[search] PoE 2 passive tree for keywords', e) })
 }
 
 function makeLookup (): Lookup {
-  loadKeywords()
-  const kw = keywords.value
+  const kw = gameKeywords()
+  if (!kw) return () => []
   return keywordLookup(kw, () => {
     if (!asked) load()
     return [
@@ -60,7 +61,7 @@ function makeLookup (): Lookup {
       { label: 'Currency and runes', things: () => loaded.value?.items ?? null },
       ...commonSources(kw, () => gearData(), () => passives.value)
     ]
-  })
+  }, true)
 }
 
 export const provider: Poe2SearchProvider = { id: 'keywords', order: 65, lookup: makeLookup }

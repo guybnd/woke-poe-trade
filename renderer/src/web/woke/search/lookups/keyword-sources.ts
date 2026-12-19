@@ -52,12 +52,13 @@ export function commonSources (
 }
 
 const lined = new WeakMap<object, KeywordThing[]>()
-/** Uniques from a list of their lines (PoE 1's mod index), each unique once. */
-export function uniqueThings (lines: ReadonlyArray<{ unique: string, line: string }>): KeywordThing[] {
+/** Uniques from a list of their lines (PoE 1's mod index), each unique once.
+ * A pool's lines (Watcher's Eye can roll them) are left out: a row says the unique has it. */
+export function uniqueThings (lines: ReadonlyArray<{ unique: string, line: string, pool?: boolean }>): KeywordThing[] {
   let list = lined.get(lines)
   if (!list) {
     const by = new Map<string, string[]>()
-    for (const l of lines) by.set(l.unique, [...by.get(l.unique) ?? [], l.line])
+    for (const l of lines) if (!l.pool) by.set(l.unique, [...by.get(l.unique) ?? [], l.line])
     list = [...by].map(([name, ls]) => ({ name, lines: ls, item: true }))
     lined.set(lines, list)
   }

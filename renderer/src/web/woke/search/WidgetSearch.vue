@@ -336,7 +336,7 @@ import type { ScarabFlipWidget } from '../scarab-flip/widget'
 import { vaultLookup } from './lookups/vaults'
 import { forgetUniques, loadUniques, uniqueListLookup } from './lookups/unique-lists'
 import { gearData } from './lookups/gear-data'
-import { keywords, loadKeywords } from '../ui/tooltip/keywords'
+import { gameKeywords } from '../ui/tooltip/keywords'
 import { keywordLookup } from './lookups/keyword-search'
 import { commonSources, uniqueThings } from './lookups/keyword-sources'
 import { baseListLookup, basesOf, slotModsLookup } from './lookups/gear-lists'
@@ -1011,6 +1011,7 @@ function loadNights () {
 }
 // Keystones and notables with what they do, from the PoB tool's tree.
 const passives = shallowRef<Passive[] | null>(null)
+const treeFailed = shallowRef(false)
 const keystoneGrants = shallowRef<ReadonlyMap<string, string[]>>(new Map())
 // The notables a Forbidden Flame and Flesh pair can give, from the stat data and the tree.
 const forbidden = shallowRef<ForbiddenNotable[] | null>(null)
@@ -1031,7 +1032,7 @@ function loadTree () {
     keystoneGrants.value = uniques ? keystoneUniques(uniques, list.filter(p => p.kind === 'Keystone').map(p => p.name)) : new Map()
     passives.value = withOils(list, name => notableOils(name, STAT_BY_REF_V2))
     forbidden.value = forbiddenNotables(STATS_ITERATOR('matching modifier on Forbidden'), id => nodes.get(id))
-  }).catch(() => {})
+  }).catch(() => { if (mine === treeLoads) treeFailed.value = true })
 }
 // Blight ring anoints, from the stat data. Read again when the data's
 // language changes.
@@ -1117,6 +1118,7 @@ const stopDataWatch = onSharedDataChange(() => {
   if (detailName.value) loadDetailPack()
   tipItems.value = null
   passives.value = null
+  treeFailed.value = false
   forbidden.value = null
   weModList.value = null
   visceraTable.value = null
@@ -1170,12 +1172,13 @@ function gearLists (): Lookup {
 // (keyword-search.ts). Mods load only once a search is a keyword.
 function keywordSearch (): Lookup {
   if (query.value.trim().length < 3) return () => []
-  loadKeywords()
-  const kw = keywords.value
+  const kw = gameKeywords()
+  if (!kw) return () => []
   return keywordLookup(kw, () => [
     { label: 'Uniques', things: () => { const m = modSearch.value; return m ? uniqueThings(m.index) : null } },
-    ...commonSources(kw, () => gearData(), () => passives.value)
-  ])
+    // A tree that failed to load has no passives to list, rather than "Still loading".
+    ...commonSources(kw, () => gearData(), () => passives.value ?? (treeFailed.value ? [] : null))
+  ], true)
 }
 // "bow skills", "minion supports": the gem tooltip file, loaded once a query names one.
 function skillLists (): Lookup {
