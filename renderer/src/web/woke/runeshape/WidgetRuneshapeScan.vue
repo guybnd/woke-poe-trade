@@ -564,18 +564,18 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .steps { list-style: none; margin: 6px 0 0; padding: 0 var(--w-pad); display: grid; gap: 6px; font-size: var(--w-fs-sm); }
 .steps li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; align-items: baseline; }
 .steps b { color: var(--w-gold-hi); font-weight: 400; }
-.n { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font-size: 10px; line-height: 15px; text-align: center; }
+.n { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font-size: calc(10px * var(--w-text-scale, 1)); line-height: calc(15px * var(--w-text-scale, 1)); text-align: center; }
 .legend { display: grid; grid-template-columns: 28px 1fr; gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
 .sw { position: relative; justify-self: center; width: 18px; height: 18px; border-radius: 2px; background: var(--w-panel-2); display: grid; place-items: center; }
 .sw.gold { outline: 2px solid #ffe2a0; box-shadow: 0 0 6px 1px rgba(255, 226, 160, 0.55); }
 .sw.under::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: -4px; height: 2px; background: #6fd36f; border-radius: 1px; }
 .sw.slash { background: rgba(5, 4, 4, 0.62) linear-gradient(to top right, transparent 46%, #ff8a7a 47% 53%, transparent 54%); outline: 1px solid #8a3a30; }
-.lstar { position: absolute; top: -7px; right: -7px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17); border: 1px solid #c99a5b; color: #ffd76a; font-size: 7px; line-height: 11px; text-align: center; }
+.lstar { position: absolute; top: -7px; right: -7px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17); border: 1px solid #c99a5b; color: #ffd76a; font-size: calc(7px * var(--w-text-scale, 1)); line-height: calc(11px * var(--w-text-scale, 1)); text-align: center; }
 .lq { font-weight: 700; font-size: var(--w-fs-xs); color: var(--w-dim); }
-.lprice { justify-self: center; font-size: 10px; font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
+.lprice { justify-self: center; font-size: calc(10px * var(--w-text-scale, 1)); font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
 .note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .note b { color: var(--w-gold-hi); font-weight: 400; }
-.count { font-size: 10px; font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
+.count { font-size: calc(10px * var(--w-text-scale, 1)); font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
 .carried { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--w-pad) 8px; }
 .rune {
   display: inline-flex; align-items: center; gap: 3px;
