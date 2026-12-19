@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -28,6 +28,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T14:18:04.633Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:26:27.439Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1727 opened (branch
+      loot-editor-polish, worktree E:\Git\woke\wt\loot-editor-polish). Waiting
+      for CI.
+    id: a-2026-12-19t14-26-27-439z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
