@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1105
 title: 'League mechanics tools polish (round 2 picks, all A)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -25,11 +25,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T17:02:28.455Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T17:33:39.796Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t17-33-39-796z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T17:33:40.342Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T17:02:28.455Z'
-  expiresAt: '2026-12-19T17:32:28.455Z'
 ---
 > **TL;DR:** Build Guy's 22 picks (all A) from the league mechanics polish page: League mechanics window + dock card, Scrying, Essence scan, Soul cores, Wickerman, Harvest swap, Valdo, Vault card.
 

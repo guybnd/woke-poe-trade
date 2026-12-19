@@ -3,13 +3,13 @@ id: WOKEPOET-1109
 title: >-
   Polish round 2: PoB builds, Lab gems, Gem versions, Atlas strategies (Guy's
   picks)
-status: In Progress
+status: Todo
 priority: Medium
 effort: XL
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -34,11 +34,17 @@ history:
       preview, loadout strip, hints, compare) with unit + fake-game spec
       updates; Lab gems/Gem versions and Atlas being built in parallel.
     id: a-2026-12-19t17-10-34-217z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T17:33:39.796Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t17-33-39-796z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T17:33:46.934Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T17:02:36.994Z'
-  expiresAt: '2026-12-19T17:32:36.994Z'
 ---
 > **TL;DR:** Build Guy's 16 round 2 polish picks for PoB builds, Lab gems, Gem versions and Atlas strategies as one PR. All A, except the Atlas tree stepper, which is B (marks only).
 

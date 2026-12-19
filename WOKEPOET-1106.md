@@ -3,14 +3,14 @@ id: WOKEPOET-1106
 title: >-
   Run and session tools polish (round 2): Stopwatch, Run timer, Session story,
   Session analytics, Boss runs, Drop counter, Death recap, Card drops
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -32,11 +32,17 @@ history:
     date: '2026-12-19T17:22:56.646Z'
     comment: Updated implementation link.
     id: a-2026-12-19t17-22-56-646z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T17:33:39.796Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t17-33-39-796z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T17:33:45.157Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T17:02:36.045Z'
-  expiresAt: '2026-12-19T17:32:36.045Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1739'
 ---
 > **TL;DR** Build Guy's 29 round-2 polish picks for the run and session tools as one PR (PoE 1 and PoE 2).

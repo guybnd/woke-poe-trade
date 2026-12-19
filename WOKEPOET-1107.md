@@ -3,14 +3,14 @@ id: WOKEPOET-1107
 title: >-
   Jewel tools polish: shared search bar, loading/retry states, notable columns,
   tags, Forbidden prices, Saved menu, Watcher's Eye, cluster picker
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -27,11 +27,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T17:02:32.361Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T17:33:39.796Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t17-33-39-796z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T17:33:46.014Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T17:02:32.361Z'
-  expiresAt: '2026-12-19T17:32:32.361Z'
 ---
 > **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
 

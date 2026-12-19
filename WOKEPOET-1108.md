@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1108
 title: 'Market & trade tools polish (round 2 picks, all A)'
-status: In Progress
+status: Todo
 priority: Medium
 effort: XL
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -25,11 +25,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T17:02:55.599Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T17:33:39.796Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t17-33-39-796z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T17:33:46.347Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T17:02:55.599Z'
-  expiresAt: '2026-12-19T17:32:55.599Z'
 ---
 > **TL;DR:** Build Guy's 26 round-2 polish picks (all A, 2026-12-19) for Market, Trades, Trade searches, Flips, Stacked decks and the Trade allowance card, in PoE 1 and PoE 2, as one PR.
 
