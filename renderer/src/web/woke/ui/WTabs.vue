@@ -5,7 +5,7 @@
       :class="[$style.tab, { [$style.active]: opt.value === modelValue, [$style.tinted]: !!opt.colour }]"
       :style="opt.colour ? { '--tab-colour': opt.colour } : undefined" :title="opt.title" v-item-tip="opt.tip"
       @click="emit('update:modelValue', opt.value)">
-      {{ opt.label }}<span v-if="opt.count != null" :class="$style.count">{{ opt.count }}</span>
+      {{ opt.label }}<span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
   </div>
 </template>
@@ -19,6 +19,9 @@ defineProps<{
   // colour: a stash tab's own colour, as a strip along its top. title: a hover
   // note. tip: a tab named after an item shows its item tooltip.
   options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef }>
+  // Counts as a small gold badge instead of faint text (the Loot filter's
+  // tabs, Guy's pick, WOKEPOET-1093): something waiting, not a figure.
+  badges?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>
@@ -61,6 +64,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 .tinted { border-top: 3px solid var(--tab-colour); padding-top: 3px; }
 .count { margin-left: 5px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .active .count { color: color-mix(in srgb, var(--w-accent) 80%, var(--w-fg)); }
+.badge { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; margin-left: 5px; padding: 0 0.3em; border-radius: 0.7em; background: var(--w-accent); color: var(--w-accent-fg, #1a120a); font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: 1; vertical-align: 0.1em; letter-spacing: 0; text-transform: none; }
 :global([data-woke-theme="native"]) .tab { font-family: var(--w-head); letter-spacing: 0.05em; }
 :global([data-woke-theme="modern"]) .tabs { border: 0; }
 :global([data-woke-theme="modern"]) .tab { border: 0; border-radius: 6px; padding: 3px 10px; margin: 0 0 4px; background: none; box-shadow: none; }

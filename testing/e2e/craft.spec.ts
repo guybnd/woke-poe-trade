@@ -356,8 +356,9 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   const row = win.locator('[data-craft-row="special"]').first()
   await expect(row).toBeVisible(SLOW)
-  // Its suffixes are full: a lock, with its reason, where the chance goes.
-  await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-lock]').first()).toHaveAttribute('title', /Suffixes full|Shares a group/)
+  // Its suffixes are full: no lock, the rows fade and keep their odds, the reason on hover (Guy, 19 Dec).
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-full-odds]').first()).toHaveAttribute('title', /Suffixes full/)
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-lock-kind="full"]')).toHaveCount(0)
   await row.click()
   // The essence grid under the card lights up.
   await expect(win.locator('[data-craft-essence-grid][class*="lit"] [data-craft-essence]').first()).toBeVisible()

@@ -35,10 +35,18 @@ describe('PoE 1', () => {
 
   it('a body armour: every essence in one cell, ranks low to high', () => {
     const pool = poolOf('poe1', 'items/rare-body-armour-tiers.txt', poe1KindOf)
-    const { ranks, rows } = essenceGrid(pool.essences)
+    const { ranks, heads, rows, single, singleName } = essenceGrid(pool.essences)
     expect(ranks[0]).not.toBe('')
     expect(ranks.indexOf('Screaming')).toBeLessThan(ranks.indexOf('Deafening'))
-    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)).toBe(pool.essences.length)
+    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0) + single.length).toBe(pool.essences.length)
+    // Guy, 19 Dec (pick A): numbered heads, the rank's name on hover; corrupted
+    // essences (one rank each) share one row; prefixes before suffixes.
+    expect(heads[ranks.indexOf('Screaming')]).toEqual({ numeral: 'V', name: 'Screaming' })
+    expect(ranks).not.toContain('')
+    expect(singleName).toBe('Corrupted')
+    expect(single.length).toBeGreaterThan(0)
+    expect(single.every(e => essenceRank(e.essence) === '')).toBe(true)
+    expect(rows.findIndex(r => r.side === 'suffix')).toBeGreaterThan(rows.map(r => r.side).lastIndexOf('prefix'))
     const greed = rows.find(r => r.type === 'Essence of Greed')!
     expect(greed.cells[ranks.indexOf('Deafening')]?.essence).toBe('Deafening Essence of Greed')
     for (const r of rows) for (const [k, e] of r.cells.entries()) if (e) expect(essenceRank(e.essence)).toBe(ranks[k])
@@ -55,14 +63,20 @@ describe('PoE 2', () => {
 
   it('a ring: Lesser, plain, Greater, Perfect; a rank a type lacks is a gap', () => {
     const pool = poolOf('poe2', 'poe2/RareRingResLife.txt', poe2KindOf)
-    const { ranks, rows } = essenceGrid(pool.essences)
+    const { ranks, heads, rows, single, singleName } = essenceGrid(pool.essences)
     expect(ranks).toEqual(['Lesser', '', 'Greater', 'Perfect'])
-    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)).toBe(pool.essences.filter(e => !e.alloy).length)
+    expect(heads.map(h => h.numeral)).toEqual(['I', 'II', 'III', 'IV'])
+    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0) + single.length).toBe(pool.essences.filter(e => !e.alloy).length)
     const body = rows.find(r => r.type === 'Essence of the Body')!
     expect(body.cells.slice(0, 2).map(e => e?.essence)).toEqual(['Lesser Essence of the Body', 'Essence of the Body'])
     expect(rows.some(r => r.cells[3]?.essence.startsWith('Perfect '))).toBe(true)
-    // Hysteria comes in one rank: the plain cell only.
-    const one = rows.find(r => r.cells.filter(Boolean).length === 1)!
-    expect(one.cells.filter(e => e === null)).toHaveLength(3)
+    // Hysteria comes in one rank: in the one-of-a-kind row, not a row of gaps (Guy, 19 Dec).
+    expect(singleName).toBe('One of a kind')
+    expect(single.map(e => e.essence)).toContain('Essence of Hysteria')
+    expect(rows.find(r => r.type === 'Essence of Hysteria')).toBeUndefined()
+    // A search that leaves one rank of a ranked type keeps it in its rank's column.
+    const filtered = essenceGrid(pool.essences.filter(e => e.essence === 'Perfect Essence of the Mind'), pool.essences)
+    expect(filtered.single).toEqual([])
+    expect(filtered.rows[0].type).toBe('Essence of the Mind')
   })
 })
