@@ -45,6 +45,14 @@ export function labelBox (text: string, fontSize: number | undefined, scale: num
   return { w: Math.ceil(textW + 18), h: Math.ceil(px * 1.35 + 4) }
 }
 
+// The scale that makes a label w wide fit a ground this wide (a little room
+// kept each side); 1 when it fits already. The box's padding shrinks too,
+// so a slightly smaller factor keeps it inside.
+export function fitScale (w: number, width: number): number {
+  const room = width - 6
+  return w <= room || room <= 0 ? 1 : Math.max(0.5, (room - 18) / (w - 18))
+}
+
 // Space kept between two labels.
 const GAP = 2
 
