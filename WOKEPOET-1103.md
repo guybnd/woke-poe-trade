@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1103
 title: 'Loot filter (PoE 2): Chase uniques = Mythic list, not a price test'
-status: In Progress
+status: Done
 priority: High
 effort: S
 assignee: unassigned
@@ -29,6 +29,34 @@ history:
       pass, waiting on CI. Pick page:
       https://claude.ai/artifact/N6fTAajYSEEn34YyZrFHYv
     id: a-2026-12-19t14-57-44-372z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T15:25:46.136Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t15-25-46-136z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1734: PoE 2 Chase uniques are Guy's 14 Mythic picks
+      (mythic2.ts), by name, priced or not; Rite of Passage's Golden Charm is a
+      chase base. PoE 1 unchanged. Open: Mjölner marked Not though GGG calls it
+      Mythic.
+    date: '2026-12-19T15:25:50.028Z'
+    completionComment: true
+    id: c-2026-12-19t15-25-50-028z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T15:25:50.028Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T15:25:53.882Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1734'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** PoE 2's Chase uniques showed only Irongrasp: the price test (10× the base's median, 2+ uniques) could never pick Headhunter or Mageblood. Now a chase is a unique on Guy's Mythic list, priced or not.
 
