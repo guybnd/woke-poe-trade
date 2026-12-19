@@ -1,0 +1,45 @@
+---
+id: WOKEPOET-1071
+title: 'Prices kept in divines, shown in your unit (PoE 1 + PoE 2)'
+status: In Progress
+priority: High
+effort: XL
+assignee: unassigned
+tags:
+  - feature
+createdBy: Agent
+updatedBy: claude-code@guy-pc
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T04:44:12.265Z'
+    comment: Created ticket.
+    id: a-2026-12-19t04-44-12-265z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-19T04:44:13.792Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-19t04-44-13-792z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-19T04:44:13.792Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-19T04:44:13.792Z'
+  expiresAt: '2026-12-19T05:14:13.792Z'
+---
+> **TL;DR:** Store every price and price setting in divines. Show it in one unit per game (PoE 2: Exalted/Chaos/Divines, PoE 1: Chaos/Divines), switched in one place or by right-clicking any price. The loot filter stops drifting as exalts inflate.
+
+Picks (artifact d6e352ff-e8bd-41c4-9f6d-62c9adc6104d, 2026-12-19): unit A, where A, filter A, move C, listings A, poe1 A, typed A.
+
+## Scope
+1. Core: a per-game unit setting in Settings › General, and right-click on any price to switch it in every window. The per-window orb toggles go.
+2. Loot tab: thresholds, floors and rulers are kept in div and shown or typed in the user's unit. Move C: fresh divine defaults, and the user's old exalt or chaos numbers reset.
+3. Market tracker min price and alerts are kept in div. Every typed price field uses the user's unit.
+4. Hand-rolled "c"/"ex"/"div" text goes through the shared formatter. The three different "worth a divine" cutoffs become one.
+5. Listings show the seller's currency, with the user's unit dimmed beside it.
+
+Sweep notes: E:\Git\woke\scratch\div-units\sweep.html
