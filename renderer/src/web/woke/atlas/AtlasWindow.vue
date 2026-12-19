@@ -36,12 +36,21 @@
         <SavedTree :tree="tree" list-id="atlas-folders" :active-id="config.selectedId" :copy="copyCode"
           @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu">
           <template #item="{ item: s }">
+            <!-- Unsaved tree edits: the tree's gold dot (pick atllist A). -->
+            <span v-if="isDirty(config, s)" :class="$style.unsavedDot" role="img" aria-label="Unsaved changes" title="Unsaved tree changes: open the tree to save or discard" data-unsaved />
             <span class="w-trunc">{{ s.name || 'Untitled' }}</span>
-            <span v-if="isDirty(config, s)" :class="$style.unsavedTag" title="Tree changes not saved">Unsaved</span>
-            <span v-if="earnings.get(s.name)?.perHour != null" class="ml-auto w-num text-xs" :class="earnings.get(s.name)!.perHour! >= 0 ? 'w-up' : 'w-down'"
-              :title="`Net worth: ${countText(earnings.get(s.name)!.runs, 'run')} of this name`">{{ fmt(earnings.get(s.name)!.perHour!) }}/h</span>
+            <span v-if="earnings.get(s.name)?.perHour != null" class="ml-auto text-xs" :class="earnings.get(s.name)!.perHour! >= 0 ? 'w-up' : 'w-down'"
+              :title="`Net worth: ${countText(earnings.get(s.name)!.runs, 'run')} of this name`"><WPrice :chaos="earnings.get(s.name)!.perHour!" :divine="divine" /><span class="w-faint">/h</span></span>
           </template>
-          <template #sub="{ item: s }">{{ describe(s) }}</template>
+          <!-- Each Thread as its mechanic's art with the count, then tags, and the cost per map (pick atllist A). -->
+          <template #sub="{ item: s }">
+            <span :class="$style.sub">
+              <span v-for="t in threadCounts(s.threads)" :key="t.type" :class="$style.mini" :title="`${t.count} ${t.type} Thread${t.count === 1 ? '' : 's'}`"><ThreadArt :type="t.type" small />{{ t.count }}</span>
+              <span v-if="!s.threads.length">{{ workingTree(config, s) ? 'No Threads' : 'Empty' }}</span>
+              <span v-if="s.tags.length" class="w-trunc">{{ s.tags.join(' · ') }}</span>
+              <span v-if="costOf(s) != null" :class="$style.perMap" title="What a map costs: its Threads and currency"><WPrice :chaos="costOf(s)" :divine="divine" /><span class="w-faint"> / map</span></span>
+            </span>
+          </template>
           <template #actions="{ item: s }">
             <!-- Open always on; the rest on hover (WRowActs, the same in every saved list). -->
             <WRowActs>
@@ -73,9 +82,22 @@
           @update:tree-url="setDraft(config, selected!, $event)" @update:lit="config.lit = $event" @update:list-open="config.mechanicsHidden = !$event"
           @save="saveDraft(config, selected!)" @discard="dropDraft(config, selected!)" @save-as="saveTreeAs"
           @close="closeTree" />
-        <WPanel v-else-if="!config.treeHidden && !atlasDataError" title="Atlas tree" size-key="tree" width="44rem" :busy="!atlasTreeError">
-          <WEmpty v-if="atlasTreeError" icon="fas fa-exclamation-triangle">{{ atlasTreeError }}</WEmpty>
-          <WSkeleton v-else :rows="6" :value="false" />
+        <!-- Loading: the tree's faint rings at its own size. Failed: a strip with
+             Try again, the window staying open at its size (pick atlstates A). -->
+        <WPanel v-else-if="!config.treeHidden" title="Atlas tree" size-key="tree" width="44rem" height="36rem" max-height="85vh" :scroll="false" fill
+          :busy="!treeFailed" data-atlas-tree-wait>
+          <template #actions>
+            <button class="w-icon-btn" title="Hide the tree" @click="closeTree"><i class="fas fa-times" /></button>
+          </template>
+          <template v-if="treeFailed" #banner>
+            <WBanner>Atlas tree didn't load
+              <template #actions><WButton size="sm" @click="retryAtlasData(config.dataUrl)">Try again</WButton></template>
+            </WBanner>
+          </template>
+          <div :class="[$style.rings, { [$style.ringsFailed]: treeFailed }]" :aria-busy="!treeFailed" role="img" :aria-label="treeFailed ? 'The atlas tree failed to load' : 'Loading the atlas tree'">
+            <span v-for="r in 4" :key="r" :class="$style.ring" :style="{ width: `${r * 22}%` }" />
+            <span v-if="treeFailed" :class="$style.why" class="w-faint text-xs">{{ atlasTreeError || atlasDataError }}</span>
+          </div>
         </WPanel>
         <AtlasLoadout :config="config" :strategy="selected" :atlas-data="atlasData" :atlas-tree="atlasTree" :atlas-data-error="atlasDataError"
           :tree-url="workingTree(config, selected)" :tree-open="!config.treeHidden" @toggle-tree="config.treeHidden ? config.treeHidden = false : closeTree()" @show-tree="config.treeHidden = false"
@@ -114,7 +136,10 @@ import { savedListKeys } from '../shared/saved-list'
 import { computed, defineAsyncComponent, inject, nextTick, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { MainProcess } from '@/web/background/IPC'
-import { WPanel, WField, WButton, WEmpty, WBanner, WSkeleton, openMenu, toast, useCopy } from '../ui'
+import { WPanel, WField, WButton, WEmpty, WBanner, WPrice, openMenu, toast, useCopy } from '../ui'
+import ThreadArt from './ThreadArt.vue'
+import { threadCounts } from './thread-art'
+import { strategyMapCost } from './loadout'
 import WSortButton from '../ui/WSortButton.vue'
 import WRowActs from '../ui/WRowActs.vue'
 import WSearchField from '../ui/WSearchField.vue'
@@ -184,7 +209,10 @@ const SORT_LABELS: Record<SortBy, string> = { manual: 'My order', name: 'Name', 
 const sortBy = computed<SortBy>(() => props.config.sortBy && props.config.sortBy in SORT_LABELS ? props.config.sortBy : 'manual')
 const SORT_OPTIONS = (Object.keys(SORT_LABELS) as SortBy[]).map(value => ({ value, label: SORT_LABELS[value] }))
 const prices = usePriceIndex()
-const { fmt } = usePriceText(prices.snapshot)
+const { divine } = usePriceText(prices.snapshot)
+const costOf = (s: AtlasStrategy) => strategyMapCost(s, prices.snapshot.value?.items ?? null)
+// Either load failed: the tree window says so, with Try again.
+const treeFailed = computed(() => !!(atlasTreeError.value || atlasDataError.value))
 
 const earnings = strategyEarnings
 followRunBoard()
@@ -305,11 +333,6 @@ function askKeys (e: KeyboardEvent) {
   e.stopPropagation()
 }
 const hasScarabs = computed(() => props.config.strategies.some(s => /scarab/i.test(s.scarabs)))
-
-function describe (s: AtlasStrategy): string {
-  const threads = s.threads.map(t => `${t.count} ${t.type}`).join(', ')
-  return [threads || (workingTree(props.config, s) ? 'No Threads' : 'Empty'), ...s.tags].filter(Boolean).join(' · ')
-}
 
 // ---- the list: nested folders ----
 
@@ -734,18 +757,41 @@ useGoto(props.config, 'woke-atlas-strategies', {
   border: 1px solid var(--w-line);
   border-radius: var(--w-r-sm);
 }
-.unsavedTag {
+.unsavedDot {
   flex: none;
-  font-size: var(--w-fs-caps);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.4;
-  padding: 0 5px;
-  border-radius: var(--w-r-sm);
-  color: var(--w-panel-solid-base);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: var(--w-accent);
+  box-shadow: 0 0 5px var(--w-accent);
 }
+.sub { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.mini { display: inline-flex; align-items: center; gap: 2px; flex: none; font-variant-numeric: tabular-nums; }
+.perMap { margin-left: auto; flex: none; white-space: nowrap; }
+.rings {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--w-accent) 6%, transparent) 0 8%, transparent 9%);
+}
+.ring {
+  grid-area: 1 / 1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--w-accent) 14%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rings:not(.ringsFailed) .ring { animation: ringPulse 2.4s ease-in-out infinite; }
+  .rings:not(.ringsFailed) .ring:nth-child(2) { animation-delay: 0.3s; }
+  .rings:not(.ringsFailed) .ring:nth-child(3) { animation-delay: 0.6s; }
+  .rings:not(.ringsFailed) .ring:nth-child(4) { animation-delay: 0.9s; }
+}
+@keyframes ringPulse { 50% { opacity: 0.35; } }
+.ringsFailed .ring { opacity: 0.5; }
+.why { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; padding: 0 var(--w-pad); }
 .scrim {
   position: fixed;
   inset: 0;

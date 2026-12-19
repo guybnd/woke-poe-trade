@@ -617,7 +617,45 @@ export function buildDps (stats: PobStats | undefined): number {
 export function statLine (stats: PobStats | undefined): string {
   const dps = buildDps(stats)
   const ehp = stats?.TotalEHP ?? 0
-  return [dps ? shortNumber(dps) : '', ehp ? `${shortNumber(ehp)} EHP` : ''].filter(Boolean).join(' · ')
+  return [dps ? `${shortNumber(dps)} DPS` : '', ehp ? `${shortNumber(ehp)} EHP` : ''].filter(Boolean).join(' · ')
+}
+
+// The resist cap a resist shows short under (underlined in the detail).
+export const RES_CAP = 75
+
+export type StatColour = 'life' | 'es' | 'fire' | 'cold' | 'lightning'
+export interface StatCell {
+  label: string
+  value: string
+  // Coloured like the word in item text (item-words.css).
+  ele?: StatColour
+  // Resists: each in its element's colour.
+  res?: Array<{ name: string, value: number, ele: StatColour }>
+}
+
+// The detail's stat strip: what PoB saved, Life and ES in their colours and
+// each resist in its element's (Guy's round 2 pick). Both games.
+export function statCellsOf (st: PobStats | undefined): StatCell[] {
+  if (!st) return []
+  const cells: StatCell[] = []
+  const dps = buildDps(st)
+  if (dps) cells.push({ label: 'DPS', value: shortNumber(dps) })
+  if (st.Life && st.Life > 1) cells.push({ label: 'Life', value: shortNumber(st.Life), ele: 'life' })
+  if (st.EnergyShield) cells.push({ label: 'ES', value: shortNumber(st.EnergyShield), ele: 'es' })
+  if (st.TotalEHP) cells.push({ label: 'EHP', value: shortNumber(st.TotalEHP) })
+  const { FireResist: fire, ColdResist: cold, LightningResist: light } = st
+  if (fire != null && cold != null && light != null) {
+    cells.push({
+      label: 'Resists',
+      value: `${fire} / ${cold} / ${light}`,
+      res: [
+        { name: 'Fire', value: fire, ele: 'fire' },
+        { name: 'Cold', value: cold, ele: 'cold' },
+        { name: 'Lightning', value: light, ele: 'lightning' }
+      ]
+    })
+  }
+  return cells
 }
 
 // ---- notes ----

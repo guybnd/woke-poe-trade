@@ -106,9 +106,11 @@ test("the Filter tab sets PoE 2's build rules: no gem or link rows", async ({ ov
   await expect(detail).not.toContainText('Show my gems while levelling')
   await expect(detail).not.toContainText('Linked items in my colours')
   const bases = detail.locator('[data-build2-rule="bases"]')
-  await expect(bases).toContainText('Off')
-  await bases.getByText('Off').click()
-  await expect(bases).toContainText('On')
+  // Each rule ends in a switch, as in Settings.
+  const sw = bases.getByRole('switch')
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  await sw.click()
+  await expect(sw).toHaveAttribute('aria-checked', 'true')
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 build filter tab')
 })
@@ -222,4 +224,20 @@ test("Ctrl+Space shows the build against your character's import", async ({ over
   }).toPass({ timeout: 20_000 })
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 search character')
+})
+
+test("PoE 2's stat strip: Life, ES and each resist in its colour; Mine and the gem list tick boxes", async ({ overlay }) => {
+  const detail = await openBuild(overlay)
+  await expect(detail.locator('[data-stat="Life"] [data-ele="life"]')).toHaveText('2,220')
+  await expect(detail.locator('[data-stat="ES"] [data-ele="es"]')).toBeVisible()
+  const res = detail.locator('[data-stat="Resists"]')
+  await expect(res.locator('[data-ele="fire"]')).toHaveText('75')
+  await expect(res.locator('[data-ele="cold"]')).toBeVisible()
+  await expect(res.locator('[data-ele="lightning"]')).toBeVisible()
+  // Labels, not lower-case hints.
+  await expect(detail.locator('[data-stat]').filter({ hasText: 'Resists' })).toHaveCount(1)
+  // Not the build in use: a preview, and no sentence on the tab.
+  await expect(detail.locator('[data-build-preview]')).toBeVisible()
+  await expect(detail).not.toContainText('Other windows use your active build')
+  await overlay.snap('poe2 stat strip')
 })
