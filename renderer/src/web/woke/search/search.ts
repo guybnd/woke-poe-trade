@@ -233,3 +233,54 @@ export function arrangeSections<E> (query: string, parts: {
     ...parts.web
   ].filter(s => s.entries.length)
 }
+
+// ---- a typo's closest name ----
+// When a search finds nothing (only the web rows), the name one or two
+// letters away (Guy's pick, Ctrl+Space polish 19 Dec): "three step asault"
+// finds Three-step Assault, "kaltenhat" Kaltenhalt. Letters only, so a
+// hyphen or a space counts for nothing. Up to 1 letter off for short
+// queries, 2 from 10 letters. A name the query is the start of, with a
+// typo, counts too ("mageblod fl" isn't, "kaltenhal" is). Ties: the shorter
+// name, then the first in the list.
+const letters = (text: string) => normalize(text).replace(/[^\p{L}\p{N}]+/gu, '')
+// Edit distance with swaps of two neighbours, or `max + 1` once it's over.
+function editDistance (a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1
+  let prev2: number[] = []
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    let low = i
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      cur.push(v)
+      if (v < low) low = v
+    }
+    if (low > max) return max + 1
+    prev2 = prev
+    prev = cur
+  }
+  return prev[b.length]
+}
+export function closestName (names: Iterable<string>, query: string): string | null {
+  const q = letters(query)
+  if (q.length < 4) return null
+  const max = q.length >= 10 ? 2 : 1
+  let best: { name: string, d: number, len: number } | null = null
+  const seen = new Set<string>()
+  for (const name of names) {
+    if (seen.has(name)) continue
+    seen.add(name)
+    const n = letters(name)
+    if (!n || n.length + max < q.length) continue
+    const whole = editDistance(q, n, max)
+    // The start of a longer name: only past 6 letters, so "mira" isn't "Mirage".
+    const start = n.length > q.length && q.length >= 6 ? editDistance(q, n.slice(0, q.length), max) + 0.5 : max + 1
+    const d = Math.min(whole, start)
+    if (d === 0 || d > max) continue
+    if (!best || d < best.d || (d === best.d && n.length < best.len)) best = { name, d, len: n.length }
+  }
+  return best?.name ?? null
+}

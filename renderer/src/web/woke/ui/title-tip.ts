@@ -26,7 +26,7 @@
 import { watch } from 'vue'
 import { helpTip } from './help-tip'
 import { tip as gameTip } from './tooltip/tooltip'
-import { hotkeyParts } from './key-label'
+import { hotkeyParts, keyCap } from './key-label'
 import { tipZoom } from './popup-zoom'
 
 const COLD_MS = 450
@@ -57,7 +57,7 @@ export function fillTipCard (card: HTMLElement, text: string, keys: string | nul
   for (const k of parts) {
     const kbd = card.ownerDocument.createElement('kbd')
     kbd.setAttribute('style', KBD_STYLE)
-    kbd.textContent = k
+    kbd.textContent = keyCap(k)
     row.appendChild(kbd)
   }
   card.appendChild(row)
