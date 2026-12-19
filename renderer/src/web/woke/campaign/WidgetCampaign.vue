@@ -432,8 +432,9 @@ const timer = computed(() => {
 // (the Epilogue still shows it, finished). Maps, hideouts and the lab hide it.
 const dockShow = computed(() => !s.value.asleep && (
   (areaAct.value != null && (current.value != null || areaAct.value === 11)) ||
-  // PoE 2's route didn't load: the icon stays so its card can offer Try again (pick C1).
-  routeLoad.value === 'error'))
+  // PoE 2's route still loading or failed, last seen in a campaign zone: the
+  // icon stays, with grey rows or Try again (pick C1). Maps and hideouts don't.
+  (routeLoad.value !== 'ok' && /^[GP]\d/i.test(s.value.areaId ?? ''))))
 // Ticks only while the card is open, or the icon shows a pinned time.
 onUnmounted(tickWhile(() => cardShown.value || (dockShow.value && pinsTick(props.config.pins)), () => { now.value = Date.now() }, 1000))
 const dockTone = computed(() => {

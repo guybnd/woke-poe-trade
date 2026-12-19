@@ -61,7 +61,14 @@ test('PoE 1: steps carry a marker column, the XP chip and the run line in the st
 test('PoE 2: a route that fails to load says so, and Try again loads it', async ({ overlay, fakeApp }) => {
   let fail = true
   await overlay.page.route('**/poe2/campaign-route.json*', route => fail ? route.fulfill({ status: 503, body: '' }) : route.fallback())
-  await overlay.boot({ game: 'poe2', widgets: [CAMPAIGN], overlayActive: true })
+  // Last seen in the Riverbank (a campaign zone): the icon stays to offer Try again.
+  const poe2 = {
+    step: 0,
+    route: { leagueStart: true, library: true, bandit: 'kill' },
+    craftsFolded: true,
+    state: { zone: 'The Riverbank', areaId: 'G1_1', areaLevel: 1, act: 1, charName: '', className: '', level: 1, updatedAt: 0, gemsGot: [], stepStarts: {} }
+  }
+  await overlay.boot({ game: 'poe2', widgets: [{ ...CAMPAIGN, poe2 }], overlayActive: true })
   const icon = overlay.dockIcon('campaign')
   await expect(icon).toBeVisible()
   await icon.click()
@@ -103,20 +110,36 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-test('PoE 1: runs quit early fold under their own heading; the cross shows on hover', async ({ overlay }) => {
+test('PoE 2: runs quit early fold under their own heading; the cross shows on hover', async ({ overlay }) => {
+  // A finished PoE 2 run (every act and interlude split) and one quit in Act 3.
+  const full = run(T0 + 3, [1, 2, 3, 4, 22, 21, 23], { finished: true, act: 23, endedAt: T0 + 75 * MIN, charName: 'Finisher', level: 52 })
   const quit = run(T0 + 2, [1, 2], { finished: true, endedAt: T0 + 25 * MIN, charName: 'Quitter' })
-  await overlay.boot({ widgets: [{ ...RUN_TIMER, expanded: true, history: [quit] }], overlayActive: true })
+  await overlay.boot({
+    game: 'poe2',
+    widgets: [{ ...RUN_TIMER, expanded: true, poe2: { run: null, history: [full, quit], compareTo: null, lastLogAt: T0, timelineTrash: [] } }],
+    overlayActive: true
+  })
   const panel = overlay.widget('woke-run-timer')
   await panel.getByRole('tab', { name: /Past runs/ }).click()
+  await expect(panel).toContainText('Finisher')
   const head = panel.getByTestId('run-timer-quits')
   await expect(head).toContainText('Quit early (1)')
   await expect(panel).not.toContainText('Quitter')
   await head.click()
   const row = panel.locator('.w-row', { hasText: 'Quitter' })
-  await expect(row).toContainText('quit in Act 3')
+  await expect(row).toContainText('quit in')
   const cross = row.getByRole('button', { name: /Remove run/ })
-  await expect(cross).toBeHidden()
+  await expect(cross).toHaveCSS('opacity', '0')
   await row.hover()
-  await expect(cross).toBeVisible()
-  await overlay.snap('run timer quit fold')
+  await expect(cross).toHaveCSS('opacity', '1')
+  await overlay.snap('poe2 run timer quit fold')
+})
+
+test('PoE 1: with no finished run yet, quit runs are the list itself', async ({ overlay }) => {
+  const quit = run(T0 + 2, [1, 2], { finished: true, endedAt: T0 + 25 * MIN, charName: 'Quitter' })
+  await overlay.boot({ widgets: [{ ...RUN_TIMER, expanded: true, history: [quit] }], overlayActive: true })
+  const panel = overlay.widget('woke-run-timer')
+  await panel.getByRole('tab', { name: /Past runs/ }).click()
+  await expect(panel.locator('.w-row', { hasText: 'Quitter' })).toContainText('quit in Act 3')
+  await expect(panel.getByTestId('run-timer-quits')).toHaveCount(0)
 })

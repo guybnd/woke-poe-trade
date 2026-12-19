@@ -73,5 +73,7 @@ describe('Past runs (R4)', () => {
     expect(g.map(p => [p.key, p.runs.map(r => r.id)])).toEqual([['done', [1, 3]], ['quit', [2, 4]]])
     expect(historyGroups(runs.filter(r => r.done), r => r.done).map(p => p.key)).toEqual(['done'])
     expect(historyGroups([], () => true)).toEqual([])
+    // No finished run yet: the quit runs are the list, not a fold.
+    expect(historyGroups(runs.filter(r => !r.done), r => r.done).map(p => [p.key, p.runs.length])).toEqual([['done', 2]])
   })
 })

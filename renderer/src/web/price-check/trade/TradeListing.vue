@@ -875,7 +875,7 @@ export default defineComponent({
       const d = door(token)
       return {
         'class': `w-pc-travel-${d.look}`,
-        'disabled': d.look === 'busy',
+        'disabled': d.look === 'busy' || (d.look === 'wait' && d.count != null),
         'title': d.title,
         'aria-label': d.title,
         'data-travel-door': d.look
@@ -883,6 +883,7 @@ export default defineComponent({
     }
     // Each listed pass dims its door on time once it runs out (about 5 minutes after the search).
     watch(groupedResults, rows => { watchTravelPasses(rows.map(r => r.hideoutToken)) }, { immediate: true })
+    onUnmounted(() => { watchTravelPasses([]) })
     // A tag or stash icon in the count column leaves less room, so check every listing.
     const otherColumnsWidth = computed(() => {
       const listings = groupedResults.value

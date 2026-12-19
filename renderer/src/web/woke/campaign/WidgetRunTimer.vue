@@ -566,8 +566,8 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 /* A best-ever split (pick R2). */
 .crown { font-size: 9px; margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
 /* The remove cross only on the row under the mouse; its slot is always kept (pick R4). */
-.rm { visibility: hidden; }
-.histRow:hover .rm, .histRow:focus-within .rm { visibility: visible; }
+.rm { opacity: 0; pointer-events: none; }
+.histRow:hover .rm, .histRow:focus-within .rm, .rm:focus-visible { opacity: 1; pointer-events: auto; }
 .quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
 /* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }

@@ -103,6 +103,16 @@ describe('travelToHideout', () => {
     expect(until).toBeLessThanOrEqual(Date.now() + 60_000)
   })
 
+  it('sends nothing while the rate limit counts down', async () => {
+    const token = fresh()
+    proxy.mockResolvedValueOnce(json({}, 429, { 'retry-after': '60' }))
+    await travelToHideout(token)
+    // A second click during the wait would only lengthen it.
+    await travelToHideout(token)
+    expect(proxy).toHaveBeenCalledTimes(1)
+    expect(travelStates.get(token)?.kind).toBe('limited')
+  })
+
   it('starts clean for the same listing after a new search', async () => {
     const old = fakeToken({ exp: Math.floor(Date.now() / 1000) + 100 })
     proxy.mockResolvedValueOnce(json({ success: false })).mockResolvedValueOnce(json({ success: false }))

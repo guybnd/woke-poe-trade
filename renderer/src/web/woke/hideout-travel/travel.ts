@@ -83,6 +83,8 @@ export function readReply (status: number, body: WhisperReply | null, retryAfter
 export async function travelToHideout (token: string): Promise<void> {
   const prev = travelStates.get(token)
   if (prev?.kind === 'sending' || (prev?.kind === 'travelling' && Date.now() < prev.at + TICK_MS)) return
+  // Rate limited: another request now would only make the wait longer.
+  if (prev?.kind === 'limited' && prev.until != null && Date.now() < prev.until) return
   if (tokenExpired(token)) {
     setState(token, { kind: 'expired' })
     return
@@ -199,6 +201,8 @@ export function travelDoor (s: TravelState | undefined, token: string, now = Dat
 export const travelNow = shallowRef(Date.now())
 // Passes on screen, by token: their doors dim when they run out.
 const passes = new Set<string>()
+// Tokens of the listings on screen now (the last list shown).
+let shown = new Set<string>()
 let tick: ReturnType<typeof setTimeout> | undefined
 
 function passEnd (token: string): number | null {
@@ -209,11 +213,12 @@ function passEnd (token: string): number | null {
 /** The next moment a door changes after `now`, or null. */
 export function nextDoorChange (states: Iterable<TravelState>, tokens: Iterable<string>, now: number): number | null {
   let at = Infinity
+  const list = [...tokens]
   for (const s of states) {
     if (s.kind === 'travelling' && s.at + TICK_MS > now) at = Math.min(at, s.at + TICK_MS)
     if (s.kind === 'limited' && s.until != null && s.until > now) at = Math.min(at, now + ((s.until - now) % 1000 || 1000))
   }
-  for (const t of tokens) {
+  for (const t of list) {
     const end = passEnd(t)
     if (end != null && end > now) at = Math.min(at, end + 1)
   }
@@ -225,7 +230,8 @@ function runClock () {
   const now = Date.now()
   travelNow.value = now
   for (const t of passes) { const end = passEnd(t); if (end == null || end <= now) passes.delete(t) }
-  const at = nextDoorChange(travelStates.values(), passes, now)
+  // Only doors on screen count down: a closed window's long wait ticks nothing.
+  const at = nextDoorChange([...shown].map(t => travelStates.get(t)).filter((x): x is TravelState => x != null), passes, now)
   tick = at == null ? undefined : setTimeout(runClock, Math.max(at - now, 16))
 }
 
@@ -236,6 +242,8 @@ function setState (token: string, s: TravelState) {
 
 /** The passes a list shows: their doors dim on time once each runs out. */
 export function watchTravelPasses (tokens: Iterable<string | undefined>) {
-  for (const t of tokens) if (t) passes.add(t)
+  shown = new Set([...tokens].filter((t): t is string => !!t))
+  passes.clear()
+  for (const t of shown) passes.add(t)
   runClock()
 }
