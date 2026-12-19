@@ -59,6 +59,7 @@ subtasks:
   - WOKEPOET-1075
   - WOKEPOET-1078
   - WOKEPOET-1079
+  - WOKEPOET-1080
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1713'
 ---
 > **TL;DR:** Store every price and price setting in divines. Show it in one unit per game (PoE 2: Exalted/Chaos/Divines, PoE 1: Chaos/Divines), switched in one place or by right-clicking any price. The loot filter stops drifting as exalts inflate.
