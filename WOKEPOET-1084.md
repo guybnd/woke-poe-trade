@@ -21,6 +21,13 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-19T09:42:20.107Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:51:08.752Z'
+    comment: >-
+      Picks 1A/2A/3B built in PR 1721
+      (https://github.com/guybnd/woke-poe-trade/pull/1721); CI running.
+    id: a-2026-12-19t09-51-08-752z
 needsAction: null
 ---
 > **TL;DR:** Cheap Precursor tablets drop on Small (size 32, silent, no map icon, one purple). Guy wants them louder: bigger label, map icon, colour per mechanic, sound. Pick page up; build once picked.
