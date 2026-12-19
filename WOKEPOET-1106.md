@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -27,11 +27,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T17:02:36.045Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:22:56.646Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t17-22-56-646z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T17:02:36.045Z'
   expiresAt: '2026-12-19T17:32:36.045Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1739'
 ---
 > **TL;DR** Build Guy's 29 round-2 polish picks for the run and session tools as one PR (PoE 1 and PoE 2).
 
