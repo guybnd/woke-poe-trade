@@ -1,9 +1,11 @@
 <template>
   <!-- Session analytics › Nights: one strip per night; a click shows it on top. -->
   <div class="flex flex-col" data-nights-list>
-    <WEmpty v-if="!list.length" icon="fas fa-moon">
-      No nights yet. A night is read from the game's log, from your first map until it goes quiet for 15 minutes.
-    </WEmpty>
+    <!-- Pick a5 A: ghost strips in the final shape, two words, the reason in the tip. -->
+    <GhostRows v-if="store.loadError.value && !list.length" shape="nights" state="error" line="Couldn't read" retry
+      :tip="`Couldn't read your saved play sessions: ${store.loadError.value}`" @retry="store.load()" />
+    <GhostRows v-else-if="!list.length" shape="nights" state="empty" icon="fas fa-moon" line="No sessions yet"
+      tip="A play session is read from the game's log, from your first map until it goes quiet for 15 minutes." />
     <button v-for="n in list" :key="n.story.id" type="button" :class="[$style.row, { [$style.on]: selected ? n.story.id === selected : n.live }]"
       data-night-row @click="emit('open', n.story.id)">
       <span :class="$style.top">
@@ -22,7 +24,8 @@
 
 <script setup lang="ts">
 // Session analytics gets this through WidgetSessionStory.vue's export, like TonightBand.
-import { WEmpty } from '../ui'
+import GhostRows from './GhostRows.vue'
+import { useNights } from './store'
 import { formatChaos, formatDuration } from '../ui/format'
 import { nightTitle, useNightList } from './nights'
 
@@ -30,6 +33,7 @@ import { nightTitle, useNightList } from './nights'
 defineProps<{ selected?: string | null }>()
 const emit = defineEmits<{ open: [id: string] }>()
 const { list, profitOf } = useNightList()
+const store = useNights()
 </script>
 
 <style module>

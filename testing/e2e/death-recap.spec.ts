@@ -61,13 +61,24 @@ test('Death recap: no icon until a death, then the checked map\'s mods', async (
   await expect(icon).toContainText('2', SLOW)
   await expect(card).toContainText('Beach', SLOW)
   await expect(card).toContainText('Unknown')
+  // How to have them next time: a cue line with the map check key, no sentences.
+  const cues = card.locator('[data-death-cues]')
+  await expect(cues).toContainText('Mod list open')
+  await expect(cues).toContainText('on the map')
+  await expect(cues.locator('kbd')).toHaveText(['Alt', 'M'])
 
   // One click from the card to the whole log, with the selected death's mods.
   await card.locator('[data-death-open]').click()
   const rows = overlay.page.locator('[data-death-row]')
   await expect(rows).toHaveCount(2, SLOW)
-  await expect(rows.nth(0)).toContainText('Mods unknown')
-  await expect(rows.nth(1)).toContainText('Exact')
+  // One pip each for how sure the mods are, the word in its tip.
+  await expect(rows.nth(0).locator('[data-death-pip]')).toHaveAttribute('data-death-pip', 'none')
+  await expect(rows.nth(0).locator('[data-death-pip]')).toHaveAttribute('title', 'Mods unknown')
+  await expect(rows.nth(1).locator('[data-death-pip]')).toHaveAttribute('data-death-pip', 'full')
+  // Under a day heading; the rows keep the time only.
+  await expect(overlay.page.locator('[data-death-day]')).toHaveCount(1)
+  await expect(overlay.page.locator('[data-death-day]').first()).toContainText('Today')
+  await expect(rows.nth(0)).not.toContainText('today')
   await rows.nth(1).click()
   const panel = overlay.widget('woke-death-recap')
   await expect(panel.locator('[data-death-mod]', { hasText: 'Players cannot Regenerate' })).toBeVisible()

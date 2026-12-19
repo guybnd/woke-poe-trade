@@ -224,5 +224,14 @@ export function mapsByChance (data: CardDropData, card: string, maps: DropMap[])
     .map(({ name, label, tier, oneIn }) => ({ name, label, tier, oneIn }))
 }
 
-// The hover on a "1 in 22".
-export const chanceWords = (oneIn: number) => `About ${oneInText(oneIn)} of this map's own cards is this one, by drop weight`
+// The hover on a "1 in 22": what the number means, for that map (Guy's
+// pick c1: the meaning moved from the source line into this tip).
+export const chanceWords = (oneIn: number, map?: string) =>
+  `${oneInText(oneIn)}: how many of ${map ? `${map}'s` : "this map's"} own cards it takes, on average, to get this one (by drop weight)`
+
+// Where the section's facts come from, as chips under the maps (pick c1):
+// each chip's tip says what that source gives.
+export const CARD_DROP_SOURCES: ReadonlyArray<{ name: string, tip: string }> = [
+  { name: 'Divcord', tip: 'Divcord: the community sheet of where each card drops, verified by players' },
+  { name: 'Prohibited Library', tip: "Prohibited Library: each card's drop weight, behind every 1 in N here" }
+]

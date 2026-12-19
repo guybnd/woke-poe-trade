@@ -146,10 +146,14 @@ test('a quiet session is saved and shows in Session analytics', async ({ overlay
   const longAgo = Date.now() - 20 * 60_000
   await overlay.boot({
     overlayActive: true,
-    patch: tracker({
-      seenUntil: longAgo,
-      session: { id: 'deck-e2e', league: 'Testleague', startedAt: longAgo - 60_000, lastAt: longAgo, draws: ['The Apothecary', 'Rain of Chaos', 'Rain of Chaos'], deckChaos: 3, divine: 180 }
-    }),
+    // Session analytics reads in the app's unit (its own orb toggle went): Divines here.
+    patch: (config: any) => {
+      config.woke = { ...(config.woke ?? {}), priceUnit: { poe1: 'div' } }
+      return tracker({
+        seenUntil: longAgo,
+        session: { id: 'deck-e2e', league: 'Testleague', startedAt: longAgo - 60_000, lastAt: longAgo, draws: ['The Apothecary', 'Rain of Chaos', 'Rain of Chaos'], deckChaos: 3, divine: 180 }
+      })(config)
+    },
     widgets: [{ wmType: 'woke-session-analytics', wmWants: 'show' }]
   })
   // Over 15 minutes since its last card: saved, and the session is cleared.

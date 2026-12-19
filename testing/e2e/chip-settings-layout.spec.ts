@@ -1,5 +1,5 @@
-// The dock card's "After a map" settings fit the card: each label on one line
-// above its control, and no option runs off the card's right edge.
+// The dock card's "After a map" settings open as a menu from its cog (the card
+// keeps its height); Settings › Sessions lays the same settings out as a grid.
 import { test, expect } from './harness'
 
 const SLOW = { timeout: 15_000 }
@@ -23,7 +23,7 @@ function logLines () {
   ]
 }
 
-test('the dock card\'s After a map settings fit the card', async ({ overlay }) => {
+test('the dock card\'s cog opens the After a map settings as a menu, the card keeps its height', async ({ overlay }) => {
   await overlay.boot({
     patch: (c: { widgets: Array<{ wmType: string, glance?: boolean, chipPlace?: string }> }) => {
       const w = c.widgets.find(w => w.wmType === 'woke-session-story')!
@@ -38,23 +38,24 @@ test('the dock card\'s After a map settings fit the card', async ({ overlay }) =
     await overlay.hoverDockIcon('session-story')
     await expect(gear).toBeVisible({ timeout: 1500 })
   }).toPass(SLOW)
+  const card = gear.locator('xpath=ancestor::*[@data-w-popup][1]')
+  const before = (await card.boundingBox())!.height
   await gear.click()
-  const settings = overlay.page.locator('[data-chip-settings]')
-  await expect(settings).toBeVisible()
-  await expect(settings.locator('[data-glance-fields]')).toBeVisible()
-
-  expect(await misfits(settings, '[data-w-popup]')).toEqual([])
-  // Every look: the options wrap as buttons of their own.
-  const card = settings.locator('xpath=ancestor::*[@data-w-popup][1]')
-  await card.screenshot({ path: test.info().outputPath('card-art.png') })
-  for (const [look, art] of [['game', false], ['plain', false]] as const) {
-    await overlay.page.evaluate(([look, art]) => {
-      document.documentElement.setAttribute('data-woke-look', look)
-      if (!art) document.documentElement.removeAttribute('data-woke-art')
-    }, [look, art] as const)
-    expect(await misfits(settings, '[data-w-popup]')).toEqual([])
-    await card.screenshot({ path: test.info().outputPath(`card-${look}.png`) })
-  }
+  // Pick s4 A: a menu beside the card, the same choices; the card doesn't grow.
+  const menu = overlay.page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  await expect(menu.locator('[data-menu-switch]').first()).toContainText('Middle')
+  await expect(menu.getByRole('menuitem', { name: /Close key/ })).toBeVisible()
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Glance bar/ })).toBeVisible()
+  await expect(card).toBeVisible()
+  expect((await card.boundingBox())!.height).toBeCloseTo(before, 0)
+  // The Goes away switch applies at once and the menu stays open.
+  await menu.locator('[data-menu-switch]').nth(1).getByRole('menuitemradio', { name: '15 s' }).click()
+  await expect(menu.locator('[data-menu-switch]').nth(1).getByRole('menuitemradio', { name: '15 s' })).toHaveAttribute('aria-checked', 'true')
+  // The glance bar's fields, one step further.
+  await menu.getByRole('menuitem', { name: /Glance bar fields/ }).click()
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Map time/ })).toBeVisible()
+  await menu.screenshot({ path: test.info().outputPath('card-menu.png') })
 })
 
 test('Settings › Sessions lays the same settings out the same way', async ({ overlay }) => {

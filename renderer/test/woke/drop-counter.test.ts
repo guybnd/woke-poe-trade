@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, changeMaps, findLine, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, restoreCounts, restoreLine } from '@/web/woke/drop-counter/drop-counter'
-import type { DropLine } from '@/web/woke/drop-counter/drop-counter'
+import { addLine, changeMaps, countsFor, drySpell, findLine, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, resetLine, restoreCounts, restoreLine, sinceText } from '@/web/woke/drop-counter/drop-counter'
+import type { DropCounterWidget, DropLine } from '@/web/woke/drop-counter/drop-counter'
 
 const state = (maps = 0, items: DropLine[] = []) => ({ maps, items })
 const line = (drops: number[] = []): DropLine => ({ type: 'Currency', name: 'Divine Orb', drops })
@@ -135,5 +135,52 @@ describe('removeLine', () => {
 
   it('an unknown name removes nothing', () => {
     expect(removeLine(state(0, [line()]), 'Mirror of Kalandra')).toBeNull()
+  })
+})
+
+describe('drySpell (row: rate first, then the dry-spell bar)', () => {
+  const line = (drops: number[]): DropLine => ({ type: 'Currency', name: 'Divine Orb', drops })
+  it('past the usual gap: amber, the bar full and the tick before its end', () => {
+    // 4 in 40 maps: 1 in 10; the last 14 maps ago.
+    const d = drySpell(line([5, 12, 20, 26]), 40)
+    expect(d).toMatchObject({ rate: 10, since: 14, over: true })
+    expect(d.fill).toBe(1)
+    expect(d.tick).toBeCloseTo(10 / 14)
+  })
+  it('within the usual gap: the tick at the end, the bar part full', () => {
+    // 11 in 33 maps: 1 in 3; the last 2 maps ago.
+    const d = drySpell(line([3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 31]), 33)
+    expect(d).toMatchObject({ rate: 3, since: 2, over: false, tick: 1 })
+    expect(d.fill).toBeCloseTo(2 / 3)
+  })
+  it('in this map: an empty bar', () => {
+    expect(drySpell(line([10]), 10)).toMatchObject({ rate: 10, since: 0, fill: 0, over: false })
+  })
+  it('none yet: no rate and no since', () => {
+    expect(drySpell(line([]), 12)).toMatchObject({ rate: null, since: null })
+  })
+  it('no maps counted: no rate, the since stays', () => {
+    expect(drySpell(line([0]), 0)).toMatchObject({ rate: null, since: 0 })
+  })
+  it('maps corrected below the last drop never goes negative', () => {
+    expect(drySpell(line([9]), 5)).toMatchObject({ since: 0, over: false })
+  })
+  it('PoE 2 counts its waystone maps on its own tally the same way', () => {
+    const w = { items: [], maps: 0, autoCountMaps: true, layout: 'list', hotkey: null, poe2: { items: [line([2, 4])], maps: 9 } } as unknown as DropCounterWidget
+    const d = drySpell(countsFor(w, 'poe2').items[0], countsFor(w, 'poe2').maps)
+    expect(d).toMatchObject({ rate: 5, since: 5, over: true })
+  })
+  it('sinceText', () => {
+    expect(sinceText(0)).toBe('This map')
+    expect(sinceText(1)).toBe('1 map')
+    expect(sinceText(14)).toBe('14 maps')
+  })
+})
+
+describe('resetLine (the row menu\'s Reset this one)', () => {
+  it('zeroes one line and hands back its drops for undo', () => {
+    const l: DropLine = { type: '', name: 'Foil unique', drops: [1, 4] }
+    expect(resetLine(l)).toEqual([1, 4])
+    expect(l.drops).toEqual([])
   })
 })

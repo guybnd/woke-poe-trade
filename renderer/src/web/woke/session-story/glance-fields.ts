@@ -67,3 +67,10 @@ export function perHourOf (profitChaos: number | null, ms: number): number | nul
 export function hoursText (ms: number): string {
   return formatDuration(Math.max(0, Math.floor(ms / 60_000)) * 60_000)
 }
+
+// How far the map's time is toward your usual time for it, 0 to 1 (full once
+// past it, where the bar turns amber); null with no usual time to fill toward.
+export function paceFill (elapsedMs: number, usualMs: number | null | undefined): number | null {
+  if (usualMs == null || !(usualMs > 0)) return null
+  return Math.min(1, Math.max(0, elapsedMs / usualMs))
+}

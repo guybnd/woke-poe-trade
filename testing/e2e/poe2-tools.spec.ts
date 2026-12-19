@@ -58,6 +58,8 @@ test('Drop counter panel: the search finds PoE 2 items and adds one', async ({ o
   })
   const panel = overlay.widget('woke-drop-counter')
   const search = panel.getByPlaceholder('Add an item')
+  // Empty: a faint example row, not a sentence.
+  await expect(panel.locator('[data-drop-ghost]')).toBeVisible()
   // The PoE 2 item index loads with the widget: type until it answers.
   await expect(async () => {
     await search.fill('')
@@ -65,7 +67,10 @@ test('Drop counter panel: the search finds PoE 2 items and adds one', async ({ o
     await expect(panel.getByRole('button', { name: /^Mageblood/ })).toBeVisible({ timeout: 1500 })
   }).toPass(SLOW)
   await panel.getByRole('button', { name: /^Mageblood/ }).click()
-  await expect(panel.getByRole('button', { name: 'Remove Mageblood' })).toBeVisible()
+  await expect(panel.locator('[data-drop-ghost]')).toHaveCount(0)
+  // Remove sits behind the row's hover ⋯.
+  await panel.locator('[data-drop-row]', { hasText: 'Mageblood' }).hover()
+  await expect(panel.getByRole('button', { name: 'More for Mageblood' })).toBeVisible()
   await overlay.snap('poe2 drop counter panel')
 })
 
@@ -201,6 +206,11 @@ test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', a
   await expect(card).toContainText(/likely/i)
   await expect(card.locator('[data-death-mod]', { hasText: 'more Monster Life' })).toBeVisible()
   await overlay.snap('poe2 death recap card')
+  // The list: a half pip (likely, by tier) under today's heading.
+  await card.locator('[data-death-open]').click()
+  const row = overlay.page.locator('[data-death-row]').first()
+  await expect(row.locator('[data-death-pip]')).toHaveAttribute('data-death-pip', 'half', SLOW)
+  await expect(overlay.page.locator('[data-death-day]').first()).toContainText('Today')
 
   // Saved in PoE 2's own folder.
   const saved = path.join(fakeApp.opts.userData, 'woke-death-recap-poe2', 'deaths.json')
