@@ -24,7 +24,8 @@ export interface WatchedItem {
   variant: string
   // Alert when the price goes above / below these, in divines (Guy's pick
   // typed A, 2026-12-19): typed in the player's unit, kept in divines so an
-  // alert means the same later in a league. null = off.
+  // alert means the same later in a league. The Divine Orb's own, always 1
+  // div, in chaos (alertScale). null = off.
   aboveDiv?: number | null
   belowDiv?: number | null
   // Before: the same in chaos (PoE 1) or exalts (PoE 2; an Exalted Orb's own
@@ -38,7 +39,13 @@ export interface WatchedItem {
 
 // Which alert, if any, a new price triggers. Returns the new state and
 // whether it is a fresh crossing worth telling the player about.
-// `priceDiv`: the item's price in divines.
+// What an alert price is kept in, in chaos: a divine, or a chaos for the
+// Divine Orb itself (in divines it's always 1).
+export function alertScale (name: string, divine: number): number {
+  return name === 'Divine Orb' ? 1 : divine
+}
+
+// `priceDiv`: the item's price in its alert unit (chaos over alertScale).
 export function checkAlert (w: WatchedItem, priceDiv: number | null): { state: 'above' | 'below' | null, fire: boolean } {
   if (priceDiv == null) return { state: w.alertState ?? null, fire: false }
   let state: 'above' | 'below' | null = null
@@ -110,7 +117,8 @@ export function migrateAlerts (s: MarketGameState, rates: { divine: number | nul
     if (w.above == null && w.below == null) continue
     const per = poe2 && w.name !== 'Exalted Orb' ? rates.exalt : 1
     if (!per || per <= 0) continue
-    const div = (v: number | null | undefined) => v != null && v > 0 ? Number((v * per / d).toPrecision(4)) : null
+    const scale = alertScale(w.name, d)
+    const div = (v: number | null | undefined) => v != null && v > 0 ? v * per / scale : null
     if (w.aboveDiv === undefined) w.aboveDiv = div(w.above)
     if (w.belowDiv === undefined) w.belowDiv = div(w.below)
     delete w.above

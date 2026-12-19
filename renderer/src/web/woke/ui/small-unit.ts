@@ -106,9 +106,9 @@ export function typedWord (u: TypedUnit): string {
   return u.label === 'div' ? 'divines' : u.label === 'ex' ? 'exalts' : 'chaos'
 }
 
-/** A number for a typed box: a few significant digits, no float tails. */
+/** A number for a typed box: no float tails, and what was typed reads back as typed. */
 export function typedNumber (n: number): number {
-  return Number(n.toPrecision(n >= 1000 ? 6 : 3))
+  return Number(n.toPrecision(6))
 }
 
 /** A price kept in divines, as typed in `u`; null with no divine rate (show it in divines then). */

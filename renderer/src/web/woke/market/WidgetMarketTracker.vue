@@ -161,8 +161,8 @@ import type { Mover } from './analysis'
 import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
-import { PERIOD_MS, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
-import { divToTyped, typedNumber, typedToDiv, typedUnit } from '../ui/small-unit'
+import { PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
+import { typedNumber, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
@@ -295,7 +295,8 @@ function alertUnitOf (w: { name: string }) {
 function alertShown (w: WatchedItem, side: 'aboveDiv' | 'belowDiv'): number | null {
   const v = w[side]
   if (v == null || !(v > 0)) return null
-  return typedNumber(divToTyped(v, alertU(w), latest.value?.divine) ?? v)
+  const d = latest.value?.divine
+  return typedNumber(d ? v * alertScale(w.name, d) / alertU(w).chaos : v)
 }
 
 // Same unit for both prices in a row; the Divine Orb itself stays in chaos.
@@ -425,7 +426,7 @@ function checkAlerts (snap: Snapshot) {
   for (const w of state.value.watchlist) {
     if (!w.aboveDiv && !w.belowDiv) continue
     const chaos = current.get(itemKey(w)) ?? null
-    const price = chaos != null && snap.divine ? chaos / snap.divine : null
+    const price = chaos != null && snap.divine ? chaos / alertScale(w.name, snap.divine) : null
     const { state, fire } = checkAlert(w, price)
     if (fire && chaos != null) notify(w, chaos, state!)
     if ((w.alertState ?? null) !== state) w.alertState = state
@@ -459,11 +460,12 @@ function alertTitle (w: WatchedItem) {
 function setAlert (w: WatchedItem, side: 'aboveDiv' | 'belowDiv', value: string | number) {
   const n = Number(value)
   // Typed in the unit shown; with no snapshot yet that's divines.
-  const div = Number.isFinite(n) && n > 0 ? (latest.value?.divine ? typedToDiv(n, alertU(w), latest.value.divine) : n) : null
+  const d = latest.value?.divine
+  const div = Number.isFinite(n) && n > 0 ? (d ? n * alertU(w).chaos / alertScale(w.name, d) : n) : null
   w[side] = div != null && div > 0 ? div : null
-  // Anything left from before the change of unit is done with.
-  delete w.above
-  delete w.below
+  // This side's alert from before the change of unit is done with.
+  if (side === 'aboveDiv') delete w.above
+  else delete w.below
   w.alertState = null
 }
 
