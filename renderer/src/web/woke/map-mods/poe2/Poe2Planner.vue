@@ -15,7 +15,7 @@
         </div>
       </div>
       <div :class="$style.list" class="w-scroll">
-        <WEmpty v-if="!data" icon="fas fa-spinner">Loading the mod list…</WEmpty>
+        <MapLoadState v-if="!data" :failed="failed" what="the waystone mods" @retry="retry" />
         <table v-else :class="$style.tbl">
           <thead>
             <tr>
@@ -110,7 +110,8 @@ import { useCopy } from '../../ui/copy'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
 import { MAX_SEARCH_LENGTH } from '../regex'
 import RewardIcons from './RewardIcons.vue'
-import { waystoneData } from './state'
+import { loadWaystoneData, waystoneData, waystoneFailed } from './state'
+import MapLoadState from '../MapLoadState.vue'
 import type { Poe2MapModsState } from './state'
 import { REWARD_WORD, rollText } from './waystone-rules'
 import type { RewardKey, WaystoneFamily } from './waystone-rules'
@@ -123,6 +124,11 @@ import type { Poe2PlanRow, Poe2PlannerState } from './planner'
 const props = defineProps<{ state: Poe2MapModsState }>()
 
 const data = waystoneData
+const failed = waystoneFailed
+function retry () {
+  waystoneFailed.value = false
+  loadWaystoneData()
+}
 const mods = computed(() => data.value?.waystone)
 const ratings = computed(() => props.state.waystone.ratings)
 const plan = computed(() => plannerState(props.state.planner))

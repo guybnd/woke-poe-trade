@@ -64,12 +64,15 @@ test('the Scan button starts main\'s scanner and Stop ends it', async ({ overlay
   await expect(box).toBeVisible()
   // The fake app outlives the page: an earlier test may have left it scanning.
   const button = box.getByTitle(/^Scan mode on or off/)
-  const before = (await button.innerText()).trim()
+  const name = button.locator('[data-tile-name]')
+  const before = (await name.innerText()).trim()
   const after = before === 'Scan' ? 'Stop' : 'Scan'
   await button.click()
-  await expect(button).toHaveText(after)
+  await expect(name).toHaveText(after)
+  // The running tile lights up with a Scanning mark (no separate light).
+  if (after === 'Stop') await expect(button).toContainText('Scanning')
   await button.click()
-  await expect(button).toHaveText(before)
+  await expect(name).toHaveText(before)
   if (before === 'Stop') await button.click()
 })
 
@@ -80,6 +83,10 @@ test('Scan is its own tab: the rating view leaves while it is open and comes bac
   await expect(panel.getByTestId('map-stash-search')).toBeVisible()
   await panel.getByRole('tab', { name: /Scan/ }).click()
   await expect(panel.getByTestId('map-scan-box')).toBeVisible()
+  // Before any scan: the two mode tiles and a dim tally at 0, no sentence.
+  await expect(panel.getByTestId('map-scan-tile-scan')).toContainText('Hover any map')
+  await expect(panel.getByTestId('map-scan-tile-roll')).toContainText('Lock onto one map')
+  await expect(panel.getByTestId('map-scan-tally')).toContainText('0safe')
   await expect(panel.getByTestId('map-stash-search')).toHaveCount(0)
   await overlay.snap('map mods scan tab')
   await panel.getByRole('tab', { name: /Heist/ }).click()
