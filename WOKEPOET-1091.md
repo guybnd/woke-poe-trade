@@ -3,13 +3,13 @@ id: WOKEPOET-1091
 title: >-
   Price check polish: wait strip, steady loading, one count, stack rows, divine
   chip, banners
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -35,11 +35,17 @@ history:
       count chip as wide as Search so the online popover no longer opens over
       the rows, text-scale and scope map fixed. Waiting on CI.
     id: a-2026-12-19t14-33-11-751z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T15:48:38.787Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t15-48-38-787z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T15:48:38.792Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T14:00:51.665Z'
-  expiresAt: '2026-12-19T15:48:00.672Z'
 ---
 > **TL;DR:** Build Guy's six picks (all A) from the Price check polish pick page in one PR, in PoE 1 and PoE 2.
 
