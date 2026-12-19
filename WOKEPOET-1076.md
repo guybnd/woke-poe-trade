@@ -37,11 +37,17 @@ history:
       fail on master), fake-game spec tooltip-colours.spec.ts. CI + adversarial
       review running.
     id: a-2026-12-19t05-14-20-069z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T05:19:04.851Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t05-19-04-851z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T05:03:52.513Z'
   expiresAt: '2026-12-19T05:33:52.513Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1712'
 ---
 > **TL;DR:** Colour the words that carry meaning in item text, everywhere mod text shows, in PoE 1 and PoE 2. Picks made on the tooltip colours page, 2026-12-19.
 
