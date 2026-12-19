@@ -4,12 +4,12 @@
 import { matchRank } from '../../search/search'
 import type { Lookup, LookupCard, LookupRow } from '../../search/lookups/types'
 import { BOSS_RUNS_TYPE } from '../widget'
-import { smallLabel, toSmall } from '../../ui/small-unit'
+import { formatPrice } from '../../ui/format'
 import type { Boss } from '../bosses'
 
 // An entry cost in chaos as the card writes it: "40 ex" once the exalt rate is
 // known (PoE 2's small unit), "40 c" before prices load.
-const entryText = (chaos: number) => `${Math.round(toSmall(chaos))} ${smallLabel()}`
+const entryText = (chaos: number) => formatPrice(chaos)
 
 const DROP_ROWS = 12
 const MIN_QUERY = 4

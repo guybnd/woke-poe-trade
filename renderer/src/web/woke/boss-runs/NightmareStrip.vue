@@ -104,7 +104,7 @@ import { AppConfig } from '@/web/Config'
 import WIcon from '../ui/WIcon.vue'
 import WPriceText from '../ui/WPriceText.vue'
 import WPrice from '../ui/WPrice.vue'
-import { formatAmount, formatSigned } from '../ui/format'
+import { formatPriceSmall, formatSigned } from '../ui/format'
 import WSegmented from '../ui/WSegmented.vue'
 import VaultHoverCard from '../vaults/VaultHoverCard.vue'
 import VaultRewardRows from '../vaults/VaultRewardRows.vue'
@@ -131,9 +131,9 @@ function signed (n: number) { return formatSigned(n, chaos) }
 
 // Mounted only with the Boss runs module on (CheckedItem.vue).
 const prices = usePriceIndex()
-// Plain chaos in the grid: one unit across every cell, so columns compare at a glance.
+// One unit across every cell (yours, small-unit.ts), so columns compare at a glance.
 function chaos (n: number | null | undefined) {
-  return n == null ? '—' : `${formatAmount(n)}c`
+  return n == null ? '—' : formatPriceSmall(n)
 }
 
 const DEFAULT_PREFS: BossPrefs = {

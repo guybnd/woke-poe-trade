@@ -8,6 +8,7 @@ import { splitJsonBlob, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, priceUnit, setDivineRate, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
 import { isRunicBase } from '@/web/woke/shared/price-row'
+import { worthADivine } from '@/web/woke/ui/format'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
 interface NinjaDenseInfo {
@@ -221,14 +222,16 @@ export const usePoeninja = createGlobalState(() => {
         ? { min: chaosToStable(value[0]), max: chaosToStable(value[1]), currency: 'div' }
         : { min: chaosToStable(value), max: chaosToStable(value), currency: 'div' }
     }
+    // woke: one "worth a divine" rule for every price (format.ts worthADivine).
+    const rate = xchgRate.value || 9999
     if (Array.isArray(value)) {
-      if (value[1] > (xchgRate.value || 9999)) {
+      if (worthADivine(value[1], rate)) {
         return { min: chaosToStable(value[0]), max: chaosToStable(value[1]), currency: 'div' }
       }
       return smallUnit(value[0], value[1])
     }
-    if (value > ((xchgRate.value || 9999) * 0.94)) {
-      if (value < ((xchgRate.value || 9999) * 1.06)) {
+    if (worthADivine(value, rate)) {
+      if (value < rate * 1.06) {
         return { min: 1, max: 1, currency: 'div' }
       } else {
         return { min: chaosToStable(value), max: chaosToStable(value), currency: 'div' }

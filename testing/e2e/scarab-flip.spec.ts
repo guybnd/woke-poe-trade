@@ -99,7 +99,7 @@ test('flips: the Threads tab shows each recipe as a range, not an average', asyn
   const expedition = panel.locator('.w-row').filter({ hasText: 'Expedition' })
   await expect(expedition.locator('> :nth-child(3)')).toHaveText('0.6')
   await expect(expedition.locator('> :nth-child(3) img[alt="c"]')).toHaveCount(1)
-  await expect(expedition.getByText('0.3–4c')).toBeVisible()
+  await expect(expedition.getByText(/^0\.3–4 ?c$/)).toBeVisible()
   // Frayed Thread has no price: it opens to any Thread, so its range.
   await expect(panel.getByText(/opens to any thread, worth 0\.2 ?c to 4 ?c/)).toBeVisible()
   await expect(panel.getByText(/on average/)).toHaveCount(0)
@@ -128,7 +128,7 @@ test('flips: a Harvest reroll tab and a known-result tab', async ({ overlay }) =
   await expect(panel.getByText(/\d+ oils? worth upgrading/)).toBeVisible()
   await expect(panel.getByText('Black to Opalescent Oil', { exact: true })).toBeVisible()
   // (43.82 - 3 x 13.38) / 3, per oil put in.
-  await expect(panel.locator('.w-row').filter({ hasText: 'Black to Opalescent Oil' }).getByText('+1.2c')).toBeVisible()
+  await expect(panel.locator('.w-row').filter({ hasText: 'Black to Opalescent Oil' }).getByText(/^\+1\.2 ?c$/)).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Odds', exact: true })).toHaveCount(0)
   await overlay.snap('flips-oils-upgrade')
 })
@@ -370,6 +370,6 @@ test('flips: Ctrl+Space says whether a Thread is worth flipping', async ({ overl
   }).toPass({ timeout: 20_000 })
   await result.click()
   await expect(search.getByText('One recipe')).toBeVisible()
-  await expect(search.getByText('costs 0.6c, gives back 0.3c to 4c', { exact: true })).toBeVisible()
+  await expect(search.getByText('costs 0.6 c, gives back 0.3 c to 4 c', { exact: true })).toBeVisible()
   await overlay.snap('search flips thread')
 })

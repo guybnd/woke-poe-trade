@@ -42,7 +42,7 @@
       </div>
       <div v-if="flip?.kind === 'tribes' && bestTribe" :class="$style.verdict" class="w-num w-verdict" data-flip-tribes>
         <b>Best 3 for 1: {{ bestTribe.tribe }}</b>
-        <span class="w-dim"><WPriceText :text="`+${amount(bestTribe.profitEach!)}c`" /> each, putting in <span v-item-tip="{ name: bestTribe.cheapest!.name, type: family.ninjaType }">{{ shortName(bestTribe.cheapest!.name) }}</span> at <WPriceText :text="fmt(bestTribe.cheapest!.chaos)" /></span>
+        <span class="w-dim"><WPriceText :text="`+${amount(bestTribe.profitEach!)}`" /> each, putting in <span v-item-tip="{ name: bestTribe.cheapest!.name, type: family.ninjaType }">{{ shortName(bestTribe.cheapest!.name) }}</span> at <WPriceText :text="fmt(bestTribe.cheapest!.chaos)" /></span>
       </div>
       <div v-if="flip?.kind === 'tribes' && flip.rows.length && !bestTribe" :class="$style.verdict" class="w-num w-verdict" data-flip-tribes>
         <b>No tribe is worth 3 for 1 right now</b>
@@ -76,7 +76,7 @@
             <WPrice :chaos="r.chaos" :divine="divine" class="text-right" />
             <WPrice :chaos="r.cost" unit="chaos" class="text-right" />
             <span class="text-right w-num" :class="r.low.chaos > r.cost ? 'w-up' : r.high.chaos < r.cost ? 'w-down' : ''"
-              :title="r.low.chaos > r.cost ? 'Even the worst result pays' : r.high.chaos < r.cost ? 'Even the best result loses' : 'Could go either way'"><WPriceText :text="`${amount(r.low.chaos)}–${amount(r.high.chaos)}c`" /></span>
+              :title="r.low.chaos > r.cost ? 'Even the worst result pays' : r.high.chaos < r.cost ? 'Even the best result loses' : 'Could go either way'"><WPriceText :text="spanText(r.low.chaos, r.high.chaos)" /></span>
           </div>
         </template>
       </template>
@@ -101,7 +101,7 @@
               </span>
               <WPrice :chaos="r.average" :divine="divine" class="text-right" />
               <span class="text-right w-num w-trunc">
-                <template v-if="r.cheapest"><span v-item-tip="{ name: r.cheapest.name, type: family.ninjaType }">{{ roleName(r.cheapest.name) }}</span> <WPriceText :text="`${amount(r.cheapest.chaos)}c`" /></template>
+                <template v-if="r.cheapest"><span v-item-tip="{ name: r.cheapest.name, type: family.ninjaType }">{{ roleName(r.cheapest.name) }}</span> <WPriceText :text="amount(r.cheapest.chaos)" /></template>
               </span>
               <span class="text-right w-num" :class="r.profitEach == null ? 'w-faint' : r.profitEach > 0 ? 'w-up' : 'w-down'"><WPrice v-if="r.profitEach == null" :chaos="null" /><WPriceText v-else :text="signedAmount(r.profitEach)" /></span>
             </div>
@@ -129,7 +129,7 @@
           <div v-for="r in buy" :key="r.name" class="w-row" :class="$style.buyGrid" @contextmenu="rowMenu($event, itemName(r))">
             <FlipName :name="r.name" :item="itemName(r)" :type="family.ninjaType" :rare-cheap="'rareCheap' in r && r.rareCheap" :source="'weightSource' in r ? r.weightSource : undefined" />
             <WPrice :chaos="r.chaos" :divine="divine" class="text-right" />
-            <WPriceText :text="`+${amount(r.profitEach)}c`" class="text-right w-up w-num" />
+            <WPriceText :text="`+${amount(r.profitEach)}`" class="text-right w-up w-num" />
             <span v-if="hasVolume" class="text-right">{{ supplyLevel(r.supplyPerDay) ?? '' }}</span>
           </div>
         </template>
@@ -213,7 +213,7 @@ import { WInfo, WPanel, WTabs, WSegmented, WPrice, WPriceText, WEmpty, WSkeleton
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import WSortHead from '../ui/WSortHead.vue'
 import { copyText } from '../ui/copy'
-import { formatAmount, formatSigned } from '../ui/format'
+import { formatPriceSmall, formatSigned } from '../ui/format'
 import { usePriceText } from '../shared/price'
 import { gameIcon, moduleIcon } from '../ui/game-icons'
 import { useMarketCollector } from '../market/collector'
@@ -401,7 +401,7 @@ function toggleTribe (tribe: TattooTribe) { openTribe.value = openTribe.value ==
 function tribeIcon (tribe: TattooTribe) { return gameIcon(tribeIconItem(tribe)) }
 // "Tattoo of the Kitava Rebel" -> "Rebel": the row already names the tribe.
 function roleName (name: string) { return shortName(name).replace(/^\S+ /, '') }
-function signedAmount (chaos: number) { return formatSigned(chaos, x => `${amount(x)}c`) }
+function signedAmount (chaos: number) { return formatSigned(chaos, amount) }
 
 // Odds and rarity need weights, so a known-result flip only has its list.
 const views = computed(() => {
@@ -650,7 +650,10 @@ function rowMenu (e: MouseEvent, name: string) {
 
 function capitalize (s: string) { return s[0].toUpperCase() + s.slice(1) }
 const { fmt, divine } = usePriceText(snapshot)
-function amount (chaos: number) { return formatAmount(chaos) }
+// One unit down every column (yours, small-unit.ts).
+function amount (chaos: number) { return formatPriceSmall(chaos) }
+// "0.3–4 c": the unit once, after the top end.
+function spanText (low: number, high: number) { return `${amount(low).replace(/ \S+$/, '')}–${amount(high)}` }
 function pct (p: number) {
   const v = p * 100
   return `${v < 1 ? Number(v.toFixed(2)) : Math.round(v)}%`

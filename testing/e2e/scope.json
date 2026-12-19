@@ -714,6 +714,12 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-rows-error.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "price-check-poe-first.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -788,6 +794,13 @@
   ],
   "market-alerts-div.spec.ts": [
    "renderer/src/web/woke/market/"
+  ],
+  "listing-your-unit.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "testing/e2e/poe2-world.ts"
   ],
   "price-unit.spec.ts": [
    "renderer/src/web/woke/ui/price-unit.ts",

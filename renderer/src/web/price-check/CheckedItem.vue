@@ -158,6 +158,7 @@
 import { defineAsyncComponent, defineComponent, PropType, watch, ref, nextTick, computed, provide, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
+import { uiTrace } from '../woke/app/ui-trace'
 import TradeListing from './trade/TradeListing.vue'
 import TradeLinks from './trade/TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
@@ -260,7 +261,8 @@ export default defineComponent({
       default: false
     }
   },
-  setup (props) {
+  emits: ['build-error'],
+  setup (props, { emit }) {
     const widget = computed(() => AppConfig<PriceCheckWidget>('price-check')!)
     const leagues = useLeagues()
 
@@ -399,7 +401,44 @@ export default defineComponent({
     const nameComponent = ref<ComponentPublicInstance>(null!)
     const rollPresets = ref<{ runBase: () => void } | null>(null)
 
+    // woke: a throw while the rows are built (The Taming in PoE 2, PR 1716) used
+    // to leave the window on the previous item's rows. Now the window shows the
+    // item's error box instead (PriceCheckWindow's @build-error).
+    const buildFailed = shallowRef(false)
     watch(() => props.item, (item, prevItem) => {
+      try {
+        takeItem(item, prevItem)
+        buildFailed.value = false
+      } catch (e) {
+        buildFailed.value = true
+        // On the first item (overlay start, or right after an error box) there
+        // are no rows from before: an empty stand-in, so the rest of setup and
+        // the watchers that read the filters don't throw before the window swaps.
+        if (presets.value == null) {
+          const filters = {
+            searchExact: {},
+            trade: {
+              offline: false,
+              onlineInLeague: false,
+              merchantOnly: widget.value.merchantOnly,
+              listed: null,
+              currency: null,
+              league: leagues.selectedId.value ?? '',
+              collapseListings: widget.value.collapseListings,
+              collapseMerchant: false
+            }
+          } as ItemFilters
+          presets.value = { active: 'filters.preset_exact', presets: [{ id: 'filters.preset_exact', filters, stats: [] }] }
+        }
+        const why = e instanceof Error ? e.message : String(e)
+        uiTrace(`price check: rows failed for ${item.info.refName}: ${why}`)
+        emit('build-error', why)
+      }
+    }, { immediate: true })
+
+    function takeItem (item: ParsedItem, prevItem: ParsedItem | undefined) {
+      // The fake-game test of the guard above (price-check-rows-error.spec.ts) sets this.
+      if (localStorage.getItem('woke-test-break-rows') === '1') throw new Error('rows broken on purpose (test)')
       cancelSearchHover()
       searched.value = null
       const prevCurrency = (presets.value != null) ? itemFilters.value.trade.currency : null
@@ -468,7 +507,7 @@ export default defineComponent({
         doSearch.value = false
         waitingForPrices = true
       }
-    }, { immediate: true })
+    }
 
     // woke: prices arrived for an exchange item held while they loaded. Priced:
     // the verdict shows; not priced: the search it would have run starts now.
@@ -627,7 +666,7 @@ export default defineComponent({
     })
 
     const show = computed(() => {
-      return !(props.item.rarity === ItemRarity.Unique &&
+      return !buildFailed.value && !(props.item.rarity === ItemRarity.Unique &&
         props.item.isUnidentified &&
         props.item.info.unique == null)
     })

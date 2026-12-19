@@ -4,13 +4,13 @@ import { matchRank } from '../search'
 import { listVersions } from '../../gem-versions/versions'
 import { vaalEv } from '../../gem-versions/vaal-ev'
 import type { Lookup, LookupCard, LookupContext } from './types'
-import { formatSigned } from '../../ui/format'
+import { formatPriceSmall, formatSigned } from '../../ui/format'
 
 const QUERY = /^(?:vaal(?:ing)?|corrupt)\s+(.{3,})$/i
 const SKIP = /^(it|orb|orbs|gem|gems)$/i
 
 function signed (n: number): string {
-  return formatSigned(Math.round(n), x => `${x} c`)
+  return formatSigned(n, x => formatPriceSmall(x))
 }
 
 export function vaalGemCard (name: string, ctx: LookupContext): LookupCard | null {

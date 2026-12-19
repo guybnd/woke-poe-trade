@@ -75,6 +75,19 @@ export function formatChaos (chaos: number, divine: number | null | undefined, u
   return exalt ? `${formatAmount(chaos / exalt)} ex` : `${formatAmount(chaos)} c`
 }
 
+// A price in the player's unit (small-unit.ts, Guy's pick where A, 2026-12-19)
+// with poe.ninja's divine rate when none is passed: the one helper for any
+// text that names a price, so the unit pick reaches it.
+export function formatPrice (chaos: number, divine?: number | null): string {
+  return formatChaos(chaos, divine || divineChaos.value)
+}
+
+// The same in one unit whatever the size, for a grid or a list read down a
+// column: the small unit (exalts in PoE 2, chaos in PoE 1), divines when picked.
+export function formatPriceSmall (chaos: number, divine?: number | null): string {
+  return formatChaos(chaos, divine || divineChaos.value, 'chaos')
+}
+
 // Bulk items worth under 1c (lifeforce, low currency) read better as how many
 // a divine buys than as "0.009c". Returns that count, rounded so it reads at a
 // glance (whole under 100, two significant figures above: 12,345 -> 12,000),

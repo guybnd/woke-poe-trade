@@ -36,7 +36,6 @@
             { value: '6h', label: '6h' }, { value: '24h', label: '24h' }, { value: '7d', label: '7d' }
           ]" />
           <WSelect v-if="!searching" v-model="state.typeFilter" :options="typeOptions" style="max-width: 11rem;" />
-          <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
           <WCorruptedFilter v-model="corrupted" />
           <WChip v-if="!searching" clickable :active="!config.showThin" :title="skipThinTitle()"
             @click="config.showThin = !config.showThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
@@ -51,7 +50,7 @@
         <span v-else-if="!latest && league">Waiting for poe.ninja prices.</span>
         <span v-else-if="!latest">Select a league in Settings.</span>
         <template v-if="config.view === 'movers' && !searching && divMove != null">
-          <span :title="unit === 'chaos' ? 'Moves below include this divine swing. Switch to div to remove it.' : 'Moves below are measured in divines.'">
+          <span :title="unit === 'chaos' ? 'Moves below include this divine swing. Show prices in Divines (right-click a price) to remove it.' : 'Moves below are measured in divines.'">
             divine {{ divMove >= 0 ? '+' : '' }}{{ (divMove * 100).toFixed(1) }}% over {{ config.period }}</span>
         </template>
       </template>
@@ -154,7 +153,7 @@ import { dailyHistory, dailyRowsForDate, latestSnapshots, snapshotAtOrBefore } f
 import { computeMovers, trendBaseline } from './analysis'
 import { PRICE_GROUP_LIMIT, groupKey, groupTip, rarityClass, searchPrices } from '../search/search'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
-import { WInfo, WPanel, WTabs, WSegmented, WOrbToggle, WSelect, WField, WPrice, WDelta, WSpark, WEmpty, WIcon, WKbd, WSkeleton, WBanner, WChip, ninjaIcon, openMenu, toast, vItemTip } from '../ui'
+import { WInfo, WPanel, WTabs, WSegmented, WSelect, WField, WPrice, WDelta, WSpark, WEmpty, WIcon, WKbd, WSkeleton, WBanner, WChip, ninjaIcon, openMenu, toast, vItemTip } from '../ui'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { copyText } from '../ui/copy'
 import type { Mover } from './analysis'
@@ -162,7 +161,7 @@ import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
 import { PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
-import { typedNumber, typedUnit } from '../ui/small-unit'
+import { priceUnit, typedNumber, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
@@ -219,10 +218,8 @@ const watchMarks = usePatchMarks(() => {
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
 
-const unit = computed({
-  get: () => props.config.unit ?? 'chaos',
-  set: (v: string) => { props.config.unit = v === 'div' ? 'div' : 'chaos' }
-})
+// The player's unit (small-unit.ts), the same in every window (Guy's pick where A, 2026-12-19).
+const unit = computed(() => priceUnit.value === 'div' ? 'div' : 'chaos')
 const corrupted = computed({
   get: () => props.config.corrupted ?? 'any',
   set: (v: CorruptedFilter) => { props.config.corrupted = v }
@@ -255,7 +252,7 @@ function searchChange (item: PriceItem) {
   const exNow = exalt.value
   const ratio = unit.value === 'div'
     ? (divNow && divThenPrice.value ? divThenPrice.value / divNow : 1)
-    : (exNow && exThenPrice.value && item.name !== 'Exalted Orb' ? exThenPrice.value / exNow : 1)
+    : (priceUnit.value === 'ex' && exNow && exThenPrice.value && item.name !== 'Exalted Orb' ? exThenPrice.value / exNow : 1)
   return (item.chaos / prev) * ratio - 1
 }
 watch(marketSearchRequest, (text) => {
@@ -345,10 +342,11 @@ async function loadMovers () {
     then = trend.then
     divThen = trend.divThen
   }
-  // PoE 2 (exalt set): the divine's move in exalts, its trade unit there.
+  // PoE 2 (exalt set): the divine's move in exalts, its trade unit there,
+  // unless the player reads in chaos (moves are in chaos then too).
   const exNow = exalt.value
   const exThen = exNow ? findExaltPrice(then) : null
-  divMove.value = (snap.divine && divThen) ? (exNow && exThen ? (snap.divine / exNow) / (divThen / exThen) - 1 : snap.divine / divThen - 1) : null
+  divMove.value = (snap.divine && divThen) ? (priceUnit.value === 'ex' && exNow && exThen ? (snap.divine / exNow) / (divThen / exThen) - 1 : snap.divine / divThen - 1) : null
   thenPrices.value = new Map(then.map(i => [itemKey(i), i.chaos]))
   divThenPrice.value = divThen
   exThenPrice.value = exThen
@@ -359,7 +357,7 @@ async function loadMovers () {
   }
   moversNote.value = ''
   // In PoE 2 the small unit is the Exalted Orb: moves and the lowest price in exalts.
-  const inEx = exNow != null && unit.value !== 'div'
+  const inEx = exNow != null && priceUnit.value === 'ex'
   movers.value = computeMovers(snap.items, then, {
     // PoE 2 with no exalt price: no floor, rather than reading exalts as chaos.
     // The lowest price is kept in divines (no divine rate: no floor).
@@ -484,7 +482,7 @@ function priceNow (w: WatchedItem) {
 
 watch([league, collector.revision], loadLatest, { immediate: true })
 watch(latest, (snap) => { if (snap) checkAlerts(snap) })
-watch([latest, () => props.config.period, () => state.value.minDiv, () => state.value.typeFilter, unit, () => props.config.showThin, corrupted],
+watch([latest, () => props.config.period, () => state.value.minDiv, () => state.value.typeFilter, priceUnit, () => props.config.showThin, corrupted],
   () => { loadMovers().catch(() => {}) })
 watch([latest, () => state.value.watchlist.length], () => { loadWatchlist().catch(() => {}) })
 

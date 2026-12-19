@@ -23,7 +23,7 @@
           <span v-item-tip="tip(row.base)" class="flex items-center gap-1">
             <img v-if="baseIcon(row.base)" :src="baseIcon(row.base)!" :class="$style.chipArt" alt="">
             <span :class="{ [$style.here]: row.base === current }">{{ row.base }}</span>
-            <span v-if="priceOf(row.base) != null" class="w-num" :class="$style[`p_${priceGrade(priceOf(row.base), minChaos)}`]"><WPriceText :text="priceText(priceOf(row.base)!)" /></span>
+            <span v-if="priceOf(row.base) != null" class="w-num" :class="$style[`p_${priceGrade(priceOf(row.base), minChaos)}`]"><WPriceText :text="priceText(priceOf(row.base)!, row.base)" /></span>
             <i v-if="locked?.(row.base)" class="fas fa-lock w-faint" style="font-size: 0.75em;" title="You put it here, so prices won't move it" />
           </span>
         </WChip>
@@ -41,7 +41,8 @@
 import { computed, ref } from 'vue'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { WChip, WPriceText, vItemTip } from '../ui'
-import { formatAmount } from '../ui/format'
+import { formatAmount, formatPriceSmall } from '../ui/format'
+import { inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { baseIcon } from './label-style'
 import { priceGrade } from './health'
@@ -101,7 +102,9 @@ function onFamDrag (ev: DragEvent, bases: string[]) {
   emit('dragstart', bases[0], ev)
 }
 
-const priceText = (chaos: number) => chaos < 0.1 ? '<0.1c' : `${formatAmount(chaos)}c`
+// A Divine Orb is never priced in itself: in chaos even with Divines picked.
+const priceText = (chaos: number, name?: string) => name === 'Divine Orb' ? `${formatAmount(chaos)} c`
+  : !inDivines() && toSmall(chaos) < 0.1 ? `<0.1${smallSuffix()}` : formatPriceSmall(chaos)
 </script>
 
 <style module>

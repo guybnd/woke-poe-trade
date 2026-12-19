@@ -14,6 +14,7 @@ import type { LedgerPoint } from './ledger'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
 import { useUnidPrice } from '../shared/price'
 import { uniquesOnBase } from '../shared/uniques-on-base'
+import { formatPrice } from '../ui/format'
 
 // The parsed item as the stash would give it.
 export function stashLike (item: ParsedItem): StashItemLike {
@@ -97,7 +98,7 @@ export async function holdHovered (clipboard: string, league: string, points: re
   }
   await editRun(league, live.id, r => ({ ...r, held: [...(r.held ?? []), item] }), points, divine)
   const value = item.unitChaos * item.count
-  const price = divine && value >= divine ? `${(value / divine).toFixed(1)} div` : `${Math.round(value)} c`
+  const price = formatPrice(value, divine)
   toast(`Added to ${live.name}: ${s.stack > 1 ? `${s.stack} × ` : ''}${item.name} · ${price} · held outside`, {
     undo: () => { editRun(league, live.id, r => ({ ...r, held: (r.held ?? []).filter(h => h.id !== item.id) }), points, divine).catch(() => {}) }
   })

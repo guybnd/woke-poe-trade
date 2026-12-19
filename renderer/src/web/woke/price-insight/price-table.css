@@ -393,3 +393,4 @@
 
 /* A listing whose whisper a middle-click just copied (WOKEPOET-1039): a short gold wash, in place. */
 #price-window tr[data-whisper-copied] > td { background: color-mix(in srgb, var(--w-gold, #c9a45a) 18%, transparent); }
+.w-pc-yours { margin-left: 4px; opacity: 0.8; min-width: 6.5em; text-align: left; }

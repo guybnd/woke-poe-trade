@@ -1,0 +1,1 @@
+- Price check: if an item's search rows can't be built, the window shows an error with the item's text instead of staying on the previous item (PoE 1 and PoE 2).

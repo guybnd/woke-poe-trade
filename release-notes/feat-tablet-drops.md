@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): Precursor tablets drop louder: at least size 40 with a map icon and game sound 5, each tablet in its mechanic's colour (Breach purple, Ritual pink, Abyss green...).

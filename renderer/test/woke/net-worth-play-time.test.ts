@@ -290,7 +290,7 @@ describe('Ctrl+Space per hour card', () => {
   it('answers "per hour" and "profit", not a bare start', () => {
     const look = netWorthLookup(glance)
     const [card] = look('per hour', ctx)
-    expect(card.name).toBe('Profit per hour, last hour: +3.0 div/h')
+    expect(card.name).toBe('Profit per hour, last hour: +3 div/h')
     expect(look('profit', ctx)).toHaveLength(1)
     expect(look('pro', ctx)).toEqual([])
     expect(netWorthLookup(null)('per hour', ctx)).toEqual([])

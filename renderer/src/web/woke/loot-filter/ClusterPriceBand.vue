@@ -24,7 +24,7 @@
         <span :class="$style.ruleHead">{{ r.head }}</span>
         <LabelPreview :text="`${s.size} Cluster Jewel`" :actions="r.block.actions" :extras="false" style="max-width: 100%; overflow: hidden;" />
         <span :class="$style.nodes">
-          <span v-for="n in r.nodes" :key="n.node" :class="$style.node">{{ n.node }}<span v-if="n.chaos != null" class="w-faint">&nbsp;<WPriceText :text="`${formatAmount(n.chaos)}c`" /></span><i v-if="pinOf(s.size, n.node)" class="fas fa-thumbtack" :class="$style.pinIcon" aria-label="your pick" /></span>
+          <span v-for="n in r.nodes" :key="n.node" :class="$style.node">{{ n.node }}<span v-if="n.chaos != null" class="w-faint">&nbsp;<WPriceText :text="formatPriceSmall(n.chaos)" /></span><i v-if="pinOf(s.size, n.node)" class="fas fa-thumbtack" :class="$style.pinIcon" aria-label="your pick" /></span>
         </span>
       </button>
       <details :class="$style.pins">
@@ -32,7 +32,7 @@
         <div class="text-xs w-faint" style="padding: 2px 0 4px;">Click to cycle: by price → always top → always good → never. Price is the best at item level 84.</div>
         <div class="flex flex-wrap gap-1">
           <button v-for="n in s.types" :key="n.node" type="button" class="w-focusable" :class="[$style.pick, pinOf(s.size, n.node) && $style[pinOf(s.size, n.node)!]]" :aria-label="`${n.node}: ${pinWords(pinOf(s.size, n.node))}`" @click="cyclePin(s.size, n.node)">
-            {{ n.node }}<span v-if="n.chaos != null" class="w-faint">&nbsp;<WPriceText :text="`${formatAmount(n.chaos)}c`" /></span>
+            {{ n.node }}<span v-if="n.chaos != null" class="w-faint">&nbsp;<WPriceText :text="formatPriceSmall(n.chaos)" /></span>
             <span v-if="pinOf(s.size, n.node)" :class="$style.pinWord">&nbsp;{{ pinWords(pinOf(s.size, n.node)) }}</span>
           </button>
         </div>
@@ -47,7 +47,7 @@
 // your own picks.
 import { computed } from 'vue'
 import { WPriceText, WToggle, agoPhrase, vItemTip } from '../ui'
-import { formatAmount } from '../ui/format'
+import { formatPriceSmall } from '../ui/format'
 import LabelPreview from './LabelPreview.vue'
 import { CLUSTER_PRICE_TYPE, MIN_LISTINGS, nodesOf, priceOnRule, rankOf, ruleKey } from './cluster-prices'
 import type { ClusterPin, ClusterPrice, ClusterPriceSettings } from './cluster-prices'

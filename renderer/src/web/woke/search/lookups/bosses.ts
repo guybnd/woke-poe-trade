@@ -6,6 +6,7 @@ import { nightmareDropSources } from './nightmare'
 import type { Boss } from '../../boss-runs/bosses'
 import { BOSS_RUNS_TYPE } from '../../boss-runs/widget'
 import { matchRank } from '../search'
+import { formatPrice } from '../../ui/format'
 import type { Lookup, LookupAction, LookupCard, LookupContext, LookupRow } from './types'
 
 const DROP_ROWS = 12
@@ -95,7 +96,7 @@ export function bossCard (boss: Boss, ctx: LookupContext): LookupCard {
     id: `boss:${boss.id}`,
     group: 'Bosses',
     name: boss.name,
-    sub: cost != null && boss.entry.length ? `Boss · entry ${Math.round(cost)} c` : 'Boss',
+    sub: cost != null && boss.entry.length ? `Boss · entry ${formatPrice(cost)}` : 'Boss',
     icon: 'fas fa-dragon',
     sections: [
       { label: 'Entry', rows: entry },
@@ -161,7 +162,7 @@ export function dropLookupWith (nightmare: BossPrefs | null): Lookup {
             const cost = entryCost(boss, ctx)
             return {
               label: chance != null ? `${boss.name} · ${percent(chance)} of kills` : boss.name,
-              value: cost != null && boss.entry.length ? `entry ${Math.round(cost)} c` : undefined
+              value: cost != null && boss.entry.length ? `entry ${formatPrice(cost)}` : undefined
             }
           }
         })),

@@ -150,6 +150,9 @@
                   <!-- woke: a short word after the coin, so an exalt never reads as a divine (Guy's compact pick B, Dec 12). -->
                   <span v-if="coinFor(row.lead.priceCurrency)" class="w-pc-unit w-pc-coin-word" data-coin-word>{{ COIN_WORD[row.lead.priceCurrency] }}</span>
                   <span v-else class="w-pc-unit">{{ row.lead.priceCurrency }}</span>
+                  <!-- woke: the price in your unit, dimmed, when the seller asked in another (Guy's pick listings A, 2026-12-19). -->
+                  <!-- One slot on every row once any row has one, so the coins keep one edge. -->
+                  <span v-if="anyYours" class="w-pc-unit w-pc-yours" :data-your-unit="yourUnit(row.lead) ? '' : undefined">{{ yourUnit(row.lead) }}</span>
                 </span>
               </td>
               <td class="px-2">
@@ -313,7 +316,7 @@ import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
 import PriceVerdict from '@/web/woke/price-insight/PriceVerdict.vue'
 import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
-import { buildInsight, FIX_TAG, toChaos } from '@/web/woke/price-insight/insight'
+import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickStatColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
@@ -1207,6 +1210,8 @@ export default defineComponent({
       insight,
       insightOptions,
       divine,
+      yourUnit: (l: { priceAmount: number, priceCurrency: string }) => yourUnitText(l.priceAmount, l.priceCurrency, insightOptions.value),
+      anyYours: computed(() => rows.value.some(r => yourUnitText(r.lead.priceAmount, r.lead.priceCurrency, insightOptions.value) != null)),
       logKey,
       rows,
       rowTitle,

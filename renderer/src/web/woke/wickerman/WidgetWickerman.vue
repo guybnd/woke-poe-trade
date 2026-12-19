@@ -70,6 +70,7 @@ import { useZone } from '../shared/zone'
 import type { Viscera } from './viscera'
 import { useVisceraHere, useVisceraPrices, useVisceraTable } from './here'
 import type { WickermanWidget } from './widget'
+import { formatPrice } from '../ui/format'
 
 const props = defineProps<{ config: WickermanWidget }>()
 const wm = inject<WidgetManager>('wm')!
@@ -128,7 +129,7 @@ const TIER_NAME = { Low: 'Lesser', Med: 'plain', High: 'Greater' } as const
 function versionsTitle (v: Viscera): string {
   const lines = v.tiers.map((t, i) => {
     const p = price(v, i)
-    return `${t.label}: ${t.text.replace(/\n/g, ' · ')}${p != null ? ` (${p >= 10 ? Math.round(p) : p.toFixed(1)}c)` : ''}`
+    return `${t.label}: ${t.text.replace(/\n/g, ' · ')}${p != null ? ` (${formatPrice(p)})` : ''}`
   })
   if (hereNames.value.has(v.name)) lines.unshift('Dropped in this zone')
   return lines.join('\n')

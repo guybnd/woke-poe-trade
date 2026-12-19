@@ -33,6 +33,7 @@
 import { computed } from 'vue'
 import UiPopover from '@/web/ui/Popover.vue'
 import { WChip } from '../ui'
+import { formatPrice } from '../ui/format'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { KEY_LABEL, swapCostText } from './families'
 import { useSwap } from './useSwap'
@@ -52,7 +53,7 @@ function costText (to: string): string {
   const chaos = swap!.cost(c, to)
   const what = swapCostText(pay)
   const about = pay.estimate ? 'about ' : ''
-  return chaos == null ? `${what} · no price yet` : `${what} ≈ ${about}${chaos >= 10 ? Math.round(chaos) : chaos.toFixed(1)}c`
+  return chaos == null ? `${what} · no price yet` : `${what} ≈ ${about}${formatPrice(chaos)}`
 }
 </script>
 

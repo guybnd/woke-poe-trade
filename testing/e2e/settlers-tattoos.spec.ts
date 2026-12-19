@@ -47,12 +47,12 @@ test('flips: the Tattoos tab ranks tribes by 3 for 1 and opens a tribe', async (
   await expect(panel.getByText(/^No one has measured the odds/)).toBeVisible()
   // Kitava averages 15c; 3 Rebels at 2c make (15 - 6) / 3 each.
   const kitava = panel.locator('[data-tribe="Kitava"]')
-  await expect(kitava).toContainText('Rebel 2c')
-  await expect(kitava).toContainText('+3c')
+  await expect(kitava).toContainText('Rebel 2 c')
+  await expect(kitava).toContainText('+3 c')
   // Its 4 unpriced Tattoos count at its cheapest, 3c: (21 / 6 - 9) / 3.
   const ngamahu = panel.locator('[data-tribe="Ngamahu"]')
   await expect(ngamahu).toContainText('4 unpriced')
-  await expect(ngamahu).toContainText('−1.8c')
+  await expect(ngamahu).toContainText('−1.8 c')
   await overlay.snap('flips-tattoo-tribes')
 
   await kitava.click()

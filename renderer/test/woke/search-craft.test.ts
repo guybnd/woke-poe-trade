@@ -42,7 +42,7 @@ describe('craftLookup', () => {
     expect(rows[3].cells[1]).toEqual({ text: '4 Alchemy', sub: 'Mausoleum' })
     expect(rows[3].chaos).toBeCloseTo(0.08)
     expect(rows[4].chaos).toBe(4)
-    expect(card.sub).toBe('5 tiers · prefix · up to 4c')
+    expect(card.sub).toBe('5 tiers · prefix · up to 4 c')
   })
   it('keeps only tiers for an item word', () => {
     const card = lookup('life ring', ctx).find(c => c.name === '+# to maximum Life')!

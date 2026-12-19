@@ -3,7 +3,7 @@
 // best one. Uses the Flips panel's own options and weights. The palette's prices
 // have no volume, so these rank by profit per item, not by supply.
 import { matchRank } from '../search'
-import { formatAmount, formatSigned } from '../../ui/format'
+import { formatPriceSmall, formatSigned } from '../../ui/format'
 import { DEFAULT_LIFEFORCE_PER_ITEM, FAMILIES, RANGE_NOTE, bestFlip, parseLifeforce, priceFlip, rangeOnly, shortName } from '../../scarab-flip/families'
 import type { FlipFamily, FlipMethod, FlipResult } from '../../scarab-flip/families'
 import type { FlipOptions } from '../../scarab-flip/calc'
@@ -32,7 +32,7 @@ function settingsOf (config: ScarabFlipWidget | null): Settings {
 
 // The panel's own rounding, so both read the same.
 function signed (chaos: number): string {
-  return formatSigned(chaos, x => `${formatAmount(x)}c`)
+  return formatSigned(chaos, x => formatPriceSmall(x))
 }
 
 function openAction (ctx: LookupContext): LookupAction[] {
@@ -57,7 +57,7 @@ function methodLine (method: FlipMethod, name: string, flip: FlipResult | null):
     // No measured odds: the worst and best a recipe can give, never an average.
     const row = flip.rows.find(r => r.name === name)
     if (!row) return null
-    const value = `costs ${formatAmount(row.cost)}c, gives back ${formatAmount(row.low.chaos)}c to ${formatAmount(row.high.chaos)}c`
+    const value = `costs ${formatPriceSmall(row.cost)}, gives back ${formatPriceSmall(row.low.chaos)} to ${formatPriceSmall(row.high.chaos)}`
     return { row: { label: method.label, value }, profit: null }
   }
   if (flip?.kind === 'tribes') {
@@ -133,7 +133,7 @@ const TATTOO_WORDS = ['tattoo', 'tattoos', 'tattoo flip', 'tattoo tribes']
 function tribeLine (r: TribeRow): LookupRow & { value: string } {
   const flip = r.profitEach == null ? 'no traded Tattoo to put in' : `3 for 1 ${signed(r.profitEach)} each`
   const guess = r.unpriced ? `, ${r.unpriced} unpriced` : ''
-  return { label: r.tribe, value: `average ${formatAmount(r.average)}c, ${flip}${guess}` }
+  return { label: r.tribe, value: `average ${formatPriceSmall(r.average)}, ${flip}${guess}` }
 }
 
 // Every tribe, best 3 for 1 first, or one tribe ("kitava") with its Tattoos.
