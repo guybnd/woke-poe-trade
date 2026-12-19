@@ -497,6 +497,8 @@ const diff = computed(() => {
   border-radius: var(--w-r-sm);
   background: var(--w-panel-solid-base);
 }
+/* Long names (Ultimatum, Expedition) stay inside their cell. */
+.pick > span { max-width: 100%; font-size: var(--w-fs-xs); }
 .pick {
   display: grid;
   justify-items: center;
