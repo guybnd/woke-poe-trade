@@ -3,14 +3,14 @@ id: WOKEPOET-1100
 title: >-
   Ctrl+Space search polish: closest name on no match, mod rows, group counts,
   footer key hints, price status
-status: Todo
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,38 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T14:49:01.650Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T15:20:37.306Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t15-20-37-306z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1731 (squash 3d9187e). Ctrl+Space search: when nothing
+      matches, a Closest name row shows (typo finder); prices sit on the name
+      line; can-roll is a die icon; headings show counts; fold rows read "N
+      more"; the key hint moved to the footer ("Ctrl ← → kind"); and a dot shows
+      price status (pulses while loading, amber when stale). App-wide: key caps
+      draw Up/Down/Left/Right as arrows. Checked with unit tests and fake-game
+      specs in PoE 1 and PoE 2. Open: not tried in the real game, and the amber
+      stale state has no screenshot.
+    date: '2026-12-19T15:20:39.838Z'
+    completionComment: true
+    id: c-2026-12-19t15-20-39-838z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-19T15:20:39.838Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T15:20:42.021Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1731'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's picks from the Ctrl+Space search polish page (2026-12-19): nomatch A, modrows A, groups A, keys A, status B; empty box stays (C).
 
