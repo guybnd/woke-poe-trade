@@ -225,6 +225,9 @@
   "renderer/public/data/poe2/mod-tiers.json": [
     ".: object",
     "built: string",
+    "classes.*.alloy: array",
+    "classes.*.alloy[]: array",
+    "classes.*.alloy[][]: number",
     "classes.*.cls: string",
     "classes.*.desecrated: array",
     "classes.*.desecrated[]: array",
