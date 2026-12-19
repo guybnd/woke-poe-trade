@@ -18,7 +18,7 @@
             : (config.hotkey ? `Re-reads the screen while a panel below is open. Same as a left-click on the dock icon, or ${config.hotkey}.` : 'Re-reads the screen while a panel below is open. Same as a left-click on the dock icon.') }}</span>
         </div>
         <ol :class="$style.steps">
-          <li><span :class="$style.n">1</span><div>Open the <b>Runeshape Combinations</b> panel in game.<template v-if="watching"> Marks appear on their own, no key needed.</template></div></li>
+          <li><span :class="$style.n">1</span><div>Open the <b>Expedition Combinations</b> panel in game.<template v-if="watching"> Marks appear on their own, no key needed.</template></div></li>
           <li>
             <span :class="$style.n">2</span>
             <div>

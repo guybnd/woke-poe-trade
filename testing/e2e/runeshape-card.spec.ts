@@ -15,7 +15,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
   await expect(card.getByTestId('runeshape-watch')).toHaveText(/Watch/)
   await expect(card).toContainText('Same as a left-click on the dock icon')
-  await expect(card).toContainText('Open the Runeshape Combinations panel in game.')
+  await expect(card).toContainText('Open the Expedition Combinations panel in game.')
   await expect(card).toContainText('reads the panel once (OCR)')
   await expect(card).toContainText('or right-click it')
   await expect(card).toContainText('also rates Island Rumours')
@@ -26,6 +26,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   }
   await expect(card).toContainText('Taking to the next Remnant')
   await expect(card).not.toContainText('Carried this run')
+  await expect(card).not.toContainText('Runeshape')
   for (const name of ['Opulent', 'Power', 'Rebirth']) await expect(card).toContainText(name)
   await overlay.snap('expedition solver card off')
 })
