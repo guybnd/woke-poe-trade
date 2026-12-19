@@ -39,6 +39,35 @@ history:
     date: '2026-12-19T18:22:25.070Z'
     selfAttested: true
     id: c-2026-12-19t18-22-25-070z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR #1745 (Market and trade tools polish, WOKEPOET-1108): CI measures All
+      JS at 7143.8 KB against master's 7104.8 KB, so this PR adds about 39 KB.
+      It is the largest of the polish PRs because it covers six tools (26
+      picks): Market, Trades, Trade searches, Flips, Stacked decks and Trade
+      allowance. It also adds two shared parts, WAgeDot and WStatStrip.
+
+
+      JS loaded at startup is 1740 KB, against roughly 1735 KB on master, inside
+      its 1850 budget. The few KB come from the dock-card cues and the allowance
+      card that load at startup.
+
+
+      All four perf counts pass, as does every time measured. Unit tests, lint
+      and types pass, as do e2e shards 2–4. Shard 1's only failure was a spec
+      matching an old hover, which is fixed in the latest push.
+
+
+      The PR is not merged and its picks are not trimmed. It waits on Guy's
+      budget decision. With #1742, #1743 and #1744 added, the polish PRs come to
+      about 7180 KB, so 7200 still fits, though with only about 20 KB to spare.
+
+
+      https://github.com/guybnd/woke-poe-trade/pull/1745
+    date: '2026-12-19T18:24:28.766Z'
+    selfAttested: true
+    id: c-2026-12-19t18-24-28-766z
 ---
 > **TL;DR:** Master is already over the All JS perf budget (7104.8 KB of 7100), so every open PR fails that check. The polish passes add more. Proposal: raise `bundle.allJs` to **7200 KB**.
 
