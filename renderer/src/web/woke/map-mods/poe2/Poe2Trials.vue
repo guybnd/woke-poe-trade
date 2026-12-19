@@ -8,7 +8,7 @@
       <WField v-model="search" type="search" icon="fas fa-search" placeholder="Find a trial modifier or affliction" class="flex-1" />
     </div>
     <div :class="$style.list" class="w-scroll" data-no-item-tip="Trial modifier and affliction names, not items">
-      <MapLoadState v-if="!file" :failed="failed" what="the trial modifiers" :data-testid="failed ? 'poe2-trials-failed' : undefined" @retry="load" />
+      <MapLoadState v-if="!file" :failed="failed" what="the trial modifiers" @retry="load" />
       <template v-else>
         <div :class="$style.groupHead">Trial of Chaos · {{ chaosRows.length }}</div>
         <div v-for="r in chaosRows" :key="r.key" :class="$style.row" data-poe2-trial-chaos :data-trial-key="r.key">
@@ -165,7 +165,8 @@ function pickMenu (e: MouseEvent, r: Row) {
 }
 
 // Saved even when it's the default (that's the top tier's rating; a saved one
-// covers every tier). Picking your own rating again clears it.
+// covers every tier). Picking your own rating again clears it: the menu's
+// Default does that.
 function rate (r: Row, x: TrialRating) {
   const s = props.state.trials
   s.ratings = withTrialRating(s.ratings, r.key, x)

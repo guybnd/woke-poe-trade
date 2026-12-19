@@ -255,6 +255,8 @@ function rewardOf (key: string, c: RewardKey): number | null {
 // A "Biggest" chip on the search card: list just that mod, so it can be unrated.
 function jumpTo (key: string) {
   filter.value = 'all'
+  // The search uses every tablet rating: show all tablet types, so the mod is listed.
+  if (tab.value === 'tablet') state.value.tablet.type = null
   search.value = modOf(key)?.lines[0] ?? key
 }
 function onlyOn (key: string): string {
@@ -321,6 +323,8 @@ const emptyText = computed(() => tab.value === 'waystone' ? 'Rate mods or set a 
 
 // The paste hotkey uses the open tab's search.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
+// Nothing left trimmed: leave the Trimmed list rather than strand it empty.
+watch(() => regex.value.dropped.length, n => { if (!n && filter.value === 'trimmed') filter.value = 'all' })
 watch(() => regex.value.text, (text) => {
   // Before the mod list is in, the search has no tokens to be unique against.
   if (!data.value) return

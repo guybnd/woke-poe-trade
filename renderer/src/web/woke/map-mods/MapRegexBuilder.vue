@@ -40,7 +40,7 @@
             <span class="w-dim">Sort</span>
             <WSelect :model-value="sortBy" :options="SORT_OPTIONS" title="Order the list by what each mod adds to a map"
               @update:model-value="sortBy = $event as SortKey" />
-            <template v-if="bonusFailed">
+            <template v-if="bonusFailed && !mapBonusData">
               <span :class="$style.failPill" data-testid="map-bonus-failed" title="The file with what each mod adds to a map didn't load"><i class="fas fa-exclamation-triangle" /> No reward numbers</span>
               <WButton size="sm" icon="fas fa-redo" @click="retryBonuses">Try again</WButton>
             </template>
@@ -74,9 +74,9 @@
                   <span v-for="c in NUM_COLS" :key="c" class="w-num" :class="$style.num" :data-bonus="c"
                     :style="{ opacity: shade(c, bonusRows[row.matcher].b[c]) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b[c] }}</span>
                   <span :class="[$style.num, $style.moreCol]" :title="moreTitle(bonusRows[row.matcher].b)" data-bonus="more">
-                    <template v-if="bonusRows[row.matcher].b.more.length">
-                      <WIcon v-bind="bonusIcon(bonusRows[row.matcher].b.more[0].kind, MORE_LABEL[bonusRows[row.matcher].b.more[0].kind])" size="sm" />
-                      <span class="w-num">+{{ bonusRows[row.matcher].b.more[0].pct }}</span>
+                    <template v-if="moreShown(bonusRows[row.matcher].b)">
+                      <WIcon v-bind="bonusIcon(moreShown(bonusRows[row.matcher].b)!.kind, MORE_LABEL[moreShown(bonusRows[row.matcher].b)!.kind])" size="sm" />
+                      <span class="w-num">+{{ moreShown(bonusRows[row.matcher].b)!.pct }}</span>
                     </template>
                     <span v-else class="w-faint">·</span>
                   </span>
@@ -106,7 +106,7 @@
           :highlight="tabOptions.highlight" :highlight-options="HIGHLIGHT_OPTIONS" highlight-title="Which maps the search lights up in the stash"
           :auto-trim="tabOptions.autoTrim" trim-title="When the search is too long, leave out wanted mods first, then avoided mods that aren't in a preset, longest first"
           :empty-text="emptyText" :library="LIBRARY_NAME[mode]" :default-name="`${LIBRARY_NAME[mode]}: ${profile.name || 'Unnamed'}`"
-          :paste-key="config.regexHotkey"
+          :paste-key="mode === 'maps' ? config.regexHotkey : null"
           @highlight="setSearchOption(profile, mode, { highlight: $event })"
           @trim="setSearchOption(profile, mode, { autoTrim: $event })"
           @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
@@ -208,9 +208,10 @@ const MIN_KEYS: MinStat[] = ['quantity', 'rarity', 'packSize', 'currency', 'scar
 // mods polish 2026-12-19), with the juice score's own help.
 const REWARDS_HELP = 'What you want from a map.\n' +
   '- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n' +
-  '- The [[Alt + M]] map check card ticks or crosses each minimum; the stash search lights only maps that meet them.\n' +
-  '- **Must meet every / any one**: a map must meet all the minimums you set, or just one of them.\n' +
-  '- **Juice score**: the [[Alt + M]] card scores each map from 0 to 100 on how rewarding it is, and the squares set how much each stat counts. Atlas drops, item rarity and pack size are weighed against each other; the More rows add on top. No squares lit: the score ignores the stat. Click a square to set it; click the last lit one to lower it. This changes only the score, never the search.'
+  '- **Must meet every / any one**: all the minimums you set, or just one of them.\n' +
+  '- The [[Alt + M]] card ticks each minimum; the stash search lights only maps that meet them.\n' +
+  '- **Juice score**: the [[Alt + M]] card scores maps 0 to 100; the squares set how much each stat counts. None lit: ignored.\n' +
+  '- Click a square to set it, the last lit one to lower it. The score never changes the search.'
 // Juice weight squares: each is half a point, four make the 2× maximum.
 const PIP_STEP = 0.5
 const PIPS = [1, 2, 3, 4]
@@ -397,8 +398,14 @@ const colMax = computed(() => {
 function shade (c: typeof NUM_COLS[number], v: number): number {
   return Math.round((0.45 + 0.55 * v / colMax.value[c]) * 100) / 100
 }
+// The More cell shows one bonus: the one the list is sorted by, else the first.
+function moreShown (b: RowBonus): RowBonus['more'][number] | undefined {
+  return b.more.find(x => x.kind === sortBy.value) ?? b.more[0]
+}
 function moreTitle (b: RowBonus): string {
-  return b.more.length ? b.more.map(x => `${x.t17 ? 'T17 mod: ' : ''}+${x.pct}% more ${MORE_LABEL[x.kind]}`).join('\n') : 'No more-X bonus'
+  const first = moreShown(b)
+  const list = first ? [first, ...b.more.filter(x => x !== first)] : []
+  return list.length ? list.map(x => `${x.t17 ? 'T17 mod: ' : ''}+${x.pct}% more ${MORE_LABEL[x.kind]}`).join('\n') : 'No more-X bonus'
 }
 const bonusFailed = mapBonusFailed
 function retryBonuses () {
@@ -410,6 +417,8 @@ function jumpTo (matcher: string) {
   filter.value = 'all'
   search.value = matcher
 }
+// Nothing left trimmed: leave the Trimmed list rather than strand it empty.
+watch(() => regex.value.dropped.length, n => { if (!n && filter.value === 'trimmed') filter.value = 'all' })
 
 // Keep the stored text in sync so the paste hotkey uses the latest map regex.
 let pushTimer: ReturnType<typeof setTimeout> | undefined

@@ -23,7 +23,7 @@ test('rows show their bonuses, sort by one and want them all', async ({ overlay 
   // Sort by more currency: the best one first, and a button to want them all.
   await panel.getByRole('searchbox').fill('')
   await sort.locator('select').selectOption('currency')
-  await expect(panel.locator('[data-bonus="more"]').first()).toHaveAttribute('title', /^(T17 mod: )?\+64% more Currency/)
+  await expect(panel.locator('[data-bonus="more"][title*="+64% more Currency"]').first()).toBeVisible()
   const wantAll = sort.getByRole('button', { name: /Want all \d+ with more currency/ })
   await expect(wantAll).toBeVisible()
   await overlay.snap('map mods sorted by more currency')

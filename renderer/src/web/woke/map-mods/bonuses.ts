@@ -54,9 +54,12 @@ export const mapBonusData = shallowRef<MapBonusData | null>(null)
 export const mapBonusFailed = shallowRef(false)
 
 let job: Promise<MapBonusData | null> | null = null
+// A read in flight when the data changes is dropped: read again, or the tab
+// would wait for it forever.
 onSharedDataChange(() => {
+  const was = job
   job = null
-  if (mapBonusData.value) loadMapBonuses().catch(() => {})
+  if (was || mapBonusData.value) loadMapBonuses().catch(() => {})
 })
 export function loadMapBonuses (): Promise<MapBonusData | null> {
   if (!job) {

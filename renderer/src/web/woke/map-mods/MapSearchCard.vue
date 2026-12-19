@@ -6,7 +6,6 @@
   <section :class="$style.card">
     <div :class="$style.head">
       <span class="w-group-label" style="padding: 0;">Stash search</span>
-      <span class="flex-1" />
       <WSegmented :model-value="highlight" :options="highlightOptions" :title="highlightTitle"
         @update:model-value="emit('highlight', $event as 'good' | 'bad')" />
     </div>
@@ -62,8 +61,8 @@
     </template>
     <div v-else :class="$style.actions">
       <WButton size="sm" variant="primary" :icon="copied ? 'fas fa-check' : 'far fa-copy'" :disabled="!text" @click="copy">Copy</WButton>
-      <WButton size="sm" icon="fas fa-search" :disabled="!text" title="Type it into the open stash's search box" @click="paste">
-        Paste in stash<WKbd v-if="pasteKey" :keys="pasteKey" :class="$style.kbd" />
+      <WButton size="sm" icon="fas fa-search" :disabled="!text" title="Paste in stash: type it into the open stash's search box" @click="paste">
+        Paste<WKbd v-if="pasteKey" :keys="pasteKey" :class="$style.kbd" />
       </WButton>
       <WButton size="sm" variant="ghost" icon="far fa-bookmark" :disabled="!text" title="Keep this search in the Regex library" @click="startSave">Save…</WButton>
       <span class="flex-1" />
@@ -172,7 +171,9 @@ watch(() => [props.text, props.library], () => { naming.value = false })
 
 <style module>
 .card { display: flex; flex-direction: column; gap: 7px; padding: 10px var(--w-pad); }
-.head { display: flex; align-items: center; gap: 8px; }
+/* The label over the highlight switch: side by side they overflow the
+   narrow right pane (PoE 2's "Waystones to run / to skip"). */
+.head { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
 .box {
   display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 4px; border-radius: var(--w-r-sm);
   background: var(--w-well, var(--w-panel)); border: 1px solid var(--w-well-line, var(--w-line)); box-shadow: var(--w-well-shadow, none);
@@ -195,7 +196,7 @@ button.pill:hover { color: var(--w-fg); border-color: var(--w-line-strong); }
 .pillText { max-width: 13em; }
 .pill.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); background: color-mix(in srgb, var(--w-warn) 10%, transparent); }
 .pill.down { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 50%, transparent); background: color-mix(in srgb, var(--w-down) 12%, transparent); }
-.actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.actions { display: flex; align-items: center; gap: 6px; }
 .kbd { margin-left: 6px; }
 .trim {
   width: 26px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center;

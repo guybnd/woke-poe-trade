@@ -76,13 +76,11 @@ const shown = computed(() => props.full ? entries.value.slice().reverse() : rece
 
 probeOcr()
 
-const HOW_IT_WORKS = 'Start a scan, then hover your maps: each gets a verdict from this build\'s ratings.\n' +
-  '- It reads the tooltip of the map under your mouse, so no key press is needed per map.\n' +
-  '- It re-reads when the tooltip changes, so rerolling a map updates the verdict.\n' +
-  '- **Roll**, for long reroll sessions: hover the map first, and it reads only that box (faster) until you stop.\n' +
-  '- It reads once the cursor rests on a map, and stops after 3 minutes with nothing to read.\n' +
-  '- **?** instead of Safe: some lines weren\'t clear. Use the map check hotkey for an exact read.\n' +
-  '- Verdicts use this window\'s active build.\n\n' +
+const HOW_IT_WORKS = 'Start a scan, then hover your maps: each gets a verdict from this window\'s active build.\n' +
+  '- It reads the tooltip under your mouse once the cursor rests, and again when it changes, so rerolls update.\n' +
+  '- **Roll**: hover the map first; it reads only that box (faster) until you stop.\n' +
+  '- It stops after 3 minutes with nothing to read.\n' +
+  '- **?** instead of Safe: some lines weren\'t clear. Use the map check hotkey for an exact read.\n\n' +
   'Needs Windows and the OCR files. Keys are in Settings › Map mods.'
 
 const clearBtn = shallowRef<HTMLElement | null>(null)
@@ -107,7 +105,7 @@ function clear () {
 .tile:hover { border-color: color-mix(in srgb, var(--w-accent) 50%, var(--w-line)); }
 .tile:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 1px; }
 .tileOn { border-color: var(--w-accent); background: color-mix(in srgb, var(--w-accent) 12%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--w-accent) 30%, transparent); }
-.art { font-size: 20px; color: var(--w-accent); }
+.art { font-size: var(--w-fs-xl); color: var(--w-accent); }
 .tname { font-weight: 600; }
 .what { font-size: var(--w-fs-xs); color: var(--w-dim); }
 .mark { font-size: var(--w-fs-xs); color: var(--w-up); }

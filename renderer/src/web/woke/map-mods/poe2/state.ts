@@ -93,7 +93,9 @@ export const waystoneData = shallowRef<WaystoneData | null>(null)
 // The last read of the file failed (cleared when a read works).
 export const waystoneFailed = shallowRef(false)
 let job: Promise<WaystoneData | null> | null = null
-onSharedDataChange(() => { job = null })
+// A read in flight when the data changes is dropped: read again, or the tab
+// would wait for it forever.
+onSharedDataChange(() => { const was = job; job = null; if (was) loadWaystoneData().catch(() => {}) })
 
 export function loadWaystoneData (): Promise<WaystoneData | null> {
   if (!job) {

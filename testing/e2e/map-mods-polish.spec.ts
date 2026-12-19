@@ -38,7 +38,8 @@ test('PoE 1: Planner loading failure offers Try again', async ({ overlay }) => {
   await expect(panel.getByTestId('map-mods-load-failed')).toBeVisible()
   fail = false
   await panel.getByTestId('map-mods-load-failed').getByRole('button', { name: 'Try again' }).click()
-  await expect(panel.getByTestId('map-planner')).toBeVisible()
+  await expect(panel.getByTestId('map-mods-load-failed')).toHaveCount(0)
+  await expect(panel.getByTestId('map-planner').getByRole('row', { name: /of Defiance/ })).toBeVisible()
 })
 
 test('PoE 2: a failed waystone file says so and Try again loads it', async ({ overlay }) => {
@@ -76,7 +77,10 @@ test('PoE 2: reward columns, the minimums lock chip and Save into the Regex libr
   await card.getByRole('button', { name: 'Waystones to run' }).click()
   await expect(panel.getByTestId('poe2-mins-skip-note')).toHaveCount(0)
 
-  // The search saves into the Regex library, under Waystones.
+  // The search saves into the Regex library, under Waystones (a minimum
+  // gives a fresh profile a search).
+  await panel.getByTestId('poe2-waystone-mins').locator('input').first().fill('40')
+  await expect(card.locator('code')).not.toContainText('Rate mods')
   await card.getByRole('button', { name: /Save…/ }).click()
   const name = card.getByLabel('Name in the Regex library')
   await name.fill('My waystones')
@@ -89,7 +93,9 @@ test('PoE 2: reward columns, the minimums lock chip and Save into the Regex libr
 
 test('PoE 2: a search too long is trimmed, and the trimmed chip lists what was left out', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  const ratings = Object.fromEntries(WAYSTONE_MODS.map(m => [m.lines[0], 'deadly']))
+  // Every mod wanted or avoided by turns: too long for the box, so Trim to fit
+  // (on by default) leaves some out.
+  const ratings = Object.fromEntries(WAYSTONE_MODS.map((m, i) => [m.lines[0], i % 2 ? 'deadly' : 'good']))
   await overlay.boot({
     game: 'poe2',
     overlayActive: true,
