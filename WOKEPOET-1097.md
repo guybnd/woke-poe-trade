@@ -26,11 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T14:18:03.554Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:44:59.150Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t14-44-59-150z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:18:03.554Z'
-  expiresAt: '2026-12-19T15:02:53.492Z'
+  expiresAt: '2026-12-19T15:14:59.606Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1732'
 ---
 > **TL;DR** Build Guy's seven Settings polish picks (all A) in one PR, PoE 1 and PoE 2.
 
