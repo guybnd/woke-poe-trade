@@ -14,8 +14,9 @@ async function openCard (overlay: Overlay) {
   const dismiss = overlay.page.getByRole('button', { name: 'Dismiss' })
   if (await dismiss.first().isVisible()) await dismiss.first().click()
   await expect(async () => {
-    await overlay.page.mouse.move(5, 500)
-    await icon.hover()
+    // The hover zones follow the game's mouse (main's hook), not the page's.
+    await overlay.moveMouse(5, 500)
+    await overlay.hoverDockIcon('runeshape-scan')
     await expect(icon.getByTestId('runeshape-card')).toBeVisible({ timeout: 1500 })
   }).toPass({ timeout: 20_000 })
   return icon
@@ -24,7 +25,7 @@ async function openCard (overlay: Overlay) {
 const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'hide', wmFlags: ['invisible-on-blur'], hotkey: null, scanHotkey: 'Alt + Q', keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G', iconOn: true }
 
 test('PoE 2: the card says what each key does, shows the marks legend and the list', async ({ overlay }) => {
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...WIDGET, carried: ['opulent', 'power', 'rebirth'] }], overlayActive: true })
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...WIDGET, carried: ['opulent', 'power', 'rebirth'] }] })
   // The card opens with the mouse on the icon (a click opens the full window).
   const icon = await openCard(overlay)
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
