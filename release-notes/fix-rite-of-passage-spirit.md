@@ -1,0 +1,1 @@
+- Price check (PoE 2): unique charms such as Rite of Passage show their rolled line (which Spirit, and for how long), so the search can ask for the Spirit you have.

@@ -56,7 +56,9 @@ function gamePresets (
     (item.category === ItemCategory.Tincture && item.rarity !== ItemRarity.Unique) ||
     (item.category === ItemCategory.SanctumRelic && item.rarity !== ItemRarity.Unique) ||
     (item.category === ItemCategory.Idol && item.rarity !== ItemRarity.Unique) ||
-    item.category === ItemCategory.Charm ||
+    // A unique charm (Rite of Passage) prices by its rolled line, so it takes
+    // the unique path like a unique flask; the exact path keeps only implicits.
+    (item.category === ItemCategory.Charm && item.rarity !== ItemRarity.Unique) ||
     item.category === ItemCategory.Map ||
     item.category === ItemCategory.MemoryLine ||
     item.category === ItemCategory.Invitation ||
