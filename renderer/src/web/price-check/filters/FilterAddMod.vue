@@ -36,7 +36,7 @@
             <i :class="mod.disabled ? 'far fa-square' : 'fas fa-check-square'" />
           </button>
           <span class="w-add-kind" :title="kindTitle(mod.kind)">{{ kindLabel(mod.kind) }}</span>
-          <span class="w-add-text" :class="`w-poe-k-${mod.kind}`">{{ mod.statRef }}</span>
+          <span class="w-add-text" :class="`w-poe-k-${mod.kind}`" :title="mod.kind === 'rune' ? augmentTip(mod.statRef, category, g.type === 'not') : undefined">{{ mod.statRef }}</span>
           <template v-if="isWeighted(g.type)">
             <span class="w-add-times">×</span>
             <input class="w-roll-input w-add-num w-add-weight" type="number" placeholder="1" aria-label="Weight"
@@ -52,13 +52,13 @@
         <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
           Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="groups.length > 1" :map="map"
+        <AddModSearch v-if="groups.length > 1" :map="map" :category="category"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
     <div class="w-add-main">
       <!-- With several groups each has its own add line (the first too), so this one goes. -->
-      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" @add="add($event, groups[0])" />
+      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" :category="category" @add="add($event, groups[0])" />
       <button type="button" class="w-add-newgroup" data-add-group
         title="Another group, like the trade site's: Not, Count, Weighted sum…"
         @click="newGroup">+ group</button>
@@ -72,6 +72,7 @@ import { STAT_BY_REF_V2 } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, ItemFilters } from './interfaces'
 import { ADD_KINDS, AddHit, addedModFrom } from '@/web/woke/price-insight/add-mod-search'
+import { augmentTip } from '@/web/woke/price-insight/augment-runes'
 import { GROUP_TYPES, addGroup, addedGroupsOf, addedShown, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
 import { hostRequest } from '@/web/woke/shared/host'
 import AddModSearch from './AddModSearch.vue'
@@ -152,16 +153,20 @@ function dropGroup (id: number) {
   if (menuFor.value === id) menuFor.value = null
 }
 
-function add ({ entry: e, kind: k }: AddHit, g: AddedGroup) {
+function add ({ entry: e, kind: k, rune }: AddHit, g: AddedGroup) {
   if (!props.filters.addedMods) props.filters.addedMods = []
   const list = props.filters.addedMods
   // Adding one already in this group just ticks it again.
   const had = list.find(m => m.statRef === e.ref && m.kind === k && groupOfMod(m, groups.value) === g.id)
   if (had) {
     had.disabled = false
+    // Another tier of the same rune: its value is the new min.
+    if (rune?.value != null && g.type !== 'not') had.min = rune.value
   } else {
     const mod = addedModFrom(e, k, { group: STAT_BY_REF_V2(e.ref), category: props.category })
     if (g.id !== groups.value[0].id) mod.group = g.id
+    // Found by a rune's name: at least what that rune gives (a Not group leaves the range blank).
+    if (rune?.value != null && g.type !== 'not') mod.min = rune.value
     list.push(mod)
   }
   // The row's min, ready to type.
@@ -300,6 +305,9 @@ watch(weightedCount, async (n, was) => {
 .w-add-opt { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; cursor: pointer; }
 .w-add-opt-text { flex: 1; min-width: 0; }
 .w-add-opt-kind { flex: none; font-size: max(var(--w-fs-xs), .7em); color: var(--w-dim); }
+/* A rune or soul core found by its name: its icon, its name lit, then the line it gives. */
+.w-add-opt-icon { width: 1.5em; height: 1.5em; flex: none; align-self: center; object-fit: contain; }
+.w-add-opt-rune { color: var(--w-gold-hi, var(--w-fg)); }
 .w-add-opt.sel { background: linear-gradient(90deg, rgba(175, 140, 80, .28), rgba(175, 140, 80, .06)); }
 .w-add-none { padding: 3px 8px; color: var(--w-dim); font-style: italic; }
 .w-add-foot {

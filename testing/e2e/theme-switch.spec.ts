@@ -9,7 +9,7 @@ test('the rail layout popup switches the theme', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true })
   const rail = overlay.widget('menu').locator('.w-surface').first()
   await rail.hover()
-  await overlay.widget('menu').getByRole('button', { name: 'Rail layout and size', exact: true }).click()
+  await overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size', exact: true }).click()
   const row = page.locator('[data-rail-theme]')
   // One shared list: the game look with PoE 1's or PoE 2's art first, then the themes.
   await expect(row.getByRole('button')).toHaveText(['PoE 1', 'PoE 2', 'Hybrid', 'Native', 'Modern', 'Classic'])

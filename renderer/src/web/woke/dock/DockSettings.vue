@@ -14,7 +14,7 @@
     <w-setting-row label="Peek" hint="An icon grows into one line for 5 seconds when something happens: new zone, live search hit, map counted (with the glance bar off).">
       <w-toggle v-model="dock.peeks" />
     </w-setting-row>
-    <w-setting-row label="What's new after updates" hint="Off: no What's new icon, no NEW seals in All tools, no count on the rail.">
+    <w-setting-row label="What's new after updates" hint="Off: no What's new icon, no New seals in All tools, no count on the toolbar.">
       <w-toggle :model-value="!newsIsOff(woke)" @update:model-value="setNewsOff(woke, !$event)" />
     </w-setting-row>
     <w-setting-row label="Tips" hint="A short line for a key or click you might not know.

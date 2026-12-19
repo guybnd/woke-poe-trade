@@ -36,7 +36,7 @@ test('own app colours restyle the frame and leave the tool panels alone', async 
   await page.keyboard.press('Escape')
   const rail = overlay.widget('menu').locator('.w-surface').first()
   await rail.hover()
-  await overlay.widget('menu').getByRole('button', { name: 'Rail layout and size', exact: true }).click()
+  await overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size', exact: true }).click()
   await expect(page.locator('[data-rail-theme]')).toBeVisible()
   expect(await accentOf(page, '[data-rail-theme]')).toBe('#ac82e8')
   await overlay.snap('app colours rail popup')

@@ -524,7 +524,14 @@
    "renderer/src/web/woke/settings/",
    "renderer/src/web/woke/setup/",
    "renderer/src/web/woke/ui/WSettingRow.vue",
-   "renderer/src/web/woke/ui/SizeSettings.vue"
+   "renderer/src/web/woke/ui/SizeSettings.vue",
+   "renderer/src/web/woke/ui/poe-frame.css"
+  ],
+  "shell-polish.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/tab-bar/TabBar.vue",
+   "renderer/src/web/woke/ui/mouse-glyph.ts",
+   "renderer/src/web/woke/ui/title-tip.ts"
   ],
   "table-keys.spec.ts": [
    "renderer/src/web/woke/market/",
@@ -715,6 +722,12 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
+  ],
+  "price-check-augment.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
   ],
   "price-check-bulk.spec.ts": [
    "renderer/src/parser/",

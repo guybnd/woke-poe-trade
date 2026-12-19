@@ -4,6 +4,7 @@ import type { Stat, StatOrGroup } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { testItemCategory } from '@/parser/stat-translations'
 import type { AddedMod, AddedModKind } from '@/web/price-check/filters/interfaces'
+import type { RuneLine } from './augment-runes'
 
 export const ADD_KINDS: ReadonlyArray<{ kind: AddedModKind, label: string, title: string }> = [
   { kind: 'pseudo', label: 'Pseudo', title: 'The trade site\'s pseudo total: counts the mod wherever it is on the item' },
@@ -11,7 +12,9 @@ export const ADD_KINDS: ReadonlyArray<{ kind: AddedModKind, label: string, title
   { kind: 'implicit', label: 'Implicit', title: 'Implicit modifier' },
   { kind: 'crafted', label: 'Crafted', title: 'Bench craft' },
   { kind: 'fractured', label: 'Fractured', title: 'Fractured modifier' },
-  { kind: 'enchant', label: 'Enchant', title: 'Enchantment' }
+  { kind: 'enchant', label: 'Enchant', title: 'Enchantment' },
+  // PoE 2 only (no PoE 1 stat has a rune id). Typing a rune's name finds its line too.
+  { kind: 'rune', label: 'Augment', title: 'A line from a rune or soul core in the item\'s sockets' }
 ]
 
 // A map's mods are area mods (Guy, 2026-11-24): "Add a mod" on a map offers only the
@@ -28,6 +31,8 @@ export type AddFilter = AddedModKind | 'all'
 export interface AddHit {
   entry: AddEntry
   kind: AddedModKind
+  /** Found by a rune's or soul core's name: what it gives on this gear. */
+  rune?: RuneLine
 }
 
 export interface AddEntry {
@@ -83,9 +88,11 @@ function words (query: string): string[] {
 // Every typed word must appear. Words matched at a word start rank first,
 // then the shorter text (the plain mod before its rarer variants). With every
 // kind, each matching mod lists its kinds in chip order, pseudo first.
-export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12): AddHit[] {
+export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = []): AddHit[] {
   const ws = words(query)
   if (!ws.length) return []
+  // A rune's or soul core's name ("iron rune") first: its line on this gear, as an Augment row.
+  const byName = (filter === 'all' || filter === 'rune') ? runeHits(index, ws, runes) : []
   const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const starts = ws.map(w => new RegExp(`(^|[^a-z0-9])${esc(w)}`))
   const hits: Array<{ e: AddEntry, score: number }> = []
@@ -104,7 +111,7 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   const lead = (e: AddEntry) => (filter === 'all' && e.ids.pseudo) ? 0 : 1
   hits.sort((a, b) => a.score - b.score || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
     a.e.ref.length - b.e.ref.length || a.e.ref.localeCompare(b.e.ref))
-  const out: AddHit[] = []
+  const out: AddHit[] = byName.slice(0, limit)
   for (const { e } of hits) {
     const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => e.ids[k]) : [filter]
     for (const kind of kinds) {
@@ -115,11 +122,29 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   return out
 }
 
+function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly RuneLine[]): AddHit[] {
+  if (!runes.length) return []
+  const byRef = new Map<string, AddEntry>()
+  for (const e of index) if (e.ids.rune && !e.inverted) byRef.set(e.ref, e)
+  const out: AddHit[] = []
+  for (const r of runes) {
+    const name = r.rune.toLowerCase()
+    if (!ws.every(w => name.includes(w))) continue
+    const entry = byRef.get(r.ref)
+    if (entry) out.push({ entry, kind: 'rune', rune: r })
+  }
+  // The plain rune before its Lesser, Greater and Perfect tiers, then by name.
+  return out.sort((a, b) => a.rune!.rune.length - b.rune!.rune.length || a.rune!.rune.localeCompare(b.rune!.rune))
+}
+
 // How many matches each kind has, for the chips.
-export function kindCounts (index: readonly AddEntry[], query: string): Record<AddFilter, number> {
-  const out = { all: 0, pseudo: 0, explicit: 0, implicit: 0, crafted: 0, fractured: 0, enchant: 0 }
+export function kindCounts (index: readonly AddEntry[], query: string, runes: readonly RuneLine[] = []): Record<AddFilter, number> {
+  const out = { all: 0, pseudo: 0, explicit: 0, implicit: 0, crafted: 0, fractured: 0, enchant: 0, rune: 0 }
   const ws = words(query)
   if (!ws.length) return out
+  const named = runeHits(index, ws, runes).length
+  out.rune += named
+  out.all += named
   for (const e of index) {
     if (!ws.every(w => e.hay.includes(w))) continue
     for (const k of Object.keys(e.ids) as AddedModKind[]) { out[k]++; out.all++ }

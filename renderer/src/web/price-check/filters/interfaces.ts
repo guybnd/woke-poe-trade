@@ -123,7 +123,8 @@ export interface ItemFilters {
 }
 
 // The trade site's kinds an added mod can be searched as. `pseudo` is the total.
-export type AddedModKind = 'pseudo' | 'explicit' | 'implicit' | 'crafted' | 'fractured' | 'enchant'
+// rune: PoE 2's Augment lines (a socketed rune or soul core), trade ids rune.stat_*.
+export type AddedModKind = 'pseudo' | 'explicit' | 'implicit' | 'crafted' | 'fractured' | 'enchant' | 'rune'
 
 // woke: a farming template's Not mods the map hasn't got, searched as Not while
 // its "Exclude my bad mods" chip is on (map-mods/farm-templates.ts).

@@ -194,7 +194,7 @@ export default defineComponent({
     function hideWithUndo () {
       const wmId = props.config.wmId
       hide()
-      toast('Window hidden. Open it again from its icon or the launcher.', {
+      toast('Window hidden. Open it again from its icon or All tools.', {
         ms: 10000,
         undo: () => {
           const all = wm.widgets.value

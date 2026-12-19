@@ -192,6 +192,8 @@
 #price-window.w-poe .w-poe-k-local { color: var(--w-r-normal); }
 #price-window.w-poe .w-poe-k-pseudo { color: var(--w-mod-pseudo); }
 #price-window.w-poe .w-poe-k-enchant { color: var(--w-mod-enchant); }
+/* PoE 2's Augment lines (runes, soul cores) wear the game's rune-line colour. */
+#price-window.w-poe .w-poe-k-rune { color: var(--w-mod-enchant); }
 #price-window.w-poe .w-poe-k-implicit,
 #price-window.w-poe .w-poe-k-explicit { color: var(--w-r-magic); }
 #price-window.w-poe .w-poe-k-crafted { color: var(--w-mod-crafted); }

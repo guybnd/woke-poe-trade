@@ -10,15 +10,18 @@
         @keydown="onKey">
     </div>
     <div v-if="open" class="w-add-drop" role="listbox" @mousedown.prevent>
-      <div class="w-add-chips">
+      <div class="w-add-chips" data-layout-ok="the kinds are a filter list: in a narrow window they take a second line rather than cut a kind off">
         <button v-for="k in CHIPS" :key="k.kind" type="button" tabindex="-1"
           :class="{ on: k.kind === kind, none: !counts[k.kind] }" :title="k.title"
           :data-add-kind="k.kind"
           @click="pickKind(k.kind)">{{ k.label }}</button>
       </div>
-      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref" role="option" :aria-selected="i === sel"
+      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref + '|' + (h.rune ? h.rune.rune : '')" role="option" :aria-selected="i === sel"
         class="w-add-opt" :class="[`w-poe-k-${h.kind}`, { sel: i === sel }]"
-        @mouseenter="sel = i" @click="pick(h)"><span class="w-add-opt-text">{{ h.entry.ref }}</span><span
+        :data-add-rune="h.rune ? h.rune.rune : undefined"
+        @mouseenter="sel = i" @click="pick(h)"><img v-if="h.rune && h.rune.icon" class="w-add-opt-icon" :src="h.rune.icon" alt="" /><span
+          v-if="h.rune" class="w-add-opt-text"><span class="w-add-opt-rune" v-item-tip="{ name: h.rune.rune }">{{ h.rune.rune }}</span> · {{ h.rune.line }}</span><span
+          v-else class="w-add-opt-text">{{ h.entry.ref }}</span><span
           class="w-add-opt-kind">{{ kindOf(h.kind).label.toLowerCase() }}</span></div>
       <div v-if="!results.length" class="w-add-none">No {{ kind === 'all' ? '' : kindOf(kind).label.toLowerCase() + ' ' }}mod matches</div>
       <div class="w-add-foot"><span>Tab kind</span><span>↑↓ pick</span><span>Enter add</span></div>
@@ -28,11 +31,14 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { STATS_ITERATOR } from '@/assets/data'
+import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
+import type { ItemCategory } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
+import { runeLines } from '@/web/woke/price-insight/augment-runes'
 
 // All first and by default (Guy's call): every match, its kind on the line.
-const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string }>(), {
+// category: the item's, so a rune's name finds the line it gives on this gear.
+const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string, category?: ItemCategory }>(), {
   placeholder: 'Add a mod to search for…'
 })
 const emit = defineEmits<{ add: [hit: AddHit] }>()
@@ -40,7 +46,8 @@ const emit = defineEmits<{ add: [hit: AddHit] }>()
 // A map offers only map mods, so only the kinds a map has.
 const CHIPS = computed<ReadonlyArray<{ kind: AddFilter, label: string, title: string }>>(() => [
   { kind: 'all', label: 'All', title: 'Every kind, each on its own line' },
-  ...(props.map ? ADD_KINDS.filter(k => MAP_ADD_KINDS.includes(k.kind)) : ADD_KINDS)
+  // Augment is PoE 2's: PoE 1 has no augment sockets.
+  ...(props.map ? ADD_KINDS.filter(k => MAP_ADD_KINDS.includes(k.kind)) : ADD_KINDS.filter(k => k.kind !== 'rune' || isPoe2Data()))
 ])
 
 // Built on the first keystroke, shared by every window, rebuilt when the data reloads.
@@ -53,9 +60,11 @@ const wanted = ref<AddFilter>('all')
 const sel = ref(0)
 
 const open = computed(() => focused.value && query.value.trim() !== '')
-const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value))
+// Read on the first keystroke; none on a map or in PoE 1.
+const runes = computed(() => (open.value && !props.map && isPoe2Data()) ? runeLines(props.category) : [])
+const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value))
 const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
-const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value) : [])
+const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value) : [])
 watch([query, kind], () => { sel.value = 0 })
 
 function kindOf (k: AddFilter) {

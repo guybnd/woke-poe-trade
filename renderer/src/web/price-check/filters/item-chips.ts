@@ -42,7 +42,10 @@ export function itemChip (f: StatFilter): ItemChip {
     return { key: `skill_${f.text}`, kind: 'Skill', text: `Lv ${rollText(f)} ${name}`, full: `Grants Skill: Level ${rollText(f)} ${name}`, filter: f, itemTip: f.itemTip }
   }
   const line = f.roll ? f.text.replace('#', String(f.roll.value)) : f.text
-  return { key: `rune_${f.text}`, kind: f.tag === FilterTag.Enchant ? 'Rune' : '', text: shortLine(line), full: line, filter: f }
+  // An excluded rune line says Not (Guy's pick 2026-12-19, right-click Exclude it).
+  // Unticked as a row, it searches nothing: a plain rune chip again.
+  const kind = (f.not && !f.disabled) ? 'Not' : f.tag === FilterTag.Enchant ? 'Rune' : ''
+  return { key: `rune_${f.text}`, kind, text: shortLine(line), full: line, filter: f }
 }
 
 // The chip's words, short enough to sit on the header's line (Guy, 2026-12-17); the whole line is its hover text.

@@ -12,7 +12,9 @@
 // Vue) and never covers a WInfo card or the item tooltip (v-item-tip).
 //
 // `data-tip-keys="Ctrl + Enter"` on the element adds its shortcut under the
-// text as boxed keys, like WKbd. `data-tip-now` shows the card with no wait.
+// text as boxed keys, like WKbd. `data-tip-acts="click:Open|right:Menu"` adds
+// what each mouse gesture does as a glyph and a word (mouse-glyph.ts), instead
+// of a "Click: open" sentence. `data-tip-now` shows the card with no wait.
 //
 // Text cut short with "…" (text-overflow: ellipsis, as `.w-trunc` and
 // Tailwind's `truncate` do) and no title of its own shows its whole text the
@@ -27,6 +29,7 @@ import { watch } from 'vue'
 import { helpTip } from './help-tip'
 import { tip as gameTip } from './tooltip/tooltip'
 import { hotkeyParts, keyCap } from './key-label'
+import { MOUSE_GLYPHS, tipActs } from './mouse-glyph'
 import { tipZoom } from './popup-zoom'
 
 const COLD_MS = 450
@@ -42,14 +45,32 @@ const CARD_STYLE = [
   'line-height:1.45', 'white-space:pre-line', 'text-align:left', 'overflow-wrap:anywhere'
 ].join(';')
 const KEYS_STYLE = 'display:flex;gap:3px;margin-top:5px'
+const ACTS_STYLE = 'display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;color:var(--w-dim);font-size:var(--w-fs-xs)'
+const ACT_STYLE = 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap'
 const KBD_STYLE = [
   'font-family:var(--w-num)', 'font-size:var(--w-fs-xs)', 'line-height:calc(14px * var(--w-text-scale, 1))', 'padding:0 5px',
   'border:1px solid var(--w-line-strong)', 'border-bottom-width:2px', 'border-radius:var(--w-r-sm)', 'color:var(--w-fg)'
 ].join(';')
 
-// The card's content: the text, then the shortcut's keys if the element names one.
-export function fillTipCard (card: HTMLElement, text: string, keys: string | null) {
+// The card's content: the text, then the shortcut's keys if the element names
+// one, then what its mouse gestures do.
+export function fillTipCard (card: HTMLElement, text: string, keys: string | null, acts: string | null = null) {
   card.textContent = text.trim()
+  const gestures = tipActs(acts)
+  if (gestures.length) {
+    const row = card.ownerDocument.createElement('div')
+    row.setAttribute('style', ACTS_STYLE)
+    for (const g of gestures) {
+      const act = card.ownerDocument.createElement('span')
+      act.setAttribute('style', ACT_STYLE)
+      act.setAttribute('data-tip-act', g.act)
+      // Our own constant markup, then the word as text.
+      act.innerHTML = MOUSE_GLYPHS[g.act]
+      if (g.label) act.appendChild(card.ownerDocument.createTextNode(g.label))
+      row.appendChild(act)
+    }
+    card.appendChild(row)
+  }
   const parts = hotkeyParts(keys)
   if (!parts.length) return
   const row = card.ownerDocument.createElement('div')
@@ -118,7 +139,7 @@ export function installTitleTips (doc: Document = document): () => void {
       card.setAttribute('style', CARD_STYLE + ';visibility:hidden')
       doc.body.appendChild(card)
     }
-    fillTipCard(card, text, held.getAttribute('data-tip-keys'))
+    fillTipCard(card, text, held.getAttribute('data-tip-keys'), held.getAttribute('data-tip-acts'))
     // As big as the window the title is in (popup-zoom.ts). With CSS zoom,
     // left and top are in zoomed units.
     const scale = tipZoom(held)

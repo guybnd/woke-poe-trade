@@ -1,4 +1,10 @@
 <template>
+  <div v-if="host.props.headAction" :class="$style.acts">
+    <button type="button" class="w-focusable" :class="$style.act" :title="host.props.headAction.label" :aria-label="host.props.headAction.label"
+      v-bind="host.props.headAction.attr ? { [`data-${host.props.headAction.attr}`]: '' } : {}" @click="host.props.headAction.action()">
+      <i :class="host.props.headAction.icon" /> {{ host.props.headAction.label }}
+    </button>
+  </div>
   <SlotOut :entry="host" />
   <template v-for="ex in extras" :key="ex.key">
     <div :class="$style.extraHead"><ToolIcon :art="dockArt(ex.props)" :icon="dockIcon(ex.props)" :class="$style.extraIcon" /> {{ ex.props.title }}</div>
@@ -34,6 +40,10 @@ const SlotOut = defineComponent({
 </script>
 
 <style module>
+/* The card's head button (What's new: Dismiss all) lives in the dock head, which a pin doesn't show. */
+.acts { display: flex; justify-content: flex-end; padding: 2px var(--w-pad) 0; }
+.act { font-size: var(--w-fs-sm); color: var(--w-dim); background: none; border: 0; cursor: pointer; padding: 2px 4px; }
+.act:hover { color: var(--w-gold-hi, var(--w-text)); }
 .extraIcon { --w-icon-md: 14px; --w-fs-lg: var(--w-fs-caps); }
 .extraHead {
   display: flex;

@@ -54,7 +54,7 @@ describe('Add a mod', () => {
     expect(counts.pseudo).toBeGreaterThan(0)
     expect(counts.explicit).toBeGreaterThan(0)
     expect(counts.all).toBeGreaterThan(counts.pseudo)
-    expect(kindCounts(index, '')).toEqual({ all: 0, pseudo: 0, explicit: 0, implicit: 0, crafted: 0, fractured: 0, enchant: 0 })
+    expect(kindCounts(index, '')).toEqual({ all: 0, pseudo: 0, explicit: 0, implicit: 0, crafted: 0, fractured: 0, enchant: 0, rune: 0 })
   })
 
   it('searches for an added mod with the item, and only when ticked', () => {

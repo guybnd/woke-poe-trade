@@ -1,0 +1,1 @@
+- Icon row and toolbar: icons sit in the game's bag slots (PoE 2's own in PoE 2), counts share one badge, hover tips show mouse buttons and the tool's hotkey instead of sentences, hotkey problems show once on the Toolkit icon, and What's new's Dismiss all moves to its card head.

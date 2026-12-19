@@ -1,0 +1,1 @@
+- Price check (PoE 2): right-click a socketed rune's chip and pick Exclude it (or Alt + Click) to leave out listings with that rune line, and Add a mod now offers Augment lines, found by the line or by the rune or soul core's name ("iron rune"). Its hover names the runes that give the line.

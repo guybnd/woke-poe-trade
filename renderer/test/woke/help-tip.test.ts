@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { helpBlocks, helpParagraphs, helpPlain, helpTip, hideHelp, placeHelp, showHelp } from '@/web/woke/ui/help-tip'
 import { fillTipCard, placeAtPointer } from '@/web/woke/ui/title-tip'
+import { tipActs } from '@/web/woke/ui/mouse-glyph'
 
 const screen = { width: 1000, height: 600 }
 const card = { width: 300, height: 100 }
@@ -73,7 +74,8 @@ describe('fillTipCard', () => {
   class FakeEl {
     children: FakeEl[] = []
     attrs: Record<string, string> = {}
-    ownerDocument = { createElement: (tag: string) => new FakeEl(tag) }
+    ownerDocument = { createElement: (tag: string) => new FakeEl(tag), createTextNode: (t: string) => { const n = new FakeEl('#text'); n.textContent = t; return n } }
+    innerHTML = ''
     tag: string
     private text = ''
     constructor (tag: string) { this.tag = tag }
@@ -94,6 +96,34 @@ describe('fillTipCard', () => {
     fillTipCard(card as unknown as HTMLElement, 'Copy the name.', 'Ctrl + Shift + C')
     expect(card.children).toHaveLength(1)
     expect(card.children[0].children.map(k => [k.tag, k.textContent])).toEqual([['kbd', 'Ctrl'], ['kbd', 'Shift'], ['kbd', 'C']])
+  })
+  it('adds what each mouse gesture does as a glyph and a word, before the keys', () => {
+    const card = el('div')
+    fillTipCard(card as unknown as HTMLElement, 'Net worth', 'Alt + W', 'click:Open|right:Menu|wheel:Next number')
+    expect(card.textContent).toBe('Net worth')
+    expect(card.children).toHaveLength(2)
+    const acts = card.children[0].children
+    expect(acts.map(a => a.attrs['data-tip-act'])).toEqual(['click', 'right', 'wheel'])
+    expect(acts.map(a => a.children.map(c => c.textContent).join(''))).toEqual(['Open', 'Menu', 'Next number'])
+    expect(acts.every(a => a.innerHTML.startsWith('<svg'))).toBe(true)
+    expect(card.children[1].children.map(k => k.textContent)).toEqual(['Alt', 'W'])
+  })
+  it('shows a glyph alone when the gesture has no word', () => {
+    const card = el('div')
+    fillTipCard(card as unknown as HTMLElement, 'Minimize', null, 'dbl')
+    expect(card.children[0].children).toHaveLength(1)
+    expect(card.children[0].children[0].children).toHaveLength(0)
+  })
+})
+
+describe('tipActs', () => {
+  it('reads gestures in order, words optional, unknown ones dropped', () => {
+    expect(tipActs('drag:Move|dbl|right:Layout and size|hover:Nope|constructor:x')).toEqual([
+      { act: 'drag', label: 'Move' },
+      { act: 'dbl', label: '' },
+      { act: 'right', label: 'Layout and size' }
+    ])
+    expect(tipActs(null)).toEqual([])
   })
 })
 

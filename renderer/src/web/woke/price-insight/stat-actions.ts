@@ -246,8 +246,9 @@ export function provideStatActions (
     f.disabled = false
   }
 
+  // PoE 2's rune and soul core lines too (Guy's pick 2026-12-19): "Not" on the trade site's Augment line.
   const canExclude = (f: StatFilter) =>
-    f.tag === ModifierType.Explicit || f.tag === ModifierType.Fractured || f.tag === ModifierType.Crafted
+    f.tag === ModifierType.Explicit || f.tag === ModifierType.Fractured || f.tag === ModifierType.Crafted || f.origin === 'rune'
 
   function toggleExclude (f: StatFilter) {
     if (!canExclude(f)) return

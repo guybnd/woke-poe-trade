@@ -15,13 +15,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { copyText } from '../ui/copy'
-import { openSettingsPage } from './dock'
+import { openSettingsPage, wakeIcon } from './dock'
 import DockItem from './DockItem.vue'
 import type { DockMenuAction } from './dock'
-import { healthProblems, HOTKEY_PROBLEMS, problemSettingsPage } from './health'
+import { hasNewProblem, healthProblems, HOTKEY_PROBLEMS, problemSettingsPage } from './health'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 
 const hotkeys = useHotkeyHealth()
@@ -34,6 +34,12 @@ const lines = computed(() => {
   for (const [key, text] of healthProblems) out.push({ key, text })
   return out.map(l => ({ ...l, page: problemSettingsPage(l.key) }))
 })
+
+// A problem not shown yet this run brings the icon back, even dismissed and even
+// at start-up (DockItem's wake waits 20 s, which would hide start-up problems).
+// Dismissed for good stays dismissed: the Toolkit's menu doesn't offer it.
+const seen = new Set<string>()
+watch(() => lines.value.map(l => l.key), keys => { if (hasNewProblem(seen, keys)) wakeIcon('toolkit') }, { immediate: true })
 
 // The icon's right-click menu.
 const dockMenu = computed<DockMenuAction[]>(() => [

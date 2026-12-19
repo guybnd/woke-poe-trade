@@ -197,7 +197,7 @@ export const POE2_GUIDE: Record<string, MechanicGuide> = {
     kind: 'boss',
     gets: 'Every omen ranked by price, to pick at the altars, plus the King in the Mists fragments and keys.',
     when: ['You enter the Ritual boss area'],
-    gap: 'Ritual altars in maps log nothing, so the icon comes up only in the boss area. Open it from the launcher for altars.'
+    gap: 'Ritual altars in maps log nothing, so the icon comes up only in the boss area. Open it from All tools for altars.'
   },
   expedition: {
     kind: 'zone',
