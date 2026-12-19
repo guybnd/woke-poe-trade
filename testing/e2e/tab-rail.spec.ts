@@ -103,7 +103,7 @@ test('the launcher lists every tool, finds them, opens them and pins them', asyn
   await expect(page.getByText('Economy', { exact: true })).toBeVisible()
   await overlay.snap('launcher')
 
-  await page.getByRole('button', { name: 'Pin Challenges to the rail' }).click()
+  await page.getByRole('button', { name: 'Pin Challenges to the toolbar' }).click()
   await page.mouse.click(1500, 1300)
   await expect(box).toHaveCount(0)
   await expect(icon(overlay, 'Challenges')).toBeVisible()
@@ -202,7 +202,7 @@ test('Ctrl V with the launcher open and focus off its box closes the launcher', 
   await page.evaluate(t => navigator.clipboard.writeText(t), ITEM)
   await icon(overlay, 'All tools').click()
   const launcher = page.locator('[class*="launcher"]')
-  await launcher.getByRole('button', { name: 'Pin Challenges to the rail' }).click()
+  await launcher.getByRole('button', { name: 'Pin Challenges to the toolbar' }).click()
   await page.keyboard.press('Control+V')
   await expect(overlay.widget('price-check').locator('[data-scope-cycle]')).toBeVisible()
   await expect(launcher).toHaveCount(0)
@@ -252,11 +252,11 @@ test('right-clicking a tool that allows copies adds another one', async ({ overl
   await boot(overlay)
   await icon(overlay, 'All tools').click()
   const launcher = page.locator('[class*="launcher"]')
-  const before = await launcher.getByRole('button', { name: /Pin .* to the rail|Unpin .* from the rail/ }).count()
+  const before = await launcher.getByRole('button', { name: /Pin .* to the toolbar|Unpin .* from the toolbar/ }).count()
   await launcher.locator('[class*="_row_"]').filter({ hasText: 'Cheat sheets' }).click({ button: 'right' })
   await page.getByRole('button', { name: 'Add another copy' }).click()
   await icon(overlay, 'All tools').click()
-  await expect(launcher.getByRole('button', { name: /Pin .* to the rail|Unpin .* from the rail/ })).toHaveCount(before + 1)
+  await expect(launcher.getByRole('button', { name: /Pin .* to the toolbar|Unpin .* from the toolbar/ })).toHaveCount(before + 1)
 })
 
 test('a second Settings or Item search cannot be added', async ({ overlay }) => {
@@ -264,7 +264,7 @@ test('a second Settings or Item search cannot be added', async ({ overlay }) => 
   await boot(overlay)
   for (const name of ['Settings', 'Item search']) {
     await icon(overlay, name).click({ button: 'right' })
-    await expect(page.getByRole('button', { name: 'Unpin from the rail' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unpin from the toolbar' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add another copy' })).toHaveCount(0)
     await page.mouse.click(1500, 1300)
   }

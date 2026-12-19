@@ -14,7 +14,7 @@ export interface MechanicGuide {
   tool?: { text: string, go: string, page: string }
 }
 
-const NOT_DETECTED = 'The game log shows nothing for this one, so the icon can\'t come up by itself. Open League mechanics from the launcher and pick it on the rail.'
+const NOT_DETECTED = 'The game log shows nothing for this one, so the icon can\'t come up by itself. Open League mechanics from All tools and pick it in its list.'
 
 export const GUIDE: Record<string, MechanicGuide> = {
   delve: {

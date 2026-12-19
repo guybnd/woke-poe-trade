@@ -9,7 +9,7 @@
 import { computed, inject, onUnmounted, useSlots, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { PEEK_MS, dockConfig, isDismissed, peeksOn, registerDockEntry, unregisterDockEntry, wakeIcon } from './dock'
-import type { DockLed, DockMenuAction, DockTone } from './dock'
+import type { DockHeadAction, DockLed, DockMenuAction, DockTone } from './dock'
 
 const props = withDefaults(defineProps<{
   id: string
@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<{
   menu?: DockMenuAction[]
   wheel?: (dir: 1 | -1) => void
   wake?: number
+  headAction?: DockHeadAction | null
 }>(), {
   icon: undefined,
   art: undefined,
@@ -50,7 +51,8 @@ const props = withDefaults(defineProps<{
   stack: null,
   menu: undefined,
   wheel: undefined,
-  wake: undefined
+  wake: undefined,
+  headAction: null
 })
 
 const emit = defineEmits<{

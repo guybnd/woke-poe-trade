@@ -500,6 +500,12 @@
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "shell-polish.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/tab-bar/TabBar.vue",
+   "renderer/src/web/woke/ui/mouse-glyph.ts",
+   "renderer/src/web/woke/ui/title-tip.ts"
+  ],
   "table-keys.spec.ts": [
    "renderer/src/web/woke/market/",
    "renderer/src/web/woke/ui/table-keys.ts",
