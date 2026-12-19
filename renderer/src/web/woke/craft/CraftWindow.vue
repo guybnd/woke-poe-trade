@@ -352,7 +352,7 @@
                   <section v-for="ps in pools[side].filter(x => inFocus(`p|${side}|${x.pool}`))" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
                     <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`p|${side}|${ps.pool}`)">
                       <span :class="$style.fold"><WFoldCaret :open="!isShut(`p|${side}|${ps.pool}`)" /></span><b>{{ ps.pool }}</b><span :class="$style.count">{{ ps.rows.length }}</span>
-                      <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="`Only with a rune that says “Can roll ${ps.pool} modifiers” in a socket. The game gives each the same weight.`" @click.stop>?</i></span>
+                      <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="poolHelp(ps.pool)" @click.stop>?</i></span>
                     </div>
                     <div v-for="r in ps.rows" :key="r.key" :class="[$style.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                       <div
@@ -1527,7 +1527,16 @@ const pools = computed(() => {
   return { prefix: of('prefix'), suffix: of('suffix') }
 })
 const poolRune = (name: string) => runes.value.find(r => r.effect.unlocks === name)?.name ?? null
+// The Genesis Tree's pools (PoE 2): its nodes add them to the Rings and Belts it births.
+const genesisKind = (name: string) => /^Genesis (\w+)$/.exec(name)?.[1] ?? null
+function poolHelp (name: string) {
+  const g = genesisKind(name)
+  return g
+    ? `Only on a Ring or Belt the Genesis Tree births, with a node that says “Birthed Items can roll additional ${g}-related Modifiers” (or always have one). The game gives each the same weight.`
+    : `Only with a rune that says “Can roll ${name} modifiers” in a socket. The game gives each the same weight.`
+}
 function poolNote (name: string) {
+  if (genesisKind(name)) return 'birthed by the Genesis Tree'
   const r = poolRune(name)
   if (r && item.value?.runes.includes(r)) return `${r} is socketed`
   return r ? `with ${r} socketed` : `with a rune that unlocks ${name}`

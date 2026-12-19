@@ -40,8 +40,9 @@
 //       same shape (only kinds an alloy goes on)
 //     desecrated: [gen, family, level, text, name, tier, tiers]
 //     pools: [gen, family, level, text, name, tier, tiers, pool]: the mods a
-//       rune unlocks ("Can roll Soul modifiers"); pool: its name in words
-//       ("Soul"). The game gives them one spawn tag each, no weights.
+//       rune unlocks ("Can roll Soul modifiers"), and those the Genesis Tree
+//       adds to the Rings and Belts it births ("Genesis Caster"); pool: its
+//       name in words ("Soul"). The game gives them one spawn tag each, no weights.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -236,6 +237,14 @@ export const POOLS = {
   berserking: { name: 'Berserking', classes: ['Helmet'] },
   destruction: { name: 'Destruction', classes: ['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'Staff', 'Wand', 'Sceptre'] }
 }
+// The mod pools the Genesis Tree's nodes add to the Rings and Belts it births
+// ("Birthed Items can roll additional Caster-related Modifiers"), by spawn
+// tag. No base carries the tag: a mod is in a pool when the tag lets it roll
+// on the kind and nothing else does.
+export const GENESIS = {
+  genesis_tree_caster: { name: 'Genesis Caster', classes: ['Ring', 'Belt'] },
+  genesis_tree_minion: { name: 'Genesis Minion', classes: ['Ring', 'Belt'] }
+}
 // A pool's defence hybrids ("Armour and Evasion") name no spawn tag of the
 // base: keep those whose defences are exactly this kind's ("str_dex_armour").
 const DEFENCE = { Armour: 'str', Evasion: 'dex', EnergyShield: 'int' }
@@ -359,6 +368,12 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     for (const [tag, p] of Object.entries(POOLS)) {
       if (!p.classes.includes(def.cls)) continue
       const own = all.filter(m => domains.has(m.domain) && affix(m) && m.spawn.some(w => w.tag === tag && w.weight > 0) && fitsDefences(m.id, def.tag)).map(m => row(m)).filter(Boolean)
+      addTiers(own, ladder, wording)
+      for (const r of own) pools.push([...r, words.id(p.name)])
+    }
+    for (const [tag, p] of Object.entries(GENESIS)) {
+      if (!p.classes.includes(def.cls)) continue
+      const own = all.filter(m => domains.has(m.domain) && affix(m) && !rolls(m) && tagSets.some(t => spawn(m, new Set([...t.tags, tag])) > 0)).map(m => row(m)).filter(Boolean)
       addTiers(own, ladder, wording)
       for (const r of own) pools.push([...r, words.id(p.name)])
     }

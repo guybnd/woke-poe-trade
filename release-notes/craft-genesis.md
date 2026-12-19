@@ -1,0 +1,1 @@
+- Craft (PoE 2): rings and belts list the Genesis Tree's caster and minion mods, in folded "Genesis Caster" and "Genesis Minion" sections beside the rune pools. Ctrl+Space "belt genesis mods" lists them too.

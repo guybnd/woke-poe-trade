@@ -125,6 +125,13 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-genesis.spec.ts": [
+   "renderer/public/data/poe2/mod-tiers.json",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-jewels.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

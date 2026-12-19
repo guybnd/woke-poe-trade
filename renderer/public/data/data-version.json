@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 99,
+  "version": 100,
   "files": {
     "en": {
       "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
@@ -58,7 +58,7 @@
     "poe2/gem-levels.json": "8b7ea1996595c153b495b14d67f89a2a2cdc923fc18425541a98ede11b6d683e",
     "poe2/item-text.json": "7c917dda9d90241dab57155433d52b17122908f66835d7ac9cfa43ef39e720f2",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
-    "poe2/mod-tiers.json": "06ea7fbfdf069274e08c2e084bed5421f3423d08de1c4484f1d646ef9021f56d",
+    "poe2/mod-tiers.json": "f877ca64484abc6d182cf20155e8e24da10ec67e8913e835c68748b37dc68130",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",
     "poe2/trials.json": "5a00c77016775a6923392b2e7a199dac01bb49f3a39df9f744f90fa5edeeae89",
     "poe2/uniques.json": "af20210f3989059a9deeae45a91482fd9f2f47b48c5a64b794bc6bd9c2f63061",

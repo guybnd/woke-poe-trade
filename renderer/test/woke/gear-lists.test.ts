@@ -55,7 +55,7 @@ describe('ring mods', () => {
     const text = card.sections.flatMap(s => s.table!.rows.map(r => String(r.cells[0]))).join('\n')
     expect(text).toMatch(/maximum Life/)
     expect(text).toMatch(/Fire Resistance/)
-    expect(card.sections[0].sort!.options.map(o => o.label)).toEqual(['Rolls', 'Essence', 'Alloys', 'Desecrated', 'Vaal'])
+    expect(card.sections[0].sort!.options.map(o => o.label)).toEqual(['Rolls', 'Essence', 'Alloys', 'Desecrated', 'Genesis Tree', 'Vaal'])
   })
   it('PoE 2: "ring essence mods" lists essences by name', () => {
     const [card] = slotModsLookup('poe2', p2file)('ring essence mods', ctx)
@@ -70,6 +70,14 @@ describe('ring mods', () => {
     const names = card.sections.flatMap(s => s.table!.rows.map(r => (r.cells[0] as { items: Array<{ name: string }> }).items[0].name))
     expect(names).toContain('Runic Alloy')
     expect(names.every(n => / Alloy$/.test(n))).toBe(true)
+  })
+  it('PoE 2: "belt genesis mods" lists the Genesis Tree pools, caster and minion', () => {
+    const [card] = slotModsLookup('poe2', p2file)('belt genesis mods', ctx)
+    expect(card.id).toBe('slot-mods:Belts:genesis')
+    expect(card.sections[0].table!.head[0]).toBe('Genesis pool')
+    const rows = card.sections[0].table!.rows.map(r => r.cells.map(String))
+    expect(new Set(rows.map(r => r[0]))).toEqual(new Set(['Caster', 'Minion']))
+    expect(rows.some(r => /Mana Flask/.test(r[1]))).toBe(true)
   })
   it('PoE 1: "boots mods" merges the str/dex/int kinds; no Vaal chip', () => {
     const [card] = slotModsLookup('poe1', p1file)('boots mods', ctx)

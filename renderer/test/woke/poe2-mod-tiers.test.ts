@@ -205,6 +205,10 @@ describe('buildPoe2ModTiers', () => {
     mods: {
       Life1: mod('Life1', { name: 'Hale', families: ['IncreasedLife'], stats: [{ id: 'life', min: 10, max: 19 }], spawn: [{ tag: 'ring', weight: 1 }] }),
       Life2: mod('Life2', { level: 20, name: 'Healthy', families: ['IncreasedLife'], stats: [{ id: 'life', min: 20, max: 29 }], spawn: [{ tag: 'ring', weight: 1 }] }),
+      // The Genesis Tree's pools: on a ring with the tag; one off on rings (a belt's) stays out.
+      GenSpell: mod('GenSpell', { name: 'Apprentice', families: ['SpellDamage'], stats: [{ id: 'armour_pct', min: 6, max: 9 }], spawn: [{ tag: 'belt', weight: 0 }, { tag: 'genesis_tree_caster', weight: 1 }, { tag: 'default', weight: 0 }] }),
+      GenMinion: mod('GenMinion', { name: 'Leader', families: ['MinionLife'], level: 30, stats: [{ id: 'life', min: 30, max: 39 }], spawn: [{ tag: 'belt', weight: 0 }, { tag: 'genesis_tree_minion', weight: 1 }, { tag: 'default', weight: 0 }] }),
+      GenBeltOnly: mod('GenBeltOnly', { name: 'Flasked', families: ['SpellDamageDuringFlask'], stats: [{ id: 'life', min: 1, max: 2 }], spawn: [{ tag: 'ring', weight: 0 }, { tag: 'genesis_tree_caster', weight: 1 }, { tag: 'default', weight: 0 }] }),
       NoRing: mod('NoRing', { stats: [{ id: 'life', min: 1, max: 1 }], spawn: [{ tag: 'ring', weight: 0 }, { tag: 'default', weight: 1 }] }),
       JewelArmour: mod('JewelArmour', { domain: 11, name: 'Armoured', radius: 'small', stats: [{ id: 'armour_pct', min: 2, max: 3 }], spawn: [{ tag: 'radius_jewel', weight: 1 }] }),
       EssLife: mod('EssLife', { gen: 2, level: 33, families: ['Strength'], stats: [{ id: 'life', min: 5, max: 5 }] }),
@@ -247,6 +251,12 @@ describe('buildPoe2ModTiers', () => {
     expect(rows('Rings', 'alloy')).toEqual([['Runic Alloy', '+5 to maximum Life']])
     // A kind no alloy goes on has no list.
     expect(built.classes['Time-Lost_Ruby'].alloy).toBeUndefined()
+  })
+
+  it("lists the Genesis Tree's pools on the kinds it births, not the ones off on that kind", () => {
+    const genesis = (built.classes.Rings.pools ?? []).map((r: number[]) => [built.words[r[4]], built.texts[r[3]], built.words[r[7]]])
+    expect(genesis).toEqual([['Apprentice', '(6-9)% increased Armour', 'Genesis Caster'], ['Leader', '+(30-39) to maximum Life', 'Genesis Minion']])
+    expect(built.classes['Time-Lost_Ruby'].pools).toBeUndefined()
   })
 
   it('lists kinds the game has no bases for', () => {
