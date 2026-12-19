@@ -43,7 +43,8 @@ export function itemChip (f: StatFilter): ItemChip {
   }
   const line = f.roll ? f.text.replace('#', String(f.roll.value)) : f.text
   // An excluded rune line says Not (Guy's pick 2026-12-19, right-click Exclude it).
-  const kind = f.not ? 'Not' : f.tag === FilterTag.Enchant ? 'Rune' : ''
+  // Unticked as a row, it searches nothing: a plain rune chip again.
+  const kind = (f.not && !f.disabled) ? 'Not' : f.tag === FilterTag.Enchant ? 'Rune' : ''
   return { key: `rune_${f.text}`, kind, text: shortLine(line), full: line, filter: f }
 }
 

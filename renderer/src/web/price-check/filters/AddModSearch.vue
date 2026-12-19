@@ -16,7 +16,7 @@
           :data-add-kind="k.kind"
           @click="pickKind(k.kind)">{{ k.label }}</button>
       </div>
-      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref" role="option" :aria-selected="i === sel"
+      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref + '|' + (h.rune ? h.rune.rune : '')" role="option" :aria-selected="i === sel"
         class="w-add-opt" :class="[`w-poe-k-${h.kind}`, { sel: i === sel }]"
         :data-add-rune="h.rune ? h.rune.rune : undefined"
         @mouseenter="sel = i" @click="pick(h)"><img v-if="h.rune && h.rune.icon" class="w-add-opt-icon" :src="h.rune.icon" alt="" /><span

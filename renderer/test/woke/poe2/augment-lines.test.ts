@@ -107,6 +107,10 @@ describe('PoE 2: Augment lines', () => {
 
     exclude(rune)
     expect(itemChip(rune).kind).toBe('Not')
+    // Unticked as a row it searches nothing, so the chip stops saying Not.
+    rune.disabled = true
+    expect(itemChip(rune).kind).toBe('Rune')
+    rune.disabled = false
     const req = toPoe2Request(createTradeRequest(createFilters(item, OPTS), stats))
     const not = req.query.stats.find(g => g.type === 'not')!
     expect(not.filters).toContainEqual(expect.objectContaining({ id: AES_RUNE }))

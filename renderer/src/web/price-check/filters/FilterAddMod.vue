@@ -160,6 +160,8 @@ function add ({ entry: e, kind: k, rune }: AddHit, g: AddedGroup) {
   const had = list.find(m => m.statRef === e.ref && m.kind === k && groupOfMod(m, groups.value) === g.id)
   if (had) {
     had.disabled = false
+    // Another tier of the same rune: its value is the new min.
+    if (rune?.value != null && g.type !== 'not') had.min = rune.value
   } else {
     const mod = addedModFrom(e, k, { group: STAT_BY_REF_V2(e.ref), category: props.category })
     if (g.id !== groups.value[0].id) mod.group = g.id

@@ -44,17 +44,17 @@
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
           <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader">
             <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
-              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not }]" :aria-pressed="!c.filter.disabled"
+              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not && !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
               :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
               data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
-              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not }">{{ c.text }}</span></button>
+              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
           </component>
           <div v-else :class="$style.chipStrip">
             <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
-              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not }]" :aria-pressed="!c.filter.disabled"
+              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not && !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
               :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
               data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
-              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not }">{{ c.text }}</span></button>
+              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
           </div>
         </div>
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
@@ -340,7 +340,7 @@ export default defineComponent({
     const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
     function chipTitle (c: ItemChip): string {
       // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
-      if (c.filter.not) return `${c.full}\n${augmentTip(c.filter.statRef, props.item.category, true)}\nClick or Alt + Click to search with it again.`
+      if (c.filter.not && !c.filter.disabled) return `${c.full}\n${augmentTip(c.filter.statRef, props.item.category, true)}\nClick or Alt + Click to search with it again.`
       const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: exclude it.' : ''
       return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search.${more}`
     }
@@ -348,6 +348,13 @@ export default defineComponent({
     // Alt + Click and the right-click menu's Exclude it, as on mod rows.
     function chipClick (e: MouseEvent, c: ItemChip) {
       const f = c.filter
+      // Unticked as a row ("Search only this" on another row too): no longer a Not.
+      if (actions && f.not && f.disabled) {
+        actions.toggleExclude(f)
+        if (e.altKey) actions.toggleExclude(f)
+        else f.disabled = false
+        return
+      }
       if (actions && (f.not || (e.altKey && actions.canExclude(f)))) {
         const was = f.not
         actions.toggleExclude(f)
