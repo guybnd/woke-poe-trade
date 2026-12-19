@@ -274,7 +274,7 @@ import type { MapStyle, Palette } from './currency-weights'
 import { segText, segWidths, stackSegs } from './stack-bar'
 import { alwaysLists } from './always-on'
 import { tuning } from './tuning'
-import { stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
+import { rulerSmallMult, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
@@ -675,7 +675,8 @@ function backToStrictness (key: string | null) {
 // The ruler hands back a price after Strictness: stored before it.
 function setOwn (cat: string, i: number, shown: number) {
   const r = [...(c.value.rulers[cat] ?? stepStarts(c.value, cat))]
-  r[i] = Math.min(1e6, Math.max(0.01, Number((shown / stepDiv(i)).toPrecision(3))))
+  const div = c.value.slotV === 1 ? (i ? 1 : rulerSmallMult(cat, liveLevel.value)) : stepDiv(i)
+  r[i] = Math.min(1e6, Math.max(0.01, Number((shown / div).toPrecision(3))))
   for (let j = i + 1; j < 5; j++) r[j] = Math.max(r[j], r[i])
   for (let j = i - 1; j >= 0; j--) r[j] = Math.min(r[j], r[i])
   setRuler(cat, r)

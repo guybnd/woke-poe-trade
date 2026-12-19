@@ -1043,6 +1043,9 @@ export const slotMult = (level: number): number => slotFloorAt(level) / (isPoe2L
 const isCurrencyRuler = (key: string): boolean => key === 'currency' || (!LOOT_KINDS.has(key) && kindOf(key) === 'currency')
 const rulerMult = (key: string, level: number, k: number): number =>
   isPoe2Loot() && isCurrencyRuler(key) ? POE2_LOOT.currencyStrict[Math.max(0, Math.min(6, level))] : k
+// What Strictness multiplies a ruler's own Small by at this level (a price
+// typed or dragged on it is stored divided by this).
+export const rulerSmallMult = (key: string, level: number): number => rulerMult(key, level, slotMult(level))
 // The slots an item takes: a unique or special base's size, else one.
 export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   const m = /^(\d)x(\d)$/.exec(it.size ?? '')

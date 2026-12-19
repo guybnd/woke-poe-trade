@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { lootGame, lootDivine, lootUnitChaos } from '@/web/woke/loot-filter/loot-game'
 import { POE2_LOOT } from '@/web/woke/loot-filter/loot-numbers2'
-import { defaultCurrency, divReset, scaled, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency, divReset, rulerSmallMult, scaled, slotMult, stepStarts } from '@/web/woke/loot-filter/currency-weights'
 import { basePrice } from '@/web/woke/loot-filter/economy'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 
@@ -35,6 +35,17 @@ describe('PoE 2 Loot tab in chaos', () => {
     // A Chaos Orb (1c) is Decent at Very strict.
     const s = stepStarts(scaled(c, VERY), 'orbs2')
     expect(s[2] <= 1 && s[3] > 1).toBe(true)
+  })
+
+  it('a Small dragged on currency\'s ruler is stored as set until Uber (Guy: the handle snapped back)', () => {
+    lootGame.value = 'poe2'
+    for (const lv of [3, 4]) expect(rulerSmallMult('currency', lv)).toBe(1)
+    expect(rulerSmallMult('orbs2', 4)).toBe(1)
+    expect(rulerSmallMult('currency', 5)).toBe(2)
+    // Other loot's Small follows Strictness.
+    expect(rulerSmallMult('uniqplain', 4)).toBe(slotMult(4))
+    lootGame.value = 'poe1'
+    expect(rulerSmallMult('currency', 4)).toBe(slotMult(4))
   })
 
   it('other loot keeps where it was: Normal from 0.1c a slot at Strict, 0.2c at Very strict', () => {
