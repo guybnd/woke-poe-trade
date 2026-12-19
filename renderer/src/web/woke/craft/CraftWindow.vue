@@ -199,7 +199,7 @@
               </span>
               <b v-else>Craft log</b>
               <span class="grow" />
-              <span class="w-dim" :class="$style.small"  data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
+              <span class="w-dim" :class="$style.small" data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
             </div>
             <template v-if="!isShut('log')">
               <button
