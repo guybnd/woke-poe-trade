@@ -1,0 +1,51 @@
+---
+id: WOKEPOET-1107
+title: >-
+  Jewel tools polish: shared search bar, loading/retry states, notable columns,
+  tags, Forbidden prices, Saved menu, Watcher's Eye, cluster picker
+status: In Progress
+priority: Medium
+effort: L
+assignee: unassigned
+tags:
+  - ui
+createdBy: Agent
+updatedBy: claude-code@guy-pc
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:02:30.978Z'
+    comment: Created ticket.
+    id: a-2026-12-19t17-02-30-978z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-19T17:02:32.361Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-19t17-02-32-361z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-19T17:02:32.361Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-19T17:02:32.361Z'
+  expiresAt: '2026-12-19T17:32:32.361Z'
+---
+> **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
+
+Pick page: https://claude.ai/artifact/HKWXV9c5dDyby3cM7FVgwx (source `E:\Git\woke\scratch\polish2-jewels\build.mjs`).
+
+1. foot: one footer bar on every Jewel searcher tab: rule chip, unit coin in price box, Clear/Save/Search order.
+2. states: placeholder rows while loading, Try again strip on failure (Jewel searcher + Watcher's Eye).
+3. notables: Megalomaniac notables as two columns of rows with a fixed weight column.
+4. tags: Rare jewels' tag icons/colours on every tab, crown for main-skill tags.
+5. forbidden (PoE 1): fixed price cell, icon buttons, retry in place.
+6. source: one build strip under the tabs.
+7. saved: one Saved button + count badge + menu (Rare jewels, Watcher's Eye).
+8. werows (PoE 1): roll range column that becomes the Min box when ticked.
+9. wefoot: main button becomes "Search on trade" when need < all.
+10. weauras: build name only, gold dot on build auras, "+ Aura" chip.
+11. ctpick (PoE 1): cluster art on size tabs, key caps footer.
+12. ctspot (PoE 1): ring glyph with the spot lit.

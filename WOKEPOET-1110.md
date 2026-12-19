@@ -1,0 +1,54 @@
+---
+id: WOKEPOET-1110
+title: >-
+  Levelling tools polish: Campaign, Run timer, Lab, Challenges, Quest items,
+  Hideout travel (round 2 picks)
+status: In Progress
+priority: Medium
+effort: L
+assignee: unassigned
+tags:
+  - ui
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:02:40.488Z'
+    comment: Created ticket.
+---
+> **TL;DR:** Build Guy's 25 picks from the levelling and progress tools polish page (all A, except H1 = B) as one PR, working in PoE 1 and PoE 2.
+
+Pick page: https://claude.ai/artifact/6ZEoo4kSDGKceWU3jtF4bv. The picks are saved in memory as `levelling-polish-picks`.
+
+- **Campaign** (both games)
+  - C1: PoE 2 shows placeholder rows while the route loads, and Try again if it fails.
+  - C2: a marker column, and the area level in a column on the right.
+  - C3: an icon for each kind of route word, and a hammer icon on the recipe chip.
+  - C4: a square XP chip.
+  - C5: arrow buttons and a key footer.
+  - C6: the run line looks like the Run timer strip.
+- **Run timer** (both games)
+  - R1: the time column is called "Split", and empty cells stay blank.
+  - R2: a crown on gold splits, and one chip style for PB and Racing.
+  - R3: placeholder bars while Timeline loads, and the run totals show when nothing is hovered.
+  - R4: × shows only on hover; quit runs fold under "Quit early".
+  - R5: a paused run gets an amber edge, a dim clock and a pause icon. Before a run starts, the strip shows the start zone.
+- **Lab** (PoE 1)
+  - L1: Try again and a poelab link.
+  - L2: chips replace the hint sentences.
+  - L3: area levels, with the lab that fits your level lit.
+  - L4: a Layout | poelab page switch and a zoom chip.
+- **Challenges** (PoE 1)
+  - CH1: a progress bar with notches at the reward counts.
+  - CH2: a thin bar under part-done challenges.
+  - CH3: placeholder rows, and Try again in the sync error banner.
+  - CH4: card rows like the guide's, with a "synced 3 h ago" chip.
+  - CH5: a "Done N" chip, and Next becomes the first row.
+- **Quest items** (both games)
+  - QI1: a placeholder card while loading, and a real error with Try again.
+  - QI2: a card head with a "No notes yet" chip.
+- **Hideout travel** (both games)
+  - H1 = B: the door dims once the 5-minute pass has expired.
+  - H2: the door shows the trip state, and the Listed time stays.
+  - H3: an amber door with "!" when the item is in demand, and a countdown on the door when rate limited.
