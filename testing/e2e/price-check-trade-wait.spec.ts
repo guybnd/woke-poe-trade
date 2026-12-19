@@ -86,6 +86,15 @@ test('PoE 1: a refused search keeps the listings under a wait strip that searche
 
   const refuse = await refuseSearches(overlay.page, 'trade')
   await waitThenSearchAgain(panel, rows, 12, () => seen.searches, refuse, () => overlay.snap('poe1 trade wait strip'))
+
+  // Another item refused: its strip shows, never the last item's listings.
+  const again = await refuseSearches(overlay.page, 'trade')
+  await overlay.copyItem('items/rare-belt-catalysed.txt')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  if (await search.isVisible()) await search.click()
+  await expect(panel.locator('[data-trade-wait]')).toBeVisible(SLOW)
+  await expect(panel.locator('.w-pc-table tbody .w-pc-amount')).toHaveCount(0)
+  await again.stop()
 })
 
 test('PoE 2: a refused search keeps the listings under a wait strip that searches again at 0', async ({ overlay }) => {

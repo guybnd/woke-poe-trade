@@ -307,7 +307,7 @@ export default defineComponent({
 .change { flex: none; color: var(--w-dim); font-size: var(--w-fs-sm); text-decoration: underline; text-underline-offset: 2px; }
 .change:hover { color: var(--w-accent); }
 /* One fixed line: the same height empty, reading or unsure. */
-.note { margin: 0 1rem 0.5rem; height: 1.25rem; line-height: 1.25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-dim); font-size: var(--w-fs-sm); }
+.note { margin: 0 1rem 0.5rem; height: calc(1.25rem * var(--w-text-scale, 1)); line-height: calc(1.25rem * var(--w-text-scale, 1)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .tile { border: 1px solid transparent; }
 .best { border-color: var(--w-accent); }
 .sub { display: flex; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-sm); font-variant-numeric: tabular-nums; }

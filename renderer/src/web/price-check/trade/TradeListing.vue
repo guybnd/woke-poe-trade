@@ -65,6 +65,7 @@
         <i class="fas fa-hourglass-half w-pc-wait-icon" />
         <span class="w-pc-wait-label">Trade site wait</span>
         <b class="w-pc-wait-clock">{{ waitClock }}</b>
+        <span v-if="limitOld" class="w-pc-wait-old" title="These listings are from your last search of this item. The new search runs when the wait ends.">last search</span>
         <span class="grow" />
         <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
       </div>
@@ -299,7 +300,7 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
-import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef } from 'vue'
+import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef, toRaw } from 'vue'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
@@ -390,13 +391,18 @@ const WIDTH_TRAVEL_LABEL_BY_COUNT = 12
 const SIGN_IN_TITLE = 'Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches. Click to sign in.'
 
 // sameStats: a seller's listings only count as one when their stat columns match.
-function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean, tagOf: () => TradeCallTag) {
+function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean, tagOf: () => TradeCallTag, itemOf: () => unknown) {
   let searchId = 0
   let collapseMerchant = false
   const error = shallowRef<string | null>(null)
   // woke: the trade site asked for a wait ("Retry after N seconds"): the last listings
   // stay on screen, at full strength, under a wait strip (Guy's pick A, 2026-12-19).
   const limitWait = shallowRef<string | null>(null)
+  // The listings kept under the wait came from an earlier search of this item, not this one.
+  const limitOld = shallowRef(false)
+  // What the listings on screen were searched for: a wait never brings back another item's.
+  let shownItem: unknown = null
+  let shownQuery = ''
   const fetching = shallowRef(false)
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
@@ -466,11 +472,16 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     morePages.value = false
     let done!: () => void
     pages = new Promise(resolve => { done = resolve })
-    // What was on screen, put back if the trade site refuses this search for now.
-    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched, capped: sourceCapped.value }
+    // What was on screen, put back if the trade site refuses this search for now. A page
+    // still loading has counted its ids already; it won't arrive now, so it doesn't count.
+    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: fetching.value ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, item: shownItem, query: shownQuery }
+    let query = ''
+    try { query = `${filters.trade.league}|${JSON.stringify(createTradeRequest(filters, stats))}` } catch { query = `failed:${searchId}` }
+    const item = toRaw(itemOf())
     try {
       error.value = null
       limitWait.value = null
+      limitOld.value = false
       searchResult.value = null
       source = null
       sourceCapped.value = false
@@ -485,6 +496,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       }
       searchResult.value = _searchResult
       source = _searchResult
+      shownItem = item
+      shownQuery = query
       sourceCapped.value = _searchResult.total > _searchResult.result.length
       collapseMerchant = filters.trade.collapseMerchant
       const searchedCurrency = filters.trade.currency
@@ -545,12 +558,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const message = (err as Error).message
         if (isRateLimitError(message)) {
           limitWait.value = message
-          if (kept.result && kept.rows.length && !fetchResults.value.length) {
+          if (kept.result && kept.rows.length && !fetchResults.value.length && kept.item === item) {
             searchResult.value = kept.result
             fetchResults.value = kept.rows
             source = kept.source
             fetched = kept.fetched
             sourceCapped.value = kept.capped
+            shownItem = kept.item
+            shownQuery = kept.query
+            limitOld.value = kept.query !== query
           }
         } else {
           error.value = message
@@ -638,7 +654,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  return { error, limitWait, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier }
+  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier }
 }
 
 export default defineComponent({
@@ -685,11 +701,11 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
-    () => priceCheckTag(props.item))
+    () => priceCheckTag(props.item), () => props.item)
     const { retryIn, rateLimited } = useRetryCountdown(error)
     // The trade wait strip: counts down, drains, and searches once by itself at 0.
     const { retryIn: waitIn, retryFrom: waitFrom } = useRetryCountdown(limitWait)
@@ -894,7 +910,13 @@ export default defineComponent({
     const currencyNote = shallowRef('')
     // Search bulk asks for it with the search itself; any other search starts with it off.
     let bulkNext = false
+    // A new search's listings start on All, Bulk off. The listings a trade wait put back
+    // are the same ones: they keep the view they had.
+    let viewedResult: unknown = null
     watch(searchResult, (result) => {
+      if (!result) return
+      if (result === viewedResult) { bulkNext = false; return }
+      viewedResult = result
       bulk.value = false
       bulkNote.value = ''
       // The currency chip starts on All too, so a new search shows every listing it found.
@@ -1379,6 +1401,7 @@ export default defineComponent({
       error,
       retryIn,
       limitWait,
+      limitOld,
       waitIn,
       waitClock: computed(() => waitClock(waitIn.value)),
       waitLeft: computed(() => waitFrom.value > 0 ? `${Math.round(100 * waitIn.value / waitFrom.value)}%` : '0%'),

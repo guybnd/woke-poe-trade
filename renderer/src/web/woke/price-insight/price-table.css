@@ -396,7 +396,9 @@
 .w-pc-yours { margin-left: 4px; opacity: 0.8; min-width: 6.5em; text-align: left; }
 
 /* The listings' count, said once: shown / found (pick A, 2026-12-19). */
-.w-pc-toolbar .w-pc-count { display: inline-flex; align-items: baseline; gap: 3px; font-variant-numeric: tabular-nums; }
+/* As wide as the Search button the toolbar replaces: the cursor left on Search lands on the count, never on
+   the online filter (whose popover would open over the first rows). */
+.w-pc-toolbar .w-pc-count { display: inline-flex; align-items: baseline; gap: 3px; min-width: 5.5rem; font-variant-numeric: tabular-nums; }
 .w-pc-toolbar .w-pc-count .w-pc-count-of { color: var(--w-faint); font-size: var(--w-fs-xs); }
 .w-pc-toolbar .w-pc-count .w-pc-count-wait { color: var(--w-faint); }
 /* The foot: only why rows are hidden or old, one reason after another. */
@@ -413,3 +415,4 @@
 .w-pc-wait-drain { display: block; height: 3px; background: var(--w-panel-3); border-radius: 1px; overflow: hidden; }
 .w-pc-wait-drain > i { display: block; height: 100%; background: var(--w-warn); transition: width 1s linear; }
 @media (prefers-reduced-motion: reduce) { .w-pc-wait-drain > i { transition: none; } }
+.w-pc-wait-old { color: var(--w-faint); font-size: var(--w-fs-xs); }
