@@ -1,7 +1,7 @@
 // Shared formatting for data age (P11). One 30 s clock for every panel instead
 // of a timer per widget.
 import { shallowRef } from 'vue'
-import { exaltChaos } from './small-unit'
+import { divineChaos, exaltChaos, inDivines } from './small-unit'
 
 export const nowMinute = shallowRef(Date.now())
 setInterval(() => { nowMinute.value = Date.now() }, 30_000)
@@ -67,7 +67,9 @@ export function worthADivine (chaos: number, divine: number): boolean {
 // "45 c" or "1.5 div": divines once it's worth at least one (or when `unit`
 // says so, e.g. so every point on a chart uses the same unit). In PoE 2 the
 // small unit is the exalt: "120 ex" (small-unit.ts; 'chaos' means it there).
+// With Divines picked (small-unit.ts), every price reads in divines whatever `unit` says.
 export function formatChaos (chaos: number, divine: number | null | undefined, unit: 'auto' | 'chaos' | 'div' = 'auto', exalt = exaltChaos.value): string {
+  if (inDivines(divine)) return `${formatAmount(chaos / (divine || divineChaos.value!))} div`
   const useDiv = !!divine && unit !== 'chaos' && (unit === 'div' || worthADivine(chaos, divine))
   if (useDiv) return `${formatAmount(chaos / divine!)} div`
   return exalt ? `${formatAmount(chaos / exalt)} ex` : `${formatAmount(chaos)} c`

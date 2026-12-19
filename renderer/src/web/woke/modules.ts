@@ -187,6 +187,8 @@ export interface WokeModulesConfig {
   // clientLog/gameConfig: PoE 2's hand-picked paths (game-paths.ts).
   // defaultCurrency: PoE 2's default listing currency (price-check/trade/poe2-currency.ts).
   poe2?: { leagueId?: string, leagues?: { list: string[], known: string[] }, clientLog?: string | null, gameConfig?: string | null, defaultCurrency?: string | null, smallUnit?: 'ex' | 'chaos' }
+  // The unit prices read in, per game (ui/price-unit.ts). Unset: PoE 1 chaos, PoE 2 poe2.smallUnit or exalts.
+  priceUnit?: { poe1?: 'chaos' | 'div', poe2?: 'ex' | 'chaos' | 'div' }
   // First-run help in the overlay (tab-bar/welcome.ts). Set when the setup
   // window finishes for the first time; older configs never get it.
   welcome?: WelcomeState

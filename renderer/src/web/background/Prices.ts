@@ -5,7 +5,7 @@ import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
 import { splitJsonBlob, type PriceDatabase } from './price-blob'
-import { exaltChaos, exaltRateRaw, setExaltRate } from '@/web/woke/ui/small-unit'
+import { exaltChaos, exaltRateRaw, priceUnit, setDivineRate, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
 import { isRunicBase } from '@/web/woke/shared/price-row'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
@@ -111,7 +111,7 @@ export const usePoeninja = createGlobalState(() => {
       // woke: any real divine price counts (Market reads it the same way). A
       // missing Divine Orb row keeps the last rate but still marks prices
       // as loaded, so nothing reads as stale or unpriced because of it.
-      if (divine && divine.chaos >= 1) xchgRate.value = divine.chaos
+      if (divine && divine.chaos >= 1) { xchgRate.value = divine.chaos; setDivineRate(divine.chaos) }
       // woke: PoE 2 prices under a divine in exalts (small-unit.ts).
       if (isPoe2Data()) {
         const exalt = findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })
@@ -215,6 +215,12 @@ export const usePoeninja = createGlobalState(() => {
   }
 
   function autoCurrency (value: number | [number, number]): CurrencyValue {
+    // woke: the player reads every price in divines (small-unit.ts).
+    if (priceUnit.value === 'div' && xchgRate.value) {
+      return Array.isArray(value)
+        ? { min: chaosToStable(value[0]), max: chaosToStable(value[1]), currency: 'div' }
+        : { min: chaosToStable(value), max: chaosToStable(value), currency: 'div' }
+    }
     if (Array.isArray(value)) {
       if (value[1] > (xchgRate.value || 9999)) {
         return { min: chaosToStable(value[0]), max: chaosToStable(value[1]), currency: 'div' }
@@ -249,6 +255,7 @@ export const usePoeninja = createGlobalState(() => {
     // woke: a load still running is for the old league.
     downloadController?.abort()
     xchgRate.value = undefined
+    setDivineRate(undefined)
     setExaltRate(undefined)
     updatedAt.value = null
     PRICES_DB = []

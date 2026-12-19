@@ -29,6 +29,14 @@
       </w-setting-row>
     </w-setting-section>
 
+    <!-- woke: the unit every price reads in, this game's pick (ui/price-unit.ts). -->
+    <w-setting-section title="Prices">
+      <w-setting-row label="Prices in" data-setting="Prices in"
+        :hint="poe1 ? 'Chaos: prices under a divine in chaos. Divines: every price in divines. Also on a right-click on any price.' : 'Prices under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price.'">
+        <w-segmented v-model="priceUnit" :options="unitOptions" />
+      </w-setting-row>
+    </w-setting-section>
+
     <w-setting-section title="Game folders">
       <w-setting-row stack label="Game log (Client.txt)"
         hint="Zones, level-ups and chat come from here. Leave empty to follow the running game automatically.">
@@ -79,7 +87,9 @@ import { computed, defineAsyncComponent, shallowRef } from 'vue'
 import type { Config } from '@/web/Config'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
-import { WButton, WField, WPathField, WSelect, WSettingRow, WSettingSection, WToggle, agoPhrase } from '../ui'
+import { WButton, WField, WPathField, WSegmented, WSelect, WSettingRow, WSettingSection, WToggle, agoPhrase } from '../ui'
+import { priceUnitFor, priceUnitOptions, setPriceUnitFor } from '../ui/price-unit'
+import { setSmallUnitPick, type PriceUnit } from '../ui/small-unit'
 import RateTimePick from '../shared/RateTimePick.vue'
 import { hostRequest } from '../shared/host'
 import { personalOn } from '../personal'
@@ -93,6 +103,16 @@ import type { FollowHolder } from '../campaign/follow-char'
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
 
 const props = defineProps<{ config: Config }>()
+
+// The unit prices read in: saved for this game and shown everywhere at once.
+const unitOptions = priceUnitOptions(gameProfile().id).map(o => ({ value: o.unit, label: o.label }))
+const priceUnit = computed<string>({
+  get: () => priceUnitFor(props.config, gameProfile().id),
+  set (v) {
+    setPriceUnitFor(props.config, gameProfile().id, v as PriceUnit)
+    setSmallUnitPick(v as PriceUnit)
+  }
+})
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },

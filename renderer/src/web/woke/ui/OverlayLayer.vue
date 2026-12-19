@@ -27,7 +27,7 @@
       <div v-else-if="'switch' in item" :class="$style.switch" role="radiogroup" data-menu-switch>
         <button v-for="(o, j) in item.options" :key="j" type="button" role="menuitemradio" :aria-checked="o.on" :title="o.title"
           :class="{ [$style.on]: o.on }" @click="o.action()">
-          <i v-if="o.icon" :class="o.icon" aria-hidden="true" />{{ o.label }}
+          <img v-if="o.img" :src="o.img" :class="$style.swimg" alt=""><i v-else-if="o.icon" :class="o.icon" aria-hidden="true" />{{ o.label }}
         </button>
       </div>
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
@@ -230,6 +230,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .switch button + button { border-left: 1px solid color-mix(in srgb, var(--w-frame, var(--w-line-strong)) 80%, transparent); }
 .switch button:hover { color: var(--w-fg); background: var(--w-accent-soft); }
 .switch button.on { background: var(--w-accent-soft); color: var(--w-gold-hi, var(--w-accent)); box-shadow: inset 0 -2px 0 var(--w-gold, var(--w-accent)); }
+.switch .swimg { width: 16px; height: 16px; object-fit: contain; }
 .switch i { font-size: calc(10px * var(--w-text-scale, 1)); }
 .item:disabled { opacity: 0.45; }
 .tall { height: auto; min-height: var(--w-row-h); padding-top: 4px; padding-bottom: 4px; }

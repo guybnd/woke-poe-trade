@@ -1,0 +1,1 @@
+- Prices: pick the unit prices read in, per game, in Settings › Game & league or by right-clicking any price: PoE 2 Exalted, Chaos or Divines; PoE 1 Chaos or Divines. Divines shows every price in divines, so cheap prices don't drift as exalts lose value over a league.

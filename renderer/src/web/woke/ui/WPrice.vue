@@ -1,5 +1,5 @@
 <template>
-  <span :class="[$style.price, bulkN != null ? $style.bulk : undefined]" class="w-num">
+  <span :class="[$style.price, bulkN != null ? $style.bulk : undefined]" class="w-num" data-price @contextmenu="onMenu">
     <template v-if="chaos == null"><span class="w-faint" :title="none" data-no-price>—</span></template>
     <template v-else-if="bulkN != null">
       1<img :src="coinSrc('div')" :class="$style.coin" alt="div"><span :class="$style.per">/</span>{{ bulkN.toLocaleString('en-US') }}
@@ -16,7 +16,8 @@ import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
 import { bulkPerDivine, formatAmount, groupAmount, NO_PRICE, worthADivine } from './format'
-import { exaltChaos } from './small-unit'
+import { divineChaos, exaltChaos, priceUnit } from './small-unit'
+import { offerPriceMenu } from './layer'
 
 // Shows a chaos value, switching to divines when it is worth at least one.
 // Pass unit to force one, e.g. so "then" and "now" in a row use the same unit.
@@ -43,10 +44,15 @@ const rate = computed(() => props.exalt ?? exaltChaos.value)
 const small = computed<'chaos' | 'ex'>(() => (rate.value ?? 0) > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
 const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)
-const divineAmount = computed(() => !props.divine ? null : small.value === 'ex' ? props.divine / rate.value! : props.divine)
+// Divines picked: every price reads in divines, with poe.ninja's rate when none is passed.
+const allDiv = computed(() => priceUnit.value === 'div' && !!(props.divine || divineChaos.value))
+const divine = computed(() => props.divine || (allDiv.value ? divineChaos.value : null))
+const divineAmount = computed(() => !divine.value ? null : small.value === 'ex' ? divine.value / rate.value! : divine.value)
 
 const useDivine = computed(() => {
-  if (!divineAmount.value || amount.value == null || props.unit === 'chaos') return false
+  if (!divineAmount.value || amount.value == null) return false
+  if (allDiv.value) return true
+  if (props.unit === 'chaos') return false
   return props.unit === 'div' || worthADivine(amount.value, divineAmount.value)
 })
 const text = computed(() => {
@@ -55,6 +61,9 @@ const text = computed(() => {
   return groupAmount(formatAmount(useDivine.value ? amount.value / divineAmount.value! : amount.value))
 })
 const bulkN = computed(() => props.bulk && props.unit === 'auto' ? bulkPerDivine(amount.value, divineAmount.value) : null)
+// Right-click on a price: the unit switch (price-unit-menu.ts), in this
+// window's own menu if the row has one, else on its own.
+function onMenu (e: MouseEvent) { offerPriceMenu(e) }
 </script>
 
 <style module>
