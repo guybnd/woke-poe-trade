@@ -3,13 +3,13 @@ id: WOKEPOET-1097
 title: >-
   Settings polish: grouped search, row ticks + Undo, clash chips, sidebar
   switches, changed marks, league chips, one update check
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -31,11 +31,17 @@ history:
     date: '2026-12-19T14:44:59.150Z'
     comment: Updated implementation link.
     id: a-2026-12-19t14-44-59-150z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T15:15:38.598Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t15-15-38-598z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T15:15:38.613Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T14:18:03.554Z'
-  expiresAt: '2026-12-19T15:14:59.606Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1732'
 ---
 > **TL;DR** Build Guy's seven Settings polish picks (all A) in one PR, PoE 1 and PoE 2.
