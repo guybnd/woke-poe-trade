@@ -1761,7 +1761,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .heldList { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: var(--w-s1); }
 .lastPress { display: flex; align-items: center; gap: var(--w-s1); min-width: 0; font-size: var(--w-fs-md); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .railGap { display: block; flex: none; align-self: stretch; height: 1px; margin: 3px 6px; background: var(--w-frame, var(--w-border)); }
-.keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: calc(9px * var(--w-text-scale, 1)); line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
+.keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
 .tierText { justify-self: start; align-self: center; color: var(--w-text-faint, #6a6256); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-family: var(--w-num-face, inherit); }
 .faded { opacity: 0.45; cursor: help; }
 .gradeWord { font-family: var(--w-num-face, inherit); }

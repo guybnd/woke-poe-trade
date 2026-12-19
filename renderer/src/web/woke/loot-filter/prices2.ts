@@ -3,15 +3,16 @@
 // reads. Unique bases follow PoE 1's rules (dropLookup in economy.ts):
 // - a base is worth the plain average of its world-drop uniques (PoE 2 has no
 //   drop weights, so each counts the same);
-// - a unique far above the rest on its base is a chase: left out of the
-//   average, listed on the row and the Alt+F card (PoE 1's T0 uniques);
+// - a Mythic unique (mythic2.ts, PoE 1's T0) is a chase: left out of the
+//   average, listed on the row and the Alt+F card, whatever its price;
 // - a base with no world-drop unique (boss, Trial or league only, the wiki's
-//   "restricted") is worth its best one and goes to Boss and special drops;
+//   "restricted") is worth its best one and goes to Boss and special drops,
+//   or to Chase uniques when that one is Mythic (Rite of Passage);
 // - a base with world uniques and a boss-only one is priced by the world ones
 //   and goes to Boss drops, also world drops.
 // Everything else (the Prices tab, tooltips' best line) reads its best unique.
 import type { DropUnique, EconomyGroup, PriceLookup, PricePoint } from './economy'
-import { POE2_LOOT } from './loot-numbers2'
+import { POE2_MYTHIC } from './mythic2'
 
 export interface Prices2Source {
   // poe.ninja's chaos price of an item, or null.
@@ -28,22 +29,12 @@ export interface Prices2Source {
   notAvg?: ReadonlySet<string>
   // Boss uniques you count in the average anyway (PoE 1's bossIn).
   bossIn?: ReadonlySet<string>
+  // The chase uniques (default POE2_MYTHIC).
+  mythic?: ReadonlySet<string>
 }
-
-// A chase unique: worth this many times the median unique on its base, and
-// at least CHASE_MIN chaos (loot-numbers2.ts). PoE 1 marks chases by the wiki's drop tier; PoE 2
-// has none, so the price gap stands in for "rare and worth chasing".
-export const CHASE_RATIO = 10
-export const CHASE_MIN = POE2_LOOT.chaseMin
 
 function point (chaos: number | null, exalt: number): PricePoint | null {
   return chaos != null && chaos > 0 ? { chaos: chaos / exalt, thin: false } : null
-}
-
-const median = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
 export type Breakdown2 = (group: EconomyGroup, base: string) => Array<{ name: string, chaos: number | null, thin: boolean }>
@@ -52,6 +43,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
   const restricted = src.restricted ?? (() => false)
   const notAvg = src.notAvg ?? new Set<string>()
   const bossIn = src.bossIn ?? new Set<string>()
+  const mythic = src.mythic ?? POE2_MYTHIC
   // Priced uniques on a base, in exalts, dearest first.
   const uniques = (base: string) => src.uniquesOn(base)
     .map(n => ({ n, ex: (src.unique(n, base) ?? 0) / src.exalt }))
@@ -76,36 +68,53 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
     if (!names.length) return null
     const world = names.filter(n => !restricted(n))
     const all = uniques(base)
-    // No world drop: what lies on the ground is the boss's, worth its best.
-    if (!world.length) return { ...(all.length ? { chaos: all[0].ex, thin: false, note: all[0].n } : { chaos: 0, thin: true }), noWorld: true }
     const ticked = names.filter(n => restricted(n) && bossIn.has(n))
+    // Chases go by name, priced or not (a Mythic poe.ninja hasn't listed yet
+    // is still one). A boss unique you ticked counts in the average instead;
+    // one you didn't is a chase only on a base with no world drop.
+    const chaseNames = names.filter(n => mythic.has(n) && !ticked.includes(n) && (!world.length || world.includes(n)))
+    const priceOf = (n: string) => all.find(x => x.n === n)?.ex ?? 0
+    const chase = chaseNames.map(n => ({ name: n, chaos: priceOf(n) }))
+    // Unpriced chases are listed too, so the Alt+F card names them.
+    const listed = [...all, ...chaseNames.filter(n => !all.some(x => x.n === n)).map(n => ({ n, ex: 0 }))]
+    // No world drop: what lies on the ground is the boss's, worth its best.
+    if (!world.length) {
+      const p: PricePoint = { ...(all.length ? { chaos: all[0].ex, thin: false, note: all[0].n } : { chaos: 0, thin: true }), noWorld: true }
+      if (!chase.length) return p
+      // A Mythic one makes it a chase base (Guy 2026-12-19: Rite of Passage).
+      return {
+        ...p,
+        drop: {
+          of: chase.length,
+          chase,
+          uniques: listed.map((x): DropUnique => ({ name: x.n, chaos: x.ex, tier: null, counted: false, chase: chaseNames.includes(x.n), out: false, boss: true }))
+        }
+      }
+    }
     const pool = all.filter(x => world.includes(x.n) || ticked.includes(x.n))
-    if (!pool.length) return null
     const kept = pool.filter(x => !notAvg.has(x.n))
     const priced = kept.length ? kept : pool
-    const mid = median(priced.map(x => x.ex))
-    const isChase = (x: { n: string, ex: number }) => priced.length > 1 && !ticked.includes(x.n) && x.ex >= CHASE_MIN && x.ex >= mid * CHASE_RATIO
-    const chase = priced.filter(isChase)
-    const counted = chase.length < priced.length ? priced.filter(x => !isChase(x)) : priced
-    const avg = counted.reduce((a, x) => a + x.ex, 0) / counted.length
+    // A base whose uniques are all chases is worth their average (as PoE 1's).
+    const rest = priced.filter(x => !chaseNames.includes(x.n))
+    const counted = rest.length ? rest : priced
+    const boss = names.some(n => restricted(n)) ? { boss: true as const } : {}
+    const uniquesOut = listed.map((x): DropUnique => ({
+      name: x.n,
+      chaos: x.ex,
+      tier: null,
+      counted: counted.includes(x),
+      chase: chaseNames.includes(x.n),
+      out: pool.includes(x) && !priced.includes(x),
+      ...(restricted(x.n) ? { boss: true, ...(ticked.includes(x.n) ? { bossIn: true } : {}) } : {})
+    }))
+    if (!counted.length) return chase.length ? { chaos: 0, thin: true, ...boss, drop: { of: 0, chase, uniques: uniquesOut } } : null
+    const avg = counted.reduce((n, x) => n + x.ex, 0) / counted.length
     return {
       chaos: avg,
       thin: false,
       note: counted.length > 1 ? `average of ${counted.length}` : counted[0].n,
-      ...(names.some(n => restricted(n)) ? { boss: true as const } : {}),
-      drop: {
-        of: counted.length,
-        chase: chase.map(x => ({ name: x.n, chaos: x.ex })),
-        uniques: all.map((x): DropUnique => ({
-          name: x.n,
-          chaos: x.ex,
-          tier: null,
-          counted: counted.includes(x),
-          chase: chase.includes(x),
-          out: pool.includes(x) && !priced.includes(x),
-          ...(restricted(x.n) ? { boss: true, ...(ticked.includes(x.n) ? { bossIn: true } : {}) } : {})
-        }))
-      }
+      ...boss,
+      drop: { of: counted.length, chase, uniques: uniquesOut }
     }
   }
   const loot: PriceLookup = (group: EconomyGroup, base: string) => {
