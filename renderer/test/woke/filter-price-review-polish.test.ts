@@ -267,13 +267,13 @@ describe('what the Prices tab reads off poe.ninja', () => {
 
   it('PoE 1: divines in chaos, the exalt rate left out', () => {
     lootGame.value = 'poe1'
-    const div = lootDivine(200, 7)
+    const div = lootDivine(200)
     expect(div).toBe(200)
     expect(lootPriceDiv(6200, div)).toBe('31 div')
     expect(lootPriceDiv(10400, div)).toBe('52 div')
     expect(lootPriceDiv(22, div)).toBe('22c')
     expect(lootPriceDiv(30000, div)).toBe('150 div')
-    expect(lootPriceDiv(22, lootDivine(0, 7))).toBe('22c')
+    expect(lootPriceDiv(22, lootDivine(0))).toBe('22c')
   })
 
   it('Going up / down: most steps jumped first, then biggest price', () => {

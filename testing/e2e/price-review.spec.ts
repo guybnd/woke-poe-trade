@@ -266,7 +266,10 @@ test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
 })
 
 test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
-  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': 1500, 'Divine Orb': 10, "Gemcutter's Prism": 6, 'Greater Exalted Orb': 90, 'Regal Orb': 5 },
+  // In loot units, a two-hundredth of a divine: the prices once in exalts at
+  // the fixture's 404.3 ex a divine, times 200 / 404.3.
+  const u = (ex: number) => Number((ex * 200 / 404.3).toPrecision(3))
+  seed(fakeApp.opts.userData, 'loot-filter-poe2', POE2_LEAGUE, 'orbs2', { 'Perfect Chaos Orb': u(1500), 'Divine Orb': u(10), "Gemcutter's Prism": u(6), 'Greater Exalted Orb': u(90), 'Regal Orb': u(5) },
     uniqueKeys(['Runemastered Familial Talisman', 'Runeforged Crescent Quarterstaff', 'Runeforged Familial Talisman', 'Crescent Quarterstaff', 'Familial Talisman'], [], 0.001))
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })

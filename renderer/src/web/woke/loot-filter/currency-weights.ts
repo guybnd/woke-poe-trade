@@ -1070,12 +1070,13 @@ export function divReset (c: CurrencySettings): void {
   c.line = d.line
   c.from = [...d.from] as CurrencySettings['from']
   c.rulers = {}
+  const items: CurrencySettings['items'] = {}
   for (const [name, e] of Object.entries(c.items)) {
-    if (e.price == null) continue
-    const { price: _price, ...rest } = e
-    if (Object.keys(rest).length) c.items[name] = rest
-    else delete c.items[name]
+    const rest = { ...e }
+    delete rest.price
+    if (Object.keys(rest).length) items[name] = rest
   }
+  c.items = items
   c.slotV = 1
   c.divV = 1
 }
