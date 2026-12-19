@@ -39,6 +39,20 @@ export function isPlazaArea (areaId: string): boolean {
   return /(^|_)Labyrinth_Airlock$/i.test(areaId)
 }
 
+// Each lab's area level (its rooms; the plaza logs 33 for all four).
+export const LAB_AREA_LEVEL: Record<LabDifficulty, number> = { normal: 33, cruel: 55, merciless: 68, uber: 75 }
+
+// How a lab sits against your character's level, for the Lab layouts list:
+// the highest lab at or under your level 'fits', the ones under it are
+// 'below', any over your level 'above'. No known level: null for all.
+export type LabFit = 'fits' | 'below' | 'above'
+export function labFit (d: LabDifficulty, charLevel: number | null | undefined): LabFit | null {
+  if (charLevel == null || !(charLevel > 0)) return null
+  if (LAB_AREA_LEVEL[d] > charLevel) return 'above'
+  const best = [...DIFFICULTIES].reverse().find(x => LAB_AREA_LEVEL[x] <= charLevel)
+  return best === d ? 'fits' : 'below'
+}
+
 // A lab room's area level tells the difficulty: 33 / 55 / 68 / 75.
 export function difficultyForAreaLevel (level: number): LabDifficulty {
   if (level <= 33) return 'normal'
