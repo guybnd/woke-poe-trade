@@ -21,6 +21,14 @@ history:
     date: '2026-12-19T14:45:07.156Z'
     comment: Changed effort to S.
     id: a-2026-12-19t14-45-07-156z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:57:44.372Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1734 open; local checks
+      pass, waiting on CI. Pick page:
+      https://claude.ai/artifact/N6fTAajYSEEn34YyZrFHYv
+    id: a-2026-12-19t14-57-44-372z
 ---
 > **TL;DR:** PoE 2's Chase uniques showed only Irongrasp: the price test (10× the base's median, 2+ uniques) could never pick Headhunter or Mageblood. Now a chase is a unique on Guy's Mythic list, priced or not.
 

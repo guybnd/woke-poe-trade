@@ -3,7 +3,7 @@ id: WOKEPOET-1094
 title: >-
   Craft polish pass: locks, history, essence grid, tier column, rail keys, loose
   ends
-status: In Progress
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -24,6 +24,48 @@ history:
       PR https://github.com/guybnd/woke-poe-trade/pull/1730 open; review fixes
       in; waiting on CI.
     id: a-2026-12-19t14-40-18-427z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:57:47.965Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t14-57-47-965z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1730 (squash 796d2a8d). Shipped Guy's picks in PoE 1 and PoE 2:
+
+      - locks A: faded odds on a full side, plus link, ilvl N or grade marks
+
+      - history A: last press in the log heading
+
+      - essgrid A: I–VII and I–IV rank heads, Prefixes/Suffixes groups, a
+      Corrupted / One of a kind row
+
+      - rowtags A: plain T text, icon-only essence chips
+
+      - rail B: gap lines, 1–9 and Space
+
+      - leftovers A: data on an "i", Implicits none on one line, a white scratch
+      card
+
+
+      CI is green. Not checked in the real game.
+    date: '2026-12-19T14:57:54.880Z'
+    completionComment: true
+    id: c-2026-12-19t14-57-54-880z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T14:57:54.880Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T14:57:58.276Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1730'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Build Guy's 19 Dec Craft polish picks in one PR, PoE 1 + PoE 2.
 

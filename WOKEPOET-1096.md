@@ -25,6 +25,41 @@ history:
     date: '2026-12-19T14:40:17.409Z'
     selfAttested: true
     id: c-2026-12-19t14-40-17-409z
+  - type: comment
+    user: Agent
+    comment: >-
+      Your picks are needed on
+      https://claude.ai/artifact/3prjEiqB11GZ858chnpodm:
+
+      1. A unique in one view (A: stacked, recommended; B: side by side; C: keep
+      tabs).
+
+      2. Crafting-only runes on a unique (A: leave out with a count,
+      recommended; B: fold; C: fade).
+
+
+      The build starts once both are picked.
+    date: '2026-12-19T14:58:01.444Z'
+    id: c-2026-12-19t14-58-01-444z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T14:58:01.444Z'
+    comment: >-
+      Your picks are needed on
+      https://claude.ai/artifact/3prjEiqB11GZ858chnpodm:
+
+      1. A unique in one view (A: stacked, recommended; B: side by side; C: keep
+      tabs).
+
+      2. Crafting-only runes on a unique (A: leave out with a count,
+      recommended; B: fold; C: fade).
+
+
+      The build starts once both are picked.
+swimlane: require-input
+needsAction: null
 ---
 > **TL;DR:** Guy's idea (19 Dec): on a unique in Craft, show its rolls and its sockets in one view, and leave out runes that only matter for crafting. Mock first.
 
