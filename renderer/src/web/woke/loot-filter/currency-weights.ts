@@ -371,7 +371,9 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
           cls: UNIQUE_CLS,
           type: 'uniques',
           tier: b.tier,
-          cat: p?.drop?.chase.length && cat !== 'uniqboss' && cat !== 'uniqcraft2' ? 'uniqchase' : cat,
+          // A base whose only uniques are boss or league drops stays Boss drops,
+          // unless one is a chase (PoE 2's Mythic Rite of Passage, prices2.ts).
+          cat: p?.drop?.chase.length && (cat !== 'uniqboss' || p.noWorld) && cat !== 'uniqcraft2' ? 'uniqchase' : cat,
           chaos: (own ?? (priced ? p.chaos : thin)) * (edits[name]?.mult ?? 1),
           est: own == null && (!priced || Boolean(p?.day1)),
           ...(own != null ? { own: true } : {}),

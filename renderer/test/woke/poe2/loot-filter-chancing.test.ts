@@ -39,7 +39,7 @@ afterAll(() => { lootGame.value = 'poe1' })
 // poe.ninja in chaos, as the store reads it; the lookup turns it into exalts.
 const EXALT = 1
 const DIVINE_CHAOS = 100
-// Amethyst Ring: Blackflame and Ming's Heart cheap, Original Sin the chase,
+// Amethyst Ring: Blackflame and Ming's Heart cheap, Original Sin the dearest,
 // Veilpiercer only from a boss (restricted).
 const PRICE_EX: Record<string, number> = { 'Blackflame': 5, "Ming's Heart": 3, 'Original Sin': 2000, 'Veilpiercer': 5000 }
 function loot () {
@@ -53,7 +53,7 @@ function loot () {
 }
 
 describe('chancing bases (PoE 2, real data)', () => {
-  it('counts the chase, each world unique the same, and never the boss unique', () => {
+  it('counts the dearest unique, each world unique the same, and never the boss unique', () => {
     expect(restricted('Veilpiercer')).toBe(true)
     const world = (own.bases?.().get('Amethyst Ring') ?? []).filter(n => !restricted(n))
     expect(world).toEqual(expect.arrayContaining(['Blackflame', "Ming's Heart", 'Original Sin']))
