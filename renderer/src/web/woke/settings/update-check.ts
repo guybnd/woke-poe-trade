@@ -9,7 +9,8 @@ export interface CheckLine {
   text: string
   // The release page, for a copy that updates by hand.
   link: { label: string, url: string } | null
-  tone: 'ok' | 'new' | 'error'
+  // busy: a check under way (no tick).
+  tone: 'ok' | 'new' | 'error' | 'busy'
 }
 
 export function checkLine (r: WokeUpdateCheck): CheckLine {
@@ -64,7 +65,7 @@ export interface HostLine extends CheckLine {
 export function hostLine (info: UpdateInfo, now = Date.now()): HostLine | null {
   switch (info.state) {
     case 'initial': return null
-    case 'checking-for-update': return { text: 'Checking…', link: null, tone: 'ok', installNow: false }
+    case 'checking-for-update': return { text: 'Checking…', link: null, tone: 'busy', installNow: false }
     case 'update-not-available': return { text: `Up to date · checked ${agoShort(now - info.checkedAt)}`, link: null, tone: 'ok', installNow: false }
     case 'error': return { text: 'Couldn\'t check for updates', link: { label: 'Releases', url: RELEASES_URL }, tone: 'error', installNow: false }
     case 'update-available': return info.noDownloadReason

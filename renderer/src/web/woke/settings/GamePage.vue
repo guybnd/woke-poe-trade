@@ -4,6 +4,7 @@
       <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check, market, trade searches and your sales all use this one.'">
         <!-- One chip row, private leagues included, as in setup (settings polish pick A). -->
         <league-chips v-if="listIds.length || leagueId" :model-value="leagueId" :leagues="listIds" @update:model-value="leagueId = $event">
+          <span v-if="!listIds.length" class="w-dim" :class="$style.small">{{ leagues.isLoading.value ? 'Loading leagues…' : 'Couldn\'t load the league list' }}</span>
           <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
         </league-chips>
         <template v-else>

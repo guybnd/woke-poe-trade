@@ -4,7 +4,7 @@
       <!-- The one place for the version and updates; About links here. -->
       <w-setting-row label="Version" data-setting="Check for updates">
         <span class="w-num">{{ prefs?.version ?? '…' }}</span>
-        <span v-if="status" :class="[$style.status, status.tone === 'error' ? $style.statusBad : status.tone === 'ok' ? $style.statusOk : $style.statusNew]" role="status" data-update-status>
+        <span v-if="status" :class="[$style.status, status.tone === 'error' ? $style.statusBad : status.tone === 'ok' ? $style.statusOk : status.tone === 'busy' ? $style.statusBusy : $style.statusNew]" role="status" data-update-status>
           <i v-if="status.tone === 'ok'" class="fas fa-check" />{{ status.text }}
         </span>
         <a v-if="status?.link" :href="status.link.url" target="_blank" class="w-accent" title="Opens the release page on GitHub in your browser">{{ status.link.label }}</a>
@@ -91,11 +91,12 @@ const prefs = shallowRef<Prefs | null>(null)
 const error = shallowRef<string | null>(null)
 // This page's last check, else what the updater itself last found.
 const fromHost = computed(() => hostLine(Host.updateInfo.value))
+// An update the updater found or downloaded since is newer news than an older check's answer.
+const hostAhead = computed(() => Host.updateInfo.value.state === 'update-downloaded' || Host.updateInfo.value.state === 'update-available')
 const status = computed(() => updateCheck.value.checking
-  ? { text: 'Checking…', link: null, tone: 'ok' as const }
-  : updateCheck.value.result ? checkLine(updateCheck.value.result) : fromHost.value)
-const installNow = computed(() => !updateCheck.value.checking && fromHost.value?.installNow === true &&
-  (!updateCheck.value.result || updateCheck.value.result.kind === 'downloaded'))
+  ? { text: 'Checking…', link: null, tone: 'busy' as const }
+  : hostAhead.value || !updateCheck.value.result ? fromHost.value : checkLine(updateCheck.value.result))
+const installNow = computed(() => !updateCheck.value.checking && fromHost.value?.installNow === true)
 function quitAndInstall () {
   Host.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'update-and-restart' } })
 }
@@ -122,5 +123,6 @@ async function set (patch: Partial<Prefs>) {
 .statusOk { color: var(--w-up); }
 .statusNew { color: var(--w-accent); }
 .statusBad { color: var(--w-warn); }
+.statusBusy { color: var(--w-dim); }
 :global([data-woke-look="game"]) .status { border-radius: var(--w-r-sm); }
 </style>

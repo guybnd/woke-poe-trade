@@ -55,7 +55,7 @@
                 {{ g.page.name }}<span class="w-faint" :class="$style.small">{{ groupLabel(g.page) }}</span>
               </div>
               <button v-for="r in g.rows" :key="r.i" type="button" :class="[$style.result, { [$style.lit]: r.i === lit }]" :data-lit="r.i === lit ? '' : undefined"
-                @click="go(r.r)" @mousemove="lit = r.i">
+                @click="go(r.r)" @mousemove="hoverLit($event, r.i)">
                 <span :class="$style.rLabel">{{ r.parts[0] }}<mark :class="$style.hit">{{ r.parts[1] }}</mark>{{ r.parts[2] }}</span>
                 <w-kbd v-if="r.r.key" :keys="r.r.key" />
                 <span v-else-if="r.r.value" :class="$style.rValue">{{ r.r.value }}</span>
@@ -152,38 +152,77 @@ function apply (silent = false) {
   const prev = lastApplied
   lastApplied = snap
   commit(snap, prev)
-  if (!silent && !restoring && Date.now() > quietUntil) remember(prev)
+  if (!silent && !restoring && Date.now() > quietUntil) remember(prev, snap)
 }
 
 // ---------- Undo: this visit's changes, newest last ----------
-interface UndoStep { snap: string, label: string, at: number }
+// A config step keeps the copy before and after it: undoing it takes back only
+// what it changed (merge-live's three-way merge), so changes made since, and
+// defaults a page filled in, stay. A setting kept outside the config (sizes,
+// panel opacity: storedPref) undoes with its own closure (pref-undo.ts).
+interface UndoStep { label: string, at: number, slider: boolean, before?: string, after?: string, undo?: () => void }
 const undoStack = shallowRef<UndoStep[]>([])
-// The row last touched, for the tick beside it and Undo's name.
-let touched: { el: Element, at: number } | null = null
+// The row last touched, for the tick beside it and Undo's name. Only for the
+// change that follows at once (the 250 ms save timer), then forgotten.
+let touched: { el: Element, at: number, slider: boolean } | null = null
+let nextLabel: string | null = null
+const TOUCH_MS = 800
 function onTouch (e: Event) {
-  const row = (e.target as Element | null)?.closest?.('[data-setting], [data-hotkey-label]')
-  if (row && mainEl.value?.contains(row)) touched = { el: row, at: Date.now() }
+  const t = e.target as Element | null
+  const row = t?.closest?.('[data-setting], [data-hotkey-label]')
+  touched = row && mainEl.value?.contains(row)
+    ? { el: row, at: Date.now(), slider: !!t?.matches?.('input[type=range]') }
+    : null
 }
-function remember (prev: string) {
-  const row = touched && Date.now() - touched.at < 3000 ? touched.el : null
-  const label = row ? rowLabelOf(row) : 'the last change'
-  if (row) markSaved(row)
+function takeTouched () {
+  const t = touched && Date.now() - touched.at < TOUCH_MS ? touched : null
+  touched = null
+  return t
+}
+function push (step: UndoStep) {
   const list = undoStack.value
   const last = list[list.length - 1]
-  // A slider dragged slowly is one change, not ten.
-  if (last && last.label === label && row && Date.now() - last.at < 1500) {
-    undoStack.value = [...list.slice(0, -1), { ...last, at: Date.now() }]
+  // A slider dragged slowly is one change, not ten. Clicks never merge.
+  if (last && step.slider && last.slider && last.label === step.label && step.at - last.at < 1500 && !!last.undo === !!step.undo) {
+    undoStack.value = [...list.slice(0, -1), { ...last, at: step.at, after: step.after }]
     return
   }
-  undoStack.value = [...list, { snap: prev, label, at: Date.now() }].slice(-50)
+  undoStack.value = [...list, step].slice(-50)
 }
+function remember (before: string, after: string) {
+  const row = takeTouched()
+  const label = nextLabel ?? (row ? rowLabelOf(row.el) : 'the last change')
+  nextLabel = null
+  if (row) markSaved(row.el)
+  push({ label, at: Date.now(), slider: !!row?.slider, before, after })
+}
+// A storedPref change (pref-undo.ts): its own undo, its row ticked by label.
+let prefRestoring = false
+function rememberPref (label: string, undo: () => void, slider: boolean) {
+  if (prefRestoring || restoring || props.widget.wmWants !== 'show') return
+  touched = null
+  const row = mainEl.value?.querySelector(`[data-setting="${CSS.escape(label)}"]`)
+  if (row) markSaved(row)
+  push({ label, at: Date.now(), slider, undo })
+}
+let stopPrefs: (() => void) | null = null
+onUnmounted(() => { stopPrefs?.() })
 function undo () {
   if (timer) apply()
   const list = undoStack.value
   const step = list[list.length - 1]
   if (!step) return
   undoStack.value = list.slice(0, -1)
-  restore(step.snap)
+  if (step.undo) {
+    prefRestoring = true
+    try { step.undo() } finally { nextTick(() => { prefRestoring = false }) }
+    return
+  }
+  if (!clone.value || step.before == null || step.after == null) return
+  // This step's change taken back from the copy as it is now.
+  const now = JSON.parse(snapshot()) as Config
+  const back = mergeConfigs(JSON.parse(step.before) as Config, JSON.parse(step.after) as Config, now)
+  restore(JSON.stringify(back))
 }
 
 function restore (snap: string) {
@@ -215,12 +254,20 @@ watch(() => props.widget.wmWants, (wants) => {
     adopted.clear()
     undoStack.value = []
     touched = null
+    nextLabel = null
+    if (!stopPrefs) {
+      import('./pref-undo').then(m => {
+        if (!stopPrefs && props.widget.wmWants === 'show') stopPrefs = m.watchPrefs(rememberPref)
+      }).catch(() => {})
+    }
     clone.value = reactive(JSON.parse(JSON.stringify(AppConfig()))) as Config
     ensureWokeConfig(clone.value)
     lastApplied = snapshot()
     quietUntil = Date.now() + 800
     nextTick(() => searchEl.value?.focus())
   } else if (clone.value) {
+    stopPrefs?.()
+    stopPrefs = null
     apply(true)
     clone.value = null
     query.value = ''
@@ -283,15 +330,18 @@ const nav = computed(() => GROUPS.map(g => {
     const switchIds = page.group === 'modules' ? (page.modules ?? []).filter(id => !id.startsWith('apt-')) : []
     const off = !!clone.value && switchIds.length > 0 && switchIds.every(id => !isModuleOn(clone.value!, id))
     // Opt-in modules switch in All modules only, as on their page.
-    const navSwitch = switchIds.filter(id => !MODULES.find(m => m.id === id)?.optIn)
+    // Only this game's modules (MODULES drops the other game's); opt-in ones switch in All modules.
+    const navSwitch = switchIds.filter(id => MODULES.some(m => m.id === id && !m.optIn))
     return { page, sub, switchIds, navSwitch, off }
   })
   return { ...g, items }
 }))
 
 // The sidebar's On/Off: all of the page's modules on, or all off.
-function switchPage (item: { navSwitch: string[], off: boolean }) {
+function switchPage (item: { page: SettingsPage, navSwitch: string[], off: boolean }) {
   if (!clone.value) return
+  touched = null
+  nextLabel = `${item.page.name} ${item.off ? 'on' : 'off'}`
   const woke = ensureWokeConfig(clone.value)
   for (const id of item.navSwitch) setModuleOn(woke, id, item.off)
 }
@@ -415,6 +465,14 @@ function pageValue (page: SettingsPage): string | null {
 // The lit result: arrow keys move it, Enter opens it.
 const lit = shallowRef(0)
 watch(query, () => { lit.value = 0 })
+// Scrolling the lit row into view sends a mousemove with the mouse still: only a real move takes the lit row.
+let lastMouse = ''
+function hoverLit (e: MouseEvent, i: number) {
+  const at = `${e.screenX},${e.screenY}`
+  if (at === lastMouse) return
+  lastMouse = at
+  lit.value = i
+}
 function moveLit (by: number) {
   const n = results.value.length
   if (!n) return
@@ -479,14 +537,6 @@ function findRow (root: HTMLElement, needle: string): Element | null {
 
 function onKeydown (e: KeyboardEvent) {
   if (e.defaultPrevented) return
-  // Ctrl + Z: this window's Undo; a text field keeps its own.
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
-    const t = e.target as HTMLElement | null
-    if (t?.closest?.('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, [contenteditable]')) return
-    e.preventDefault()
-    undo()
-    return
-  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault()
     searchEl.value?.focus()
@@ -496,7 +546,8 @@ function onKeydown (e: KeyboardEvent) {
 
 // Esc closes, from anywhere while Settings is up (ui/window-keys); the search
 // box's Esc clears it first.
-useWindowKeys(() => winEl.value, { close }, { shown: () => props.widget.wmWants === 'show', closeAnywhere: true })
+// Ctrl + Z: this window's Undo, unless a field is being typed in or a note's Undo is up (window-keys.ts).
+useWindowKeys(() => winEl.value, { close, undo }, { shown: () => props.widget.wmWants === 'show', closeAnywhere: true })
 
 // Ctrl + F also works when nothing inside the window has focus.
 function onWindowKey (e: KeyboardEvent) {

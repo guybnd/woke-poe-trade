@@ -97,7 +97,7 @@
           <span class="w-dim">You can also pick it later in the overlay's settings.</span>
         </div>
         <!-- The same league chips as Settings › Game & league, private leagues included. -->
-        <league-chips v-else :class="$style.leagueChips" :model-value="leagues.selectedId.value" :leagues="leagues.list.value.map(l => l.id)"
+        <league-chips v-else align="start" :chip-class="$style.chip" :chip-on-class="$style.chipOn" :model-value="leagues.selectedId.value" :leagues="leagues.list.value.map(l => l.id)"
           @update:model-value="leagues.selectedId.value = $event; persist()" />
 
         <!-- PoE 2's item data is English only (assets/data langDir). -->
@@ -537,7 +537,6 @@ async function finish () {
 .optOn { background: var(--w-accent-soft); }
 .toggle { justify-content: space-between; cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.leagueChips { justify-content: flex-start; }
 .chip { padding: 3px 12px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); color: var(--w-dim); }
 .chip:hover { color: var(--w-fg); }
 .chipOn { border-color: var(--w-accent); color: var(--w-accent); background: var(--w-accent-soft); }

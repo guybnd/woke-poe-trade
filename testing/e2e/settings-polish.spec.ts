@@ -86,6 +86,8 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     await sw.click()
     await expect(mark).toBeVisible()
+    // Past the 250 ms save, so the reset is a change of its own.
+    await overlay.page.waitForTimeout(500)
     await mark.click()
     await expect(sw).toHaveAttribute('aria-checked', 'true')
     await expect(mark).toHaveCount(0)
