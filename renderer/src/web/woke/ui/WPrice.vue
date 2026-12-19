@@ -16,7 +16,7 @@ import { coinSrc } from '@/web/woke/ui/coins'
 import { computed } from 'vue'
 import WThin from './WThin.vue'
 import { bulkPerDivine, formatAmount, groupAmount, NO_PRICE, worthADivine } from './format'
-import { divineChaos, exaltChaos, priceUnit } from './small-unit'
+import { divineChaos, exaltChaos, mixedExalt, priceUnit } from './small-unit'
 import { offerPriceMenu } from './layer'
 
 // Shows a chaos value, switching to divines when it is worth at least one.
@@ -41,7 +41,8 @@ const props = withDefaults(defineProps<{
 }>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
 
 // Chaos picked: no exalts, even where a window passes its own rate.
-const rate = computed(() => priceUnit.value === 'chaos' ? null : props.exalt ?? exaltChaos.value)
+// Chaos picked in PoE 2: an amount under 1c in exalts (mixedExalt), not in a column.
+const rate = computed(() => priceUnit.value === 'chaos' ? (props.unit === 'auto' ? mixedExalt(props.chaos, props.exalt) ?? null : null) : props.exalt || exaltChaos.value)
 const small = computed<'chaos' | 'ex'>(() => (rate.value ?? 0) > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
 const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)

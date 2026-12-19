@@ -40,7 +40,7 @@
         <WPrice v-if="fixed != null" :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" />
         <template v-else-if="typing">
           <input ref="priceEl" v-model="priceDraft" type="number" min="0" step="any" :class="$style.priceIn" :aria-label="`Your price, in ${({ c: 'chaos', ex: 'exalts', div: 'divines' })[openedUnit]}`" data-currency-card-price-in
-            @keydown.enter.prevent="savePrice" @keydown.esc.prevent="typing = false" @blur="savePrice">c
+            @keydown.enter.prevent="savePrice" @keydown.esc.prevent="typing = false" @blur="savePrice">{{ openedUnit }}
         </template>
         <template v-else>
           <button type="button" :class="$style.priceBtn" title="Click to type your own price" data-currency-card-price-edit @click="editPrice"><WPrice v-if="raw?.none && edit.price == null" :chaos="null" /><template v-else>~{{ chaosText(base) }} {{ it.uniques?.length ? 'avg' : 'each' }}</template> <i class="fas fa-pen" aria-hidden="true" /></button>
@@ -521,14 +521,15 @@ const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const name = it.value?.bt ?? it.value?.name
   const avg = !stackable.value && !!it.value?.uniques?.length
-  const main: RulerNeedle = { x: markAt.value, item: name, count: stackable.value ? stackN.value : undefined, price: priceText(liveWorth.value), avg }
+  const main: RulerNeedle = { x: markAt.value, item: name, count: stackable.value ? stackN.value : undefined, price: priceText(liveWorth.value), coin: coinOf(liveWorth.value), avg }
   if (!twoPiles.value) return [main]
-  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), item: name, count: follow.value === 'one' ? props.stack : 1, price: priceText(otherWorth.value), dim: true }
+  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), item: name, count: follow.value === 'one' ? props.stack : 1, price: priceText(otherWorth.value), coin: coinOf(otherWorth.value), dim: true }
   // On the Loot row the full stack is the bright one.
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
-// A price without its "c" (the chaos icon says it).
+// A price without its unit (the needle's icon says it, coinOf).
 const priceText = (v: number) => chaosText(v).replace(/ ?(c|ex|div)$/, '')
+const coinOf = (v: number) => ({ c: 'chaos', ex: 'exalted', div: 'divine' } as const)[lootUnit(v)]
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
   const i = it.value

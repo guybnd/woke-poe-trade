@@ -43,9 +43,17 @@ export function setSmallUnitPick (p: PriceUnit | null | undefined): void {
   exaltChaos.value = pick !== 'chaos' ? exaltRateRaw.value : undefined
 }
 
-/** The exalt rate for a price of `name`: none for an Exalted Orb itself, whose price in exalts is always 1. */
+/** The exalt rate for a price of `name`: 0 (no exalts) for an Exalted Orb itself, whose price in exalts is always 1. */
 export function exaltFor (name: string | undefined, exalt = exaltChaos.value): number | undefined {
-  return name === 'Exalted Orb' ? undefined : exalt
+  return name === 'Exalted Orb' ? 0 : exalt
+}
+/** PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): an amount under
+ * 1c reads in exalts. The exalt rate for it, or undefined. `exalt` 0 is an
+ * Exalted Orb's own price (exaltFor): it stays in chaos. */
+export function mixedExalt (chaos: number | null | undefined, exalt?: number | null): number | undefined {
+  const raw = exaltRateRaw.value
+  if (priceUnit.value !== 'chaos' || !raw || exalt === 0 || chaos == null || chaos === 0 || Math.abs(chaos) >= 1) return undefined
+  return raw
 }
 
 type Unit = 'chaos' | 'div' | 'ex'

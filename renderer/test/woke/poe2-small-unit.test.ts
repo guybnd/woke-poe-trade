@@ -90,7 +90,8 @@ describe('the shared price pieces', () => {
   })
 
   it('an Exalted Orb is never priced in exalts', () => {
-    expect(exaltFor('Exalted Orb', EX)).toBeUndefined()
+    // 0: no exalts, and not mixed in either (mixedExalt).
+    expect(exaltFor('Exalted Orb', EX)).toBe(0)
     expect(exaltFor('Chaos Orb', EX)).toBe(EX)
   })
 })

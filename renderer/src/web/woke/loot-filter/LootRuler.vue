@@ -34,7 +34,7 @@
       <span v-for="(n, i) in needles" :key="i" :class="[$style.ntag, { [$style.dim]: n.dim }]" :style="{ left: `${ntagLeft[i]}px` }" :data-ruler-needle-tag="n.dim ? 'dim' : 'main'">
         <template v-if="n.price != null">
           <WIcon v-if="n.item" :item="n.item" size="sm" /><span v-if="n.count != null" data-needle-count>{{ n.count }}</span>
-          <WIcon currency="chaos" size="sm" /><span data-needle-price>{{ n.price }}</span><span v-if="n.avg">avg</span>
+          <WIcon :currency="n.coin ?? 'chaos'" size="sm" /><span data-needle-price>{{ n.price }}</span><span v-if="n.avg">avg</span>
         </template>
         <template v-else>{{ n.label }}</template>
       </span>
@@ -51,7 +51,8 @@ import { droppedTitle, joinEdge, thinJoins } from './ruler-joins'
 
 // A needle: a spot on the track, with a plain label, or (Alt+F) the item's
 // icon and count, then the chaos icon and the price.
-export interface RulerNeedle { x: number, label?: string, dim?: boolean, item?: string, count?: number, price?: string, avg?: boolean }
+// `coin`: the price's unit icon (chaos, exalted or divine).
+export interface RulerNeedle { x: number, label?: string, dim?: boolean, item?: string, count?: number, price?: string, avg?: boolean, coin?: 'chaos' | 'exalted' | 'divine' }
 export interface RulerJoin { x: number, text: string, sub?: string, struck?: boolean, cur?: boolean, dim?: boolean, title?: string, key?: number }
 
 const props = withDefaults(defineProps<{

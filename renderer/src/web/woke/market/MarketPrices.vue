@@ -319,7 +319,7 @@ function sortBy (sort: MarketSort) {
 // The main value in the chosen unit; the other one under it once it's worth a divine.
 // Under 1c it is 'auto', so WPrice's bulk shows "1 div / N" as poe.ninja does.
 function mainUnit (r: MarketRow): 'chaos' | 'div' | 'auto' {
-  if (r.chaos < (exaltFor(r) ?? 1) && divine.value) return 'auto'
+  if (r.chaos < (exaltFor(r) || 1) && divine.value) return 'auto'
   return unit.value === 'div' && divine.value && r.name !== 'Divine Orb' ? 'div' : 'chaos'
 }
 function subUnit (r: MarketRow): 'chaos' | 'div' | null {
