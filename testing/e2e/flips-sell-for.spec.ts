@@ -34,8 +34,8 @@ test('Flips Sell for (PoE 1): divines or chaos per currency, sorted by gap', asy
   await expect(rows.nth(1).locator('[data-sell-gap-bar]')).toBeVisible()
   await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+3%', '<1%'])
   // No paragraph: it's the Sell for head's hover, with a divine and a chaos orb.
-  await expect(panel.getByText(/sell it for divines, or for chaos\?/)).toHaveCount(0)
-  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /sell it for divines, or for chaos\?/)
+  await expect(panel.getByText(/^Sell for divines or for chaos\?/)).toHaveCount(0)
+  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /^Sell for divines or for chaos\?/)
   await expect(panel.locator('[data-sell-for-head] img')).toHaveCount(2)
   // Footer: the source chip and the freshness dot.
   await expect(panel.locator('[data-flip-source]')).toHaveAttribute('title', /Currency Exchange/)
@@ -75,8 +75,8 @@ test('Flips Sell for (PoE 2): divines or exalts, the only tab there', async ({ o
   await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(0)
   await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /Sold for exalts: 20\.8ex each on average/)
   // The intro paragraph is gone; it's the head's hover, with PoE 2's orbs.
-  await expect(panel.getByText(/sell it for divines, or for exalts\?/)).toHaveCount(0)
-  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /sell it for divines, or for exalts\?/)
+  await expect(panel.getByText(/^Sell for divines or for exalts\?/)).toHaveCount(0)
+  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /^Sell for divines or for exalts\?/)
   await expect(panel.locator('[data-sell-for-head] img').first()).toHaveAttribute('src', /poe2\/divine\.png$/)
   // Alchemy's +4% has a gap bar; Annulment's wild gap has none.
   await expect(rows.nth(1).locator('[data-sell-gap-bar]')).toBeVisible()
