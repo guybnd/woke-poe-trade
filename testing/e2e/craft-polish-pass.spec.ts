@@ -42,7 +42,8 @@ for (const [game, fixture, name, single, numerals] of [
     // The Chaos Orb's number picks it up; Space uses it; the log's heading shows the press.
     const chaos = win.locator('[data-craft-action="chaos"]')
     const key = await chaos.locator('[data-craft-key-mark]').textContent()
-    await win.locator('[data-craft-tabs]').hover()
+    // A click in Craft (on nothing that takes focus) makes the keys Craft's.
+    await win.locator('[data-craft-data-source]').click()
     await overlay.page.keyboard.press(key!)
     await expect(chaos).toHaveClass(/_on_/)
     await expect(win.locator('[data-craft-last]')).toHaveCount(0)

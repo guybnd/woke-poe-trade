@@ -199,7 +199,7 @@
               </span>
               <b v-else>Craft log</b>
               <span class="grow" />
-              <span class="w-dim" :class="$style.small" :title="`${steps.length - 1} step${steps.length === 2 ? '' : 's'} in the log`" data-craft-spent>{{ steps.length - 1 }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
+              <span class="w-dim" :class="$style.small"  data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
             </div>
             <template v-if="!isShut('log')">
               <button
@@ -324,7 +324,7 @@
                       <span v-else-if="lockOf(r) && markOf(r) !== 'full'" :class="$style.lock" :title="lockOf(r)!" data-craft-lock :data-craft-lock-kind="markOf(r)">
                         <i v-if="markOf(r) === 'group'" class="fas fa-link" />
                         <template v-else-if="markOf(r) === 'level'">ilvl {{ r.needLevel }}</template>
-                        <span v-else-if="markOf(r) === 'grade'" :class="$style.gradeWord">{{ heldGrade || 'grade' }}</span>
+                        <span v-else-if="markOf(r) === 'grade' && heldGrade" :class="$style.gradeWord">{{ heldGrade }}</span>
                         <i v-else class="fas fa-lock" />
                       </span>
                       <span
@@ -895,11 +895,19 @@ function keys (e: KeyboardEvent) {
 }
 // Keys 1 to 9 pick up the rail's orbs in order (again: let it go), Space uses
 // the held one (Guy, 19 Dec, pick B). Never while typing, nor for another window.
+// Only for a press meant for Craft: focus in its window, or nowhere (the page)
+// with the last click in Craft. A click on another window's plain part leaves
+// focus on the page, so focus alone can't tell.
+let lastDownInCraft = false
+function noteDown (e: PointerEvent) {
+  lastDownInCraft = !!(e.target as Element | null)?.closest?.('[id^="widget-"]')?.querySelector('[data-craft]')
+}
 function railKeys (e: KeyboardEvent) {
   const t = e.target
   if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return
   const win = (t as Element | null)?.closest?.('[id^="widget-"]')
-  if (win && !win.querySelector('[data-craft]')) return
+  const page = t === document.body || t === document.documentElement || t === document || t === window
+  if (win ? !win.querySelector('[data-craft]') : !(page && lastDownInCraft)) return
   if (/^[1-9]$/.test(e.key) && !e.repeat) {
     const a = railActions.value[Number(e.key) - 1]
     if (!a) return
@@ -909,7 +917,8 @@ function railKeys (e: KeyboardEvent) {
     // Space never clicks the focused button instead (the orb last clicked).
     e.preventDefault()
     const a = action.value
-    if (!e.repeat && a && held.value && canUse.value && a.op !== 'forgemark') use()
+    // As a click on the item does: the slam, and a bone let go after it.
+    if (!e.repeat && a && held.value && canUse.value && a.op !== 'forgemark') slam()
   }
 }
 function mouseKeys (e: MouseEvent) {
@@ -1070,6 +1079,7 @@ function closeMenu () { menu.value = null }
 onMounted(() => {
   window.addEventListener('mousemove', track, { passive: true })
   window.addEventListener('keydown', escape)
+  window.addEventListener('pointerdown', noteDown, true)
   window.addEventListener('blur', drop)
   window.addEventListener('mouseup', mouseKeys)
   window.addEventListener('mousedown', noNav)
@@ -1099,6 +1109,7 @@ onBeforeUnmount(() => leftFit?.disconnect())
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
+  window.removeEventListener('pointerdown', noteDown, true)
   window.removeEventListener('blur', drop)
   window.removeEventListener('mouseup', mouseKeys)
   window.removeEventListener('mousedown', noNav)
@@ -1450,7 +1461,7 @@ const sideFull = (side: Gen) => !!sidePips.value.find(p => p.side === side)?.ful
 const slotsFull = computed(() => !!outcome.value && !outcome.value.ok && /no free|full/i.test(outcome.value.why ?? '') && sidePips.value.some(p => p.full))
 // A row's share as a bar, against the biggest share on its side.
 function shareWidth (side: Gen, p: number) {
-  const max = Math.max(0, ...listOf(side).map(r => r.chance ?? 0))
+  const max = Math.max(0, ...listOf(side).map(r => r.chance ?? r.open ?? 0))
   return max ? `${Math.max(4, Math.round(p / max * 100))}%` : '0%'
 }
 const sideUse = computed(() => {
@@ -1503,14 +1514,15 @@ function lockOf (r: ModRow): string | null {
 }
 // Which mark a row that can't roll shows: a full side shows its faded odds instead of a lock.
 function markOf (r: ModRow): ModRow['lock'] | null {
-  if (r.state === 'blocked') return r.lock ?? 'other'
-  if (r.state === 'special' && free.value[r.gen] <= 0) return 'full'
-  return null
+  const lock = r.state === 'blocked' ? r.lock ?? 'other' : r.state === 'special' && free.value[r.gen] <= 0 ? 'full' : null
+  // No odds to fade (a currency's chances show, or an essence-only row): the lock stays.
+  return lock === 'full' && r.open == null && !r.unknown ? 'other' : lock
 }
 // The held currency's grade (II, III) for a row it is too high for.
 const heldGrade = computed(() => {
-  const id = action.value?.id ?? ''
-  return id.endsWith(':greater') ? 'II' : id.endsWith(':perfect') ? 'III' : ''
+  const a = action.value
+  if (!a) return ''
+  return gradesOf(a).find(g => g.id === a.id)?.short || (a.minLevel ? `L${a.minLevel}` : '')
 })
 // The essence an essence-only row's mod comes from (the best one), for its tag.
 const essenceOf = (r: ModRow) => pool.value ? essencesForRow(r.key, pool.value)[0]?.essence ?? null : null
@@ -1749,7 +1761,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .heldList { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: var(--w-s1); }
 .lastPress { display: flex; align-items: center; gap: var(--w-s1); min-width: 0; font-size: var(--w-fs-md); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .railGap { display: block; flex: none; align-self: stretch; height: 1px; margin: 3px 6px; background: var(--w-frame, var(--w-border)); }
-.keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: 9px; line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
+.keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: calc(9px * var(--w-text-scale, 1)); line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
 .tierText { justify-self: start; align-self: center; color: var(--w-text-faint, #6a6256); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-family: var(--w-num-face, inherit); }
 .faded { opacity: 0.45; cursor: help; }
 .gradeWord { font-family: var(--w-num-face, inherit); }
