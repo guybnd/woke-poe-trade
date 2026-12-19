@@ -59,6 +59,8 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()).toContainText(after)
     // The bar stays after a roll is set (it used to vanish until the next step).
     await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-roll-bar]')).toHaveCount(1)
+    // The card redraws after a step (a weapon's damage lines change too): point at the bar again.
+    await card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-roll-bar]').hover()
     await overlay.page.mouse.wheel(0, -100)
     await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()).toContainText(after2)
     await expect(steps.locator('[data-craft-step]', { hasText: 'Roll' })).toHaveCount(1)
@@ -277,8 +279,8 @@ for (const [game, fixture, name] of [
 // Guy, 19 Dec: a line with two rolls ("Adds 75(70-80) to 136(130-145) Fire
 // Damage") keeps both bars and all four ends inside the line, on hover only.
 for (const [game, fixture, rollText, ends] of [
-  ['poe1', 'items/rare-sword-ele-chaos.txt', /Fire Damage/, ['70', '80', '130', '145']],
-  ['poe2', 'poe2/BowThreeAugments.txt', /Physical Damage/, ['16', '24', '28', '42']]
+  ['poe1', 'items/rare-sword-ele-chaos.txt', /Adds \d+ to \d+ Fire Damage/, ['70', '80', '130', '145']],
+  ['poe2', 'poe2/BowThreeAugments.txt', /Adds \d+ to \d+ Physical Damage/, ['16', '24', '28', '42']]
 ] as const) {
   test(`Craft roll bars, ${game}: two rolls on one line fit, with their ends`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)

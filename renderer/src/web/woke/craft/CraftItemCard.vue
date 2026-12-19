@@ -346,7 +346,7 @@ const openText = computed(() => {
 .live:hover .rolls, .rolls:has(:focus-visible), .rolls.rollsOn { opacity: 1; }
 .rollSet { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
 .rollSet > .roll { pointer-events: auto; flex: 0 1 6.5rem; min-width: 2rem; }
-.rollEnd { flex: none; font-size: calc(11px * var(--w-text-scale, 1)); line-height: 5px; color: var(--w-text-faint, #6f6858); font-variant-numeric: tabular-nums; }
+.rollEnd { flex: none; font-size: calc(11px * var(--w-text-scale, 1)); line-height: 0; color: var(--w-text-faint, #6f6858); font-variant-numeric: tabular-nums; }
 .rollsOff { visibility: hidden; }
 /* !important over the game look's own sliders (controls.css), which are 16px tall with a bronze handle. */
 .roll { -webkit-appearance: none !important; appearance: none !important; display: block; width: 6.5rem; height: 5px !important; margin: 0; padding: 0; border: 0; border-radius: 2px; cursor: ew-resize !important; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
