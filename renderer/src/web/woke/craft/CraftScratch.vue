@@ -18,13 +18,30 @@
       <span :class="$style.grow" />
       <button class="w-btn w-btn--primary" :disabled="!base" data-craft-scratch-go @click="base && emit('start', base, clamp(level))">Start</button>
     </div>
-    <div :class="$style.ghost">{{ base ? `A white ${base.name}, item level ${clamp(level)}: press Start` : 'Pick a type and a base' }}</div>
+    <!-- The white item Start makes, as a card (Guy, 19 Dec, pick A); no base yet: a short line. -->
+    <div v-if="base" :class="$style.card" data-craft-scratch-card>
+      <div :class="$style.cardHead">
+        <WIcon :item="base.name" size="lg" fallback="fas fa-shield-alt" title="" />
+        <div class="min-w-0">
+          <div v-item-tip="{ name: base.name }" :class="$style.cardName">{{ base.name }}</div>
+          <div class="w-dim" :class="$style.cardSub">{{ base.itemClass }} · item level {{ clamp(level) }}</div>
+        </div>
+      </div>
+      <div v-if="base.props.length" :class="$style.cardLines">
+        <span v-for="p in base.props" :key="p" class="block">{{ p }}</span>
+      </div>
+      <div v-if="base.implicits.length" :class="[$style.cardLines, $style.cardImp]">
+        <span v-for="l in base.implicits" :key="l" class="block">{{ l }}</span>
+      </div>
+      <div class="w-faint" :class="$style.cardFoot">Normal · no mods yet</div>
+    </div>
+    <div v-else :class="$style.ghost">Pick a type and a base</div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { WKbd } from '../ui'
+import { WKbd, WIcon, vItemTip } from '../ui'
 import CraftItemPick from './CraftItemPick.vue'
 import type { CraftBase } from './setup'
 import type { CraftGame } from './pool'
@@ -48,5 +65,12 @@ const clamp = (n: number) => Math.max(1, Math.min(100, Math.round(Number(n)) || 
 .num { width: 4rem; text-align: center; }
 .quick { display: inline-flex; gap: 2px; }
 .grow { flex: 1; }
-.ghost { display: grid; place-items: center; min-height: 14rem; border: 1px dashed var(--w-border); border-radius: var(--w-r-md); color: var(--w-text-faint, var(--w-text-dim)); font-size: var(--w-fs-md); }
+.card { align-self: flex-start; min-width: 16rem; max-width: 24rem; display: flex; flex-direction: column; gap: var(--w-s1); padding: var(--w-s2); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.4); }
+.cardHead { display: flex; align-items: center; gap: var(--w-s2); }
+.cardName { font-family: var(--w-head); font-size: var(--w-fs-lg, 1.1em); color: #c8c8c8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardSub { font-size: var(--w-fs-sm); }
+.cardLines { font-size: var(--w-fs-sm); color: var(--w-text-dim); border-top: 1px solid rgba(255, 255, 255, 0.06); padding-top: var(--w-s1); }
+.cardImp { color: var(--w-mod-magic, #8888ff); }
+.cardFoot { font-size: var(--w-fs-xs); }
+.ghost { display: grid; place-items: center; min-height: 6rem; border: 1px dashed var(--w-border); border-radius: var(--w-r-md); color: var(--w-text-faint, var(--w-text-dim)); font-size: var(--w-fs-md); }
 </style>
