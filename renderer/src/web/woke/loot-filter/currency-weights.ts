@@ -1108,7 +1108,8 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
     const gold = g === 1 ? [...c.gold] : c.gold.map(v => Math.max(1, Math.round(v * g)))
     // Small gold piles hide from Very strict up (Guy 2026-11-30): Small is
     // squeezed out, so a pile under Normal's size hides.
-    if (shownLevel(c, strictness) >= tuning().goldSmallOffFrom) gold[0] = gold[1]
+    // Unless you turned Small on again (goldSmall).
+    if (!c.goldSmall && shownLevel(c, strictness) >= tuning().goldSmallOffFrom) gold[0] = gold[1]
     const big = poe2BigFloor(shownLevel(c, strictness))
     return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, from: bigFrom(c.from, big), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, bigRuler(r.map((v, i) => i ? v : v * k), big)])) }
   }

@@ -116,6 +116,10 @@ export interface CurrencySettings {
   // Gold piles' sound (Guy 2026-11-30: a switch in the Gold section for all
   // of gold): false turns it off on every step; unset is on.
   goldSound?: false
+  // Small gold piles shown at Strictness levels that squeeze Small out (Very
+  // strict up): true when you turned gold's Small on there; unset follows
+  // Strictness (Guy 2026-12-19: "why i cant press on small on gold").
+  goldSmall?: true
   // Uniques left out of their base's average drop (Guy 2026-11-28: a special
   // drop like Precursor's Emblem); toggleNotAvg flips one.
   notAvg?: string[]
@@ -285,6 +289,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.mapLook === 'dark' || c?.mapLook === 'edge' ? { mapLook: c.mapLook } : {}),
     ...(c?.palette === 'vivid' ? { palette: 'vivid' as const } : {}),
     ...(c?.goldSound === false ? { goldSound: false as const } : {}),
+    ...(c?.goldSmall === true ? { goldSmall: true as const } : {}),
     ...(typeof c?.startOff === 'string' && c.startOff.length <= 100 ? { startOff: c.startOff } : {}),
     ...(c?.tuning === 'woke' ? { tuning: 'woke' as const } : {}),
     ...(c?.review === true || c?.review === 'drops' ? { review: c.review } : {}),

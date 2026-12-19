@@ -56,7 +56,7 @@
 
     <!-- Gold has no price: its page's ruler steps piles by size. -->
     <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
-      <StepRuler gold toggles page-name="Gold" :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" @toggle="toggleGoldOff" />
+      <StepRuler gold toggles page-name="Gold" :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" @toggle="toggleGoldOff" @gold-small="setGoldSmall" />
       <!-- One switch for every gold sound (Guy 2026-11-30). -->
       <WToggle :model-value="c.goldSound !== false" data-loot-gold-sound title="Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent" @update:model-value="(v: boolean) => { if (v) delete c.goldSound; else c.goldSound = false }">Gold sound</WToggle>
     </div>
@@ -334,7 +334,7 @@ const STEP_CSS = LOOT_STEP_CSS
 // The Gold ruler shows sizes after Strictness: take it off again.
 function setGold (i: number, shown: number) {
   // From Very strict Small gold is squeezed onto Normal: the first handle is Normal's.
-  if (i === 0 && (eff.value.level ?? 0) >= tuning().goldSmallOffFrom) i = 1
+  if (i === 0 && !c.value.goldSmall && (eff.value.level ?? 0) >= tuning().goldSmallOffFrom) i = 1
   const gold = [...c.value.gold]
   gold[i] = Math.max(1, Math.round(shown / mult.value))
   for (let j = i + 1; j < 5; j++) gold[j] = Math.max(gold[j], gold[i])
@@ -715,6 +715,11 @@ function setOff (key: string, list: number[] | null) {
 }
 // Back to the same steps as All loot: follows it again.
 // Gold's steps on and off: its own list, or All loot's when it's the same.
+// Gold's Small squeezed out by Strictness: turned on again, or back to Strictness.
+function setGoldSmall (on: boolean) {
+  if (on) c.value.goldSmall = true
+  else delete c.value.goldSmall
+}
 function toggleGoldOff (s: number) {
   const list = flip(stepsOffIn(c.value, 'gold'), s)
   setOff('gold', list.join() === allOff.value.join() ? null : list)

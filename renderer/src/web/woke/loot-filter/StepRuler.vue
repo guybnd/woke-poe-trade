@@ -34,6 +34,7 @@ import type { RulerJoin } from './LootRuler.vue'
 import ClickNum from './ClickNum.vue'
 import { ALL_CATEGORIES, CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
 import type { CStep } from './currency-weights'
+import { tuning } from './tuning'
 import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
 import { cssColour } from './label-style'
@@ -81,6 +82,7 @@ const emit = defineEmits<{
   set: [step: number, chaos: number]
   toggle: [step: number]
   strictness: []
+  goldSmall: [on: boolean]
   look: [step: CStep, p: StylePatch | null]
   bias: [n: number]
   faint: [p: Partial<CurrencySettings['faint']>]
@@ -110,7 +112,8 @@ function closePop () {
 const catArt = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.art ?? id
 // The eye on the ruler and the popover's switch: one toggle.
 function eyeClick (s: CStep) {
-  if (onByYou(s)) emit('strictness')
+  if (props.gold && s === 1 && props.c.goldSmall && goldSqueezes.value) emit('goldSmall', false)
+  else if (onByYou(s)) emit('strictness')
   else emit('toggle', s)
 }
 
@@ -246,11 +249,14 @@ const segs = computed<RulerSeg[]>(() => tiled.value.tiles.map((t): RulerSeg => {
 }))
 // One price per join, centred under it; a step turned off: dim, no handle.
 const joins = computed<RulerJoin[]>(() => tiled.value.joins.map(j => ({ x: drag.value?.i === j.handle ? tiled.value.x(drag.value.v) : j.x, text: chaosText(vals.value[j.handle]), key: j.handle, dim: isOff(j.step as CStep) })))
-const ghostTitle = (s: number) => !props.gold && nominal(s as CStep) < shown.value[0] - 1e-9
+// Gold's Small: Strictness squeezes it out from Very strict up (scaled).
+const goldSqueezes = computed(() => !!props.gold && (props.eff.level ?? 0) >= tuning().goldSmallOffFrom)
+const ghostTitle = (s: number) => (props.gold ? s === 1 && goldSqueezes.value : nominal(s as CStep) < shown.value[0] - 1e-9)
   ? `${CSTEP_NAMES[s]}: off at ${props.levelName ?? 'this Strictness'}`
   : `${CSTEP_NAMES[s]}: starts at the same price as the next step`
 function ghostClick (s: CStep) {
   if (isOff(s)) emit('toggle', s)
+  else if (props.gold && s === 1 && goldSqueezes.value) emit('goldSmall', true)
   else if (!props.gold && nominal(s) < shown.value[0] - 1e-9) turnOn(s)
 }
 

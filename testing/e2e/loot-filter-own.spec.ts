@@ -10,6 +10,30 @@ import { lootFilter, openEditor } from './loot-filter-kit'
 // Each test boots its own overlay: the file's tests can spread over workers.
 test.describe.configure({ mode: 'parallel' })
 
+// Guy 2026-12-19: "why i cant press on small on gold to enable it". From Very
+// strict up Strictness squeezes gold's Small out; its switch turns it on again.
+test('Gold: Small squeezed out by Very strict turns on from the ruler', async ({ overlay, fakeApp }) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/4-VERY-STRICT.filter.gz'))))
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, tuning: 'woke' } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await page.locator('[data-loot-class="gold"]').click()
+  const goldRuler = page.locator('[data-gold-ruler]')
+  const small = goldRuler.getByRole('switch', { name: 'Gold: Show Small' })
+  await expect(goldRuler.locator('[data-currency-step-squeezed="1"]')).toHaveCount(1)
+  await expect(small).toHaveAttribute('aria-checked', 'false')
+  await small.click()
+  await expect(goldRuler.locator('[data-currency-step-squeezed="1"]')).toHaveCount(0)
+  await expect(small).toHaveAttribute('aria-checked', 'true')
+  await overlay.snap('loot tab, gold small on at very strict')
+  // Off again: back to Strictness.
+  await small.click()
+  await expect(small).toHaveAttribute('aria-checked', 'false')
+  await expect(goldRuler.locator('[data-currency-step-squeezed="1"]')).toHaveCount(1)
+})
+
 test('Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item', async ({ overlay, fakeApp }) => {
   // A long walk through the whole Loot tab; it ran near the 45 s limit on CI.
   test.slow()
