@@ -1,43 +1,25 @@
-// The Loot tab kept in divines (Guy's picks, 2026-12-19): PoE 2's steps and
-// floors are in loot units, a two-hundredth of a divine, so they stay put as
-// exalts lose value; shown and typed in the player's unit; your own PoE 2
-// steps saved in exalts reset to the defaults once (pick move C).
+// The Loot tab counts in chaos in both games (Guy 2026-12-19), shown and typed
+// in the player's unit; your own PoE 2 steps saved before (in exalts or in
+// two-hundredths of a divine) reset to the defaults once.
 import { afterEach, describe, expect, it } from 'vitest'
-import { lootGame, lootDivine, lootFromShown, lootPriceText, lootToShown, lootUnit, lootUnitChaos, LOOT_PER_DIV2 } from '@/web/woke/loot-filter/loot-game'
-import { lookups2 } from '@/web/woke/loot-filter/prices2'
+import { lootGame, lootFromShown, lootPriceText, lootToShown, lootUnit } from '@/web/woke/loot-filter/loot-game'
 import { divReset, defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
 import { setDivineRate, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'
 
-// poe.ninja PoE 2, 2026-12-19: 1 div = 19.7 chaos = 275 exalted.
-const DIV2 = 19.7
-const EX2 = 19.7 / 275
+// poe.ninja PoE 2, 2026-12-19: 1 div = 19.3 chaos, 1 chaos = 13.9 ex.
+const DIV2 = 19.3
+const EX2 = 1 / 13.9
 
 afterEach(() => { lootGame.value = 'poe1'; setSmallUnitPick('ex'); setDivineRate(undefined); setExaltRate(undefined) })
 
-describe('the loot unit', () => {
-  it('PoE 2: a two-hundredth of a divine, however many exalts a divine is', () => {
-    lootGame.value = 'poe2'
-    expect(lootUnitChaos(DIV2)).toBeCloseTo(DIV2 / 200)
-    expect(lootDivine(DIV2)).toBe(LOOT_PER_DIV2)
-    // A Divine Orb is 200 loot units and an Exalted Orb about 0.73 of one.
-    const { lookup } = lookups2({ exalt: lootUnitChaos(DIV2)!, item: n => n === 'Divine Orb' ? DIV2 : n === 'Exalted Orb' ? EX2 : null, unique: () => null, uniquesOn: () => [] })
-    expect(lookup({ type: 'Currency' } as never, 'Divine Orb')?.chaos).toBeCloseTo(200)
-    expect(lookup({ type: 'Currency' } as never, 'Exalted Orb')?.chaos).toBeCloseTo(200 / 275)
-  })
-
-  it('PoE 1: chaos, as before', () => {
-    expect(lootUnitChaos(180)).toBe(1)
-    expect(lootDivine(180)).toBe(180)
-  })
-})
-
 describe('shown and typed in your unit', () => {
-  it('PoE 2 Exalted: Strict\'s 1-a-slot floor reads 1.4 ex today', () => {
+  it('PoE 2 Exalted: a chaos reads 13.9 ex', () => {
     lootGame.value = 'poe2'
     setExaltRate(EX2); setDivineRate(DIV2); setSmallUnitPick('ex')
     expect(lootUnit()).toBe('ex')
-    expect(lootPriceText(1)).toBe('1.4 ex')
-    expect(lootFromShown(lootToShown(20))).toBeCloseTo(20)
+    expect(lootPriceText(1)).toBe('14 ex')
+    expect(lootPriceText(0.1)).toBe('1.4 ex')
+    expect(lootFromShown(lootToShown(2.5))).toBeCloseTo(2.5)
   })
 
   it('PoE 2 Divines and Chaos', () => {
@@ -45,10 +27,9 @@ describe('shown and typed in your unit', () => {
     setExaltRate(EX2); setDivineRate(DIV2)
     setSmallUnitPick('div')
     expect(lootUnit()).toBe('div')
-    expect(lootPriceText(20)).toBe('0.1 div')
-    expect(lootPriceText(1)).toBe('0.005 div')
+    expect(lootPriceText(DIV2 / 10)).toBe('0.1 div')
     setSmallUnitPick('chaos')
-    expect(lootPriceText(20)).toBe('2c')
+    expect(lootPriceText(2.5)).toBe('2.5c')
   })
 
   it('PoE 1 Divines: 45c reads 0.25 div; Chaos as before', () => {
@@ -60,25 +41,26 @@ describe('shown and typed in your unit', () => {
     expect(lootFromShown(0.25)).toBeCloseTo(45)
   })
 
-  it('before poe.ninja is in: the loot unit as is', () => {
+  it('before poe.ninja is in: chaos', () => {
     lootGame.value = 'poe2'
     setSmallUnitPick('div')
-    expect(lootPriceText(3)).toBe('3 ex')
+    expect(lootPriceText(3)).toBe('3c')
   })
 })
 
-describe('your PoE 2 prices saved in exalts', () => {
+describe('your PoE 2 prices saved before the Loot tab counted in chaos', () => {
   it('reset to the defaults once; the rest of your settings stay', () => {
-    const c = normalizeCurrency({ ...defaultCurrency(), line: 0.5, from: [2, 6, 20, 90], rulers: { orbs2: [0.1, 1, 2, 5, 40] }, bias: { orbs: 120 }, items: { 'Orb of Annulment': { price: 70, step: 4 }, 'Chaos Orb': { price: 5 } } })
-    expect(c.divV).toBeUndefined()
+    lootGame.value = 'poe2'
+    const c = normalizeCurrency({ ...defaultCurrency(), line: 0.5, from: [2, 6, 20, 90], rulers: { orbs2: [0.1, 1, 2, 5, 40] }, bias: { orbs: 120 }, items: { 'Orb of Annulment': { price: 70, step: 4 }, 'Chaos Orb': { price: 5 } }, divV: 1 })
+    expect(c.divV).toBe(1)
     divReset(c)
     const d = defaultCurrency()
     expect(c.line).toBe(d.line)
     expect(c.from).toEqual(d.from)
-    expect(c.rulers).toEqual({})
+    expect(c.rulers).toEqual(d.rulers)
     expect(c.bias).toEqual({ orbs: 120 })
     expect(c.items).toEqual({ 'Orb of Annulment': { step: 4 } })
-    expect(c.divV).toBe(1)
+    expect(c.divV).toBe(2)
     // Saved and loaded again: not reset a second time.
     c.line = 0.3
     const again = normalizeCurrency(JSON.parse(JSON.stringify(c)))

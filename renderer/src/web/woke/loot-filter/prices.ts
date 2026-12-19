@@ -119,8 +119,8 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     .catch(() => {})
     .finally(() => { restrictedReady.value = true })
   const both = computed(() => {
-    // The loot unit in chaos: a two-hundredth of a divine (loot-game.ts).
-    const exalt = lootUnitChaos(ninja.xchgRate.value)
+    // The loot unit in chaos: 1 (loot-game.ts).
+    const exalt = lootUnitChaos()
     const t = ownTables.value
     if (ninja.updatedAt.value == null || !exalt || !t || !restrictedReady.value) return null
     const bases = t.bases?.() ?? new Map<string, string[]>()

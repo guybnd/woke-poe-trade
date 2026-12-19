@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): the Loot tab counts in chaos, like PoE 1. Currency has its own steps (Small 0.1c, Normal 0.25c, Decent 1c, Big 2.5c, Tink 10c) that hold until Uber strict, so a Chaos Orb shows again and Small can be turned on. Your own PoE 2 step prices go back to the defaults once.

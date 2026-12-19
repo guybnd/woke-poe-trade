@@ -10,26 +10,19 @@ export const lootGame = shallowRef<LootGame>('poe1')
 export const isPoe2Loot = (): boolean => lootGame.value === 'poe2'
 
 // The Loot tab's own price unit, what every saved step price and Woke's
-// floors are in. PoE 1: chaos. PoE 2: a two-hundredth of a divine, kept
-// apart from the Exalted Orb (Guy's picks, 2026-12-19: kept in divines),
-// so a step stays put as exalts lose value over a league. 1 loot unit was
-// about 1 exalt when the floors were set (194 ex a divine on 15 Dec).
-export const LOOT_PER_DIV2 = 200
-// A loot unit in chaos: 1 in PoE 1; in PoE 2 a divine's chaos / 200, or
-// null before poe.ninja's divine is in.
-export function lootUnitChaos (divine: number | null | undefined = divineChaos.value): number | null {
-  if (!isPoe2Loot()) return 1
-  return divine != null && divine > 0 ? divine / LOOT_PER_DIV2 : null
+// floors are in: chaos, in both games (Guy 2026-12-19; PoE 2's numbers are
+// in loot-numbers2.ts). Shown in the player's unit.
+export function lootUnitChaos (): number | null {
+  return 1
 }
 
 // The unit the Loot tab shows and types prices in: the player's pick
 // (small-unit.ts), with the rates it needs; else the loot unit itself.
 type Shown = { label: 'c' | 'ex' | 'div', per: number }
 function shownUnit (): Shown {
-  const k = lootUnitChaos()
+  const k = 1
   const pick = priceUnit.value
   const ex = exaltRateRaw.value
-  if (k == null) return { label: isPoe2Loot() ? 'ex' : 'c', per: 1 }
   if (pick === 'div' && divineChaos.value) return { label: 'div', per: k / divineChaos.value }
   if (isPoe2Loot() && pick === 'ex' && ex) return { label: 'ex', per: k / ex }
   return { label: 'c', per: k }
@@ -63,11 +56,9 @@ export function lootPriceDiv (v: number, divine: number | null | undefined): str
   return `${d >= 100 ? Math.round(d).toLocaleString() : d >= 10 ? Math.round(d) : Number(d.toFixed(1))} div`
 }
 
-// A divine in loot units: poe.ninja's Divine Orb (chaos) in PoE 1, always
-// LOOT_PER_DIV2 in PoE 2 once a divine price is in.
+// A divine in loot units: poe.ninja's Divine Orb, in chaos.
 export function lootDivine (divineChaos: number | null | undefined): number | null {
-  if (!(divineChaos != null && divineChaos > 0)) return null
-  return isPoe2Loot() ? LOOT_PER_DIV2 : divineChaos
+  return divineChaos != null && divineChaos > 0 ? divineChaos : null
 }
 
 // A Loot tab section shown in this game: PoE 2's own currency and fragment

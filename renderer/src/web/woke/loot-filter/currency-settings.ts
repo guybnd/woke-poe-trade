@@ -3,6 +3,8 @@
 // (currency-weights.ts) so the saved config doesn't pull it in at startup.
 import type { TuningId } from './tuning'
 import { isPatch } from './edits'
+import { isPoe2Loot } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 import type { StylePatch } from './edits'
 
 export const CURRENCY_TYPE = 'woke->currency'
@@ -157,11 +159,11 @@ export interface CurrencySettings {
   // when every step price moved ×1.25 a level; the store moves it once
   // (slotFollows) so nothing you see changes.
   slotV: number
-  // 1: PoE 2's prices are in loot units, kept in divines (loot-game.ts,
-  // 2026-12-19). Unset: saved in exalts before; the store resets your own
-  // PoE 2 steps, line, section rulers and prices to the defaults once
-  // (Guy's pick move C). PoE 1 leaves it unset (chaos, as before).
-  divV?: 1
+  // 2: PoE 2's prices are in chaos, like PoE 1 (Guy 2026-12-19). Unset or 1:
+  // saved in exalts or in two-hundredths of a divine before; the store resets
+  // your own PoE 2 steps, line, rulers and prices to the defaults once
+  // (loot-numbers2.ts). PoE 1 leaves it unset (chaos, as before).
+  divV?: 1 | 2
   // The tuning (tuning.ts): Standard (the default, unset) or Woke tuned.
   tuning?: TuningId
   // Review price moves (step-hold.ts): a price that would move an item to
@@ -190,8 +192,10 @@ export function toggleNotAvg (c: Pick<CurrencySettings, 'notAvg'>, name: string)
   return [...now].sort()
 }
 
+// PoE 2's built-in steps and currency's own: loot-numbers2.ts.
 export function defaultCurrency (): CurrencySettings {
-  return { on: false, line: 0.2, from: [1, 3, 10, 60], bias: {}, items: {}, steps: {}, cats: {}, offBy: { all: [] }, rulers: {}, mult: null, catMode: {}, faint: { on: false, until: FAINT_UNTIL }, mapFrom: 1, gold: [1, 500, 3000, 10000, 50000], slotV: 1 }
+  const p2 = isPoe2Loot()
+  return { on: false, line: p2 ? POE2_LOOT.line : 0.2, from: p2 ? [...POE2_LOOT.from] : [1, 3, 10, 60], bias: {}, items: {}, steps: {}, cats: {}, offBy: { all: [] }, rulers: p2 ? { currency: [...POE2_LOOT.currency] } : {}, mult: null, catMode: {}, faint: { on: false, until: FAINT_UNTIL }, mapFrom: 1, gold: [1, 500, 3000, 10000, 50000], slotV: 1 }
 }
 
 const NAME = /^[^"\n]{1,80}$/
@@ -295,7 +299,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     ...(c?.review === true || c?.review === 'drops' ? { review: c.review } : {}),
     // Saved before per slot: only a line, steps or rulers of your own need
     // moving (at the filter's level, by the store); the defaults just follow.
-    ...(c?.divV === 1 ? { divV: 1 as const } : {}),
+    ...(c?.divV === 1 || c?.divV === 2 ? { divV: c.divV } : {}),
     slotV: c == null || c.slotV === 1 || ((num(c.line, LINE_MIN, LINE_MAX) ?? d.line) === d.line && from.every((f, i) => f === d.from[i]) && !Object.keys(rulersOf(c.rulers)).length) ? 1 : 0,
     gold: Array.isArray(c?.gold) && c.gold.length === 5 && c.gold.every((g, i) => int(g, 1, 1e7) != null && (!i || g >= c.gold![i - 1])) ? [...c.gold] : d.gold
   }

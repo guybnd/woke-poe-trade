@@ -36,7 +36,7 @@ export async function setupPoe2Filter () {
   // As the app has them once the filter loads (filter-names.ts loadFilterNames).
   filterNames.value = NAMES
   poe2.items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
-  poe2.own = ownTables2(poe2.items, DAY1.items, ownRules)!
+  poe2.own = ownTables2(poe2.items, DAY1.items, ownRules, DAY1.divineChaos)!
   setBaseFacts2(JSON.parse(fs.readFileSync(path.join(SRC, 'base-facts2.json'), 'utf8')))
   setBaseRanks2(ranks2(JSON.parse(fs.readFileSync(path.join(SRC, 'shadow/base-ranks2.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(SRC, 'shadow/new-bases10.json'), 'utf8')).bases))
 }
@@ -48,8 +48,7 @@ export function teardownPoe2Filter () {
 function prices () {
   const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
   const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
-  const exalt = div.get('Exalted Orb')! * DAY1.divineChaos
-  return lookups2({ exalt, item: chaos, unique: chaos, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
+  return lookups2({ exalt: 1, item: chaos, unique: chaos, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
 }
 
 export type Presets = ReturnType<typeof defaultPresets>

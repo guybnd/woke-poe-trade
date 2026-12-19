@@ -201,6 +201,8 @@ import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WSegmented, WChip, WIcon, WKbd, openMenu, toast } from '../ui'
 import TierItemChips from './TierItemChips.vue'
 import { basePrice } from './economy'
+import { isPoe2Loot, lootPriceText } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 import { baseTipRef } from './base-tip'
 import { labelCss } from './label-style'
 import { SAFETY_LOOK, SAFETY_RULE_TYPE } from './safety'
@@ -460,7 +462,8 @@ const whyLine = computed(() => {
   const v = verdict.value
   if (v.source === 'none') return 'No rule matches, so it drops with the game\'s default look.'
   if (v.source === 'safety') {
-    const net = `Your price safety net shows it: worth ${props.config.safetyNet.minChaos}c or more.`
+    const min = isPoe2Loot() ? lootPriceText(POE2_LOOT.safetyMinDiv * (props.store.prices.divine?.value ?? POE2_LOOT.divineFallback)) : `${props.config.safetyNet.minChaos}c`
+    const net = `Your price safety net shows it: worth ${min} or more.`
     const b = behind.value?.final?.block
     if (!b || b.type === SAFETY_RULE_TYPE) return net
     return `${net} Without it: ${b.type?.startsWith('woke->') ? placeOf(b) : `NeverSink ${groupName(b.type)} › ${currentLabel.value}`}, ${behind.value!.visibility === 'Hide' ? 'hidden' : 'shown'}.`

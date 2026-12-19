@@ -11,14 +11,14 @@
 //   and goes to Boss drops, also world drops.
 // Everything else (the Prices tab, tooltips' best line) reads its best unique.
 import type { DropUnique, EconomyGroup, PriceLookup, PricePoint } from './economy'
+import { POE2_LOOT } from './loot-numbers2'
 
 export interface Prices2Source {
   // poe.ninja's chaos price of an item, or null.
   item: (name: string) => number | null
   // A unique's chaos price on that base, or null.
   unique: (name: string, base: string) => number | null
-  // A loot unit in chaos: a two-hundredth of a divine (loot-game.ts
-  // LOOT_PER_DIV2), so the Loot tab's prices don't move as exalts do.
+  // A loot unit in chaos (loot-game.ts lootUnitChaos: 1).
   exalt: number
   // Uniques on a base.
   uniquesOn: (base: string) => readonly string[]
@@ -31,10 +31,10 @@ export interface Prices2Source {
 }
 
 // A chase unique: worth this many times the median unique on its base, and
-// at least CHASE_MIN loot units (a quarter of a divine). PoE 1 marks chases by the wiki's drop tier; PoE 2
+// at least CHASE_MIN chaos (loot-numbers2.ts). PoE 1 marks chases by the wiki's drop tier; PoE 2
 // has none, so the price gap stands in for "rare and worth chasing".
 export const CHASE_RATIO = 10
-export const CHASE_MIN = 50
+export const CHASE_MIN = POE2_LOOT.chaseMin
 
 function point (chaos: number | null, exalt: number): PricePoint | null {
   return chaos != null && chaos > 0 ? { chaos: chaos / exalt, thin: false } : null

@@ -46,6 +46,7 @@ import type { CStep, CurrencySettings, ExceptionalId, ItemEdit, SectionMode } fr
 import { itemSource } from './own-lists'
 import type { OwnTables } from './own-lists'
 import { isPoe2Loot } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 import { OVERSOCKET } from './oversocket2'
 import { craftedOnly2 } from './crafted2'
 import { OWN_REST_TYPE, ownBottom, ownUniqueSpecials } from './own-base'
@@ -974,8 +975,13 @@ const START_KINDS = new Set<LootKind>(['currency', 'fragments'])
 // Not the Foulborn, special-roll, replica and 6-link rows: their row price
 // isn't what the item is worth.
 const KIND_MIN_SKIP = new Set(['uniqfoul', 'uniqspec', 'uniqrep', 'uniqlinks'])
+// PoE 2 takes its own prices (loot-numbers2.ts) where the tuning sets any.
+const kindMinRow = (kind: LootKind): readonly number[] | undefined => {
+  const row = (tuning().kindMin as Partial<Record<LootKind, readonly number[]>>)[kind]
+  return isPoe2Loot() && row?.some(v => v > 0) ? (POE2_LOOT.kindMin as Partial<Record<LootKind, readonly number[]>>)[kind] : row
+}
 export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
-  c.level != null && !KIND_MIN_SKIP.has(it.cat) ? (tuning().kindMin as Partial<Record<LootKind, readonly number[]>>)[kindOf(it.cat)]?.[Math.max(0, Math.min(6, c.level))] ?? 0 : 0
+  c.level != null && !KIND_MIN_SKIP.has(it.cat) ? kindMinRow(kindOf(it.cat))?.[Math.max(0, Math.min(6, c.level))] ?? 0 : 0
 // What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
 // it's for learning the looks; currency and fragments are picked up until
 // Strict, and only from Very strict does currency go, bar single shards):
@@ -1000,7 +1006,10 @@ export const isMechanic = (it: Pick<CurrencyItem, 'cat' | 'name'>): boolean =>
   !(it.name in SHARD_OF) && (MECHANIC_CATS.has(it.cat) || (/Splinter$|^Splinter of /.test(it.name) && KEPT_KINDS.has(kindOf(it.cat))))
 // Woke tuned's Strict (tuning's currencyKeptMin, Guy 2026-12-15): a currency
 // item is kept there only from its price each; a guess keeps the old rule.
-export const currencyKeptMin = (level: number): number | undefined => tuning().currencyKeptMin[isPoe2Loot() ? 'poe2' : 'poe1']?.[level]
+export const currencyKeptMin = (level: number): number | undefined => {
+  const own = tuning().currencyKeptMin[isPoe2Loot() ? 'poe2' : 'poe1']?.[level]
+  return own != null && isPoe2Loot() ? POE2_LOOT.currencyKeptMin[level] ?? own : own
+}
 const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name' | 'chaos' | 'est' | 'none'>, c: Pick<CurrencySettings, 'level' | 'keep'>): boolean => {
   if (c.level == null || it.type === 'gold' || c.keep === -1) return false
   const kind = kindOf(it.cat)
@@ -1019,18 +1028,21 @@ export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<Curre
 // at Uber plus a 1x1 shows from 4c and a 2x4 unique from 32c.
 // What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
 export const EST_MIN = 1
+const estMin = (): number => isPoe2Loot() ? POE2_LOOT.estMin : EST_MIN
 // The level small gold piles hide from: Very strict.
 export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 // Fixed: saved lines are relative to it, whatever the tuning.
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
-// PoE 2 (prices in loot units, a two-hundredth of a divine): from Strict an
-// item shows from 1 a slot, 0.005 div (Guy 2026-12-15: "when mapping, hide
-// under 1ex items from strict", at about 194 ex a divine).
-export const POE2_SLOT_FLOOR = [0.05, 0.1, 0.2, 1, 2, 4, 8] as const
+// PoE 2's: loot-numbers2.ts, relative to its own built-in line.
+export const POE2_SLOT_FLOOR = POE2_LOOT.slotFloor
 export const slotFloorAt = (level: number): number => (isPoe2Loot() ? POE2_SLOT_FLOOR : tuning().slotFloor)[Math.max(0, Math.min(6, level))]
-export const slotMult = (level: number): number => slotFloorAt(level) / SLOT_REF
+export const slotMult = (level: number): number => slotFloorAt(level) / (isPoe2Loot() ? POE2_LOOT.slotFloor[2] : SLOT_REF)
+// PoE 2's currency steps (loot-numbers2.ts): Small stays put until Uber.
+const isCurrencyRuler = (key: string): boolean => key === 'currency' || (!LOOT_KINDS.has(key) && kindOf(key) === 'currency')
+const rulerMult = (key: string, level: number, k: number): number =>
+  isPoe2Loot() && isCurrencyRuler(key) ? POE2_LOOT.currencyStrict[Math.max(0, Math.min(6, level))] : k
 // The slots an item takes: a unique or special base's size, else one.
 export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   const m = /^(\d)x(\d)$/.exec(it.size ?? '')
@@ -1065,11 +1077,11 @@ export function slotFollows (c: CurrencySettings, strictness: string | null) {
 // defaults, once (Guy's pick move C: fresh defaults kept in divines). Your
 // other settings (sections off, looks, biases, steps you picked) stay.
 export function divReset (c: CurrencySettings): void {
-  if (c.divV === 1) return
+  if (c.divV === 2) return
   const d = defaultCurrency()
   c.line = d.line
   c.from = [...d.from] as CurrencySettings['from']
-  c.rulers = {}
+  c.rulers = { ...d.rulers }
   const items: CurrencySettings['items'] = {}
   for (const [name, e] of Object.entries(c.items)) {
     const rest = { ...e }
@@ -1078,13 +1090,13 @@ export function divReset (c: CurrencySettings): void {
   }
   c.items = items
   c.slotV = 1
-  c.divV = 1
+  c.divV = 2
 }
 // PoE 2's Big starts at least here, in loot units, by level (Guy 2026-12-18: a
 // 16 ex Coming Calamity showed Big; "25 ex from strict and up, on uber to
 // 50", at about 250 ex a divine: 0.1 and 0.2 div, kept in divines from
 // 2026-12-19). Under Strict, and in PoE 1, Big starts where you put it.
-export const POE2_BIG_FLOOR = [0, 0, 0, 20, 20, 40, 40] as const
+export const POE2_BIG_FLOOR = POE2_LOOT.bigFloor
 export const poe2BigFloor = (level: number): number => isPoe2Loot() ? POE2_BIG_FLOOR[Math.max(0, Math.min(6, level))] : 0
 // Big (from[2]) raised to the floor; Tink never under Big.
 function bigFrom (from: CurrencySettings['from'], floor: number): CurrencySettings['from'] {
@@ -1111,7 +1123,7 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
     // Unless you turned Small on again (goldSmall).
     if (!c.goldSmall && shownLevel(c, strictness) >= tuning().goldSmallOffFrom) gold[0] = gold[1]
     const big = poe2BigFloor(shownLevel(c, strictness))
-    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, from: bigFrom(c.from, big), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, bigRuler(r.map((v, i) => i ? v : v * k), big)])) }
+    return { ...c, level: shownLevel(c, strictness), sizeOn: false, estLine: Math.min(c.line, c.line * k), line: c.line * k, gold, from: bigFrom(c.from, big), rulers: Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, bigRuler(r.map((v, i) => i ? v : v * rulerMult(cat, shownLevel(c, strictness), k)), big)])) }
   }
   const m = c.mult ?? strictMult(levelOf(strictness))
   // The size cut: Auto turns it on from Strict (×1.25) up (Guy's W2).
@@ -1223,8 +1235,8 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
   // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < EST_MIN && c.estLine != null && worth.chaos >= c.estLine) {
-    const at = minStack({ ...worth, chaos: EST_MIN }, stepStarts(c, it.cat)[0], c.from[1])
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
+    const at = minStack({ ...worth, chaos: estMin() }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
   // A guessed price never hides an item for its size, and a unique base is
@@ -1249,7 +1261,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
   // at least Small while 1c clears the line, and hides past it.
   // League start mode: every currency and fragment shows, at least Small.
-  const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || EST_MIN >= stepStarts(c, it.cat)[0])) ? 1 : null)
+  const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || estMin() >= stepStarts(c, it.cat)[0])) ? 1 : null)
   if (supply != null) {
     const f = Math.min(supply, it.full)
     out[0] = out[0] == null ? f : Math.min(out[0], f)

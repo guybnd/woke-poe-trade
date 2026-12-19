@@ -32,7 +32,7 @@ beforeAll(async () => {
   await Data.init('en')
   lootGame.value = 'poe2'
   const items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
-  own = ownTables2(items, DAY1.items, ownRules)!
+  own = ownTables2(items, DAY1.items, ownRules, DAY1.divineChaos)!
 }, 60000)
 afterAll(() => { lootGame.value = 'poe1' })
 
@@ -75,7 +75,7 @@ describe('chancing bases (PoE 2, real data)', () => {
 
   it('writes the bases at 2 div onto PoE 2\'s own filter', () => {
     const divine = lootDivine(DIVINE_CHAOS)!
-    expect(divine).toBe(200)
+    expect(divine).toBe(DIVINE_CHAOS)
     const l = loot()
     const p = defaultPresets()
     const { doc } = composeFilter('#TYPE: 3-STRICT', {

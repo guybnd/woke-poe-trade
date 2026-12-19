@@ -79,8 +79,8 @@ export function loadOwnTables (): Promise<void> {
 function loadOwnTables2 (): Promise<void> {
   loading ??= Promise.all([import('./own-lists2'), import('./own-rules'), import('@/assets/data'), import('../app/live-data')]).then(async ([l2, o, data, live]) => {
     const items = [...data.ITEMS_ITERATOR('"namespace":"')] as unknown as Parameters<typeof l2.ownTables2>[0]
-    const day1 = await fetch(live.dataFileUrl('poe2/day1-prices.json')).then(r => r.ok ? r.json() : null).catch(() => null) as { items?: Parameters<typeof l2.ownTables2>[1] } | null
-    ownTables.value = l2.ownTables2(items, day1?.items ?? [], o)
+    const day1 = await fetch(live.dataFileUrl('poe2/day1-prices.json')).then(r => r.ok ? r.json() : null).catch(() => null) as { items?: Parameters<typeof l2.ownTables2>[1], divineChaos?: number } | null
+    ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null)
     // The item data wasn't in yet: try again next time.
     if (!ownTables.value) loading = null
   }).catch(() => { loading = null })

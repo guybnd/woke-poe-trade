@@ -124,10 +124,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const currencyItems = shallowRef<CurrencyItem[]>([])
   const loading = ref(false)
   // Not mid-load: a profile switch shows the old doc's level until its own loads.
-  // PoE 2: prices saved in exalts before they were kept in divines go back to
-  // the defaults, once (currency-weights.ts divReset).
+  // PoE 2: prices saved before the Loot tab counted in chaos go back to the
+  // defaults, once (currency-weights.ts divReset).
   watch(() => cfg().presets.currency.divV, () => {
-    if (isPoe2Loot() && cfg().presets.currency.divV !== 1) divReset(cfg().presets.currency)
+    if (isPoe2Loot() && cfg().presets.currency.divV !== 2) divReset(cfg().presets.currency)
   }, { immediate: true })
   watch([doc, loading, () => cfg().presets.currency.slotV], () => {
     if (doc.value && !loading.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
@@ -403,11 +403,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Sticky steps (step-hold.ts): the prices items counted at, in their own
   // file. Until it's read, builds don't use it, and don't write it.
   const stepHold = shallowRef<StepHold | null>(null)
-  // PoE 2's held prices are in loot units from 2026-12-19 (loot-game.ts),
-  // marked u: 1. Saved before, they're exalts: dropped, so every item starts
+  // PoE 2's held prices are in chaos from 2026-12-19 (loot-numbers2.ts),
+  // marked u: 2. Saved before, they're exalts or 200ths of a divine: dropped, so every item starts
   // from today's price and no move is made up of the change of unit (with
   // the steps' reset, Guy's pick move C).
-  const holdInUnits = (v: unknown) => !isPoe2Loot() || (v != null && typeof v === 'object' && (v as { u?: unknown }).u === 1)
+  const holdInUnits = (v: unknown) => !isPoe2Loot() || (v != null && typeof v === 'object' && (v as { u?: unknown }).u === 2)
   let stepHoldRead = false
   let stepHoldTimer: ReturnType<typeof setTimeout> | undefined
   ;(hostRequest('doc-get', stepHoldDoc()) as Promise<unknown>).then(v => { stepHold.value = holdInUnits(v) ? normalizeHold(v) : null }, () => {}).finally(() => {
@@ -442,7 +442,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!next || sameHold(stepHold.value, next)) return
     stepHold.value = next
     clearTimeout(stepHoldTimer)
-    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 1 } : toRaw(stepHold.value) }).catch(() => {}) }, 2000)
+    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value) }).catch(() => {}) }, 2000)
   }
 
   // `save`: this is the filter that gets written, so what sticky steps held

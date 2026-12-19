@@ -41,14 +41,14 @@ beforeAll(async () => {
   await Data.init('en')
   lootGame.value = 'poe2'
   items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
-  own = ownTables2(items, DAY1.items, ownRules)!
+  own = ownTables2(items, DAY1.items, ownRules, DAY1.divineChaos)!
 }, 60000)
 afterAll(() => { lootGame.value = 'poe1' })
 
 const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, { base: string, restricted?: true }> }
 const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
 
-// Unique prices for the unique tests, in exalts (real uniques on real bases).
+// Unique prices for the unique tests, in chaos (real uniques on real bases).
 const UNIQUE_EX: Record<string, number> = {
   // Amethyst Ring: two cheap world uniques, a chase, and Veilpiercer (boss only).
   'Blackflame': 5,
@@ -67,12 +67,11 @@ const UNIQUE_EX: Record<string, number> = {
 function prices (uniqueEx: Record<string, number> = {}) {
   const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
   const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
-  const exaltDiv = div.get('Exalted Orb')!
-  const exalt = exaltDiv * DAY1.divineChaos
   return lookups2({
-    exalt,
+    // The Loot tab counts in chaos (loot-numbers2.ts).
+    exalt: 1,
     item: chaos,
-    unique: name => name in uniqueEx ? uniqueEx[name] * exalt : chaos(name),
+    unique: name => name in uniqueEx ? uniqueEx[name] : chaos(name),
     uniquesOn: b => own.bases?.().get(b) ?? [],
     restricted
   })
@@ -145,8 +144,8 @@ describe('PoE 2 item lists', () => {
     expect(category2('SoulCore', 'Soul Core of Tacati')).toBe('cores2')
     expect(own.lists.find(r => r[0] === 'Divine Orb')?.[1]).toBe('Stackable Currency')
     expect(own.lists.find(r => r[0] === 'Omen of Light')?.[1]).toBe('Omen')
-    // Prices in loot units, a two-hundredth of a divine: a Divine Orb is 200.
-    expect(own.guesses.get('Divine Orb')).toBeCloseTo(200)
+    // Prices in chaos: a Divine Orb is its chaos price.
+    expect(own.guesses.get('Divine Orb')).toBeCloseTo(DAY1.divineChaos)
     expect(own.guesses.get('Exalted Orb')!).toBeGreaterThan(0)
   })
 })

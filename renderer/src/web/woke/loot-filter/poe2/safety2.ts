@@ -14,6 +14,7 @@ import type { ItemFacts2 } from './match'
 import { sweepSamples } from './shadow/sweep'
 import type { Sample2 } from './shadow/sweep'
 import type { Lists2 } from './shadow/lists2'
+import { POE2_LOOT } from '../loot-numbers2'
 
 export interface Safety2 {
   on: boolean
@@ -22,7 +23,7 @@ export interface Safety2 {
   minDiv: number
 }
 
-export const DEFAULT_SAFETY2: Safety2 = { on: true, minDiv: 0.1 }
+export const DEFAULT_SAFETY2: Safety2 = { on: true, minDiv: POE2_LOOT.safetyMinDiv }
 
 export function normalizeSafety2 (raw: unknown): Safety2 {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Safety2>

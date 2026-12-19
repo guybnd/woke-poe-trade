@@ -7,7 +7,7 @@
 // count in (small-unit.ts): its rulers, steps and guesses all read exalts.
 import type { ListRow, OwnTables } from './own-lists'
 import type { Poe2DataItem } from './poe2/shadow/lists2'
-import { LOOT_PER_DIV2 } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 
 // Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).
 export const P2_TYPE = 'p2->'
@@ -114,14 +114,15 @@ export function uniqueBases2 (items: Iterable<Poe2DataItem>): Map<string, string
 
 type Day1Row = [type: string, name: string, variant: string, div: number, ...rest: unknown[]]
 
-// The first days' prices in loot units (a two-hundredth of a divine,
-// loot-game.ts), by name (plain lines; uniques apart).
-export function guesses2 (rows: readonly Day1Row[]): { guesses: Map<string, number>, day1: Map<string, number> } {
+// The first days' prices in chaos (the table's are in divines), by name
+// (plain lines; uniques apart).
+export function guesses2 (rows: readonly Day1Row[], divineChaos: number | null | undefined = null): { guesses: Map<string, number>, day1: Map<string, number> } {
+  const k = divineChaos != null && divineChaos > 0 ? divineChaos : POE2_LOOT.divineFallback
   const guesses = new Map<string, number>()
   const day1 = new Map<string, number>()
   for (const [type, name, variant, div] of rows) {
     if (variant || !(div > 0)) continue
-    const ex = div * LOOT_PER_DIV2
+    const ex = div * k
     if (!guesses.has(name)) guesses.set(name, ex)
     if (/^Unique/.test(type) && !day1.has(name)) day1.set(name, ex)
   }
@@ -132,10 +133,10 @@ export function guesses2 (rows: readonly Day1Row[]): { guesses: Map<string, numb
 export const typeOf2 = (_name: string, _cls: string, art: string): string | null => isP2Type(art) ? art : null
 
 // PoE 2's tables, from the item data and the day-one table.
-export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly Day1Row[], rules: OwnTables['rules']): OwnTables | null {
+export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly Day1Row[], rules: OwnTables['rules'], divineChaos: number | null = null): OwnTables | null {
   const lists = listRows2(items)
   if (!lists.length) return null
   const bases = uniqueBases2(items)
-  const { guesses, day1 } = guesses2(day1Rows)
+  const { guesses, day1 } = guesses2(day1Rows, divineChaos)
   return { lists, guesses, day1, bases: () => bases, variable: new Set(), rules, typeOf: typeOf2 }
 }

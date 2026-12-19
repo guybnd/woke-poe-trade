@@ -4,14 +4,17 @@ import type { FilterBlock, FilterCondition } from './parse'
 import type { EconomyGroup, PriceLookup } from './economy'
 import type { OwnTables } from './own-lists'
 import { uniqueCategoryOf } from './unique-classes'
+import { isPoe2Loot } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 
 const cond = (key: string, values: string[]): FilterCondition => ({ key, op: '==', values } as FilterCondition)
 
 // Early league (Guy's pick, 2026-11-28): a base whose uniques sold for this
 // many times their usual price in last league's first days, and for at
-// least EARLY_MIN chaos.
+// least EARLY_MIN chaos (PoE 2: loot-numbers2.ts).
 export const EARLY_RATIO = 3
 export const EARLY_MIN = 5
+const earlyMin = () => isPoe2Loot() ? POE2_LOOT.earlyMin : EARLY_MIN
 
 // What last league says about a unique base: its uniques' usual price and
 // their first days' price (plain averages), and whether they started well
@@ -23,7 +26,7 @@ export function baseGuess (t: OwnTables, base: string): { chaos: number, first: 
   const chaos = usual.reduce((a, b) => a + b, 0) / usual.length
   const first = names.map(n => t.day1?.get(n)).filter((x): x is number => x != null)
   const day1 = first.length ? first.reduce((a, b) => a + b, 0) / first.length : 0
-  return { chaos, first: day1, early: day1 >= EARLY_MIN && day1 >= chaos * EARLY_RATIO }
+  return { chaos, first: day1, early: day1 >= earlyMin() && day1 >= chaos * EARLY_RATIO }
 }
 
 // Own unique tiers, read by uniqueCategoryOf like NeverSink's plain ones.
