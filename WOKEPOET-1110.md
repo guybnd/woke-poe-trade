@@ -16,6 +16,18 @@ history:
     user: Agent
     date: '2026-12-19T17:02:40.488Z'
     comment: Created ticket.
+    id: a-2026-12-19t17-02-40-488z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:59:23.422Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1743 is open with all 25
+      picks; CI is running. Picks page:
+      https://claude.ai/artifact/6ZEoo4kSDGKceWU3jtF4bv. Still open: CH1's
+      reward counts are a placeholder (12/24/36 of 40) until there's a source.
+    id: a-2026-12-19t17-59-23-422z
+subtasks:
+  - WOKEPOET-1112
 ---
 > **TL;DR:** Build Guy's 25 picks from the levelling and progress tools polish page (all A, except H1 = B) as one PR, working in PoE 1 and PoE 2.
 
