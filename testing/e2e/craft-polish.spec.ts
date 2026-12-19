@@ -68,6 +68,7 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     // The bars show only while the row is hovered, with the range's ends beside them (Guy, 19 Dec).
     const rolls = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-rolls]')
     await expect(rolls).toHaveCSS('opacity', '1')
+    await expect(rolls.locator('[data-craft-roll-bar]').first()).toBeVisible()
     await expect(rolls.locator('[data-craft-roll-lo]').first()).toHaveText(lo)
     await expect(rolls.locator('[data-craft-roll-hi]').first()).toHaveText(hi)
     await win.locator('[data-craft-setup]').hover()
@@ -280,7 +281,7 @@ for (const [game, fixture, name] of [
 // Damage") keeps both bars and all four ends inside the line, on hover only.
 for (const [game, fixture, rollText, ends] of [
   ['poe1', 'items/rare-sword-ele-chaos.txt', /Adds \d+ to \d+ Fire Damage/, ['70', '80', '130', '145']],
-  ['poe2', 'poe2/BowThreeAugments.txt', /Adds \d+ to \d+ Physical Damage/, ['16', '24', '28', '42']]
+  ['poe2', 'poe2/RareItem.txt', /Adds \d+ to \d+ Lightning Damage/, ['1', '5', '62', '89']]
 ] as const) {
   test(`Craft roll bars, ${game}: two rolls on one line fit, with their ends`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
@@ -291,6 +292,7 @@ for (const [game, fixture, rollText, ends] of [
     await expect(rolls).toHaveCSS('opacity', '0')
     await line.hover()
     await expect(rolls).toHaveCSS('opacity', '1')
+    await expect(rolls.locator('[data-craft-roll-bar]').first()).toBeVisible()
     const got = await rolls.locator('[data-craft-roll-lo], [data-craft-roll-hi]').allTextContents()
     expect(got).toEqual([...ends])
     const box = (await line.boundingBox())!
