@@ -20,6 +20,12 @@ describe('closest name for a search that finds nothing', () => {
     expect(closestName(POE2, 'frostbrea')).toBe('Frostbreath')
   })
 
+  it('takes the same letters split another way, and a letter missed near the start', () => {
+    expect(closestName(POE1, 'threestep assault')).toBe('Three-step Assault')
+    expect(closestName(POE2, 'frost breath')).toBe('Frostbreath')
+    expect(closestName(POE2, 'frostbra')).toBe('Frostbreath')
+  })
+
   it('allows two letters only in long queries', () => {
     expect(closestName(POE1, 'mirrr of kalanda')).toBe('Mirror of Kalandra')
     expect(closestName(POE1, 'magbleod')).toBeNull()
@@ -28,7 +34,6 @@ describe('closest name for a search that finds nothing', () => {
   it('guesses nothing for short, exact or far-off queries', () => {
     expect(closestName(POE1, 'mir')).toBeNull()
     expect(closestName(POE1, 'mira')).toBeNull()
-    expect(closestName(POE1, 'mageblood')).toBeNull()
     expect(closestName(POE1, 'zzzzzzzz')).toBeNull()
     expect(closestName([], 'kaltenhat')).toBeNull()
   })

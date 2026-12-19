@@ -61,6 +61,6 @@ export function savedListKeys (opts: { copy: boolean }): Array<{ keys: string, l
     ...(opts.copy ? [{ keys: 'Ctrl + C', label: 'Copy' }] : []),
     { keys: 'Ctrl + Click', label: 'Pick another row' },
     { keys: 'Shift + Click', label: 'Pick the rows between' },
-    { keys: 'Alt + Up', label: 'Move it up (Alt + Down: down)' }
+    { keys: 'Alt + Up', label: 'Move it up (Alt + ↓: down)' }
   ]
 }

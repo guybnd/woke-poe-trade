@@ -63,21 +63,15 @@ test('PoE 1: mod hits keep the line\'s width, headings count, keys in the footer
   await expect(async () => {
     await box.fill('onslaught')
     await expect(panel.getByRole('button', { name: /Three-step Assault/ }).first()).toBeVisible({ timeout: 1000 })
-    await expect(panel.locator('[data-search-can-roll]').first()).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
 
   // The price on the name's line: above the mod line, not beside it.
   const row = panel.getByRole('button', { name: /Three-step Assault/ }).first()
   const hit = row.locator('[data-search-mod-hit]')
   await expect(hit).toHaveText('100% increased Evasion Rating during Onslaught')
-  const price = await row.locator('[class*="range"]').first().boundingBox()
+  const price = await row.locator('[data-price-range]').boundingBox()
   const line = await hit.boundingBox()
   expect(price && line && price.y + price.height <= line.y + 2).toBe(true)
-  // "Can roll" is a die with a hover line, no upper-case word.
-  const die = panel.locator('[data-search-can-roll]').first()
-  await expect(die).toHaveAttribute('title', /Can roll this mod/)
-  await expect(panel.locator('[data-search-mod-hit]').filter({ hasText: /can roll/i })).toHaveCount(0)
-
   // The heading counts the whole group; the fold row says only how many more.
   const head = panel.locator('[data-search-head]', { hasText: /^Uniques with this mod$/ }).locator('xpath=..').locator('[data-search-count]')
   const total = Number(await head.textContent())
@@ -85,6 +79,11 @@ test('PoE 1: mod hits keep the line\'s width, headings count, keys in the footer
   const more = panel.locator('[data-search-more="Uniques with this mod"]')
   await expect(more).toHaveText(`${total - 3} more`)
   await overlay.snap('search-polish-poe1-mods')
+  // "Can roll" is a die with a hover line, no upper-case word (the whole group: a jewel may sit below the top 3).
+  await panel.locator('[data-search-more="Uniques with this mod"]').click()
+  const die = panel.locator('[data-search-can-roll]').first()
+  await expect(die).toHaveAttribute('title', /Can roll this mod/)
+  await expect(panel.locator('[data-search-mod-hit]').filter({ hasText: /can roll/i })).toHaveCount(0)
 
   await checkKeys(overlay)
   // Prices are in: the dot says fresh (or aging), never loading.

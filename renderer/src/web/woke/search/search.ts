@@ -242,7 +242,16 @@ export function arrangeSections<E> (query: string, parts: {
 // queries, 2 from 10 letters. A name the query is the start of, with a
 // typo, counts too ("mageblod fl" isn't, "kaltenhal" is). Ties: the shorter
 // name, then the first in the list.
-const letters = (text: string) => normalize(text).replace(/[^\p{L}\p{N}]+/gu, '')
+const lettersOf = new Map<string, string>()
+function letters (text: string): string {
+  let l = lettersOf.get(text)
+  if (l == null) {
+    l = normalize(text).replace(/[^\p{L}\p{N}]+/gu, '')
+    if (lettersOf.size > 100_000) lettersOf.clear()
+    lettersOf.set(text, l)
+  }
+  return l
+}
 // Edit distance with swaps of two neighbours, or `max + 1` once it's over.
 function editDistance (a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1
@@ -276,10 +285,18 @@ export function closestName (names: Iterable<string>, query: string): string | n
     const n = letters(name)
     if (!n || n.length + max < q.length) continue
     const whole = editDistance(q, n, max)
-    // The start of a longer name: only past 6 letters, so "mira" isn't "Mirage".
-    const start = n.length > q.length && q.length >= 6 ? editDistance(q, n.slice(0, q.length), max) + 0.5 : max + 1
+    // The start of a longer name: only past 6 letters, so "mira" isn't
+    // "Mirage"; a start a letter or two longer or shorter, for a letter
+    // missed or doubled.
+    let start = max + 1
+    if (n.length > q.length && q.length >= 6) {
+      for (let k = Math.max(1, q.length - max); k <= Math.min(n.length - 1, q.length + max); k++) start = Math.min(start, editDistance(q, n.slice(0, k), max) + 0.5)
+    }
+    // Same letters ("frost breath", "threestep assault"): the words split
+    // otherwise, which the word search can't find, so the best guess.
     const d = Math.min(whole, start)
-    if (d === 0 || d > max) continue
+    // A start counts half a letter more, so a whole name wins a tie.
+    if (d > max + 0.5) continue
     if (!best || d < best.d || (d === best.d && n.length < best.len)) best = { name, d, len: n.length }
   }
   return best?.name ?? null

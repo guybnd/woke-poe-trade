@@ -69,7 +69,7 @@
             <!-- Nothing but the web rows: say so, above the closest name if there is one. -->
             <div v-if="noMatch" :class="$style.noMatch" data-search-no-match>No item, tool or setting has all these words.</div>
             <template v-for="section in sections" :key="section.label">
-              <div v-if="!section.more" :class="$style.head"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template>
+              <div v-if="!section.more" :class="$style.head"><span :class="$style.headText"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></span>
                 <!-- The group's size, folded rows included (Guy's pick, 19 Dec). -->
                 <span v-if="section.total != null" :class="$style.headN" :title="`${section.total} in ${section.label}`" data-search-count>{{ section.total }}</span></div>
               <template v-for="e in section.entries" :key="e.id">
@@ -88,7 +88,7 @@
                   <!-- The price on the name's line, so the line under it has the row's width (Guy's pick, 19 Dec). -->
                   <span :class="$style.resTop">
                     <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && (e.mod || e.info.namespace === 'UNIQUE') ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
-                    <span v-if="e.kind === 'price'" :class="$style.range"><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
+                    <span v-if="e.kind === 'price'" :class="$style.range" data-price-range><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
                     <!-- Prices still loading: faint dots where the price lands. -->
                     <span v-else-if="pricePending(e)" :class="$style.pending" title="Prices loading" aria-label="Prices loading" data-price-pending>···</span>
                   </span>
@@ -1364,8 +1364,12 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   return found
 })
 // Every name the closest-name guess may land on: this game's items and prices.
+function * allNames (items: readonly PriceItem[]) {
+  for (const i of items) yield i.name
+  for (const i of gameItems()) yield i.name
+}
 function closestEntry (q: string, items: readonly PriceItem[]): Entry | null {
-  const name = closestName([...items.map(i => i.name), ...gameItems().map(i => i.name)], q)
+  const name = closestName(allNames(items), q)
   if (!name) return null
   if (poe2()) {
     // woke: a PoE 2 item is its item card, as everywhere in the list.
@@ -1379,7 +1383,7 @@ function closestEntry (q: string, items: readonly PriceItem[]): Entry | null {
   return info ? { kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: itemSub(info), info } : againEntry(name)
 }
 // The list has only the web rows (and the closest name): the box says so.
-const noMatch = computed(() => queryOk.value && !helpOpen.value && rawSections.value.every(s => s.label === WEB_GROUP || s.label === CLOSEST_GROUP))
+const noMatch = computed(() => queryOk.value && !helpOpen.value && rawSections.value.length > 0 && rawSections.value.every(s => s.label === WEB_GROUP || s.label === CLOSEST_GROUP))
 // What each group shows (groups.ts): its best rows, then a "+N more" row; a
 // folded group is that one row. Groups you open stay open until the query changes.
 const expanded = shallowRef<ReadonlySet<string>>(new Set())
@@ -2337,7 +2341,7 @@ function pendingSub (e: Entry): string {
 .input::placeholder { color: var(--w-faint); }
 .panes { flex: 1 1 26rem; min-height: 0; display: grid; grid-template-columns: 22rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .list { border-right: 1px solid var(--w-line); padding-bottom: var(--w-s1); }
-.head { display: flex; align-items: baseline; gap: 0; padding: 8px var(--w-pad) 3px; font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); }
+.head { display: flex; align-items: baseline; padding: 8px var(--w-pad) 3px; font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); }
 /* A row and, on a Saved or Recent line, its hover buttons over the right edge (patterns.css w-line). */
 .line { display: block; }
 .lineActs { display: inline-flex; align-items: center; gap: 8px; margin-right: var(--w-pad); padding: 3px 6px 3px 8px; border-radius: var(--w-r-sm);
@@ -2358,6 +2362,7 @@ function pendingSub (e: Entry): string {
 .chip:hover { color: var(--w-text); border-color: var(--w-line-strong); }
 .chipOn, .chipOn:hover { color: var(--w-text); border-color: var(--w-accent); background: var(--w-accent-soft); }
 .chipN { font-family: var(--w-num); color: var(--w-faint); }
+.headText { flex: 1; min-width: 0; }
 /* A group's size, at the heading's right end. */
 .headN { margin-left: auto; padding-left: var(--w-s2); font-family: var(--w-num); font-size: var(--w-fs-xs); letter-spacing: 0; text-transform: none; color: var(--w-faint); }
 .fold:hover .foldName { color: var(--w-text); }
