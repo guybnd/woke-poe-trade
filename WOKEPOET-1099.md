@@ -16,6 +16,9 @@ history:
     user: Agent
     date: '2026-12-19T14:18:03.440Z'
     comment: Created ticket.
+    id: a-2026-12-19t14-18-03-440z
+subtasks:
+  - WOKEPOET-1102
 ---
 > **TL;DR:** Build Guy's six A picks from the shell polish pick page (icon row, toolbar, All tools, window chrome), one PR.
 
