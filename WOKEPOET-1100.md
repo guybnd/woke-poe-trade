@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -27,11 +27,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T14:18:09.450Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:41:22.722Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t14-41-22-722z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:18:09.450Z'
   expiresAt: '2026-12-19T14:48:09.450Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1731'
 ---
 > **TL;DR:** Build Guy's picks from the Ctrl+Space search polish page (2026-12-19): nomatch A, modrows A, groups A, keys A, status B; empty box stays (C).
 
