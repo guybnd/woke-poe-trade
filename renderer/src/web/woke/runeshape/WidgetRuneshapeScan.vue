@@ -49,8 +49,9 @@
           <span class="flex-1">Taking to the next Remnant</span>
           <span v-if="carriedRunes.length" :class="$style.count">{{ carriedRunes.length }}</span>
           <button v-if="carriedRunes.length" type="button" class="w-icon-btn" :title="config.resetHotkey ? `Clear the list (${config.resetHotkey}). You can undo.` : 'Clear the list. You can undo.'" @click="resetRun('icon')">
-            <WKbd v-if="config.resetHotkey" :keys="config.resetHotkey" /> <i class="fas fa-redo" />
+            <i class="fas fa-redo" />
           </button>
+          <WKbd v-if="carriedRunes.length && config.resetHotkey" :keys="config.resetHotkey" :class="$style.resetKey" />
         </div>
         <div v-if="carriedRunes.length" :class="$style.carried">
           <span v-for="r in carriedRunes" :key="r.id" :class="$style.rune" :title="r.title" data-no-item-tip="A Runeshape glyph, not an item: its effect shows on hover">
@@ -575,6 +576,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .lprice { justify-self: center; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
 .note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .note b { color: var(--w-gold-hi); font-weight: 400; }
+.resetKey { opacity: 0.75; }
 .count { font-size: var(--w-fs-xs); font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
 .carried { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--w-pad) 8px; }
 .rune {
