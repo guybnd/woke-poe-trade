@@ -19,7 +19,8 @@ function seed (userData: string, collection: string, league: string, cat: string
   for (const [n, v] of Object.entries(was)) p[`${cat}|${n}`] = v
   const dir = path.join(userData, 'woke-docs', collection)
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(path.join(dir, 'step-hold.json'), JSON.stringify({ league, p, s: {}, h: {} }))
+  // PoE 2's are in loot units (u: 1); one saved before, in exalts, is dropped.
+  fs.writeFileSync(path.join(dir, 'step-hold.json'), JSON.stringify({ league, p, s: {}, h: {}, ...(collection.endsWith('poe2') ? { u: 1 } : {}) }))
 }
 
 // Unique bases, far from their price so they wait: under every unique
