@@ -22,7 +22,13 @@ export interface WatchedItem {
   type: string
   name: string
   variant: string
-  // Alert when the price goes above / below these (chaos). null = off.
+  // Alert when the price goes above / below these, in divines (Guy's pick
+  // typed A, 2026-12-19): typed in the player's unit, kept in divines so an
+  // alert means the same later in a league. null = off.
+  aboveDiv?: number | null
+  belowDiv?: number | null
+  // Before: the same in chaos (PoE 1) or exalts (PoE 2; an Exalted Orb's own
+  // in chaos). Turned into divines at the first prices (migrateAlerts).
   above?: number | null
   below?: number | null
   // Which side of the thresholds the last snapshot was on, so an alert
@@ -32,11 +38,12 @@ export interface WatchedItem {
 
 // Which alert, if any, a new price triggers. Returns the new state and
 // whether it is a fresh crossing worth telling the player about.
-export function checkAlert (w: WatchedItem, price: number | null): { state: 'above' | 'below' | null, fire: boolean } {
-  if (price == null) return { state: w.alertState ?? null, fire: false }
+// `priceDiv`: the item's price in divines.
+export function checkAlert (w: WatchedItem, priceDiv: number | null): { state: 'above' | 'below' | null, fire: boolean } {
+  if (priceDiv == null) return { state: w.alertState ?? null, fire: false }
   let state: 'above' | 'below' | null = null
-  if (w.above != null && w.above > 0 && price >= w.above) state = 'above'
-  else if (w.below != null && w.below > 0 && price <= w.below) state = 'below'
+  if (w.aboveDiv != null && w.aboveDiv > 0 && priceDiv >= w.aboveDiv) state = 'above'
+  else if (w.belowDiv != null && w.belowDiv > 0 && priceDiv <= w.belowDiv) state = 'below'
   return { state, fire: state != null && state !== (w.alertState ?? null) }
 }
 
@@ -70,11 +77,13 @@ export interface MarketTrackerWidget extends Widget {
   poe2?: MarketGameState
 }
 
-// What each game keeps to itself. In PoE 2, minChaos is in Exalted Orbs (its
-// price unit there), and alert prices too.
+// What each game keeps to itself. minDiv: Movers' lowest price, in divines
+// (2026-12-19). Before, minChaos: chaos in PoE 1, exalts in PoE 2; left
+// behind, so the lowest price starts again at MIN_DIV (Guy's pick move C).
 export interface MarketGameState {
   watchlist: WatchedItem[]
   minChaos: number
+  minDiv?: number
   typeFilter: string
   priceCategory?: string
 }
@@ -82,6 +91,35 @@ export interface MarketGameState {
 // This game's watchlist and filters: PoE 1's are the window's own fields (as
 // they always were), PoE 2's live under `poe2`. Reads never write the config:
 // `create` makes PoE 2's on a write (a star, a pick, a setting).
+// Movers' lowest price by default: 0.03 div, about the 5c (PoE 1) and 5 ex
+// (PoE 2, mid-December) it was.
+export const MIN_DIV = 0.03
+export function minDivOf (s: MarketGameState): number {
+  return s.minDiv != null && Number.isFinite(s.minDiv) && s.minDiv >= 0 ? s.minDiv : MIN_DIV
+}
+
+// Alerts saved before 2026-12-19, in chaos (PoE 1) or exalts (PoE 2, an
+// Exalted Orb's own in chaos), into divines at today's rates: the alert
+// reads the same number as it did. PoE 2 waits for an exalt rate. True when
+// anything changed.
+export function migrateAlerts (s: MarketGameState, rates: { divine: number | null | undefined, exalt: number | null | undefined }, poe2: boolean): boolean {
+  const d = rates.divine
+  if (!d || d <= 0) return false
+  let changed = false
+  for (const w of s.watchlist) {
+    if (w.above == null && w.below == null) continue
+    const per = poe2 && w.name !== 'Exalted Orb' ? rates.exalt : 1
+    if (!per || per <= 0) continue
+    const div = (v: number | null | undefined) => v != null && v > 0 ? Number((v * per / d).toPrecision(4)) : null
+    if (w.aboveDiv === undefined) w.aboveDiv = div(w.above)
+    if (w.belowDiv === undefined) w.belowDiv = div(w.below)
+    delete w.above
+    delete w.below
+    changed = true
+  }
+  return changed
+}
+
 export function marketState (w: MarketTrackerWidget, create = false): MarketGameState {
   if (!isPoe2Data()) return w
   if (w.poe2) return w.poe2

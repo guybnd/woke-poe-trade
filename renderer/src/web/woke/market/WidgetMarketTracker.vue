@@ -8,7 +8,7 @@
           <div v-for="w in alerted" :key="key(w)" class="flex justify-between gap-2">
             <span v-item-tip="w" class="w-trunc">{{ w.name }}<span v-if="w.variant" class="w-dim"> {{ w.variant }}</span></span>
             <span class="w-num whitespace-nowrap" :class="w.alertState === 'above' ? 'w-up' : 'w-down'">
-              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" :exalt="exaltFor(w.name)" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ w.alertState === 'above' ? w.above : w.below }}{{ alertUnitOf(w) }}
+              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" :exalt="exaltFor(w.name)" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ alertShown(w, w.alertState === 'above' ? 'aboveDiv' : 'belowDiv') }}{{ alertUnitOf(w) }}
             </span>
           </div>
           <div v-if="latest?.divine" class="w-faint text-xs mt-1">Divine {{ exalt ? `${Math.round(latest.divine / exalt)} ex` : `${Math.round(latest.divine)}c` }} · poe.ninja</div>
@@ -123,10 +123,10 @@
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
           <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
             <span class="w-dim text-xs">Alert when</span>
-            <WField :model-value="w.item.above ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or more`" style="width: 8rem;"
-              @update:model-value="setAlert(w.item, 'above', $event)" />
-            <WField :model-value="w.item.below ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or less`" style="width: 8rem;"
-              @update:model-value="setAlert(w.item, 'below', $event)" />
+            <WField :model-value="alertShown(w.item, 'aboveDiv') ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or more`" style="width: 8rem;"
+              @update:model-value="setAlert(w.item, 'aboveDiv', $event)" />
+            <WField :model-value="alertShown(w.item, 'belowDiv') ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or less`" style="width: 8rem;"
+              @update:model-value="setAlert(w.item, 'belowDiv', $event)" />
             <span class="w-faint text-xs">0 = off</span>
           </div>
         </div>
@@ -161,7 +161,8 @@ import type { Mover } from './analysis'
 import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
-import { PERIOD_MS, checkAlert, marketSearchRequest, marketState } from './widget'
+import { PERIOD_MS, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
+import { divToTyped, typedNumber, typedToDiv, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
@@ -280,16 +281,21 @@ function exaltFor (name: string) {
 function exaltThenFor (name: string) {
   return name === 'Exalted Orb' ? null : exThenPrice.value ?? exalt.value
 }
-// Alert prices are in the small unit: chaos in PoE 1, exalts in PoE 2.
-const alertUnit = computed(() => isPoe2Data() ? ' ex' : 'c')
-// The Exalted Orb's own alert is in chaos.
-function alertUnitOf (w: { name: string }) {
-  return w.name === 'Exalted Orb' ? 'c' : alertUnit.value
+// Alert prices are kept in divines and typed in the player's unit, at the
+// snapshot's rates (an Exalted Orb's own in chaos, a Divine Orb's in the unit
+// below divines). With no snapshot yet, in divines.
+function alertU (w: { name: string }) {
+  return typedUnit({ divine: latest.value?.divine ?? null, exalt: exalt.value }, w.name)
 }
-function inAlertUnit (chaos: number | null): number | null {
-  if (chaos == null) return null
-  if (!isPoe2Data()) return chaos
-  return exalt.value ? chaos / exalt.value : null
+function alertUnitOf (w: { name: string }) {
+  const u = alertU(w)
+  const known = u.label === 'div' || !!latest.value?.divine
+  return !known ? ' div' : u.label === 'c' ? 'c' : ` ${u.label}`
+}
+function alertShown (w: WatchedItem, side: 'aboveDiv' | 'belowDiv'): number | null {
+  const v = w[side]
+  if (v == null || !(v > 0)) return null
+  return typedNumber(divToTyped(v, alertU(w), latest.value?.divine) ?? v)
 }
 
 // Same unit for both prices in a row; the Divine Orb itself stays in chaos.
@@ -355,7 +361,8 @@ async function loadMovers () {
   const inEx = exNow != null && unit.value !== 'div'
   movers.value = computeMovers(snap.items, then, {
     // PoE 2 with no exalt price: no floor, rather than reading exalts as chaos.
-    minChaos: exNow ? (state.value.minChaos || 0) * exNow : isPoe2Data() ? 0 : state.value.minChaos || 0,
+    // The lowest price is kept in divines (no divine rate: no floor).
+    minChaos: snap.divine ? minDivOf(state.value) * snap.divine : 0,
     type: state.value.typeFilter || undefined,
     limit: 50,
     unit: inEx ? 'div' : unit.value as 'chaos' | 'div',
@@ -411,21 +418,24 @@ async function loadWatchlist () {
 // Fires a desktop notification once per threshold crossing.
 function checkAlerts (snap: Snapshot) {
   const current = new Map(snap.items.map(i => [itemKey(i), i.chaos]))
+  // Alerts saved in chaos or exalts, into divines at this snapshot's rates.
+  if (state.value.watchlist.some(w => w.above != null || w.below != null)) {
+    migrateAlerts(marketState(props.config, true), { divine: snap.divine, exalt: exalt.value }, isPoe2Data())
+  }
   for (const w of state.value.watchlist) {
-    if (!w.above && !w.below) continue
-    // Alert prices are in the small unit (exalts in PoE 2; an Exalted Orb's own in chaos).
+    if (!w.aboveDiv && !w.belowDiv) continue
     const chaos = current.get(itemKey(w)) ?? null
-    const price = w.name === 'Exalted Orb' ? chaos : inAlertUnit(chaos)
+    const price = chaos != null && snap.divine ? chaos / snap.divine : null
     const { state, fire } = checkAlert(w, price)
-    if (fire && price != null) notify(w, price, state!)
+    if (fire && chaos != null) notify(w, chaos, state!)
     if ((w.alertState ?? null) !== state) w.alertState = state
   }
 }
 
-function notify (w: WatchedItem, price: number, state: 'above' | 'below') {
-  const limit = state === 'above' ? w.above : w.below
+function notify (w: WatchedItem, chaos: number, state: 'above' | 'below') {
+  const limit = alertShown(w, state === 'above' ? 'aboveDiv' : 'belowDiv')
   const u = alertUnitOf(w)
-  const body = `${Math.round(price * 10) / 10}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${limit}${u} alert`
+  const body = `${typedNumber(chaos / alertU(w).chaos)}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${limit}${u} alert`
   try {
     if (typeof Notification === 'undefined') return
     const show = () => { const n = new Notification(`${w.name}${w.variant ? ` (${w.variant})` : ''}`, { body, silent: false }); n.onclick = null }
@@ -435,20 +445,25 @@ function notify (w: WatchedItem, price: number, state: 'above' | 'below') {
 }
 
 function hasAlert (w: WatchedItem) {
-  return !!(w.above || w.below)
+  return !!(w.aboveDiv || w.belowDiv)
 }
 
 function alertTitle (w: WatchedItem) {
   if (!hasAlert(w)) return 'Set a price alert'
   const parts = []
-  if (w.above) parts.push(`≥ ${w.above}${alertUnitOf(w)}`)
-  if (w.below) parts.push(`≤ ${w.below}${alertUnitOf(w)}`)
+  if (w.aboveDiv) parts.push(`≥ ${alertShown(w, 'aboveDiv')}${alertUnitOf(w)}`)
+  if (w.belowDiv) parts.push(`≤ ${alertShown(w, 'belowDiv')}${alertUnitOf(w)}`)
   return `Alert at ${parts.join(' or ')}`
 }
 
-function setAlert (w: WatchedItem, side: 'above' | 'below', value: string | number) {
+function setAlert (w: WatchedItem, side: 'aboveDiv' | 'belowDiv', value: string | number) {
   const n = Number(value)
-  w[side] = Number.isFinite(n) && n > 0 ? n : null
+  // Typed in the unit shown; with no snapshot yet that's divines.
+  const div = Number.isFinite(n) && n > 0 ? (latest.value?.divine ? typedToDiv(n, alertU(w), latest.value.divine) : n) : null
+  w[side] = div != null && div > 0 ? div : null
+  // Anything left from before the change of unit is done with.
+  delete w.above
+  delete w.below
   w.alertState = null
 }
 
@@ -467,7 +482,7 @@ function priceNow (w: WatchedItem) {
 
 watch([league, collector.revision], loadLatest, { immediate: true })
 watch(latest, (snap) => { if (snap) checkAlerts(snap) })
-watch([latest, () => props.config.period, () => state.value.minChaos, () => state.value.typeFilter, unit, () => props.config.showThin, corrupted],
+watch([latest, () => props.config.period, () => state.value.minDiv, () => state.value.typeFilter, unit, () => props.config.showThin, corrupted],
   () => { loadMovers().catch(() => {}) })
 watch([latest, () => state.value.watchlist.length], () => { loadWatchlist().catch(() => {}) })
 

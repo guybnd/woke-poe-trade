@@ -142,7 +142,7 @@
                     <WSegmented :model-value="editingRow.priceMode === 'min' ? 'median' : editingRow.priceMode ?? 'median'" :options="modeOptions" @update:model-value="setMode(editingRow.name, $event)" />
                     <label v-if="editingRow.priceMode === 'custom'" class="flex items-center gap-1 w-dim">Price
                       <input class="w-input" type="number" min="0" :class="$style.input" style="width: 5rem;" :value="customShown(editingRow.name)" :placeholder="smallWord"
-                        @change="setCustomPrice(editingRow.name, ($event.target as HTMLInputElement).value)">{{ smallLabel() }}
+                        @change="setCustomPrice(editingRow.name, ($event.target as HTMLInputElement).value)">{{ customLabel(editingRow.name) }}
                     </label>
                     <WButton size="sm" icon="fas fa-external-link-alt" @click="openUnidSearch(editingRow.name)">Unidentified on trade</WButton>
                   </div>
@@ -294,7 +294,8 @@ import Widget from '@/web/overlay/Widget.vue'
 import { thinTitle } from '../market/types'
 import { WInfo, WPanel, WTabs, WSegmented, WButton, WEmpty, WPrice, WChip, WListItem, WIcon, WBanner, WSkeleton, WLineActs, WLineNum, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
-import { exaltChaos, fromSmall, smallLabel, smallSuffix, toSmall } from '../ui/small-unit'
+import { smallSuffix, toSmall, typedUnit, typedWord } from '../ui/small-unit'
+import type { TypedUnit } from '../ui/small-unit'
 import WItemPicker from '../ui/WItemPicker.vue'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { ninjaIcon } from '../ui/game-icons'
@@ -598,12 +599,12 @@ let priceOpened = ''
 // is known, chaos otherwise; it's saved in chaos either way. The rate is held
 // while a box is open, so the saved chaos matches what was shown.
 // The open box's label follows the held rate, not the live one.
-const heldExalt = shallowRef<number | undefined>(undefined)
-const smallWord = computed(() => (pricing.value ? heldExalt.value : exaltChaos.value) ? 'exalts' : 'chaos')
-let priceExalt: number | undefined
+// Typed in the player's unit (Guy's pick typed A): chaos, exalts or divines.
+const heldUnit = shallowRef<TypedUnit>(typedUnit())
+const smallWord = computed(() => typedWord(pricing.value ? heldUnit.value : typedUnit()))
 function startPrice (d: DropRow) {
-  priceExalt = heldExalt.value = exaltChaos.value
-  priceDraft.value = priceOpened = d.price != null && d.price > 0 ? String(Number(toSmall(d.price, priceExalt).toPrecision(6))) : ''
+  heldUnit.value = typedUnit({}, d.name)
+  priceDraft.value = priceOpened = d.price != null && d.price > 0 ? String(Number((d.price / heldUnit.value.chaos).toPrecision(6))) : ''
   pricing.value = d.name
 }
 const focusBox = (el: unknown) => { if (el instanceof HTMLInputElement && document.activeElement !== el) { el.focus(); el.select() } }
@@ -613,7 +614,7 @@ function savePrice (d: DropRow) {
   const text = String(priceDraft.value).trim()
   const n = Number(text)
   if (text === priceOpened || text === '' || !Number.isFinite(n) || n < 0) return
-  setMyDropPrice(d, fromSmall(n, priceExalt))
+  setMyDropPrice(d, n * heldUnit.value.chaos)
 }
 const dropState = (d: DropRow) => ({ out: !d.included, edited: d.priceSource === 'custom' })
 const dropHandlers = (d: DropRow) => ({
@@ -629,15 +630,16 @@ function dropMenu (e: MouseEvent, d: DropRow) {
 function setMode (name: string, mode: string) {
   cfg.value.priceModes[name] = mode as PriceMode
 }
-// The editor's price box, in the small unit like the drop row's.
+// The editor's price box, in the player's unit like the drop row's.
 function customShown (name: string): string | number {
   const chaos = cfg.value.customPrices[name]
-  return chaos == null ? '' : Number(toSmall(chaos).toPrecision(6))
+  return chaos == null ? '' : Number((chaos / typedUnit({}, name).chaos).toPrecision(6))
 }
+const customLabel = (name: string) => { const l = typedUnit({}, name).label; return l === 'c' ? 'c' : ` ${l}` }
 function setCustomPrice (name: string, text: string) {
   const n = Number(text)
   const rest = Object.fromEntries(Object.entries(cfg.value.customPrices).filter(([k]) => k !== name))
-  if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[name] = fromSmall(n)
+  if (text.trim() !== '' && Number.isFinite(n) && n >= 0) rest[name] = n * typedUnit({}, name).chaos
   cfg.value.customPrices = rest
 }
 function openUnidSearch (name: string) {

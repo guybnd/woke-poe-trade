@@ -83,3 +83,42 @@ export function fromSmall (n: number, exalt = exaltChaos.value): number {
 export function smallSuffix (exalt = exaltChaos.value): string {
   return exalt ? ' ex' : 'c'
 }
+
+// Typed prices (Guy's pick typed A, 2026-12-19): a price the player types
+// reads in their unit, whatever it is kept in. TypedUnit is that unit, with
+// its chaos price. An item priced in its own orb (an Exalted Orb in exalts, a
+// Divine Orb in divines) reads in the next unit down, never "1".
+export interface TypedUnit { label: 'c' | 'ex' | 'div', chaos: number }
+export interface UnitRates { divine?: number | null, exalt?: number | null }
+
+/** The player's unit for typing a price, at these rates (the shown rates if left out). */
+export function typedUnit (rates: UnitRates = {}, item?: string): TypedUnit {
+  const d = rates.divine !== undefined ? rates.divine : divineChaos.value
+  const e = rates.exalt !== undefined ? rates.exalt : exaltRateRaw.value
+  const pick = priceUnit.value
+  if (pick === 'div' && d && d > 0 && item !== 'Divine Orb') return { label: 'div', chaos: d }
+  if (pick !== 'chaos' && e && e > 0 && item !== 'Exalted Orb') return { label: 'ex', chaos: e }
+  return { label: 'c', chaos: 1 }
+}
+
+/** The unit's word for a label: "chaos", "exalts", "divines". */
+export function typedWord (u: TypedUnit): string {
+  return u.label === 'div' ? 'divines' : u.label === 'ex' ? 'exalts' : 'chaos'
+}
+
+/** A number for a typed box: a few significant digits, no float tails. */
+export function typedNumber (n: number): number {
+  return Number(n.toPrecision(n >= 1000 ? 6 : 3))
+}
+
+/** A price kept in divines, as typed in `u`; null with no divine rate (show it in divines then). */
+export function divToTyped (div: number, u: TypedUnit, divine: number | null | undefined = divineChaos.value): number | null {
+  if (u.label === 'div') return div
+  return divine && divine > 0 ? div * divine / u.chaos : null
+}
+
+/** A number typed in `u`, kept in divines; null with no divine rate. */
+export function typedToDiv (n: number, u: TypedUnit, divine: number | null | undefined = divineChaos.value): number | null {
+  if (u.label === 'div') return n
+  return divine && divine > 0 ? n * u.chaos / divine : null
+}

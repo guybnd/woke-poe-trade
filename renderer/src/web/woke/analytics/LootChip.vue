@@ -19,7 +19,8 @@ import { computed, nextTick, shallowRef } from 'vue'
 import { WIcon, lineKeys, lineMenu, openMenu, vItemTip } from '../ui'
 import { ninjaIcon } from '../ui/game-icons'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
-import { exaltChaos, fromSmall, toSmall } from '../ui/small-unit'
+import { typedUnit, typedWord } from '../ui/small-unit'
+import type { TypedUnit } from '../ui/small-unit'
 import type { SavedLoot } from './types'
 
 const props = defineProps<{
@@ -47,15 +48,15 @@ const title = computed(() => {
 const editing = shallowRef(false)
 const draft = shallowRef<string | number>('')
 const box = shallowRef<HTMLInputElement | null>(null)
-// Typed in the small unit: exalts in PoE 2 once the exalt rate is known,
-// chaos otherwise; saved in chaos either way. The rate is held while typing.
-let exalt: number | undefined
-const unitWord = computed(() => (editing.value ? exalt : exaltChaos.value) ? 'exalts' : 'chaos')
+// Typed in the player's unit (chaos, exalts or divines); saved in chaos
+// either way. The rate is held while typing.
+let held: TypedUnit = typedUnit()
+const unitWord = computed(() => typedWord(editing.value ? held : typedUnit({}, props.line.name)))
 let opened = ''
 function startEdit () {
-  exalt = exaltChaos.value
+  held = typedUnit({}, props.line.name)
   const each = props.line.chaos
-  draft.value = opened = each != null && each > 0 ? String(Number(toSmall(each, exalt).toPrecision(6))) : ''
+  draft.value = opened = each != null && each > 0 ? String(Number((each / held.chaos).toPrecision(6))) : ''
   editing.value = true
   nextTick(() => { box.value?.focus(); box.value?.select() }).catch(() => {})
 }
@@ -65,7 +66,7 @@ function save () {
   const text = String(draft.value).trim()
   const n = Number(text)
   if (text === opened || text === '' || !Number.isFinite(n) || n < 0) return
-  emit('price', fromSmall(n, exalt))
+  emit('price', n * held.chaos)
 }
 
 const state = computed(() => ({ out: props.line.out, edited: mine.value, editable: true, canLeaveOut: true }))

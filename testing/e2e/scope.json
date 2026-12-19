@@ -773,6 +773,9 @@
    "renderer/src/web/background/poe2/ninja.ts",
    "testing/fixtures/ninja-history/"
   ],
+  "market-alerts-div.spec.ts": [
+   "renderer/src/web/woke/market/"
+  ],
   "price-unit.spec.ts": [
    "renderer/src/web/woke/ui/price-unit.ts",
    "renderer/src/web/woke/ui/price-unit-menu.ts",

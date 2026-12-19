@@ -13,8 +13,8 @@
 import { computed, defineComponent } from 'vue'
 import { WField, WSettingRow, WToggle } from '../ui'
 import { configProp } from '@/web/settings/utils'
-import { isPoe2Data } from '@/assets/data'
-import { marketState } from './widget'
+import { divineChaos, divToTyped, typedNumber, typedToDiv, typedUnit } from '../ui/small-unit'
+import { marketState, minDivOf } from './widget'
 import type { MarketTrackerWidget } from './widget'
 
 export default defineComponent({
@@ -24,10 +24,14 @@ export default defineComponent({
   setup (props) {
     const w = () => props.configWidget
     return {
-      // This game's own (PoE 2's is in exalts).
-      minPrice: computed(() => marketState(w()).minChaos),
-      unit: isPoe2Data() ? 'ex' : 'c',
-      setMin: (v: string | number) => { marketState(w(), true).minChaos = Number(v) || 0 },
+      // This game's own, kept in divines and typed in the player's unit.
+      minPrice: computed(() => typedNumber(divToTyped(minDivOf(marketState(w())), typedUnit()) ?? minDivOf(marketState(w())))),
+      unit: computed(() => divineChaos.value ? typedUnit().label : 'div'),
+      setMin: (v: string | number) => {
+        const n = Number(v) || 0
+        const div = divineChaos.value ? typedToDiv(n, typedUnit()) : n
+        marketState(w(), true).minDiv = div != null && div >= 0 ? div : 0
+      },
       showThin: computed({ get: () => !!w().showThin, set: (v: boolean) => { w().showThin = v } })
     }
   }
