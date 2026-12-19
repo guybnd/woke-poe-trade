@@ -30,7 +30,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:18:03.554Z'
-  expiresAt: '2026-12-19T14:48:03.554Z'
+  expiresAt: '2026-12-19T15:02:53.492Z'
 ---
 > **TL;DR** Build Guy's seven Settings polish picks (all A) in one PR, PoE 1 and PoE 2.
 

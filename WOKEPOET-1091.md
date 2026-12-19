@@ -9,7 +9,7 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -26,11 +26,20 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T14:00:51.665Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:33:11.751Z'
+    comment: >-
+      PR open: https://github.com/guybnd/woke-poe-trade/pull/1728. The review
+      fixes and CI fixes are pushed: same-item restore, "last search" marker,
+      count chip as wide as Search so the online popover no longer opens over
+      the rows, text-scale and scope map fixed. Waiting on CI.
+    id: a-2026-12-19t14-33-11-751z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:00:51.665Z'
-  expiresAt: '2026-12-19T14:37:26.781Z'
+  expiresAt: '2026-12-19T15:02:24.987Z'
 ---
 > **TL;DR:** Build Guy's six picks (all A) from the Price check polish pick page in one PR, in PoE 1 and PoE 2.
 
