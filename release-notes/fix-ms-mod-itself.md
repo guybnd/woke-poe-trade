@@ -1,0 +1,1 @@
+- Price check: the Movement Speed row now searches the mod on the item itself, not the trade site's total, so a 35% search no longer lists 30% boots with a 5% rune or enchant (PoE 1 and PoE 2).

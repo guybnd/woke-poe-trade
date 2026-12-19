@@ -161,12 +161,9 @@ const PSEUDO_RULES: PseudoRule[] = [
       // { ref: stat('#% increased Attack and Cast Speed') }
     ]
   },
-  {
-    pseudo: stat('#% increased Movement Speed'),
-    stats: [
-      { ref: stat('#% increased Movement Speed') }
-    ]
-  },
+  // No Movement Speed total (Guy, 2026-12-19): the site's pseudo adds a rune,
+  // enchant or implicit to the mod, so a 35% search listed 30% boots with a
+  // 5% rune. The row searches the boots' own mod instead.
   {
     pseudo: stat('#% total increased Physical Damage'),
     stats: [
