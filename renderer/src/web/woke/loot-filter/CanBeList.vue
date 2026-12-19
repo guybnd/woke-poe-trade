@@ -51,7 +51,7 @@ import type { CanBe } from './can-be'
 
 defineProps<{ rows: readonly CanBe[] }>()
 const emit = defineEmits<{ notAvg: [name: string], bossIn: [name: string] }>()
-const chaosText = (v: number) => { v = lootToShown(v); return `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}${lootUnit()}` }
+const chaosText = (v: number) => { const u = lootUnit(v); v = lootToShown(v); return `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}${u}` }
 const HELP = `Every unique this base can drop as, with its chance, price and the step that price gets.
 - The base is priced by the average drop, shown between the rows at its price.
 - Untick a unique to leave it out of the average (a special drop you never see).

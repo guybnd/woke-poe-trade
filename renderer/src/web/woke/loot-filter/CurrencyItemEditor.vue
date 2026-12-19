@@ -9,7 +9,7 @@
         <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" /></span>
       <label :class="$style.lab" :title="priceTip"><i class="fas fa-coins" aria-hidden="true" />
         <input :value="edit.price == null ? '' : shownText(edit.price)" type="number" min="0" step="any" :placeholder="basePrice > 0 ? shownText(basePrice) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
-          :aria-label="`Your price for ${it.name}, in ${lootUnitName()}`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">{{ lootUnit() }}</span></label>
+          :aria-label="`Your price for ${it.name}, in ${lootUnitName(edit.price ?? basePrice)}`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">{{ priceUnit }}</span></label>
       <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Price bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
         <i class="fas fa-tachometer-alt" aria-hidden="true" />{{ bias }}%
         <button v-if="bias !== 100" type="button" :class="$style.mini" :aria-label="`Reset ${it.name}'s bias`" title="Reset the bias to 100%" @click="put({ mult: undefined })"><i class="fas fa-undo" aria-hidden="true" /></button>
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { lootFromShown, lootToShown, lootUnit, lootUnitName } from './loot-game'
+import { lootFromShown, lootIn, lootUnit, lootUnitName } from './loot-game'
 import { LOOT_STEP_CSS } from './step-css'
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
@@ -85,13 +85,15 @@ function put (patch: Partial<ItemEdit>) {
 function setStep (v: string) { put({ step: v === 'auto' ? undefined : Number(v) as CStep }) }
 // Each writes back to the field, so a refused number doesn't stay typed.
 // Typed in the player's unit, kept in loot units (loot-game.ts).
+// PoE 2 with Chaos picked: exalts under 1c; the box keeps one unit for both.
+const priceUnit = computed(() => lootUnit(props.edit.price ?? props.basePrice))
 function shownText (v: number): string {
-  const n = lootToShown(v)
+  const n = lootIn(v, priceUnit.value)
   return String(n >= 10 ? Math.round(n) : Number(n.toPrecision(2)))
 }
 function setPrice (el: HTMLInputElement) {
   const n = Number(el.value)
-  const price = el.value.trim() && Number.isFinite(n) && n > 0 ? Math.min(lootFromShown(n), 1e7) : undefined
+  const price = el.value.trim() && Number.isFinite(n) && n > 0 ? Math.min(lootFromShown(n, priceUnit.value), 1e7) : undefined
   put({ price })
   el.value = price == null ? '' : shownText(price)
 }

@@ -39,7 +39,7 @@
       <span :class="$style.price" data-currency-card-price>
         <WPrice v-if="fixed != null" :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" />
         <template v-else-if="typing">
-          <input ref="priceEl" v-model="priceDraft" type="number" min="0" step="any" :class="$style.priceIn" :aria-label="`Your price, in ${lootUnitName()}`" data-currency-card-price-in
+          <input ref="priceEl" v-model="priceDraft" type="number" min="0" step="any" :class="$style.priceIn" :aria-label="`Your price, in ${({ c: 'chaos', ex: 'exalts', div: 'divines' })[openedUnit]}`" data-currency-card-price-in
             @keydown.enter.prevent="savePrice" @keydown.esc.prevent="typing = false" @blur="savePrice">c
         </template>
         <template v-else>
@@ -112,7 +112,8 @@
 </template>
 
 <script setup lang="ts">
-import { lootFromShown, lootPriceText, lootToShown, lootUnitName } from './loot-game'
+import { lootFromShown, lootIn, lootPriceText, lootUnit } from './loot-game'
+import type { LootLabel } from './loot-game'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
 import { canBeRows } from './can-be'
@@ -629,9 +630,12 @@ const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
 let opened = ''
+// The unit the box opened in (PoE 2 with Chaos: exalts under 1c).
+const openedUnit = ref<LootLabel>('c')
 function editPrice () {
-  // Typed in the player's unit; kept in loot units (loot-game.ts).
-  priceDraft.value = opened = openText(lootToShown(base.value))
+  // Typed in the player's unit; kept in chaos (loot-game.ts).
+  openedUnit.value = lootUnit(base.value)
+  priceDraft.value = opened = openText(lootIn(base.value, openedUnit.value))
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
@@ -639,8 +643,8 @@ function savePrice () {
   if (!typing.value) return
   typing.value = false
   const ninja = raw.value?.chaos
-  const next = priceAfterEdit(opened, priceDraft.value, ninja == null ? ninja : Number(openText(lootToShown(ninja))))
-  if (next !== 'keep') put({ price: next == null ? undefined : lootFromShown(next) })
+  const next = priceAfterEdit(opened, priceDraft.value, ninja == null ? ninja : Number(openText(lootIn(ninja, openedUnit.value))))
+  if (next !== 'keep') put({ price: next == null ? undefined : lootFromShown(next, openedUnit.value) })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its

@@ -1,7 +1,7 @@
 // Shared formatting for data age (P11). One 30 s clock for every panel instead
 // of a timer per widget.
 import { shallowRef } from 'vue'
-import { divineChaos, exaltChaos, inDivines } from './small-unit'
+import { divineChaos, exaltChaos, exaltRateRaw, inDivines, priceUnit } from './small-unit'
 
 export const nowMinute = shallowRef(Date.now())
 setInterval(() => { nowMinute.value = Date.now() }, 30_000)
@@ -72,7 +72,13 @@ export function formatChaos (chaos: number, divine: number | null | undefined, u
   if (inDivines(divine)) return `${formatAmount(chaos / (divine || divineChaos.value!))} div`
   const useDiv = !!divine && unit !== 'chaos' && (unit === 'div' || worthADivine(chaos, divine))
   if (useDiv) return `${formatAmount(chaos / divine!)} div`
-  return exalt ? `${formatAmount(chaos / exalt)} ex` : `${formatAmount(chaos)} c`
+  if (exalt) return `${formatAmount(chaos / exalt)} ex`
+  // PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): under 1c in
+  // exalts, so a price never reads "0.1 c". A column (unit 'chaos') keeps one
+  // unit; an Exalted Orb's own price stays in chaos.
+  const raw = exaltRateRaw.value
+  if (unit === 'auto' && raw && priceUnit.value === 'chaos' && chaos > 0 && chaos < 1 && Math.abs(chaos / raw - 1) > 0.01) return `${formatAmount(chaos / raw)} ex`
+  return `${formatAmount(chaos)} c`
 }
 
 // A price in the player's unit (small-unit.ts, Guy's pick where A, 2026-12-19)

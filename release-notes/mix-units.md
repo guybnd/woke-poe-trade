@@ -1,0 +1,1 @@
+- PoE 2 with Chaos picked: prices under 1 chaos read in exalts ("1.4 ex", not "0.1c"), 1 chaos and up in chaos, a divine and up in divines. Typing a price on the Loot tab reads in the unit shown beside it.
