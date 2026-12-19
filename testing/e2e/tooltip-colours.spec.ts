@@ -29,7 +29,8 @@ async function tipFor (overlay: Overlay, panel: Locator, box: Locator, query: st
   await expect(async () => {
     await box.fill(query)
     if (await inline.isVisible()) { tip = inline; return }
-    await panel.getByText(name, { exact: true }).first().hover({ timeout: 1000 })
+    // A result row (as tooltip-inspect.spec.ts hovers Kongor's), not the picked item's heading.
+    await panel.getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().hover({ timeout: 1000 })
     await expect(hover).toBeVisible({ timeout: 2000 })
     tip = hover
   }).toPass({ timeout: 20_000 })
