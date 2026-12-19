@@ -42,7 +42,7 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
   await page.locator('[data-loot-class="uniques"]').click()
   await expect(page.locator('[data-loot-class="uniques"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   await expect(page.locator('[data-presets-chancing]')).toHaveCount(0)
-  await expect(page.locator('[data-loot-class="chancing"]')).toContainText('On')
+  await expect(page.locator('[data-loot-class="chancing"]')).not.toContainText('Off')
   await page.locator('[data-loot-class="chancing"]').click()
   const card = page.locator('[data-presets-chancing]')
   await expect(card).toBeVisible({ timeout: 20_000 })

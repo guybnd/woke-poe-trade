@@ -4,7 +4,7 @@
 import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { pinEdit, pinnable, pinnedOf, tickEdit, withoutOff } from '@/web/woke/loot-filter/row-pin'
+import { cycleEdit, pinEdit, pinnable, pinnedOf, rowState, tickEdit, withoutOff } from '@/web/woke/loot-filter/row-pin'
 import { stacksFor, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -49,6 +49,23 @@ describe('Loot tab row: tick and pin', () => {
     expect(pinEdit({ supply: 1 })).toBeNull()
   })
 
+  // Guy's pick (WOKEPOET-1093): one spot per row steps price -> hidden ->
+  // always -> price; a row the pin isn't offered on steps price <-> hidden.
+  it('the state spot cycles price, hidden, always, and back', () => {
+    let e: ReturnType<typeof cycleEdit> = null
+    expect(rowState(e ?? undefined)).toBe('price')
+    e = cycleEdit(e ?? undefined, true); expect(e).toEqual({ step: 0 }); expect(rowState(e!)).toBe('hidden')
+    e = cycleEdit(e!, true); expect(e).toEqual({ supply: 1 }); expect(rowState(e!)).toBe('always')
+    e = cycleEdit(e!, true); expect(e).toBeNull(); expect(rowState(e ?? undefined)).toBe('price')
+    // Other edits ride along the whole way.
+    expect(cycleEdit({ mult: 2 }, true)).toEqual({ mult: 2, step: 0 })
+    expect(cycleEdit({ mult: 2, step: 0 }, true)).toEqual({ mult: 2, supply: 1 })
+    expect(cycleEdit({ mult: 2, supply: 1 }, true)).toEqual({ mult: 2 })
+    // No pin offered (its own step): hidden goes straight back.
+    expect(cycleEdit({ step: 3 }, false)).toEqual({ step: 0 })
+    expect(cycleEdit({ step: 0 }, false)).toBeNull()
+  })
+
   // PoE 2's Regal Orb is a p2-> row in its own Orbs section (own-lists2.ts).
   for (const [game, type, cat] of [['poe1', 'currency', 'orbs'], ['poe2', 'p2->orbs2', 'orbs2']] as const) {
     it(`${game}: in the filter, the unticked row hides every stack; the pinned one shows every stack`, () => {
@@ -63,16 +80,16 @@ describe('Loot tab row: tick and pin', () => {
     })
   }
 
-  it('CurrencyTab ticks and pins through row-pin, and What\'s new\'s loot-pin spot is the opened row\'s pin', () => {
+  it('CurrencyTab cycles through row-pin, and What\'s new\'s loot-pin spot is the opened row\'s state spot', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../src/web/woke/loot-filter/CurrencyTab.vue'), 'utf8')
-    expect(src).toMatch(/function toggleOn \(name: string\) \{\s+setEdit\(name, tickEdit\(/)
+    expect(src).toMatch(/setEdit\(r\.it\.name, cycleEdit\(/)
     expect(src).toMatch(/function togglePin \(name: string\) \{\s+setEdit\(name, pinEdit\(/)
-    // The spot sits on the pin button of the row Show me opens (Regal Orb),
+    // The spot sits on the state spot of the row Show me opens (Regal Orb),
     // not on whichever row's striped piece came first.
-    const pin = /<button v-if="r\.pinnable"[\s\S]*?<\/button>/.exec(src)![0]
-    expect(pin).toContain(':data-goto-spot="r.it.name === focusItem ? \'loot-pin\' : undefined"')
+    const spot = /<button v-if="r\.it\.type !== 'gold'"[\s\S]*?<\/button>/.exec(src)![0]
+    expect(spot).toContain(':data-goto-spot="r.it.name === focusItem ? \'loot-pin\' : undefined"')
     expect(src.match(/'loot-pin'/g)).toHaveLength(1)
-    // A flashed pin shows (it's hidden until the row is hovered).
-    expect(src).toMatch(/\.pin\[data-goto-flashed\][^{]*\{ opacity: 1; \}/)
+    // A flashed spot shows its icon (hidden until the row is hovered).
+    expect(src).toMatch(/\.state\[data-goto-flashed\] i \{ opacity: 1; \}|\.state\[data-goto-flashed\] i[^{]*\{ opacity: 1; \}/)
   })
 })
