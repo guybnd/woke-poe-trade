@@ -112,8 +112,10 @@ test("a rune: its card has the tooltip's 1.0 numbers", async ({ overlay }) => {
   await expect(async () => {
     await box.fill('perfect body rune')
     await panel.getByRole('button', { name: /Perfect Body Rune/ }).first().hover({ timeout: 1000 })
-    await expect(tip.locator('div', { has: tip.locator('[data-tip-tags]', { hasText: /^Armour$/ }) }).filter({ hasText: '+90 to maximum Life' }).first()).toBeVisible({ timeout: 2000 })
+    await expect(tip).toContainText('+90 to maximum Life', { timeout: 2000 })
   }).toPass({ timeout: 20_000 })
+  // Its gear group is a tag with art before the line (tooltip colour pick 5C).
+  await expect(tip.locator('[data-tip-tags]', { hasText: /^Armour$/ }).first()).toBeVisible()
   await expect(panel.getByText('Armour: +90 to maximum Life')).toBeVisible()
   await expect(panel.getByText('+75 to maximum Life')).toHaveCount(0)
   await overlay.snap('poe2 rune card and tooltip')
