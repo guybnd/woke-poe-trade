@@ -193,8 +193,7 @@ test('a picked loadout reaches the other windows, is saved, and Auto undoes it',
   // after each pick), so chips are clicked without aiming the mouse.
   const pickChip = (name: string) => chip(name).dispatchEvent('click')
   await inUse(day1)
-  // Following your level: the arrow mark, no pin.
-  await expect(detail.locator('[data-loadout-mode="level"]').first()).toBeVisible()
+  // Not picked by hand: no pin (these set names say no level, so no arrow either).
   await expect(pin).toHaveCount(0)
 
   await pickChip(later)
@@ -389,12 +388,11 @@ test('two builds compare side by side, picked in the window', async ({ overlay }
   await expect(panel).toContainText('Passive tree')
   // Gems only one build has: two columns of gem rows, each with the gem tooltip.
   const gems = panel.locator('[data-compare-gems]')
-  if (await gems.count()) {
-    const gem = gems.locator('[class*="w-gem-"]').first()
-    await expect(gem.locator('img')).toBeVisible()
-    await gem.hover()
-    await expect(overlay.page.getByRole('tooltip')).toBeVisible()
-  }
+  await expect(gems).toHaveCount(1)
+  const gem = gems.locator('[class*="w-gem-"]').first()
+  await expect(gem.locator('img')).toBeVisible()
+  await gem.hover()
+  await expect(overlay.page.getByRole('tooltip')).toBeVisible()
 
   // The same build twice isn't a comparison.
   await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Showcase.xml')
@@ -418,24 +416,28 @@ test('the Gear tab says what each stage costs', async ({ overlay }) => {
 
 test("a build that can't be read says so inside the detail, with Try again", async ({ overlay }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-pob-'))
-  const file = path.join(dir, 'Showcase.xml')
-  fs.copyFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'), file)
-  await overlay.boot({ widgets: [{ ...showcaseSeed()[0], buildsDir: dir, activeBuild: null, wmWants: 'show' as const }], overlayActive: true })
-  const list = overlay.widget('woke-pob-builds')
-  await expect(list).toContainText('Showcase')
-  // Gone between the list and the read.
-  const text = fs.readFileSync(file, 'utf8')
-  fs.rmSync(file)
-  await list.getByText('Showcase').first().click()
-  const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-  const banner = detail.locator('[data-build-read-error]')
-  await expect(banner).toContainText("Couldn't read this build")
-  // No second window for it.
-  await expect(overlay.page.locator('[data-w-panel]').filter({ hasText: "Couldn't read the build" })).toHaveCount(0)
-  await overlay.snap('build read error')
-  fs.writeFileSync(file, text)
-  await banner.getByRole('button', { name: 'Try again' }).click()
-  await expect(banner).toHaveCount(0)
-  await expect(detail.getByRole('tab', { name: 'Gear' })).toBeVisible()
-  await expect(detail.locator('[data-build-loading]')).toHaveCount(0)
+  try {
+    const file = path.join(dir, 'Showcase.xml')
+    fs.copyFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'), file)
+    await overlay.boot({ widgets: [{ ...showcaseSeed()[0], buildsDir: dir, activeBuild: null, wmWants: 'show' as const }], overlayActive: true })
+    const list = overlay.widget('woke-pob-builds')
+    await expect(list).toContainText('Showcase')
+    // Gone between the list and the read.
+    const text = fs.readFileSync(file, 'utf8')
+    fs.rmSync(file)
+    await list.getByText('Showcase').first().click()
+    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+    const banner = detail.locator('[data-build-read-error]')
+    await expect(banner).toContainText("Couldn't read this build")
+    // No second window for it.
+    await expect(overlay.page.locator('[data-w-panel]').filter({ hasText: "Couldn't read the build" })).toHaveCount(0)
+    await overlay.snap('build read error')
+    fs.writeFileSync(file, text)
+    await banner.getByRole('button', { name: 'Try again' }).click()
+    await expect(banner).toHaveCount(0)
+    await expect(detail.getByRole('tab', { name: 'Gear' })).toBeVisible()
+    await expect(detail.locator('[data-build-loading]')).toHaveCount(0)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

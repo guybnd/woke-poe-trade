@@ -27,7 +27,7 @@
       <!-- Each slot (pick atlthreads A): the mechanic's art in its colour edge
            (click: pick another type), the name with the Thread's tooltip, a
            stepper and the cost with its orb. -->
-      <div :class="$style.slots" @keydown.esc="picking = null">
+      <div :class="$style.slots" @keydown.esc.stop="picking = null">
         <template v-for="(t, i) in strategy.threads" :key="i">
           <div :class="$style.slot" data-thread-slot>
             <button type="button" :class="$style.artBtn" class="w-focusable" :aria-expanded="picking === i" :aria-label="`Thread type ${i + 1}: ${t.type}. Pick another`"
@@ -83,7 +83,7 @@
             <WChip v-if="earn.perHour != null" title="Per hour" data-result="hour"><WPrice :class="earn.perHour >= 0 ? 'w-up' : 'w-down'" :chaos="earn.perHour" :divine="divine" /><span class="w-faint">/h</span></WChip>
             <WChip v-if="earn.perMap != null" :title="`Per ${unitOf(earn.maps, earn.fights)}`" data-result="map"><WPrice :chaos="earn.perMap" :divine="divine" /><span class="w-faint">/{{ unitOf(earn.maps, earn.fights) }}</span></WChip>
             <WChip :title="`From ${earn.runs} Net worth ${earn.runs === 1 ? 'run' : 'runs'} named &quot;${strategy.name || 'Untitled'}&quot;`" data-result="count"><span class="w-num">{{ countLabel(earn.maps, earn.fights) }}</span></WChip>
-            <button v-if="netWorth" type="button" class="w-icon-btn" title="Open these runs in Net worth" @click="openRuns">
+            <button v-if="netWorth" type="button" class="w-icon-btn" title="Open Net worth's runs (By strategy groups them by name)" @click="openRuns">
               <ToolIcon :art="artFor('woke-net-worth')" :icon="iconFor('woke-net-worth')" :class="$style.toolIcon" />
             </button>
           </template>
@@ -329,6 +329,8 @@ function setCount (i: number, count: number) {
 }
 // No "are you sure": take it out now, offer Undo (P9).
 function removeThread (i: number) {
+  // The open picker belongs to a slot that moves or goes.
+  picking.value = null
   const strategy = props.strategy
   const before = strategy.threads
   const gone = before[i]
@@ -474,7 +476,7 @@ const diff = computed(() => {
   border: 1px solid var(--w-line-strong);
   border-radius: var(--w-r-sm);
 }
-.step button { width: 20px; height: 20px; display: grid; place-items: center; color: var(--w-dim); font-size: 10px; }
+.step button { width: 20px; height: 20px; display: grid; place-items: center; color: var(--w-dim); font-size: calc(10px * var(--w-text-scale, 1)); }
 .step button:hover:not(:disabled) { color: var(--w-fg); }
 .step button:disabled { opacity: 0.35; }
 .step b {

@@ -66,7 +66,13 @@ function show () {
   treeFocus.value = { id: props.node.id }
   emit('show')
 }
-onBeforeUnmount(() => { if (totalsHover.value?.[0] === props.node.id) totalsHover.value = null })
+onBeforeUnmount(() => {
+  if (totalsHover.value?.[0] === props.node.id) {
+    totalsHover.value = null
+    // Gone while hovered: its tooltip goes with it.
+    hideTip()
+  }
+})
 </script>
 
 <style module>

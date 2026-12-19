@@ -876,7 +876,9 @@ test('market: Divine Font gem values', async ({ overlay }) => {
   await backdrop(overlay, 'frames/town.jpg')
   const w = overlay.widget('woke-lab-gems')
   // The red pool's EV, with its orb: anything but 0 once prices are in.
-  await expect(w.locator('[data-pool="r"] [data-pool-ev]')).not.toHaveText(/^EV\s*0\s*$/, { timeout: 15_000 })
+  const ev = w.locator('[data-pool="r"] [data-pool-ev]')
+  await expect(ev).toBeVisible({ timeout: 15_000 })
+  await expect(ev).not.toHaveText(/^EV\s*0\s*$/, { timeout: 15_000 })
   await overlay.page.mouse.move(1800, 1000)
   await saveAround(overlay, 'hl-lab-gems', [w.locator('[data-w-panel]')], 1120)
 })

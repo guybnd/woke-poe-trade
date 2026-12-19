@@ -208,6 +208,7 @@
         <template v-else>
           <div :class="$style.heading" class="flex items-center gap-1" data-build-filter-head>
             <span>Loot filter rules</span>
+            <span v-if="!isActive" class="normal-case tracking-normal w-dim" data-build-filter-from :title="useHint">· from {{ activeName || 'no build' }}</span>
             <WInfo text="Rules from the build in use go at the top of your saved filter copy. Save in the loot filter editor to write them." />
             <WKbd v-if="filterWidget.editorHotkey" class="ml-auto" :keys="filterWidget.editorHotkey" title="Opens the loot filter editor, where Save writes them" />
           </div>
@@ -284,7 +285,7 @@ import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } fro
 import type { NextGem } from './gems'
 import {
   RES_CAP, statCellsOf, allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
-  buildDps, gearChange, gemChange, nextSet, realSets, relevantGems, shortNumber, skillSetsOf, slotLabel, treeStep
+  gearChange, gemChange, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -335,10 +336,12 @@ const followers = computed(() => Object.entries(props.config.followChars)
   .filter(([, rel]) => rel === props.entry.relPath).map(([name]) => name))
 const followsMe = computed(() => props.config.followChars[charName.value] === props.entry.relPath)
 
+// The build in use now, by its file name.
+const activeName = computed(() => props.config.activeBuild?.split('/').pop()?.replace(/\.xml$/i, '') ?? '')
 // Use build's hover: what it switches, and the build in use now.
 const useHint = computed(() => {
   if (isActive.value) return 'Other windows use this build'
-  const now = props.config.activeBuild?.split('/').pop()?.replace(/\.xml$/i, '')
+  const now = activeName.value
   return `Preview: other windows use ${now ? `"${now}"` : 'no build'}. Use build to make them use this one`
 })
 
@@ -595,13 +598,12 @@ type LoadoutRow = { label: string, first: boolean, chips: LoadoutChip[], mode: '
 // follow your level again), an arrow while it follows your level.
 function modeOf (kind: 'both' | keyof LoadoutPick): Pick<LoadoutRow, 'mode' | 'modeHint' | 'unpick'> {
   const p = pick.value
-  const byHand = kind === 'both' ? Boolean(p) : Boolean(p?.[kind])
+  // One strip for both kinds (or only one kind has sets): any pick shows,
+  // a leftover half included.
+  const byHand = kind === 'both' || !canUnlink.value || linked.value ? Boolean(p) : Boolean(p?.[kind])
   if (byHand) {
-    return {
-      mode: 'pin',
-      modeHint: 'Picked by hand. Click to follow your level again',
-      unpick: () => setPick(kind === 'both' ? null : withoutKind(kind))
-    }
+    // Like the old Auto chip: the whole loadout follows your level again.
+    return { mode: 'pin', modeHint: 'Picked by hand. Click to follow your level again', unpick: clearPick }
   }
   const part = kind === 'itemSet' ? loadout.value?.itemSet : loadout.value?.skillSet
   return part?.byStage
@@ -813,7 +815,7 @@ function run (p: Promise<unknown>) {
 .mode {
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; flex: none;
-  font-size: 10px;
+  font-size: calc(10px * var(--w-text-scale, 1));
   color: var(--w-dim);
   border-right: 1px solid var(--w-line-strong);
 }
@@ -839,7 +841,7 @@ function run (p: Promise<unknown>) {
   width: 12px; height: 12px;
   border: 1px solid var(--w-line-strong);
   border-radius: 2px;
-  font-size: 8px;
+  font-size: calc(8px * var(--w-text-scale, 1));
   color: var(--w-accent-fg, #1a1208);
 }
 .ticked { background: var(--w-up); border-color: var(--w-up); }
