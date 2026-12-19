@@ -3,7 +3,7 @@ id: WOKEPOET-1086
 title: >-
   PoE 2 Loot tab: chaos-sized numbers read as 1/200 div (Chaos Orb hidden, Small
   can't turn on)
-status: In Progress
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -75,8 +75,34 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-19T10:13:17.072Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T10:39:48.562Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t10-39-48-562z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1722: PoE 2 Loot tab counts in chaos; every PoE 2 number in
+      loot-numbers2.ts; currency steps 0.1/0.25/1/2.5/10c held until Uber; drag
+      fix; Verisium stacks to 1000.
+    date: '2026-12-19T10:40:34.290Z'
+    completionComment: true
+    id: c-2026-12-19t10-40-34-290z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T10:40:34.290Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T10:40:40.435Z'
 swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1722'
+reviewState: null
 ---
 > **TL;DR:** PoE 2 Loot tab numbers written as "1 = a chaos/exalt" are now read as 1/200 div (~0.1c). Chaos Orb priced at 0.1c and hidden; Small squeezed out. Fix on branch loot-sync.
 
