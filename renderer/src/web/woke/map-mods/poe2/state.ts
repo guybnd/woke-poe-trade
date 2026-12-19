@@ -90,16 +90,21 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
 }
 
 export const waystoneData = shallowRef<WaystoneData | null>(null)
+// The last read of the file failed (cleared when a read works).
+export const waystoneFailed = shallowRef(false)
 let job: Promise<WaystoneData | null> | null = null
-onSharedDataChange(() => { job = null })
+// A read in flight when the data changes is dropped: read again, or the tab
+// would wait for it forever.
+onSharedDataChange(() => { const was = job; job = null; if (was) loadWaystoneData().catch(() => {}) })
 
 export function loadWaystoneData (): Promise<WaystoneData | null> {
   if (!job) {
     const mine = fetch(dataFileUrl('poe2/waystone-mods.json'))
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<WaystoneData> })
-      .then(d => { if (job === mine) waystoneData.value = d; return d })
-      // A failed read is tried again on the next ask.
-      .catch(() => { if (job === mine) job = null; return null })
+      .then(d => { if (job === mine) { waystoneData.value = d; waystoneFailed.value = false } return d })
+      // A failed read is tried again on the next ask; the tabs show it failed
+      // and offer Try again (map mods polish, pick A).
+      .catch(() => { if (job === mine) { job = null; waystoneFailed.value = true } return null })
     job = mine
   }
   return job

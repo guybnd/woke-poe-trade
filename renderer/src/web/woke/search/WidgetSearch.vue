@@ -54,26 +54,28 @@
           <button class="w-icon-btn" :class="{ 'w-icon-btn--on': groupsOpen }" title="What search shows" aria-label="What search shows" data-search-groups-btn @click="toggleGroups"><i class="fas fa-cog" /></button>
           <!-- It filters the price list, which PoE 2 leaves to its item cards. -->
           <WCorruptedFilter v-if="!poe2()" v-model="corrupted" />
-          <WKbd keys="Esc" />
         </div>
         <div v-if="chips.length && !groupsOpen" :class="$style.chips" data-search-chips>
           <button v-for="c in chips" :key="c.id" type="button" :class="[$style.chip, { [$style.chipOn]: c.id === chip }]" :aria-pressed="c.id === chip"
             :title="c.id === 'all' ? 'Everything, each group folded as the cog says' : `Only ${c.label.toLowerCase()}, every group in full`" @click="pickChip(c.id)">
             {{ c.label }}<span :class="$style.chipN">{{ c.count }}</span>
           </button>
-          <span :class="$style.chipKeys"><WKbd keys="Ctrl + Left" /> <WKbd keys="Ctrl + Right" /></span>
         </div>
         <div :class="$style.panes">
           <div v-if="groupsOpen" :class="$style.list" class="w-scroll" data-search-groups>
             <SearchGroups v-model="groupModes" @done="toggleGroups" />
           </div>
           <div v-else ref="listEl" :class="$style.list" class="w-scroll">
+            <!-- Nothing but the web rows: say so, above the closest name if there is one. -->
+            <div v-if="noMatch" :class="$style.noMatch" data-search-no-match>No item, tool or setting has all these words.</div>
             <template v-for="section in sections" :key="section.label">
-              <div v-if="!section.more" :class="$style.head">{{ section.label }}<span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></div>
+              <div v-if="!section.more" :class="$style.head" :data-search-group="section.label"><span :class="$style.headText"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></span>
+                <!-- The group's size, folded rows included (Guy's pick, 19 Dec). -->
+                <span v-if="section.total != null" :class="$style.headN" :title="`${section.total} in ${section.label}`" data-search-count>{{ section.total }}</span></div>
               <template v-for="e in section.entries" :key="e.id">
-              <button v-if="e.kind === 'more'" tabindex="-1" :class="[section.more ? $style.fold : $style.more, { [$style.sel]: e === selected }]" data-search-more
+              <button v-if="e.kind === 'more'" tabindex="-1" :class="[section.more ? $style.fold : $style.more, { [$style.sel]: e === selected }]" :data-search-more="section.more ? 'off' : e.sub"
                 :data-selected="e === selected || undefined" :title="e.about" @click="run(e)">
-                <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span class="w-dim ml-1">{{ section.more ? `${e.sub} · show` : e.sub }}</span>
+                <span :class="section.more ? $style.foldName : undefined">{{ e.name }}</span><span v-if="section.more" class="w-dim ml-1">{{ `${e.sub} · show` }}</span><i v-else class="fas fa-angle-down ml-1" aria-hidden="true" />
               </button>
               <span v-else :class="$style.line" class="w-line">
               <button v-item-tip="tipDrawnBeside(e) ? null : tipOf(e)" :data-no-item-tip="e.kind === 'setting' ? 'a setting named after a mechanic or item, not the item itself' : e.kind === 'lookup' && e.card.notItem ? e.card.notItem : tipDrawnBeside(e) ? 'its own tooltip is drawn beside the list' : undefined" tabindex="-1" :class="[$style.res, { [$style.sel]: e === selected, [$style.under]: e.under }]" :data-under="e.under || undefined"
@@ -83,15 +85,20 @@
                 <WIcon v-else-if="e.kind === 'lookup' && isImageIcon(e.icon)" :src="e.icon" size="md" />
                 <i v-else :class="e.icon" :style="{ width: 'var(--w-icon-md)', textAlign: 'center' }" />
                 <span :class="$style.resName">
-                  <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && (e.mod || e.info.namespace === 'UNIQUE') ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
+                  <!-- The price on the name's line, so the line under it has the row's width (Guy's pick, 19 Dec). -->
+                  <span :class="$style.resTop">
+                    <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && (e.mod || e.info.namespace === 'UNIQUE') ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
+                    <span v-if="e.kind === 'price'" :class="$style.range" data-price-range><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
+                    <!-- Prices still loading: faint dots where the price lands. -->
+                    <span v-else-if="pricePending(e)" :class="$style.pending" title="Prices loading" aria-label="Prices loading" data-price-pending>···</span>
+                  </span>
                   <!-- A mod search's hit: the line it matched, the typed words lit. -->
-                  <span v-if="e.mod" class="w-trunc" :class="[$style.small, $style.modSub, { [$style.modVest]: e.mod.kind === 'vestigial', [$style.modFoul]: e.mod.kind === 'foulborn' }]" :title="e.sub" data-search-mod-hit><span v-if="e.mod.kind === 'vestigial'" :class="$style.modTag">Vestigial</span><span v-if="e.mod.pool" :class="$style.modTag" title="A jewel that can roll this mod, not one that always has it">Can roll</span><template v-for="(p, i) in e.mod.parts" :key="i"><mark v-if="p.lit" :class="$style.modLit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
-                  <span v-else class="w-dim w-trunc" :class="$style.small">{{ e.sub }}</span>
+                  <span v-if="e.mod" class="w-trunc" :class="[$style.small, $style.modSub, { [$style.modVest]: e.mod.kind === 'vestigial', [$style.modFoul]: e.mod.kind === 'foulborn' }]" :title="e.sub" data-search-mod-hit><span v-if="e.mod.kind === 'vestigial'" :class="$style.modTag">Vestigial</span><i v-if="e.mod.pool" class="fas fa-dice" :class="$style.modDie" title="Can roll this mod: a jewel that may have it, not one that always does" aria-label="Can roll" data-search-can-roll /><template v-for="(p, i) in e.mod.parts" :key="i"><mark v-if="p.lit" :class="$style.modLit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
+                  <span v-else class="w-dim w-trunc" :class="$style.small">{{ pricePending(e) ? pendingSub(e) : e.sub }}</span>
                 </span>
                 <!-- A PoE 2 gem: the uncut gem that cuts it, as its tooltip's corner shows it. -->
                 <TipSourceBadge v-if="e.kind === 'lookup' && rowSource(e)" :source="rowSource(e)!" inline />
-                <span v-if="e.kind === 'price'" :class="$style.range"><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
-                <WKbd v-else-if="e.kind === 'command' && e.keys" :keys="e.keys" />
+                <WKbd v-if="e.kind === 'command' && e.keys" :keys="e.keys" />
               </button>
               <span v-if="e.line" class="w-line-acts" :class="$style.lineActs" data-search-line-acts>
                 <button type="button" tabindex="-1" :class="$style.lineAct" :title="e.saved ? 'Stop saving: back to Recent' : 'Save: keep it here until you remove it'"
@@ -162,9 +169,12 @@
           <span v-if="itemEntry() || cardItem()"><WKbd keys="Ctrl + F" /> find in stash</span>
           <span v-if="!poe2() || pinTarget()"><WKbd keys="Ctrl + P" /> pin to compare</span>
           <span v-if="selected?.line && !queryOk"><WKbd keys="Delete" /> remove</span>
+          <span v-if="chips.length > 1 && !groupsOpen" data-search-chip-keys><WKbd keys="Ctrl + Left + Right" /> kind</span>
           <span><WKbd keys="Esc" /> back to game</span>
           <span v-if="typedHint.show.value && config.hotkey" :class="$style.peek" data-hint="search-from-game">Next time: <WKbd :keys="config.hotkey" /> from the game<button type="button" :class="$style.peekX" title="Don't show this again" aria-label="Close tip" @click="typedHint.retire()">×</button></span>
-          <span class="ml-auto">{{ dataNote }}</span>
+          <!-- The prices' state as a dot: loading, fresh, or old (Guy's pick B, 19 Dec). -->
+          <span :class="[$style.status, { [$style.statusOld]: priceState === 'stale' || priceState === 'stand-ins' }]" :title="statusTitle" :data-price-state="priceState">
+            <span :class="[$style.dot, $style[`dot-${priceState}`]]" aria-hidden="true" />{{ dataNote }}</span>
         </div>
       </div>
     </WPanel>
@@ -194,7 +204,7 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
-import { NO_PRICE, formatChaos, formatPrice } from '../ui/format'
+import { NO_PRICE, formatChaos, formatPrice, freshness } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
@@ -236,11 +246,11 @@ import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from '../es
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from '../runeshape/widget'
 import { RUN_TIMER_TYPE, hotkeyTarget as timerTarget } from '../campaign/run-timer'
 import { isFoulborn } from '../shared/item-identity'
-import { CHIPS, GROUP_CAP, chipOf, groupMode, shapeSections } from './groups'
+import { CHIPS, CLOSEST_GROUP, GROUP_CAP, WEB_GROUP, chipOf, groupMode, shapeSections } from './groups'
 import type { ChipId, GroupMode } from './groups'
 import SearchGroups from './SearchGroups.vue'
 import type { ResultSection } from './search'
-import { PRICE_GROUP_LIMIT, arrangeSections, baseUniqueName, bestName, changeSince, groupKey, groupTip, namedUniquePrices, rarityClass, searchNamed, searchPrices, tradeUrl, typeLabel, uniquePrices } from './search'
+import { PRICE_GROUP_LIMIT, arrangeSections, closestName, baseUniqueName, bestName, changeSince, groupKey, groupTip, namedUniquePrices, rarityClass, searchNamed, searchPrices, tradeUrl, typeLabel, uniquePrices } from './search'
 import type { ModKind, ModLine } from './mod-index'
 import { MOD_GROUP } from './groups'
 import { basesOfUnique, hasUniques, uniquesOnBase } from '../shared/uniques-on-base'
@@ -367,7 +377,7 @@ import { dropOf, hasBadge } from '../ui/tooltip/tip-content'
 import TipSourceBadge from '../ui/tooltip/TipSourceBadge.vue'
 import type { TipItem, TipPack } from '../ui/tooltip/tip-content'
 import { SEARCH_TARGET, EARLY_PRESS_MS, earlySearchPress, searchRequest, addQuery, RECENT_MAX, sameLine, dropLine, saveLine, unsaveLine, isPinned as pinnedIn, togglePin as togglePinLine, searchLists, searchListsRead } from './widget'
-import { NO_LEAGUE_PRICES, loadedSnapshot, namesInPriceList, poe2ItemSub, poe2Prices, snapshotPrice } from './game-snapshot'
+import { NO_LEAGUE_PRICES, PRICES_LOADING, loadedSnapshot, namesInPriceList, poe2ItemSub, poe2Prices, snapshotPrice } from './game-snapshot'
 import { usePoeninja } from '@/web/background/Prices'
 import { VARIABLE_ITEMS, useTradePrices } from '../shared/unid-prices'
 import { poeWebApi, saveConfig } from '@/web/Config'
@@ -389,7 +399,7 @@ const snapshot = computed(() => isPoe2Data() ? (ninja.updatedAt.value != null ? 
 const poe2 = isPoe2Data
 // woke: PoE 2 on a new league's first days has only stand-ins (no snapshot).
 const poe2PriceState = computed(() => poe2Prices(snapshot.value != null, ninja.updatedAt.value != null))
-const noPricesText = computed(() => poe2() ? (poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading') : 'No saved prices yet')
+const noPricesText = computed(() => poe2() ? (poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : PRICES_LOADING) : 'No saved prices yet')
 // An item row with no price row: in PoE 2 (its item cards still loading, or
 // failed) its loaded price, a stand-in marked as an estimate.
 function itemSub (info: { namespace: string, refName: string }): string {
@@ -1329,7 +1339,7 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
   const commands = searchNamed(commandEntries(), q, e => bestName([e.name, ...(e.aliases ?? [])], q))
   // A command and a setting row of the same name ("Check for updates"): the command does more.
   const commandNames = new Set(commands.map(c => c.name.toLowerCase()))
-  return tuckUnderBases(bases, arrangeSections<Entry>(q, {
+  const found = tuckUnderBases(bases, arrangeSections<Entry>(q, {
     answer: cardSections(cards, ['Answer']),
     items: [
       { label: 'Prices', entries: groups.map(priceEntry) as Entry[], capped: groups.length >= PRICE_GROUP_LIMIT },
@@ -1345,7 +1355,35 @@ const rawSections = computed<Array<{ label: string, entries: Entry[], capped?: b
     ],
     web: cardSections(cards, ['Search the web'])
   }))
+  // Nothing but the web rows: the name a letter or two away, picked, so
+  // Enter opens what you meant (Guy's pick A, Ctrl+Space polish 19 Dec).
+  if (found.every(s => s.label === WEB_GROUP)) {
+    const near = closestEntry(q, items)
+    if (near) return [{ label: CLOSEST_GROUP, entries: [near] }, ...found]
+  }
+  return found
 })
+// Every name the closest-name guess may land on: this game's items and prices.
+function * allNames (items: readonly PriceItem[]) {
+  for (const i of items) yield i.name
+  for (const i of gameItems()) yield i.name
+}
+function closestEntry (q: string, items: readonly PriceItem[]): Entry | null {
+  const name = closestName(allNames(items), q)
+  if (!name) return null
+  if (poe2()) {
+    // woke: a PoE 2 item is its item card, as everywhere in the list.
+    const card = lookupCards(name).find(c => c.item?.name === name || c.name === name)
+    if (card) return { kind: 'lookup', id: `l:${card.id}`, name: card.name, sub: card.sub, icon: card.icon, card }
+  } else {
+    const group = searchPrices(items.filter(i => i.name === name), name, { limit: 1 })[0]
+    if (group) return priceEntry(group)
+  }
+  const info = gameItems().find(i => i.name === name)
+  return info ? { kind: 'item', id: `i:${info.namespace}:${info.name}`, name: info.name, sub: itemSub(info), info } : againEntry(name)
+}
+// The list has only the web rows (and the closest name): the box says so.
+const noMatch = computed(() => queryOk.value && !helpOpen.value && rawSections.value.length > 0 && rawSections.value.every(s => s.label === WEB_GROUP || s.label === CLOSEST_GROUP))
 // What each group shows (groups.ts): its best rows, then a "+N more" row; a
 // folded group is that one row. Groups you open stay open until the query changes.
 const expanded = shallowRef<ReadonlySet<string>>(new Set())
@@ -1398,25 +1436,27 @@ function pickChip (id: ChipId) {
   chip.value = id
   focusInput()
 }
-const sections = computed<Array<{ label: string, entries: Entry[], capped?: boolean, note?: string, more?: boolean }>>(() => {
+const sections = computed<Array<{ label: string, entries: Entry[], capped?: boolean, note?: string, more?: boolean, total?: number }>>(() => {
   const raw = rawSections.value
   // The empty box and "?" are short lists of their own.
   if (!queryOk.value || helpOpen.value) return raw
-  if (chip.value !== 'all') return raw.filter(s => chipOf(s.label) === chip.value)
+  // Each heading counts its group, folded rows too; a one-row guess needs no count.
+  const counted = (label: string, n: number) => label === CLOSEST_GROUP ? undefined : n
+  if (chip.value !== 'all') return raw.filter(s => chipOf(s.label) === chip.value).map(s => ({ ...s, total: counted(s.label, s.entries.length) }))
   const shaped = shapeSections(query.value, raw, props.config.groups, expanded.value)
-  const out: Array<{ label: string, entries: Entry[], capped?: boolean, note?: string, more?: boolean }> = shaped.sections.map(s => {
-    if (!s.hidden) return s
+  const out: Array<{ label: string, entries: Entry[], capped?: boolean, note?: string, more?: boolean, total?: number }> = shaped.sections.map(s => {
+    if (!s.hidden) return { ...s, total: counted(s.label, s.entries.length) }
     const more: ActionEntry = {
       kind: 'more',
       id: `more:${s.label}`,
-      name: `+${s.hidden} more`,
+      name: `${s.hidden} more`,
       sub: s.label,
       icon: 'fas fa-angle-down',
       about: `${s.hidden} more under ${s.label}. The cog in the search bar sets which groups show in full, fold to the top ${GROUP_CAP}, or stay off.`,
       verb: 'Show them',
       action: () => { expand(s.label, s.firstHidden) }
     }
-    return { label: s.label, entries: [...s.entries, more], capped: s.capped, note: s.note }
+    return { label: s.label, entries: [...s.entries, more], capped: s.capped, note: s.note, total: counted(s.label, s.entries.length + s.hidden) }
   })
   if (shaped.off.length) {
     const names = shaped.off.map(o => o.label)
@@ -1814,7 +1854,7 @@ function lineEntry (line: SearchLine, items: readonly PriceItem[], saved: boolea
   // A saved item with no price yet (prices loading, none this league) stays
   // listed, so it can still be searched or removed.
   if (!saved) return null
-  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : poe2() && poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : 'Prices loading', line, saved }
+  return { ...againEntry(line.name), id: `s:${line.type}:${line.name}`, sub: snapshot.value ? 'No price right now' : poe2() && poe2PriceState.value === 'stand-ins' ? NO_LEAGUE_PRICES : PRICES_LOADING, line, saved }
 }
 // The row under the pointer after one of these buttons acts is another line,
 // its buttons already showing: a double-click's second click mustn't act on it.
@@ -2232,9 +2272,32 @@ watch(open, (now) => {
 
 const dataNote = computed(() => {
   const snap = snapshot.value
-  if (!snap) return noPricesText.value
+  if (!snap) return priceState.value === 'loading' ? PRICES_LOADING : noPricesText.value
   return `poe.ninja · ${snap.league} · ${agoPhrase(snap.ts)}`
 })
+// The footer's dot (Guy's pick B, Ctrl+Space polish 19 Dec): pulsing while
+// prices load, dim while fresh or aging, amber once 2 h old or when PoE 2's
+// new league has only stand-ins. `none`: no saved prices and none loading.
+const priceState = computed<'loading' | 'fresh' | 'aging' | 'stale' | 'stand-ins' | 'none'>(() => {
+  const snap = snapshot.value
+  if (snap) return freshness(snap.ts)
+  if (poe2() && poe2PriceState.value === 'stand-ins') return 'stand-ins'
+  return ninja.updatedAt.value == null ? 'loading' : 'none'
+})
+const statusTitle = computed(() => {
+  const snap = snapshot.value
+  if (!snap) return priceState.value === 'loading' ? 'Loading poe.ninja prices' : noPricesText.value
+  const at = new Date(snap.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return `poe.ninja prices for ${snap.league}, from ${at}${priceState.value === 'stale' ? '. Over 2 hours old.' : ''}`
+})
+// A row whose line would say "Prices loading": dots in its price spot, and
+// its kind on the line under its name.
+const pricePending = (e: Entry) => e.sub === PRICES_LOADING && priceState.value === 'loading'
+const NAMESPACE_KIND: Record<string, string> = { ITEM: 'Base', UNIQUE: 'Unique', GEM: 'Gem', DIVINATION_CARD: 'Divination card' }
+function pendingSub (e: Entry): string {
+  if (e.kind === 'item') return NAMESPACE_KIND[e.info.namespace] ?? 'Item'
+  return e.saved ? 'Saved' : 'Item'
+}
 </script>
 
 <style module>
@@ -2278,7 +2341,7 @@ const dataNote = computed(() => {
 .input::placeholder { color: var(--w-faint); }
 .panes { flex: 1 1 26rem; min-height: 0; display: grid; grid-template-columns: 22rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .list { border-right: 1px solid var(--w-line); padding-bottom: var(--w-s1); }
-.head { padding: 8px var(--w-pad) 3px; font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); }
+.head { display: flex; align-items: baseline; padding: 8px var(--w-pad) 3px; font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); }
 /* A row and, on a Saved or Recent line, its hover buttons over the right edge (patterns.css w-line). */
 .line { display: block; }
 .lineActs { display: inline-flex; align-items: center; gap: 8px; margin-right: var(--w-pad); padding: 3px 6px 3px 8px; border-radius: var(--w-r-sm);
@@ -2299,10 +2362,16 @@ const dataNote = computed(() => {
 .chip:hover { color: var(--w-text); border-color: var(--w-line-strong); }
 .chipOn, .chipOn:hover { color: var(--w-text); border-color: var(--w-accent); background: var(--w-accent-soft); }
 .chipN { font-family: var(--w-num); color: var(--w-faint); }
-.chipKeys { margin-left: auto; color: var(--w-dim); }
+.headText { flex: 1; min-width: 0; }
+/* A group's size, at the heading's right end. */
+.headN { margin-left: auto; padding-left: var(--w-s2); font-family: var(--w-num); font-size: var(--w-fs-xs); letter-spacing: 0; text-transform: none; color: var(--w-faint); }
 .fold:hover .foldName { color: var(--w-text); }
 .sel, .sel:hover { background: var(--w-accent-soft); box-shadow: inset 2px 0 0 var(--w-accent); }
 .resName { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* The name's line: the name, its price at the right end. */
+.resTop { display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
+.resTop > :first-child { flex: 1; min-width: 0; }
+.pending { flex: none; color: var(--w-faint); letter-spacing: 0.1em; animation: wPulse 1.2s ease-in-out infinite; }
 .small { font-size: var(--w-fs-sm); }
 /* A mod hit's line: game mod blue, the typed words brighter. */
 .modSub { color: var(--w-r-magic); }
@@ -2310,8 +2379,11 @@ const dataNote = computed(() => {
 .modFoul { color: var(--w-mod-foulborn); }
 .modLit { background: none; color: var(--w-fg); font-weight: 600; }
 .modTag { font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid currentColor; padding: 0 3px; margin-right: 4px; }
+/* "Can roll": a small framed die before the line (Guy's pick A, 19 Dec). */
+.modDie { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: 4px; font-size: 0.8em; vertical-align: 0.05em; color: var(--w-dim); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); }
 .range { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .none { padding: var(--w-s3) var(--w-pad); color: var(--w-dim); }
+.noMatch { padding: var(--w-s2) var(--w-pad) 0; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .detail { padding: var(--w-s3) var(--w-s4); min-width: 0; }
 .title { display: flex; align-items: center; gap: var(--w-s2); margin-bottom: var(--w-s2); font-size: var(--w-fs-lg); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px 88px 52px 52px 50px; column-gap: 6px; align-items: center; }
@@ -2326,5 +2398,14 @@ const dataNote = computed(() => {
 .peek { color: var(--w-accent); display: inline-flex; align-items: center; gap: 2px; }
 .peekX { margin-left: 4px; padding: 0 4px; color: var(--w-dim); line-height: 1; }
 .peekX:hover { color: var(--w-fg); }
-.foot { flex: none; display: flex; align-items: center; gap: var(--w-s3); padding: 7px var(--w-pad); border-top: 1px solid var(--w-line); font-size: var(--w-fs-sm); color: var(--w-dim); }
+.foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--w-s3); padding: 7px var(--w-pad); border-top: 1px solid var(--w-line); font-size: var(--w-fs-sm); color: var(--w-dim); }
+/* The prices' state, at the footer's right end. */
+.status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.statusOld { color: var(--w-warn); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--w-faint); }
+.dot-loading { background: var(--w-accent); animation: wPulse 1.2s ease-in-out infinite; }
+.dot-stale, .dot-stand-ins { background: var(--w-warn); }
+.dot-none { display: none; }
+@keyframes wPulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .dot-loading, .pending { animation: none; } }
 </style>

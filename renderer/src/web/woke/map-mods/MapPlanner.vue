@@ -15,7 +15,7 @@
         </div>
       </div>
       <div :class="$style.list" class="w-scroll">
-        <WEmpty v-if="!data" icon="fas fa-spinner">Loading what each mod gives…</WEmpty>
+        <MapLoadState v-if="!data" :failed="failed" what="what each mod gives" @retry="retry" />
         <table v-else :class="$style.tbl">
           <thead>
             <tr>
@@ -99,12 +99,13 @@ import { computed } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WChip, WEmpty, WField, WIcon, WInfo, WSelect, toast } from '../ui'
+import { WButton, WChip, WField, WIcon, WInfo, WSelect, toast } from '../ui'
 import { MAP_NUMBER_ICONS } from '../ui/game-icons'
 import { useCopy } from '../ui/copy'
 import { tradeUrl } from '../search/search'
 import { priceCheckTradeStatus } from '../shared/trade-status'
-import { BONUS_LABEL, MORE_LABEL, bonusOf, bonusWords, loadMapBonuses, mapBonusData } from './bonuses'
+import { BONUS_LABEL, MORE_LABEL, bonusOf, bonusWords, loadMapBonuses, mapBonusData, mapBonusFailed } from './bonuses'
+import MapLoadState from './MapLoadState.vue'
 import type { BonusKey, MapBonusMod } from './bonuses'
 import { DEFAULT_PLANNER, PLAN_GOALS, isTicked, planProblem, planRows, planStashSearch, planTradeQuery, planUniverse, ratedAvoid, toggled } from './planner'
 import type { PlanGoal, PlanRow, PlannerState } from './planner'
@@ -127,6 +128,11 @@ const SHORT: Record<string, string> = { d: 'Drops', r: 'Rarity', p: 'Pack', curr
 
 loadMapBonuses().catch(() => {})
 const data = mapBonusData
+const failed = mapBonusFailed
+function retry () {
+  mapBonusFailed.value = false
+  loadMapBonuses().catch(() => {})
+}
 const state = computed<PlannerState>(() => {
   // Until you pick a goal here, it follows the farming goal (goal.ts).
   const farm = plannerGoalFor(farmGoal())

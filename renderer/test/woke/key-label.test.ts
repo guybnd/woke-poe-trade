@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hotkeyParts, hotkeyText, keyLabel } from '@/web/woke/ui/key-label'
+import { hotkeyParts, hotkeyText, keyCap, keyCapName, keyLabel } from '@/web/woke/ui/key-label'
 
 describe('key labels', () => {
   it('prints brackets as the keys people press', () => {
@@ -13,5 +13,16 @@ describe('key labels', () => {
     expect(keyLabel('F5')).toBe('F5')
     expect(hotkeyText(null)).toBe('')
     expect(hotkeyParts('')).toEqual([])
+  })
+
+  it('draws the arrow keys as arrows on key caps, and only whole arrow keys', () => {
+    expect(hotkeyParts('Ctrl + Left + Right').map(keyCap)).toEqual(['Ctrl', '←', '→'])
+    expect(['Up', 'Down', 'ArrowUp'].map(keyCap)).toEqual(['↑', '↓', '↑'])
+    expect(keyCap('Right-click')).toBe('Right-click')
+    expect(keyCap('PageUp')).toBe('PageUp')
+    expect(keyCapName('Up')).toBe('Up arrow')
+    expect(keyCapName('Enter')).toBeUndefined()
+    // Written text keeps the word.
+    expect(hotkeyText('Alt + Up')).toBe('Alt+Up')
   })
 })

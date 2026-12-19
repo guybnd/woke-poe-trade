@@ -15,7 +15,7 @@ test('Trials tab: rate a modifier and the rating sticks', async ({ overlay }) =>
   await expect(trials).toBeVisible()
   await expect(trials.locator('[data-poe2-trial-chaos]').first()).toBeVisible()
   await expect(trials.locator('[data-poe2-trial-sekhemas]').first()).toBeVisible()
-  // A wager has no chips, only its Trade-off tag.
+  // A wager has no chip, only its Trade-off tag.
   const wager = trials.locator('[data-poe2-trial-chaos][data-trial-key^="chaos:Wager"]').first()
   await expect(wager.locator('[data-trial-rate]')).toHaveCount(0)
   await expect(wager).toContainText('Trade-off')
@@ -26,28 +26,39 @@ test('Trials tab: rate a modifier and the rating sticks', async ({ overlay }) =>
   const row = trials.locator('[data-trial-key="chaos:Reduced Resistances"]')
   await expect(row).toHaveCount(1)
   await expect(trials.locator('[data-poe2-trial-chaos]')).toHaveCount(1)
-  await expect(row.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('aria-pressed', 'true')
-  await row.locator('[data-trial-rate="Mild"]').click()
-  await expect(row.locator('[data-trial-rate="Mild"]')).toHaveAttribute('aria-pressed', 'true')
-  await expect(row.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('aria-pressed', 'false')
+  // One chip per row: it shows the default (no gold mark), and a click steps to
+  // the next rating, which is then yours.
+  const chip = row.getByRole('button', { name: /^Rating:/ })
+  await expect(chip).toHaveCount(1)
+  await expect(chip).toHaveAttribute('data-trial-rate', 'Deadly')
+  await expect(chip).not.toHaveAttribute('data-trial-own', '')
+  await expect(chip).toHaveAttribute('title', /the default rating/)
+  await chip.click()
+  await expect(chip).toHaveAttribute('data-trial-rate', 'Mild')
+  await expect(chip).toHaveAttribute('data-trial-own', '')
+  await expect(chip).toHaveAttribute('title', /your rating/)
+  await chip.click()
+  await expect(chip).toHaveAttribute('data-trial-rate', 'Care')
 
-  // Kept after leaving the tab and coming back.
+  // Kept after leaving the tab and coming back; the tab counts your ratings.
   await panel.getByRole('tab', { name: /^Waystones/ }).click()
   await expect(panel.getByTestId('poe2-map-mods')).toBeVisible()
+  await expect(panel.getByRole('tab', { name: /^Trials/ })).toHaveText(/Trials\s*1$/)
   await panel.getByRole('tab', { name: /^Trials/ }).click()
   await trials.getByRole('searchbox').fill('reduced resist')
-  const kept = trials.locator('[data-trial-key="chaos:Reduced Resistances"]')
-  await expect(kept.locator('[data-trial-rate="Mild"]')).toHaveAttribute('aria-pressed', 'true')
+  const kept = trials.locator('[data-trial-key="chaos:Reduced Resistances"]').getByRole('button', { name: /^Rating:/ })
+  await expect(kept).toHaveAttribute('data-trial-rate', 'Care')
 
-  // Clicking your own rating again goes back to the default.
-  await kept.locator('[data-trial-rate="Mild"]').click()
-  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('aria-pressed', 'true')
-  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /the default rating/)
-  // Picking the default saves it too (for every tier); clicking it again clears it.
-  await kept.locator('[data-trial-rate="Deadly"]').click()
-  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /your rating/)
-  await kept.locator('[data-trial-rate="Deadly"]').click()
-  await expect(kept.locator('[data-trial-rate="Deadly"]')).toHaveAttribute('title', /the default rating/)
+  // Right-click picks one, or goes back to the default.
+  await kept.click({ button: 'right' })
+  await overlay.page.getByRole('menuitem', { name: 'Deadly', exact: true }).click()
+  await expect(kept).toHaveAttribute('data-trial-rate', 'Deadly')
+  await expect(kept).toHaveAttribute('title', /your rating/)
+  await kept.click({ button: 'right' })
+  await overlay.page.getByRole('menuitem', { name: /^Default/ }).click()
+  await expect(kept).toHaveAttribute('data-trial-rate', 'Deadly')
+  await expect(kept).toHaveAttribute('title', /the default rating/)
+  await expect(kept).not.toHaveAttribute('data-trial-own', '')
 })
 
 test('What\'s new Show me opens Map mods on the Trials tab', async ({ overlay }) => {

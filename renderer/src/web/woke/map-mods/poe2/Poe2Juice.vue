@@ -12,7 +12,7 @@
       </WChip>
     </div>
     <div :class="$style.list" class="w-scroll">
-      <WEmpty v-if="!data" icon="fas fa-spinner">Loading the mod list…</WEmpty>
+      <MapLoadState v-if="!data" :failed="failed" what="the tablet and waystone mods" @retry="retry" />
       <template v-else>
         <div :class="$style.groupHead">Tablet mods · {{ mods.tablet.length }}</div>
         <div v-for="m in mods.tablet" :key="familyKey(m)" :class="$style.row" data-poe2-juice-tablet>
@@ -55,13 +55,19 @@ import type { ModRating } from '../rules'
 import { JUICE_GOALS, juiceGoal, juiceMods, modName, tabletLine, waystoneLine } from '../../search/poe2/juice-plan'
 import RewardIcons from './RewardIcons.vue'
 import { tabletTip, waystoneTip } from './mod-tips'
-import { waystoneData } from './state'
+import { loadWaystoneData, waystoneData, waystoneFailed } from './state'
+import MapLoadState from '../MapLoadState.vue'
 import type { Poe2MapModsState } from './state'
 import { familyKey, withRating } from './waystone-rules'
 
 const props = defineProps<{ state: Poe2MapModsState }>()
 
 const data = waystoneData
+const failed = waystoneFailed
+function retry () {
+  waystoneFailed.value = false
+  loadWaystoneData()
+}
 const goal = computed(() => juiceGoal(props.state.juice.goal))
 const mods = computed(() => data.value ? juiceMods(goal.value, data.value) : { tablet: [], waystone: [] })
 

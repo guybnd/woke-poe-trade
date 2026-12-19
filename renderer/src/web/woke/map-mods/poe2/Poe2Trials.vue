@@ -8,20 +8,15 @@
       <WField v-model="search" type="search" icon="fas fa-search" placeholder="Find a trial modifier or affliction" class="flex-1" />
     </div>
     <div :class="$style.list" class="w-scroll" data-no-item-tip="Trial modifier and affliction names, not items">
-      <WEmpty v-if="!file && failed" icon="fas fa-exclamation-triangle" data-testid="poe2-trials-failed">
-        Couldn't load the trial modifiers.
-        <template #actions><WButton size="sm" icon="fas fa-redo" @click="load">Try again</WButton></template>
-      </WEmpty>
-      <WEmpty v-else-if="!file" icon="fas fa-spinner">Loading the trial modifiers…</WEmpty>
+      <MapLoadState v-if="!file" :failed="failed" what="the trial modifiers" @retry="load" />
       <template v-else>
         <div :class="$style.groupHead">Trial of Chaos · {{ chaosRows.length }}</div>
         <div v-for="r in chaosRows" :key="r.key" :class="$style.row" data-poe2-trial-chaos :data-trial-key="r.key">
           <span v-if="r.wager" :class="$style.wager" title="A wager trades rewards for danger: nothing to rate">Trade-off</span>
-          <span v-else :class="$style.chips">
-            <button v-for="x in TRIAL_RATINGS" :key="x" type="button" class="w-rate" :class="r.rating === x && CHIP_CLASS[x]"
-              :data-trial-rate="x" :aria-pressed="r.rating === x" :title="chipTitle(r, x)"
-              @click="rate(r, x)">{{ x }}</button>
-          </span>
+          <button v-else type="button" class="w-rate" :class="[CHIP_CLASS[r.rating as TrialRating], $style.chip, { [$style.own]: r.own }]"
+            :data-trial-rate="r.rating" :data-trial-own="r.own ? '' : undefined" :title="chipTitle(r)"
+            :aria-label="`Rating: ${r.rating}${r.own ? ', yours' : ', the default'}. Click for ${nextOf(r)}`"
+            @click="rate(r, nextOf(r))" @contextmenu.stop.prevent="pickMenu($event, r)">{{ r.rating }}</button>
           <span v-mod-tip="r.tip" :class="$style.mod" class="flex-1 min-w-0">
             <span :class="$style.name">{{ r.name }}</span>
             <span class="w-trunc" :class="{ 'w-dim': !r.own }">{{ r.line }}</span>
@@ -31,11 +26,10 @@
 
         <div :class="$style.groupHead">Trial of the Sekhemas · {{ sekhemasRows.length }}</div>
         <div v-for="r in sekhemasRows" :key="r.key" :class="$style.row" data-poe2-trial-sekhemas :data-trial-key="r.key">
-          <span :class="$style.chips">
-            <button v-for="x in TRIAL_RATINGS" :key="x" type="button" class="w-rate" :class="r.rating === x && CHIP_CLASS[x]"
-              :data-trial-rate="x" :aria-pressed="r.rating === x" :title="chipTitle(r, x)"
-              @click="rate(r, x)">{{ x }}</button>
-          </span>
+          <button type="button" class="w-rate" :class="[CHIP_CLASS[r.rating as TrialRating], $style.chip, { [$style.own]: r.own }]"
+            :data-trial-rate="r.rating" :data-trial-own="r.own ? '' : undefined" :title="chipTitle(r)"
+            :aria-label="`Rating: ${r.rating}${r.own ? ', yours' : ', the default'}. Click for ${nextOf(r)}`"
+            @click="rate(r, nextOf(r))" @contextmenu.stop.prevent="pickMenu($event, r)">{{ r.rating }}</button>
           <span v-mod-tip="r.tip" :class="$style.mod" class="flex-1 min-w-0">
             <span :class="$style.name">{{ r.name }}</span>
             <span class="w-trunc" :class="{ 'w-dim': !r.own }">{{ r.line }}</span>
@@ -50,7 +44,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
-import { WButton, WEmpty, WField } from '../../ui'
+import { WEmpty, WField } from '../../ui'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import {
@@ -60,6 +54,8 @@ import {
 import type { Danger, TrialRating } from '../../search/poe2/trials-guide'
 import { loadTrialsFile, trialsFile as file } from '../../search/poe2/trials-data'
 import type { Poe2MapModsState } from './state'
+import MapLoadState from '../MapLoadState.vue'
+import { openMenu } from '../../ui/layer'
 
 const props = defineProps<{ state: Poe2MapModsState }>()
 
@@ -141,14 +137,36 @@ const sekhemasRows = computed<Row[]>(() => {
   }).filter(matches)
 })
 
-function chipTitle (r: Row, x: TrialRating): string {
-  if (r.rating === x && r.own) return `${x}: your rating, on every tier. Click again to go back to the default (${r.computed})`
-  if (r.rating === x) return `${x}: the default rating. Click to keep it ${x} on every tier`
-  return `Rate it ${x} on every tier`
+// One chip per row, like every other Map mods tab (Guy's pick A, map mods
+// polish 2026-12-19): click steps Mild, Care, Deadly; right-click picks one or
+// goes back to the default. Your own rating carries a gold corner mark.
+function nextOf (r: Row): TrialRating {
+  const i = TRIAL_RATINGS.indexOf(r.rating as TrialRating)
+  return TRIAL_RATINGS[(i + 1) % TRIAL_RATINGS.length]
+}
+function chipTitle (r: Row): string {
+  const how = 'Click for the next: Mild, Care, Deadly; right-click to pick'
+  if (r.own) return `${r.rating}: your rating, on every tier (the default is ${r.computed}). ${how}, or go back to the default`
+  return `${r.rating}: the default rating, at the top tier. ${how}; a pick holds on every tier`
+}
+function pickMenu (e: MouseEvent, r: Row) {
+  openMenu(e, [
+    ...TRIAL_RATINGS.map(x => ({
+      label: x,
+      icon: r.own && r.rating === x ? 'fas fa-check' : undefined,
+      action: () => { if (!(r.own && r.rating === x)) rate(r, x) }
+    })),
+    {
+      label: `Default (${r.computed})`,
+      icon: r.own ? undefined : 'fas fa-check',
+      action: () => { if (r.own) rate(r, r.rating as TrialRating) }
+    }
+  ])
 }
 
 // Saved even when it's the default (that's the top tier's rating; a saved one
-// covers every tier). Clicking your own rating again clears it.
+// covers every tier). Picking your own rating again clears it: the menu's
+// Default does that.
 function rate (r: Row, x: TrialRating) {
   const s = props.state.trials
   s.ratings = withTrialRating(s.ratings, r.key, x)
@@ -164,10 +182,13 @@ function rate (r: Row, x: TrialRating) {
   display: flex; align-items: center; gap: 8px; padding: 3px var(--w-pad); font-size: var(--w-fs-md);
   border-bottom: 1px solid var(--w-line-soft); content-visibility: auto; contain-intrinsic-size: auto 30px;
 }
-.chips { display: inline-flex; gap: 2px; flex: none; }
-.chips :global(.w-rate) { width: 3.8em; }
+.chip { width: 4.4em; position: relative; }
+.own::after {
+  content: ''; position: absolute; top: -1px; right: -1px;
+  border-top: 6px solid var(--w-gold-hi, var(--w-accent)); border-left: 6px solid transparent;
+}
 .wager {
-  flex: none; display: inline-block; width: calc(3 * 3.8em + 4px); text-align: center; font-size: var(--w-fs-xs); line-height: 1.5;
+  flex: none; display: inline-block; width: 4.4em; text-align: center; font-size: var(--w-fs-xs); line-height: 1.5;
   border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: var(--w-dim);
 }
 .mod { display: flex; align-items: baseline; gap: 8px; }
