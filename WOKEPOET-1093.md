@@ -3,7 +3,7 @@ id: WOKEPOET-1093
 title: >-
   Loot filter editor polish: quiet rows, Strictness notches, one search, pile
   fit, rail exceptions, icon heads
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -46,7 +46,48 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T14:48:42.840Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:51:19.125Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t14-51-19-125z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1727, squash-merged as 1c153807d. Guy's six A picks are
+      built for PoE 1 and PoE 2; the ruler is left as it is.
+
+      - One spot per row steps price decides → hidden → always shown.
+
+      - Strictness is seven named notches.
+
+      - One search field.
+
+      - Drops preview labels fit their column, with shown and hidden counted
+      apart.
+
+      - The rail shows only "Off", and tab counts are badges.
+
+      - Column heads are icons.
+
+      Proof: loot-filter-polish.spec.ts passes 2/2 (one test per game), and 163
+      fake-game e2e and 2673 unit tests pass.
+    date: '2026-12-19T14:51:23.801Z'
+    completionComment: true
+    id: c-2026-12-19t14-51-23-801z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-19T14:51:23.801Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T14:51:25.570Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1727'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's six A picks from the Loot filter polish page (PoE 1 + PoE 2): quieter item rows with one state spot, a 7-notch Strictness ladder, one search field, Drops preview labels that fit, a rail and tabs that show only exceptions, and icon column heads. The ruler suggestion stays as it is.
 
