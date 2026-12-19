@@ -1,0 +1,1 @@
+- Price check: The Taming (PoE 2) and other items with a mod the app only knows in fixed wordings now open their own check, instead of the window staying on the previous item's name and mods (PoE 1 and PoE 2).
