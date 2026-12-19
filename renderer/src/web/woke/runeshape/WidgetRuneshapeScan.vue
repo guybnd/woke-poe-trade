@@ -7,12 +7,12 @@
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
         <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
-        <!-- Guy's pick B: a Watch button, three steps with the marks legend under step 2. -->
+        <!-- Guy's pick B: an Always on button, three steps with the marks legend under step 2. -->
         <div :class="$style.watchRow" data-testid="runeshape-card">
           <WButton size="sm" :variant="watching ? 'default' : 'primary'" data-testid="runeshape-watch" @click="modeOnOff">
-            <i :class="watching ? 'fas fa-stop' : 'fas fa-play'" /> {{ watching ? 'Stop' : paused ? 'Watch (stops the other scan)' : 'Watch' }}
+            <i :class="watching ? 'fas fa-stop' : 'fas fa-play'" /> {{ watching ? 'Turn off' : paused ? 'Always on (stops the other scan)' : 'Always on' }}
           </WButton>
-          <span v-if="watching" class="w-up"><span :class="$style.dot" />Watching</span>
+          <span v-if="watching" class="w-up"><span :class="$style.dot" />Always on</span>
           <span :class="$style.hint">{{ watching
             ? 'Stops by itself after 30 min out of game.'
             : (config.hotkey ? `Re-reads the screen while a panel below is open. Same as a left-click on the dock icon, or ${config.hotkey}.` : 'Re-reads the screen while a panel below is open. Same as a left-click on the dock icon.') }}</span>
@@ -23,7 +23,7 @@
             <span :class="$style.n">2</span>
             <div>
               <template v-if="!watching && config.scanHotkey">Press <WKbd :keys="config.scanHotkey" />: reads the panel once (OCR) and marks each gilded rune. Marks clear at your next click in game.</template>
-              <template v-else-if="!watching">Click Watch: it reads the panel (OCR) and marks each gilded rune.</template>
+              <template v-else-if="!watching">Click Always on: it reads the panel (OCR) and marks each gilded rune.</template>
               <template v-else>What the marks mean:</template>
               <div :class="$style.legend" data-testid="runeshape-legend">
                 <span :class="[$style.sw, $style.gold]" /><span>weight above 2: worth carrying</span>

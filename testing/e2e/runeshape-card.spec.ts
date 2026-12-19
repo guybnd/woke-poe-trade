@@ -13,7 +13,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   // The card opens with the mouse on the icon (a click opens the full window).
   await icon.hover()
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
-  await expect(card.getByTestId('runeshape-watch')).toHaveText(/Watch/)
+  await expect(card.getByTestId('runeshape-watch')).toHaveText(/Always on/)
   await expect(card).toContainText('Same as a left-click on the dock icon')
   await expect(card).toContainText('Open the Expedition Combinations panel in game.')
   await expect(card).toContainText('reads the panel once (OCR)')
@@ -31,7 +31,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   await overlay.snap('expedition solver card off')
 })
 
-test('PoE 2: Watch in the card starts watching; the card says how to stop', async ({ overlay }) => {
+test('PoE 2: Always on in the card starts watching; the card says how to stop', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   const icon = overlay.dockIcon('runeshape-scan')
@@ -40,13 +40,13 @@ test('PoE 2: Watch in the card starts watching; the card says how to stop', asyn
   await expect(watch).toBeVisible()
   // Straight from the icon into the card: the card stays open under the mouse.
   await watch.click()
-  await expect(watch).toHaveText(/Stop/, { timeout: 10_000 })
+  await expect(watch).toHaveText(/Turn off/, { timeout: 10_000 })
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
-  await expect(card).toContainText('Watching')
+  await expect(card).toContainText('Always on')
   await expect(card).toContainText('Marks appear on their own')
   await expect(card).toContainText('What the marks mean')
   await overlay.snap('expedition solver card watching')
   // Starting opens the Expedition Solver window, which may sit over the card.
   await watch.dispatchEvent('click')
-  await expect(watch).toHaveText(/Watch/, { timeout: 10_000 })
+  await expect(watch).toHaveText(/^\s*Always on\s*$/, { timeout: 10_000 })
 })
