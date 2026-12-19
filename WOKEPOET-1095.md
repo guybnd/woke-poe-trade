@@ -3,7 +3,7 @@ id: WOKEPOET-1095
 title: >-
   Net worth polish: PoE 2 window tabs, reading states, icon footers, help-card
   hovers, Per hour tidy, Share in Total
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - net-worth
   - ui
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -51,11 +51,17 @@ history:
       today, per hour, sold today, At Faustus/Priced, run as labelled cells). If
       you meant something else (for example the Net worth widget pinned on
       screen), say which. Everything else is being built meanwhile.
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T15:00:38.522Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t15-00-38-522z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T15:00:39.059Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T14:17:57.962Z'
-  expiresAt: '2026-12-19T15:00:16.109Z'
 swimlane: require-input
 ---
 > **TL;DR:** Build Guy's Net worth polish picks (all A) in both games: PoE 2's views as window tabs, empty/reading states with buttons and progress, footers as icon cues, game-look help cards instead of OS tooltips, a tidier Per hour box, and Share folded into Total (rows stay one line). The stat strip for the always-on Net worth icon's hover card waits on which icon Guy meant.
