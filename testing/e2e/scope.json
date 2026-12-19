@@ -438,6 +438,10 @@
    "renderer/public/data/map-bonuses.json",
    "renderer/src/web/woke/map-mods/"
   ],
+  "map-mods-polish.spec.ts": [
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/regex-library/"
+  ],
   "map-mods-rewards.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -1133,6 +1137,11 @@
   "search-groups.spec.ts": [
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
+  ],
+  "search-polish.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/WKbd.vue",
+   "renderer/src/web/woke/ui/key-label.ts"
   ],
   "search-recent.spec.ts": [
    "renderer/src/web/woke/search/"

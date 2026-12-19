@@ -50,19 +50,25 @@ export const MORE_LABEL: Record<MoreKind, string> = { currency: 'Currency', maps
 export const TIER_LABEL: Record<MapTier, string> = { low: 'low tier', mid: 'mid tier', top: 'top tier', t17: 'T17' }
 
 export const mapBonusData = shallowRef<MapBonusData | null>(null)
+// The last read of the file failed (cleared when a read works).
+export const mapBonusFailed = shallowRef(false)
 
 let job: Promise<MapBonusData | null> | null = null
+// A read in flight when the data changes is dropped: read again, or the tab
+// would wait for it forever.
 onSharedDataChange(() => {
+  const was = job
   job = null
-  if (mapBonusData.value) loadMapBonuses().catch(() => {})
+  if (was || mapBonusData.value) loadMapBonuses().catch(() => {})
 })
 export function loadMapBonuses (): Promise<MapBonusData | null> {
   if (!job) {
     const mine = fetch(dataFileUrl('map-bonuses.json'))
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<MapBonusData> })
-      .then(d => { if (job === mine) mapBonusData.value = d; return d })
-      // A failed read is tried again on the next ask.
-      .catch(() => { if (job === mine) job = null; return null })
+      .then(d => { if (job === mine) { mapBonusData.value = d; mapBonusFailed.value = false } return d })
+      // A failed read is tried again on the next ask; the tabs show it failed
+      // and offer Try again (map mods polish, pick A).
+      .catch(() => { if (job === mine) { job = null; mapBonusFailed.value = true } return null })
     job = mine
   }
   return job

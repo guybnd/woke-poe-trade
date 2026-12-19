@@ -10,7 +10,7 @@
         <WSegmented v-model="filter" :options="filterOptions" title="Which remnant mods to list" />
       </div>
       <div :class="$style.list" class="w-scroll">
-        <WEmpty v-if="!data" icon="fas fa-spinner">Loading the remnant mods…</WEmpty>
+        <MapLoadState v-if="!data" :failed="failed" what="the remnant mods" @retry="retry" />
         <template v-for="row in rows" v-else :key="row.kind === 'head' ? `head:${row.rating}` : row.matcher">
           <div v-if="row.kind === 'head'" :class="[$style.groupHead, $style[row.rating]]">{{ RATE_HEAD[row.rating] }} · {{ row.count }}</div>
           <div v-else :class="$style.row" data-poe2-remnant>
@@ -59,7 +59,8 @@ import { vItemTip } from '../../ui/tooltip/item-tip'
 import { RATE_HEAD, RATE_TITLE, modListRows } from '../rules'
 import type { ModRating } from '../rules'
 import type { MapModsWidget } from '../widget'
-import { ALDURS_SAGA, LOGBOOK, SAGA_BOSS, expeditionData, loadExpeditionData, remnantKey, sagaLine } from './expedition'
+import { ALDURS_SAGA, LOGBOOK, SAGA_BOSS, expeditionData, expeditionFailed, loadExpeditionData, remnantKey, sagaLine } from './expedition'
+import MapLoadState from '../MapLoadState.vue'
 import type { RemnantMod } from './expedition'
 import { poe2State } from './state'
 import { withRating } from './waystone-rules'
@@ -68,6 +69,11 @@ const props = defineProps<{ config: MapModsWidget }>()
 
 loadExpeditionData()
 const data = expeditionData
+const failed = expeditionFailed
+function retry () {
+  expeditionFailed.value = false
+  loadExpeditionData()
+}
 const state = computed(() => poe2State(props.config))
 const ratings = computed(() => state.value.expedition.ratings)
 

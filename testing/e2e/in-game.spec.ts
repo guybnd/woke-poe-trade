@@ -191,7 +191,8 @@ test('moving from icon to icon shows one card at a time', async ({ overlay }) =>
   await overlay.log(['2026/11/05 10:00:00 500000000 cff94598 [INFO Client 21088] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 10 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'])
   await overlay.log(logFixture('client-logs/mapping-session.txt').slice(0, 3)) // The hideout.
   const regex = overlay.dockIcon('regex-library').getByRole('button', { name: 'No reflect', exact: true })
-  const trade = overlay.dockIcon('trade').getByText('Kaltenhalt')
+  // The card's trader, not the offer's peek line, which may still be showing.
+  const trade = overlay.dockIcon('trade').getByText('Kaltenhalt', { exact: true })
 
   // The offer's peek can still be widening the icon row, moving the icon away.
   await expect(async () => {
