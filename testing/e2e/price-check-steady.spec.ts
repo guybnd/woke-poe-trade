@@ -48,9 +48,9 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   // Through the first search too: loading, then the verdict arriving.
   expect(await top(panel.locator('[data-stat-row]').getByText('18% increased Stun and Block Recovery').first())).toBe(stunBeforeSearch)
-  await expect(panel).toContainText('Matched: 12')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '12')
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
-  await expect(panel.locator('.w-pc-foot')).toContainText('12 of 12')
+  await expect(panel.locator('[data-listing-count]')).toHaveText('12')
 
   const stun = panel.locator('[data-stat-row]').getByText('18% increased Stun and Block Recovery').first()
   expect(await top(stun)).toBe(stunBeforeSearch)
@@ -108,7 +108,7 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   expect(await top(stun)).toBe(before.stun)
   // Loading rows take the space the last results did.
   expect(Math.round((await window.boundingBox())!.height)).toBe(before.windowHeight)
-  await expect(panel).toContainText('Matched: 12')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '12')
   await overlay.page.waitForTimeout(1200)
   expect(await top(stun)).toBe(before.stun)
   await overlay.snap('after searching again')

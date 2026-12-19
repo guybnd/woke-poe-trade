@@ -28,31 +28,13 @@
         <button v-if="floating" data-testid="price-window-dock" title="Back to the side of the screen" @click="dock">
           <i class="fas fa-columns" />
         </button>
-        <!-- woke: PoE 2 reads a divine in exalts, its small unit (small-unit.ts, pick P1 A); a click
-             switches it to chaos and back (Guy, 16 Dec). The orb says what is counted. -->
-        <button v-if="divInExalts" data-testid="price-window-div-rate" class="whitespace-nowrap" :class="$style.rate"
-          :title="divInChaos ? `A Divine Orb is ${stableOrbCost} Chaos Orbs, from poe.ninja. Click for Exalted Orbs.` : `A Divine Orb is ${divInExalts} Exalted Orbs, from poe.ninja. Click for Chaos Orbs.`"
-          @click="toggleRate"><img :src="coinSrc('div')" alt="Divine Orb" :class="$style.rateOrb">{{ divInChaos ? `${stableOrbCost} c` : `${divInExalts} ex` }}</button>
-        <ui-popover v-else-if="stableOrbCost" trigger="click" boundary="#price-window" placement="bottom">
-          <template #target>
-            <button class="whitespace-nowrap" :class="$style.rate" title="A Divine Orb in Chaos Orbs, from poe.ninja"><img :src="coinSrc('div')" alt="Divine Orb" :class="$style.rateOrb">{{ stableOrbCost }} c</button>
-          </template>
-          <template #content>
-            <item-quick-price class="text-base"
-              :price="{ min: stableOrbCost, max: stableOrbCost, currency: 'chaos' }"
-              :item-img="coinSrc('div')"
-            />
-            <div v-for="i in 9" :key="i">
-              <div class="pl-1">{{ i / 10 }} div ⇒ {{ Math.round(stableOrbCost * i / 10) }} c</div>
-            </div>
-          </template>
-        </ui-popover>
-        <i v-else-if="xchgRateLoading()" class="fas fa-dna fa-spin px-2" />
-        <div v-else class="w-8" />
+        <!-- woke: the divine rate, the same chip in both games, in the player's unit (pick 5 A, DivRateChip.vue). -->
+        <div-rate-chip />
         <template #end>
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
-          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
-          <price-style-menu />
+          <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
+          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
+          <price-style-menu :style="craftText ? { marginLeft: '0' } : undefined" />
         </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
@@ -108,7 +90,6 @@
             :item="item.value" :click-position="clickPosition" @check="checkRelated" />
           <beast-altar v-if="isBeast" :item="item.value" @check="checkRelated" />
         </div>
-        <rate-limiter-state class="pointer-events-auto" />
       </div>
     </div>
     </template>
@@ -117,11 +98,9 @@
 
 <script lang="ts">
 import { defineAsyncComponent, defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, provide } from 'vue'
-import { coinSrc } from '@/web/woke/ui/coins'
 import { Result, ok, err } from 'neverthrow'
 import { useI18n } from 'vue-i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
-import UiPopover from '@/web/ui/Popover.vue'
 import CheckedItem from './CheckedItem.vue'
 import BackgroundInfo from './BackgroundInfo.vue'
 import { MainProcess, Host } from '@/web/background/IPC'
@@ -130,7 +109,6 @@ import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { ItemCategory, ItemRarity, parseClipboard, ParsedItem } from '@/parser'
 import RelatedItems from './related-items/RelatedItems.vue'
-import RateLimiterState from './trade/RateLimiterState.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
 import { newItemQuery } from '@/web/woke/new-item/query'
@@ -139,7 +117,7 @@ import { isPoe2Data } from '@/assets/data'
 import AppTitleBar from '@/web/ui/AppTitlebar.vue'
 import { shortLeagueName } from '@/web/background/league-name'
 import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
-import ItemQuickPrice from '@/web/ui/ItemQuickPrice.vue'
+import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
 import { clampDrag, clearGuides, releaseWebviewsForDrag, snapEdge, snapMove, swallowNextClick } from '@/web/woke/ui/snap'
 import { poeOn } from '@/web/woke/price-insight/window-style'
@@ -159,8 +137,6 @@ type ParseError = { name: string; message: string; rawText: ParsedItem['rawText'
 const UNSUPPORTED = 'woke.unsupported'
 
 const DRAG_START_PX = 4
-// PoE 2's divine rate in the title bar: in chaos after a click, in exalts after another. Kept while the app runs.
-const rateInChaos = shallowRef<boolean | null>(null)
 // woke: how long the price check hotkey pressed again on the instant card's item means "live offers".
 const AGAIN_MS = 15_000
 const WINDOW_REM = 28.75
@@ -210,11 +186,10 @@ export default defineComponent({
     UnidentifiedResolver: defineAsyncComponent(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
     BackgroundInfo,
     RelatedItems,
-    RateLimiterState,
     // Loaded on the first price check, not at startup (startup JS budget).
     AllowanceMeter: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
     CheckPositionCircle,
-    ItemQuickPrice,
+    DivRateChip,
     UiErrorBox,
     // Only for items the game data doesn't know yet: loaded on first use.
     NewItemSearch: defineAsyncComponent(() => import('@/web/woke/new-item/NewItemSearch.vue')),
@@ -227,8 +202,7 @@ export default defineComponent({
     // A Stacked Deck's open-or-sell verdict on its instant card.
     WokeDeckVerdictChip: defineAsyncComponent(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
     UnreadableItem,
-    PriceStyleMenu,
-    UiPopover
+    PriceStyleMenu
   },
   props: {
     config: {
@@ -238,7 +212,7 @@ export default defineComponent({
   },
   setup (props) {
     const wm = inject<WidgetManager>('wm')!
-    const { xchgRate, exaltRate, exaltRateRaw, initialLoading: xchgRateLoading, queuePricesFetch } = usePoeninja()
+    const { queuePricesFetch } = usePoeninja()
 
     nextTick(() => {
       props.config.wmWants = 'hide'
@@ -418,11 +392,6 @@ export default defineComponent({
     // woke: the league's short name ("Conquerors"), the full one on hover.
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
     const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)
-    const stableOrbCost = computed(() => (xchgRate.value) ? Math.round(xchgRate.value) : null)
-    // woke: PoE 2 only (the exalt rate is unset in PoE 1): a divine in exalts.
-    const divInExalts = computed(() => xchgRate.value && exaltRateRaw.value ? Math.round(xchgRate.value / exaltRateRaw.value) : null)
-    // In chaos once clicked; until then as the player's small unit (exalts, or chaos when Settings says so).
-    const divInChaos = computed(() => rateInChaos.value ?? exaltRate.value == null)
     const isBrowserShown = computed(() => props.config.wmFlags.includes('has-browser'))
 
     // woke: the tour waits for the 3rd check in the window, and goes once done.
@@ -489,7 +458,7 @@ export default defineComponent({
       const el = windowEl.value
       const target = e.target as Element
       if (!el || e.button !== 0 || isBrowserShown.value || !target.closest('[data-price-title]')) return
-      // Popovers (the divine rate) render inside the title bar but aren't part of it.
+      // Popovers render inside the title bar but aren't part of it.
       if (target.closest('[data-tippy-root]')) return
       const button = target.closest('button')
       if (button && !button.hasAttribute('data-price-title-text')) return
@@ -620,7 +589,6 @@ export default defineComponent({
 
     return {
       buildError,
-      coinSrc,
       craftText,
       craftTitle,
       craftIt,
@@ -643,11 +611,6 @@ export default defineComponent({
       closePriceCheck,
       title,
       titleHint,
-      stableOrbCost,
-      divInExalts,
-      divInChaos,
-      toggleRate: () => { rateInChaos.value = !divInChaos.value },
-      xchgRateLoading,
       showCheckPos,
       checkPosition,
       item,
@@ -674,8 +637,6 @@ export default defineComponent({
 
 <style module>
 .movable :global([data-price-title-text]) { cursor: move; }
-.rate { display: inline-flex; align-items: center; gap: 4px; }
-.rateOrb { width: 1.1em; height: 1.1em; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
 /* Under the instant card, close to it. */

@@ -1,29 +1,33 @@
 <template>
-  <div v-if="updateInfo" class="bg-gray-900 mt-2 mx-4 rounded py-1 px-2">
-    <p>{{ updateInfo.str1 }}</p>
-    <p class="text-gray-500">{{ updateInfo.str2 }}</p>
-  </div>
-  <div v-if="offer" class="bg-gray-900 mt-2 mx-4 rounded py-1 px-2 flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="new-league-offer">
-    <span class="grow">{{ offer }} is open.</span>
-    <button class="btn" @click="leagues.settleOffer(true)">Price in {{ offer }}</button>
-    <button class="btn" @click="leagues.settleOffer(false)">Stay in {{ leagues.selectedId.value }}</button>
-  </div>
-  <!-- woke: with last launch's list there is a league to price in, and a failed read retries by itself. -->
-  <div v-if="leagues.isLoading.value && !leagues.list.value.length" class="pt-2 px-4">
-    <i class="fas fa-info-circle text-gray-600"></i> {{ t('app.leagues_loading') }}</div>
-  <ui-error-box class="mx-4 mt-4" v-else-if="leagues.error.value && !leagues.list.value.length">
-    <template #name>{{ t('app.leagues_failed') }}</template>
-    <p>{{ t('app.leagues_failed_help') }}</p>
+  <!-- woke: every message here is a one-line banner in the game look (Guy's
+       pick 6 A, 2026-12-20): amber for a notice, red for a failure. -->
+  <WBanner v-if="updateInfo" tone="warn" :class="$style.banner" data-testid="update-notice">
+    {{ updateInfo.str1 }} <span :class="$style.dim">{{ updateInfo.str2 }}</span>
+  </WBanner>
+  <WBanner v-if="offer" tone="warn" :class="$style.banner" data-testid="new-league-offer">
+    {{ offer }} is open.
     <template #actions>
-      <button class="btn" @click="leagues.load()">{{ t('Retry') }}</button>
-      <button class="btn" @click="openCaptcha">{{ t('Browser') }}</button>
+      <WButton size="sm" @click="leagues.settleOffer(true)">Price in {{ offer }}</WButton>
+      <WButton size="sm" @click="leagues.settleOffer(false)">Stay in {{ leagues.selectedId.value }}</WButton>
     </template>
-  </ui-error-box>
-  <div v-else-if="leagues.error.value" class="bg-gray-900 mt-2 mx-4 rounded py-1 px-2 flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="league-list-stale">
-    <span class="grow">Couldn't read the league list. Using last launch's.</span>
-    <button class="btn" @click="leagues.load()">{{ t('Retry') }}</button>
-    <button class="btn" @click="openCaptcha">{{ t('Browser') }}</button>
-  </div>
+  </WBanner>
+  <!-- woke: with last launch's list there is a league to price in, and a failed read retries by itself. -->
+  <WBanner v-if="leagues.isLoading.value && !leagues.list.value.length" tone="info" :class="$style.banner" data-testid="leagues-loading">
+    {{ t('app.leagues_loading') }}</WBanner>
+  <WBanner v-else-if="leagues.error.value && !leagues.list.value.length" tone="error" :class="$style.banner" data-testid="league-list-failed">
+    <b :class="$style.name">{{ t('app.leagues_failed') }}</b> <span :class="$style.dim">{{ t('app.leagues_failed_help') }}</span>
+    <template #actions>
+      <WButton size="sm" @click="leagues.load()">{{ t('Retry') }}</WButton>
+      <WButton size="sm" @click="openCaptcha">{{ t('Browser') }}</WButton>
+    </template>
+  </WBanner>
+  <WBanner v-else-if="leagues.error.value" tone="error" :class="$style.banner" data-testid="league-list-stale">
+    Couldn't read the league list. Using last launch's.
+    <template #actions>
+      <WButton size="sm" @click="leagues.load()">{{ t('Retry') }}</WButton>
+      <WButton size="sm" @click="openCaptcha">{{ t('Browser') }}</WButton>
+    </template>
+  </WBanner>
 </template>
 
 <script setup lang="ts">
@@ -33,7 +37,8 @@ import { useLeagues } from '@/web/background/Leagues'
 import { Host } from '@/web/background/IPC'
 import { poeWebApi } from '@/web/Config'
 
-import UiErrorBox from '@/web/ui/UiErrorBox.vue'
+import WBanner from '@/web/woke/ui/WBanner.vue'
+import WButton from '@/web/woke/ui/WButton.vue'
 
 const showBrowser = inject<(url: string) => void>('builtin-browser')!
 
@@ -64,3 +69,9 @@ function openCaptcha () {
   showBrowser(`https://${poeWebApi()}/api/leagues?type=main&realm=pc`)
 }
 </script>
+
+<style module>
+.banner { margin: var(--w-s2) var(--w-s4) 0; border-radius: var(--w-r-sm); }
+.name { font-weight: 600; }
+.dim { color: var(--w-dim); }
+</style>

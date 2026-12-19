@@ -89,7 +89,7 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel).toContainText('Matched: 1')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '1')
 
   // A number tile (item level, quality and the like).
   const tile = panel.locator('[role="button"][aria-pressed] input[type="number"]:visible').first()

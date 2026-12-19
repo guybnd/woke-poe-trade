@@ -394,3 +394,25 @@
 /* A listing whose whisper a middle-click just copied (WOKEPOET-1039): a short gold wash, in place. */
 #price-window tr[data-whisper-copied] > td { background: color-mix(in srgb, var(--w-gold, #c9a45a) 18%, transparent); }
 .w-pc-yours { margin-left: 4px; opacity: 0.8; min-width: 6.5em; text-align: left; }
+
+/* The listings' count, said once: shown / found (pick A, 2026-12-19). */
+/* As wide as the Search button the toolbar replaces: the cursor left on Search lands on the count, never on
+   the online filter (whose popover would open over the first rows). */
+.w-pc-toolbar .w-pc-count { display: inline-flex; align-items: baseline; gap: 3px; min-width: 5.5rem; font-variant-numeric: tabular-nums; }
+.w-pc-toolbar .w-pc-count .w-pc-count-of { color: var(--w-faint); font-size: var(--w-fs-xs); }
+.w-pc-toolbar .w-pc-count .w-pc-count-wait { color: var(--w-faint); }
+/* The foot: only why rows are hidden or old, one reason after another. */
+.w-pc-foot > span + span::before { content: ' \00b7 '; color: var(--w-faint); }
+
+/* The trade site's wait: a strip over the listings, which stay as they are. */
+.w-pc-wait { display: grid; gap: 3px; padding: 4px 8px; border: 1px solid var(--w-chip-line); border-left: 3px solid var(--w-warn); border-radius: var(--w-r-sm); background: var(--w-panel-2); font-family: var(--w-body); font-size: var(--w-fs-sm); }
+.w-pc-wait-line { display: flex; align-items: center; gap: 6px; }
+.w-pc-wait-icon { color: var(--w-warn); font-size: var(--w-fs-xs); }
+.w-pc-wait-label { font-family: var(--w-label); color: var(--w-warn); }
+.w-pc-wait-clock { font-weight: 600; color: var(--w-fg); font-variant-numeric: tabular-nums; }
+.w-pc-wait .w-pc-bulk { display: inline-flex; align-items: center; height: calc(19px * var(--w-text-scale, 1)); padding: 0 6px; border: 1px solid var(--w-chip-line); border-radius: 3px; color: var(--w-dim); font-family: var(--w-label); font-size: max(var(--w-fs-xs), .85em); }
+.w-pc-wait .w-pc-bulk:hover { color: var(--w-fg); }
+.w-pc-wait-drain { display: block; height: 3px; background: var(--w-panel-3); border-radius: 1px; overflow: hidden; }
+.w-pc-wait-drain > i { display: block; height: 100%; background: var(--w-warn); transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .w-pc-wait-drain > i { transition: none; } }
+.w-pc-wait-old { color: var(--w-faint); font-size: var(--w-fs-xs); }

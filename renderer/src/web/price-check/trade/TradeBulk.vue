@@ -697,17 +697,17 @@ export default defineComponent({
 .status {
   margin-left: 4px;
   font-size: var(--w-fs-xs, 11px);
-  &.afk { color: theme('colors.orange.400'); }
-  &.offline { color: theme('colors.red.400'); }
+  &.afk { color: var(--w-warn); }
+  &.offline { color: var(--w-down); }
 }
 .amountBox {
   width: 3.5em; padding: 0 3px; text-align: right; font-variant-numeric: tabular-nums;
-  border: 1px solid var(--w-line-strong, #555); border-radius: 3px; background: transparent; color: inherit;
+  border: 1px solid var(--w-line-strong); border-radius: 3px; background: transparent; color: inherit;
 }
 .rowCost { display: inline-block; min-width: 3em; text-align: right; margin: 0 4px; color: var(--w-dim, theme('colors.gray.400')); }
 .whisperBtn {
   padding: 0 6px;
-  border: 1px solid var(--w-line-strong, #555);
+  border: 1px solid var(--w-line-strong);
   border-radius: 3px;
   color: var(--w-gold-hi, var(--w-accent, theme('colors.yellow.300')));
   background: transparent;
@@ -732,7 +732,7 @@ export default defineComponent({
 
 .buyBox {
   width: 3.5em; margin-left: 4px; padding: 0 3px; text-align: right;
-  border: 1px solid var(--w-line-strong, #555); border-radius: 3px; background: transparent; color: inherit;
+  border: 1px solid var(--w-line-strong); border-radius: 3px; background: transparent; color: inherit;
 }
 .marketRatioRow {
   background: var(--w-pc-raise, theme('colors.gray.700')) !important;

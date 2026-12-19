@@ -410,7 +410,7 @@
    first and the rest steps back (Guy's compact pick A, Dec 12). */
 #price-window.w-poe .w-pc-toolbar,
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn { font-family: var(--w-label); letter-spacing: .02em; }
-#price-window.w-poe .w-pc-toolbar .w-pc-online-btn { color: var(--w-dim); }
+#price-window.w-poe .w-pc-toolbar .w-pc-online-btn:not(.w-warn) { color: var(--w-dim); }
 #price-window.w-poe .w-pc-toolbar .w-pc-matched b { font-family: var(--w-num, inherit); }
 
 /* woke: Tooltip lines centres its mod lines, so the "Add a mod to search for"

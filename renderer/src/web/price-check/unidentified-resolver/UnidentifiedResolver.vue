@@ -16,7 +16,8 @@
     <div class="m-4 mb-2 py-1 px-2 bg-gray-900 rounded">
       {{ t('item.identification', [baseType]) }}
     </div>
-    <div v-if="note" :class="$style.note" data-testid="unid-guess-note">{{ note }}</div>
+    <!-- Always one line, empty when there's nothing to say, so the tiles never move under the mouse. -->
+    <div :class="$style.note" data-testid="unid-guess-note" :aria-hidden="note ? undefined : 'true'">{{ note ?? '' }}</div>
     <div class="grid grid-cols-2 gap-2 overflow-auto pb-4 px-4">
       <div v-for="row in rows" :key="row.info.refName" class="flex">
         <button type="button" :class="[$style.tile, row.best && $style.best]" class="bg-gray-700 rounded flex gap-x-3 items-center p-2 w-full" @click="select(row.info, true)">
@@ -305,7 +306,8 @@ export default defineComponent({
 .star { flex: none; margin-left: -4px; color: var(--w-dim); cursor: help; }
 .change { flex: none; color: var(--w-dim); font-size: var(--w-fs-sm); text-decoration: underline; text-underline-offset: 2px; }
 .change:hover { color: var(--w-accent); }
-.note { margin: 0 1rem 0.5rem; color: var(--w-dim); font-size: var(--w-fs-sm); }
+/* One fixed line: the same height empty, reading or unsure. */
+.note { margin: 0 1rem 0.5rem; height: calc(1.25rem * var(--w-text-scale, 1)); line-height: calc(1.25rem * var(--w-text-scale, 1)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .tile { border: 1px solid transparent; }
 .best { border-color: var(--w-accent); }
 .sub { display: flex; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-sm); font-variant-numeric: tabular-nums; }

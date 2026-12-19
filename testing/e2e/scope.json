@@ -888,6 +888,13 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-check-trade-wait.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/trade-allowance/"
+  ],
   "price-check-travel-sign-in.spec.ts": [
    "main/src/woke/personal/",
    "renderer/src/parser/",

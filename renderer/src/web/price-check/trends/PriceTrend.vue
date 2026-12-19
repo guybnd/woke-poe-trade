@@ -7,12 +7,17 @@
   <ninja-mark-button v-else-if="inline" :class="{ invisible: !slowdown.isReady.value }" :on="ninjaCardOpen"
     :title="chipTitle" data-testid="price-trend-mark" @click="ninjaCardOpen = !ninjaCardOpen" />
   <div v-else :class="$style.card">
-    <div v-if="!slowdown.isReady.value" class="flex flex-1 items-center">
-      <div><i class="fas fa-dna fa-spin text-gray-600"></i></div>
-      <i18n-t keypath="trade_result.getting_price" class="pl-2">
-        <span class="text-gray-600">{{ t(':getting_price_from') }}</span>
-      </i18n-t>
-    </div>
+    <!-- Loading: grey bars in the card's final shape (the head's price and link, then the
+         chart), so the mods below never move when the price lands (pick A, 2026-12-20). -->
+    <template v-if="!slowdown.isReady.value">
+      <div :class="$style.head" data-testid="price-trend-skel" aria-busy="true"
+        :aria-label="loadingText" :title="loadingText">
+        <span class="w-pc-skel" :class="$style.skelPrice" />
+        <span class="flex-1" />
+        <span class="w-pc-skel" :class="$style.skelLink" />
+      </div>
+      <div :class="$style.chart"><span class="w-pc-skel" :class="$style.skelChart" /></div>
+    </template>
     <template v-else>
       <div :class="$style.head">
         <span :class="$style.value">
@@ -71,6 +76,8 @@ import { useLeagues } from '@/web/background/Leagues'
 import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import NinjaMarkButton from '@/web/woke/price-insight/NinjaMarkButton.vue'
 import { ItemCategory } from '@/parser'
+// The listings' grey loading bar (.w-pc-skel).
+import '@/web/woke/price-insight/price-table.css'
 
 const slowdown = artificialSlowdown(800)
 
@@ -145,6 +152,8 @@ export default defineComponent({
       t,
       trend,
       priceText,
+      // The old loading line's words, kept for the hover and screen readers.
+      loadingText: computed(() => t('trade_result.getting_price', [t(':getting_price_from')])),
       // The mark's hover: poe.ninja's price and its week, said once.
       chipTitle: computed(() => {
         const t = trend.value
@@ -228,6 +237,10 @@ function deltaFromGraph (graphPoints: Array<number | null>) {
 .value { display: inline-flex; align-items: center; gap: 4px; font-size: calc(16px * var(--w-text-scale, 1)); font-weight: 600; color: var(--w-fg); }
 .coin { width: calc(16px * var(--w-text-scale, 1)); height: calc(16px * var(--w-text-scale, 1)); object-fit: contain; }
 .chart { height: 48px; }
+/* Loading bars: where the price and the poe.ninja link sit, then the chart's full height. */
+.head > .skelPrice { width: 5.5rem; height: calc(14px * var(--w-text-scale, 1)); }
+.skelLink { width: 7rem; }
+.chart > .skelChart { height: 100%; }
 .ninjaLink { color: var(--w-ninja); }
 .ninjaLink:hover { text-decoration: underline; }
 </style>
