@@ -56,5 +56,23 @@ for (const game of ['poe1', 'poe2'] as const) {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('woke.pins') ?? '[]'))
     expect(stored).toEqual([expect.objectContaining({ kind: 'item-price', title: `${name} price`, data: expect.objectContaining({ name, game }) })])
     await overlay.snap(`drag-to-pin-${game}`)
+
+    // The pin's head (polish round 2, pick A): its controls fade in with the
+    // mouse on the pin, the unpin button is a crossed-out thumbtack, and the
+    // half-moon turns the head itself into the slider, so nothing moves.
+    const frame = page.locator('[data-pin]', { has: pin })
+    const head = frame.locator('[title^="Drag to move"]')
+    const hb = (await head.boundingBox())!
+    await overlay.moveMouse(Math.round(hb.x + 20), Math.round(hb.y + hb.height / 2))
+    await page.mouse.move(hb.x + 20, hb.y + hb.height / 2)
+    const fade = frame.locator('[data-pin-fade]')
+    await expect.poll(() => fade.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    await expect(frame.locator('[data-pin-close] .fa-thumbtack-slash')).toHaveCount(1)
+    const body = (await pin.locator('[data-pin-price]').boundingBox())!
+    await fade.click()
+    await expect(frame.locator('[data-pin-fade-range]')).toBeVisible()
+    const sliding = (await head.boundingBox())!
+    expect(Math.abs(sliding.height - hb.height)).toBeLessThan(1)
+    expect(Math.abs((await pin.locator('[data-pin-price]').boundingBox())!.y - body.y)).toBeLessThan(1)
   })
 }

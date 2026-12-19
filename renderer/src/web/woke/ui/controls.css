@@ -83,6 +83,26 @@
   min-height: calc(var(--w-ctl-h) - 2px);
 }
 
+/* ---------- Count badge ---------- */
+/* The one count badge (shell polish pick 6, DockIcon's .badge) inline, beside a
+   heading or button: round, gold with a dark ring and a lit rim. */
+.w-count {
+  display: inline-block;
+  min-width: calc(16px * var(--w-text-scale, 1));
+  height: calc(16px * var(--w-text-scale, 1));
+  padding: 0 4px;
+  margin-left: 5px;
+  border-radius: 8px;
+  font: 700 var(--w-fs-xs)/calc(14px * var(--w-text-scale, 1)) var(--w-num);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  color: var(--w-accent-fg);
+  background: var(--w-gold, var(--w-accent));
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--w-frame-hi, var(--w-accent));
+}
+
 /* ---------- Chips: tags and toggles ---------- */
 .w-chip {
   display: inline-flex;
