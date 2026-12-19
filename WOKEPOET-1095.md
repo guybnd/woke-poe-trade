@@ -11,7 +11,7 @@ tags:
   - net-worth
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -55,7 +55,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:17:57.962Z'
-  expiresAt: '2026-12-19T14:47:57.962Z'
+  expiresAt: '2026-12-19T15:00:16.109Z'
 swimlane: require-input
 ---
 > **TL;DR:** Build Guy's Net worth polish picks (all A) in both games: PoE 2's views as window tabs, empty/reading states with buttons and progress, footers as icon cues, game-look help cards instead of OS tooltips, a tidier Per hour box, and Share folded into Total (rows stay one line). The stat strip for the always-on Net worth icon's hover card waits on which icon Guy meant.
