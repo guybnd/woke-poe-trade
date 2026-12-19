@@ -17,7 +17,8 @@ export interface Prices2Source {
   item: (name: string) => number | null
   // A unique's chaos price on that base, or null.
   unique: (name: string, base: string) => number | null
-  // An Exalted Orb in chaos.
+  // A loot unit in chaos: a two-hundredth of a divine (loot-game.ts
+  // LOOT_PER_DIV2), so the Loot tab's prices don't move as exalts do.
   exalt: number
   // Uniques on a base.
   uniquesOn: (base: string) => readonly string[]
@@ -30,7 +31,7 @@ export interface Prices2Source {
 }
 
 // A chase unique: worth this many times the median unique on its base, and
-// at least CHASE_MIN exalts. PoE 1 marks chases by the wiki's drop tier; PoE 2
+// at least CHASE_MIN loot units (a quarter of a divine). PoE 1 marks chases by the wiki's drop tier; PoE 2
 // has none, so the price gap stands in for "rare and worth chasing".
 export const CHASE_RATIO = 10
 export const CHASE_MIN = 50
@@ -58,10 +59,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
     .sort((a, b) => b.ex - a.ex)
   const memo = new Map<string, PricePoint | null>()
   const memoLoot = new Map<string, PricePoint | null>()
-  const item = (base: string) => {
-    if (base === 'Exalted Orb') return { chaos: 1, thin: false }
-    return point(src.item(base), src.exalt)
-  }
+  const item = (base: string) => point(src.item(base), src.exalt)
   const lookup: PriceLookup = (group: EconomyGroup, base: string) => {
     const key = `${group.unique ? 'u' : 'i'}|${base}`
     if (memo.has(key)) return memo.get(key)!

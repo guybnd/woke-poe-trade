@@ -3,7 +3,8 @@ import { setTuning } from './tuning'
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './currency-weights'
-import { shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
+import { divReset, shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
+import { isPoe2Loot } from './loot-game'
 import { leagueStartMode, pricesSettled } from './league-start'
 import { activeGame, gameCollection } from '../game'
 import { lineFollows } from './weight-settings'
@@ -123,6 +124,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const currencyItems = shallowRef<CurrencyItem[]>([])
   const loading = ref(false)
   // Not mid-load: a profile switch shows the old doc's level until its own loads.
+  // PoE 2: prices saved in exalts before they were kept in divines go back to
+  // the defaults, once (currency-weights.ts divReset).
+  watch(() => cfg().presets.currency.divV, () => {
+    if (isPoe2Loot() && cfg().presets.currency.divV !== 1) divReset(cfg().presets.currency)
+  }, { immediate: true })
   watch([doc, loading, () => cfg().presets.currency.slotV], () => {
     if (doc.value && !loading.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)
   }, { immediate: true })

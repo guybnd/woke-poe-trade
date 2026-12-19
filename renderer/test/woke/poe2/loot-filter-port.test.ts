@@ -145,9 +145,9 @@ describe('PoE 2 item lists', () => {
     expect(category2('SoulCore', 'Soul Core of Tacati')).toBe('cores2')
     expect(own.lists.find(r => r[0] === 'Divine Orb')?.[1]).toBe('Stackable Currency')
     expect(own.lists.find(r => r[0] === 'Omen of Light')?.[1]).toBe('Omen')
-    // Prices in exalts: an Exalted Orb is 1, a Divine Orb many.
-    expect(own.guesses.get('Exalted Orb')).toBeCloseTo(1)
-    expect(own.guesses.get('Divine Orb')!).toBeGreaterThan(20)
+    // Prices in loot units, a two-hundredth of a divine: a Divine Orb is 200.
+    expect(own.guesses.get('Divine Orb')).toBeCloseTo(200)
+    expect(own.guesses.get('Exalted Orb')!).toBeGreaterThan(0)
   })
 })
 

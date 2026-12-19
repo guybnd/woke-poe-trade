@@ -1,0 +1,1 @@
+- Loot filter (PoE 2): the Loot tab's step prices and Woke's floors are kept in divines, so they no longer loosen as exalts lose value over a league. They show and type in your price unit (Exalted, Chaos or Divines). Your own PoE 2 step prices, Min price, section rulers and item prices go back to the new defaults once. PoE 1's Loot tab shows in your unit too.

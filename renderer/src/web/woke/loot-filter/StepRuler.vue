@@ -13,19 +13,19 @@
           @keydown.right.prevent="bump(j.handle, 1)" @keydown.up.prevent="bump(j.handle, 1)" @keydown.left.prevent="bump(j.handle, -1)" @keydown.down.prevent="bump(j.handle, -1)" />
       </template>
       <template #join="{ join }">
-        <ClickNum :value="round(vals[join.key ?? 0])" :min="gold ? 1 : 0.01" :step="gold ? 1 : 'any'" :unit="gold ? '' : lootUnit()" :label="`${pfx}${CSTEP_NAMES[joinStep(join.key ?? 0)]} from this many ${unit}`" @set="n => emit('set', join.key ?? 0, n)" />
+        <ClickNum :value="shownNum(vals[join.key ?? 0])" :min="gold ? 1 : 0.0001" :step="gold ? 1 : 'any'" :unit="gold ? '' : lootUnit()" :label="`${pfx}${CSTEP_NAMES[joinStep(join.key ?? 0)]} from this many ${unit}`" @set="n => emit('set', join.key ?? 0, fromShownNum(n))" />
       </template>
     </LootRuler>
     <!-- A step's settings: a popover under its tag (Guy's pick A, 2026-11-30). -->
-    <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? vals[open - 1] : undefined" :built-in="open && builtIn ? builtIn[open - 1] : undefined" :built-in-name="builtInName ?? 'Built-in'"
-      :unit="gold ? 'gold' : 'c'" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
+    <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? shownRaw(vals[open - 1]) : undefined" :built-in="open && builtIn ? shownRaw(builtIn[open - 1]) : undefined" :built-in-name="builtInName ?? 'Built-in'"
+      :unit="gold ? 'gold' : lootUnit()" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
       :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
-      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, n)" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
+      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, fromShownNum(n))" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { lootUnit, lootUnitName } from './loot-game'
+import { lootFromShown, lootToShown, lootUnit, lootUnitName } from './loot-game'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tilesOf } from './price-scale'
 import type { RulerSeg } from './price-scale'
@@ -206,7 +206,7 @@ const tiled = computed(() => tilesOf(shown.value, {
   own: props.gold ? undefined : [1, 2, 3, 4, 5].map(k => nominal(k as CStep)),
   // Tags float over the track, so a stretch only needs room for the price
   // at its start (and a sliver to be seen).
-  minPx: (s, ghost) => !ghost && s >= 1 && s <= 4 ? textPx(`${round(shown.value[s - 1])}${lootUnit()}`) + 12 : 4
+  minPx: (s, ghost) => !ghost && s >= 1 && s <= 4 ? textPx(`${shownNum(shown.value[s - 1])}${lootUnit()}`) + 12 : 4
 }))
 const joinStep = (h: number) => tiled.value.joins.find(j => j.handle === h)?.step ?? h + 1
 // The ruler's stretches and tags.
@@ -302,8 +302,14 @@ function bump (i: number, dir: 1 | -1) {
 
 const chaosText = (v: number) => {
   const c = props.gold ? '' : lootUnit()
+  if (!props.gold) v = lootToShown(v)
   return v >= 1000 ? `${Number((v / 1000).toPrecision(2))}k${c}` : `${round(v)}${c}`
 }
+// Prices are kept in loot units (loot-game.ts) and read and typed in the
+// player's unit; gold is pile sizes.
+const shownRaw = (v: number) => props.gold ? v : lootToShown(v)
+const shownNum = (v: number) => round(shownRaw(v))
+const fromShownNum = (n: number) => props.gold ? n : lootFromShown(n)
 // The tag can be redrawn (a step squeezed or back): hang under the new one.
 watch(segs, () => {
   if (open.value == null) return

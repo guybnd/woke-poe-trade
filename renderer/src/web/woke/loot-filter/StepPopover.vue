@@ -34,8 +34,8 @@
 
       <template v-else>
         <div :class="$style.chips">
-          <label v-if="price != null" :class="[$style.chip, $style.from]" :title="`${name} starts at this many ${unit === 'c' ? 'chaos' : 'gold'} (the ruler's handle)`">From
-            <ClickNum :value="round(price)" :min="unit === 'c' ? 0.01 : 1" :step="unit === 'c' ? 'any' : 1" :unit="unit" :label="`${pfx}${name} from`" :class="{ [$style.numMoved]: priceMoved }" data-step-from @set="n => emit('price', n)" />
+          <label v-if="price != null" :class="[$style.chip, $style.from]" :title="`${name} starts at this many ${({ c: 'chaos', ex: 'exalts', div: 'divines', gold: 'gold' })[unit]} (the ruler's handle)`">From
+            <ClickNum :value="round(price)" :min="unit !== 'gold' ? 0.0001 : 1" :step="unit !== 'gold' ? 'any' : 1" :unit="unit" :label="`${pfx}${name} from`" :class="{ [$style.numMoved]: priceMoved }" data-step-from @set="n => emit('price', n)" />
             <s v-if="priceMoved && builtIn != null" :class="$style.was" :title="`${builtInName}: ${round(builtIn)}${unit}. Click to go back`" role="button" tabindex="0" data-step-from-was
               @click.prevent="emit('price', builtIn!)" @keydown.enter.prevent="emit('price', builtIn!)">{{ round(builtIn) }}</s>
           </label>
@@ -152,7 +152,7 @@ const props = defineProps<{
   price?: number
   builtIn?: number
   builtInName: string
-  unit: 'c' | 'gold'
+  unit: 'c' | 'ex' | 'div' | 'gold'
   on: boolean
   canToggle: boolean
   // A section's ruler: its price bias and its own icon colours.

@@ -51,6 +51,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-chancing-bases': 'loot-chancing',
   'regex-library-poe2-list': 'generate',
   'loot-always-show-pin': 'loot-pin',
+  'loot-kept-in-divines-poe2': 'section-ruler',
   'loot-strict-keeps': 'loot-strictness',
   'loot-exceptional-uniques': 'exceptional-uniques',
   'loot-exceptional-rows': 'exceptional-uniques',

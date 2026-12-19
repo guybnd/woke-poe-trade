@@ -16,10 +16,9 @@ import type { TipPack } from '../ui/tooltip/tip-content'
 import { divineRate } from '../shared/price-row'
 import { loadDay1, withDay1 } from './day1-prices'
 import type { Day1Table } from './day1-prices'
-import { isPoe2Loot, lootDivine } from './loot-game'
+import { isPoe2Loot, lootDivine, lootUnitChaos } from './loot-game'
 import { lookups2 } from './prices2'
 import { ownTables } from './own-lists'
-import { exaltRateRaw } from '../ui/small-unit'
 import type { Prices2 } from './poe2/safety2'
 import type { FilterDoc } from './parse'
 import type { NetList } from './safety'
@@ -120,7 +119,8 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     .catch(() => {})
     .finally(() => { restrictedReady.value = true })
   const both = computed(() => {
-    const exalt = exaltRateRaw.value
+    // The loot unit in chaos: a two-hundredth of a divine (loot-game.ts).
+    const exalt = lootUnitChaos(ninja.xchgRate.value)
     const t = ownTables.value
     if (ninja.updatedAt.value == null || !exalt || !t || !restrictedReady.value) return null
     const bases = t.bases?.() ?? new Map<string, string[]>()
@@ -174,7 +174,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
     const bases = ownTables.value?.bases?.()
     return loot && bases ? chanceBases(loot, bases.keys()) : null
   })
-  const chanceDivine = computed(() => lootDivine(divine.value, exaltRateRaw.value))
+  const chanceDivine = computed(() => lootDivine(divine.value))
   function wantPrices () {
     try { ninja.queuePricesFetch() } catch {}
   }

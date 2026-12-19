@@ -153,7 +153,6 @@ import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings } from './currency-settings'
 import type { FilterCondition } from './parse'
 import { lootDivine, lootPriceDiv } from './loot-game'
-import { exaltRateRaw } from '../ui/small-unit'
 import { lootTipRef } from './base-tip'
 import { usePicks } from './picks'
 import { lootNinjaFind } from './ninja-find'
@@ -320,7 +319,7 @@ const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? i
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 // Each price in its own unit: divines once it's worth one, with the live rate
 // (Guy's pick unit=A).
-const divine = computed(() => lootDivine(props.store.prices.divine?.value, exaltRateRaw.value))
+const divine = computed(() => lootDivine(props.store.prices.divine?.value))
 const priceText = (v: number) => lootPriceDiv(v, divine.value)
 const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Why a price needs a second look, on the row's ! (Guy's pick reason=B):

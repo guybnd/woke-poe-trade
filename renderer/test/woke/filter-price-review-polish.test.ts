@@ -249,18 +249,18 @@ describe('what the Prices tab reads off poe.ninja', () => {
   })
 
   // WOKEPOET-999 (Guy's picks unit=A, group=A, 2026-12-15).
-  it('PoE 2: each price in divines once it is worth one, with the live rate in exalts', () => {
+  it('PoE 2: each price in divines once it is worth one; a divine is always 200 loot units', () => {
     lootGame.value = 'poe2'
-    // poe.ninja's Divine Orb at 300 of its unit, the Exalted Orb at 1: 300 ex.
-    const div = lootDivine(300, 1)
-    expect(div).toBe(300)
+    // Loot units are a two-hundredth of a divine, whatever an exalt is worth.
+    const div = lootDivine(300)
+    expect(div).toBe(200)
+    // No rates in: the loot unit as is.
     expect(lootPriceDiv(1.2, div)).toBe('1.2 ex')
-    expect(lootPriceDiv(1586, div)).toBe('5.3 div')
-    expect(lootPriceDiv(216, div)).toBe('216 ex')
-    expect(lootPriceDiv(330, div)).toBe('1.1 div')
-    expect(lootPriceDiv(300, div)).toBe('1 div')
-    // No exalt rate yet: no divine either, so the exalt price as before.
-    expect(lootDivine(300, undefined)).toBeNull()
+    expect(lootPriceDiv(1060, div)).toBe('5.3 div')
+    expect(lootPriceDiv(160, div)).toBe('160 ex')
+    expect(lootPriceDiv(220, div)).toBe('1.1 div')
+    expect(lootPriceDiv(200, div)).toBe('1 div')
+    expect(lootDivine(undefined)).toBeNull()
     expect(lootPriceDiv(1586, null)).toBe('1,586 ex')
     lootGame.value = 'poe1'
   })

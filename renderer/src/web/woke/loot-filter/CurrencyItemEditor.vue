@@ -8,7 +8,7 @@
       <span :class="$style.lab" :title="`${it.name}: its step. By price estimate, or a step you pick.`"><i class="fas fa-signal" aria-hidden="true" />
         <StateChip :model-value="edit.step == null ? 'auto' : String(edit.step)" :options="stepOptions" :title="`${it.name}: step`" dflt="auto" @update:model-value="setStep" /></span>
       <label :class="$style.lab" :title="priceTip"><i class="fas fa-coins" aria-hidden="true" />
-        <input :value="edit.price ?? ''" type="number" min="0" step="any" :placeholder="basePrice > 0 ? String(basePrice >= 10 ? Math.round(basePrice) : Number(basePrice.toPrecision(2))) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
+        <input :value="edit.price == null ? '' : shownText(edit.price)" type="number" min="0" step="any" :placeholder="basePrice > 0 ? shownText(basePrice) : '–'" :class="[$style.numIn, { [$style.moved]: edit.price != null }]"
           :aria-label="`Your price for ${it.name}, in ${lootUnitName()}`" @change="setPrice($event.target as HTMLInputElement)"><span :class="$style.unit">{{ lootUnit() }}</span></label>
       <span :class="[$style.lab, { [$style.on]: bias !== 100 }]" :title="`Price bias: ${bias}%${bias === 100 ? ', none' : ''}. Drag the needle on its Alt+F card to move it. Prices below are shown after it.`" data-currency-editor-bias>
         <i class="fas fa-tachometer-alt" aria-hidden="true" />{{ bias }}%
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { lootUnit, lootUnitName } from './loot-game'
+import { lootFromShown, lootToShown, lootUnit, lootUnitName } from './loot-game'
 import { LOOT_STEP_CSS } from './step-css'
 import { computed } from 'vue'
 import StateChip from './StateChip.vue'
@@ -84,11 +84,16 @@ function put (patch: Partial<ItemEdit>) {
 }
 function setStep (v: string) { put({ step: v === 'auto' ? undefined : Number(v) as CStep }) }
 // Each writes back to the field, so a refused number doesn't stay typed.
+// Typed in the player's unit, kept in loot units (loot-game.ts).
+function shownText (v: number): string {
+  const n = lootToShown(v)
+  return String(n >= 10 ? Math.round(n) : Number(n.toPrecision(2)))
+}
 function setPrice (el: HTMLInputElement) {
   const n = Number(el.value)
-  const price = el.value.trim() && Number.isFinite(n) && n > 0 ? Math.min(n, 1e7) : undefined
+  const price = el.value.trim() && Number.isFinite(n) && n > 0 ? Math.min(lootFromShown(n), 1e7) : undefined
   put({ price })
-  el.value = price == null ? '' : String(price)
+  el.value = price == null ? '' : shownText(price)
 }
 function setSupply (el: HTMLInputElement) {
   const n = Math.round(Number(el.value))

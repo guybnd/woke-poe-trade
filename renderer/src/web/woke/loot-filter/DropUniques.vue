@@ -21,8 +21,7 @@ import type { TipPack } from '../ui/tooltip/tip-content'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { isPoe2Loot } from './loot-game'
-import { exaltRateRaw } from '../ui/small-unit'
+import { isPoe2Loot, lootUnitChaos } from './loot-game'
 
 const props = defineProps<{
   store: LootFilterStore
@@ -49,8 +48,8 @@ const rows = computed(() => {
     : undefined
   const setter = setterName(move?.note)
   const own = props.facts.identified ? ownUnique(props.facts.name, base) : null
-  // PoE 2's breakdown is in exalts (prices2.ts); the list shows chaos prices.
-  const ex = isPoe2Loot() ? exaltRateRaw.value ?? 0 : 1
+  // PoE 2's breakdown is in loot units (prices2.ts); the list shows chaos prices.
+  const ex = isPoe2Loot() ? lootUnitChaos() ?? 0 : 1
   const lines = prices.breakdown.value(group, base).map(u => ex === 1 || u.chaos == null ? u : { ...u, chaos: ex ? u.chaos * ex : null })
   return dropUniques(lines, prices.items.value, group.ninja, base, setter, own)
 })

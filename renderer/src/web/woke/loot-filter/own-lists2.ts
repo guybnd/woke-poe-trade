@@ -7,6 +7,7 @@
 // count in (small-unit.ts): its rulers, steps and guesses all read exalts.
 import type { ListRow, OwnTables } from './own-lists'
 import type { Poe2DataItem } from './poe2/shadow/lists2'
+import { LOOT_PER_DIV2 } from './loot-game'
 
 // Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).
 export const P2_TYPE = 'p2->'
@@ -113,15 +114,14 @@ export function uniqueBases2 (items: Iterable<Poe2DataItem>): Map<string, string
 
 type Day1Row = [type: string, name: string, variant: string, div: number, ...rest: unknown[]]
 
-// The first days' prices in exalts, by name (plain lines; uniques apart).
+// The first days' prices in loot units (a two-hundredth of a divine,
+// loot-game.ts), by name (plain lines; uniques apart).
 export function guesses2 (rows: readonly Day1Row[]): { guesses: Map<string, number>, day1: Map<string, number> } {
-  const exalt = rows.find(r => r[1] === 'Exalted Orb' && !r[2])?.[3]
   const guesses = new Map<string, number>()
   const day1 = new Map<string, number>()
-  if (!exalt || !(exalt > 0)) return { guesses, day1 }
   for (const [type, name, variant, div] of rows) {
     if (variant || !(div > 0)) continue
-    const ex = div / exalt
+    const ex = div * LOOT_PER_DIV2
     if (!guesses.has(name)) guesses.set(name, ex)
     if (/^Unique/.test(type) && !day1.has(name)) day1.set(name, ex)
   }

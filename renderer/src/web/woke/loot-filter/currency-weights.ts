@@ -1025,8 +1025,9 @@ export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 // Fixed: saved lines are relative to it, whatever the tuning.
 const SLOT_REF = SLOT_FLOOR[2]
 // What the saved Small price (the line) is multiplied by at this level.
-// PoE 2 (prices in Exalted Orbs): from Strict an item shows from 1 exalted a
-// slot (Guy 2026-12-15: "when mapping, hide under 1ex items from strict").
+// PoE 2 (prices in loot units, a two-hundredth of a divine): from Strict an
+// item shows from 1 a slot, 0.005 div (Guy 2026-12-15: "when mapping, hide
+// under 1ex items from strict", at about 194 ex a divine).
 export const POE2_SLOT_FLOOR = [0.05, 0.1, 0.2, 1, 2, 4, 8] as const
 export const slotFloorAt = (level: number): number => (isPoe2Loot() ? POE2_SLOT_FLOOR : tuning().slotFloor)[Math.max(0, Math.min(6, level))]
 export const slotMult = (level: number): number => slotFloorAt(level) / SLOT_REF
@@ -1059,10 +1060,30 @@ export function slotFollows (c: CurrencySettings, strictness: string | null) {
   c.rulers = Object.fromEntries(Object.entries(c.rulers ?? {}).map(([cat, r]) => [cat, r.map((v, i) => r3(v * (i ? m : k)))]))
   c.slotV = 1
 }
-// PoE 2's Big starts at least here, in exalts, by level (Guy 2026-12-18: a
+// PoE 2's prices saved in exalts (before 2026-12-19, currency-settings.ts
+// divV): your own steps, line, section rulers and prices go back to the
+// defaults, once (Guy's pick move C: fresh defaults kept in divines). Your
+// other settings (sections off, looks, biases, steps you picked) stay.
+export function divReset (c: CurrencySettings): void {
+  if (c.divV === 1) return
+  const d = defaultCurrency()
+  c.line = d.line
+  c.from = [...d.from] as CurrencySettings['from']
+  c.rulers = {}
+  for (const [name, e] of Object.entries(c.items)) {
+    if (e.price == null) continue
+    const { price: _price, ...rest } = e
+    if (Object.keys(rest).length) c.items[name] = rest
+    else delete c.items[name]
+  }
+  c.slotV = 1
+  c.divV = 1
+}
+// PoE 2's Big starts at least here, in loot units, by level (Guy 2026-12-18: a
 // 16 ex Coming Calamity showed Big; "25 ex from strict and up, on uber to
-// 50"). Under Strict, and in PoE 1, Big starts where you put it.
-export const POE2_BIG_FLOOR = [0, 0, 0, 25, 25, 50, 50] as const
+// 50", at about 250 ex a divine: 0.1 and 0.2 div, kept in divines from
+// 2026-12-19). Under Strict, and in PoE 1, Big starts where you put it.
+export const POE2_BIG_FLOOR = [0, 0, 0, 20, 20, 40, 40] as const
 export const poe2BigFloor = (level: number): number => isPoe2Loot() ? POE2_BIG_FLOOR[Math.max(0, Math.min(6, level))] : 0
 // Big (from[2]) raised to the floor; Tink never under Big.
 function bigFrom (from: CurrencySettings['from'], floor: number): CurrencySettings['from'] {

@@ -39,7 +39,7 @@
       <span :class="$style.price" data-currency-card-price>
         <WPrice v-if="fixed != null" :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" />
         <template v-else-if="typing">
-          <input ref="priceEl" v-model="priceDraft" type="number" min="0" step="any" :class="$style.priceIn" aria-label="Your price, in chaos" data-currency-card-price-in
+          <input ref="priceEl" v-model="priceDraft" type="number" min="0" step="any" :class="$style.priceIn" :aria-label="`Your price, in ${lootUnitName()}`" data-currency-card-price-in
             @keydown.enter.prevent="savePrice" @keydown.esc.prevent="typing = false" @blur="savePrice">c
         </template>
         <template v-else>
@@ -112,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { lootPriceText } from './loot-game'
+import { lootFromShown, lootPriceText, lootToShown, lootUnitName } from './loot-game'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
 import { canBeRows } from './can-be'
@@ -527,7 +527,7 @@ const needles = computed<RulerNeedle[]>(() => {
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
 // A price without its "c" (the chaos icon says it).
-const priceText = (v: number) => chaosText(v).replace(/ ?(c|ex)$/, '')
+const priceText = (v: number) => chaosText(v).replace(/ ?(c|ex|div)$/, '')
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
   const i = it.value
@@ -630,15 +630,17 @@ const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
 let opened = ''
 function editPrice () {
-  priceDraft.value = opened = openText(base.value)
+  // Typed in the player's unit; kept in loot units (loot-game.ts).
+  priceDraft.value = opened = openText(lootToShown(base.value))
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })
 }
 function savePrice () {
   if (!typing.value) return
   typing.value = false
-  const next = priceAfterEdit(opened, priceDraft.value, raw.value?.chaos)
-  if (next !== 'keep') put({ price: next ?? undefined })
+  const ninja = raw.value?.chaos
+  const next = priceAfterEdit(opened, priceDraft.value, ninja == null ? ninja : Number(openText(lootToShown(ninja))))
+  if (next !== 'keep') put({ price: next == null ? undefined : lootFromShown(next) })
 }
 
 // The bias, set by dragging the needle (Guy's M4): for the item, or its

@@ -1,5 +1,6 @@
 // Big step (Guy 2026-12-18): in PoE 2 Big starts at 25 ex from Strict and
-// 50 ex from Uber strict; PoE 1 keeps its prices. Unique Big no longer looks
+// 50 ex from Uber strict, kept in divines from 2026-12-19 (0.1 and 0.2 div,
+// 20 and 40 loot units); PoE 1 keeps its prices. Unique Big no longer looks
 // like Tink (white ground).
 import { afterEach, describe, expect, it } from 'vitest'
 import { currencyLook, scaled, stepStarts } from '@/web/woke/loot-filter/currency-weights'
@@ -14,13 +15,13 @@ const bigAt = (strictness: string, rulers: Record<string, number[]> = {}) => {
 }
 
 describe('PoE 2 Big floor', () => {
-  it('Big starts at 25 ex from Strict, 50 ex from Uber strict', () => {
+  it('Big starts at 0.1 div from Strict, 0.2 div from Uber strict', () => {
     lootGame.value = 'poe2'
     expect(bigAt('2-SEMI-STRICT').main).toBe(10)
-    expect(bigAt('3-STRICT').main).toBe(25)
-    expect(bigAt('4-VERYSTRICT').main).toBe(25)
-    expect(bigAt('5-UBER-STRICT').main).toBe(50)
-    expect(bigAt('6-UBER-PLUS-STRICT').main).toBe(50)
+    expect(bigAt('3-STRICT').main).toBe(20)
+    expect(bigAt('4-VERYSTRICT').main).toBe(20)
+    expect(bigAt('5-UBER-STRICT').main).toBe(40)
+    expect(bigAt('6-UBER-PLUS-STRICT').main).toBe(40)
     // Tink (60) stays above it.
     expect(bigAt('6-UBER-PLUS-STRICT').tink).toBe(60)
   })
@@ -32,8 +33,8 @@ describe('PoE 2 Big floor', () => {
 
   it('a section ruler gets the same floor, a higher Big of your own stays', () => {
     lootGame.value = 'poe2'
-    expect(bigAt('3-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(25)
-    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(50)
+    expect(bigAt('3-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(20)
+    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(40)
     expect(bigAt('5-UBER-STRICT', { uniqplain: [0.2, 2, 5, 80, 200] }).ruler).toBe(80)
   })
 
