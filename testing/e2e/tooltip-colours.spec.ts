@@ -55,10 +55,10 @@ test('PoE 2: the Perfect Essence of Flames shows a line per gear group with tags
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 1: Dawnbreaker colours Cold, Lightning, Physical, Fire and Ignite; an essence gets gear tags', async ({ overlay }) => {
+test('PoE 1: Dawnbreaker colours Cold, Lightning, Physical, Fire and Scorch; an essence gets gear tags', async ({ overlay }) => {
   const { panel, box } = await palette(overlay, 'poe1')
-  const dawn = await tipFor(overlay, panel, box, 'dawnbreaker', 'Dawnbreaker', 'Unaffected by Ignite')
-  for (const [word, ele] of [['Cold', 'cold'], ['Lightning', 'lightning'], ['Physical', 'physical'], ['Fire', 'fire'], ['Ignite', 'fire']]) {
+  const dawn = await tipFor(overlay, panel, box, 'dawnbreaker', 'Dawnbreaker', 'Scorch Enemies')
+  for (const [word, ele] of [['Cold', 'cold'], ['Lightning', 'lightning'], ['Physical', 'physical'], ['Fire', 'fire'], ['Scorch', 'fire']]) {
     await expect(dawn.locator(`.w-ele[data-ele="${ele}"]`, { hasText: new RegExp(`^${word}$`) }).first()).toBeVisible()
   }
   expect(await colour(dawn.locator('.w-ele[data-ele="cold"]').first())).toBe('rgb(90, 168, 232)')

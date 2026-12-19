@@ -19,13 +19,13 @@ const COLOUR: Record<string, WordColour> = {
 }
 // Ailments take their element's colour; Poison and Bleeding their own.
 const AILMENT: Array<[RegExp, WordColour]> = [
-  [/^Ignit/, 'fire'],
+  [/^(?:Ignit|Scorch)/, 'fire'],
   [/^(?:Shock|Electrocut)/, 'lightning'],
   [/^(?:Freez|Frozen|Chill)/, 'cold'],
   [/^Poison/, 'poison'],
   [/^Bleed/, 'bleed']
 ]
-const AILMENTS = 'Ignit(?:e[sd]?|ing|ion)|Shock(?:ed|s|ing)?|Electrocut(?:e[sd]?|ion)|Freez(?:e[sd]?|ing)|Frozen|Chill(?:ed|s|ing)?|Poison(?:ed|s|ous)?|Bleed(?:ing|s)?'
+const AILMENTS = 'Ignit(?:e[sd]?|ing|ion)|Scorch(?:e[sd]|ing)?|Shock(?:ed|s|ing)?|Electrocut(?:e[sd]?|ion)|Freez(?:e[sd]?|ing)|Frozen|Chill(?:ed|s|ing)?|Poison(?:ed|s|ous)?|Bleed(?:ing|s)?'
 const WORDS = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(\\(-?[\\d.]+-[\\d.]+\\))|\\b(Fire|Cold|Lightning|Chaos|Physical|Life|Mana|Energy Shield|${AILMENTS})\\b`, 'g')
 
 export function wordColour (word: string): WordColour | undefined {

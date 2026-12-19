@@ -84,5 +84,7 @@ describe('review fixes', () => {
   })
   it('more ailment word forms', () => {
     expect(coloured('Chilling, Shocking, Igniting, Poisonous')).toEqual(['Chilling=cold', 'Shocking=lightning', 'Igniting=fire', 'Poisonous=poison'])
+    // Dawnbreaker as the item data has it now.
+    expect(coloured('Scorch Enemies in Close Range when you Block')).toEqual(['Scorch=fire'])
   })
 })
