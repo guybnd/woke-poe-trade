@@ -76,9 +76,10 @@
       <button v-else type="button" class="w-faint text-left hover:underline" @click="editing = true">None yet. Add what each map takes.</button>
       <!-- Your results (pick atlresults A): chips for per hour, per map and the
            count, and a button to those runs in Net worth. -->
-      <div :class="$style.heading" class="flex items-center gap-1" data-goto-spot="results" data-results>
-        <span>Your results</span>
-        <span class="ml-auto flex items-center gap-1 normal-case tracking-normal" :class="$style.headEnd">
+      <div :class="$style.heading" class="flex flex-wrap items-center gap-1" data-goto-spot="results" data-results>
+        <span class="whitespace-nowrap">Your results</span>
+        <!-- Narrow loadout: the chips wrap under the heading instead of running out. -->
+        <span class="ml-auto flex flex-wrap justify-end items-center gap-1 normal-case tracking-normal" :class="$style.headEnd">
           <template v-if="earn && (earn.perHour != null || earn.perMap != null)">
             <WChip v-if="earn.perHour != null" title="Per hour" data-result="hour"><WPrice :class="earn.perHour >= 0 ? 'w-up' : 'w-down'" :chaos="earn.perHour" :divine="divine" /><span class="w-faint">/h</span></WChip>
             <WChip v-if="earn.perMap != null" :title="`Per ${unitOf(earn.maps, earn.fights)}`" data-result="map"><WPrice :chaos="earn.perMap" :divine="divine" /><span class="w-faint">/{{ unitOf(earn.maps, earn.fights) }}</span></WChip>
