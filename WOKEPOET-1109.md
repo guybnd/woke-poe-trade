@@ -3,7 +3,7 @@ id: WOKEPOET-1109
 title: >-
   Polish round 2: PoB builds, Lab gems, Gem versions, Atlas strategies (Guy's
   picks)
-status: Todo
+status: Done
 priority: Medium
 effort: XL
 assignee: unassigned
@@ -53,7 +53,36 @@ history:
       done, findings fixed. Waiting on CI and master "before" screenshots for
       the proof.
     id: a-2026-12-19t17-56-42-783z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T18:05:37.137Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t18-05-37-137z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1741 (merged 16fdfdac4): all 16 round 2 picks for PoB
+      builds, Lab gems, Gem versions and Atlas (all A; Atlas tree stepper B).
+      Local: 2380 unit + 110 fake-game tests pass; CI green. PoE 1 and PoE 2
+      checked for PoB builds and Gem versions; Lab gems and Atlas are PoE 1
+      only. Fix proven: Atlas Try again over an undrawable fresh cache fails on
+      master, passes here.
+    date: '2026-12-19T18:05:41.098Z'
+    completionComment: true
+    id: c-2026-12-19t18-05-41-098z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-19T18:05:41.098Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T18:05:42.648Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1741'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's 16 round 2 polish picks for PoB builds, Lab gems, Gem versions and Atlas strategies as one PR. All A, except the Atlas tree stepper, which is B (marks only).
 

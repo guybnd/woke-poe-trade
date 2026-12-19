@@ -3,7 +3,7 @@ id: WOKEPOET-1111
 title: >-
   Smaller tools polish (round 2): regex, lookup, dust, pins, new item, solver,
   temple
-status: In Progress
+status: Done
 priority: None
 effort: L
 assignee: unassigned
@@ -31,7 +31,31 @@ history:
     date: '2026-12-19T17:24:08.742Z'
     comment: Updated implementation link.
     id: a-2026-12-19t17-24-08-742z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1740 (d12fc0c7c): Guy's seven A picks for the smaller
+      tools: regex key slot + chips, Item lookup load bar / failure card / tab
+      key caps, Disenchant filter chips (PoE 1), quiet pin heads, new item
+      listing rows, Expedition Solver window tiles + rune grid (PoE 2; the card
+      keeps #1725's design), and temple Search all ticked (PoE 1). Proof is in
+      the PR, covering both games.
+    date: '2026-12-19T18:06:12.263Z'
+    completionComment: true
+    id: c-2026-12-19t18-06-12-263z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T18:06:12.263Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T18:06:15.364Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1740'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR** Build Guy's seven A picks from the "Smaller tools: polish picks" page (https://claude.ai/artifact/Td1o8dnqubAEjeU7SYZ5D7) as one PR.
 
