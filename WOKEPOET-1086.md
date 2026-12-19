@@ -39,6 +39,16 @@ history:
     comment: >-
       PoE 2 step ladder, kept in divines: hide line ¼c/½c/1c/2c (Strict→Uber+),
       Normal 1c, Decent 2c, Big 0.1 div (0.2 from Uber), Tink 1 div. Use it?
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's currency ladder (to ~Uber): Small 0.1c (currency only), Normal
+      0.25c, Decent 1c, Big 2.5c, Tink 10c. Open: keep the PoE 2 Loot tab
+      counted in divines (these stored as div fractions) or count it in chaos
+      like PoE 1 (recommended)?
+    date: '2026-12-19T10:00:43.313Z'
+    selfAttested: true
+    id: c-2026-12-19t10-00-43-313z
 swimlane: require-input
 needsAction: null
 ---
