@@ -10,7 +10,7 @@
         <!-- Guy's pick B: a Watch button, three steps with the marks legend under step 2. -->
         <div :class="$style.watchRow" data-testid="runeshape-card">
           <WButton size="sm" :variant="watching ? 'default' : 'primary'" data-testid="runeshape-watch" @click="modeOnOff">
-            <i :class="watching ? 'fas fa-stop' : 'fas fa-play'" /> {{ watching ? 'Stop' : 'Watch' }}
+            <i :class="watching ? 'fas fa-stop' : 'fas fa-play'" /> {{ watching ? 'Stop' : paused ? 'Watch (stops the other scan)' : 'Watch' }}
           </WButton>
           <span v-if="watching" class="w-up"><span :class="$style.dot" />Watching</span>
           <span :class="$style.hint">{{ watching
@@ -22,22 +22,22 @@
           <li>
             <span :class="$style.n">2</span>
             <div>
-              <template v-if="!watching && config.scanHotkey">Press <WKbd :keys="config.scanHotkey" />: reads the panel once (OCR) and marks each gilded rune. Marks go on your next click in game.</template>
+              <template v-if="!watching && config.scanHotkey">Press <WKbd :keys="config.scanHotkey" />: reads the panel once (OCR) and marks each gilded rune. Marks clear at your next click in game.</template>
               <template v-else-if="!watching">Click Watch: it reads the panel (OCR) and marks each gilded rune.</template>
               <template v-else>What the marks mean:</template>
               <div :class="$style.legend" data-testid="runeshape-legend">
                 <span :class="[$style.sw, $style.gold]" /><span>weight above 2: worth carrying</span>
-                <span :class="[$style.sw, $style.gold]"><i :class="['fas fa-star', $style.lstar]" /></span><span>best pick: top new rune of the best row</span>
+                <span :class="$style.sw"><i :class="['fas fa-star', $style.lstar]" /></span><span>best pick: top new rune of the best row (only when weights differ)</span>
                 <span :class="[$style.sw, $style.under]" /><span>weight 2 or less</span>
                 <span :class="[$style.sw, $style.slash]" /><span>already in your list below</span>
-                <span :class="$style.sw"><b :class="$style.lq">?</b></span><span>not recognised: name it once in the panel</span>
+                <span :class="$style.sw"><b :class="$style.lq">?</b></span><span>not recognised: name it once in the Expedition Solver window</span>
                 <span v-if="config.showPrices" :class="$style.lprice">price</span><span v-if="config.showPrices">reward price (poe.ninja); green is the highest</span>
               </div>
             </div>
           </li>
           <li>
             <span :class="$style.n">3</span>
-            <div>Taking a rune? Hover it, press <template v-if="config.carryHotkey"><WKbd :keys="config.carryHotkey" /> (or right-click it)</template><template v-else>right-click on it</template>. Adds it to the list below; again removes it.</div>
+            <div>Taking a rune? Hover it, press <template v-if="config.carryHotkey"><WKbd :keys="config.carryHotkey" /> (or right-click it while marked)</template><template v-else>right-click on it while it's marked</template>. Adds it to the list below; again removes it.</div>
           </li>
         </ol>
         <div v-if="!watching && config.scanHotkey && config.showRumours" :class="$style.note"><WKbd :keys="config.scanHotkey" /> also rates <b>Island Rumours</b> (S+ to D) and a charted island's tooltip.</div>
@@ -441,8 +441,10 @@ async function readNow () {
   await toggle(true)
   // The first reading may be here already (it can beat the start's reply):
   // then the panel is up, and its going away stops the read.
-  if (running.value && !panelRead.value) armReadStop(NOTHING_MS)
-  else readOnce.value = false
+  // Still a one-off read while it runs (main stops it at the next click):
+  // only a read that didn't start is over.
+  if (!running.value) readOnce.value = false
+  else if (!panelRead.value) armReadStop(NOTHING_MS)
 }
 watch(panelRead, (p, was) => {
   if (!readOnce.value) return

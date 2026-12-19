@@ -44,6 +44,7 @@ test('PoE 2: Watch in the card starts watching; the card says how to stop', asyn
   await expect(card).toContainText('Marks appear on their own')
   await expect(card).toContainText('What the marks mean')
   await overlay.snap('expedition solver card watching')
-  await watch.click()
+  // Starting opens the Expedition Solver window, which may sit over the card.
+  await watch.dispatchEvent('click')
   await expect(watch).toHaveText(/Watch/, { timeout: 10_000 })
 })
