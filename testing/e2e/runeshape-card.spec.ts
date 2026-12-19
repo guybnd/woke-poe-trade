@@ -10,8 +10,8 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...WIDGET, carried: ['opulent', 'power', 'rebirth'] }], overlayActive: true })
   const icon = overlay.dockIcon('runeshape-scan')
   await expect(icon).toBeVisible()
-  await icon.click()
-  await overlay.page.mouse.move(5, 5)
+  // The card opens with the mouse on the icon (a click opens the full window).
+  await icon.hover()
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
   await expect(card.getByTestId('runeshape-watch')).toHaveText(/Watch/)
   await expect(card).toContainText('Same as a left-click on the dock icon')
@@ -34,9 +34,10 @@ test('PoE 2: Watch in the card starts watching; the card says how to stop', asyn
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   const icon = overlay.dockIcon('runeshape-scan')
-  await icon.click()
-  await overlay.page.mouse.move(5, 5)
+  await icon.hover()
   const watch = icon.getByTestId('runeshape-watch')
+  await expect(watch).toBeVisible()
+  // Straight from the icon into the card: the card stays open under the mouse.
   await watch.click()
   await expect(watch).toHaveText(/Stop/, { timeout: 10_000 })
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
