@@ -9,7 +9,7 @@ effort: XL
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -26,6 +26,14 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T17:02:36.994Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:10:34.217Z'
+    comment: >-
+      Worktree wt\polish2-builds-atlas. PoB builds picks built (states, stats,
+      preview, loadout strip, hints, compare) with unit + fake-game spec
+      updates; Lab gems/Gem versions and Atlas being built in parallel.
+    id: a-2026-12-19t17-10-34-217z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
