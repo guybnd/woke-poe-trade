@@ -1,12 +1,16 @@
 <template>
-  <div v-if="works" :style="{ 'min-height': (loading || error) ? '4.5rem' : undefined }">
-    <div v-if="loading" class="py-2 flex justify-center pr-4">
-      <div>
-        <i class="fas fa-dna fa-spin text-gray-600"></i>
+  <!-- One height whether loading, priced or failed, so nothing below moves when it lands (pick A, 2026-12-20). -->
+  <div v-if="works" :class="$style.hold">
+    <!-- Loading: grey bars in the result's shape: the price row (2rem + its 1rem gap), then the button row. -->
+    <div v-if="loading" data-testid="price-prediction-skel" aria-busy="true"
+      aria-label="Getting price prediction... Powered by poeprices.info" title="Getting price prediction... Powered by poeprices.info">
+      <div class="flex items-center pb-4">
+        <div class="flex-1 h-8 flex items-center justify-center"><span class="w-pc-skel" :class="$style.skelPrice" /></div>
+        <div class="h-8 flex items-center"><span class="w-pc-skel" :class="$style.skelConf" /></div>
       </div>
-      <div class="pl-2 text-center">
-        <div>Getting price prediction...</div>
-        <div class="text-gray-600">Powered by poeprices.info</div>
+      <div class="flex justify-between items-center h-6">
+        <span class="w-pc-skel" :class="$style.skelBtn" />
+        <span class="w-pc-skel" :class="$style.skelSmall" />
       </div>
     </div>
     <div v-else-if="price">
@@ -67,6 +71,8 @@ import FeedbackOption from './FeedbackOption.vue'
 import ItemQuickPrice from '@/web/ui/ItemQuickPrice.vue'
 import { ParsedItem } from '@/parser'
 import { artificialSlowdown } from '../trade/artificial-slowdown'
+// The listings' grey loading bar (.w-pc-skel).
+import '@/web/woke/price-insight/price-table.css'
 
 const slowdown = artificialSlowdown(800)
 
@@ -125,3 +131,12 @@ export default defineComponent({
   }
 })
 </script>
+
+<style module>
+/* The result's height (price row 2rem + 1rem gap + button row 1.5rem), held while loading too. */
+.hold { min-height: 4.5rem; }
+.skelPrice { width: 8rem; }
+.skelConf { width: 2.5rem; }
+.skelBtn { width: 14rem; }
+.skelSmall { width: 4rem; }
+</style>

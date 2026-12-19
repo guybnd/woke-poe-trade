@@ -328,7 +328,7 @@ test('rare: roll presets search with the item\'s rolls', async ({ overlay, fakeA
   await rollPresets.getByText('Any', { exact: true }).click()
   // Any roll of the same tier: the bottom of the life roll's range (60-69).
   await expect.poll(() => filter('pseudo.pseudo_total_life')?.value?.min).toBeLessThanOrEqual(60)
-  await expect(panel).toContainText('Matched: 42')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '42')
   await overlay.snap('rare ring with current rolls')
 })
 
@@ -488,7 +488,7 @@ test('unique: improved merges same prices with a count, classic lists every list
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
   const rows = panel.locator('.w-pc-table tbody tr')
-  await expect(panel.locator('.w-pc-foot')).toContainText('listings')
+  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible()
   // Rows without a count keep an empty slot, so the tags after it line up.
   await expect(panel.locator('.w-pc-count-n').filter({ hasText: '×' }).first()).toBeVisible()
   const merged = await rows.count()
@@ -517,7 +517,7 @@ test('the 3rd price check shows a short tour once, and the mod tip waits for it'
   await overlay.boot({ tips: true, patch: c => { c.woke.hints = { checks: 2 } } })
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  await expect(panel.locator('.w-pc-foot')).toContainText('listings')
+  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible()
   const tour = overlay.page.locator('[data-pc-tour]')
   await expect(tour).toHaveAttribute('data-step', 'mods')
   await expect(tour).toContainText('1 of 2')
@@ -540,7 +540,7 @@ test('the 3rd price check shows a short tour once, and the mod tip waits for it'
   await expect(panel.locator('[data-tip-line]')).toBeVisible()
   // Once only.
   await overlay.copyItem('items/unique-kaoms-heart.txt')
-  await expect(panel.locator('.w-pc-foot')).toContainText('listings')
+  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible()
   await overlay.page.waitForTimeout(700)
   await expect(tour).toHaveCount(0)
 })

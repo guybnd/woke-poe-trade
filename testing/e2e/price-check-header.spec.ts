@@ -1,6 +1,8 @@
 // The price check's title bar and chip row (Guy, 16 Dec 2026):
 // - the league sits in the middle of the bar, however wide the side buttons are;
-// - PoE 2's divine rate is a Divine Orb and its exalts, and a click shows it in chaos;
+// - the divine rate reads "<divine> = N<unit>" in the player's unit in both games (pick 5 A,
+//   2026-12-20): hover shows a 0.1–0.9 div ladder in the app's card, right-click the unit menu,
+//   a click changes nothing;
 // - a caption over the corrupted and rarity chips says what their "Not" and "Any" are about;
 // - the loot filter's chip reads "Filter: ✓" or "Filter: ✗".
 // PoE 1 and PoE 2.
@@ -84,40 +86,73 @@ test('PoE 1: the league is in the middle of the bar, and captions name the corru
   await captionFits(panel, corrupted)
   await captionFits(panel, rarity)
   await chipHoldsLongCaption(corrupted)
-  // PoE 1's rate stays in chaos, with the orb and no swap arrows.
-  const rate = win.locator('[data-price-title] img[alt="Divine Orb"]')
-  if (await rate.count()) await expect(rate.locator('xpath=..')).toHaveText(/^\d+ c$/)
+  // PoE 1's rate reads in chaos, with the orb and no swap arrows.
+  const rate = win.getByTestId('price-window-div-rate')
+  if (await rate.count()) {
+    await expect(rate).toHaveText(/^=[\d,]+ c$/)
+    await expect(rate.locator('img[alt="Divine Orb"]')).toBeVisible()
+    // Hover: the ladder in the app's card; the bar doesn't move.
+    const bar = await win.locator('[data-price-title]').boundingBox()
+    await rate.hover()
+    const card = overlay.page.getByTestId('price-window-div-ladder')
+    await expect(card.locator('tr')).toHaveCount(6)
+    await expect(card.locator('tr').first()).toHaveText(/^0\.1\s*→\s*[\d.,]+ c$/)
+    await expect(card).toContainText('From poe.ninja')
+    expect(await win.locator('[data-price-title]').boundingBox()).toEqual(bar)
+    await overlay.snap('price check header poe1 divine ladder')
+    await win.locator('[data-price-title-text]').hover()
+    await expect(card).toHaveCount(0)
+  }
   await expect(win.locator('[data-price-title] .fa-exchange-alt')).toHaveCount(0)
   await overlay.snap('price check header poe1')
 })
 
-test('PoE 2: the divine rate is an orb and its exalts, a click shows it in chaos, and the league stays centred', async ({ overlay }) => {
+test('PoE 2: the divine rate is an orb and its exalts, a click changes nothing, right-click switches the unit, and the league stays centred', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('RareFlail'))
   const win = overlay.page.locator('#price-window')
   const panel = overlay.widget('price-check')
   const rate = win.getByTestId('price-window-div-rate')
-  await expect(rate).toHaveText('404 ex', SLOW)
+  await expect(rate).toHaveText('=404 ex', SLOW)
   await expect(rate.locator('img[alt="Divine Orb"]')).toBeVisible()
-  await expect(rate).toHaveAttribute('title', /404 Exalted Orbs.*Click for Chaos Orbs/)
+  await expect(rate).not.toHaveAttribute('title', /.*/)
   await expect(win.locator('[data-price-title] .fa-exchange-alt')).toHaveCount(0)
   await titleCentred(win)
   await overlay.snap('price check header poe2 exalts')
 
+  // Hover: a 0.1–0.9 div ladder in exalts, floating (the bar doesn't move).
+  const bar = await win.locator('[data-price-title]').boundingBox()
+  await rate.hover()
+  const card = overlay.page.getByTestId('price-window-div-ladder')
+  await expect(card.locator('tr')).toHaveCount(6)
+  await expect(card.locator('tr').first()).toHaveText(/^0\.1\s*→\s*40 ex$/)
+  await expect(card).toContainText('From poe.ninja')
+  expect(await win.locator('[data-price-title]').boundingBox()).toEqual(bar)
+  await overlay.snap('price check header poe2 divine ladder')
+
+  // A click no longer flips it to chaos.
   await rate.click()
-  await expect(rate).toHaveText(/^\d+ c$/)
-  await expect(rate).toHaveAttribute('title', /Chaos Orbs.*Click for Exalted Orbs/)
+  await expect(rate).toHaveText('=404 ex')
   await titleCentred(win)
-  await overlay.snap('price check header poe2 chaos')
-  await rate.click()
-  await expect(rate).toHaveText('404 ex')
 
   const corrupted = panel.locator('[data-corrupted-chip]')
   await expect(corrupted).toBeVisible()
   expect(await caption(corrupted)).toBe('"Corrupted"')
   await captionFits(panel, corrupted)
   await chipHoldsLongCaption(corrupted)
+
+  // Right-click: the unit menu every price has; Chaos switches the chip (and every price).
+  await rate.click({ button: 'right' })
+  const sw = overlay.page.getByRole('menu').locator('[data-menu-switch]')
+  await expect(sw.getByRole('menuitemradio')).toHaveText(['Exalted', 'Chaos', 'Divines'])
+  await expect(sw.getByRole('menuitemradio', { name: 'Exalted' })).toHaveAttribute('aria-checked', 'true')
+  await sw.getByRole('menuitemradio', { name: 'Chaos' }).click()
+  await expect(rate).toHaveText(/^=[\d.]+ c$/)
+  await overlay.snap('price check header poe2 chaos')
+  // Divines keeps the chip in exalts (a divine in divines says nothing).
+  await sw.getByRole('menuitemradio', { name: 'Divines' }).click()
+  await expect(rate).toHaveText('=404 ex')
 })
 
 test('PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens its menu', async ({ overlay, fakeApp }) => {

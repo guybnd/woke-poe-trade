@@ -14,11 +14,15 @@
       {{ t(':legacy_bulk_xchg_msg') }}
     </div>
     <div v-show="!stale" class="w-pc-toolbar mb-2 flex pl-2">
-      <div class="w-pc-matched flex items-baseline text-gray-500 mr-2">
-        <span class="mr-1">{{ t(':matched') }}</span>
-        <span v-if="!list" class="text-gray-600">...</span>
-        <b v-else class="font-normal">{{ list.total }}{{ list.inexact ? '+' : '' }}</b>
-      </div>
+      <!-- woke: the count, said once: shown / found (Guy's pick A, 2026-12-19). The foot keeps only why rows are hidden. -->
+      <span class="w-pc-matched w-pc-count mr-2" data-listing-count
+        :data-found="list ? `${list.total}${list.inexact ? '+' : ''}` : undefined"
+        :data-shown="list ? shownCount : undefined"
+        :data-settled="list && listSettled ? '' : undefined"
+        :title="countTitle">
+        <span v-if="!list" class="w-pc-count-wait">&hellip;</span>
+        <template v-else><b>{{ list.total > shownCount ? shownCount : list.total }}{{ list.total > shownCount || !list.inexact ? '' : '+' }}</b><span v-if="list.total > shownCount" class="w-pc-count-of">/ {{ list.total }}{{ list.inexact ? '+' : '' }}</span></template>
+      </span>
       <online-filter class="w-pc-online" :class="{ invisible: !list }" :filters="filters" api="trade" />
       <button type="button" class="w-pc-bulk" :class="{ invisible: !list, on: bulk }" :aria-pressed="bulk"
         :title="bulkTitle" @click="toggleBulk">Bulk<span v-if="bulkNote" class="ml-1">{{ bulkNote }}</span></button>
@@ -52,6 +56,20 @@
         :disabled="fetching" @click="refresh"><i class="fas fa-sync-alt text-xs" /><span v-if="refreshNote" class="text-xs ml-1">{{ refreshNote }}</span></button>
       <trade-links :class="{ invisible: !list }"
         :get-link="makeTradeLink" :suggest-name="suggestName" />
+    </div>
+    <!-- woke: the trade site asked for a wait. The listings stay as they are, usable (Guy: "dont dim
+         the listings i may still want to interact with them"); at 0 it searches once by itself. -->
+    <div v-if="limitWait" class="w-pc-wait mb-2" role="status" data-trade-wait
+      title="The trade site asked Woke to slow down. Searching again sooner makes the wait longer, so Woke searches again by itself when this reaches 0.">
+      <div class="w-pc-wait-line">
+        <i class="fas fa-hourglass-half w-pc-wait-icon" />
+        <span class="w-pc-wait-label">Trade site wait</span>
+        <b class="w-pc-wait-clock">{{ waitClock }}</b>
+        <span class="grow" />
+        <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
+      </div>
+      <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
+      <AllowanceWhy />
     </div>
     <teleport v-if="improved && verdictSlot" :to="verdictSlot">
       <!-- poe.ninja's mark (on the name line) and its chart; no price row (WOKEPOET-933). -->
@@ -264,7 +282,7 @@
       <div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div>
     </div>
     <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
-      title="Prices come from the cheapest listings the trade site returned"><template v-if="list && narrow"><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template>{{ fitCount }} of {{ loadedCount }} loaded listings fit · the search found {{ list.total }}{{ list.inexact ? '+' : '' }}</template><template v-else-if="list"><span v-if="allStale" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }} · </span><template v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }} · </template><template v-if="bulk">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }} in </template>{{ shownCount }} of {{ list.total }}{{ list.inexact ? '+' : '' }} listings<template v-if="valdoHiddenCount"> · {{ valdoHiddenCount }} hidden by your Valdo Has / Not</template><template v-if="keepHiddenCount"> · {{ keepHiddenCount }} without the keep mod hidden</template></template><template v-else>&nbsp;</template></div>
+      title="Prices come from the cheapest listings the trade site returned"><!-- woke: only why rows are hidden or old; the count is the toolbar's (pick A, 2026-12-19). --><template v-if="list"><span v-if="allStale && !narrow" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }}</span><span v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }}</span><span v-if="bulk && !narrow">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }}</span><span v-if="valdoHiddenCount && !narrow">{{ valdoHiddenCount }} hidden by your Valdo Has / Not</span><span v-if="keepHiddenCount && !narrow">{{ keepHiddenCount }} without the keep mod hidden</span></template>&nbsp;</div>
   </div>
   <ui-error-box v-else>
     <template #name>{{ t(':error') }}</template>
@@ -308,7 +326,7 @@ import { ItemCategory } from '@/parser/meta'
 import { socketSummary, socketDots, ownSocketDots, runeSlots } from '@/web/woke/price-insight/listing-tip'
 import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
-import { useRetryCountdown } from './retry-countdown'
+import { isRateLimitError, useRetryCountdown, waitClock } from './retry-countdown'
 import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
 import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
@@ -376,6 +394,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   let searchId = 0
   let collapseMerchant = false
   const error = shallowRef<string | null>(null)
+  // woke: the trade site asked for a wait ("Retry after N seconds"): the last listings
+  // stay on screen, at full strength, under a wait strip (Guy's pick A, 2026-12-19).
+  const limitWait = shallowRef<string | null>(null)
   const fetching = shallowRef(false)
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
@@ -445,8 +466,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     morePages.value = false
     let done!: () => void
     pages = new Promise(resolve => { done = resolve })
+    // What was on screen, put back if the trade site refuses this search for now.
+    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched, capped: sourceCapped.value }
     try {
       error.value = null
+      limitWait.value = null
       searchResult.value = null
       source = null
       sourceCapped.value = false
@@ -517,7 +541,21 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         } catch { break }
       }
     } catch (err) {
-      if (_searchId === searchId) error.value = (err as Error).message
+      if (_searchId === searchId) {
+        const message = (err as Error).message
+        if (isRateLimitError(message)) {
+          limitWait.value = message
+          if (kept.result && kept.rows.length && !fetchResults.value.length) {
+            searchResult.value = kept.result
+            fetchResults.value = kept.rows
+            source = kept.source
+            fetched = kept.fetched
+            sourceCapped.value = kept.capped
+          }
+        } else {
+          error.value = message
+        }
+      }
     } finally {
       if (_searchId === searchId) {
         fetching.value = false
@@ -600,7 +638,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  return { error, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier }
+  return { error, limitWait, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier }
 }
 
 export default defineComponent({
@@ -647,13 +685,30 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+    const { error, limitWait, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
     () => priceCheckTag(props.item))
     const { retryIn, rateLimited } = useRetryCountdown(error)
+    // The trade wait strip: counts down, drains, and searches once by itself at 0.
+    const { retryIn: waitIn, retryFrom: waitFrom } = useRetryCountdown(limitWait)
+    watch(waitIn, (left, before) => {
+      if (left > 0 || !(before > 0) || !limitWait.value) return
+      limitWait.value = null
+      search(props.filters, props.stats)
+    })
     const refreshNote = shallowRef('')
+    // The listings on screen (Valdo skips and Keep only take theirs out) and the search's total.
+    const shownCount = computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r) && !keepMissing(r)).length)
+    const countTitle = computed(() => {
+      const list = searchResult.value
+      if (!list) return 'Searching the trade site'
+      const found = `${list.total}${list.inexact ? '+' : ''}`
+      return list.total > shownCount.value
+        ? `${shownCount.value} listings shown of the ${found} the search found`
+        : `The search found ${found} ${list.total === 1 ? 'listing' : 'listings'}`
+    })
     // A tooltip must not outlive the listings it came from.
     onUnmounted(hideTip)
     watch(searchResult, () => { hideTip() })
@@ -1043,6 +1098,7 @@ export default defineComponent({
     // An error has nothing to keep on screen, and its Retry would use the old filters.
     watch([() => props.stale, error], ([stale, err]) => { if (stale && err) ctx.emit('reset') })
     watch(error, (err) => { if (err) releaseVerdictHeight() })
+    watch(limitWait, (wait) => { if (wait) releaseVerdictHeight() })
     // Rows filtered here leave their room, so the window doesn't shrink and grow while you type.
     // The verdict above the mods too: its text changes with what fits, and the mods mustn't move.
     let heldForNarrow = false
@@ -1253,7 +1309,8 @@ export default defineComponent({
         const tone = statTone(statValue(listing, col), col)
         return tone ? { '--w-pc-stat-k': tone.strength } : undefined
       },
-      shownCount: computed(() => fetchResults.value.filter(r => r != null && !valdoSkipped(r) && !keepMissing(r)).length),
+      shownCount,
+      countTitle,
       isBeast,
       keepOnly,
       toggleKeepOnly,
@@ -1321,6 +1378,10 @@ export default defineComponent({
       fetching,
       error,
       retryIn,
+      limitWait,
+      waitIn,
+      waitClock: computed(() => waitClock(waitIn.value)),
+      waitLeft: computed(() => waitFrom.value > 0 ? `${Math.round(100 * waitIn.value / waitFrom.value)}%` : '0%'),
       rateLimited,
       showSeller: computed(() => widget.value.showSeller),
       makeTradeLink,
@@ -1365,8 +1426,8 @@ export default defineComponent({
   border-radius: 100%;
 
   /* &.online {} */
-  &.offline { @apply bg-red-600; }
-  &.afk { @apply bg-orange-500; }
+  &.offline { background: var(--w-down); }
+  &.afk { background: var(--w-warn); }
 }
 
 .stashListing {

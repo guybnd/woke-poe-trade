@@ -1,7 +1,7 @@
 <template>
   <ui-popover :delay="[80, null]" placement="bottom-start" boundary="#price-window">
     <template #target>
-      <button class="w-pc-online-btn rounded mr-1 px-2 truncate" :class="showWarning() ? 'text-orange-500' : 'text-gray-500'">
+      <button class="w-pc-online-btn rounded mr-1 px-2 truncate" :class="showWarning() ? 'w-warn' : 'text-gray-500'">
         <span class="truncate"><i class="fas fa-history"></i> {{ t(popoverLabelId()) }}</span>
         <span v-if="showLeagueName()">, {{ filters.trade.league }}</span>
       </button>

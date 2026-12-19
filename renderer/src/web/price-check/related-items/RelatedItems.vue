@@ -1,8 +1,6 @@
 <template>
   <div v-if="result || sections.length || keystones || showTier" v-show="tierShown || result || sections.length || keystones" ref="root" :class="$style.wrapper" class="w-pc-side" data-goto-spot="related">
-    <div v-if="result && 'error' in result" class="p-2">
-      {{ result.error }}
-    </div>
+    <RelatedError v-if="result && 'error' in result" :error="result.error" @retry="retry" />
     <!-- woke: a unique's drop rarity and loot filter tier (UniqueTierLine.vue). -->
     <UniqueTierLine v-if="showTier" :item="item!" @shown="tierShown = $event" />
     <!-- woke: a Timeless jewel's keystones, one per conqueror. A click ticks that
@@ -114,6 +112,7 @@ import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data
 import { usePoeninja, CurrencyValue, displayRounding, chaosOfValue, unitText } from '@/web/background/Prices'
 import { getDetailsId } from '../trends/getDetailsId'
 import WItemRow from '@/web/woke/ui/WItemRow.vue'
+import RelatedError from './RelatedError.vue'
 // The row's art; PoE 2 marks a Greater/Perfect orb's tier on it.
 import PriceArt from '@/web/woke/price-insight/PriceArt.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
@@ -689,6 +688,7 @@ function getItemPrices (queryId: string) {
 
 export default defineComponent({
   components: {
+    RelatedError,
     WItemRow,
     PriceArt,
     // The tier line loads with the first unique checked, not at startup.
@@ -713,10 +713,13 @@ export default defineComponent({
   },
   emits: ['check'],
   setup (props, { emit }) {
-    const { updatedAt } = usePoeninja()
+    const { updatedAt, queuePricesFetch } = usePoeninja()
+    // "Try again" on the error banner: read the item data and prices again.
+    const tries = shallowRef(0)
+    function retry () { tries.value++; queuePricesFetch() }
     const result = computed(() => {
-      // Prices arrive after the panel first shows.
-      if (!props.item || updatedAt.value === undefined) return
+      // Prices arrive after the panel first shows. Reading tries makes Try again recompute.
+      if (!props.item || updatedAt.value === undefined || tries.value < 0) return
 
       const queryId = getDetailsId(props.item)
       const drops = queryId
@@ -1011,6 +1014,7 @@ export default defineComponent({
       toggle,
       summary,
       result,
+      retry,
       sections,
       keystones,
       pickKeystone,

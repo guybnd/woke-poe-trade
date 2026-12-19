@@ -35,7 +35,7 @@ test('listings: a PoE 2 rare is searched on the PoE 2 trade site and its listing
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(5, SLOW)
-  await expect(panel.locator('.w-pc-foot')).toContainText('5 of 5')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '5')
   // The cheapest first, in exalts; the divine listing last.
   await expect(rows.first()).toContainText('3')
   await expect(rows.first().locator('img[alt="exalted"]').first()).toBeVisible()
@@ -152,7 +152,7 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
   await expect(win).toBeVisible(SLOW)
   // The title bar names the PoE 2 league, and a divine in exalts.
   await expect(win).toContainText(POE2_LEAGUE, SLOW)
-  await expect(win.getByTestId('price-window-div-rate')).toHaveText('404 ex', SLOW)
+  await expect(win.getByTestId('price-window-div-rate')).toHaveText('=404 ex', SLOW)
   await search(panel)
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)
   await panel.locator('button:has(.fa-external-link-alt)').first().click()

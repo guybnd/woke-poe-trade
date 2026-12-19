@@ -50,7 +50,7 @@ for (const style of ['standard', 'poe'] as const) {
     await overlay.boot({ patch: layout(style) })
     await overlay.copyItem('items/unique-carcass-jack-6l.txt')
     const panel = overlay.widget('price-check')
-    await expect(panel.locator('.w-pc-foot')).toContainText('listings', SLOW)
+    await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
     const { l1, l2, facts } = await linesInOrder(panel)
     await expect(l1).toContainText('Carcass Jack')
     await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
@@ -89,7 +89,7 @@ for (const style of ['standard', 'poe'] as const) {
     await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
     await overlay.copyItem(poe2Item('UniqueMageblood'))
     const panel = overlay.widget('price-check')
-    await expect(panel.locator('.w-pc-foot')).toContainText('listings', SLOW)
+    await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
     const { l1, l2 } = await linesInOrder(panel)
     await expect(l1).toContainText('Mageblood')
     await expect(l2).toContainText('Not Catalysed')

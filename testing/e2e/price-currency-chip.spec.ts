@@ -145,7 +145,8 @@ test('only divines on the first pages: later pages load until a chaos listing sh
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   // Pages of ten until r35..r39 arrive: 40 loaded, one search.
-  await expect(panel.locator('.w-pc-foot')).toContainText('40 of 60 listings')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-shown', '40')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '60')
   expect(fetches).toHaveLength(4)
   expect(searches).toHaveLength(1)
   const chip = panel.locator('[data-currency-chip]')

@@ -140,7 +140,8 @@ test('no art to read: the picker, priciest first, no poe.ninja price for rolled 
     const panel = overlay.widget('price-check')
     const picker = panel.getByTestId('unid-picker')
     await expect(picker).toBeVisible()
-    await expect(picker.getByTestId('unid-guess-note')).toHaveCount(0)
+    // The note's line is always there (empty here), so the tiles never move when it fills.
+    await expect(picker.getByTestId('unid-guess-note')).toBeEmpty()
     const tiles = picker.locator('button')
     await expect(tiles).toHaveCount(CRIMSON.length)
     await expect(tiles.nth(0)).toContainText('Thread of Hope')
