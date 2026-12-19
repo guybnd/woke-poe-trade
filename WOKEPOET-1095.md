@@ -1,0 +1,71 @@
+---
+id: WOKEPOET-1095
+title: >-
+  Net worth polish: PoE 2 window tabs, reading states, icon footers, help-card
+  hovers, Per hour tidy, Share in Total
+status: In Progress
+priority: Medium
+effort: L
+assignee: unassigned
+tags:
+  - net-worth
+  - ui
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:17:55.116Z'
+    comment: Created ticket.
+    id: a-2026-12-19t14-17-55-116z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-19T14:17:57.962Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-19t14-17-57-962z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-19T14:17:57.962Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Stat strip (pick "strip" A): you said to use it "for the hover context
+      icon that's always on screen", not the window. Which icon is that? I'm
+      taking it to be the Net worth icon on the dock (its hover card: total,
+      today, per hour, sold today, At Faustus/Priced, run as labelled cells). If
+      you meant something else (for example the Net worth widget pinned on
+      screen), say which. Everything else is being built meanwhile.
+    date: '2026-12-19T14:18:33.546Z'
+    id: c-2026-12-19t14-18-33-546z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T14:18:33.546Z'
+    comment: >-
+      Stat strip (pick "strip" A): you said to use it "for the hover context
+      icon that's always on screen", not the window. Which icon is that? I'm
+      taking it to be the Net worth icon on the dock (its hover card: total,
+      today, per hour, sold today, At Faustus/Priced, run as labelled cells). If
+      you meant something else (for example the Net worth widget pinned on
+      screen), say which. Everything else is being built meanwhile.
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-19T14:17:57.962Z'
+  expiresAt: '2026-12-19T14:47:57.962Z'
+swimlane: require-input
+---
+> **TL;DR:** Build Guy's Net worth polish picks (all A) in both games: PoE 2's views as window tabs, empty/reading states with buttons and progress, footers as icon cues, game-look help cards instead of OS tooltips, a tidier Per hour box, and Share folded into Total (rows stay one line). The stat strip for the always-on Net worth icon's hover card waits on which icon Guy meant.
+
+Pick page: https://claude.ai/artifact/RZsTsaDcR1QpQSGKbSNPpJ
+
+- poe2tabs A: PoE 2 Stash/Listed/Sales -> WTabs, PoE 1 names and order (Holdings, Sales, Listed); Sync now stays in the title bar.
+- states A: empty states carry their button; first read shows progress; re-read shows a thin bar under the summary. Same in Sales, Listed and PoE 2 sync.
+- footers A: icon cues + freshness dot; hint sentences into hovers; all tabs, both games.
+- hovers A: themed help card instead of title= across Net worth.
+- perhour A: Play/Loot behind one chip with a menu; legend inside the time bar; basket as two arrows with the sentence in hover.
+- table A: Share as a hairline bar under Total inside the row's height (never a taller row); 24h coloured from 2%.
+- strip A: on the dock icon's hover card, not the window. Open question: which icon.

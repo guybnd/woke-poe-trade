@@ -1,0 +1,45 @@
+---
+id: WOKEPOET-1097
+title: >-
+  Settings polish: grouped search, row ticks + Undo, clash chips, sidebar
+  switches, changed marks, league chips, one update check
+status: In Progress
+priority: Medium
+effort: L
+assignee: unassigned
+tags: []
+createdBy: Agent
+updatedBy: claude-code@guy-pc
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:18:01.546Z'
+    comment: Created ticket.
+    id: a-2026-12-19t14-18-01-546z
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-19T14:18:03.554Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-19t14-18-03-554z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-19T14:18:03.554Z'
+needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-19T14:18:03.554Z'
+  expiresAt: '2026-12-19T14:48:03.554Z'
+---
+> **TL;DR** Build Guy's seven Settings polish picks (all A) in one PR, PoE 1 and PoE 2.
+
+Picks page: https://claude.ai/artifact/15JMczERVxXNJ2PbFheMKd (all A, no comments).
+
+1. Search: results grouped by page with page icon, matched letters lit, current value, arrow keys + Enter.
+2. Save: tick beside the changed control, Undo in the title bar for the visit (Ctrl Z), no bottom note.
+3. Hotkey clashes: red key cell + "also X ↗" chip that jumps to the other row; no banner sentence.
+4. Sidebar: pressed On/Off button per module row.
+5. Changed marks: gold mark on changed rows, default + Reset in hover.
+6. League: one chip row with + Private, same in setup; language warning one line.
+7. Updates: check only in Install & updates; About links there.
