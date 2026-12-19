@@ -62,7 +62,23 @@ test('disenchant: uniques ranked by dust per chaos, listing counts on request, t
 
   // The gold fee ranking asks what gold is worth.
   await panel.getByRole('button', { name: 'With gold' }).click()
-  await expect(panel.getByText('10k gold is worth')).toBeVisible()
+  await expect(panel.getByRole('button', { name: /^10k gold is worth/ })).toBeVisible()
+  // Filters are chips: click one to type in place (polish pick A).
+  await panel.getByPlaceholder('Unique or base').fill("Speaker's Wreath")
+  const wreath = rows.filter({ hasText: "Speaker's Wreath" })
+  await expect(wreath).toHaveCount(1)
+  await expect(panel.locator('[data-disenchant-count]')).toBeVisible()
+  await panel.getByRole('button', { name: 'Least dust: any' }).click()
+  await panel.getByRole('textbox', { name: 'Least dust' }).fill('50000')
+  await panel.getByRole('textbox', { name: 'Least dust' }).press('Enter')
+  await expect(panel.getByRole('button', { name: 'Least dust: 50,000' })).toBeVisible()
+  // 27,335 dust is under the floor.
+  await expect(wreath).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Least dust: 50,000' }).click()
+  await panel.getByRole('textbox', { name: 'Least dust' }).fill('')
+  await panel.getByRole('textbox', { name: 'Least dust' }).press('Enter')
+  await expect(panel.getByRole('button', { name: 'Least dust: any' })).toBeVisible()
+  await expect(wreath).toHaveCount(1)
   await panel.getByPlaceholder('Unique or base').fill('chainmail')
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Kingsguard')

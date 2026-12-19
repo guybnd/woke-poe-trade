@@ -42,7 +42,8 @@
             <span class="w-trunc">{{ b.name }}</span>
             <span class="ml-auto w-num w-dim text-xs whitespace-nowrap" title="Saved in PoB">{{ statLine(b.stats) }}</span>
           </template>
-          <template #sub="{ item: b }">{{ describe(b) }}</template>
+          <!-- The main skill's gem icon leads the line. -->
+          <template #sub="{ item: b }"><WIcon v-if="b.mainSkill && skillArt(b.mainSkill)" :src="skillArt(b.mainSkill)!" size="sm" title="" class="mr-1" />{{ describe(b) }}</template>
           <template #actions="{ item: b }">
             <!-- Use always on; the rest on hover (WRowActs, the same in every saved list). -->
             <WRowActs>
@@ -63,14 +64,11 @@
         </WEmpty>
       </WPanel>
 
-      <BuildDetail v-if="selectedBuild" ref="detailEl" :config="config" :entry="selectedBuild" :details="details" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
+      <BuildDetail v-if="selectedBuild" ref="detailEl" :config="config" :entry="selectedBuild" :details="details" :read-error="detailsError" @retry="loadDetails(selectedBuild!.relPath)" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
       <BuildCompare v-if="comparing" :config="config" :builds="comparePicks" :a="compareA" :b="compareB"
         @pick="(a, b) => { comparing = { a, b } }" @close="comparing = null" />
       <component :is="BuildTree" v-if="selectedBuild && details && treeAt != null" :specs="treeSpecs" :start="treeAt" :from="treeAt.from" :class-name="poe2 ? details.className : undefined"
         :pin="() => treePin(selectedBuild!.relPath, selectedBuild!.name)" @close="treeAt = null" />
-      <WPanel v-if="selectedBuild && detailsError" size-key="detail" title="Couldn't read the build" width="20rem">
-        <div class="w-down" style="padding: var(--w-pad);">{{ detailsError }}</div>
-      </WPanel>
     </div>
   </Widget>
 </template>
@@ -88,7 +86,7 @@ import { popupAnchor } from '../ui/window-anchor'
 import { inject, computed, shallowRef, watch, defineAsyncComponent, nextTick, useTemplateRef } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WPanel, WField, WButton, WEmpty, WBanner, WSkeleton, openMenu, toast } from '../ui'
+import { WPanel, WField, WButton, WEmpty, WBanner, WSkeleton, WIcon, openMenu, toast } from '../ui'
 import WSortButton from '../ui/WSortButton.vue'
 import WRowActs from '../ui/WRowActs.vue'
 import WSearchField from '../ui/WSearchField.vue'
@@ -116,6 +114,8 @@ import { toggleBuildTree, treeOn } from './tree-toggle'
 import { activeGame } from '../game'
 import { useActiveBuild } from './active'
 import { statLine } from './build-model'
+import { gemArt } from './item-art'
+import { gameIcon } from '../ui/game-icons'
 import { POB_BUILDS_TYPE, buildMatches, describe, groupBuilds, lastBuildList, migratePobWidget, moveBuildRefs, pobApi, sortBuilds, treeHotkeyOf } from './widget'
 import { onSavedOpen } from '../shared/saved-open'
 import type { PobBuildEntry, PobDetails } from './widget'
@@ -173,6 +173,10 @@ const compareB = computed(() => builds.value.find(b => b.relPath === comparing.v
 const comparePicks = computed(() => groupBuilds(builds.value, []).flatMap(g => g.builds))
 const details = shallowRef<PobDetails | null>(null)
 const detailsError = shallowRef('')
+// The main skill's gem art for a list row (PoE 2 by the name PoB 2 spells it).
+function skillArt (name: string): string | undefined {
+  return (poe2 ? gameIcon(name, 'GEM') : gemArt(name)) || undefined
+}
 const importOpen = shallowRef(false)
 const importText = shallowRef('')
 // A pasted build .xml keeps its line breaks (import-paste.ts).

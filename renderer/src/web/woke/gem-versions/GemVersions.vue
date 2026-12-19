@@ -3,10 +3,15 @@
     <button type="button" :class="$style.fold" :aria-expanded="open" @click="open = !open">
       <WFoldCaret :open="open" />
       <span :class="$style.count">{{ versions.length }} versions</span>
-      <template v-if="!open">
-        <span class="w-faint">·</span>
-        <w-price :chaos="low" :divine="divine" /><span class="w-faint">to</span><w-price :chaos="high" :divine="divine" />
-      </template>
+      <!-- Folded (Guy's pick A, 2026-12-20): low, a range bar with a tick where
+           your gem's price sits, high, then your price. -->
+      <span v-if="!open && range" :class="$style.span" data-version-range>
+        <w-price :chaos="range.low" :divine="divine" />
+        <span :class="$style.rbar" :title="rangeTitle" aria-hidden="true"><i v-if="range.at != null" :style="{ left: `${range.at * 100}%` }" data-own-tick /></span>
+        <w-price :chaos="range.high" :divine="divine" />
+        <span v-if="range.own != null" class="w-faint" :class="$style.yours">yours <w-price :chaos="range.own" :divine="divine" /></span>
+        <span class="sr-only">{{ rangeTitle }}</span>
+      </span>
     </button>
     <table v-if="open" :class="$style.table">
       <thead>
@@ -15,26 +20,28 @@
           <th :class="$style.r">Clean</th>
           <th :class="$style.r">Corrupted</th>
           <th v-if="hasVaal" :class="$style.r">Vaal</th>
-          <th :class="$style.r">{{ hasOwnPrice ? 'vs yours' : '' }}</th>
+          <!-- Only the difference from your gem: the head names it on hover. -->
+          <th :class="$style.r" :title="hasOwnPrice ? 'vs yours: the row\'s best price minus your gem\'s' : undefined" :aria-label="hasOwnPrice ? 'vs yours' : undefined" />
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r of rows" :key="`${r.level}/${r.quality}`" :class="{ [$style.newLevel]: r.firstOfLevel }" :data-version-row="`${r.level}/${r.quality}`">
-          <td :class="$style.lq">{{ r.level }}/{{ r.quality }}</td>
+        <!-- Your row: the gold edge of a picked row. The version you searched:
+             the gold box. Both words stay on hover and for screen readers. -->
+        <tr v-for="r of rows" :key="`${r.level}/${r.quality}`" :class="{ [$style.newLevel]: r.firstOfLevel, [$style.ownRow]: r.own }"
+          :data-version-row="`${r.level}/${r.quality}`" :data-own="r.own || undefined" :data-searched="rowSearched(r) || undefined">
+          <td :class="$style.lq" :title="lqTitle(r)" :aria-label="lqTitle(r) ? `${r.level}/${r.quality}, ${lqTitle(r)}` : undefined">{{ r.level }}/{{ r.quality }}</td>
           <template v-for="col of cols" :key="col">
             <WItemRow v-if="r[col]" as="td" :item="tipOf(r[col]!)" :art="false" action="pick"
-              :class="[$style.cell, $style[col], { [$style.own]: r[col]!.own, [$style.on]: isSearched(r[col]!) }]"
+              :class="[$style.cell, $style[col], { [$style.own]: r[col]!.own }]"
               :data-version="rowKey(r[col]!)"
               :aria-current="isSearched(r[col]!) ? 'true' : undefined"
               @pick="search(r[col]!)">
-              <w-price :chaos="r[col]!.chaos" :divine="divine" />
+              <span :class="{ [$style.on]: isSearched(r[col]!) }"><w-price :chaos="r[col]!.chaos" :divine="divine" /></span>
             </WItemRow>
-            <td v-else :class="[$style.r, $style.none]">–</td>
+            <td v-else :class="$style.none" />
           </template>
           <td :class="[$style.r, $style.note]">
-            <span v-if="rowSearched(r)" :class="$style.mark">searched</span>
-            <span v-else-if="r.own" class="w-dim">yours</span>
-            <span v-else-if="r.delta != null" :class="r.delta > 0 ? 'w-up' : r.delta < 0 ? 'w-down' : 'w-faint'">{{ signed(r.delta) }}</span>
+            <span v-if="!r.own && r.delta != null" :class="r.delta > 0 ? 'w-up' : r.delta < 0 ? 'w-down' : 'w-faint'">{{ signed(r.delta) }}</span>
           </td>
         </tr>
       </tbody>
@@ -52,7 +59,7 @@ import WItemRow from '@/web/woke/ui/WItemRow.vue'
 import type { ItemTipRef } from '@/web/woke/ui/tooltip/item-tip'
 import { versionFilters, type GemForms, type GemVersion } from './versions'
 import { useGemVersions } from './useVersions'
-import { versionRows, type VersionRow } from './table'
+import { versionRange, versionRows, type VersionRow } from './table'
 import { formatChaos, formatSigned } from '../ui/format'
 import { gemVersionsOpen as open } from './open'
 import { rawClone } from '@/web/woke/raw-clone'
@@ -80,8 +87,19 @@ function rowSearched (r: VersionRow): boolean {
   return [r.clean, r.corrupted, r.vaal].some(v => v != null && isSearched(v))
 }
 
-const low = computed(() => Math.min(...versions.value.map(v => v.chaos)))
-const high = computed(() => Math.max(...versions.value.map(v => v.chaos)))
+const range = computed(() => versionRange(versions.value))
+const rangeTitle = computed(() => {
+  const r = range.value
+  if (!r) return ''
+  const span = `${formatChaos(r.low, divine.value)} to ${formatChaos(r.high, divine.value)}`
+  return r.own != null ? `${span}, yours ${formatChaos(r.own, divine.value)}` : span
+})
+
+// The words the marks stand for, on hover and for screen readers.
+function lqTitle (r: VersionRow): string | undefined {
+  const words = [r.own ? 'yours' : '', rowSearched(r) ? 'searched' : ''].filter(Boolean)
+  return words.length ? words.join(', ') : undefined
+}
 
 // The version as poe.ninja lists it, for its tooltip and item menu; the
 // click's meaning goes at the bottom of the tooltip.
@@ -167,8 +185,15 @@ function search (v: GemVersion) {
 .table td.cell:hover { background: var(--w-chip-ground); box-shadow: inset 0 0 0 1px var(--w-line-strong); }
 .corrupted, .vaal { color: var(--w-mod-corrupted); }
 .none { color: var(--w-faint); opacity: 0.5; }
-.table td.own, .table td.own:hover { box-shadow: inset 0 0 0 1px var(--w-gold-hi); color: var(--w-gold-hi); }
-.table td.on { background: var(--w-accent-soft); }
+.span { display: inline-flex; align-items: center; gap: 6px; }
+/* The range bar: low to high, a lit tick where your gem sits. */
+.rbar { position: relative; display: block; width: 72px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #3d3220, #8a6d36); }
+.rbar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--w-gold-hi); box-shadow: 0 0 4px var(--w-accent); }
+.yours { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); }
+/* Your row: the gold edge of a picked row. */
+.table tr.ownRow td.lq { box-shadow: inset 2px 0 0 var(--w-accent); color: var(--w-gold-hi); }
+.table td.own { color: var(--w-gold-hi); }
+/* The version you searched: the gold box (as on Craft's tiers). */
+.on { display: inline-flex; padding: 0 4px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--w-frame-hi); background: rgba(212, 166, 74, 0.12); color: var(--w-gold-hi); }
 .note { font-size: var(--w-fs-xs); white-space: nowrap; }
-.mark { color: var(--w-gold-hi); }
 </style>

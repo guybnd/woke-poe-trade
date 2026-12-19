@@ -1,6 +1,6 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <WPanel ref="panel" :title="config.wmTitle || 'Disenchant'" icon="/images/dust.png" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="40rem" resizable>
+    <WPanel ref="panel" data-disenchant :title="config.wmTitle || 'Disenchant'" icon="/images/dust.png" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="40rem" resizable>
       <template #toolbar>
         <WSegmented :model-value="config.mode" :options="RANK_MODES" @update:model-value="pickMode" />
         <WField v-model="text" type="search" placeholder="Unique or base" icon="fas fa-search" style="width: 10rem;" />
@@ -13,22 +13,28 @@
         </WButton>
         <WInfo class="ml-auto" :text="INFO" />
       </template>
+      <template #actions>
+        <span v-if="snapshot" class="w-count" :title="countTitle" data-disenchant-count>{{ ranked.length.toLocaleString('en-US') }}</span>
+      </template>
       <template #meta>
         <span class="flex flex-wrap gap-2 items-center">
-          <span>Dust at least</span>
-          <WField :model-value="config.minDust" type="number" style="width: 6rem;" aria-label="Least dust" @update:model-value="v => config.minDust = Math.max(0, Number(v) || 0)" />
-          <span>Price up to</span>
-          <WField :model-value="config.maxChaos ?? ''" type="number" suffix="c" style="width: 5rem;" aria-label="Highest price in chaos" @update:model-value="v => config.maxChaos = optional(v)" />
-          <span>Gold fee up to</span>
-          <WField :model-value="config.maxGold ?? ''" type="number" style="width: 5.5rem;" aria-label="Highest gold fee" @update:model-value="v => config.maxGold = optional(v)" />
-          <template v-if="config.mode === 'total-cost'">
-            <span>10k gold is worth</span>
-            <WField :model-value="config.goldChaosPer10k" type="number" suffix="c" style="width: 4.5rem;" aria-label="Chaos per 10,000 gold" @update:model-value="v => config.goldChaosPer10k = Math.max(0, Number(v) || 0)" />
-          </template>
+          <DustFilterChip :value="config.minDust" kind="floor" :icon="DUST" sign="≥" label="Least dust" @update="v => config.minDust = v ?? 0" />
+          <DustFilterChip :value="config.maxChaos" kind="limit" :icon="CHAOS" sign="≤" label="Highest price in chaos" @update="v => config.maxChaos = v" />
+          <DustFilterChip :value="config.maxGold" kind="limit" :icon="GOLD" sign="≤" label="Highest gold fee" @update="v => config.maxGold = v" />
+          <DustFilterChip v-if="config.mode === 'total-cost'" :value="config.goldChaosPer10k" kind="floor" always :icon="GOLD" sign="10k =" label="10k gold is worth, in chaos" @update="v => config.goldChaosPer10k = v ?? 0">
+            <template #after><WIcon :src="CHAOS" title="10k gold is worth, in chaos" /></template>
+          </DustFilterChip>
         </span>
       </template>
+      <template v-if="listingsError" #banner>
+        <WBanner>
+          Listing count failed: {{ listingsError }}
+          <template #actions>
+            <WButton size="sm" icon="fas fa-redo" :disabled="!league || listingsLoading" @click="countListings">Try again</WButton>
+          </template>
+        </WBanner>
+      </template>
 
-      <div v-if="listingsError" class="w-down" :class="$style.note">Couldn't count listings: {{ listingsError }}</div>
       <WSkeleton v-if="!snapshot" :rows="8" />
       <WEmpty v-else-if="!uniques.length" icon="fas fa-hammer" :art="{ currency: 'dust' }">The item data has no dust values, so there's nothing to rank.</WEmpty>
       <WEmpty v-else-if="!allRows.length" icon="fas fa-hammer" :art="{ currency: 'dust' }">poe.ninja has no unique prices for {{ league }} yet.</WEmpty>
@@ -37,9 +43,9 @@
         <div class="w-row w-row--head" :class="[$style.grid, { [$style.withCounts]: counts }]">
           <span>Unique</span>
           <span class="text-right">Price</span>
-          <span class="text-right" title="Dust at item level 84, at the quality shown">Dust</span>
+          <span class="text-right"><WIcon :src="DUST" title="Dust at item level 84, at the quality shown" /><span class="sr-only">Dust</span></span>
           <span class="text-right w-accent" :title="modeTitle">{{ modeLabel }}</span>
-          <span class="text-right" title="Gold the trade site charges to buy it">Gold</span>
+          <span class="text-right"><WIcon :src="GOLD" title="Gold the trade site charges to buy it" /><span class="sr-only">Gold</span></span>
           <span v-if="counts" class="text-right" title="Listings on poe.ninja when you counted">Listed</span>
           <span />
         </div>
@@ -65,9 +71,8 @@
         </div>
       </template>
 
-      <template #footer>
-        <span class="w-faint text-xs">{{ footer }}</span>
-        <WButton v-if="boughtSet.size" size="sm" variant="ghost" class="ml-auto" @click="clearBought">Clear {{ boughtSet.size }} ticked</WButton>
+      <template v-if="boughtSet.size" #footer>
+        <WButton size="sm" variant="ghost" class="ml-auto" @click="clearBought">Clear {{ boughtSet.size }} ticked</WButton>
       </template>
     </WPanel>
   </Widget>
@@ -80,7 +85,9 @@ import Widget from '@/web/overlay/Widget.vue'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WChip, WEmpty, WField, WInfo, WPanel, WPrice, WSegmented, WSkeleton, agoPhrase, openMenu, toast, vItemTip } from '../ui'
+import { WBanner, WButton, WChip, WEmpty, WField, WIcon, WInfo, WPanel, WPrice, WSegmented, WSkeleton, agoPhrase, openMenu, toast, vItemTip } from '../ui'
+import { CURRENCY_ICONS } from '../ui/game-icons'
+import DustFilterChip from './DustFilterChip.vue'
 import { copyText } from '../ui/copy'
 import { popupAnchor } from '../ui/window-anchor'
 import { usePriceIndex } from '../market/price-index'
@@ -150,9 +157,9 @@ const missing = computed(() => {
   for (const name of cheapestPrices(snapshot.value.items).keys()) if (!known.has(name)) n++
   return n
 })
-const footer = computed(() => {
-  if (!snapshot.value) return 'Waiting for poe.ninja prices.'
-  const parts = [`${ranked.value.length} of ${allRows.value.length} uniques`]
+// The title bar's count badge; the rest in its hover.
+const countTitle = computed(() => {
+  const parts = [`${ranked.value.length.toLocaleString('en-US')} of ${allRows.value.length.toLocaleString('en-US')} uniques`]
   if (missing.value) parts.push(`${missing.value} with no dust information`)
   return parts.join(' · ')
 })
@@ -208,16 +215,19 @@ function rowMenu (e: MouseEvent, r: DustRow) {
   ])
 }
 
-function optional (v: string | number): number | null {
-  const n = Number(v)
-  return v === '' || !Number.isFinite(n) || n <= 0 ? null : n
-}
+// The filter chips' art: dust, the chaos orb (the game's own, PoE 1) and gold.
+const DUST = CURRENCY_ICONS.dust
+const CHAOS = CURRENCY_ICONS.chaos
+const GOLD = '/images/gold.png'
 function amount (n: number) {
   return Math.round(n).toLocaleString('en-US')
 }
 </script>
 
 <style module>
+/* The gold coins sit small in their art's frame: grown in place (no layout
+   change) so they read as coins at 16px in the chips and the column head. */
+:global([data-disenchant] img.w-game-icon[src="/images/gold.png"]) { transform: scale(1.6); }
 .grid { grid-template-columns: minmax(0, 1fr) 58px 64px 72px 52px 56px; }
 .grid.withCounts { grid-template-columns: minmax(0, 1fr) 58px 64px 72px 52px 44px 56px; }
 .named { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }

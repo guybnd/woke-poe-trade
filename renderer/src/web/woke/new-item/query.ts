@@ -93,6 +93,11 @@ export function newItemNote (q: NewItemQuery): string {
   return 'New item. Searched by name only. Mod filters come with the next item data update.'
 }
 
+// The note's chip: a few words, with the whole note in its hover.
+export function newItemNoteShort (q: NewItemQuery): string {
+  return q.transfigured ? 'No price yet' : 'Searched by name'
+}
+
 function queryFields (q: NewItemQuery) {
   const misc = {
     ...(q.foulborn ? { foulborn_item: { option: 'true' } } : {}),

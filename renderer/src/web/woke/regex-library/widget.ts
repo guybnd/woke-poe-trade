@@ -1,11 +1,11 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
-import { groupByCategory, importList, matchesQuery, nextId, str, strList } from '../shared/library'
+import { GAME_PATCH, MAX_SEARCH_LENGTH, groupByCategory, importList, matchesQuery, nextId, str, strList } from '../shared/library'
 
 export { groupByCategory } from '../shared/library'
 
 export const REGEX_LIBRARY_TYPE = 'woke-regex-library'
 
-export { MAX_SEARCH_LENGTH, GAME_PATCH } from '../shared/library'
+export { MAX_SEARCH_LENGTH, GAME_PATCH }
 
 export interface RegexEntry {
   id: number
@@ -120,6 +120,31 @@ export function effectiveText (entry: { text: string, negate?: boolean }): strin
   if (!entry.negate || !canNegate(t)) return entry.text
   const inner = t.startsWith('"') ? t.slice(1, -1) : t
   return inner.startsWith('!') ? `"${inner}"` : `"!${inner}"`
+}
+
+/** From this length a row shows a thin meter under its string (Guy's pick A, 2026-12-19). */
+export const LENGTH_METER_FROM = 200
+
+/** A row's markers (Guy's pick A, 2026-12-19): each a chip explained by its hover. */
+export interface RowMarks {
+  /** The patch it was saved in, when that isn't the game's: the clock chip. */
+  oldPatch: string | null
+  /** The string as it goes into the stash search (effectiveText). */
+  length: number
+  /** Past the game's limit (MAX_SEARCH_LENGTH): the red scissors chip. */
+  tooLong: boolean
+  /** The meter's fill, 0 to 1 of the limit, from LENGTH_METER_FROM on; null below it. */
+  meter: number | null
+}
+
+export function rowMarks (entry: { text: string, negate?: boolean, patch?: string }, gamePatch = GAME_PATCH): RowMarks {
+  const length = effectiveText(entry).length
+  return {
+    oldPatch: entry.patch && entry.patch !== gamePatch ? entry.patch : null,
+    length,
+    tooLong: length > MAX_SEARCH_LENGTH,
+    meter: length >= LENGTH_METER_FROM ? Math.min(1, length / MAX_SEARCH_LENGTH) : null
+  }
 }
 
 export function matchesFilter (entry: RegexEntry, filter: string): boolean {

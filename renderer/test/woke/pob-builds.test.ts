@@ -1,7 +1,7 @@
 // Reading items and notes from a PoB build for the build detail panel.
 import { beforeAll, describe, it, expect } from 'vitest'
 import { parseBuild, parseItemText } from '../../../main/src/woke/pob-parse'
-import { allLinkGroups, buildDps, buildFacts, chainGems, gearChange, gearLayout, gemChange, itemBase, nextSet, loadoutOf, noteRuns, pickStage, relevantGems, shortNumber, stageOf, statLine, treeAfter, treeAhead, treeStep, pointsBy } from '@/web/woke/pob-builds/build-model'
+import { RES_CAP, statCellsOf, allLinkGroups, buildDps, buildFacts, chainGems, gearChange, gearLayout, gemChange, itemBase, nextSet, loadoutOf, noteRuns, pickStage, relevantGems, shortNumber, stageOf, statLine, treeAfter, treeAhead, treeStep, pointsBy } from '@/web/woke/pob-builds/build-model'
 import { moveBuildPins, treePin } from '@/web/woke/pob-builds/build-pins'
 import type { Pin } from '@/web/woke/pins/pins'
 import { gemWhere, gemsReady, nextGems } from '@/web/woke/pob-builds/gems'
@@ -404,8 +404,22 @@ describe('saved stats', () => {
     expect(d.stats).toEqual({ Life: 4145, FullDPS: 5604073.8, MinionTotalDPS: 24000000 })
   })
 
+  it('colours the stat strip: Life, ES and each resist in its colour, labelled (PoE 1 and PoE 2 stats)', () => {
+    const cells = statCellsOf({ FullDPS: 2410000, Life: 5210, EnergyShield: 312, TotalEHP: 9800, FireResist: 76, ColdResist: 75, LightningResist: 61 })
+    expect(cells.map(c => c.label)).toEqual(['DPS', 'Life', 'ES', 'EHP', 'Resists'])
+    expect(cells.find(c => c.label === 'Life')).toMatchObject({ value: '5,210', ele: 'life' })
+    expect(cells.find(c => c.label === 'ES')).toMatchObject({ ele: 'es' })
+    const res = cells.find(c => c.label === 'Resists')!.res!
+    expect(res.map(r => r.ele)).toEqual(['fire', 'cold', 'lightning'])
+    // The short one is the one under the cap.
+    expect(res.filter(r => r.value < RES_CAP).map(r => r.name)).toEqual(['Lightning'])
+    // A PoE 2 build: ES only, no resists saved.
+    expect(statCellsOf({ CombinedDPS: 51000, EnergyShield: 4100, TotalEHP: 12000 }).map(c => c.label)).toEqual(['DPS', 'ES', 'EHP'])
+    expect(statCellsOf(undefined)).toEqual([])
+  })
+
   it('says damage and EHP on one line', () => {
-    expect(statLine({ FullDPS: 5604073.8, CombinedDPS: 1120814.8, TotalEHP: 63487 })).toBe('5.6M · 63k EHP')
+    expect(statLine({ FullDPS: 5604073.8, CombinedDPS: 1120814.8, TotalEHP: 63487 })).toBe('5.6M DPS · 63k EHP')
     expect(statLine({ CombinedDPS: 0, TotalEHP: 433761 })).toBe('434k EHP')
     expect(statLine({})).toBe('')
     expect(statLine(undefined)).toBe('')

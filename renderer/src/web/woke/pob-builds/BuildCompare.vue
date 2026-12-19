@@ -14,8 +14,9 @@
 
     <WEmpty v-if="!a || !b" icon="fas fa-balance-scale">Pick two builds to compare.</WEmpty>
     <WEmpty v-else-if="a === b" icon="fas fa-balance-scale">That's the same build twice. Pick another.</WEmpty>
-    <WEmpty v-else-if="error" icon="fas fa-exclamation-triangle">{{ error }}</WEmpty>
-    <WEmpty v-else-if="!result" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
+    <WEmpty v-else-if="error" icon="fas fa-exclamation-triangle">{{ error }}<template #actions><WButton size="sm" @click="compare">Try again</WButton></template></WEmpty>
+    <!-- Loading: grey rows in the table's shape, so nothing jumps when it lands. -->
+    <div v-else-if="!result" :class="$style.body" data-compare-loading><WSkeleton :rows="7" /></div>
     <div v-else :class="$style.body">
       <template v-if="result.stats.length">
         <div :class="$style.heading">Numbers saved in PoB</div>
@@ -51,12 +52,29 @@
 
       <template v-if="result.gemsOnlyA.length || result.gemsOnlyB.length">
         <div :class="$style.heading">Skill gems in only one build</div>
-        <div v-if="result.gemsOnlyA.length"><span class="w-dim">Only in {{ a.name }}: </span><span class="w-rarity-gem">{{ result.gemsOnlyA.join(', ') }}</span></div>
-        <div v-if="result.gemsOnlyB.length"><span class="w-dim">Only in {{ b.name }}: </span><span class="w-rarity-gem">{{ result.gemsOnlyB.join(', ') }}</span></div>
+        <!-- Two columns under the build names, each gem with its icon and the game's gem tooltip. -->
+        <div :class="[$style.row, $style.head]">
+          <span />
+          <span class="w-trunc" :title="a.name">{{ a.name }}</span>
+          <span class="w-trunc" :title="b.name">{{ b.name }}</span>
+          <span />
+        </div>
+        <div :class="[$style.row, $style.gems]" data-compare-gems>
+          <span class="w-dim">Only in it</span>
+          <span :class="$style.gemCol" data-compare-gems-a><GemName v-for="g in result.gemsOnlyA" :key="g" :name="g" size="sm" /></span>
+          <span :class="$style.gemCol" data-compare-gems-b><GemName v-for="g in result.gemsOnlyB" :key="g" :name="g" size="sm" /></span>
+          <span />
+        </div>
       </template>
 
       <div :class="$style.heading">Passive tree</div>
-      <div>{{ treeSentence(result, a.name, b.name) }}</div>
+      <div v-if="result.treeOnlyA || result.treeOnlyB" :class="$style.row" data-compare-tree :title="treeSentence(result, a.name, b.name)">
+        <span class="w-dim">Points only in it</span>
+        <span class="w-num">{{ result.treeOnlyA }}</span>
+        <span class="w-num">{{ result.treeOnlyB }}</span>
+        <span />
+      </div>
+      <div v-else>{{ treeSentence(result, a.name, b.name) }}</div>
       <div v-if="result.stats.length" class="pt-2"><WInfo text="Numbers are as PoB saved them, for the set each build was saved on." /></div>
     </div>
   </WPanel>
@@ -64,7 +82,8 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { WEmpty, WInfo, WPanel, WSelect } from '../ui'
+import { WButton, WEmpty, WInfo, WPanel, WSelect, WSkeleton } from '../ui'
+import GemName from './GemName.vue'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { compareBuilds, treeSentence } from './compare-builds'
 import { loadPassiveTree } from './passive-tree'
@@ -158,6 +177,8 @@ function rarity (item: PobItem | null) {
   padding: 2px 0;
   border-bottom: 1px solid var(--w-line-soft);
 }
+.gems { align-items: start; }
+.gemCol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .heading {
   padding: 10px 0 2px;
   font-size: var(--w-fs-caps);
