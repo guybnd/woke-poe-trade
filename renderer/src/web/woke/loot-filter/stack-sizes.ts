@@ -3,6 +3,9 @@
 // classes). Newer items are missing: they count as DEFAULT_STACK.
 // Regenerate rather than edit by hand.
 
+import { isPoe2Loot } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
+
 export const DEFAULT_STACK = 10
 
 const BY_SIZE: Record<number, string[]> = {
@@ -24,6 +27,9 @@ const BY_SIZE: Record<number, string[]> = {
 let index: Map<string, number> | null = null
 
 export function fullStack (name: string): number {
+  // PoE 2's own (loot-numbers2.ts): the table is PoE 1's.
+  const own = isPoe2Loot() ? (POE2_LOOT.stacks as Readonly<Record<string, number>>)[name] : undefined
+  if (own) return own
   if (!index) index = new Map(Object.entries(BY_SIZE).flatMap(([n, names]) => names.map(x => [x, Number(n)] as const)))
   return index.get(name) ?? DEFAULT_STACK
 }

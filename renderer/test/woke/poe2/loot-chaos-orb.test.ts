@@ -8,6 +8,7 @@ import { POE2_LOOT } from '@/web/woke/loot-filter/loot-numbers2'
 import { defaultCurrency, divReset, rulerSmallMult, scaled, slotMult, stepStarts } from '@/web/woke/loot-filter/currency-weights'
 import { basePrice } from '@/web/woke/loot-filter/economy'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
+import { fullStack } from '@/web/woke/loot-filter/stack-sizes'
 
 afterEach(() => { lootGame.value = 'poe1' })
 
@@ -46,6 +47,14 @@ describe('PoE 2 Loot tab in chaos', () => {
     expect(rulerSmallMult('uniqplain', 4)).toBe(slotMult(4))
     lootGame.value = 'poe1'
     expect(rulerSmallMult('currency', 4)).toBe(slotMult(4))
+  })
+
+  it('Verisium stacks to 1000 in PoE 2, so its steps reach big piles', () => {
+    lootGame.value = 'poe2'
+    expect(fullStack('Verisium')).toBe(1000)
+    expect(fullStack('Exalted Orb')).toBe(10)
+    lootGame.value = 'poe1'
+    expect(fullStack('Verisium')).toBe(10)
   })
 
   it('other loot keeps where it was: Normal from 0.1c a slot at Strict, 0.2c at Very strict', () => {
