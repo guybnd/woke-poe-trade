@@ -103,6 +103,9 @@ test('currency: in the window, the cached price reads per divine with Divines pi
   const pick = async (unit: string) => {
     await verdictPrice.click({ button: 'right' })
     await overlay.page.getByRole('menu').getByRole('menuitemradio', { name: unit }).click()
+    // The menu stays open on a switch: Esc closes it.
+    await overlay.page.keyboard.press('Escape')
+    await expect(overlay.page.getByRole('menu')).toHaveCount(0)
   }
   await pick('Divines')
   await expect(verdictPrice).toHaveText('180 per div')
