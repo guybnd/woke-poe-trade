@@ -1,12 +1,12 @@
 <template>
   <span :class="$style.keys">
-    <kbd v-for="k in parts" :key="k" class="w-kbd" :class="$style.kbd"><span v-if="isWheelKey(k)" :class="$style.glyph" v-html="WHEEL_GLYPH" />{{ k }}</kbd>
+    <kbd v-for="k in parts" :key="k" class="w-kbd" :class="$style.kbd" :aria-label="keyCapName(k)"><span v-if="isWheelKey(k)" :class="$style.glyph" v-html="WHEEL_GLYPH" />{{ keyCap(k) }}</kbd>
   </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { hotkeyParts } from './key-label'
+import { hotkeyParts, keyCap, keyCapName } from './key-label'
 import { WHEEL_GLYPH, isWheelKey } from './mouse-glyph'
 
 // Accepts APT shortcut strings such as "Alt + M" or "Ctrl + Shift + F".

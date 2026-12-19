@@ -40,6 +40,10 @@
             <span class="w-dim">Sort</span>
             <WSelect :model-value="sortBy" :options="SORT_OPTIONS" title="Order the list by what each mod adds to a map"
               @update:model-value="sortBy = $event as SortKey" />
+            <template v-if="bonusFailed && !mapBonusData">
+              <span :class="$style.failPill" data-testid="map-bonus-failed" title="The file with what each mod adds to a map didn't load"><i class="fas fa-exclamation-triangle" /> No reward numbers</span>
+              <WButton size="sm" icon="fas fa-redo" @click="retryBonuses">Try again</WButton>
+            </template>
             <span class="flex-1" />
             <WButton v-if="wantable.length" size="sm" icon="fas fa-check" :title="WANT_ALL_TIP" @click="wantAll">
               Want all {{ wantable.length }} with {{ BONUS_LABEL[sortBy as BonusKey].toLowerCase() }}
@@ -49,20 +53,35 @@
           <div v-if="t17Kept" class="w-warn text-xs w-full">T17 picks are kept but left out of the search. Checking a T17 map still flags them.</div>
         </div>
         <div :class="$style.list" class="w-scroll">
+          <!-- What each mod adds, in columns under the game's art (Guy's pick A,
+               map mods polish 2026-12-19): the numbers line up row to row. -->
+          <div v-if="showColumns" :class="[$style.row, $style.colHead]" data-testid="map-mods-columns">
+            <span class="w-rate" :class="$style.ghost" />
+            <span class="flex-1 min-w-0 w-faint">Mod</span>
+            <span :class="$style.nums">
+              <span v-for="c in NUM_COLS" :key="c" :class="$style.num"><WIcon v-bind="bonusIcon(c, BONUS_LABEL[c])" size="sm" /></span>
+              <span :class="[$style.num, $style.moreCol]" class="w-faint" title="More currency, maps, threads, div cards or scarabs from a T17 mod">More</span>
+            </span>
+            <span :class="$style.tokCol" class="w-faint" title="What the stash search types for the mod">Search</span>
+          </div>
           <template v-for="row in visible" :key="row.kind === 'head' ? `head:${row.rating}` : row.matcher">
             <div v-if="row.kind === 'head'" :class="[$style.groupHead, $style[row.rating]]">{{ RATE_HEAD[row.rating] }} · {{ row.count }}</div>
             <div v-else :class="$style.row">
               <WRateChip :rating="ratings[row.matcher] ?? 'ok'" :save-to="profile.name" @rate="setRating(row.matcher, $event)" />
-              <span v-mod-tip="{ head: modHead(row.matcher), text: row.matcher, notes: [bonusRows[row.matcher]?.tip] }" class="flex-1 min-w-0" :class="{ 'w-dim': !ratings[row.matcher] }">
+              <span v-mod-tip="{ head: modHead(row.matcher), text: row.matcher, notes: [bonusRows[row.matcher]?.tip] }" class="flex-1 min-w-0" :class="[$style.modText, { 'w-dim': !ratings[row.matcher] }]">
                 {{ row.matcher }}<span v-if="mode === 'maps' && t17.has(row.matcher)" :class="$style.t17">T17</span>
               </span>
-              <span v-if="bonusRows[row.matcher]" :class="$style.bonus" :title="bonusRows[row.matcher].tip">
-                <span class="w-num"><span class="w-faint">Drops</span> {{ bonusRows[row.matcher].b.d }} <span class="w-faint">Rarity</span> {{ bonusRows[row.matcher].b.r }} <span class="w-faint">Pack</span> {{ bonusRows[row.matcher].b.p }}</span>
-                <span v-for="x in bonusRows[row.matcher].b.more" :key="x.kind" :class="$style.more">{{ x.t17 ? 'T17 ' : '' }}+{{ x.pct }}% {{ MORE_LABEL[x.kind] }}</span>
+              <!-- Few nodes a row: the list holds up to 200 rows (DOM node budget). -->
+              <span v-if="showColumns && bonusRows[row.matcher]" :class="$style.nums">
+                <span class="w-num" :class="$style.num" data-bonus="d" :style="{ opacity: shade('d', bonusRows[row.matcher].b.d) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.d }}</span>
+                <span class="w-num" :class="$style.num" data-bonus="r" :style="{ opacity: shade('r', bonusRows[row.matcher].b.r) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.r }}</span>
+                <span class="w-num" :class="$style.num" data-bonus="p" :style="{ opacity: shade('p', bonusRows[row.matcher].b.p) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.p }}</span>
+                <span class="w-num" :class="[$style.num, $style.moreCol, { 'w-faint': !moreShown(bonusRows[row.matcher].b) }]" :title="moreTitle(bonusRows[row.matcher].b)" data-bonus="more"><WIcon
+                  v-if="moreShown(bonusRows[row.matcher].b)" v-bind="bonusIcon(moreShown(bonusRows[row.matcher].b)!.kind, MORE_LABEL[moreShown(bonusRows[row.matcher].b)!.kind])" size="sm" />{{ moreShown(bonusRows[row.matcher].b) ? `+${moreShown(bonusRows[row.matcher].b)!.pct}` : '·' }}</span>
               </span>
-              <span v-if="regex.tokens[row.matcher]" :class="$style.cost"
-                :title="`Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters`">{{ regex.tokens[row.matcher] }}</span>
-              <span v-else-if="regex.dropped.includes(row.matcher)" class="w-warn text-xs" title="Left out to fit the search">trimmed</span>
+              <span v-else-if="showColumns" :class="$style.nums" title="This mod adds none of these" />
+              <span :class="[$style.tokCol, regex.tokens[row.matcher] ? $style.cost : regex.dropped.includes(row.matcher) ? 'w-warn text-xs' : '']"
+                :title="regex.tokens[row.matcher] ? `Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters` : regex.dropped.includes(row.matcher) ? 'Left out to fit the search' : undefined">{{ regex.tokens[row.matcher] || (regex.dropped.includes(row.matcher) ? 'trimmed' : '') }}</span>
             </div>
           </template>
           <WNoMatch v-if="!visible.length && search.trim()" :query="search" @clear="search = ''" />
@@ -73,82 +92,44 @@
 
       <!-- Right: the search you take into the game, then what you want from a map. -->
       <div :class="$style.right" class="w-scroll">
-        <section :class="$style.pane" data-testid="map-stash-search">
-          <span class="w-group-label" style="padding: 0;">Stash search</span>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="w-dim">Lights up</span>
-            <WSegmented :model-value="tabOptions.highlight" :options="HIGHLIGHT_OPTIONS"
-              title="Which maps the search lights up in the stash"
-              @update:model-value="setSearchOption(profile, mode, { highlight: $event as 'good' | 'bad' })" />
-          </div>
-          <code :class="[$style.regex, { 'w-dim': !regex.text }]" :title="regex.text">{{ regex.text || emptyText }}</code>
-          <div :class="$style.meter">
-            <span :class="$style.bar"><span :class="{ [$style.over]: regex.tooLong }" :style="{ width: meterWidth }" /></span>
-            <span class="w-num" :class="regex.tooLong ? 'w-down' : 'w-dim'">{{ regex.length }} / {{ MAX_SEARCH_LENGTH }}</span>
-          </div>
-          <div v-if="regex.tooLong" class="w-down text-xs">Too long by {{ regex.length - MAX_SEARCH_LENGTH }}. Biggest: {{ costliest }}</div>
-          <div v-else-if="regex.dropped.length" class="w-warn text-xs" :title="regex.dropped.join('\n')">
-            Left out {{ regex.dropped.length }} to fit: {{ regex.dropped.slice(0, 3).join(', ') }}{{ regex.dropped.length > 3 ? '…' : '' }}
-          </div>
-          <div v-if="regex.missing.length" class="w-warn text-xs">No unique text found for: {{ regex.missing.join(', ') }}</div>
+        <MapSearchCard data-testid="map-stash-search" :text="regex.text" :length="regex.length" :too-long="regex.tooLong"
+          :dropped="regex.dropped" :missing="regex.missing" :tokens="regex.tokens"
+          :highlight="tabOptions.highlight" :highlight-options="HIGHLIGHT_OPTIONS" highlight-title="Which maps the search lights up in the stash"
+          :auto-trim="tabOptions.autoTrim" trim-title="When the search is too long, leave out wanted mods first, then avoided mods that aren't in a preset, longest first"
+          :empty-text="emptyText" :library="LIBRARY_NAME[mode]" :default-name="`${LIBRARY_NAME[mode]}: ${profile.name || 'Unnamed'}`"
+          :paste-key="mode === 'maps' ? config.regexHotkey : null"
+          @highlight="setSearchOption(profile, mode, { highlight: $event })"
+          @trim="setSearchOption(profile, mode, { autoTrim: $event })"
+          @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
 
-          <template v-if="naming">
-            <form :class="$style.savebox" data-layout-ok="the name box wraps its buttons to a second line on a narrow pane (flex-wrap)" @submit.prevent="confirmSave">
-              <span class="text-xs w-accent">{{ existingName ? 'Rename' : target ? 'Overwrite' : 'Save as' }}</span>
-              <WField ref="nameField" v-model="saveName" :clear-on-esc="false" :class="$style.saveName" label="Name in the Regex library" />
-              <button v-if="!existingName && saves.length" type="button" :class="$style.pickBtn" class="w-focusable"
-                :aria-expanded="pickOpen" title="Pick a saved search to overwrite" aria-label="Saved searches"
-                @click="pickOpen = !pickOpen"><i class="fas" :class="pickOpen ? 'fa-chevron-up' : 'fa-chevron-down'" /></button>
-              <span :class="$style.saveBtns">
-                <WButton size="sm" variant="primary" :disabled="!saveName.trim()" @click="confirmSave">{{ saveVerb }}</WButton>
-                <WButton size="sm" variant="ghost" @click="naming = false">Cancel</WButton>
-              </span>
-            </form>
-            <div v-if="pickOpen && saves.length" :class="$style.picks" class="w-scroll" role="listbox" aria-label="Saved searches to overwrite">
-              <button v-for="(e, i) in saves" :key="i" type="button" role="option" :aria-selected="target === e"
-                :class="[$style.pick, { [$style.picked]: target === e }]" class="w-focusable" :title="e.text" @click="pick(e)">
-                <span class="w-trunc">{{ e.name }}</span>
-                <code class="w-trunc w-faint">{{ e.text }}</code>
-              </button>
-            </div>
-            <div class="w-faint text-xs">
-              <template v-if="existingName">Already saved as "{{ existingName }}".</template>
-              <template v-else-if="target">Replaces the search saved as "{{ target.name }}". Its notes and hotkey stay.</template>
-              <template v-else-if="saves.length">Goes into the Regex library under {{ LIBRARY_NAME[mode] }}. The arrow picks a saved one to overwrite.</template>
-              <template v-else>Goes into the Regex library under {{ LIBRARY_NAME[mode] }}. Enter saves.</template>
-            </div>
-          </template>
-          <div v-else class="flex items-center gap-2 flex-wrap">
-            <WButton size="sm" variant="primary" :icon="copied ? 'fas fa-check' : 'far fa-copy'" :disabled="!regex.text" @click="copy">Copy</WButton>
-            <WButton size="sm" icon="fas fa-search" :disabled="!regex.text" @click="paste" title="Type it into the open stash's search box">Paste in stash</WButton>
-          </div>
-          <div class="flex items-center gap-2">
-            <WButton v-if="!naming" size="sm" variant="ghost" icon="far fa-bookmark" :disabled="!regex.text" @click="startSave" title="Keep this search in the Regex library">Save…</WButton>
-            <span class="flex-1" />
-            <WChip clickable :active="tabOptions.autoTrim" @click="setSearchOption(profile, mode, { autoTrim: !tabOptions.autoTrim })"
-              title="When the search is too long, leave out wanted mods first, then avoided mods that aren't in a preset, longest first">
-              <i class="fas fa-cut" /> Trim to fit
-            </WChip>
-          </div>
-        </section>
-
+        <!-- Rewards (Guy's pick A, map mods polish 2026-12-19): each stat with its
+             art, the every / any one switch beside the heading, the how-to in the (i). -->
         <section v-if="mode === 'maps'" ref="rewardsEl" :class="[$style.pane, { [$style.flash]: flash }]" data-testid="map-rewards-table">
-          <div class="flex items-baseline gap-2">
-            <span class="w-group-label flex-1" style="padding: 0;">Rewards</span>
+          <div class="flex items-center gap-2">
+            <span class="w-group-label" style="padding: 0;">Rewards</span>
             <WInfo :text="REWARDS_HELP" />
+            <span class="flex-1" />
+            <span class="w-dim text-xs" :title="`${minsSet} ${minsSet === 1 ? 'minimum' : 'minimums'} set`">Must meet</span>
+            <WSegmented :model-value="profile.minsAny ? 'any' : 'all'" :options="MINS_MODE_OPTIONS"
+              title="A map must meet every minimum you set, or any one of them"
+              @update:model-value="profile.minsAny = $event === 'any'" />
           </div>
-          <div class="w-dim text-xs">What you want from a map. Minimums are ticked on the <template v-if="config.hotkey"><WKbd :keys="config.hotkey" /> </template>map check card and filter the stash search for maps to run. Squares set how much a stat adds to the juice score.</div>
           <table :class="$style.rw">
             <thead>
               <tr>
-                <th>Stat</th>
+                <th><span class="sr-only">Stat</span></th>
                 <th title="Leave blank for no minimum">Map must have</th>
-                <th><span class="inline-flex items-center gap-1">Juice score <WInfo :text="JUICE_HELP" /></span></th>
+                <th>Juice score</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="key in MIN_KEYS" :key="key">
-                <td :class="{ 'w-dim': isQuiet(key) }">{{ MIN_LABELS[key] }}</td>
+                <td :class="{ 'w-dim': isQuiet(key) }">
+                  <span :class="$style.stat">
+                    <WIcon v-if="minIcon(key, MIN_LABELS[key])" v-bind="minIcon(key, MIN_LABELS[key])!" size="sm" />
+                    <span v-else :class="$style.statLetter" aria-hidden="true">Q</span>{{ MIN_LABELS[key] }}
+                  </span>
+                </td>
                 <td>
                   <WField type="number" :model-value="profile.mins[key] ?? ''" placeholder="–" suffix="%"
                     :label="`Minimum ${MIN_LABELS[key].toLowerCase()}`" :class="$style.min"
@@ -168,12 +149,6 @@
               </tr>
             </tbody>
           </table>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="w-dim" :title="`${minsSet} ${minsSet === 1 ? 'minimum' : 'minimums'} set`">A map must meet</span>
-            <WSegmented :model-value="profile.minsAny ? 'any' : 'all'" :options="MINS_MODE_OPTIONS"
-              @update:model-value="profile.minsAny = $event === 'any'" />
-            <span class="w-dim">minimum</span>
-          </div>
         </section>
       </div>
     </div>
@@ -184,24 +159,18 @@
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
-import type { ComponentPublicInstance } from 'vue'
 import { useFold } from '../ui/fold'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WRateChip from '../ui/WRateChip.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
-import { MainProcess } from '@/web/background/IPC'
 import { pushHostConfig } from '@/web/Config'
-import { WPanel, WButton, WChip, WField, WInfo, WKbd, WSegmented, WSelect, WTabs, WToggle, WEmpty, toast } from '../ui'
-import { useCopy } from '../ui/copy'
-import { SAVE_MESSAGE, renameSavedRegex, replaceSavedRegex, saveToRegexLibrary, savedRegexName } from '../regex-library/save'
-import { regexesIn } from '../regex-library/folders'
-import type { RegexEntry } from '../regex-library/widget'
+import { WPanel, WButton, WField, WIcon, WInfo, WSegmented, WSelect, WTabs, WToggle, WEmpty } from '../ui'
 import { PRESETS, RATE_HEAD, applyPreset, modListRows, modRatings, nextPresetRating, presetRating, searchOptions, setModRatings, setSearchOption, withRating } from './rules'
 import type { JuiceWeights, MapModPreset, ModMode, ModRating } from './rules'
-import { MAX_SEARCH_LENGTH, MIN_LABELS, tokenCost } from './regex'
+import { MIN_LABELS, tokenCost } from './regex'
 import type { MinStat } from './regex'
 import { modsForMode, tier17Mods } from './data'
-import { BONUS_LABEL, MORE_LABEL, bonusTip, loadMapBonuses, mapBonusData, modsOfLine, rowBonus, sortValue, wantsFor } from './bonuses'
+import { BONUS_LABEL, MORE_LABEL, bonusTip, loadMapBonuses, mapBonusData, mapBonusFailed, modsOfLine, rowBonus, sortValue, wantsFor } from './bonuses'
 import type { BonusKey, MoreKind, RowBonus } from './bonuses'
 import { profileRegex } from './search'
 import { activeProfile, rewardsAsk } from './widget'
@@ -209,6 +178,8 @@ import type { MapModsWidget } from './widget'
 import { moduleIcon } from '../ui/game-icons'
 import MapScanBox from './MapScanBox.vue'
 import MapPlanner from './MapPlanner.vue'
+import MapSearchCard from './MapSearchCard.vue'
+import { bonusIcon, minIcon } from './stat-icons'
 import { entries as scanEntries, isScanOwner } from './scan-session'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('map-mods').art ?? 'map'
@@ -220,21 +191,18 @@ const HIGHLIGHT_OPTIONS = [
   { value: 'bad', label: 'Maps to skip' }
 ]
 const MINS_MODE_OPTIONS = [
-  { value: 'all', label: 'every' },
-  { value: 'any', label: 'any one' }
+  { value: 'all', label: 'Every' },
+  { value: 'any', label: 'Any one' }
 ]
 const MIN_KEYS: MinStat[] = ['quantity', 'rarity', 'packSize', 'currency', 'scarabs', 'maps', 'divCards', 'quality']
-const REWARDS_HELP = 'What each column does.\n' +
+// The hint line that sat above the table lives here now (Guy's pick A, map
+// mods polish 2026-12-19), with the juice score's own help.
+const REWARDS_HELP = 'What you want from a map.\n' +
   '- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n' +
-  '- The [[Alt + M]] card ticks or crosses each minimum; the stash search lights only maps that meet them.\n' +
-  '- **Juice score**: how much the stat counts toward the 0-100 score on the [[Alt + M]] card.\n' +
-  '- **Every / any one**: a map must meet all the minimums you set, or just one of them.'
-const JUICE_HELP = 'The [[Alt + M]] card scores each map from 0 to 100 on how rewarding it is. These squares set how much each stat counts.\n' +
-  '- Atlas drops, item rarity and pack size are weighed against each other.\n' +
-  '- The More currency, threads, maps and div cards squares add on top.\n' +
-  '- No squares lit: the score ignores the stat.\n' +
-  '- Click a square to set it; click the last lit one to lower it.\n\n' +
-  'This changes only the score, never the search.'
+  '- **Must meet every / any one**: all the minimums you set, or just one of them.\n' +
+  '- The [[Alt + M]] card ticks each minimum; the stash search lights only maps that meet them.\n' +
+  '- **Juice score**: the [[Alt + M]] card scores maps 0 to 100; the squares set how much each stat counts. None lit: ignored.\n' +
+  '- Click a square to set it, the last lit one to lower it. The score never changes the search.'
 // Juice weight squares: each is half a point, four make the 2× maximum.
 const PIP_STEP = 0.5
 const PIPS = [1, 2, 3, 4]
@@ -329,7 +297,9 @@ const tabList = computed(() => [
 const filterOptions = computed(() => [
   { value: 'all', label: 'All' },
   { value: 'picked', label: `Rated ${modeMods.value.filter(m => ratings.value[m]).length}` },
-  ...(mode.value === 'maps' ? [{ value: 'danger', label: 'Danger' }, { value: 'reward', label: 'Rewards' }] : [])
+  ...(mode.value === 'maps' ? [{ value: 'danger', label: 'Danger' }, { value: 'reward', label: 'Rewards' }] : []),
+  // The mods Trim to fit left out, while there are some (the search card's chip opens it).
+  ...(regex.value.dropped.length || filter.value === 'trimmed' ? [{ value: 'trimmed', label: `Trimmed ${regex.value.dropped.length}` }] : [])
 ])
 
 const t17Kept = computed(() => mode.value === 'maps' && !!profile.value.hideT17 &&
@@ -342,6 +312,7 @@ const filtered = computed(() => {
     if (filter.value === 'picked') return ratings.value[m] != null
     if (filter.value === 'danger') return isDanger(m)
     if (filter.value === 'reward') return !isDanger(m)
+    if (filter.value === 'trimmed') return regex.value.dropped.includes(m)
     return true
   })
 })
@@ -353,7 +324,6 @@ const orderBy = shallowRef(ratings.value)
 watch(mode, () => {
   filter.value = 'all'
   search.value = ''
-  naming.value = false
 })
 watch([mode, filter, search, () => profile.value.hideT17, () => props.config.activeProfile, () => props.config.wmWants], () => {
   orderBy.value = ratings.value
@@ -406,14 +376,40 @@ const bonusRows = computed(() => {
 const mapRegex = computed(() => profileRegex(profile.value))
 const regex = computed(() => mode.value === 'maps' ? mapRegex.value : profileRegex(profile.value, mode.value))
 const emptyText = computed(() => mode.value === 'maps' ? 'Rate mods or set a minimum' : 'Rate mods to build a search')
-const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEARCH_LENGTH * 100)}%`)
 
-// The three rated mods that cost the most characters.
-const costliest = computed(() => Object.entries(regex.value.tokens)
-  .sort((a, b) => b[1].length - a[1].length)
-  .slice(0, 3)
-  .map(([m, t]) => `${m.replace(/#/g, 'N')} (${tokenCost(t)})`)
-  .join(', '))
+// The reward columns (maps only, once the numbers are in).
+const NUM_COLS = ['d', 'r', 'p'] as const
+const showColumns = computed(() => mode.value === 'maps' && !!mapBonusData.value)
+// Brighter the bigger it is, against the biggest shown in that column.
+const colMax = computed(() => {
+  const max = { d: 1, r: 1, p: 1 }
+  for (const { b } of Object.values(bonusRows.value)) for (const c of NUM_COLS) max[c] = Math.max(max[c], b[c])
+  return max
+})
+function shade (c: typeof NUM_COLS[number], v: number): number {
+  return Math.round((0.45 + 0.55 * v / colMax.value[c]) * 100) / 100
+}
+// The More cell shows one bonus: the one the list is sorted by, else the first.
+function moreShown (b: RowBonus): RowBonus['more'][number] | undefined {
+  return b.more.find(x => x.kind === sortBy.value) ?? b.more[0]
+}
+function moreTitle (b: RowBonus): string {
+  const first = moreShown(b)
+  const list = first ? [first, ...b.more.filter(x => x !== first)] : []
+  return list.length ? list.map(x => `${x.t17 ? 'T17 mod: ' : ''}+${x.pct}% more ${MORE_LABEL[x.kind]}`).join('\n') : 'No more-X bonus'
+}
+const bonusFailed = mapBonusFailed
+function retryBonuses () {
+  mapBonusFailed.value = false
+  loadMapBonuses().catch(() => {})
+}
+// A "Biggest" chip on the search card: list just that mod, so it can be unrated.
+function jumpTo (matcher: string) {
+  filter.value = 'all'
+  search.value = matcher
+}
+// Nothing left trimmed: leave the Trimmed list rather than strand it empty.
+watch(() => regex.value.dropped.length, n => { if (!n && filter.value === 'trimmed') filter.value = 'all' })
 
 // Keep the stored text in sync so the paste hotkey uses the latest map regex.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
@@ -483,62 +479,6 @@ onBeforeUnmount(() => {
   clearTimeout(pushTimer)
 })
 
-const { copied, copy: copyText } = useCopy(1200)
-async function copy () {
-  await copyText(regex.value.text)
-}
-
-// Save asks for a name first. A string that's already saved offers to rename
-// it. Picking one of the tab's saved searches, or typing its name, overwrites it.
-const naming = shallowRef(false)
-const saveName = shallowRef('')
-const existingName = shallowRef<string | null>(null)
-const nameField = shallowRef<ComponentPublicInstance | null>(null)
-const pickOpen = shallowRef(false)
-const saves = computed(() => naming.value && existingName.value == null ? regexesIn(LIBRARY_NAME[mode.value]) : [])
-const target = computed(() => {
-  const name = saveName.value.trim().toLowerCase()
-  return name ? saves.value.find(e => e.name.trim().toLowerCase() === name) ?? null : null
-})
-const saveVerb = computed(() => existingName.value != null ? 'Rename' : target.value ? 'Overwrite' : 'Save')
-function pick (e: RegexEntry) {
-  saveName.value = e.name
-  pickOpen.value = false
-}
-async function startSave () {
-  if (!regex.value.text) return
-  existingName.value = savedRegexName(regex.value.text)
-  saveName.value = existingName.value ?? `${LIBRARY_NAME[mode.value]}: ${profile.value.name || 'Unnamed'}`
-  pickOpen.value = false
-  naming.value = true
-  await nextTick()
-  const input = (nameField.value?.$el as HTMLElement | undefined)?.querySelector('input')
-  input?.focus()
-  input?.select()
-}
-function confirmSave () {
-  const name = saveName.value.trim()
-  if (!name || !regex.value.text) return
-  if (existingName.value != null) {
-    toast(renameSavedRegex(regex.value.text, name) ? `Renamed to "${name}"` : SAVE_MESSAGE['module-off'])
-  } else if (target.value) {
-    const old = target.value.name
-    toast(replaceSavedRegex(target.value, regex.value.text) ? `Overwrote "${old}"` : SAVE_MESSAGE['module-off'])
-  } else {
-    const library = LIBRARY_NAME[mode.value]
-    toast(SAVE_MESSAGE[saveToRegexLibrary({ name, text: regex.value.text, category: library })])
-  }
-  naming.value = false
-}
-// A changed search is a different string: start over.
-watch(() => regex.value.text, () => { naming.value = false })
-
-function paste () {
-  MainProcess.sendEvent({
-    name: 'CLIENT->MAIN::user-action',
-    payload: { action: 'stash-search', text: regex.value.text }
-  })
-}
 </script>
 
 <style module>
@@ -578,7 +518,7 @@ function paste () {
   padding: 10px var(--w-pad);
   transition: background 0.6s;
 }
-.pane + .pane { border-top: 1px solid var(--w-line); }
+.right > * + * { border-top: 1px solid var(--w-line); }
 .flash { background: var(--w-accent-soft); }
 .rw { width: 100%; border-collapse: collapse; font-size: var(--w-fs-sm); }
 .rw th {
@@ -602,22 +542,6 @@ function paste () {
 .weight { margin-left: 4px; font-size: var(--w-fs-xs); min-width: 3.2em; }
 .pip:hover { border-color: var(--w-accent); }
 .pip.on { background: var(--w-accent); border-color: var(--w-accent); }
-.regex {
-  font-family: var(--w-mono);
-  font-size: var(--w-fs-sm);
-  padding: 6px 8px;
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel);
-  border: 1px solid var(--w-line);
-  overflow-wrap: anywhere;
-  max-height: 6.5em;
-  overflow: auto;
-  user-select: text;
-}
-.meter { display: flex; align-items: center; gap: 8px; font-size: var(--w-fs-xs); }
-.bar { flex: 1; height: 4px; border-radius: 2px; background: var(--w-panel-3); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--w-up); }
-.bar > span.over { background: var(--w-down); }
 .fold {
   display: inline-flex;
   align-items: center;
@@ -628,52 +552,6 @@ function paste () {
 }
 .fold:hover { color: var(--w-fg); }
 .fold i { font-size: 0.8em; }
-.savebox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 6px;
-  border-radius: var(--w-r-sm);
-  border: 1px solid var(--w-accent);
-  background: var(--w-accent-soft);
-  flex-wrap: wrap;
-}
-/* The name keeps room to read; the buttons drop to a second row when the
-   pane is narrow. */
-.saveName { flex: 1 1 9rem; }
-.saveBtns { display: flex; gap: 6px; margin-left: auto; }
-.pickBtn {
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: var(--w-r-sm);
-  border: 1px solid var(--w-line);
-  background: var(--w-panel);
-  color: var(--w-dim);
-  font-size: var(--w-fs-xs);
-}
-.pickBtn:hover, .pickBtn[aria-expanded="true"] { color: var(--w-fg); border-color: var(--w-line-strong); }
-.picks {
-  display: flex;
-  flex-direction: column;
-  max-height: 10rem;
-  border: 1px solid var(--w-line);
-  border-radius: var(--w-r-sm);
-  background: var(--w-panel);
-}
-.pick {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-  padding: 4px 8px;
-  text-align: left;
-  font-size: var(--w-fs-sm);
-  border-bottom: 1px solid var(--w-line-soft);
-}
-.pick:last-child { border-bottom: 0; }
-.pick:hover { background: var(--w-panel-2); }
-.pick code { font-family: var(--w-mono); font-size: var(--w-fs-xs); }
-.picked { color: var(--w-accent); }
 .preset {
   font-size: var(--w-fs-sm);
   padding: 1px 8px;
@@ -720,15 +598,6 @@ function paste () {
   white-space: nowrap;
   font-family: var(--w-mono);
 }
-.bonus {
-  display: inline-flex;
-  gap: 6px;
-  flex: none;
-  font-size: var(--w-fs-xs);
-  color: var(--w-faint);
-  white-space: nowrap;
-}
-.more { color: var(--w-accent); font-weight: 600; }
 .t17 {
   margin-left: 6px;
   font-size: var(--w-fs-xs);
@@ -737,4 +606,22 @@ function paste () {
   color: var(--w-warn);
   border: 1px solid color-mix(in srgb, var(--w-warn) 45%, transparent);
 }
+.colHead {
+  position: sticky; top: 0; z-index: 1; font-size: var(--w-fs-xs);
+  background: var(--w-head-ground, var(--w-panel-2)); border-bottom: 1px solid var(--w-line);
+  content-visibility: visible;
+}
+.ghost { visibility: hidden; }
+.modText { line-height: 1.35; }
+/* Fixed columns so the numbers line up row to row (pick A). */
+.num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
+.moreCol { width: 3.8em; gap: 2px; color: var(--w-accent); font-weight: 600; }
+.nums { display: flex; flex: none; gap: 8px; width: calc(3 * 2.6em + 3.8em + 24px); }
+.tokCol { width: 4.5em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.failPill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: var(--w-r-pill); white-space: nowrap;
+  color: var(--w-warn); border: 1px solid color-mix(in srgb, var(--w-warn) 45%, transparent); background: color-mix(in srgb, var(--w-warn) 10%, transparent);
+}
+.stat { display: inline-flex; align-items: center; gap: 5px; }
+.statLetter { width: var(--w-icon-sm); text-align: center; font-size: var(--w-fs-xs); color: var(--w-dim); }
 </style>

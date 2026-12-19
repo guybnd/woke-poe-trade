@@ -512,7 +512,7 @@ test('a mod lists the uniques that have it, priced, with the matched words lit',
   await expect(panel.getByText('100% increased Evasion Rating during Onslaught').last()).toBeVisible()
 
   // The whole group, unpriced uniques after the priced.
-  await panel.locator('[data-search-more]').filter({ hasText: 'Uniques with this mod' }).click()
+  await panel.locator('[data-search-more="Uniques with this mod"]').click()
   await expect(panel.getByRole('button', { name: /Circle of Ambition/ }).first()).toBeVisible()
   await overlay.snap('search-unique-mods-all')
 

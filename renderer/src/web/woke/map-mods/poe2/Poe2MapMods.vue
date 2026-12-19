@@ -3,9 +3,9 @@
        a Waystones and a Tablets tab. Left: rate mods, each row showing what the
        mod adds. Right: the stash search and, on waystones, its minimums. Juice
        (pick B, 2026-12-01): tablet and waystone mods by what you want more of. Trials: your own trial modifier ratings. -->
-  <WPanel :title="config.wmTitle || 'Map mods'" icon="map" width="60rem" max-height="85vh" :scroll="false" fill>
+  <WPanel :title="config.wmTitle || 'Map mods'" :icon="panelIcon" width="60rem" max-height="85vh" :scroll="false" fill>
     <template #tabs>
-      <WTabs :model-value="state.tab" :options="TAB_LIST" @update:model-value="state.tab = $event as Poe2Tab" />
+      <WTabs :model-value="state.tab" :options="tabList" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
     <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
     <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
@@ -40,18 +40,31 @@
           </div>
         </div>
         <div :class="$style.list" class="w-scroll">
-          <WEmpty v-if="!data" icon="fas fa-spinner">Loading the mod list…</WEmpty>
-          <template v-for="row in rows" v-else :key="row.kind === 'head' ? `head:${row.rating}` : row.matcher">
+          <MapLoadState v-if="!data" :failed="failed" :what="tab === 'waystone' ? 'the waystone mods' : 'the tablet mods'" @retry="retry" />
+          <!-- What each waystone mod adds, in columns under its icon (Guy's pick A,
+               map mods polish 2026-12-19), the same grid as PoE 1's Maps list. -->
+          <div v-if="data && tab === 'waystone'" :class="[$style.row, $style.colHead]" data-testid="poe2-mods-columns">
+            <span class="w-rate" :class="$style.ghost" />
+            <span class="flex-1 min-w-0 w-faint">Mod</span>
+            <span v-for="c in REWARD_COLS" :key="c" :class="$style.num"><RewardIcons :rewards="{ [c]: null }" /></span>
+            <span :class="$style.tokCol" class="w-faint" title="What the stash search types for the mod">Search</span>
+          </div>
+          <template v-for="row in (data ? rows : [])" :key="row.kind === 'head' ? `head:${row.rating}` : row.matcher">
             <div v-if="row.kind === 'head'" :class="[$style.groupHead, $style[row.rating]]">{{ RATE_HEAD[row.rating] }} · {{ row.count }}</div>
             <div v-else :class="$style.row" data-poe2-mod>
               <WRateChip :rating="ratings[row.matcher] ?? 'ok'" @rate="setRating(row.matcher, $event)" />
-              <span v-mod-tip="tipOf(row.matcher)" class="flex-1 min-w-0" :class="{ 'w-dim': !ratings[row.matcher] }">
+              <span v-mod-tip="tipOf(row.matcher)" class="flex-1 min-w-0" :class="[$style.modText, { 'w-dim': !ratings[row.matcher] }]">
                 {{ modText(row.matcher) }}<span v-if="onlyOn(row.matcher)" :class="$style.tag">{{ onlyOn(row.matcher) }}</span>
               </span>
-              <RewardIcons v-if="rewardsOf(row.matcher)" :rewards="rewardsOf(row.matcher)!" />
-              <span v-if="regex.tokens[row.matcher]" :class="$style.cost"
-                :title="`Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters`">{{ regex.tokens[row.matcher] }}</span>
-              <span v-else-if="regex.dropped.includes(row.matcher)" class="w-warn text-xs" title="Left out to fit the search">trimmed</span>
+              <template v-if="tab === 'waystone'">
+                <span v-for="c in REWARD_COLS" :key="c" class="w-num" :class="[$style.num, rewardOf(row.matcher, c) ? $style[c] : 'w-faint']" :data-reward="c"
+                  :title="rewardOf(row.matcher, c) ? `${rewardOf(row.matcher, c)}% more ${REWARD_WORD[c]}` : `No more ${REWARD_WORD[c]}`">{{ rewardOf(row.matcher, c) ?? '·' }}</span>
+              </template>
+              <span :class="$style.tokCol">
+                <span v-if="regex.tokens[row.matcher]" :class="$style.cost"
+                  :title="`Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters`">{{ regex.tokens[row.matcher] }}</span>
+                <span v-else-if="regex.dropped.includes(row.matcher)" class="w-warn text-xs" title="Left out to fit the search">trimmed</span>
+              </span>
             </div>
           </template>
           <WEmpty v-if="data && !rows.length" icon="fas fa-search">No mods here.</WEmpty>
@@ -59,39 +72,25 @@
       </div>
 
       <div :class="$style.right" class="w-scroll">
-        <section :class="$style.pane" data-testid="poe2-stash-search">
-          <span class="w-group-label" style="padding: 0;">Stash search</span>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="w-dim">Lights up</span>
-            <WSegmented :model-value="tabState.highlight" :options="highlightOptions"
-              title="Which items the search lights up in the stash"
-              @update:model-value="tabState.highlight = $event as 'good' | 'bad'" />
-          </div>
-          <code :class="[$style.regex, { 'w-dim': !regex.text }]" :title="regex.text">{{ regex.text || emptyText }}</code>
-          <div :class="$style.meter">
-            <span :class="$style.bar"><span :class="{ [$style.over]: regex.tooLong }" :style="{ width: meterWidth }" /></span>
-            <span class="w-num" :class="regex.tooLong ? 'w-down' : 'w-dim'">{{ regex.length }} / {{ MAX_SEARCH_LENGTH }}</span>
-          </div>
-          <div v-if="regex.tooLong" class="w-down text-xs">Too long by {{ regex.length - MAX_SEARCH_LENGTH }}.</div>
-          <div v-else-if="regex.dropped.length" class="w-warn text-xs" :title="regex.dropped.join('\n')">
-            Left out {{ regex.dropped.length }} to fit: {{ regex.dropped.slice(0, 3).join(', ') }}{{ regex.dropped.length > 3 ? '…' : '' }}
-          </div>
-          <div v-if="regex.missing.length" class="w-warn text-xs">No unique text found for: {{ regex.missing.join(', ') }}</div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <WButton size="sm" variant="primary" :icon="copied ? 'fas fa-check' : 'far fa-copy'" :disabled="!regex.text" @click="copy">Copy</WButton>
-            <WButton size="sm" icon="fas fa-search" :disabled="!regex.text" title="Type it into the open stash's search box" @click="paste">Paste in stash</WButton>
-            <span class="flex-1" />
-            <WChip clickable :active="tabState.autoTrim" title="When the search is too long, leave out wanted mods first, then avoided ones, longest first"
-              @click="tabState.autoTrim = !tabState.autoTrim">
-              <i class="fas fa-cut" /> Trim to fit
-            </WChip>
-          </div>
-        </section>
+        <MapSearchCard data-testid="poe2-stash-search" :text="regex.text" :length="regex.length" :too-long="regex.tooLong"
+          :dropped="regex.dropped" :missing="regex.missing" :tokens="regex.tokens"
+          :highlight="tabState.highlight" :highlight-options="highlightOptions" highlight-title="Which items the search lights up in the stash"
+          :auto-trim="tabState.autoTrim" trim-title="When the search is too long, leave out wanted mods first, then avoided ones, longest first"
+          :empty-text="emptyText" :library="tab === 'waystone' ? 'Waystones' : 'Tablets'" :default-name="tab === 'waystone' ? 'Waystones' : 'Tablets'"
+          :paste-key="config.regexHotkey"
+          @highlight="tabState.highlight = $event" @trim="tabState.autoTrim = $event"
+          @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
 
         <section v-if="tab === 'waystone'" :class="$style.pane" data-testid="poe2-waystone-mins">
-          <span class="w-group-label" style="padding: 0;">Rewards</span>
-          <div v-if="skipMins" class="w-dim text-xs" data-testid="poe2-mins-skip-note">Minimums apply to Waystones to run, so they are off while the search lights up Waystones to skip.</div>
-          <div v-else class="w-dim text-xs">What a waystone must have. Minimums apply to Waystones to run: the stash search lights up only waystones that meet every one<template v-if="config.hotkey">, and the <WKbd :keys="config.hotkey" /> card shows them</template>.</div>
+          <!-- Guy's pick A (map mods polish 2026-12-19): the how-to in the (i),
+               and the off state as one lock chip. -->
+          <div class="flex items-center gap-2">
+            <span class="w-group-label" style="padding: 0;">Rewards</span>
+            <WInfo :text="MINS_HELP" />
+            <span class="flex-1" />
+            <span v-if="skipMins" :class="$style.lock" data-testid="poe2-mins-skip-note"
+              title="Minimums apply to Waystones to run, so they are off while the search lights up Waystones to skip"><i class="fas fa-lock" /> Off while lighting Waystones to skip</span>
+          </div>
           <!-- A disabled fieldset turns every field in it off. -->
           <fieldset :disabled="skipMins" :class="[$style.minsSet, { [$style.minsOff]: skipMins }]">
             <table :class="$style.rw">
@@ -114,29 +113,30 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { MainProcess } from '@/web/background/IPC'
 import { pushHostConfig } from '@/web/Config'
-import { WPanel, WButton, WChip, WEmpty, WField, WIcon, WKbd, WSegmented, WTabs } from '../../ui'
+import { WPanel, WChip, WEmpty, WField, WIcon, WInfo, WSegmented, WTabs } from '../../ui'
 import WRateChip from '../../ui/WRateChip.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
-import { useCopy } from '../../ui/copy'
+import { moduleIcon } from '../../ui/game-icons'
 import { GOTO_TARGETS } from '../../tab-bar/goto-targets'
 import { useGoto } from '../../tab-bar/goto'
 import { RATE_HEAD, modListRows, nextPresetRating } from '../rules'
 import type { ModRating } from '../rules'
-import { MAX_SEARCH_LENGTH, tokenCost } from '../regex'
+import { tokenCost } from '../regex'
 import type { MapModsWidget } from '../widget'
 import { mapModsPasteText } from '../widget'
 import Poe2Juice from './Poe2Juice.vue'
 import Poe2Trials from './Poe2Trials.vue'
 import Poe2ExpeditionTab from './Poe2ExpeditionTab.vue'
 import RewardIcons from './RewardIcons.vue'
+import MapSearchCard from '../MapSearchCard.vue'
+import MapLoadState from '../MapLoadState.vue'
 import { tabletTip, waystoneTip } from './mod-tips'
 import Poe2Planner from './Poe2Planner.vue'
-import { loadWaystoneData, poe2State, waystoneData } from './state'
+import { loadWaystoneData, poe2State, waystoneData, waystoneFailed } from './state'
 import type { Poe2ModKind, Poe2Tab } from './state'
-import { WAYSTONE_PRESETS, familyKey, waystonePresetRating, withPreset, withRating } from './waystone-rules'
+import { REWARD_WORD, WAYSTONE_PRESETS, familyKey, waystonePresetRating, withPreset, withRating } from './waystone-rules'
 import type { RewardKey, TabletMod, WaystoneFamily, WaystonePreset } from './waystone-rules'
 import { useFold } from '../../ui/fold'
 import { MIN_TITLE, MIN_WORD, WAYSTONE_MINS, TABLET_MIN_TOKEN, waystoneSearch } from './waystone-regex'
@@ -158,15 +158,30 @@ const ratings = computed(() => tabState.value.ratings)
 
 loadWaystoneData()
 const data = waystoneData
+const failed = waystoneFailed
+function retry () {
+  waystoneFailed.value = false
+  loadWaystoneData()
+}
+// The header shows the module's own art, as in PoE 1 (Guy's pick A, map mods polish 2026-12-19).
+const panelIcon = moduleIcon('map-mods').art ?? 'map'
 
-const TAB_LIST = [
-  { value: 'waystone', label: 'Waystones', title: 'Waystone mods: rate them, see what each adds, and search the stash' },
-  { value: 'tablet', label: 'Tablets', title: 'Precursor tablet mods, by tablet type' },
+// Each tab with what you rated on it, as PoE 1's tabs show (pick A).
+const rated = (r: Record<string, unknown> | undefined) => Object.keys(r ?? {}).length || undefined
+const tabList = computed(() => [
+  { value: 'waystone', label: 'Waystones', count: rated(state.value.waystone.ratings), title: 'Waystone mods: rate them, see what each adds, and search the stash' },
+  { value: 'tablet', label: 'Tablets', count: rated(state.value.tablet.ratings), title: 'Precursor tablet mods, by tablet type' },
   { value: 'planner', label: 'Planner', title: 'Pick a reward, tick the waystone mods that add it, and search for waystones with enough of them' },
   { value: 'juice', label: GOTO_TARGETS['woke-map-mods'].juice, title: 'Tablet and waystone mods by what you want more of' },
-  { value: 'trials', label: GOTO_TARGETS['woke-map-mods'].trials, title: 'Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build' },
-  { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
-]
+  { value: 'trials', label: GOTO_TARGETS['woke-map-mods'].trials, count: rated(state.value.trials.ratings), title: 'Trial of Chaos modifiers and Sekhemas afflictions: rate their danger for your build' },
+  { value: 'expedition', label: GOTO_TARGETS['woke-map-mods'].expedition, count: rated(state.value.expedition.ratings), title: 'Remnant mods: mark the ones your build must skip. Logbooks and Sagas show them on the price check' }
+])
+const MINS_HELP = 'What a waystone must have.\n' +
+  '- Minimums apply to Waystones to run: the stash search lights up only waystones that meet every one.\n' +
+  '- The map check card ([[Alt + M]] by default) shows them.\n' +
+  '- While the search lights up Waystones to skip, the minimums are off.'
+// The reward columns on the Waystones list.
+const REWARD_COLS: RewardKey[] = ['rarity', 'pack', 'magicRare', 'effect', 'waystones']
 
 // Folded, the presets row shows only the ones in use.
 const presetsOpen = useFold('poe2-map-mods.presets')
@@ -210,13 +225,16 @@ const tabMods = computed<string[]>(() => {
 
 const filterOptions = computed(() => [
   { value: 'all', label: 'All' },
-  { value: 'picked', label: `Rated ${tabMods.value.filter(m => ratings.value[m]).length}` }
+  { value: 'picked', label: `Rated ${tabMods.value.filter(m => ratings.value[m]).length}` },
+  // The mods Trim to fit left out, while there are some (the search card's chip opens it).
+  ...(regex.value.dropped.length || filter.value === 'trimmed' ? [{ value: 'trimmed', label: `Trimmed ${regex.value.dropped.length}` }] : [])
 ])
 
 const shown = computed(() => {
   const q = search.value.trim().toLowerCase()
   return tabMods.value.filter(m =>
     (filter.value !== 'picked' || ratings.value[m]) &&
+    (filter.value !== 'trimmed' || regex.value.dropped.includes(m)) &&
     (!q || fullText(m).toLowerCase().includes(q)))
 })
 const rows = computed(() => modListRows(shown.value, ratings.value))
@@ -231,9 +249,15 @@ function fullText (key: string): string {
 function modText (key: string): string {
   return modOf(key)?.lines.join(', ') ?? key
 }
-function rewardsOf (key: string) {
-  const m = waystoneByKey.value.get(key)
-  return tab.value === 'waystone' && m && Object.keys(m.rewards).length ? m.rewards : null
+function rewardOf (key: string, c: RewardKey): number | null {
+  return waystoneByKey.value.get(key)?.rewards[c] ?? null
+}
+// A "Biggest" chip on the search card: list just that mod, so it can be unrated.
+function jumpTo (key: string) {
+  filter.value = 'all'
+  // The search uses every tablet rating: show all tablet types, so the mod is listed.
+  if (tab.value === 'tablet') state.value.tablet.type = null
+  search.value = modOf(key)?.lines[0] ?? key
 }
 function onlyOn (key: string): string {
   if (tab.value === 'waystone') return waystoneByKey.value.get(key)?.source === 'desecrated' ? 'Desecrated' : ''
@@ -296,10 +320,11 @@ const regex = computed(() => {
   }
 })
 const emptyText = computed(() => tab.value === 'waystone' ? 'Rate mods or set a minimum' : 'Rate mods to build a search')
-const meterWidth = computed(() => `${Math.min(100, regex.value.length / MAX_SEARCH_LENGTH * 100)}%`)
 
 // The paste hotkey uses the open tab's search.
 let pushTimer: ReturnType<typeof setTimeout> | undefined
+// Nothing left trimmed: leave the Trimmed list rather than strand it empty.
+watch(() => regex.value.dropped.length, n => { if (!n && filter.value === 'trimmed') filter.value = 'all' })
 watch(() => regex.value.text, (text) => {
   // Before the mod list is in, the search has no tokens to be unique against.
   if (!data.value) return
@@ -314,11 +339,6 @@ watch(() => mapModsPasteText(props.config, true), () => {
   pushTimer = setTimeout(() => { pushHostConfig() }, 600)
 }, { immediate: true })
 
-const { copied, copy: copyText } = useCopy(1200)
-async function copy () { await copyText(regex.value.text) }
-function paste () {
-  MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'stash-search', text: regex.value.text } })
-}
 </script>
 
 <style module>
@@ -328,7 +348,7 @@ function paste () {
 .list { flex: 1; min-height: 0; }
 .right { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--w-panel-2); }
 .pane { display: flex; flex-direction: column; gap: 7px; padding: 10px var(--w-pad); }
-.pane + .pane { border-top: 1px solid var(--w-line); }
+.right > * + * { border-top: 1px solid var(--w-line); }
 .fold { display: inline-flex; align-items: center; gap: 5px; font-size: var(--w-fs-xs); color: var(--w-dim); margin-right: 2px; }
 .fold:hover { color: var(--w-fg); }
 .fold i { font-size: 0.8em; }
@@ -346,17 +366,24 @@ function paste () {
 }
 .tag { margin-left: 6px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .cost { font-size: var(--w-fs-xs); color: var(--w-faint); white-space: nowrap; font-family: var(--w-mono); }
-.regex {
-  font-family: var(--w-mono); font-size: var(--w-fs-sm); padding: 6px 8px; border-radius: var(--w-r-sm);
-  background: var(--w-panel); border: 1px solid var(--w-line); overflow-wrap: anywhere; max-height: 6.5em; overflow: auto; user-select: text;
-}
-.meter { display: flex; align-items: center; gap: 8px; font-size: var(--w-fs-xs); }
-.bar { flex: 1; height: 4px; border-radius: 2px; background: var(--w-panel-3); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--w-up); }
-.bar > span.over { background: var(--w-down); }
 .rw { width: 100%; border-collapse: collapse; font-size: var(--w-fs-sm); }
 .rw td { padding: 3px 4px; border-top: 1px solid var(--w-line-soft); white-space: nowrap; }
 .min { width: 5rem; }
 .minsSet { border: 0; margin: 0; padding: 0; min-width: 0; }
 .minsOff { opacity: .45; }
+.colHead { position: sticky; top: 0; z-index: 1; font-size: var(--w-fs-xs); background: var(--w-head-ground, var(--w-panel-2)); border-bottom: 1px solid var(--w-line); content-visibility: visible; }
+.ghost { visibility: hidden; }
+.modText { line-height: 1.35; }
+/* Fixed columns so the numbers line up row to row (pick A). */
+.num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
+.tokCol { width: 4.5em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rarity { color: #e3b95a; }
+.pack { color: var(--w-up); }
+.magicRare { color: #b48cff; }
+.effect { color: var(--w-down); }
+.waystones { color: #9cc2e6; }
+.lock {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; font-size: var(--w-fs-xs); white-space: nowrap;
+  border-radius: var(--w-r-pill); border: 1px solid var(--w-line); color: var(--w-dim);
+}
 </style>
