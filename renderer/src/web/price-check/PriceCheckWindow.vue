@@ -32,9 +32,9 @@
         <div-rate-chip />
         <template #end>
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
-          <!-- Packed right (ml-auto): the bar spreads its buttons, which put Craft under the centred league name. -->
+          <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
           <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
-          <price-style-menu :class="{ 'ml-auto': !craftText }" />
+          <price-style-menu :style="craftText ? { marginLeft: '0' } : undefined" />
         </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
