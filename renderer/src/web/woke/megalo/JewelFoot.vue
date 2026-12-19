@@ -19,7 +19,7 @@
     </div>
     <div v-if="warn" :class="$style.warn" :data-qa="`${qa}-warn`"><i class="fas fa-exclamation-circle" aria-hidden="true" /> {{ warn }}</div>
     <!-- The rule's sentence, for tests and screen readers; seen in the chip's hover. -->
-    <span :class="$style.sr" :data-qa="`${qa}-summary`">{{ tip }}</span>
+    <span class="sr-only" :data-qa="`${qa}-summary`">{{ tip }}</span>
   </div>
 </template>
 
@@ -84,5 +84,4 @@ function setMax (raw: string) { const v = Number(raw); emit('update:maxDiv', raw
 }
 .ext { margin-left: 5px; font-size: 0.8em; }
 .warn { color: var(--w-bad-fg, var(--w-down)); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

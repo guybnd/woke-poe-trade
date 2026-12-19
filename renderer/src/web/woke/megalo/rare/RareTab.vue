@@ -8,7 +8,7 @@
       <SavedMenu qa="rare" :names="savedHere.map(x => x.name)" :current="current" :can-save="ticked.length > 0" :suggest-name="savedName"
         @load="load" @remove="deleteFilter" @save="saveFilter" />
     </Teleport>
-    <span :class="$style.sr" data-qa="rare-build">{{ buildLabel }}</span>
+    <span class="sr-only" data-qa="rare-build">{{ buildLabel }}</span>
     <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
     <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
     </div>
@@ -405,7 +405,6 @@ function saveName (): string {
 .row:not(.on) .fx { opacity: 0.78; }
 .gemCell { text-align: center; width: 1.6rem; }
 .gem { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .minw { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: var(--w-ctl-h); background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-dim); }
 .bare { width: 3.6em; background: transparent; border: 0; color: var(--w-fg); outline: none; font: inherit; font-variant-numeric: tabular-nums; padding: 0; }
 </style>

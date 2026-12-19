@@ -7,7 +7,7 @@
             <WBackLink v-if="shownClass" :to="config.source === 'class' ? config.pickClass : 'Yours'" @back="shownClass = null" />
             <WSelect v-if="config.source === 'class' && !shownClass" :model-value="config.pickClass" @update:model-value="config.pickClass = $event as ClassName" :options="CLASS_OPTIONS" data-qa="forbidden-class" />
             <span v-else-if="shownClass" :class="$style.cls" data-qa="forbidden-class">{{ shownClass }}</span>
-            <span :class="$style.sr" data-qa="forbidden-source">{{ who.label }}</span>
+            <span class="sr-only" data-qa="forbidden-source">{{ who.label }}</span>
             <WButton v-if="otherPath" size="sm" variant="ghost" title="Use the PoB build other windows use" @click="useActive ? useActive() : (config.pobPath = null)">Use the build in use</WButton>
             <WInfo text="Both jewels must name the same notable, from your class: any of its three ascendancies, or the one notable only these jewels give.
 - Each is **Limited to 1**, so a build has one pair.
@@ -306,7 +306,6 @@ function notableTip (n: ForbiddenNotable): ModLine {
 .mine { color: var(--w-gold-hi); }
 .dim { color: var(--w-dim); }
 .cls { color: var(--w-gold-hi); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .err { display: inline-flex; align-items: center; gap: 4px; color: var(--w-err, var(--w-r-unique)); }
 /* One line per notable: name, a fixed price cell, three icon buttons (pick 5). */
 .nrow { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem auto; align-items: center; gap: 8px; min-height: 26px; padding: 0 4px; border-bottom: 1px solid var(--w-line-soft); }

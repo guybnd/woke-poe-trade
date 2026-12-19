@@ -16,7 +16,7 @@
       <PaleTab v-else-if="tab === 'pale'" :config="config" :shown="shown" :anchor="panelEl" />
       <RareTab v-else-if="tab === 'rare'" :config="config" :shown="shown" :anchor="panelEl" :build-tags="found.found" :build-key="source.key" :build-label="source.label" />
       <div v-else :class="$style.wrap" data-qa="megalo">
-        <span :class="$style.sr" data-qa="megalo-source">{{ source.label }}</span>
+        <span class="sr-only" data-qa="megalo-source">{{ source.label }}</span>
 
         <!-- The build's tags -->
         <section :class="$style.sec">
@@ -549,7 +549,6 @@ function saveName (): string {
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .browse { display: grid; gap: 6px; padding: 6px; background: var(--w-well); border: 1px solid var(--w-well-line); }
 .tgroup { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
