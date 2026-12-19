@@ -2,16 +2,31 @@
 // marks legend under step 2, and the "Taking to the next Remnant" list.
 // PoE 1 has no Expedition Solver (runeshape-scan.spec.ts checks that).
 import { test, expect, haveOcr } from './harness'
+import type { Overlay } from './harness'
 import { poe2League } from './poe2-world'
+
+
+// Opens the card: the mouse on the icon. A toast under the dock (CI's port
+// notice) can take the card's place, so it's dismissed and the hover retried.
+async function openCard (overlay: Overlay) {
+  const icon = overlay.dockIcon('runeshape-scan')
+  await expect(icon).toBeVisible()
+  const dismiss = overlay.page.getByRole('button', { name: 'Dismiss' })
+  if (await dismiss.first().isVisible()) await dismiss.first().click()
+  await expect(async () => {
+    await overlay.page.mouse.move(5, 500)
+    await icon.hover()
+    await expect(icon.getByTestId('runeshape-card')).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 20_000 })
+  return icon
+}
 
 const WIDGET = { wmType: 'woke-runeshape-scan', wmWants: 'hide', wmFlags: ['invisible-on-blur'], hotkey: null, scanHotkey: 'Alt + Q', keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G', iconOn: true }
 
 test('PoE 2: the card says what each key does, shows the marks legend and the list', async ({ overlay }) => {
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...WIDGET, carried: ['opulent', 'power', 'rebirth'] }], overlayActive: true })
-  const icon = overlay.dockIcon('runeshape-scan')
-  await expect(icon).toBeVisible()
   // The card opens with the mouse on the icon (a click opens the full window).
-  await icon.hover()
+  const icon = await openCard(overlay)
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
   // The mode switch: Passive lit, Always on beside it.
   await expect(card.getByTestId('runeshape-passive')).toHaveAttribute('aria-pressed', 'true')
@@ -37,9 +52,7 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
 test('PoE 2: the switch goes Passive to Always on and back', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
-  const icon = overlay.dockIcon('runeshape-scan')
-  await expect(icon).toBeVisible()
-  await icon.hover()
+  const icon = await openCard(overlay)
   const watch = icon.getByTestId('runeshape-watch')
   await expect(watch).toBeVisible()
   // Straight from the icon into the card: the card stays open under the mouse.
