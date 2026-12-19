@@ -15,9 +15,9 @@ async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
   return win
 }
 
-for (const [game, fixture, name, rollText, before, after] of [
-  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell', /to maximum Life/, '+170 to maximum Life', '+171 to maximum Life'],
-  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack', /increased Physical Damage/, '160% increased Physical Damage', '161% increased Physical Damage']
+for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell', /to maximum Life/, '+170 to maximum Life', '+171 to maximum Life', '+172 to maximum Life', '160', '174'],
+  ['poe2', 'poe2/RareFlail.txt', 'Dread Crack', /increased Physical Damage/, '160% increased Physical Damage', '161% increased Physical Damage', '162% increased Physical Damage', '155', '169']
 ] as const) {
   test(`Craft polish, ${game}: strip, quality, roll bars, history, pips, outcomes`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
@@ -57,8 +57,20 @@ for (const [game, fixture, name, rollText, before, after] of [
     await bar.hover()
     await overlay.page.mouse.wheel(0, -100)
     await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()).toContainText(after)
+    // The bar stays after a roll is set (it used to vanish until the next step).
+    await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-roll-bar]')).toHaveCount(1)
     await overlay.page.mouse.wheel(0, -100)
+    await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()).toContainText(after2)
     await expect(steps.locator('[data-craft-step]', { hasText: 'Roll' })).toHaveCount(1)
+
+    // The bars show only while the row is hovered, with the range's ends beside them (Guy, 19 Dec).
+    const rolls = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-rolls]')
+    await expect(rolls).toHaveCSS('opacity', '1')
+    await expect(rolls.locator('[data-craft-roll-lo]').first()).toHaveText(lo)
+    await expect(rolls.locator('[data-craft-roll-hi]').first()).toHaveText(hi)
+    await win.locator('[data-craft-setup]').hover()
+    await expect(rolls).toHaveCSS('opacity', '0')
+    await card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().hover()
     await overlay.snap(`craft-polish-roll-${game}`)
 
     // History: undo's shortcut in its tooltip; the flag goes back to the item, steps ahead dim.

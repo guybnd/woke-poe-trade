@@ -1,0 +1,1 @@
+- Craft: the roll bars on the item card now show only while you hover a mod, with the low and high end of the roll beside each bar, and a bar no longer disappears after you set a roll.

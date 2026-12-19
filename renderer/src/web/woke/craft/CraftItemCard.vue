@@ -53,23 +53,28 @@
         <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
         <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
         <span :class="$style.lines">
-          <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && !m.anim && $style.withRolls]">
+          <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && $style.withRolls]">
             <CraftText :text="m.rolls[j]?.length ? noRange(draftLine(m, j, l)) : l" />
-            <!-- Each number's place in its range: drag it or scroll over it to set the roll. -->
-            <span v-if="m.rolls[j]?.length && m.mod && !m.anim" :class="[$style.rolls, !rollable && $style.rollsOff]">
-              <input
-                v-for="(v, k) in m.rolls[j]" :key="k"
-                type="range" :class="[$style.roll, shown(m, j, k, v) >= v.hi && $style.max]"
-                :min="v.lo" :max="v.hi" :step="v.step" :value="shown(m, j, k, v)"
-                :style="{ '--fill': `${v.hi === v.lo ? 100 : ((shown(m, j, k, v) - v.lo) / (v.hi - v.lo)) * 100}%` }"
-                :title="`${v.now} of ${v.lo}–${v.hi}: drag or scroll to set it`"
-                :aria-label="`Roll ${v.now} of ${v.lo} to ${v.hi}`"
-                data-craft-roll-bar
-                @click.stop
-                @pointerdown="rollDragStart"
-                @input="draft = { mod: m.mod!, j, k, value: Number(($event.target as HTMLInputElement).value) }"
-                @change="commit(m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
-                @wheel.prevent="rollWheel(m.mod!, j, k, v, $event)">
+            <!-- Each number's place in its range: drag it or scroll over it to set the roll.
+                 Shown while the row is hovered, with the range's ends beside it (Guy, 19 Dec).
+                 Kept on a row that just changed: a set roll is a step too, and its bar must stay. -->
+            <span v-if="m.rolls[j]?.length && m.mod" :class="[$style.rolls, !rollable && $style.rollsOff, isDraft(m, j) && $style.rollsOn]" data-craft-rolls>
+              <span v-for="(v, k) in m.rolls[j]" :key="k" :class="$style.rollSet">
+                <span :class="$style.rollEnd" data-craft-roll-lo>{{ v.lo }}</span>
+                <input
+                  type="range" :class="[$style.roll, shown(m, j, k, v) >= v.hi && $style.max]"
+                  :min="v.lo" :max="v.hi" :step="v.step" :value="shown(m, j, k, v)"
+                  :style="{ '--fill': `${v.hi === v.lo ? 100 : ((shown(m, j, k, v) - v.lo) / (v.hi - v.lo)) * 100}%` }"
+                  :title="`${v.now} of ${v.lo}–${v.hi}: drag or scroll to set it`"
+                  :aria-label="`Roll ${v.now} of ${v.lo} to ${v.hi}`"
+                  data-craft-roll-bar
+                  @click.stop
+                  @pointerdown="rollDragStart"
+                  @input="draft = { mod: m.mod!, j, k, value: Number(($event.target as HTMLInputElement).value) }"
+                  @change="commit(m.mod!, j, k, Number(($event.target as HTMLInputElement).value))"
+                  @wheel.prevent="rollWheel(m.mod!, j, k, v, $event)">
+                <span :class="$style.rollEnd" data-craft-roll-hi>{{ v.hi }}</span>
+              </span>
             </span>
           </span>
         </span>
@@ -327,8 +332,12 @@ const openText = computed(() => {
 /* The roll bars: thin, gold to where the roll sits, bright at the top of its range. */
 /* Under the line's text, in its own padding: the row's middle stays on the text, so a click there opens or uses the mod. */
 .withRolls { position: relative; padding-bottom: 7px; }
-.rolls { position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; display: flex; justify-content: center; gap: var(--w-s2); pointer-events: none; }
-.rolls > .roll { pointer-events: auto; }
+/* Hidden until the row is hovered (or a bar is focused or dragged); the space stays, so nothing moves. */
+.rolls { position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; display: flex; justify-content: center; gap: var(--w-s3, 12px); pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.live:hover .rolls, .rolls:focus-within, .rolls.rollsOn { opacity: 1; }
+.rollSet { display: flex; align-items: center; gap: 4px; }
+.rollSet > .roll { pointer-events: auto; }
+.rollEnd { font-size: 10px; line-height: 5px; color: var(--w-text-faint, #6f6858); font-variant-numeric: tabular-nums; }
 .rollsOff { visibility: hidden; }
 /* !important over the game look's own sliders (controls.css), which are 16px tall with a bronze handle. */
 .roll { -webkit-appearance: none !important; appearance: none !important; display: block; width: 6.5rem; height: 5px !important; margin: 0; padding: 0; border: 0; border-radius: 2px; cursor: ew-resize !important; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
