@@ -5,8 +5,8 @@ import path from 'path'
 import { describe, expect, it, vi } from 'vitest'
 import { keywordsFrom } from '@/web/woke/ui/tooltip/keywords'
 import { buildModIndex } from '@/web/woke/search/mod-index'
-import { KEYWORD_GROUP, MENTION_LIMIT, indexTick, keywordLookup, keywordsFor, modThings } from '@/web/woke/search/lookups/keyword-search'
-import { commonSources, uniqueThings } from '@/web/woke/search/lookups/keyword-sources'
+import { KEYWORD_GROUP, MENTION_LIMIT, indexTick, keywordLookup, keywordThings, keywordsFor, modThings } from '@/web/woke/search/lookups/keyword-search'
+import { commonSources, passiveThings, uniqueThings } from '@/web/woke/search/lookups/keyword-sources'
 import { poe2KeywordThings } from '@/web/woke/search/poe2/keywords'
 import { chipOf, groupMode } from '@/web/woke/search/groups'
 import type { LookupCard, LookupContext } from '@/web/woke/search/lookups/types'
@@ -111,6 +111,15 @@ describe('keyword search: in the palette', () => {
 })
 
 describe('keyword search: parts', () => {
+  it('PoE 2: a passive named like an item says why it has no tooltip (Gelid Fangs); a keyword named like one shows it', () => {
+    const named = (n: string) => n === 'Gelid Fangs' || n === 'Onslaught'
+    const [p] = passiveThings([{ name: 'Gelid Fangs', kind: 'Notable', stats: ['20% increased Freeze Buildup'] }])
+    expect(p.notItem).toBeTruthy()
+    const kwRow = keywordThings(keywordsFrom(read('poe2/keywords.json')), named).find(t => t.name === 'Onslaught')!
+    expect(kwRow.item).toBe(true)
+    expect(keywordThings(keywordsFrom(read('poe2/keywords.json')), () => false).find(t => t.name === 'Onslaught')!.notItem).toBeTruthy()
+  })
+
   it('one mod wording once, with the gear that rolls it', () => {
     const things = modThings([
       { kind: 'Gloves', texts: ['+(30-39) to maximum Life', 'Onslaught on Kill'] },

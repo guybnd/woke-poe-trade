@@ -11,7 +11,7 @@
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
       <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
-      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :class="$style.row">
+      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="$style.row">
         <span :class="$style.name">
           <WIcon v-if="row.item || hasItems(section)" :src="row.item ? rowIcon(row.item.name) : undefined" />
           <span class="w-trunc" :class="row.dim ? 'w-dim' : undefined">{{ row.label }}</span>

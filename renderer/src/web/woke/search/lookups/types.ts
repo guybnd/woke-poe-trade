@@ -23,6 +23,9 @@ export interface LookupRow {
   action?: LookupAction
   // A short dim note before the price ("1 in 22").
   note?: string
+  // Named like an item but not one (a passive called like a unique): no item
+  // tooltip, and this reason on it for the tooltip gate.
+  notItem?: string
 }
 
 // A row of a table. A cell can carry a small second line, or a dim list of

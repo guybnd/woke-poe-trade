@@ -21,6 +21,8 @@ export interface KeywordThing {
   item?: boolean
   // Its row's button searches this (a passive, a keyword).
   search?: string
+  // Named like an item but not one: why it has no item tooltip.
+  notItem?: string
 }
 
 /** A kind of thing: "Uniques", "Mods". `things` gives null while its data loads. */
@@ -121,7 +123,8 @@ function section (label: string, mentions: Mention[], ctx: LookupContext): Looku
     label: thing.name,
     value: line,
     ...(thing.item ? { item: { name: thing.name } } : {}),
-    ...(thing.search ? { action: { label: `Search ${thing.search}`, search: thing.search } } : {})
+    ...(thing.search ? { action: { label: `Search ${thing.search}`, search: thing.search } } : {}),
+    ...(thing.notItem ? { notItem: thing.notItem } : {})
   }))
   const count = mentions.length > shown.length ? `${shown.length} of ${mentions.length}` : `${mentions.length}`
   return { label: `${label} · ${count}`, rows }
@@ -168,9 +171,11 @@ export function keywordLookup (kw: Keywords, sources: () => readonly KeywordSour
 
 /** The other keywords whose definitions mention one: a source of their own. */
 const kwThings = new WeakMap<Keywords, KeywordThing[]>()
-export function keywordThings (kw: Keywords): KeywordThing[] {
+/** `isItem`: a keyword named like an item (PoE 2's Gelid Fangs, a skill and its
+ * gem) shows that item's tooltip. */
+export function keywordThings (kw: Keywords, isItem: (name: string) => boolean = () => false): KeywordThing[] {
   let list = kwThings.get(kw)
-  if (!list) kwThings.set(kw, list = kw.all().map(k => ({ name: k.term, lines: [k.definition], search: k.term })))
+  if (!list) kwThings.set(kw, list = kw.all().map(k => ({ name: k.term, lines: [k.definition], search: k.term, ...(isItem(k.term) ? { item: true } : { notItem: 'a game keyword, not an item' }) })))
   return list
 }
 

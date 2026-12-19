@@ -2,6 +2,7 @@
 // Craft tool's mod lists, the passive tree and the keywords themselves. Each
 // list is built once per data file, so the mention index (keyword-search.ts)
 // is too.
+import { ITEM_BY_REF } from '@/assets/data'
 import { ModPool } from '../../craft/pool'
 import type { CraftGame, CraftModFile } from '../../craft/pool'
 import type { Keywords } from '../../ui/tooltip/keywords'
@@ -25,14 +26,19 @@ export function gearModThings (game: CraftGame, file: CraftModFile): KeywordThin
   return list
 }
 
+// A name the item data has: a unique, a base, a gem.
+export const namesItem = (name: string) => !!(ITEM_BY_REF('UNIQUE', name)?.length || ITEM_BY_REF('ITEM', name)?.length || ITEM_BY_REF('GEM', name)?.length)
+
 const trees = new WeakMap<readonly Passive[], KeywordThing[]>()
+// A passive is never an item, though some share a name with one (PoE 2's
+// Gelid Fangs is a PoE 1 unique's name too): its row says so for the tooltip gate.
 export function passiveThings (passives: readonly Passive[]): KeywordThing[] {
   let list = trees.get(passives)
   if (!list) {
     // Each name once (a notable can sit on the tree twice).
     const seen = new Set<string>()
     list = passives.filter(p => !p.anointOnly && !seen.has(p.name) && seen.add(p.name))
-      .map(p => ({ name: p.name, lines: p.stats, search: p.name }))
+      .map(p => ({ name: p.name, lines: p.stats, search: p.name, notItem: 'a passive, not an item' }))
     trees.set(passives, list)
   }
   return list
@@ -47,7 +53,7 @@ export function commonSources (
   return [
     { label: 'Mods', things: () => { const g = gear(); return g ? gearModThings(g.game, g.mods) : null } },
     { label: 'Passives', things: () => { const p = passives(); return p ? passiveThings(p) : null } },
-    { label: 'Keywords', things: () => keywordThings(kw) }
+    { label: 'Keywords', things: () => keywordThings(kw, namesItem) }
   ]
 }
 

@@ -1098,6 +1098,10 @@
   "search-ideas.spec.ts": [
    "renderer/src/web/woke/search/"
   ],
+  "search-keywords.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/tooltip/keywords.ts"
+  ],
   "search-ideas-b.spec.ts": [
    "renderer/src/web/woke/search/"
   ],
