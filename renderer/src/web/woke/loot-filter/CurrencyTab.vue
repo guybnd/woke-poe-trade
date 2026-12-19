@@ -64,7 +64,7 @@
     <slot name="extra" />
 
     <div v-if="!onlyCat" :class="$style.tools">
-      <input v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
+      <input v-if="!shared" v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
       <!-- Icons and numbers, the words on hover (Guy 2026-11-30). Edited counts a custom price bias too. -->
       <WChip clickable :active="only === 'all'" title="All items" :aria-label="`All ${rows.length}`" @click="only = 'all'"><i class="fas fa-list" aria-hidden="true" /> {{ rows.length }}</WChip>
       <WChip clickable :active="only === 'shown'" title="Can show" :aria-label="`Can show ${shownCount}`" @click="only = 'shown'"><i class="fas fa-eye" aria-hidden="true" /> {{ shownCount }}</WChip>
@@ -73,7 +73,8 @@
     </div>
 
     <div v-if="!rows.length" class="w-faint text-sm">{{ emptyText }}</div>
-    <div v-else :class="$style.colHead" aria-hidden="true" data-loot-col-head><span /><span /><span>Section</span><span>Looks</span><span :class="$style.num">Shows</span><span :class="$style.wide">By step</span><span>When they show</span></div>
+    <!-- Icons, the words on hover, like the item rows' head (Guy's pick A, WOKEPOET-1093: no uppercase eyebrows). -->
+    <div v-else :class="$style.colHead" data-loot-col-head><span /><span /><span /><span title="Looks: the section's label on each step" aria-label="Looks"><i class="fas fa-palette" aria-hidden="true" /></span><span :class="$style.num" title="Shows: how many of its items can show" aria-label="Shows"><i class="fas fa-eye" aria-hidden="true" /></span><span :class="$style.wide" title="By step: its items on each step" aria-label="By step"><i class="fas fa-layer-group" aria-hidden="true" /></span><span title="When they show: by price, always or hidden" aria-label="When they show"><i class="fas fa-sliders-h" aria-hidden="true" /></span></div>
     <Teleport to="body">
       <div v-if="ladTip" :class="$style.ladCard" :style="{ left: `${ladTip.x}px`, top: `${ladTip.y}px` }" data-currency-ladder-card data-no-item-tip="label look samples, not item rows">
         <b>{{ ladTip.name }}: an item on each step</b>
@@ -158,10 +159,10 @@
         <!-- Guy's A (2026-11-30): icons over the item columns, kept on top while the rows scroll. -->
         <div v-if="kind !== 'gold'" :class="[$style.row, $style.rowHead]" data-loot-row-head>
           <span />
-          <span><i class="fas fa-eye" title="Ticked: it can show. Untick to hide it" aria-label="Shows" /></span>
+          <span><i class="fas fa-eye" title="Click a row's spot here: the price decides, hidden, or always shown (pinned)" aria-label="Shows" /></span>
           <span :class="$style.price" title="Price for one, poe.ninja" aria-label="Price"><WIcon currency="Chaos Orb" size="sm" /></span>
+          <span />
           <span title="Its step by pile size, from 1 to a full stack. Hover a piece for its sizes" aria-label="Step by pile size"><i class="fas fa-layer-group" aria-hidden="true" /> 1 &#8594; full</span>
-          <span><i class="fas fa-thumbtack" title="Always show: pinned rows show at every stack, at least Small" aria-label="Always show" /></span>
           <span />
         </div>
         <template v-for="sg in g.subs" :key="sg.id">
@@ -184,12 +185,14 @@
             <span v-if="sg.cuts.get(r.it.name)!.price != null" :class="$style.cutPrice">{{ chaosText(sg.cuts.get(r.it.name)!.price!) }}</span>
           </div>
           <WItemRow :item="tipOf(r.it)" :class="[$style.row, { [$style.sel]: sel === r.it.name, [$style.never]: r.never }]" role="row" action="pick" :data-currency-item="r.it.name" @pick="sel = sel === r.it.name ? null : r.it.name">
-            <span :class="$style.name"><input v-if="r.it.type !== 'gold'" type="checkbox" :class="$style.onBox" :checked="rowOn(r.it)" :disabled="rowLocked(r.it)" :aria-label="`Show ${rowName(r.it)}`"
-              :title="rowTip(r.it)" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" data-loot-row-on @click.stop="toggleOn(r.it.name)" @keydown.stop><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
+            <span :class="$style.name"><button v-if="r.it.type !== 'gold'" type="button" :class="[$style.state, $style['st_' + r.state]]" :disabled="rowLocked(r.it)" :aria-label="`${rowName(r.it)}: ${STATE_WORDS[r.state]}. Click for ${STATE_WORDS[nextState(r)]}`"
+              :title="rowTip(r)" :data-loot-row-state="r.state" :data-loot-unique-on="kind === 'uniques' ? '' : undefined" :data-goto-spot="r.it.name === focusItem ? 'loot-pin' : undefined" @click.stop="cycleRow(r)" @keydown.stop><i :class="STATE_ICON[r.state]" aria-hidden="true" /></button><span v-else :class="$style.state" /><button v-if="kind === 'cards'" type="button" :class="[$style.star, { [$style.starOn]: c.items[r.it.name]?.min }]" :aria-pressed="!!c.items[r.it.name]?.min"
               :aria-label="`Collecting ${r.it.name}`" title="Collecting: every stack shows as at least Normal" data-loot-collect @click.stop="toggleCollect(r.it.name)" @keydown.stop><i class="fas fa-star" aria-hidden="true" /></button>{{ rowName(r.it) }}<span v-if="gemCorrupted(r.it)" :class="$style.corr" title="Corrupted: this price is for a corrupted gem of this level and quality"><WIcon currency="Vaal Orb" size="sm" />Corrupted</span><span v-if="r.it.top" :class="$style.uniqTop" :title="r.it.of && r.it.of > 1 ? `The most valuable of ${r.it.of} uniques that drop on it` : 'The unique that drops on it'"> · {{ r.it.top }}<template v-if="r.it.of && r.it.of > 1"> +{{ r.it.of - 1 }}</template></span><span v-if="r.it.avg && r.it.of && r.it.of > 1" :class="$style.uniqTop" :title="`Priced by an average drop: each of the ${r.it.of} uniques that drop on it, counted by how often it turns up`"> · average of {{ r.it.of }}</span><span v-if="r.it.uniques?.some(u => u.out)" :class="$style.uniqTop" title="You left these out of the average"> · left out: {{ r.it.uniques.filter(u => u.out).map(u => u.name).join(', ') }}</span><span v-if="r.it.chase" :class="$style.uniqTop" :title="`The rarest kind of unique (T0): it doesn't count in the average; the base shows in Chase uniques with its own look`"> · chase: {{ r.it.chase.map(x => `${x.name} ${chaosText(x.chaos)}`).join(', ') }}</span><span v-if="c.slotV === 1 && slotsOf(r.it) > 1" :class="$style.uniqTop" :title="`Takes ${slotsOf(r.it)} slots: it shows from ${slotWeightText(r.it)} times Small's price`"> · {{ r.it.size }}</span><span v-if="sizeCutNow(r.it, eff) < 1" :class="$style.uniqTop" :title="`Size cut: a ${r.it.size} item counts ${Math.round(sizeCutNow(r.it, eff) * 100)}% of its price`"> · {{ r.it.size }} · {{ Math.round(sizeCutNow(r.it, eff) * 100) }}%</span><span v-if="r.pinned" :class="$style.edited" data-loot-pinned> · always</span><span v-if="r.bias" :class="$style.edited"> · bias {{ r.bias }}</span><span v-else-if="r.edited && !r.onlyPin" :class="$style.edited"> edited</span></span>
-            <span :class="$style.price" :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? (isPoe2Loot() ? 'No price now or last league: always shown. Set a step or price to change it' : `No price now or last league: counts as ${lootPriceText(1)}. Set a step or price to change it`) : r.it.free ? `No price on poe.ninja: counts as ${lootPriceText(1)}` : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : r.it.held ? heldTitle(r.it.held) : 'poe.ninja'">
-              <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}<span v-if="r.it.est" :class="$style.est"> est.</span><span v-else-if="r.it.held" :class="$style.est" data-loot-held> {{ r.it.held.review ? 'waits' : r.it.held.kept ? 'kept' : r.it.held.snoozed != null ? 'later' : 'held' }}<template v-if="r.it.held.live > 0 && r.it.held.ref"> · now {{ chaosText(r.it.chaos * r.it.held.live / r.it.held.ref) }}</template></span></template>
+            <span :class="$style.price" data-loot-price :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? (isPoe2Loot() ? 'No price now or last league: always shown. Set a step or price to change it' : `No price now or last league: counts as ${lootPriceText(1)}. Set a step or price to change it`) : r.it.free ? `No price on poe.ninja: counts as ${lootPriceText(1)}` : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : r.it.held ? heldTitle(r.it.held) : 'poe.ninja'">
+              <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos) }}</template>
             </span>
+            <!-- The price's tag in its own column, so every price's digits line up (Guy's pick, WOKEPOET-1093). -->
+            <span :class="$style.est"><template v-if="r.it.type !== 'gold' && fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) == null && !r.it.none"><template v-if="r.it.est">est.</template><span v-else-if="r.it.held" data-loot-held :title="heldTitle(r.it.held)">{{ r.it.held.review ? 'waits' : r.it.held.kept ? 'kept' : r.it.held.snoozed != null ? 'later' : 'held' }}<template v-if="r.it.held.live > 0 && r.it.held.ref"> · now {{ chaosText(r.it.chaos * r.it.held.live / r.it.held.ref) }}</template></span></template></span>
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
               <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
@@ -198,8 +201,7 @@
             <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
             </span>
-            <button v-if="r.pinnable" type="button" :class="[$style.pin, { [$style.pinOn]: r.pinned }]" :aria-pressed="r.pinned" :aria-label="`Always show ${rowName(r.it)}`"
-              :title="r.pinned ? 'Always shows: every stack, at least Small. Click to let the price decide again' : 'Always show: every stack shows, at least Small, at every Strictness'" data-loot-pin :data-goto-spot="r.it.name === focusItem ? 'loot-pin' : undefined" @click.stop="togglePin(r.it.name)" @keydown.stop><i class="fas fa-thumbtack" aria-hidden="true" /></button><span v-else />
+
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
           <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
@@ -239,6 +241,7 @@ import { NORMAL_MAP_MODES } from './map-classes'
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
 import { computed, nextTick, onBeforeUnmount, ref, watch, inject } from 'vue'
+import type { Ref } from 'vue'
 import { closeOnHide } from './close-on-hide'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
 import CurrencyPile from './CurrencyPile.vue'
@@ -267,7 +270,8 @@ import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { MAP_STYLES, PALETTES } from './currency-weights'
 import { heldTitle, withHold } from './step-hold'
-import { pinEdit, pinnable, pinnedOf, tickEdit, withoutOff } from './row-pin'
+import { cycleEdit, pinEdit, pinnable, pinnedOf, rowState, withoutOff } from './row-pin'
+import type { RowState } from './row-pin'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
@@ -447,7 +451,7 @@ const rows = computed(() => items.value
     const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
     const faint = faintActive.value && !forcedHidden(it, c.value)
     const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
-    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: pinnable(edit, { gold: it.type === 'gold', fixed: fixedOf(it, withoutOff(edit), sectionMode(c.value, it.cat)) != null }), under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
+    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), state: rowState(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: pinnable(edit, { gold: it.type === 'gold', fixed: fixedOf(it, withoutOff(edit), sectionMode(c.value, it.cat)) != null }), under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
   })
   .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
@@ -458,7 +462,11 @@ function biasText (m: number | undefined) {
   return p === 100 ? '' : `${p}%`
 }
 
-const query = ref('')
+// On the Loot tab the editor's toolbar search filters this page (Guy's pick
+// A, WOKEPOET-1093); elsewhere (Equipment's Special gear) the page keeps its own box.
+const toolbarSearch = inject<Ref<string> | null>('lootSearch', null)
+const shared = !!toolbarSearch && !!props.topTo && !props.onlyCat
+const query = shared ? toolbarSearch! : ref('')
 const only = ref<'all' | 'shown' | 'hidden' | 'edited'>('all')
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -852,16 +860,20 @@ function rowLocked (it: CurrencyItem): boolean {
   const e = c.value.items[it.name]
   return sectionMode(c.value, it.cat) === 'off' && e?.step !== 0 && !ownShow(e)
 }
-function rowOn (it: CurrencyItem): boolean {
-  return c.value.items[it.name]?.step !== 0 && !rowLocked(it)
+function rowTip (r: { it: CurrencyItem, state: RowState, pinnable: boolean }): string {
+  if (rowLocked(r.it)) return 'This section is on Hide. Set its header to show its rows'
+  const now = r.state === 'hidden' ? 'Hidden by you' : r.state === 'always' ? 'Always shows: every stack, at least Small, at every Strictness' : 'Shows in maps as its price decides'
+  return `${now}. Click: ${STATE_WORDS[nextState(r)]}`
 }
-function rowTip (it: CurrencyItem): string {
-  if (rowLocked(it)) return 'This section is on Hide. Set its header to show its rows'
-  return c.value.items[it.name]?.step === 0 ? 'Hidden by you. Tick to follow the section again' : 'Shows in maps. Untick to hide this one'
+// The row's one state spot (Guy's pick, WOKEPOET-1093): price, hidden, always.
+const STATE_WORDS: Record<RowState, string> = { price: 'the price decides', hidden: 'hidden by you', always: 'always shows (pinned)' }
+const STATE_ICON: Record<RowState, string> = { price: 'fas fa-eye', hidden: 'fas fa-eye-slash', always: 'fas fa-thumbtack' }
+function nextState (r: { state: RowState, pinnable: boolean }): RowState {
+  return r.state === 'price' ? 'hidden' : r.state === 'hidden' && r.pinnable ? 'always' : 'price'
 }
-// Unticking a pinned row takes its pin off too (row-pin.ts).
-function toggleOn (name: string) {
-  setEdit(name, tickEdit(c.value.items[name]))
+function cycleRow (r: { it: CurrencyItem, pinnable: boolean }) {
+  if (rowLocked(r.it)) return
+  setEdit(r.it.name, cycleEdit(c.value.items[r.it.name], r.pinnable))
 }
 function setEdit (name: string, e: ItemEdit | null) {
   const next = Object.fromEntries(Object.entries(c.value.items).filter(([k]) => k !== name))
@@ -954,7 +966,8 @@ const chaosText = lootPriceText
    The bar is the only column that stretches; on a narrow page it and the tags drop out. */
 .catHead, .colHead { display: grid; grid-template-columns: 10px 18px minmax(7rem, 14rem) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) minmax(4rem, 1fr) calc(10.5rem * var(--w-text-scale, 1)); align-items: center; column-gap: 10px; padding: 4px 8px; }
 .catHead { cursor: pointer; }
-.colHead { padding-block: 0; color: var(--w-faint, #7d735f); font-size: var(--w-fs-xs); text-transform: uppercase; letter-spacing: 0.06em; max-width: 60rem; }
+.colHead { padding-block: 0; color: var(--w-faint, #7d735f); font-size: var(--w-fs-xs); max-width: 60rem; }
+.colHead > span[title] { cursor: help; }
 .colHead > span { white-space: nowrap; overflow: hidden; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .cat, .colHead { container-type: inline-size; }
@@ -1012,7 +1025,7 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .catBody { border-top: 1px solid var(--w-line); padding: 4px 6px; display: flex; flex-direction: column; }
 .row {
   display: grid;
-  grid-template-columns: 20px minmax(8rem, 15rem) 4rem minmax(0, 1fr) 18px 14px;
+  grid-template-columns: 20px minmax(8rem, 15rem) 4rem 2.6rem minmax(0, 1fr) 14px;
   align-items: center;
   column-gap: 8px;
   font-size: var(--w-fs-sm);
@@ -1020,7 +1033,8 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
   border-radius: var(--w-r-sm);
 }
 .sel { background: var(--w-panel-2); }
-.rowHead { position: sticky; top: -6px; z-index: 2; background: var(--w-panel, #1b1813); color: var(--w-faint); font-size: var(--w-fs-xs); padding-block: 3px; border-bottom: 1px solid var(--w-line); white-space: nowrap; }
+/* Solid (the panel colour is see-through): rows scrolling under it don't show (Guy's pick, WOKEPOET-1093). */
+.rowHead { position: sticky; top: -6px; z-index: 2; background: var(--w-panel-solid-base, #0e0b08); box-shadow: 0 3px 4px -2px #000; color: var(--w-faint); font-size: var(--w-fs-xs); padding-block: 3px; border-bottom: 1px solid var(--w-line); white-space: nowrap; }
 .rowHead :global(img) { width: 14px; height: 14px; vertical-align: middle; }
 .cut { display: flex; align-items: center; gap: 6px; padding: 3px 2px 1px 28px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .cut::after { content: ''; flex: 1; height: 1px; background: var(--w-line-strong, #5a5140); }
@@ -1028,7 +1042,7 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .cutPrice { font-variant-numeric: tabular-nums; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9b98c; }
 .price { text-align: right; font-variant-numeric: tabular-nums; }
-.est { color: var(--w-faint); font-size: var(--w-fs-xs); }
+.est { color: var(--w-faint); font-size: var(--w-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ownAll { font-size: var(--w-fs-xs); padding: 1px 8px; border-radius: 10px; border: 1px solid var(--w-line); color: var(--w-dim); background: none; cursor: pointer; white-space: nowrap; }
 .ownAll:hover { color: var(--w-fg); border-color: var(--w-accent); }
 .pills { display: flex; gap: 3px; flex-wrap: wrap; min-width: 0; }
@@ -1045,16 +1059,18 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .corr { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: #d26b6b; font-size: var(--w-fs-xs); vertical-align: middle; }
 .corr :global(img) { width: 14px; height: 14px; }
 .pen { font-size: var(--w-fs-xs); }
-.onBox { margin: 0 6px 0 0; vertical-align: middle; accent-color: #c8a565; cursor: pointer; }
-.onBox:disabled { cursor: default; opacity: .4; }
 .star { background: none; border: 0; padding: 0 5px 0 0; color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); }
 .star:hover { color: #e8c96a; }
 .starOn { color: #f0c040; }
-.pin { background: none; border: 1px solid transparent; border-radius: var(--w-r-sm); padding: 0; width: 18px; height: 18px; color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); opacity: 0; }
-/* What's new's Show me flashes the pin of the row it opens (loot-pin): seen. */
-.row:hover .pin, .pin:focus-visible, .pinOn, .pin[data-goto-flashed] { opacity: 1; }
-.pin:hover { color: #e8c96a; border-color: var(--w-line); }
-.pinOn { color: #ffe196; background: #4a3f22; border-color: #a08d5e; }
+/* The state spot: nothing while the price decides (an eye on hover), an
+   eye-slash when hidden, a lit pin when always. Its room is always kept. */
+.state { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 4px; padding: 0; vertical-align: middle; background: none; border: 1px solid transparent; border-radius: var(--w-r-sm); color: var(--w-faint); cursor: pointer; font-size: var(--w-fs-xs); }
+.st_price i { opacity: 0; }
+.row:hover .st_price i, .st_price:focus-visible i, .state[data-goto-flashed] i { opacity: 1; }
+.state:hover:not(:disabled) { color: #e8c96a; border-color: var(--w-line); }
+.st_hidden { color: var(--w-dim); }
+.st_always { color: #ffe196; background: #4a3f22; border-color: #a08d5e; }
+.state:disabled { cursor: default; opacity: .4; }
 .segPin { cursor: pointer; }
 .segPin:hover { outline: 1px solid #cdb27a; outline-offset: -1px; }
 </style>

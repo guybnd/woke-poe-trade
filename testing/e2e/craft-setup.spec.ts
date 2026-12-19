@@ -32,6 +32,9 @@ for (const [game, type, sub, base, other, only] of [
     await row.click()
     await expect(menu).toHaveCount(0)
     await start.locator('[data-craft-scratch-ilvl]').fill('75')
+    // The white item Start makes, as a card (Guy, 19 Dec, pick A).
+    await expect(start.locator('[data-craft-scratch-card]')).toContainText(base)
+    await expect(start.locator('[data-craft-scratch-card]')).toContainText('item level 75')
     await overlay.snap(`craft-scratch-${game}`)
     await start.locator('[data-craft-scratch-go]').click()
 
