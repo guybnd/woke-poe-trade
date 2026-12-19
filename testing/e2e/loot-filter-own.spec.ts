@@ -122,7 +122,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   const head = abyss.locator('[data-loot-section-mode] button').first()
   await expect(head).toContainText('Always')
   await expect(row86).toContainText('Normal')
-  await expect(row86.locator('[data-loot-row-on]')).toBeChecked()
+  await expect(row86.locator('[data-loot-row-state]')).toHaveAttribute('data-loot-row-state', 'price')
   await overlay.snap('loot tab, abyss jewel rows')
   await head.click()
   await page.locator('[data-state-chip-menu]').getByRole('menuitemradio', { name: /By price/ }).click()
@@ -144,7 +144,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await large.locator('[role="button"][aria-expanded]').click()
   await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"]')).toContainText('12 passives, item level 84+')
   await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"]')).not.toContainText('Large Cluster Jewel,')
-  await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"] [data-loot-row-on]')).toBeChecked()
+  await expect(clus.locator('[data-currency-item="Large Cluster Jewel, 12 passives, item level 84+"] [data-loot-row-state]')).toHaveAttribute('data-loot-row-state', 'price')
   await clus.scrollIntoViewIfNeeded()
   await test.info().attach('loot tab, cluster jewels', { body: await clus.screenshot(), contentType: 'image/png' })
   const ujewel = page.locator('[data-unique-jewel]').first()
@@ -276,7 +276,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.locator('[data-currency-step-dot="4"]').click()
   await expect(stepPop.locator('[data-step-pop-on]')).toHaveAttribute('aria-checked', 'true')
   // A click outside closes it.
-  await page.getByRole('searchbox', { name: 'Find an item' }).click()
+  await page.getByPlaceholder('Find any item, or paste one').click()
   await expect(stepPop).toHaveCount(0)
   // A category's colour and icon sit behind its palette icon (Guy's H4); a set one stays lit.
   const oilsHead = page.locator('[data-currency-cat="oils"] [aria-expanded]').first()
@@ -344,14 +344,15 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   if (sampleName) await expect(orbs.locator('[data-currency-cat-sample]')).toContainText(sampleName)
   await orbs.locator('[data-currency-cat-look-open]').click()
   await overlay.snap('loot tab, orbs rows with headers and step lines')
-  // Every row has the Jewels tick box (Guy 2026-11-28): untick hides this
-  // one, tick again follows the section.
-  const alchOn = alch.locator('[data-loot-row-on]')
-  await expect(alchOn).toBeChecked()
+  // Every row has a state spot (Guy's pick, WOKEPOET-1093): a click hides
+  // this one; the cycle comes back to the section's price.
+  const alchOn = alch.locator('[data-loot-row-state]')
+  await expect(alchOn).toHaveAttribute('data-loot-row-state', 'price')
   await alchOn.click()
   await expect(alch).toContainText('Hidden, set by you')
   await alchOn.click()
-  await expect(alchOn).toBeChecked()
+  if (await alchOn.getAttribute('data-loot-row-state') === 'always') await alchOn.click()
+  await expect(alchOn).toHaveAttribute('data-loot-row-state', 'price')
   await alch.click()
   const editor = page.locator('[data-currency-editor]')
   await expect(editor).toBeVisible()
@@ -411,9 +412,9 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   await page.locator('[data-currency-step-editor] [data-step-close]').click()
 
   // Search opens the categories that match.
-  await page.getByRole('searchbox', { name: 'Find an item' }).fill('alc')
+  await page.getByPlaceholder('Find any item, or paste one').fill('alc')
   await expect(page.locator('[data-currency-item="Orb of Alchemy"]')).toBeVisible()
-  await page.getByRole('searchbox', { name: 'Find an item' }).fill('')
+  await page.getByPlaceholder('Find any item, or paste one').fill('')
 
   // A label on the ground opens its item.
   const drop = page.locator('[data-currency-pile] [role="button"]').first()

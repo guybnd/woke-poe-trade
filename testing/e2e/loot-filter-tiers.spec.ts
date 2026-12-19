@@ -211,7 +211,8 @@ test('stack sizes: type a number or drag a line, the bar follows and the file ch
   await expect(scale.getByRole('slider').first()).toHaveAttribute('aria-valuenow', '3000')
   await field.fill('4000')
   await field.blur()
-  await expect(page.getByRole('tab', { name: /^History/ })).toContainText('0')
+  // No changes: no count at all (Guy's pick, WOKEPOET-1093: a 0 read as news).
+  await expect(page.getByRole('tab', { name: /^History/ })).not.toContainText(/\d/)
   await field.fill('3000')
   await field.blur()
   await expect(page.getByRole('tab', { name: /^History/ })).toContainText('1')
