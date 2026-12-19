@@ -325,6 +325,11 @@ export function displayRounding (value: number, fraction: boolean = false): stri
     const r = `1\u200A/\u200A${displayRounding(1 / value)}`
     return r === '1\u200A/\u200A1' ? '1' : r
   }
+  // woke: under 0.1 the first digit that isn't zero, so a cheap price in
+  // divines never reads "0" (formatAmount's rule).
+  if (value !== 0 && Math.abs(value) < 0.1) {
+    return (+value.toPrecision(1)).toString().replace('.', '\u200A.\u200A')
+  }
   if (Math.abs(value) < 10) {
     return Number(value.toFixed(1)).toString().replace('.', '\u200A.\u200A')
   }

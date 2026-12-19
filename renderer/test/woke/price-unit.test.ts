@@ -8,12 +8,14 @@ import { renderToString } from 'vue/server-renderer'
 // openMenu checks its target with instanceof Element.
 vi.stubGlobal('Element', class {})
 const saveConfig = vi.fn()
-const config: { woke?: Record<string, unknown> } = {}
-vi.mock('@/web/Config', () => ({ AppConfig: () => config, saveConfig: () => saveConfig() }))
+const config: { woke?: Record<string, unknown>, widgets: Array<Record<string, unknown>> } = { widgets: [] }
+const saveQuietly = vi.fn()
+vi.mock('@/web/Config', () => ({ AppConfig: () => config, saveConfig: () => saveConfig(), saveConfigQuietly: () => saveQuietly() }))
 
 const { default: WPrice } = await import('@/web/woke/ui/WPrice.vue')
 const { divineChaos, exaltChaos, priceUnit, setDivineRate, setExaltRate, setSmallUnitPick } = await import('@/web/woke/ui/small-unit')
 const { formatChaos } = await import('@/web/woke/ui/format')
+const { displayRounding } = await import('@/web/background/Prices')
 const { priceUnitFor, priceUnitOptions, setPriceUnitFor } = await import('@/web/woke/ui/price-unit')
 const { priceUnitEntries, pickPriceUnit, offerPriceUnit } = await import('@/web/woke/ui/price-unit-menu')
 const { activeGame } = await import('@/web/woke/game')
@@ -32,7 +34,7 @@ async function render (props: Record<string, unknown>) {
   return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+alt="(\w+)"[^>]*>/g, ' [$1]').replace(/<[^>]+>/g, '').trim()
 }
 
-beforeEach(() => { config.woke = {}; saveConfig.mockClear() })
+beforeEach(() => { config.woke = {}; config.widgets = []; saveConfig.mockClear(); saveQuietly.mockClear() })
 afterEach(() => {
   setSmallUnitPick('ex'); setExaltRate(undefined); setDivineRate(undefined)
   activeGame.value = 'poe1'; closeMenu()
@@ -66,7 +68,8 @@ describe('Divines picked', () => {
     setExaltRate(EX2); setDivineRate(DIV2)
     expect(formatChaos(1.97, DIV2)).toBe('28 ex')
     setSmallUnitPick('div')
-    expect(exaltChaos.value).toBeUndefined()
+    // Exalts stay PoE 2's small unit, for text that writes its own unit.
+    expect(exaltChaos.value).toBe(EX2)
     expect(formatChaos(1.97, DIV2)).toBe('0.1 div')
     // A caller that forces the small unit (one row, one unit) still gets divines.
     expect(formatChaos(1.97, DIV2, 'chaos')).toBe('0.1 div')
@@ -91,6 +94,12 @@ describe('Divines picked', () => {
     setSmallUnitPick('div')
     expect(formatChaos(45, DIV1)).toBe('0.3 div')
     expect(await render({ chaos: 45, divine: DIV1 })).toBe('0.3 [div]')
+  })
+
+  it("the price check's rounding never reads a cheap price as 0 div", () => {
+    expect(displayRounding(0.0036)).toBe('0\u200A.\u200A004')
+    expect(displayRounding(0.14)).toBe('0\u200A.\u200A1')
+    expect(displayRounding(0)).toBe('0')
   })
 
   it('with no divine rate yet, prices stay as they were', () => {
@@ -145,6 +154,16 @@ describe('right-click on a price', () => {
     expect(menuState.value!.items.map(i => 'heading' in i ? i.heading : 'switch')).toEqual(['Prices in', 'switch'])
   })
 
+  it('stays shut where the row took the right-click for itself (Craft lets go of an orb)', () => {
+    vi.useFakeTimers()
+    const e = { ...ev(), defaultPrevented: false }
+    offerPriceUnit(e as never)
+    e.defaultPrevented = true
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(menuState.value).toBeNull()
+  })
+
   it('a click on the switch lights the new unit in the open menu', () => {
     activeGame.value = 'poe2'
     setSmallUnitPick('ex')
@@ -156,5 +175,14 @@ describe('right-click on a price', () => {
     expect(sw().options.map(o => o.on)).toEqual([false, false, true])
     sw().options[1].action()
     expect(sw().options.map(o => o.on)).toEqual([false, true, false])
+  })
+})
+
+describe('a pick while the item check is open', () => {
+  it('is saved at once all the same', () => {
+    activeGame.value = 'poe1'
+    config.widgets = [{ wmZorder: 'exclusive', wmWants: 'show' }]
+    pickPriceUnit('div')
+    expect(saveQuietly).toHaveBeenCalledOnce()
   })
 })

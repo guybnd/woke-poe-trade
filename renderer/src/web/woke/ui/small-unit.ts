@@ -33,14 +33,14 @@ export function inDivines (divine?: number | null): boolean {
 /** poe.ninja's Exalted Orb price (Prices.ts), or undefined (PoE 1, a league switch). */
 export function setExaltRate (rate: number | undefined): void {
   exaltRateRaw.value = rate
-  exaltChaos.value = pick === 'ex' ? rate : undefined
+  exaltChaos.value = pick !== 'chaos' ? rate : undefined
 }
-/** The player's unit: exalts (PoE 2's default), chaos or divines. Under a
- * divine, Chaos and Divines both leave the small unit in chaos. */
+/** The player's unit: exalts (PoE 2's default), chaos or divines. Divines
+ * keeps exalts as PoE 2's small unit, for text that writes its own unit. */
 export function setSmallUnitPick (p: PriceUnit | null | undefined): void {
   pick = p === 'chaos' || p === 'div' ? p : 'ex'
   priceUnit.value = pick
-  exaltChaos.value = pick === 'ex' ? exaltRateRaw.value : undefined
+  exaltChaos.value = pick !== 'chaos' ? exaltRateRaw.value : undefined
 }
 
 /** The exalt rate for a price of `name`: none for an Exalted Orb itself, whose price in exalts is always 1. */

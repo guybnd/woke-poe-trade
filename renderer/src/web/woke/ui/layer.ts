@@ -74,12 +74,14 @@ function offeredItem (at: unknown): MenuItemHead | undefined {
 // menu the same click opens, or opens one with just the switch.
 let priceOffer: { event: Event, entries: () => MenuEntry[] } | null = null
 let lastMenuEvent: unknown = null
+// Not prevented here: the panel's own menu (Widget.vue) still opens and gets the switch.
 export function offerMenuEntries (e: MouseEvent, entries: () => MenuEntry[]) {
-  e.preventDefault()
   priceOffer = { event: e, entries }
-  // After every handler on the way up has had the click: no row menu opened, so its own.
+  // After every handler on the way up has had the click: no menu opened, so its
+  // own, unless a handler took the right-click for itself (Craft lets go of an orb).
   setTimeout(() => {
-    if (priceOffer?.event === e && lastMenuEvent !== e) openMenu(e, [])
+    if (priceOffer?.event === e && lastMenuEvent !== e && !e.defaultPrevented) openMenu(e, [])
+    if (priceOffer?.event === e) priceOffer = null
   }, 0)
 }
 // The price unit switch's lines, set at startup (price-unit-menu.ts), so a
