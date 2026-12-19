@@ -30,6 +30,10 @@ claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T04:44:13.792Z'
   expiresAt: '2026-12-19T05:14:13.792Z'
+subtasks:
+  - WOKEPOET-1073
+  - WOKEPOET-1074
+  - WOKEPOET-1075
 ---
 > **TL;DR:** Store every price and price setting in divines. Show it in one unit per game (PoE 2: Exalted/Chaos/Divines, PoE 1: Chaos/Divines), switched in one place or by right-clicking any price. The loot filter stops drifting as exalts inflate.
 
