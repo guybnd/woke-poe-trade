@@ -3,6 +3,7 @@
 // rules can be checked in isolation.
 import { median } from '../shared/numbers'
 import { exaltChaos } from '../ui/small-unit'
+import { formatPrice } from '../ui/format'
 
 export interface InsightListing {
   id: string
@@ -115,6 +116,17 @@ export function toChaos (amount: number, currency: string, opts: InsightOptions)
   if (currency === 'divine') return opts.divine ? amount * opts.divine : null
   const rate = opts.otherRates?.[currency]
   return rate ? amount * rate : null
+}
+
+// A listing's price in the player's unit (small-unit.ts), or null when it
+// already reads in it or can't be valued: listings stay as listed, with this
+// dimmed beside them (Guy's pick listings A, 2026-12-19).
+const LISTED_UNIT: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
+export function yourUnitText (amount: number, currency: string, opts: InsightOptions): string | null {
+  const chaos = toChaos(amount, currency, opts)
+  if (chaos == null) return null
+  const text = formatPrice(chaos, opts.divine)
+  return text.slice(text.lastIndexOf(' ') + 1) === LISTED_UNIT[currency] ? null : `≈ ${text}`
 }
 
 // The one currency every priced listing (but your own) asks in, when none of

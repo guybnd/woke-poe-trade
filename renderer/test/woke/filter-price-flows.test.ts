@@ -488,8 +488,8 @@ describe('planning moves', () => {
     expect(swingText(340, { was: 100, days: 7 }).label).toBe('spiked +240% in a week')
     expect(swingText(30, { was: 100, days: 1 }).label).toBe('crashed −70% in a day')
     expect(swingText(1500, { was: 100, days: 7 }).label).toBe('spiked +1,400% in a week')
-    expect(swingText(30, { was: 100, days: 1 }).title).toMatch(/^100c a day ago, 30c now\./)
-    expect(swingText(0.6, { was: 0.2, days: 7 }).title).toMatch(/^0\.2c a week ago, 0\.6c now\./)
+    expect(swingText(30, { was: 100, days: 1 }).title).toMatch(/^100 c a day ago, 30 c now\./)
+    expect(swingText(0.6, { was: 0.2, days: 7 }).title).toMatch(/^0\.2 c a week ago, 0\.6 c now\./)
   })
 
   it('carries the swing from the price to the held row', () => {

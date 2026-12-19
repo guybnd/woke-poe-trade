@@ -41,7 +41,8 @@
 import { computed, ref } from 'vue'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { WChip, WPriceText, vItemTip } from '../ui'
-import { formatAmount } from '../ui/format'
+import { formatPriceSmall } from '../ui/format'
+import { inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { baseIcon } from './label-style'
 import { priceGrade } from './health'
@@ -101,7 +102,7 @@ function onFamDrag (ev: DragEvent, bases: string[]) {
   emit('dragstart', bases[0], ev)
 }
 
-const priceText = (chaos: number) => chaos < 0.1 ? '<0.1c' : `${formatAmount(chaos)}c`
+const priceText = (chaos: number) => !inDivines() && toSmall(chaos) < 0.1 ? `<0.1${smallSuffix()}` : formatPriceSmall(chaos)
 </script>
 
 <style module>

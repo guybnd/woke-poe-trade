@@ -19,7 +19,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import VaultRewardRows from './VaultRewardRows.vue'
 import WPriceText from '../ui/WPriceText.vue'
-import { formatAmount } from '../ui/format'
+import { formatPriceSmall } from '../ui/format'
 import type { RewardRow } from './VaultRewardRows.vue'
 import { placeHelp } from '../ui/help-tip'
 
@@ -52,7 +52,7 @@ const pos = computed(() => placed.value
   : { left: '0', top: '0', visibility: 'hidden' as const })
 
 function chaos (n: number | null | undefined) {
-  return n == null ? '—' : `${formatAmount(n)}c`
+  return n == null ? '—' : formatPriceSmall(n)
 }
 </script>
 

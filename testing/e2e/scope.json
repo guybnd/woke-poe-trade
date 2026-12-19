@@ -776,6 +776,13 @@
   "market-alerts-div.spec.ts": [
    "renderer/src/web/woke/market/"
   ],
+  "listing-your-unit.spec.ts": [
+   "renderer/src/web/price-check/trade/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/format.ts",
+   "renderer/src/web/woke/ui/small-unit.ts",
+   "testing/e2e/poe2-world.ts"
+  ],
   "price-unit.spec.ts": [
    "renderer/src/web/woke/ui/price-unit.ts",
    "renderer/src/web/woke/ui/price-unit-menu.ts",

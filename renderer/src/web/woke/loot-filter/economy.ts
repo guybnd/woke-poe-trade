@@ -21,6 +21,7 @@ import type { FilterEdit } from './edits'
 import type { PriceItem } from '../market/types'
 import { isThin } from '../market/types'
 import { isReplica } from '../shared/item-identity'
+import { formatPrice } from '../ui/format'
 
 export interface EconomyGroup {
   // NeverSink's $type tag.
@@ -245,7 +246,7 @@ export function swingText (chaos: number, swing: PriceSwing): { label: string, t
   const up = chaos >= swing.was
   const pct = Math.round(Math.abs(chaos / swing.was - 1) * 100).toLocaleString('en-US')
   const span = swing.days === 1 ? 'a day' : 'a week'
-  const c = (n: number) => `${n >= 100 ? Math.round(n).toLocaleString('en-US') : +n.toPrecision(3)}c`
+  const c = (n: number) => formatPrice(n)
   return {
     label: `${up ? 'spiked +' : 'crashed −'}${pct}% in ${span}`,
     title: `${c(swing.was)} ${span} ago, ${c(chaos)} now. A move this fast is as often a price fixer as a real change, so it waits until the price settles.`

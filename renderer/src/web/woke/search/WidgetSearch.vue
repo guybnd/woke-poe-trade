@@ -194,8 +194,8 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
-import { NO_PRICE, formatChaos } from '../ui/format'
-import { exaltChaos, toSmall } from '../ui/small-unit'
+import { NO_PRICE, formatChaos, formatPrice } from '../ui/format'
+import { exaltChaos } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import { copyText } from '../ui/copy'
@@ -413,11 +413,9 @@ const query = shallowRef('')
 // A step of 5x or more over a day or a week ago: maybe a few fake listings.
 // A price other windows hold (market/parse.ts held) gets the mark too.
 type Stepped = { chaos: number, d1?: number, d7?: number, held?: HeldPrice }
-// "12.5c", or in PoE 2 "380 ex" (exaltChaos is set only there).
+// "12.5c", in PoE 2 "380 ex", in your unit (small-unit.ts).
 function stepPrice (c: number): string {
-  const n = toSmall(c)
-  const t = n >= 1 ? String(Math.round(n * 10) / 10) : n.toPrecision(2)
-  return exaltChaos.value ? `${t} ex` : `${t}c`
+  return formatPrice(c)
 }
 const stepOf = (v: Stepped) => v.held ? (v.held.chaos ?? 0) : savedStep(v.chaos, v.d1, v.d7)
 function stepTitle (v: Stepped) {

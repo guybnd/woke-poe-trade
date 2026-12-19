@@ -65,7 +65,7 @@ export interface MarketTrackerWidget extends Widget {
   minChaos: number
   typeFilter: string
   watchlist: WatchedItem[]
-  // Measure moves in chaos or in divines.
+  // No longer read (2026-12-19): moves follow the player's unit pick (small-unit.ts).
   unit?: 'chaos' | 'div'
   // Show items poe.ninja barely saw trade on.
   showThin?: boolean

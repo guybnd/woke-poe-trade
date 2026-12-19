@@ -96,7 +96,7 @@ describe('tattoos in search', () => {
   it('"tattoos" ranks the tribes', () => {
     const [card] = lookup('tattoos', ctx)
     expect(card.name).toBe('Tattoo tribes')
-    expect(card.sub).toBe('Top: Kitava, average 15c, 3 for 1 +3c each')
+    expect(card.sub).toBe('Top: Kitava, average 15 c, 3 for 1 +3 c each')
     expect(card.sections[0].rows!.map(r => r.label)).toEqual(['Kitava', 'Ngamahu'])
   })
 
@@ -111,7 +111,7 @@ describe('tattoos in search', () => {
 
   it('a Tattoo says what putting it in makes', () => {
     const card = lookup('kitava rebel', ctx).find(c => c.title === 'Tattoo of the Kitava Rebel')!
-    expect(card.sections[1].rows![0]).toEqual({ label: 'Vendor 3 of a tribe for 1', value: '+3c each' })
+    expect(card.sections[1].rows![0]).toEqual({ label: 'Vendor 3 of a tribe for 1', value: '+3 c each' })
   })
 })
 

@@ -3,7 +3,10 @@
 // price beside the spread of identified versions poe.ninja lists
 // (WOKEPOET-542). poe.ninja lists only versions that trade, each once, not by
 // how often they roll, so the median runs high: the read says it's rough.
-// Pure: no Vue or IO.
+// Pure apart from the player's unit pick (small-unit.ts): no IO.
+
+import { worthADivine } from '../ui/format'
+import { inDivines } from '../ui/small-unit'
 
 export interface IdentifiedSpread { low: number, high: number, median: number, count: number }
 
@@ -17,10 +20,10 @@ export function identifiedSpread (rows: ReadonlyArray<{ chaos: number }>): Ident
 
 /**
  * "50c to 2.5 div" reads as 50 div: both ends in one unit, divines when the
- * top is a divine or more (as ninjaTotal switches), else chaos.
+ * top is a divine or more (as ninjaTotal switches) or Divines is picked, else chaos.
  */
 export function rangeText (low: number, high: number, rate: number | null | undefined, num: (v: number) => string, exalt?: number): string {
-  if (rate && high >= rate * 0.94) return `${num(low / rate)} to ${num(high / rate)} div`
+  if (rate && (inDivines(rate) || worthADivine(high, rate))) return `${num(low / rate)} to ${num(high / rate)} div`
   // PoE 2: exalts under a divine (small-unit.ts).
   if (exalt) return `${num(low / exalt)} to ${num(high / exalt)} ex`
   return `${num(low)} to ${num(high)}c`

@@ -1,5 +1,5 @@
 // Net worth profit per hour of play, from the last stash read's saved glance.
-import { formatAmount, formatDuration, formatSigned } from '../../ui/format'
+import { formatAmount, formatDuration, formatPrice, formatSigned } from '../../ui/format'
 import { NET_WORTH_TYPE } from '../../net-worth/widget'
 import type { Glance, GlanceRate, GlanceRates } from '../../net-worth/glance'
 import type { Lookup, LookupRow } from './types'
@@ -22,8 +22,7 @@ const WINDOWS: Array<{ id: '1h' | '2h' | '3h' | 'today', label: string }> = [
 
 function amount (chaos: number, divine: number | null): string {
   const sign = chaos > 0 ? '+' : chaos < 0 ? '−' : ''
-  const div = divine && Math.abs(chaos) >= divine ? Math.abs(chaos) / divine : null
-  return div != null ? `${sign}${div.toFixed(1)} div/h` : `${sign}${Math.round(Math.abs(chaos))} c/h`
+  return `${sign}${formatPrice(Math.abs(chaos), divine)}/h`
 }
 
 // What the read counted (the Per hour setting then; older glances left
@@ -72,7 +71,7 @@ function wantsSelling (query: string): boolean {
   return q.length >= 4 && SELL_WORDS.some(p => p.startsWith(q) && q.length >= Math.min(p.split(' ')[0].length, p.length))
 }
 
-const lostText = (chaos: number, divine: number | null) => divine && chaos >= divine ? `${(chaos / divine).toFixed(1)} div` : `${Math.round(chaos)} chaos`
+const lostText = (chaos: number, divine: number | null) => formatPrice(chaos, divine)
 const pct = (c: number) => formatSigned(Math.round(c * 100), x => `${x}%`)
 
 // Net worth's Worth selling list, from the last read's saved glance.

@@ -30,8 +30,8 @@ describe('flips in search', () => {
     expect(card.sections[1].label).toBe('One recipe')
     const row = card.sections[1].rows![0]
     expect(row.label).toBe('Vendor 3 for 1')
-    expect(row.value).toBe('costs 0.6c, gives back 3.6c to 4c')
-    expect(card.sub).toBe('Threads: vendor 3 for 1 costs 0.6c, gives back 3.6c to 4c')
+    expect(row.value).toBe('costs 0.6 c, gives back 3.6 c to 4 c')
+    expect(card.sub).toBe('Threads: vendor 3 for 1 costs 0.6 c, gives back 3.6 c to 4 c')
     expect(card.sections[2].text![0]).toMatch(/worst and best result, not an average/)
     expect(card.actions).toEqual([{ label: 'Open Flips', tool: 'woke-scarab-flip' }])
   })
@@ -40,7 +40,7 @@ describe('flips in search', () => {
     const own = flipsLookup({ sellDiscount: 0, reroll: false, weights: { threads: { 'Abyss Thread': 1 } } } as unknown as ScarabFlipWidget)
     const [card] = own('expedition thread', ctx)
     // ((4 + 3.6) / 2 - 3 x 0.2) / 3 = 1.07, in the panel's rounding.
-    expect(card.sections[1].rows![0].value).toBe('+1.1c each')
+    expect(card.sections[1].rows![0].value).toBe('+1.1 c each')
     expect(card.sections[2].text![0]).toMatch(/Low confidence/)
     const [legion] = own('legion thread', ctx)
     expect(legion.sections[1].rows![0].value).toMatch(/^−.*not worth it$/)
@@ -48,7 +48,7 @@ describe('flips in search', () => {
 
   it('shows tier upgrades with their result', () => {
     const [card] = lookup('clear oil', ctx)
-    expect(card.sections[1].rows![0]).toEqual({ label: 'Vendor up a tier to Sepia Oil', value: '+0.7c each' })
+    expect(card.sections[1].rows![0]).toEqual({ label: 'Vendor up a tier to Sepia Oil', value: '+0.7 c each' })
   })
 
   it('answers "flips" with the best one, leaving low-confidence families out', () => {

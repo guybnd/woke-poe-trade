@@ -173,6 +173,7 @@ import { useMechanicZone } from './zone'
 import { mechanicsAnchor } from '../ui/window-anchor'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
+import { formatPrice } from '../ui/format'
 
 const props = defineProps<{
   config: MechanicsWidget
@@ -324,7 +325,7 @@ const hotCut = computed(() => {
 function rewardTitle (row: { bestName?: string, upTo?: number, count?: number, chaos: number | null }) {
   if (!row.bestName || row.upTo == null) return undefined
   if ((row.count ?? 1) <= 1) return row.bestName
-  return `Typical value (median of ${row.count} possible items). Up to ${Math.round(row.upTo)}c: ${row.bestName}`
+  return `Typical value (median of ${row.count} possible items). Up to ${formatPrice(row.upTo)}: ${row.bestName}`
 }
 
 function boardPrice (m: string, di: number) { return slotByKey.value.get(slotKey(m, di))?.chaos ?? null }

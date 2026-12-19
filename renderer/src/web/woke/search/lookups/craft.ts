@@ -3,6 +3,7 @@
 // The table (public/data/craft-data.json, built by scripts/build-craft-data.mjs
 // from the game's own data files) is fetched when the palette opens.
 import type { Lookup, LookupCard, LookupContext, LookupRow, LookupTableRow } from './types'
+import { formatPrice } from '../../ui/format'
 
 type Cost = Array<[number, number]>
 export interface CraftData {
@@ -189,7 +190,7 @@ function benchCard (f: CraftData['bench'][number], tiers: CraftData['bench'][num
   const prices = rows.map(r => r.chaos).filter((c): c is number => c != null)
   const side = f.s === 'p' ? 'prefix' : f.s === 's' ? 'suffix' : null
   const top = prices.length ? Math.max(...prices) : null
-  const fmt = (c: number) => ctx.divine && c >= ctx.divine ? `${(c / ctx.divine).toFixed(1).replace(/\.0$/, '')} div` : c >= 10 ? `${Math.round(c)}c` : c >= 1 ? `${c.toFixed(1).replace(/\.0$/, '')}c` : `${c.toFixed(2).replace(/0$/, '')}c`
+  const fmt = (c: number) => formatPrice(c, ctx.divine)
   return {
     id: `bench:${i}`,
     group: 'Crafting bench',

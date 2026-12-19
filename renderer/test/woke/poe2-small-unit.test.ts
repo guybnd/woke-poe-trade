@@ -6,7 +6,7 @@ import { renderToString } from 'vue/server-renderer'
 import WPrice from '@/web/woke/ui/WPrice.vue'
 import { exaltChaos, exaltFor, chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 import { formatChaos, formatUnitPrice } from '@/web/woke/ui/format'
-import { ninjaPrice, ninjaTotal, divineTenths, flipTitle } from '@/web/woke/price-insight/ninja-first'
+import { ninjaPrice, ninjaTotal, divineTenths } from '@/web/woke/price-insight/ninja-first'
 import { rangeText } from '@/web/woke/price-insight/unid-compare'
 import { dataAge } from '@/web/woke/price-insight/data-age'
 import { priceCoin } from '@/web/woke/ui/coins'
@@ -24,14 +24,14 @@ afterEach(() => { exaltChaos.value = undefined })
 
 describe('ninja-first in exalts', () => {
   it('reads a price under a divine in exalts', () => {
-    expect(ninjaPrice(1.5, DIV, false, 'c', EX)).toEqual({ main: '46.2 ex', each: true, sub: '0.11 div', flip: 'div', small: 'ex' })
+    expect(ninjaPrice(1.5, DIV, false, 'c', EX)).toEqual({ main: '46.2 ex', each: true, sub: '0.11 div' })
     // Under one exalt: how many an exalt buys.
     expect(ninjaPrice(EX / 4, DIV, false, 'c', EX).main).toBe('4 per ex')
-    expect(ninjaPrice(5, DIV, false, 'div', EX)).toMatchObject({ main: '0.37 div', sub: '154 ex', flip: 'c' })
+    expect(ninjaPrice(5, DIV, false, 'div', EX)).toMatchObject({ main: '0.37 div', sub: '154 ex' })
   })
 
   it('keeps a divine or more in divines, with exalts as the other side', () => {
-    expect(ninjaPrice(DIV * 2, DIV, false, 'c', EX)).toEqual({ main: '2 div', each: true, sub: '824 ex', flip: null })
+    expect(ninjaPrice(DIV * 2, DIV, false, 'c', EX)).toEqual({ main: '2 div', each: true, sub: '824 ex' })
   })
 
   it('reads a Divine Orb in exalts', () => {
@@ -39,7 +39,7 @@ describe('ninja-first in exalts', () => {
   })
 
   it('leaves PoE 1 (no exalt) as it was', () => {
-    expect(ninjaPrice(34, 180)).toEqual({ main: '34c', each: true, sub: '0.19 div', flip: 'div' })
+    expect(ninjaPrice(34, 180)).toEqual({ main: '34c', each: true, sub: '0.19 div' })
     expect(ninjaTotal(34, 180)).toBe('34c')
     expect(divineTenths(180)[0]).toEqual({ div: '0.1 div', chaos: '18c' })
   })
@@ -49,11 +49,6 @@ describe('ninja-first in exalts', () => {
     expect(ninjaTotal(DIV * 3, DIV, EX)).toBe('3 div')
     expect(divineTenths(DIV, EX)[0]).toEqual({ div: '0.1 div', chaos: '41 ex' })
     expect(divineTenths(DIV, EX)[9]).toEqual({ div: '1 div', chaos: '412 ex' })
-  })
-
-  it('says the flip goes to exalts', () => {
-    expect(flipTitle(ninjaPrice(5, DIV, false, 'div', EX))).toBe('Click to show it in exalts')
-    expect(flipTitle(ninjaPrice(5, 180, false, 'div'))).toBe('Click to show it in chaos')
   })
 
   it('an unid range and the data age line too', () => {

@@ -14,7 +14,6 @@
     <div v-table-keys :class="$style.main">
       <div :class="$style.tools">
         <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
-        <WOrbToggle v-model="unit" :options="['chaos', 'div']" :small="exalt ? 'ex' : 'chaos'" />
         <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
         <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
         <WChip clickable :active="config.priceSkipThin" :title="skipThinTitle()"
@@ -81,7 +80,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { usePoeninja } from '@/web/background/Prices'
 import { ninjaArt } from './ninja-icons'
-import { WChip, WDelta, WEmpty, WIcon, WOrbToggle, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
+import { WChip, WDelta, WEmpty, WIcon, WPrice, WSegmented, WSkeleton, WSpark, itemArt, ninjaIcon, openMenu, vItemTip, formatSigned } from '../ui'
 import type { MenuEntry } from '../ui/layer'
 import WCorruptedFilter from '../ui/WCorruptedFilter.vue'
 import WSortHead from '../ui/WSortHead.vue'
@@ -105,6 +104,7 @@ import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
 import { usePatchMarks } from '../shared/use-patch-marks'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
+import { priceUnit } from '../ui/small-unit'
 import { useCollectorState } from './collector'
 
 // The Market window's Prices tab: poe.ninja's categories, like its economy pages.
@@ -276,10 +276,8 @@ function exaltFor (r: MarketRow): number | null {
 }
 
 const query = shallowRef('')
-const unit = computed({
-  get: () => props.config.unit ?? 'chaos',
-  set: (v: string) => { props.config.unit = v === 'div' ? 'div' : 'chaos' }
-})
+// The player's unit (small-unit.ts), the same in every window (Guy's pick where A, 2026-12-19).
+const unit = computed(() => priceUnit.value === 'div' ? 'div' : 'chaos')
 const corrupted = computed({
   get: () => props.config.priceCorrupted ?? 'any',
   set: (v: CorruptedFilter) => { props.config.priceCorrupted = v }

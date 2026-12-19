@@ -4,6 +4,7 @@
 // (waystones by tier, uniques by base) keeps one even stretch per step.
 import type { Section2, Step2 } from './sections'
 import { stepItems } from './store'
+import { inDivines } from '../../ui/small-unit'
 
 export type PriceOf = (name: string) => number | null
 
@@ -80,7 +81,7 @@ export function priceLayout (prices: ReadonlyArray<number | null>): PriceLayout 
 // A price as a join reads it: divines from a divine up, else the small unit
 // (exalts in PoE 2 unless you picked chaos).
 export function priceText (chaos: number, divine: number | null | undefined, toSmall: (c: number) => number, small: string): string {
-  if (divine && chaos >= divine) return `${round(chaos / divine)} div`
+  if (divine && (chaos >= divine || inDivines(divine))) return `${round(chaos / divine)} div`
   return `${round(toSmall(chaos))} ${small}`
 }
 

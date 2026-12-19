@@ -26,6 +26,7 @@
 import { computed } from 'vue'
 import { WDropChip, WIcon, WInfo, WToggle, vItemTip } from '../ui'
 import type { DropOption } from '../ui'
+import { formatPrice } from '../ui/format'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import { cssColour } from './label-style'
 import LabelPreview from './LabelPreview.vue'
@@ -61,9 +62,7 @@ const lookup = computed(() => props.store.prices.lootLookup.value)
 const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
 const rows = computed(() => RECIPES.map(r => ({ ...r, picked: recipePicked(c.value, r.id), worth: recipeWorth(lookup.value, r.id, c.value.items), step: recipeStep(eff.value, r.id, lookup.value) })))
 function chaosText (v: number): string {
-  if (v >= 10) return `${Math.round(v)}c`
-  if (v >= 1) return `${Number(v.toFixed(1))}c`
-  return `${Number(v.toPrecision(2))}c`
+  return formatPrice(v)
 }
 const note = computed(() => {
   if (!c.value.on) return 'Off: presets and NeverSink decide recipe items.'
