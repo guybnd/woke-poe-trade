@@ -5,9 +5,9 @@
       <w-hotkey-cell v-model="scanHotkey" />
       <span>Hotkey: Expedition mode on/off (keeps watching)</span>
       <w-hotkey-cell v-model="hotkey" />
-      <span>Hotkey: the rune under the mouse is carried (press again to undo)</span>
+      <span>Hotkey: add the rune under the mouse to Taking to the next Remnant (press again to take it off)</span>
       <w-hotkey-cell v-model="carryHotkey" />
-      <span>Hotkey: new run (forget carried runes)</span>
+      <span>Hotkey: clear Taking to the next Remnant</span>
       <w-hotkey-cell v-model="resetHotkey" />
     </div>
     <WToggle v-model="showPrices">Price each Combinations reward (poe.ninja)</WToggle>

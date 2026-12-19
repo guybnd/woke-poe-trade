@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): the dock card now has a Watch button, three steps that say exactly what Alt Q, Alt G and right-click do, a legend for the marks on the Combinations panel, and the runes list is called "Taking to the next Remnant".
