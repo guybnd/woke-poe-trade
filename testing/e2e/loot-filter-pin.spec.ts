@@ -34,40 +34,32 @@ async function pinFlow (page: Page, snap: (name: string) => Promise<void>, game:
   const row = await hiddenRow(page)
   const name = (await row.getAttribute('data-currency-item'))!
   const it = page.locator(`[data-currency-item="${name}"]`)
-  const pin = it.locator('[data-loot-pin]')
-  await expect(pin).toHaveAttribute('aria-pressed', 'false')
+  // One state spot per row (Guy's pick, WOKEPOET-1093): price -> hidden -> always -> price.
+  const spot = it.locator('[data-loot-row-state]')
+  await expect(spot).toHaveAttribute('data-loot-row-state', 'price')
   await expect(it.locator('[data-loot-pin-seg]')).toHaveAttribute('title', /Click to always show/)
   await it.hover()
-  await snap(`${game} loot pin, before`)
-  // The pin: every stack shows, nothing striped is left, the row says always.
-  await pin.click()
-  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await snap(`${game} loot row spot, price decides`)
+  // Hidden: every stack hides, set by you.
+  await spot.click()
+  await expect(spot).toHaveAttribute('data-loot-row-state', 'hidden')
+  await expect(it.locator('[data-loot-stack-bar]')).toHaveAttribute('aria-label', /^Hidden, set by you/)
+  await snap(`${game} loot row spot, hidden`)
+  // Always: every stack shows, nothing striped is left, the row says always.
+  await spot.click()
+  await expect(spot).toHaveAttribute('data-loot-row-state', 'always')
   await expect(it.locator('[data-loot-pinned]')).toBeVisible()
   await expect(it.locator('[data-loot-pin-seg]')).toHaveCount(0)
   await expect(it.locator('[data-loot-stack-bar]')).toHaveAttribute('aria-label', /^Small any/)
-  await snap(`${game} loot pin, pinned`)
-  // Again: the price decides again, and the striped piece is back.
-  await pin.click()
-  await expect(pin).toHaveAttribute('aria-pressed', 'false')
+  await snap(`${game} loot row spot, always`)
+  // Back to the price: the striped piece is back.
+  await spot.click()
+  await expect(spot).toHaveAttribute('data-loot-row-state', 'price')
   await expect(it.locator('[data-loot-pinned]')).toHaveCount(0)
   // The striped piece pins too, without opening the row's editor.
   await it.locator('[data-loot-pin-seg]').first().click()
-  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await expect(spot).toHaveAttribute('data-loot-row-state', 'always')
   await expect(page.locator('[data-currency-editor]')).toHaveCount(0)
-
-  // Unticked while pinned: hidden for real, and the pin comes off (before, the
-  // row still said "always" while every stack hid, with no pin to take off).
-  const on = it.locator('[data-loot-row-on]')
-  await on.click()
-  await expect(on).not.toBeChecked()
-  await expect(it.locator('[data-loot-pinned]')).toHaveCount(0)
-  await expect(it.locator('[data-loot-stack-bar]')).toHaveAttribute('aria-label', /^Hidden, set by you/)
-  // The pin stays offered on the unticked row, and shows it again.
-  await expect(pin).toHaveAttribute('aria-pressed', 'false')
-  await pin.click()
-  await expect(pin).toHaveAttribute('aria-pressed', 'true')
-  await expect(on).toBeChecked()
-  await expect(it.locator('[data-loot-stack-bar]')).toHaveAttribute('aria-label', /^Small any/)
 }
 
 // What's new's Show me on the pin line opens the Loot tab on Regal Orb's row
@@ -86,9 +78,9 @@ async function showMePin (overlay: Overlay, game: string) {
   await showMe()
   const row = page.locator('[data-currency-item="Regal Orb"]')
   await expect(row).toBeVisible({ timeout: 20_000 })
-  const pin = row.locator('[data-loot-pin]')
+  const pin = row.locator('[data-loot-row-state]')
   await expect(pin).toHaveAttribute('data-goto-flashed', '', { timeout: 10_000 })
-  await expect(pin).toHaveCSS('opacity', '1')
+  await expect(pin.locator('i')).toHaveCSS('opacity', '1')
   await expect(page.locator('[data-goto-spot="loot-pin"]')).toHaveCount(1)
   await overlay.snap(`${game} What's new Show me flashes Regal Orb's pin`)
 }

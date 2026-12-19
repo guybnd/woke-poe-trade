@@ -8,7 +8,7 @@
         aria-label="How the filter works" :data-lit="helpLit ? '' : undefined" data-filter-help-btn data-goto-spot="filter-help" @click="toggleHelp">?</button>
     </template>
     <template #tabs>
-      <WTabs v-model="tab" :options="tabOptions" data-goto-spot="editor-tabs" />
+      <WTabs v-model="tab" :options="tabOptions" badges data-goto-spot="editor-tabs" />
     </template>
     <template #toolbar>
       <WBackLink v-if="trail.length" :to="backTo" title="Back to where you were (mouse back button)" @back="goBack" />
@@ -396,7 +396,7 @@
 
 <script setup lang="ts">
 import { isPoe2Loot } from './loot-game'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { closeOnHide } from './close-on-hide'
 import { WPanel, WButton, WSelect, WTabs, WToggle, WListItem, WChip, WEmpty, WKbd, WBanner, WSkeleton, WInfo, agoPhrase, openMenu, toast, vItemTip, itemRefFromName } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
@@ -514,6 +514,9 @@ function openRanks () {
 }
 watch(gearRanksAsk, () => { if (takeRanksAsk('tab')) openRanks() }, { immediate: true })
 const search = ref('')
+// The Loot tab's pages filter their rows by this one field (Guy's pick A,
+// WOKEPOET-1093): no second search box on the page.
+provide('lootSearch', search)
 const selType = ref<string | null>(null)
 const selTier = ref<string | null>(null)
 // Bases picked in the selected tier (shift-click adds), to move or drag.
@@ -592,7 +595,7 @@ const tabOptions = computed(() => [
   // The Loot and Gear looks, on any filter (their rules go above the file's).
   { value: 'legend', label: 'Legend', title: 'Every class from Small to Tink, with its map icon' },
   // Price moves are changes to your filter too.
-  { value: 'changes', label: 'History', count: props.config.edits.length + activePriceMoves.value }
+  { value: 'changes', label: 'History', count: props.config.edits.length + activePriceMoves.value || undefined }
 ])
 // Back to Loot when the profile switches to our own filter on a file's tab.
 watch(ours, o => { if (o && (tab.value === 'rules' || tab.value === 'presets' || tab.value === 'gear')) tab.value = 'currency' })

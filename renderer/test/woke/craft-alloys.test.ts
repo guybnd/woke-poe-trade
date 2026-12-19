@@ -58,10 +58,10 @@ describe('PoE 2', () => {
 
   it('a rare ring: the essence grid keeps its ranks, the alloys come apart, one each', () => {
     const { pool } = read('poe2', 'poe2/RareRingResLife.txt', poe2KindOf)
-    const { ranks, rows, alloys } = essenceGrid(pool.essences)
+    const { ranks, rows, single, alloys } = essenceGrid(pool.essences)
     expect(ranks).toEqual(['Lesser', '', 'Greater', 'Perfect'])
     expect(rows.some(r => / Alloy$/.test(r.type))).toBe(false)
-    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)).toBe(pool.essences.filter(e => !e.alloy).length)
+    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0) + single.length).toBe(pool.essences.filter(e => !e.alloy).length)
     expect(alloys.map(e => e.essence)).toEqual([...new Set(alloys.map(e => e.essence))])
     expect(alloys.map(e => e.essence)).toContain('Runic Alloy')
   })

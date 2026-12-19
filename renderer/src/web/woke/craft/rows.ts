@@ -41,6 +41,16 @@ export interface ModRow {
   // jewels, flasks, charms and some weapons; a few mods elsewhere): the list
   // shows a dash, never an even share (Guy, 18 Dec).
   unknown?: boolean
+  // Why a blocked row can't roll, for its mark (Guy, 19 Dec, pick A): its side
+  // is full (the row fades and keeps its odds), its mod group is on the item
+  // (a link), the item level is too low ("ilvl N"), the held orb's grade is too
+  // high, or something else (a lock).
+  lock?: 'full' | 'group' | 'level' | 'grade' | 'other'
+  // The item level its lowest tier needs, when that's why it's blocked.
+  needLevel?: number
+  // On a full side, its share of the pool once a slot of that side opens
+  // (null: no weights known); only while no currency with chances is held.
+  open?: number | null
 }
 
 // What "could it roll at all" means: a plain add, any level.
@@ -64,6 +74,13 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
   const free = freeOf(item)
   const min = action?.minLevel ?? 0
+  // A full side keeps its odds, faded (Guy, 19 Dec): each mod's share of the
+  // pool as if this side's mods were off the item, while the share of the pool shows.
+  const opened = new Map<CraftMod, number>()
+  if (free[side] <= 0 && !hasChances(outcome)) {
+    const off = outcomeOf({ ...item, mods: item.mods.filter(m => m.gen !== side), rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
+    if (off.ok) for (const t of off.adds[side].flatMap(l => l.tiers)) if (t.chance != null) opened.set(t.mod, t.chance)
+  }
   const rows: ModRow[] = []
   for (const l of linesOf(pool.mods.filter(m => m.gen === side), null)[side]) {
     const on = item.mods.find(m => m.mod && l.tiers.some(t => t.mod === m.mod))
@@ -89,6 +106,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
       // Rolls here, just not with this grade of orb.
       row.state = 'blocked'
+      row.lock = 'grade'
       row.badge = `Below level ${min}`
       row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
     } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
@@ -99,7 +117,15 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     } else {
       row.state = 'blocked'
       const by = item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))
-      if (!fit.length) { row.badge = `Level ${l.tiers[l.tiers.length - 1].mod.level}`; row.why = `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` } else if (by) { row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (free[side] <= 0) { row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'; row.why = `Room opens if a ${side} is removed` } else { row.badge = 'Not now'; row.why = 'Not on this item now' }
+      if (!fit.length) { row.lock = 'level'; row.needLevel = l.tiers[l.tiers.length - 1].mod.level; row.badge = `Level ${row.needLevel}`; row.why = `Needs item level ${row.needLevel} (this one is ${item.itemLevel})` } else if (by) { row.lock = 'group'; row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (free[side] <= 0) {
+        row.lock = 'full'
+        row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'
+        row.why = `Room opens if a ${side} is removed`
+        if (!hasChances(outcome)) {
+          row.open = l.tiers.reduce<number | null>((n, t) => opened.has(t.mod) ? (n ?? 0) + opened.get(t.mod)! : n, null)
+          if (row.open == null && !row.weight) row.unknown = true
+        }
+      } else { row.lock = 'other'; row.badge = 'Not now'; row.why = 'Not on this item now' }
     }
     rows.push(row)
   }
@@ -246,19 +272,53 @@ export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceM
  *  column per rank, low to high; a rank the type lacks is a gap. Only the
  *  ranks some essence here has get a column. Alloys have no ranks: they come
  *  back apart, one each, for a row of their own. */
-export function essenceGrid (list: EssenceMod[]): { ranks: string[], rows: EssenceGridRow[], alloys: EssenceMod[] } {
+export function essenceGrid (list: EssenceMod[], all: EssenceMod[] = list): EssenceGrid {
   const alloys = list.filter(e => e.alloy).sort((a, b) => a.essence.localeCompare(b.essence))
     .filter((e, i, all) => all.findIndex(x => x.essence === e.essence) === i)
   const named = list.filter(e => !e.alloy).map(e => ({ e, rank: essenceRank(e.essence), type: essenceType(e.essence) }))
-  const order = named.some(x => RANKS_POE2.includes(x.rank) && x.rank) ? RANKS_POE2 : RANKS_POE1
-  const ranks = order.filter(r => named.some(x => x.rank === r))
+  const everyNamed = all.filter(e => !e.alloy)
+  const poe2 = everyNamed.some(e => { const r = essenceRank(e.essence); return !!r && RANKS_POE2.includes(r) })
+  const order = poe2 ? RANKS_POE2 : RANKS_POE1
+  // Types that come in one rank only (PoE 1's corrupted ones, PoE 2's Abyss,
+  // Hysteria...) share one row of their own (Guy, 19 Dec, pick A).
+  const rankCount = new Map<string, Set<string>>()
+  for (const e of everyNamed) {
+    const t = essenceType(e.essence)
+    if (!rankCount.has(t)) rankCount.set(t, new Set())
+    rankCount.get(t)!.add(essenceRank(e.essence))
+  }
+  const isSingle = (type: string) => (rankCount.get(type)?.size ?? 0) === 1
+  const single = named.filter(x => isSingle(x.type)).map(x => x.e)
+    .filter((e, i, l) => l.findIndex(x => x.essence === e.essence) === i)
+  const ranked = named.filter(x => !isSingle(x.type))
+  const ranks = order.filter(r => ranked.some(x => x.rank === r))
   const by = new Map<string, EssenceGridRow>()
-  for (const x of named) {
+  for (const x of ranked) {
     const at = ranks.indexOf(x.rank)
     if (at < 0) continue
     let row = by.get(x.type)
     if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(x.type, row) }
     if (!row.cells[at]) row.cells[at] = x.e
   }
-  return { ranks, rows: [...by.values()], alloys }
+  // Prefixes first, then suffixes, each under its own heading.
+  const rows = [...by.values()].sort((a, b) => Number(a.side === 'suffix') - Number(b.side === 'suffix'))
+  return {
+    ranks,
+    heads: ranks.map(r => ({ numeral: ROMAN[order.indexOf(r)] ?? '', name: r || (poe2 ? 'Essence' : 'Plain') })),
+    rows,
+    single,
+    singleName: poe2 ? 'One of a kind' : 'Corrupted',
+    alloys
+  }
+}
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII']
+export interface EssenceGrid {
+  ranks: string[]
+  /** Each rank column's head: its numeral, and its name for the hover. */
+  heads: Array<{ numeral: string, name: string }>
+  rows: EssenceGridRow[]
+  /** Essences whose type has one rank only, for one row of their own. */
+  single: EssenceMod[]
+  singleName: string
+  alloys: EssenceMod[]
 }
