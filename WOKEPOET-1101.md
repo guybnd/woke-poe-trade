@@ -16,6 +16,13 @@ history:
     user: Agent
     date: '2026-12-19T14:40:59.498Z'
     comment: Created ticket.
+    id: a-2026-12-19t14-40-59-498z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:53:18.860Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t14-53-18-860z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1733'
 ---
 > **TL;DR** — In the PoE 2 price check, right-click a rune chip → "Exclude it" (Alt + Click), and "Add a mod" offers Augment lines, also found by rune name ("iron rune"). PoE 1 unchanged.
 
