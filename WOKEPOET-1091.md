@@ -39,7 +39,7 @@ needsAction: null
 claim:
   holder: claude-code@guy-pc
   claimedAt: '2026-12-19T14:00:51.665Z'
-  expiresAt: '2026-12-19T15:21:03.381Z'
+  expiresAt: '2026-12-19T15:48:00.672Z'
 ---
 > **TL;DR:** Build Guy's six picks (all A) from the Price check polish pick page in one PR, in PoE 1 and PoE 2.
 
