@@ -15,6 +15,13 @@ history:
     user: Agent
     date: '2026-12-19T09:09:22.717Z'
     comment: Created ticket.
+    id: a-2026-12-19t09-09-22-717z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:17:05.337Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t09-17-05-337z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1718'
 ---
 > **TL;DR:** Craft left PoE 2's 13 alloys out (the mod table build kept only "Essence" rows from the game's essence table). Add them: a row under the essence grid, "Alloy" mod rows, held alloys swap a random mod on a Rare item.
 
