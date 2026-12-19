@@ -1,0 +1,51 @@
+---
+id: WOKEPOET-1092
+title: Pin a trade search open to buy several items from one search
+status: Grooming
+priority: Medium
+effort: M
+assignee: unassigned
+tags: []
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:00:41.716Z'
+    comment: Created ticket.
+    id: a-2026-12-19t14-00-41-716z
+  - type: comment
+    user: Agent
+    comment: >-
+      New feature from your Price check polish comment. Before I mock it: when
+      you buy from a pinned search, should it be (A) the whole price check
+      window kept open and see-through until hovered, or (B) a small pinned
+      strip of just the listings, with rows you've whispered ticked off? And
+      should pinning be a pin button in the title bar, a hotkey, or both? I'll
+      put both shapes on a pick page once you say which way leans right, or say
+      "mock both".
+    date: '2026-12-19T14:00:45.969Z'
+    id: c-2026-12-19t14-00-45-969z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T14:00:45.969Z'
+    comment: >-
+      New feature from your Price check polish comment. Before I mock it: when
+      you buy from a pinned search, should it be (A) the whole price check
+      window kept open and see-through until hovered, or (B) a small pinned
+      strip of just the listings, with rows you've whispered ticked off? And
+      should pinning be a pin button in the title bar, a hotkey, or both? I'll
+      put both shapes on a pick page once you say which way leans right, or say
+      "mock both".
+swimlane: require-input
+needsAction: null
+---
+> **TL;DR:** Guy wants to pin the price check's listings open (see-through until hovered) so he can buy several items from one search, one after another.
+
+Guy's comment on the Price check polish page (https://claude.ai/artifact/DCYybHqdGf4wctiSB5v9ff, 2026-12-19): "we need some way to 'pin' a trade search open (but opaque\translucent when i dont hover it) so i can go and buy multiple things from the same search one after the other, if im trying to buy in bulk. today it closes the window after i go to the first buy and i cant go back to it in any way."
+
+Today: the price check window has hide-on-blur, so travelling to a seller's hideout (or whispering and tabbing to the game) closes it, and the search can't be reopened.
+
+Needs a pick page: how to pin (pin button in the title bar / a hotkey), what shows while pinned (all listings vs a compact strip, bought rows ticked off), see-through level, how to unpin, how it reopens after a hideout load.
