@@ -394,7 +394,9 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 }
 
 // PoE 2 essences that swap a mod on a Rare item (the rest upgrade a Magic item to Rare).
-const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$/
+// Every alloy swaps: "Removes a random modifier and augments a Rare item with a
+// new guaranteed modifier".
+const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$| Alloy$/
 
 /** The (removed, added) pairs a Liquid Emotion can make: the added mod needs
  *  room on its side once the removed one is gone, and no mod of its family left. */

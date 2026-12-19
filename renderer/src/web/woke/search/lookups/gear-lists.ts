@@ -4,7 +4,8 @@
 //     level first, with its damage or defences, implicits and uniques on it.
 //   "ring mods", "boots essence mods", "body armour desecrated mods": every
 //     mod the slot can get, one chip per way it gets there (rolls, essence,
-//     desecrated, runes; PoE 2's Vaal enchantments are their own search).
+//     PoE 2's alloys, desecrated, runes; PoE 2's Vaal enchantments are their
+//     own search).
 //
 // From the Craft tool's data (gear-data.ts). Plain functions, so they test
 // without the palette.
@@ -87,10 +88,10 @@ export function baseListLookup (bases: readonly CraftBase[], uniques: readonly U
 }
 
 // ---- slot mods ----
-type Source = 'rolls' | 'essence' | 'desecrated' | 'runes'
-const SOURCE_WORDS: Array<[Source, RegExp]> = [['essence', /^essences?$/], ['desecrated', /^(desecrated|desecration|abyss(al)?)$/], ['runes', /^(runes?|rune pools?|unlocked)$/]]
+type Source = 'rolls' | 'essence' | 'alloys' | 'desecrated' | 'runes'
+const SOURCE_WORDS: Array<[Source, RegExp]> = [['essence', /^essences?$/], ['alloys', /^alloys?$/], ['desecrated', /^(desecrated|desecration|abyss(al)?)$/], ['runes', /^(runes?|rune pools?|unlocked)$/]]
 const MODS = /^(?:(.+?) (?:mods?|modifiers?|affix(?:es)?|mod pool)|(?:mods?|modifiers?|affix(?:es)?) (?:for |on |of )?(.+))$/
-const SOURCE_LABEL: Record<Source, string> = { rolls: 'Rolls', essence: 'Essence', desecrated: 'Desecrated', runes: 'Runes' }
+const SOURCE_LABEL: Record<Source, string> = { rolls: 'Rolls', essence: 'Essence', alloys: 'Alloys', desecrated: 'Desecrated', runes: 'Runes' }
 
 interface Family { gen: Gen, text: string, tiers: number, level: number, weight: number, label: string }
 
@@ -148,10 +149,12 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
     const pools = kinds.map(k => new ModPool(game, k, file))
     const uniq = <T>(list: T[], key: (t: T) => string) => [...new Map(list.map(x => [key(x), x])).values()]
     const rolls = uniq(pools.flatMap(p => p.mods), x => `${x.name}|${x.tier}|${x.text}`)
-    const essence = uniq(pools.flatMap(p => p.essences), x => `${x.essence}|${x.text}`)
+    const essenceOrAlloy = uniq(pools.flatMap(p => p.essences), x => `${x.essence}|${x.text}`)
+    const essence = essenceOrAlloy.filter(e => !e.alloy)
+    const alloys = essenceOrAlloy.filter(e => e.alloy)
     const desecrated = uniq(pools.flatMap(p => p.desecrated), x => `${x.name}|${x.tier}|${x.text}`)
     const runes = uniq(pools.flatMap(p => p.unlocked), x => `${x.name}|${x.tier}|${x.text}|${x.pool}`)
-    const has: Record<Source, number> = { rolls: rolls.length, essence: essence.length, desecrated: desecrated.length, runes: runes.length }
+    const has: Record<Source, number> = { rolls: rolls.length, essence: essence.length, alloys: alloys.length, desecrated: desecrated.length, runes: runes.length }
     if (!has[source]) return []
     const word = cls.words[0]
     const chips = (Object.keys(has) as Source[]).filter(s => has[s]).map(s => ({
@@ -167,14 +170,15 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
     else if (source === 'runes') {
       sections = [{ table: { head: ['Rune pool', 'Mod', 'At ilvl'], rows: families(runes).map(f => ({ cells: [runes.find(r => r.text === f.text)?.pool ?? '', line(f.text), String(f.level)] })) } }]
     } else {
-      const byGen = (gen: Gen) => essence.filter(e => e.gen === gen).sort((a, b) => a.essence.localeCompare(b.essence))
+      const list = source === 'alloys' ? alloys : essence
+      const byGen = (gen: Gen) => list.filter(e => e.gen === gen).sort((a, b) => a.essence.localeCompare(b.essence))
       sections = (['prefix', 'suffix'] as Gen[]).map(gen => ({
         label: GEN_LABEL[gen],
-        table: { head: ['Essence', 'Mod'], rows: byGen(gen).map(e => ({ cells: [{ text: '', items: [{ name: e.essence, label: e.essence }] }, line(e.text)] })) }
+        table: { head: [source === 'alloys' ? 'Alloy' : 'Essence', 'Mod'], rows: byGen(gen).map(e => ({ cells: [{ text: '', items: [{ name: e.essence, label: e.essence }] }, line(e.text)] })) }
       })).filter(s => s.table.rows.length)
     }
     if (sections.length) sections[0] = { ...sections[0], sort: { options: chips } }
-    const total = source === 'rolls' ? families(rolls).length : source === 'essence' ? essence.length : source === 'desecrated' ? families(desecrated).length : families(runes).length
+    const total = source === 'rolls' ? families(rolls).length : source === 'essence' ? essence.length : source === 'alloys' ? alloys.length : source === 'desecrated' ? families(desecrated).length : families(runes).length
     const card: LookupCard = {
       id: `slot-mods:${cls.label}:${source}`,
       group: 'Mods',

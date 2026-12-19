@@ -1,0 +1,1 @@
+- Craft (PoE 2): alloys are in. A row of them sits under the essence grid, the mods only an alloy gives show as "Alloy" rows, and holding one swaps a random modifier on a Rare item for its own. Ctrl+Space "ring alloy mods" lists them per slot.

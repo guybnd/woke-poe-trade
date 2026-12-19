@@ -105,18 +105,18 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   }
   // Essence-only mods: what no orb rolls here.
   const normal = new Set(pool.mods.filter(m => m.gen === side).map(m => template(m.text)))
-  const essences = new Map<string, { text: string, names: string[] }>()
+  const essences = new Map<string, { text: string, names: string[], alloy: boolean }>()
   for (const e of pool.essences) {
     if (e.gen !== side || normal.has(template(e.text))) continue
     const k = template(e.text)
     const had = essences.get(k)
     // "Screaming Essence of Greed" and its other tiers are one essence here.
     const name = essenceType(e.essence)
-    if (had) { if (!had.names.includes(name)) had.names.push(name) } else essences.set(k, { text: e.text, names: [name] })
+    if (had) { if (!had.names.includes(name)) had.names.push(name); had.alloy &&= !!e.alloy } else essences.set(k, { text: e.text, names: [name], alloy: !!e.alloy })
   }
   for (const [k, e] of essences) {
     const on = item.mods.find(m => m.mod && template(m.mod.text) === k)
-    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [], onMod: on })
+    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : e.alloy ? 'Alloy' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [], onMod: on })
   }
   return rows
 }
@@ -244,9 +244,12 @@ export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceM
 
 /** The essence grid under the card (Guy, 17 Dec): one row per type, one
  *  column per rank, low to high; a rank the type lacks is a gap. Only the
- *  ranks some essence here has get a column. */
-export function essenceGrid (list: EssenceMod[]): { ranks: string[], rows: EssenceGridRow[] } {
-  const named = list.map(e => ({ e, rank: essenceRank(e.essence), type: essenceType(e.essence) }))
+ *  ranks some essence here has get a column. Alloys have no ranks: they come
+ *  back apart, one each, for a row of their own. */
+export function essenceGrid (list: EssenceMod[]): { ranks: string[], rows: EssenceGridRow[], alloys: EssenceMod[] } {
+  const alloys = list.filter(e => e.alloy).sort((a, b) => a.essence.localeCompare(b.essence))
+    .filter((e, i, all) => all.findIndex(x => x.essence === e.essence) === i)
+  const named = list.filter(e => !e.alloy).map(e => ({ e, rank: essenceRank(e.essence), type: essenceType(e.essence) }))
   const order = named.some(x => RANKS_POE2.includes(x.rank) && x.rank) ? RANKS_POE2 : RANKS_POE1
   const ranks = order.filter(r => named.some(x => x.rank === r))
   const by = new Map<string, EssenceGridRow>()
@@ -257,5 +260,5 @@ export function essenceGrid (list: EssenceMod[]): { ranks: string[], rows: Essen
     if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(x.type, row) }
     if (!row.cells[at]) row.cells[at] = x.e
   }
-  return { ranks, rows: [...by.values()] }
+  return { ranks, rows: [...by.values()], alloys }
 }

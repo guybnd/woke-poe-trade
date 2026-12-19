@@ -26,6 +26,8 @@ export interface CraftModFile {
     essence: EssenceRow[]
     desecrated: DesecratedRow[]
     pools?: PoolRow[]
+    // PoE 2's alloys (Runic Alloy): the same shape as essence rows.
+    alloy?: EssenceRow[]
   }>
 }
 
@@ -58,6 +60,8 @@ export interface EssenceMod {
   // mod goes. name: the mod's own; fractured: it stays (Potent Liquid Contempt);
   // slots: the room it gives; alts: the other mod it may add instead.
   emotion?: { name: string, fractured: boolean, slots?: Partial<Record<Gen, number>>, alts?: EssenceMod[] }
+  // A PoE 2 alloy's mod: it swaps a random modifier on a Rare item for its own.
+  alloy?: true
 }
 
 const genOf = (g: number): Gen => g === 1 ? 'prefix' : 'suffix'
@@ -84,7 +88,9 @@ export class ModPool {
       tier: m[6],
       tiers: m[7]
     }))
-    this.essences = (c?.essence ?? []).map(e => ({ essence: words[e[4]], gen: genOf(e[0]), family: words[e[1]], level: e[2], text: texts[e[3]] }))
+    const essence = (e: EssenceRow) => ({ essence: words[e[4]], gen: genOf(e[0]), family: words[e[1]], level: e[2], text: texts[e[3]] })
+    // Alloys ride with the essences (held, applied and listed the same way), flagged.
+    this.essences = [...(c?.essence ?? []).map(essence), ...(c?.alloy ?? []).map(e => ({ ...essence(e), alloy: true as const }))]
     this.desecrated = (c?.desecrated ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 0, tier: d[5], tiers: d[6] }))
     this.unlocked = (c?.pools ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 1, tier: d[5], tiers: d[6], pool: words[d[7]] }))
   }

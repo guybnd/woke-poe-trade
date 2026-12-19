@@ -6,12 +6,12 @@
       <WFoldCaret :open="open" />
       <WIcon :item="icon" size="sm" fallback="fas fa-flask" title="" />
       <b>Essences</b>
-      <span :class="$style.count">{{ grid.rows.length }}</span>
+      <span :class="$style.count">{{ grid.rows.length + grid.alloys.length }}</span>
       <span class="grow" />
       <span v-if="open" class="w-dim" :class="$style.note">click one to hold it</span>
     </div>
     <template v-if="open">
-      <div v-if="!grid.rows.length" class="w-dim" :class="$style.note" data-craft-essence-none>No essence matches the search.</div>
+      <div v-if="!grid.rows.length && !grid.alloys.length" class="w-dim" :class="$style.note" data-craft-essence-none>No essence matches the search.</div>
       <div :class="$style.grid" :style="{ '--cols': grid.ranks.length }">
         <div v-for="r in grid.rows" :key="r.type" :class="$style.row" :data-craft-essence-group="r.type" :data-craft-essence-for="r.side">
           <span :class="$style.name"><span :class="$style.side">{{ r.side === 'prefix' ? 'P' : 'S' }}</span><span class="w-trunc">{{ shortType(r.type) }}</span></span>
@@ -28,6 +28,23 @@
             </button>
             <span v-else :class="$style.none" />
           </template>
+        </div>
+        <!-- PoE 2's alloys: no ranks, so one row of them, each its own icon. -->
+        <div v-if="grid.alloys.length" :class="$style.row" data-craft-alloys>
+          <span :class="$style.name"><span class="w-trunc">Alloys</span></span>
+          <div :class="$style.alloys">
+            <button
+              v-for="e in grid.alloys" :key="e.essence"
+              v-item-tip="{ name: e.essence, delay: 300 }"
+              data-tip-while-quiet
+              :class="[$style.cell, { [$style.on]: held === e.essence, [$style.dimCell]: !takes(e) }]"
+              :data-craft-essence="e.essence"
+              :data-craft-alloy-for="e.gen"
+              :data-craft-essence-dim="takes(e) ? undefined : ''"
+              @click="emit('pick', e)">
+              <WIcon :item="e.essence" size="md" fallback="fas fa-cube" title="" />
+            </button>
+          </div>
         </div>
       </div>
     </template>
@@ -70,5 +87,7 @@ const shortType = (t: string) => t.replace(/^Essence of (the )?/, '')
 .cell:hover { border-color: var(--w-accent); }
 .on { border-color: var(--w-gold-hi, #ffe2a0); box-shadow: 0 0 6px rgba(255, 210, 120, 0.45); }
 .dimCell { opacity: 0.38; }
+.alloys { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 3px; }
+.alloys .cell { width: 36px; }
 .none { height: 32px; border: 1px dashed rgba(255, 255, 255, 0.06); border-radius: var(--w-r-sm); }
 </style>

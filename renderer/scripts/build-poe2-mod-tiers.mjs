@@ -36,6 +36,8 @@
 //       family and mod id stem), as the game's advanced copy numbers it;
 //       tiers: how many the ladder has.
 //     essence: [gen, family, level, text, essence name]
+//     alloy: [gen, family, level, text, alloy name]: the alloys' mods, the
+//       same shape (only kinds an alloy goes on)
 //     desecrated: [gen, family, level, text, name, tier, tiers]
 //     pools: [gen, family, level, text, name, tier, tiers, pool]: the mods a
 //       rune unlocks ("Can roll Soul modifiers"); pool: its name in words
@@ -244,6 +246,12 @@ export function fitsDefences (id, tag) {
   return !!tag && tag.split(',').some(t => t === `${want}_armour`)
 }
 
+// The game's essence table holds the essences and the alloys (Runic Alloy:
+// "Removes a random modifier and augments a Rare item with a new guaranteed
+// modifier"), told apart by name.
+const ESSENCE = /\bEssence\b/
+const ALLOY = /\bAlloy$/
+
 // Mods.Domain of the desecrated (Abyss) mods an item can reveal.
 const DESECRATED_DOMAIN = 28
 
@@ -334,12 +342,17 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
         .sort((a, b) => Math.abs(a[2] - m[2]) - Math.abs(b[2] - m[2]))
       if (weighted && kin.length) { m[5] = kin[0][5]; m.push(1); guessed++ } else m[5] = 0
     }
-    // One row per essence and wording. The alloys share the table: only essences.
-    const seen = new Set()
-    const essence = raw.essences
-      .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && /\bEssence\b/.test(e.essence))
-      .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
-      .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
+    // One row per essence (or alloy) and wording. Essences and alloys share
+    // the game's table; each gets its own list.
+    const fromTable = (named) => {
+      const seen = new Set()
+      return raw.essences
+        .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && named.test(e.essence))
+        .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
+        .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
+    }
+    const essence = fromTable(ESSENCE)
+    const alloy = fromTable(ALLOY)
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
     const pools = []
@@ -349,7 +362,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
       addTiers(own, ladder, wording)
       for (const r of own) pools.push([...r, words.id(p.name)])
     }
-    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(pools.length ? { pools } : {}) }
+    classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
   return { texts: texts.list, words: words.list, classes, guessed, missing }
 }

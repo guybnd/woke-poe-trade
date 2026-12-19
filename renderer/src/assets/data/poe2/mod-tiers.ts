@@ -26,6 +26,8 @@ export interface Poe2ModTierFile {
     mods: ModRow[]
     essence: EssenceRow[]
     desecrated: DesecratedRow[]
+    // The alloys' mods (Craft reads them; the price check doesn't yet).
+    alloy?: EssenceRow[]
   }>
 }
 

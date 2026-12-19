@@ -287,7 +287,7 @@
                         v-item-tip="{ name: essenceOf(r)! }"
                         :class="[$style.badge, $style.chip, $style.essTag]"
                         style="--tone: #c98bff"
-                        data-craft-row-essence><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /><span :class="$style.essWord">Essence</span></span>
+                        data-craft-row-essence><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /><span :class="$style.essWord">{{ r.badge === 'Alloy' ? 'Alloy' : 'Essence' }}</span></span>
                       <span v-else :class="[$style.badge, $style.chip]" :style="{ '--tone': r.state === 'on' ? 'var(--w-up)' : 'var(--w-gold, #d9b25a)' }">{{ r.state === 'on' ? r.badge.replace(/^On item /, '') || 'On item' : r.range || r.badge }}</span>
                       <span :class="$style.rowText">
                         <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /><span
@@ -929,11 +929,13 @@ function gradeWheel (a: CraftAction, e: WheelEvent) {
   gradeMemo.value = { ...gradeMemo.value, [a.id]: next.id }
   if (family(a) === family(action.value) && !essence.value) pick(next.id)
 }
-const shortName = (a: CraftAction) => a.id === 'emotion' ? a.name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '') : a.op === 'essence' ? 'essence' : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
+const shortName = (a: CraftAction) => a.id === 'emotion' ? a.name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '') : a.op === 'essence' ? (/ Alloy$/.test(a.name) ? 'alloy' : 'essence') : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
 
 const essenceActionOf = (e: EssenceMod): CraftAction => e.emotion
   ? { id: 'emotion', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare jewel and adds its own, crafted' }
-  : ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
+  : e.alloy
+    ? { id: 'essence', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare item and adds this one' }
+    : ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
 const essenceAction = computed<CraftAction | null>(() => essence.value ? essenceActionOf(essence.value) : null)
 const action = computed<CraftAction | null>(() => {
   if (essence.value) return essenceAction.value
@@ -1602,7 +1604,7 @@ const essenceShown = computed(() => {
 // The rail's Essence button shows a real essence (Guy, 17 Dec, pick A): the
 // held one, else the best this item takes.
 const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.value?.essence) ??
-  [...essenceList.value].sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
+  [...essenceList.value].filter(e => !e.alloy).sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
   essenceList.value[0]?.essence ?? 'Essence of Greed')
 
 // Click a line to put it on the item, while its side has room.

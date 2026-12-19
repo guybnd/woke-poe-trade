@@ -57,7 +57,7 @@ describe('PoE 2', () => {
     const pool = poolOf('poe2', 'poe2/RareRingResLife.txt', poe2KindOf)
     const { ranks, rows } = essenceGrid(pool.essences)
     expect(ranks).toEqual(['Lesser', '', 'Greater', 'Perfect'])
-    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)).toBe(pool.essences.length)
+    expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0)).toBe(pool.essences.filter(e => !e.alloy).length)
     const body = rows.find(r => r.type === 'Essence of the Body')!
     expect(body.cells.slice(0, 2).map(e => e?.essence)).toEqual(['Lesser Essence of the Body', 'Essence of the Body'])
     expect(rows.some(r => r.cells[3]?.essence.startsWith('Perfect '))).toBe(true)

@@ -241,9 +241,12 @@ describe('buildPoe2ModTiers', () => {
     expect(built.classes.Ruby).toBeUndefined()
   })
 
-  it('shows an essence by its display mod or its own line, and leaves alloys out', () => {
+  it('shows an essence by its display mod or its own line, and lists alloys apart', () => {
     expect(rows('Rings', 'essence')).toEqual([['Essence of the Infinite', '+(17-20) to Strength, Dexterity or Intelligence'], ['Essence of the Abyss', 'Mark of the Abyssal Lord']])
     expect(built.classes.Rings.essence[0].slice(0, 3)).toEqual([2, built.words.indexOf('Strength'), 33])
+    expect(rows('Rings', 'alloy')).toEqual([['Runic Alloy', '+5 to maximum Life']])
+    // A kind no alloy goes on has no list.
+    expect(built.classes['Time-Lost_Ruby'].alloy).toBeUndefined()
   })
 
   it('lists kinds the game has no bases for', () => {
