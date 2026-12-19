@@ -60,6 +60,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     // In the head, beside the pin.
     await expect(icon.locator('[data-dock-pin]').locator('..').locator('[data-whats-new-dismiss-all]')).toHaveCount(1)
     await overlay.snap(`${game} what's new card, Dismiss all in the head`)
+    // Two workers share the app's port: its notice sits over the card head.
+    const notice = overlay.page.getByRole('button', { name: 'Dismiss', exact: true }).first()
+    if (await notice.isVisible()) await notice.click()
+    if (!await icon.locator('[data-whats-new-line]').first().isVisible()) { await icon.click(); await overlay.page.mouse.move(5, 5) }
     await all.click()
     await expect(icon).toHaveCount(0)
     expect(overlay.errors).toEqual([])
