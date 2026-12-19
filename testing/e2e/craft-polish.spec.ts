@@ -273,3 +273,30 @@ for (const [game, fixture, name] of [
     expect(heights.filter(h => h < one * 1.5).length / heights.length).toBeGreaterThan(0.6)
   })
 }
+
+// Guy, 19 Dec: a line with two rolls ("Adds 75(70-80) to 136(130-145) Fire
+// Damage") keeps both bars and all four ends inside the line, on hover only.
+for (const [game, fixture, rollText, ends] of [
+  ['poe1', 'items/rare-sword-ele-chaos.txt', /Fire Damage/, ['70', '80', '130', '145']],
+  ['poe2', 'poe2/BowThreeAugments.txt', /Physical Damage/, ['16', '24', '28', '42']]
+] as const) {
+  test(`Craft roll bars, ${game}: two rolls on one line fit, with their ends`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
+    const line = win.locator('[data-craft-card] [data-craft-mod] .block').filter({ hasText: rollText }).filter({ has: overlay.page.locator('[data-craft-rolls]') }).first()
+    const rolls = line.locator('[data-craft-rolls]')
+    await expect(rolls.locator('[data-craft-roll-bar]')).toHaveCount(2, SLOW)
+    await overlay.page.mouse.move(1, 1)
+    await expect(rolls).toHaveCSS('opacity', '0')
+    await line.hover()
+    await expect(rolls).toHaveCSS('opacity', '1')
+    const got = await rolls.locator('[data-craft-roll-lo], [data-craft-roll-hi]').allTextContents()
+    expect(got).toEqual([...ends])
+    const box = (await line.boundingBox())!
+    for (const el of await rolls.locator('[data-craft-roll-lo], [data-craft-roll-hi], [data-craft-roll-bar]').all()) {
+      const b = (await el.boundingBox())!
+      expect(b.x).toBeGreaterThanOrEqual(box.x - 0.5)
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+    }
+    await overlay.snap(`craft-roll-two-${game}`)
+  })
+}

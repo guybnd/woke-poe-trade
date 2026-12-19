@@ -247,10 +247,18 @@ const tierTag = (m: ItemMod) => {
 }
 const tierOf = (m: ItemMod): number => !m.unique && !m.unrevealed && !m.desecrated && m.tier ? m.tier : 0
 
+// The same mod before and after a step. One with no mod id (read off a pasted
+// item) is the one in its place with the same words, so a set roll on it reads
+// as a change, not as a new mod beside a struck-through old one.
+const shape = (m: ItemMod) => m.lines.map(l => l.replace(/-?\d+(?:\.\d+)?/g, '#')).join('\n')
+const same = (p: ItemMod, m: ItemMod, before: ItemMod[]) => p === m ||
+  (p.mod ? p.mod === m.mod && p.gen === m.gen
+    : !m.mod && p.gen === m.gen && before.indexOf(p) === props.item.mods.indexOf(m) && shape(p) === shape(m))
+
 const modRows = computed(() => {
   const prev = props.fresh ? props.prev : null
   const rows = props.item.mods.map(m => {
-    const was = prev?.mods.find(p => p === m || (p.mod && p.mod === m.mod && p.gen === m.gen))
+    const was = prev?.mods.find(p => same(p, m, prev.mods))
     const anim = prev ? (!was ? 'new' : was.lines.join() !== m.lines.join() ? 'rr' : '') : ''
     return {
       mod: m as ItemMod | null,
@@ -267,7 +275,7 @@ const modRows = computed(() => {
   // What the press took off: shown once, fading out.
   if (prev) {
     for (const p of prev.mods) {
-      if (props.item.mods.some(m => m === p || (m.mod && m.mod === p.mod && m.gen === p.gen))) continue
+      if (props.item.mods.some(m => same(p, m, prev.mods))) continue
       // A reveal swaps the unrevealed line for its mod: nothing was taken off.
       if (p.unrevealed && props.item.mods.length === prev.mods.length) continue
       // So does the Reforging Bench for a mark.
@@ -333,18 +341,19 @@ const openText = computed(() => {
 /* Under the line's text, in its own padding: the row's middle stays on the text, so a click there opens or uses the mod. */
 .withRolls { position: relative; padding-bottom: 7px; }
 /* Hidden until the row is hovered (or a bar is focused or dragged); the space stays, so nothing moves. */
+/* Two rolls on a line ("Adds 9(8-10) to 15(14-16)") share the line's width: the bars shrink, the ends stay. */
 .rolls { position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; display: flex; justify-content: center; gap: var(--w-s3, 12px); pointer-events: none; opacity: 0; transition: opacity 0.12s; }
-.live:hover .rolls, .rolls:focus-within, .rolls.rollsOn { opacity: 1; }
-.rollSet { display: flex; align-items: center; gap: 4px; }
-.rollSet > .roll { pointer-events: auto; }
-.rollEnd { font-size: 10px; line-height: 5px; color: var(--w-text-faint, #6f6858); font-variant-numeric: tabular-nums; }
+.live:hover .rolls, .rolls:has(:focus-visible), .rolls.rollsOn { opacity: 1; }
+.rollSet { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
+.rollSet > .roll { pointer-events: auto; flex: 0 1 6.5rem; min-width: 2rem; }
+.rollEnd { flex: none; font-size: calc(11px * var(--w-text-scale, 1)); line-height: 5px; color: var(--w-text-faint, #6f6858); font-variant-numeric: tabular-nums; }
 .rollsOff { visibility: hidden; }
 /* !important over the game look's own sliders (controls.css), which are 16px tall with a bronze handle. */
 .roll { -webkit-appearance: none !important; appearance: none !important; display: block; width: 6.5rem; height: 5px !important; margin: 0; padding: 0; border: 0; border-radius: 2px; cursor: ew-resize !important; background: linear-gradient(90deg, var(--w-gold-fade, #7a6340) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
 .roll.max { background: linear-gradient(90deg, var(--w-gold-hi, #ffe2a0) var(--fill), var(--w-well-line, #3a3023) var(--fill)) !important; }
 .roll::-webkit-slider-runnable-track { height: 5px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .roll::-webkit-slider-thumb { -webkit-appearance: none !important; width: 6px !important; height: 9px !important; margin-top: -2px !important; border-radius: 1px; background: var(--w-gold, #d9c08a) !important; border: 1px solid #000 !important; box-shadow: none !important; opacity: 0; }
-.live:hover .roll::-webkit-slider-thumb, .roll:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.live:hover .roll::-webkit-slider-thumb, .rollsOn .roll::-webkit-slider-thumb, .roll:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .roll:focus-visible { outline: 1px solid var(--w-accent); outline-offset: 2px; }
 .glow { box-shadow: 0 0 0 1px rgba(255, 226, 160, 0.55), 0 0 10px rgba(255, 200, 90, 0.35); background: rgba(255, 210, 120, 0.07); }
 .pipRow { flex-direction: row; justify-content: center; gap: var(--w-s4); }
