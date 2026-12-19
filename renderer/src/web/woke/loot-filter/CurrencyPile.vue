@@ -6,7 +6,9 @@
       <slot name="bar" />
       <!-- Icons and a count, the words on hover (Guy 2026-11-30). -->
       <WButton size="sm" variant="ghost" icon="fas fa-dice" aria-label="Drop a new pile" title="Drop a new pile" @click="seed++" />
-      <WChip clickable :active="ghosts" :aria-label="`Show filtered: ${hiddenCount} of ${drops.length} hidden`" :title="`Show filtered: also show the ${hiddenCount} of ${drops.length} drops the filter hides, struck through. Click a label to open its item`" data-pile-filtered @click="ghosts = !ghosts"><i class="fas fa-eye-slash" aria-hidden="true" /> <span class="w-num">{{ hiddenCount }} of {{ drops.length }}</span></WChip>
+      <!-- Shown and hidden counted apart (Guy's pick A, WOKEPOET-1093): "10 of 29" by an eye-slash read as 10 shown. -->
+      <span class="w-chip" :title="`${drops.length - hiddenCount} of ${drops.length} drops show`" :aria-label="`${drops.length - hiddenCount} show`" data-pile-shown><i class="fas fa-eye" aria-hidden="true" /> <span class="w-num">{{ drops.length - hiddenCount }}</span></span>
+      <WChip clickable :active="ghosts" :aria-label="`Show filtered: ${hiddenCount} hidden`" :title="`Show filtered: also show the ${hiddenCount} drops the filter hides, struck through. Click a label to open its item`" data-pile-filtered @click="ghosts = !ghosts"><i class="fas fa-eye-slash" aria-hidden="true" /> <span class="w-num">{{ hiddenCount }}</span></WChip>
     </div>
     <div ref="groundEl" :class="$style.ground" :style="{ height: `${placed.height}px` }" data-currency-pile>
       <template v-for="d in placed.list" :key="'b' + d.id">
@@ -16,7 +18,7 @@
       <span v-for="d in placed.list" :key="d.id" v-item-tip="tip ? tip(d.it) : { name: d.it.bt ?? d.it.name }" :class="[$style.drop, { [$style.ghost]: d.step === 0 && !d.faint }]"
         :style="{ left: `${d.rect.x}px`, top: `${d.rect.y}px` }" role="button" tabindex="0"
         :aria-label="`${d.label}: ${d.faint ? 'Faint' : CSTEP_NAMES[d.step]}. Open it`" @click="emit('go', d.it.name)" @keydown.enter="emit('go', d.it.name)">
-        <LabelPreview :text="d.label" :actions="[]" :style-override="d.look" :visibility="d.step === 0 && !d.faint ? 'Hide' : 'Show'" :extras="false" :scale="SCALE" />
+        <LabelPreview :text="d.label" :actions="[]" :style-override="d.look" :visibility="d.step === 0 && !d.faint ? 'Hide' : 'Show'" :extras="false" :scale="SCALE * d.fit" />
       </span>
     </div>
   </div>
@@ -31,7 +33,7 @@ import { WButton, WChip, vItemTip } from '../ui'
 import type { ItemTipRef } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import type { StylePatch } from './edits'
-import { labelBox, layoutLabels } from './shower'
+import { fitScale, labelBox, layoutLabels } from './shower'
 import type { Rect } from './shower'
 import { poeColour } from './colours'
 import { droppable } from './crafted2'
@@ -148,8 +150,11 @@ function measure (text: string, px: number): number {
 const placed = computed(() => {
   const list = drops.value.filter(d => ghosts.value || d.step > 0 || d.faint)
   const m = fontsReady.value >= 0 ? measure : undefined
-  const { rects, height } = layoutLabels(list.map(d => labelBox(d.label, d.look.fontSize, SCALE, m)), width.value, 200, seed.value, BEAM_ROOM)
-  return { height, list: list.map((d, i) => ({ ...d, rect: rects[i] as Rect })) }
+  // A label wider than the ground shrinks just enough to fit, never cut
+  // (Guy's pick A, WOKEPOET-1093), like the game at a smaller UI size.
+  const fits = list.map(d => fitScale(labelBox(d.label, d.look.fontSize, SCALE, m).w, width.value))
+  const { rects, height } = layoutLabels(list.map((d, i) => labelBox(d.label, d.look.fontSize, SCALE * fits[i], m)), width.value, 200, seed.value, BEAM_ROOM)
+  return { height, list: list.map((d, i) => ({ ...d, fit: fits[i], rect: rects[i] as Rect })) }
 })
 </script>
 

@@ -15,7 +15,7 @@
       <WBackLink v-if="trail.length" :to="nameOf(trail[trail.length - 1].sel)" :class="$style.back" :title="`Back to ${nameOf(trail[trail.length - 1].sel)} (mouse back button)`" :aria-label="`Back to ${nameOf(trail[trail.length - 1].sel)}`" data-loot-back @back="goBack" />
       <template v-for="g in GROUPS" :key="g.id">
         <div v-if="g.name" :class="$style.group">{{ g.name }}</div>
-        <button v-for="k in g.rows" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-loot-class="k.id" :data-goto-spot="SPOT[k.id]" @click="sel = k.id">
+        <button v-for="k in g.rows" :key="k.id" type="button" :class="[$style.cls, { [$style.clsOff]: stateOf(k.id) === 'Off' }]" :aria-pressed="k.id === sel" :data-loot-class="k.id" :data-goto-spot="SPOT[k.id]" @click="sel = k.id">
           <WIcon v-if="k.src" :src="k.src" :title="k.name" :fallback="k.fa" />
           <WIcon v-else-if="k.art" :item="k.art" :ns="k.ns" :title="k.name" :fallback="k.fa" />
           <i v-else :class="[k.fa, $style.fa]" aria-hidden="true" />
@@ -169,9 +169,11 @@ const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
   if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
-  if (id === 'chancing') return props.config.presets.chancing.on ? 'On' : 'Off'
+  // Only what differs from the start says something (Guy's pick A,
+  // WOKEPOET-1093): every class read "On" from the one shared switch.
+  if (id === 'chancing') return props.config.presets.chancing.on ? '' : 'Off'
   if (id === 'recipes' || id === 'levelling' || id === 'charms' || id === 'lifemana') return ''
-  return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? 'On' : 'Off'
+  return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? '' : 'Off'
 }
 
 // The Always on row's count: what you set yourself there.
@@ -262,5 +264,6 @@ const lootKind = computed(() => sel.value as LootKind)
 .fa { width: 18px; text-align: center; color: var(--w-dim); flex: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { font-size: var(--w-fs-xs); color: var(--w-dim); }
+.clsOff .name { opacity: .55; }
 .main { flex: 1 1 auto; min-width: 0; }
 </style>

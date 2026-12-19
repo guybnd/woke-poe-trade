@@ -745,7 +745,9 @@ test('Loot legend: the page header opens it, section headers show their ladder',
     expect(xs.length, sel).toBeGreaterThan(3)
     expect(new Set(xs).size, `${sel} at ${xs.join(', ')}`).toBe(1)
   }
-  await expect(page.locator('[data-loot-col-head]')).toContainText('When they show')
+  // Icon heads, the words on hover (Guy's pick, WOKEPOET-1093).
+  await expect(page.locator('[data-loot-col-head] [aria-label="When they show"]')).toHaveAttribute('title', /^When they show/)
+  await expect(page.locator('[data-loot-col-head]')).not.toContainText('Section')
   // Guy's L2: the swatches name their steps, and hovering shows each look.
   await expect(page.locator('[data-currency-ladder]').first()).toHaveText('SNDBT')
   await page.locator('[data-currency-ladder]').first().hover()

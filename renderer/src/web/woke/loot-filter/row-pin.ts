@@ -37,3 +37,18 @@ export function tickEdit (e: ItemEdit | undefined): ItemEdit | null {
 export function pinnable (e: ItemEdit | undefined, opts: { gold: boolean, fixed: boolean }): boolean {
   return !opts.gold && (e?.step == null || e.step === 0) && !opts.fixed
 }
+
+// The row's one state spot (Guy's pick, 2026-12-19, WOKEPOET-1093): the price
+// decides, hidden by you, or always shown (pinned). A click steps to the next
+// one: price -> hidden -> always -> price. A row the pin isn't offered on
+// (gold, its own step, a set step) steps between its own look and hidden.
+export type RowState = 'price' | 'hidden' | 'always'
+export function rowState (e: ItemEdit | undefined): RowState {
+  return e?.step === 0 ? 'hidden' : pinnedOf(e) ? 'always' : 'price'
+}
+export function cycleEdit (e: ItemEdit | undefined, canPin: boolean): ItemEdit | null {
+  const s = rowState(e)
+  if (s === 'price') return tickEdit(e)
+  if (s === 'hidden') return canPin ? pinEdit(e) : tickEdit(e)
+  return pinEdit(e)
+}
