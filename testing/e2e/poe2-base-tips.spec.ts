@@ -61,10 +61,12 @@ test('a 1.0 Legacy rune: its slot and bonded lines', async ({ overlay }) => {
   await expect(async () => {
     await box.fill("legacy of winter's bite")
     await panel.getByRole('button', { name: /Legacy of Winter's Bite/ }).first().hover({ timeout: 1000 })
-    await expect(tip).toContainText('Daggers: Treat Cold Damage as though it was Physical', { timeout: 2000 })
+    await expect(tip).toContainText('Treat Cold Damage as though it was Physical', { timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(tip).toContainText('Bonded:')
-  await expect(tip).toContainText('Daggers: 40% increased Freeze Buildup')
+  await expect(tip).toContainText('40% increased Freeze Buildup')
+  // Its gear group is a tag with art before each line (tooltip colour pick 5C).
+  await expect(tip.locator('[data-tip-tags]', { hasText: /^Daggers$/ })).toHaveCount(2)
   await overlay.snap('poe2 augment tooltip')
   // Its card (the first result's, shown beside the list): the same lines and the limit.
   await expect(panel.getByText("1 Aldur's Legacy")).toBeVisible()
@@ -110,7 +112,7 @@ test("a rune: its card has the tooltip's 1.0 numbers", async ({ overlay }) => {
   await expect(async () => {
     await box.fill('perfect body rune')
     await panel.getByRole('button', { name: /Perfect Body Rune/ }).first().hover({ timeout: 1000 })
-    await expect(tip).toContainText('Armour: +90 to maximum Life', { timeout: 2000 })
+    await expect(tip.locator('div', { has: tip.locator('[data-tip-tags]', { hasText: /^Armour$/ }) }).filter({ hasText: '+90 to maximum Life' }).first()).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(panel.getByText('Armour: +90 to maximum Life')).toBeVisible()
   await expect(panel.getByText('+75 to maximum Life')).toHaveCount(0)
