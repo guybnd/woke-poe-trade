@@ -40,7 +40,8 @@ const props = withDefaults(defineProps<{
   exalt?: number | null
 }>(), { divine: null, unit: 'auto', bulk: false, none: NO_PRICE, thin: false, exalt: null })
 
-const rate = computed(() => props.exalt ?? exaltChaos.value)
+// Chaos picked: no exalts, even where a window passes its own rate.
+const rate = computed(() => priceUnit.value === 'chaos' ? null : props.exalt ?? exaltChaos.value)
 const small = computed<'chaos' | 'ex'>(() => (rate.value ?? 0) > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
 const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)

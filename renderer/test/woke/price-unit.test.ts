@@ -186,3 +186,12 @@ describe('a pick while the item check is open', () => {
     expect(saveQuietly).toHaveBeenCalledOnce()
   })
 })
+
+describe('a window that passes its own exalt rate', () => {
+  it('still follows a Chaos pick', async () => {
+    setExaltRate(EX2); setDivineRate(DIV2)
+    expect(await render({ chaos: 5, divine: DIV2, exalt: EX2 })).toBe('70 [ex]')
+    setSmallUnitPick('chaos')
+    expect(await render({ chaos: 5, divine: DIV2, exalt: EX2 })).toBe('5 [c]')
+  })
+})
