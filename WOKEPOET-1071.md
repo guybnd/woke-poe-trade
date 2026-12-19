@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1071
 title: 'Prices kept in divines, shown in your unit (PoE 1 + PoE 2)'
-status: In Progress
+status: Todo
 priority: High
 effort: XL
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -25,11 +25,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T04:44:13.792Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T05:15:30.434Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t05-15-30-434z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T05:15:30.510Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T04:44:13.792Z'
-  expiresAt: '2026-12-19T05:14:13.792Z'
 subtasks:
   - WOKEPOET-1073
   - WOKEPOET-1074
