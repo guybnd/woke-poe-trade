@@ -36,7 +36,6 @@ import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
 import { runeLines } from '@/web/woke/price-insight/augment-runes'
-import { vItemTip } from '@/web/woke/ui'
 
 // All first and by default (Guy's call): every match, its kind on the line.
 // category: the item's, so a rune's name finds the line it gives on this gear.
