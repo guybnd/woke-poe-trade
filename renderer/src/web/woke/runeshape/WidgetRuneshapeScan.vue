@@ -48,15 +48,15 @@
         <div :class="$style.carriedHead">
           <span class="flex-1">Taking to the next Remnant</span>
           <span v-if="carriedRunes.length" :class="$style.count">{{ carriedRunes.length }}</span>
-          <button v-if="carriedRunes.length" type="button" class="w-icon-btn" :title="config.resetHotkey ? `Clear the list (${config.resetHotkey}). You can undo.` : 'Clear the list. You can undo.'" @click="resetRun('icon')">
-            <i class="fas fa-redo" />
-          </button>
-          <WKbd v-if="carriedRunes.length && config.resetHotkey" :keys="config.resetHotkey" :class="$style.resetKey" />
         </div>
         <div v-if="carriedRunes.length" :class="$style.carried">
           <span v-for="r in carriedRunes" :key="r.id" :class="$style.rune" :title="r.title" data-no-item-tip="A Runeshape glyph, not an item: its effect shows on hover">
             <img v-if="r.icon" :src="r.icon" alt="">{{ r.name }}
           </span>
+        </div>
+        <div v-if="carriedRunes.length" :class="$style.clearRow">
+          <WButton size="sm" variant="ghost" data-testid="runeshape-clear" title="Forget these runes. You can undo." @click="resetRun('icon')"><i class="fas fa-redo" /> Clear list</WButton>
+          <WKbd v-if="config.resetHotkey" :keys="config.resetHotkey" />
         </div>
         <div v-else class="w-faint text-xs px-3 pb-2">Empty.</div>
       </template>
@@ -566,18 +566,18 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .steps li { display: grid; grid-template-columns: 18px minmax(0, 1fr); overflow-wrap: anywhere; gap: 6px; align-items: baseline; }
 .steps b { color: var(--w-gold-hi); font-weight: 400; }
 .n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font-size: var(--w-fs-xs); display: grid; place-items: center; }
-.legend { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
+.legend { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
 .sw { position: relative; justify-self: center; width: 18px; height: 18px; border-radius: 2px; background: var(--w-panel-2); display: grid; place-items: center; }
 .sw.gold { outline: 2px solid #ffe2a0; box-shadow: 0 0 6px 1px rgba(255, 226, 160, 0.55); }
-.sw.under::after { content: ''; position: absolute; left: 18%; right: 18%; bottom: -4px; height: 2px; background: #6fd36f; border-radius: 1px; }
+.sw.under::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 2px; height: 2px; background: #6fd36f; border-radius: 1px; }
 .sw.slash { background: rgba(5, 4, 4, 0.62) linear-gradient(to top right, transparent 46%, #ff8a7a 47% 53%, transparent 54%); outline: 1px solid #8a3a30; }
 .lstar { position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17); border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); display: grid; place-items: center; }
 .lq { font-weight: 700; font-size: var(--w-fs-xs); color: var(--w-dim); }
-.lprice { justify-self: center; font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
+.lprice { justify-self: center; white-space: nowrap; overflow-wrap: normal; font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
 .note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .note b { color: var(--w-gold-hi); font-weight: 400; }
-.resetKey { opacity: 0.75; }
-.count { font-size: var(--w-fs-xs); font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
+.clearRow { display: flex; align-items: center; gap: 6px; padding: 0 var(--w-pad) 8px; }
+.count { font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
 .carried { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--w-pad) 8px; }
 .rune {
   display: inline-flex; align-items: center; gap: 3px;
