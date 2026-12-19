@@ -15,27 +15,27 @@ const bigAt = (strictness: string, rulers: Record<string, number[]> = {}) => {
 }
 
 describe('PoE 2 Big floor', () => {
-  it('Big starts at 0.1 div from Strict, 0.2 div from Uber strict', () => {
+  it('Big starts at 2c from Strict, 4c from Uber strict (in chaos, loot-numbers2.ts)', () => {
     lootGame.value = 'poe2'
-    expect(bigAt('2-SEMI-STRICT').main).toBe(10)
-    expect(bigAt('3-STRICT').main).toBe(20)
-    expect(bigAt('4-VERYSTRICT').main).toBe(20)
-    expect(bigAt('5-UBER-STRICT').main).toBe(40)
-    expect(bigAt('6-UBER-PLUS-STRICT').main).toBe(40)
-    // Tink (60) stays above it.
-    expect(bigAt('6-UBER-PLUS-STRICT').tink).toBe(60)
+    expect(bigAt('2-SEMI-STRICT').main).toBe(1)
+    expect(bigAt('3-STRICT').main).toBe(2)
+    expect(bigAt('4-VERYSTRICT').main).toBe(2)
+    expect(bigAt('5-UBER-STRICT').main).toBe(4)
+    expect(bigAt('6-UBER-PLUS-STRICT').main).toBe(4)
+    // Tink (6c) stays above it.
+    expect(bigAt('6-UBER-PLUS-STRICT').tink).toBe(6)
   })
 
-  it('a 16 ex unique (The Coming Calamity) is under Big from Strict', () => {
+  it('a 16 ex unique (The Coming Calamity, 1.15c at 13.9 ex a chaos) is under Big from Strict', () => {
     lootGame.value = 'poe2'
-    expect(16).toBeLessThan(bigAt('3-STRICT').main)
+    expect(16 / 13.9).toBeLessThan(bigAt('3-STRICT').main)
   })
 
   it('a section ruler gets the same floor, a higher Big of your own stays', () => {
     lootGame.value = 'poe2'
-    expect(bigAt('3-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(20)
-    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.2, 2, 5, 12, 40] }).ruler).toBe(40)
-    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.2, 2, 5, 80, 200] }).ruler).toBe(80)
+    expect(bigAt('3-STRICT', { uniqplain: [0.02, 0.2, 0.5, 1.2, 4] }).ruler).toBe(2)
+    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.02, 0.2, 0.5, 1.2, 4] }).ruler).toBe(4)
+    expect(bigAt('5-UBER-STRICT', { uniqplain: [0.02, 0.2, 0.5, 8, 20] }).ruler).toBe(8)
   })
 
   it('PoE 1 keeps Big where it is', () => {

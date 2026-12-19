@@ -249,19 +249,18 @@ describe('what the Prices tab reads off poe.ninja', () => {
   })
 
   // WOKEPOET-999 (Guy's picks unit=A, group=A, 2026-12-15).
-  it('PoE 2: each price in divines once it is worth one; a divine is always 200 loot units', () => {
+  it('PoE 2: each price in divines once it is worth one; the Loot tab counts in chaos', () => {
     lootGame.value = 'poe2'
-    // Loot units are a two-hundredth of a divine, whatever an exalt is worth.
-    const div = lootDivine(300)
-    expect(div).toBe(200)
-    // No rates in: the loot unit as is.
-    expect(lootPriceDiv(1.2, div)).toBe('1.2 ex')
-    expect(lootPriceDiv(1060, div)).toBe('5.3 div')
-    expect(lootPriceDiv(160, div)).toBe('160 ex')
-    expect(lootPriceDiv(220, div)).toBe('1.1 div')
-    expect(lootPriceDiv(200, div)).toBe('1 div')
+    const div = lootDivine(30)
+    expect(div).toBe(30)
+    // No rates in: chaos.
+    expect(lootPriceDiv(1.2, div)).toBe('1.2c')
+    expect(lootPriceDiv(159, div)).toBe('5.3 div')
+    expect(lootPriceDiv(16, div)).toBe('16c')
+    expect(lootPriceDiv(33, div)).toBe('1.1 div')
+    expect(lootPriceDiv(30, div)).toBe('1 div')
     expect(lootDivine(undefined)).toBeNull()
-    expect(lootPriceDiv(1586, null)).toBe('1,586 ex')
+    expect(lootPriceDiv(1586, null)).toBe('1,586c')
     lootGame.value = 'poe1'
   })
 

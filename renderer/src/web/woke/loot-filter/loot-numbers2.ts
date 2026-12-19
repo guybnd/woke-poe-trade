@@ -27,8 +27,9 @@ export const POE2_LOOT = {
   chaseMin: 5,
   // Early league: a base's uniques sold at least this in the first days.
   earlyMin: 0.5,
-  // Woke tuned only: from Strict, a currency item shows from this each.
-  currencyKeptMin: { 3: 0.1 } as Readonly<Partial<Record<number, number>>>,
+  // Woke tuned only: at Strict, a currency item shows from this each (Guy
+  // 2026-12-15: "0.2 ex", so Regal and Greater Augmentation stay).
+  currencyKeptMin: { 3: 0.015 } as Readonly<Partial<Record<number, number>>>,
   // Woke tuned only: a unique or a card shows from this, by level.
   kindMin: { cards: [0, 0, 0, 0.2, 0.2, 0.2, 0.2], uniques: [0, 0, 0, 0.5, 0.5, 0.5, 0.5] },
   // A guessed price counts as at least this (about 1.4 ex, as before).

@@ -38,8 +38,9 @@ describe('exceptional unique multipliers set by hand', () => {
     const plain = stepOf(verdict(at(1), spark(), 80))
     const low = stepOf(verdict(at(1), spark(SOCKETS2), 80))
     const high = verdict(at(500), spark(SOCKETS2), 80)
-    expect(low).toBe(plain)
-    expect(stepOf(high)).toBeGreaterThan(plain)
+    // Ã—1 prices the row at its base's priciest unique, in chaos: at least the plain row.
+    expect(low).toBeGreaterThanOrEqual(plain)
+    expect(stepOf(high)).toBeGreaterThan(low)
     expect(high.note).toMatch(/extra socket \(×500\)/)
   })
 

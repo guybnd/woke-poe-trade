@@ -411,9 +411,11 @@ describe('soul cores and runes switch', () => {
     const at = levelling()
     for (const n of CORES) {
       expect(isLvDefault(n, c), n).toBe(true)
-      expect(at(n), n).toMatchObject({ visibility: 'Show', tier: 's1' })
+      // At least Small; one worth currency's Normal (0.25c) shows Normal.
+      expect(at(n), n).toMatchObject({ visibility: 'Show' })
+      expect(['s1', 's2'], n).toContain(at(n).tier)
       // One with no price now or last league shows from its own row first (Guy 18 Dec).
-      expect(at(n).note, n).toMatch(/levelling|^small: (runes2|cores2)$/)
+      expect(at(n).note, n).toMatch(/levelling|^(small|normal): (runes2|cores2)$/)
     }
   })
 
@@ -443,7 +445,8 @@ describe('soul cores and runes switch', () => {
     expect(Object.keys(c.catMode).filter(k => k.startsWith('lv:') || k === 'lvsock')).toEqual(['lv:Scroll of Wisdom'])
     expect(lvCurrencyOf(c, 'Lesser Iron Rune')).toMatchObject({ step: 1 })
     const at = levelling(x => { setLvCurrency(x, 'Lesser Iron Rune', false); setLvSockets(x, false); setLvSockets(x, true) })
-    expect(at('Lesser Iron Rune').note).toMatch(/levelling/)
+    // Back on: its levelling floor, or louder when it's worth currency's Normal.
+    expect(at('Lesser Iron Rune').note).toMatch(/levelling|^normal: runes2$/)
   })
 })
 

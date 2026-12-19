@@ -111,13 +111,15 @@ describe('levelling in PoE 2', () => {
     for (const n of ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']) {
       // One with no price now or last league shows from its own row (Guy 18 Dec).
       const v = verdict(uber, aug(n), 30)
-      expect(v).toMatchObject({ visibility: 'Show', tier: 's1' })
-      expect(v.note).toMatch(new RegExp(`^small: (levelling: )?${/Rune/.test(n) ? 'runes2' : 'cores2'}$`))
+      // At least Small; one worth currency's Normal (0.25c) shows Normal.
+      expect(v).toMatchObject({ visibility: 'Show' })
+      expect(['s1', 's2'], n).toContain(v.tier)
+      expect(v.note).toMatch(new RegExp(`^(small|normal): (levelling: )?${/Rune/.test(n) ? 'runes2' : 'cores2'}$`))
       expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
     }
-    // A pricier one keeps its own louder step: Decent at Uber strict, where
-    // Big starts at 50 ex (Guy 2026-12-18).
-    expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s3')
+    // A pricier one keeps its own louder step: 10.5c is Tink on currency's
+    // own steps (Tink from 10c, Guy 2026-12-19).
+    expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s5')
   })
   it('flask sizes and their drop levels are the game\'s', () => {
     for (const { sizes } of LV_FLASK_SIZES2) for (const [base, level] of sizes) expect([base, DROPS[base]]).toEqual([base, level])
