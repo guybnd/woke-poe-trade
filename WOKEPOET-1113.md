@@ -68,6 +68,18 @@ history:
     date: '2026-12-19T18:24:28.766Z'
     selfAttested: true
     id: c-2026-12-19t18-24-28-766z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merge https://github.com/guybnd/woke-poe-trade/pull/1746 first once the
+      budget is raised. It's the font-floor hotfix for master's red Unit tests
+      after #1741 (three icon sizes moved to var(--w-fs-xs), no JS change). Its
+      only red check is this perf budget (All JS 7104.8 KB, budget 7100). Branch
+      protection blocks the merge and --admin isn't allowed, so it waits here.
+    date: '2026-12-19T18:28:57.616Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-19t18-28-57-616z
 ---
 > **TL;DR:** Master is already over the All JS perf budget (7104.8 KB of 7100), so every open PR fails that check. The polish passes add more. Proposal: raise `bundle.allJs` to **7200 KB**.
 
