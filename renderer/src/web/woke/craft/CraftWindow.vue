@@ -277,7 +277,7 @@
                     <div
                       :class="[$style.row, { [$style.onRow]: r.state === 'on', [$style.lockRow]: !!lockOf(r), [$style.pickRow]: r.state === 'special' || addable(r) }]"
                       :data-craft-row="r.state"
-                      :title="r.state === 'special' ? 'Click to pick the essence that adds it' : addable(r) && r.tiers.length === 1 ? 'Click to add it to the item' : undefined"
+                      :title="r.state === 'special' ? `Click to pick the ${r.badge === 'Alloy' ? 'alloy' : 'essence'} that adds it` : addable(r) && r.tiers.length === 1 ? 'Click to add it to the item' : undefined"
                       @mouseenter="hover = r.state === 'can' ? r : null"
                       @mouseleave="hover = null"
                       @click="rowClick(r)">
@@ -1605,7 +1605,7 @@ const essenceShown = computed(() => {
 // held one, else the best this item takes.
 const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.value?.essence) ??
   [...essenceList.value].filter(e => !e.alloy).sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
-  essenceList.value[0]?.essence ?? 'Essence of Greed')
+  essenceList.value.find(e => !e.alloy)?.essence ?? 'Essence of Greed')
 
 // Click a line to put it on the item, while its side has room.
 const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && item.value.rarity !== 'unique' && free.value[g] > 0

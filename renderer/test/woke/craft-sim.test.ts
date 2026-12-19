@@ -409,7 +409,7 @@ describe('one essence modifier per item', () => {
     for (const e of pool.essences) {
       const o = essenceOutcome(r.item, pool, e, ess(e) as never, [])
       expect(o.ok).toBe(false)
-      if (!/corrupted|mirrored/.test(o.why ?? '')) expect(o.why).toMatch(/already has an essence modifier/)
+      if (!/corrupted|mirrored/.test(o.why ?? '')) expect(o.why).toMatch(/already has an essence or alloy modifier/)
     }
   })
 

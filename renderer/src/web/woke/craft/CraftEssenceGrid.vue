@@ -11,8 +11,8 @@
       <span v-if="open" class="w-dim" :class="$style.note">click one to hold it</span>
     </div>
     <template v-if="open">
-      <div v-if="!grid.rows.length && !grid.alloys.length" class="w-dim" :class="$style.note" data-craft-essence-none>No essence matches the search.</div>
-      <div :class="$style.grid" :style="{ '--cols': grid.ranks.length }">
+      <div v-if="!grid.rows.length && !grid.alloys.length" class="w-dim" :class="$style.note" data-craft-essence-none>No essence or alloy matches the search.</div>
+      <div :class="$style.grid" :style="{ '--cols': Math.max(1, grid.ranks.length) }">
         <div v-for="r in grid.rows" :key="r.type" :class="$style.row" :data-craft-essence-group="r.type" :data-craft-essence-for="r.side">
           <span :class="$style.name"><span :class="$style.side">{{ r.side === 'prefix' ? 'P' : 'S' }}</span><span class="w-trunc">{{ shortType(r.type) }}</span></span>
           <template v-for="(e, k) in r.cells" :key="k">
