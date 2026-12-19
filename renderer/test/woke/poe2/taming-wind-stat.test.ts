@@ -65,7 +65,9 @@ describe('The Taming: its mod rows build', () => {
     const filters = initUiModFilters(item, { searchStatRange: 10 })
     expect(ids(filters)).toContain('explicit.stat_1555892157')
     const wind = filters.find((f): f is StatFilter => !f.group && f.tradeId.includes('explicit.stat_1555892157'))!
-    expect(wind.text).toContain('Wind Skills')
+    // The trade id is the Ignited chance, and 31 is the Ignited roll: its wording.
+    expect(wind.text).toContain('Ignited Ground')
+    expect(wind.text).not.toContain('Shocked')
     expect(wind.roll?.value).toBe(31)
   })
 
