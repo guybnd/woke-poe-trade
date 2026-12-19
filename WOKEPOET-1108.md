@@ -40,8 +40,46 @@ history:
     date: '2026-12-19T18:09:39.302Z'
     comment: Updated implementation link.
     id: a-2026-12-19t18-09-39-302z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR #1745 has all 26 picks built (all A) and is not merged. Perf is the
+      only red check: All JS is 7143.8 KB against the 7100 budget. That is
+      master's 7104.8 plus about 39 KB from this PR. Startup JS is 1740 KB of
+      1850.
+
+
+      Green: unit tests, lint, types and e2e shards 1–4, in PoE 1 and PoE 2. The
+      ## Proof section is in the PR body.
+
+
+      The question for Guy is on WOKEPOET-1113: raise All JS to 7200 KB? Once
+      it's raised, this PR merges as it is. No picks were trimmed.
+      https://github.com/guybnd/woke-poe-trade/pull/1745
+    date: '2026-12-19T18:36:05.349Z'
+    id: c-2026-12-19t18-36-05-349z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T18:36:05.349Z'
+    comment: >-
+      PR #1745 has all 26 picks built (all A) and is not merged. Perf is the
+      only red check: All JS is 7143.8 KB against the 7100 budget. That is
+      master's 7104.8 plus about 39 KB from this PR. Startup JS is 1740 KB of
+      1850.
+
+
+      Green: unit tests, lint, types and e2e shards 1–4, in PoE 1 and PoE 2. The
+      ## Proof section is in the PR body.
+
+
+      The question for Guy is on WOKEPOET-1113: raise All JS to 7200 KB? Once
+      it's raised, this PR merges as it is. No picks were trimmed.
+      https://github.com/guybnd/woke-poe-trade/pull/1745
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1745'
+swimlane: require-input
 ---
 > **TL;DR:** Build Guy's 26 round-2 polish picks (all A, 2026-12-19) for Market, Trades, Trade searches, Flips, Stacked decks and the Trade allowance card, in PoE 1 and PoE 2, as one PR.
 
