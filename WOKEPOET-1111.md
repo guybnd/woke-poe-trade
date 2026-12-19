@@ -16,6 +16,16 @@ history:
     user: Agent
     date: '2026-12-19T17:02:51.432Z'
     comment: Created ticket.
+    id: a-2026-12-19t17-02-51-432z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:05:05.194Z'
+    comment: >-
+      Guy picked A on all seven sections (no notes). Building in
+      wt\polish2-small-tools on branch polish2-small-tools. Solver: the dock
+      card keeps PR #1725's later Passive / Always on design; A goes on the
+      window.
+    id: a-2026-12-19t17-05-05-194z
 ---
 > **TL;DR** Build Guy's seven A picks from the "Smaller tools: polish picks" page (https://claude.ai/artifact/Td1o8dnqubAEjeU7SYZ5D7) as one PR.
 
