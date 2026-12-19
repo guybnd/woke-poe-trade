@@ -1112,6 +1112,11 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/settings/"
   ],
+  "search-polish.spec.ts": [
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/WKbd.vue",
+   "renderer/src/web/woke/ui/key-label.ts"
+  ],
   "search-recent.spec.ts": [
    "renderer/src/web/woke/search/"
   ],

@@ -30,8 +30,14 @@ export function hotkeyText (keys: string | null | undefined): string {
 // 19 Dec), every other key as its printed label. Only for caps: written
 // text (hotkeyText, settings) keeps the word.
 const ARROWS: Record<string, string> = {
-  Up: '↑', Down: '↓', Left: '←', Right: '→',
-  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'
+  Up: '↑',
+  Down: '↓',
+  Left: '←',
+  Right: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→'
 }
 export function keyCap (part: string): string {
   return ARROWS[part] ?? part
