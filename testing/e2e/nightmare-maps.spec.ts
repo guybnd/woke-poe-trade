@@ -152,7 +152,7 @@ test('Boss runs: Nightmare tab with estimated fragment chances', async ({ overla
   const searches = await setup(overlay, true)
   const panel = overlay.widget('woke-boss-runs')
   await expect(panel.getByText('Ziggurat Map').first()).toBeVisible(SLOW)
-  await expect(panel).toContainText('Fragments a kill')
+  await expect(panel).toContainText('Frags / kill')
   await expect(panel.locator('.w-row').filter({ hasText: 'Devouring Fragment' }).first()).toContainText('~80.0%', SLOW)
   await expect(panel.locator('[data-note="estimate"]')).toHaveAttribute('title', /is an estimated chance/)
   // Fragments a kill is a settable hero cell (pick b4).

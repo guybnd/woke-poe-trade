@@ -91,7 +91,7 @@
           <div :class="$style.hero" :style="{ gridTemplateColumns: `repeat(${isNightmare(sel.boss) ? 6 : 5}, minmax(0, 1fr))` }">
             <div><div :class="$style.k">Entry</div><div :class="$style.big"><WPrice :chaos="sel.entryMissing.length ? null : sel.entry" :divine="divine" /></div></div>
             <div><div :class="$style.k">Loot / run</div><div :class="$style.big"><WPrice :chaos="sel.hasRates ? sel.loot : null" :divine="divine" /></div></div>
-            <div v-if="isNightmare(sel.boss)" data-frags-cell><div :class="$style.k">Fragments a kill <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" /></div>
+            <div v-if="isNightmare(sel.boss)" data-frags-cell><div :class="$style.k" title="Fragments a kill" style="white-space: nowrap;">Frags / kill <i class="fas fa-pen" :class="$style.pen" aria-hidden="true" /></div>
               <div :class="$style.big"><SetCell :text="String(fragsPerKill)" label="Fragments a kill" step-word="±0.5"
                 title="Uber fragments the boss drops a kill. More with higher Atlas Drops on the map."
                 @set="setFragsPerKill" @step="cfg.nightmareFrags = stepFrags(fragsPerKill, $event)" /></div></div>
