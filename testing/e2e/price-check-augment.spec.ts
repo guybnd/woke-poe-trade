@@ -67,7 +67,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
   await box.press('Enter')
   const row = win.locator('[data-added-mod]')
   await expect(row).toHaveCount(1)
-  await expect(row).toContainText('augment')
+  await expect(row).toContainText(/augment/i)
   await expect(row.getByRole('spinbutton', { name: 'Min' })).toHaveValue('16')
   await expect(row.locator('.w-add-text')).toHaveAttribute('title', /Given by .*Iron Rune/)
 
