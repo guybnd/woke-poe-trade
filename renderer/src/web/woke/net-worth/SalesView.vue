@@ -2,7 +2,7 @@
   <ReadProgress v-if="!all.length && reading" label="Reading your sales" />
   <WEmpty v-else-if="!all.length" icon="fas fa-coins">
     No sales read yet
-    <template #actions><WButton size="sm" icon="fas fa-sync-alt" data-sales-empty-refresh @click="emit('refresh')">Refresh</WButton></template>
+    <template #actions><WButton size="sm" icon="fas fa-sync-alt" data-sales-empty-refresh @click="emit('refresh')">Read now</WButton></template>
   </WEmpty>
   <div v-else v-table-keys :class="$style.body">
     <section :class="$style.head">

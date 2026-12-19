@@ -1,13 +1,13 @@
 // The Per hour time bar's labels sit inside its segments (Guy's pick A,
 // 2026-12-19): "Maps 2h 10m" when it fits, else "2h 10m", else nothing (the
 // segment's hover still says it). Widths are estimated from the text length
-// at the bar's 10px figures, so the bar never wraps or grows.
+// at the bar's 11px figures, so the bar never wraps or grows.
 
 import { shallowRef, watch, type Ref } from 'vue'
 
 export interface SplitPart { id: string, short: string, ms: number }
 
-const CHAR_PX = 6 // a 10px tabular figure or letter, with a little room
+const CHAR_PX = 7 // an 11px (--w-fs-xs) figure or letter, with a little room
 const PAD_PX = 8 // 4px each side inside the segment
 
 export function fitsIn (text: string, px: number): boolean {

@@ -66,5 +66,5 @@ function open (e: MouseEvent) {
 </script>
 
 <style module>
-.caret { margin-left: 4px; font-size: 9px; opacity: .7; }
+.caret { margin-left: 4px; font-size: .8em; opacity: .7; }
 </style>

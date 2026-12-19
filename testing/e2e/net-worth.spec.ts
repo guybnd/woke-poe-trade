@@ -133,8 +133,8 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
     // Its chip (pick A) hides Where it is and shows it again; the chip stays.
     const where = panel.locator('[data-side-chip="where"]')
     // A category row: a button with its share bar (an <i>) right inside
-    // (not a row's leave-out button, which is one too).
-    const catRows = panel.locator('button[aria-pressed]:not([data-line-out]):has(> i)')
+    // (not a row's leave-out button or a footer cue, which are ones too).
+    const catRows = panel.locator('button[aria-pressed]:not([data-line-out]):not([data-foot-cue]):has(> i)')
     await expect(where).toHaveAttribute('aria-pressed', 'true')
     expect(await catRows.count()).toBeGreaterThan(0)
     await where.click()
@@ -325,6 +325,15 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
       await overlay.hoverDockIcon('net-worth')
       await expect(startBtn).toBeEnabled({ timeout: 2000 })
     }).toPass({ timeout: 20_000 })
+    // The stat strip on the dock icon's card (WOKEPOET-1095, pick A): labelled
+    // cells in one row, Net worth first and At Faustus while listings count.
+    const strip = overlay.page.locator('[data-card-strip]')
+    await expect(strip.locator('[data-card-total]')).toContainText('Net worth')
+    await expect(strip.locator('[data-card-rate]')).toContainText('Per hour')
+    await expect(strip.locator('[data-card-faustus]')).toContainText('At Faustus')
+    const cellTops = await strip.locator(':scope > div').evaluateAll(cs => cs.map(c => Math.round(c.getBoundingClientRect().top)))
+    expect(new Set(cellTops).size).toBe(1)
+    await overlay.snap('net worth dock card stat strip')
     await startBtn.click()
     await expect(overlay.page.locator('[data-card-start-form] input')).toHaveValue('Nightmare maps')
     await overlay.snap('net worth dock card start run')

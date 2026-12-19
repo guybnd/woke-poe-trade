@@ -13,8 +13,8 @@
     </section>
   <ReadProgress v-if="!doc && (poe2 ? poe2Running : reading)" :label="poe2 ? 'Reading your public tabs' : 'Reading your Faustus listings'" />
   <WEmpty v-else-if="!doc" icon="fas fa-store">
-    {{ poe2 ? 'Nothing synced yet' : 'Not read yet' }}
-    <template #actions><WButton size="sm" icon="fas fa-sync-alt" :title="poe2 ? 'Items with a price note in your public tabs show here' : 'One trade search on your account'" data-listed-empty-refresh @click="emit('refresh')">{{ poe2 ? 'Sync now' : 'Refresh' }}</WButton></template>
+    {{ poe2 ? 'Your priced items show here after a sync' : 'Your Faustus listings show here after a read' }}
+    <template #actions><WButton size="sm" icon="fas fa-sync-alt" :disabled="poe2 && canSync === false" :title="poe2 ? 'Items with a price note in your public tabs show here' : 'One trade search on your account'" data-listed-empty-refresh @click="emit('refresh')">{{ poe2 ? 'Sync tabs' : 'Read now' }}</WButton></template>
   </WEmpty>
   <template v-else>
     <section :class="$style.head">
@@ -129,7 +129,7 @@ import type { PendingRow } from './pending'
 
 // `poe2`: PoE 2's listings, the public-tab items with a price note (stash
 // sync, poe2-stash-store.ts feeds pending-store), not a Faustus read.
-const props = defineProps<{ wmId: number, league: string, divine: number | null, staleDays?: number, auto: boolean, poe2?: boolean }>()
+const props = defineProps<{ wmId: number, league: string, divine: number | null, staleDays?: number, auto: boolean, poe2?: boolean, canSync?: boolean }>()
 const emit = defineEmits<{ 'stale-days': [d: number], 'auto': [on: boolean], 'refresh': [] }>()
 
 watch(() => props.league, (l) => { loadPending(l).catch(() => {}); loadCheapest(l); loadLineOut(l).catch(() => {}) }, { immediate: true })

@@ -3,9 +3,16 @@
     <DockItem id="net-worth" title="Net worth" :show="config.dockIcon !== false" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div class="text-xs" :class="$style.card" data-poe2-sales-card>
-          <template v-if="today.count">Sold today: <b class="w-num">{{ amount(today.chaos) }}</b><Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> from {{ today.count }} {{ today.count === 1 ? 'sale' : 'sales' }}</template>
-          <template v-else-if="sales.length">No sales today.</template>
-          <template v-else>{{ salesReading ? 'Reading your sales…' : 'No sales read yet.' }}</template>
+          <!-- The stat strip, as PoE 1's card (Guy's pick A, 2026-12-19): labelled cells. -->
+          <div v-if="today.count || cardStash" :class="$style.strip" data-card-strip>
+            <div v-if="cardStash" :class="$style.cell" data-card-total><span :class="$style.caps">Public tabs</span><b class="w-num" :class="$style.big">{{ amount(cardStash) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
+            <div v-if="today.count" :class="$style.cell" :title="`From ${today.count} ${today.count === 1 ? 'sale' : 'sales'}`" data-card-sold><span :class="$style.caps">Sold today</span><b class="w-num">{{ amount(today.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
+            <div v-if="today.count" :class="$style.cell"><span :class="$style.caps">Sales</span><b class="w-num">{{ today.count }}</b></div>
+          </div>
+          <template v-if="!today.count">
+            <template v-if="sales.length">No sales today.</template>
+            <template v-else>{{ salesReading ? 'Reading your sales…' : 'No sales read yet.' }}</template>
+          </template>
         </div>
       </template>
     </DockItem>
@@ -32,7 +39,7 @@
             <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </Poe2StashView>
-        <ListedView v-else-if="view === 'listed'" poe2 :wm-id="config.wmId" :league="league ?? ''" :divine="divine" :stale-days="config.staleDays" :auto="false"
+        <ListedView v-else-if="view === 'listed'" poe2 :can-sync="!stashRunning && !coolingDown && !!league" :wm-id="config.wmId" :league="league ?? ''" :divine="divine" :stale-days="config.staleDays" :auto="false"
           @stale-days="config.staleDays = $event" @refresh="syncNow" />
         <SalesView v-else :divine="divine" @refresh="refresh" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event">
           <template #head>
@@ -174,6 +181,8 @@ watch([started, league, stashOn], ([yes, id]) => { if (yes && Host.isElectron) l
 // The Stash view as PoE 1's window (pick A): values, the per-sync history
 // (a point for each sync seen once prices are in) and Per hour.
 const nw = usePoe2Ledger(props.config, league, computed(() => started.value && stashOn.value))
+// The card's stash cell: once the window has loaded the public tabs.
+const cardStash = computed(() => stashOn.value && nw.ledger.value.chaos > 0 ? nw.ledger.value.chaos : 0)
 onUnmounted(() => { nw.stop() })
 // Main enforces the 15-minute cooldown too; this only shows it.
 const coolingDown = computed(() => { const at = poe2Stash.value?.nextSyncAt; return at != null && at > Math.max(nowMinute.value, Date.now()) })
@@ -244,7 +253,13 @@ onUnmounted(() => { hotkeys.abort() })
 
 <style module>
 .body { display: flex; flex-direction: column; }
-.card { padding: 6px var(--w-pad); }
+.card { display: flex; flex-direction: column; gap: 6px; padding: 6px var(--w-pad); }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 4px 6px; white-space: nowrap; }
+.cell + .cell { border-left: 1px solid var(--w-line); }
+.cell b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.big { font-size: calc(16px * var(--w-text-scale, 1)); line-height: 1.1; color: var(--w-fg); }
+.caps { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); }
 .hint { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s2); margin: 4px var(--w-pad); padding: 6px 10px; font-size: var(--w-fs-sm); color: var(--w-dim); border: 1px dashed var(--w-line); border-radius: var(--w-r-md); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
 </style>

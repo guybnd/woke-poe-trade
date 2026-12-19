@@ -132,8 +132,9 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   const rows = panel.locator('[data-nw-basket]')
   await expect(rows).toHaveText(/Divine\s*20%\s*·\s*Basket\s*17%\s*·\s*25h/)
   await expect(rows.locator('.fa-caret-up')).toHaveCount(2)
-  // One line high: the sentence moved to the hover.
-  expect((await rows.boundingBox())!.height).toBeLessThan(30)
+  // One line: every part on the same line, the sentence moved to the hover.
+  const tops = await rows.locator(':scope > span').evaluateAll(ss => ss.map(x => Math.round(x.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
   await rows.scrollIntoViewIfNeeded()
   await rows.hover()
   await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')

@@ -30,7 +30,7 @@ const tip = computed(() => [
 
 <style module>
 .age { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--w-dim); font-size: var(--w-fs-xs); font-family: var(--w-num); }
-.icon { font-size: calc(9px * var(--w-text-scale, 1)); color: var(--w-faint); }
+.icon { font-size: .8em; color: var(--w-faint); }
 .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .fresh { background: var(--w-up); box-shadow: 0 0 4px var(--w-up); }
 .old { background: var(--w-warn); box-shadow: 0 0 4px var(--w-warn); }

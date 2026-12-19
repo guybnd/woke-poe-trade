@@ -14,7 +14,7 @@ const emit = defineEmits<{ (e: 'click'): void }>()
 
 <style module>
 .cue { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--w-dim); font-size: var(--w-fs-xs); }
-.icon { font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-faint); }
+.icon { font-size: .9em; color: var(--w-faint); }
 .click { cursor: pointer; text-decoration: underline dotted color-mix(in srgb, var(--w-dim) 60%, transparent); text-underline-offset: 3px; }
 .click:hover, .click:focus-visible { color: var(--w-fg); }
 .on { color: var(--w-gold); }

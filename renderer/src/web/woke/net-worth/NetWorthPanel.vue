@@ -48,7 +48,7 @@
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
       {{ status?.account ? 'Not read yet' : 'Sign in under Settings › Game & league, then press Refresh.' }}
       <template v-if="status?.account" #actions>
-        <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Refresh</WButton>
+        <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Read now</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-layer-group" @click="picking = true">Choose tabs</WButton>
       </template>
     </WEmpty>
@@ -517,7 +517,7 @@ const splitLabel = computed(() => {
 const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 // Loot / + Inflation (inflation.ts): what today and per hour count.
 const inflationLines = computed(() => [
-  `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. the **Loot / + Inflation** switch in Per hour's chip changes it`,
+  `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. The **Loot / + Inflation** switch in Per hour's chip changes it`,
   ...(basket.value ? [basketLine(basket.value, basket.value.span)] : [])
 ])
 // A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line,
@@ -1206,7 +1206,7 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .hubTiles { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); }
 .basket { margin-top: 2px; padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); display: flex; align-items: baseline; gap: var(--w-s2); white-space: nowrap; overflow: hidden; font-size: var(--w-fs-xs); color: var(--w-dim); cursor: help; }
 .basket b { font-weight: 500; }
-.basket b i { margin-right: 2px; font-size: 9px; }
+.basket b i { margin-right: 2px; font-size: .8em; }
 .basketDot { opacity: .6; }
 .higher { color: var(--w-higher); }
 .lower { color: var(--w-lower); }
@@ -1221,9 +1221,9 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .sideCol { display: flex; flex-direction: column; gap: var(--w-s3); }
 .movesCol { display: flex; flex-direction: column; gap: 2px; }
 .more { font-size: var(--w-fs-xs); color: var(--w-dim); }
-.split { position: relative; display: flex; height: 15px; border: 1px solid var(--w-line); border-radius: 2px; }
+.split { position: relative; display: flex; height: 17px; border: 1px solid var(--w-line); border-radius: 2px; }
 .split > span:not(.splitLabel) { flex-basis: 0; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; transition: opacity 0.1s; }
-.segText { padding: 0 4px; font-size: 10px; line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
+.segText { padding: 0 4px; font-size: var(--w-fs-xs); line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
 .split > .segFirst { border-top-left-radius: 1px; border-bottom-left-radius: 1px; }
 .split > .segLast { border-top-right-radius: 1px; border-bottom-right-radius: 1px; }
 .splitPick > span:not(.segOn, .splitLabel) { opacity: 0.45; }

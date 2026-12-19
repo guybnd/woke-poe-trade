@@ -64,17 +64,20 @@
       </template>
       <template v-else>
       <template v-if="status?.lastReadAt">
-        <div v-if="v" :class="$style.total">
-          <b class="w-num" :title="totalTip">{{ div(v.chaos + listedAdd) }}<Coin :chaos="!divineRate" /></b>
-          <span v-if="today != null" class="w-num text-xs" :class="tone(today)" :title="since.tip">{{ today >= 0 ? '▲' : '▼' }} {{ signed(today) }} {{ since.label }}</span>
+        <!-- The stat strip (Guy's pick A, 2026-12-19: on this always-on icon's card,
+             not in the window): each number in its own labelled cell. -->
+        <div v-if="v" :class="$style.strip" data-card-strip>
+          <div :class="$style.cell" :title="totalTip" data-card-total><span :class="$style.caps">Net worth</span><b class="w-num" :class="$style.big">{{ div(v.chaos + listedAdd) }}<Coin :chaos="!divineRate" /></b></div>
+          <div v-if="today != null" :class="$style.cell" :title="since.tip" data-card-today><span :class="$style.caps">{{ since.label === 'today' ? 'Today' : since.label }}</span><b class="w-num" :class="tone(today)"><i :class="today >= 0 ? 'fas fa-caret-up' : 'fas fa-caret-down'" /> {{ signed(today) }}<Coin :chaos="!divineRate" /></b></div>
+          <!-- Per hour of play, as in the window: hideout, town, closed and AFK left out. -->
+          <div :class="$style.cell" :title="rate.tip" data-card-rate><span :class="$style.caps">Per hour</span><b class="w-num" :class="tone(rate.div)"><template v-if="rate.div != null">{{ signed(rate.div) }}<Coin :chaos="!divineRate" />/h</template><template v-else-if="rate.hubOnly">No maps</template><template v-else>—</template></b></div>
+          <div v-if="listedAdd" :class="$style.cell" title="Listed at Faustus, not sold yet: counted in Net worth" data-card-faustus><span :class="$style.caps">At Faustus</span><b class="w-num">{{ div(listedAdd) }}<Coin :chaos="!divineRate" /></b></div>
         </div>
         <div v-else class="w-dim text-xs">Waiting for poe.ninja prices…</div>
-        <!-- Per hour of play, as in the window: hideout, town, closed and AFK left out. -->
         <!-- The window picked here (shared with the window's Details) sets the
              per hour figure and the graph. -->
         <div v-if="v" :class="$style.rates">
           <WSegmented :model-value="win" :options="WINDOW_OPTIONS" @update:model-value="pick" />
-          <span class="w-num" :class="tone(rate.div)" :title="rate.tip"><template v-if="rate.div != null">{{ signed(rate.div) }}<Coin :chaos="!divineRate" />/h</template><template v-else-if="rate.hubOnly">No maps</template><template v-else>—<Coin :chaos="!divineRate" />/h</template></span>
         </div>
         <!-- The window's chart, short: hover a point for what changed, click to keep it. -->
         <LedgerChart v-if="series.length > 1" :series="series" mode="total" :goal-div="null" :height="48" tip-below
@@ -299,6 +302,12 @@ const tone = (n: number | null | undefined) => n == null || n === 0 ? 'w-dim' : 
 .total { display: flex; align-items: baseline; gap: 8px; }
 .total b { font-size: calc(20px * var(--w-text-scale, 1)); font-weight: 500; color: var(--w-fg); line-height: 1.1; }
 .spark { width: 100%; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
+.cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 4px 6px; white-space: nowrap; }
+.cell + .cell { border-left: 1px solid var(--w-line); }
+.cell b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.cell b i { font-size: .8em; }
+.big { font-size: calc(16px * var(--w-text-scale, 1)); line-height: 1.1; color: var(--w-fg); }
 .rates { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .caps { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); }
 .row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; align-items: center; }

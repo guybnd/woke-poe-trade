@@ -17,7 +17,7 @@
 
     <WEmpty v-if="!items.length && !running" icon="fas fa-box-open">
       Nothing read yet
-      <template #actions><WButton size="sm" icon="fas fa-sync-alt" :disabled="!canSync" data-poe2-empty-sync @click="emit('sync')">Sync now</WButton></template>
+      <template #actions><WButton size="sm" icon="fas fa-sync-alt" :disabled="!canSync" data-poe2-empty-sync @click="emit('sync')">Sync tabs</WButton></template>
     </WEmpty>
     <template v-if="items.length">
       <!-- Chart | Per hour (PoE 1's halves). -->
@@ -304,7 +304,6 @@ function clearFilters () {
 .total { font-size: calc(20px * var(--w-text-scale, 1)); color: var(--w-fg); line-height: 1.1; }
 .gold { color: var(--w-gold); cursor: pointer; white-space: nowrap; }
 .pub { color: var(--w-up); margin-right: 4px; font-size: 0.85em; }
-.progress { padding: 4px var(--w-pad); color: var(--w-accent); }
 .halves { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--w-s2); padding: var(--w-s2) var(--w-pad); border-bottom: 1px solid var(--w-line); align-items: stretch; }
 .box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--w-s2); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .boxHead { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
@@ -314,9 +313,9 @@ function clearFilters () {
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
 .bigRate { display: block; white-space: nowrap; font-size: calc(18px * var(--w-text-scale, 1)); font-weight: 500; line-height: 1.15; }
-.split { display: flex; height: 15px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
+.split { display: flex; height: 17px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
 .split > span { flex-basis: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.segText { padding: 0 4px; font-size: 10px; line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
+.segText { padding: 0 4px; font-size: var(--w-fs-xs); line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
 .map { background: var(--w-up); }
 .other { background: var(--w-info); }
 .hub { background: var(--w-gold); }
