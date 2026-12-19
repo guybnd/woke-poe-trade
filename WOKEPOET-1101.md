@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1101
 title: 'Price check (PoE 2): exclude and add rune / soul core (Augment) lines'
-status: Todo
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
@@ -22,7 +22,23 @@ history:
     date: '2026-12-19T14:53:18.860Z'
     comment: Updated implementation link.
     id: a-2026-12-19t14-53-18-860z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: Agent
+    date: '2026-12-19T14:53:20.652Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:53:24.429Z'
+    comment: >-
+      Pick page https://claude.ai/artifact/3C3YxBbKDqNZ5czAUKNXAd (chip A, add
+      B, label A). Built on woke/pc-augment-lines, PR
+      https://github.com/guybnd/woke-poe-trade/pull/1733. Unit tests 56 pass
+      locally (PoE 1 + PoE 2); fake-game spec runs in CI; adversarial review
+      running.
+    id: a-2026-12-19t14-53-24-429z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1733'
+needsAction: null
 ---
 > **TL;DR** — In the PoE 2 price check, right-click a rune chip → "Exclude it" (Alt + Click), and "Add a mod" offers Augment lines, also found by rune name ("iron rune"). PoE 1 unchanged.
 
