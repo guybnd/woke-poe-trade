@@ -1,5 +1,6 @@
 <template>
-  <div :class="[$style.row, { [$style.start]: align === 'start' }]" role="radiogroup" aria-label="League" data-league-chips>
+  <div :class="[$style.row, { [$style.start]: align === 'start' }]" role="radiogroup" aria-label="League" data-league-chips
+    data-layout-ok="league chips flow onto more lines when there are many leagues">
     <button v-for="id in options" :key="id" type="button" :class="chip(id === modelValue)" role="radio" :aria-checked="id === modelValue"
       @click="emit('update:modelValue', id)">
       <i v-if="!listed(id)" class="fas fa-lock" :class="$style.lock" aria-hidden="true" />{{ id }}
