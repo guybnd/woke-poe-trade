@@ -76,7 +76,7 @@
         <template v-else-if="item?.isOk()">
           <unidentified-resolver :item="item.value" @identify="handleIdentification($event)" />
           <checked-item v-if="isLeagueSelected"
-            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" />
+            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" @build-error="buildError" />
         </template>
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
           <i18n-t keypath="app.toggle_browser_hint" tag="div">
@@ -304,6 +304,15 @@ export default defineComponent({
         if (!quick) countPriceCheck()
       }
     })
+
+    // woke: CheckedItem couldn't build the item's rows: the error box with the
+    // item's text, never the previous item's rows (PR 1716).
+    function buildError () {
+      const it = item.value
+      if (!it?.isOk()) return
+      instant.value = null
+      item.value = err({ name: 'item.parse_error', message: 'item.parse_error_help', rawText: it.value.rawText })
+    }
 
     // woke: the instant check (InstantNinjaCard.vue): where the card sits, or null for the window.
     const instant = shallowRef<{ x: number, y: number } | null>(null)
@@ -610,6 +619,7 @@ export default defineComponent({
     }
 
     return {
+      buildError,
       coinSrc,
       craftText,
       craftTitle,
