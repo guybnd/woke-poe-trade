@@ -3,7 +3,7 @@ id: WOKEPOET-1070
 title: >-
   Loot filter (PoE 2): Gear weights skips traps (Hook Trap → Everything else ›
   Rares)
-status: In Progress
+status: Done
 priority: Medium
 effort: XS
 assignee: unassigned
@@ -17,6 +17,35 @@ history:
     user: Agent
     date: '2026-12-19T03:44:47.234Z'
     comment: Created ticket.
+    id: a-2026-12-19t03-44-47-234z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T03:50:45.646Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t03-50-45-646z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1709 (91db5a6): PoE 2 Gear weights now covers Traps. A new
+      audit test (gear-weight-classes.test.ts) checks every gear base in both
+      games: Traps was the only class missing in PoE 2, and PoE 1 had none. CI
+      green.
+    date: '2026-12-19T03:50:50.404Z'
+    completionComment: true
+    id: c-2026-12-19t03-50-50-404z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T03:50:50.404Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T03:50:53.050Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1709'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** PoE 2's gear weight class list left out Traps, so a rare Hook Trap fell to Everything else › Rares. Traps added; audit test confirms no other class is missing in either game.
 
