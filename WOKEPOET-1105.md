@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -35,7 +35,13 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T17:33:40.342Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:57:04.515Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t17-57-04-515z
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1742'
 ---
 > **TL;DR:** Build Guy's 22 picks (all A) from the league mechanics polish page: League mechanics window + dock card, Scrying, Essence scan, Soul cores, Wickerman, Harvest swap, Valdo, Vault card.
 

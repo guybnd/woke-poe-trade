@@ -9,7 +9,7 @@ effort: XL
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -44,6 +44,15 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T17:33:46.934Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T17:56:42.783Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1741 open. Local: lint,
+      type checks, 2380 unit tests, 110 fake-game tests pass. Adversarial review
+      done, findings fixed. Waiting on CI and master "before" screenshots for
+      the proof.
+    id: a-2026-12-19t17-56-42-783z
 needsAction: null
 ---
 > **TL;DR:** Build Guy's 16 round 2 polish picks for PoB builds, Lab gems, Gem versions and Atlas strategies as one PR. All A, except the Atlas tree stepper, which is B (marks only).
