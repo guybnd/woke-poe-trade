@@ -102,7 +102,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const sw = win.locator('[data-nav-switch]').first()
     await expect(sw).toHaveAttribute('aria-pressed', 'true')
     await expect(sw).toHaveText('On')
-    const head = await win.locator('[data-page-head]').innerText()
+    const head = (await win.locator('[data-page-head]').textContent()) ?? ''
     await sw.click()
     await expect(sw).toHaveAttribute('aria-pressed', 'false')
     await expect(sw).toHaveText('Off')
