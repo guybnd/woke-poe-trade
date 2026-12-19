@@ -2,15 +2,10 @@
   <WPanel size-key="scrying" title="Scrying" :icon="itemArt({ name: 'Scrying Orb' }) ?? undefined" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" width="60rem" max-height="80vh" :scroll="false">
     <template #toolbar>
       <WSegmented v-model="config.sort" :options="SORTS" />
-      <label class="flex items-center gap-1 w-dim text-sm" title="About how many of a map's own divination cards drop in one run, with your setup">Cards per map
-        <input class="w-input" :class="$style.input" style="width: 3rem;" inputmode="decimal" :value="config.cardsPerMap" data-qa="scry-cards"
-          @change="setCards(($event.target as HTMLInputElement).value, $event)">
-      </label>
-      <label class="flex items-center gap-1 w-dim text-sm" title="The map you run and scry. Its own cards are what a scry replaces.">Your map
-        <WSelect :model-value="fromMap ?? ''" :options="fromOptions" data-qa="scry-from" @update:model-value="config.fromMap = $event || null" />
-      </label>
+      <WDropChip :model-value="String(config.cardsPerMap)" :options="cardOptions" title="Cards per map" data-qa="scry-cards"
+        @update:model-value="config.cardsPerMap = Number($event)" />
       <WChip clickable :active="orbBusy" data-qa="scry-price-orbs"
-        title="Look up the Scrying Orb of the top maps on trade (poe.ninja doesn't price them). One search every 10 seconds, kept for an hour."
+        title="Look up the Scrying Orb of the top maps on trade. One search every 10 seconds, kept for an hour."
         @click="priceOrbs"><i :class="orbBusy ? 'fas fa-spinner fa-spin' : 'fas fa-search'" /> Price orbs</WChip>
     </template>
     <template v-if="!prices.snapshot.value" #banner>
@@ -18,39 +13,79 @@
     </template>
 
     <div :class="$style.layout" data-qa="scrying">
-      <div v-if="!data || !prices.snapshot.value" :class="$style.list"><WSkeleton :rows="9" /></div>
-      <div v-else :class="$style.list" class="w-scroll">
-        <div v-if="!groups[0].rows.length" class="w-faint text-xs" style="padding: 4px var(--w-pad);">No map beats yours at these prices.</div>
-        <template v-for="g in groups" :key="g.label">
-          <div v-if="g.rows.length" class="w-group-label">{{ g.label }}</div>
-          <WListItem v-for="r in g.rows" :key="r.map" :active="r.map === sel?.map" data-qa="scry-row" @select="config.selected = r.map">
-            <span class="flex justify-between gap-2 w-full min-w-0">
-              <span v-item-tip="{ name: r.map }" class="w-trunc" :class="{ 'w-dim': g.dim }">{{ r.label }}</span>
-              <span v-if="r.gain != null" :class="r.gain > 0 ? 'w-up' : 'w-down'"><WPrice :chaos="r.gain" :divine="divine" /></span>
-            </span>
-            <template #sub>{{ subline(r) }}</template>
-          </WListItem>
+      <div :class="$style.list" class="w-scroll">
+        <!-- The baseline every gain is against: pinned above the list, still changeable here. -->
+        <div v-if="data" :class="$style.yours" data-qa="scry-yours">
+          <WIcon :src="MAP_ART" fallback="fas fa-map" />
+          <span class="w-dim text-sm" style="flex: none;">Your map</span>
+          <WSelect :class="$style.fromSel" :model-value="fromMap ?? ''" :options="fromOptions" data-qa="scry-from"
+            title="The map you run and scry. Its own cards are what a scry replaces."
+            @update:model-value="config.fromMap = $event || null" />
+          <span v-if="fromUnpriced" class="w-warn" :title="unpricedTip"><i class="fas fa-exclamation-triangle" /></span>
+          <span v-else class="w-num w-dim text-sm" title="Your map's own cards per run: every gain is over this"><WPrice :chaos="baseline" :divine="divine" /></span>
+        </div>
+        <WSkeleton v-if="!data || !prices.snapshot.value" :rows="9" />
+        <template v-else>
+          <div v-if="!groups[0].rows.length" class="w-faint text-xs" style="padding: 4px var(--w-pad);">No map beats yours at these prices.</div>
+          <template v-for="g in groups" :key="g.label">
+            <div v-if="g.rows.length" class="w-group-label"><span>{{ g.label }}</span><span class="w-num" :class="$style.count">{{ g.rows.length }}</span></div>
+            <WListItem v-for="r in g.rows" :key="r.map" :active="r.map === sel?.map" data-qa="scry-row" @select="config.selected = r.map">
+              <span class="flex items-center gap-2 w-full min-w-0">
+                <WIcon :src="MAP_ART" fallback="fas fa-map" />
+                <span v-item-tip="{ name: r.map }" class="w-trunc" :class="{ 'w-dim': g.dim }">{{ r.label }}</span>
+                <span class="w-faint text-xs w-num" style="flex: none;">T{{ r.tier }}</span>
+                <span class="grow" />
+                <span v-if="r.gain != null" :class="r.gain > 0 ? 'w-up' : 'w-down'" style="flex: none;"><WPrice :chaos="r.gain" :divine="divine" /></span>
+              </span>
+              <template v-if="paybackShort(r) || r.top" #sub>
+                <span :class="$style.chips">
+                  <span v-if="paybackShort(r)" :class="$style.sc" data-qa="scry-payback" :title="r.payback == null ? 'The orb never pays back' : 'Maps until the orb pays back'">
+                    <WIcon item="Scrying Orb" fallback="fas fa-eye" title="" />{{ paybackShort(r) }}
+                  </span>
+                  <span v-if="r.top" v-item-tip="{ name: r.top.name, type: 'DivinationCard' }" :class="$style.sc">
+                    <WIcon :src="itemArt({ name: r.top.name, type: 'DivinationCard' }) ?? undefined" fallback="fas fa-clone" title="" /><span>{{ r.top.name }}</span>
+                    <span class="w-faint w-num">1 in {{ r.top.oneIn.toLocaleString() }}</span>
+                  </span>
+                </span>
+              </template>
+            </WListItem>
+          </template>
         </template>
       </div>
 
       <div v-if="sel" :class="$style.detail" class="w-scroll" data-qa="scry-detail">
         <div class="flex items-center gap-2" style="padding: 10px var(--w-pad) 6px;">
+          <WIcon :src="MAP_ART" fallback="fas fa-map" size="lg" />
           <span v-item-tip="{ name: sel.map }" :class="$style.mapName" class="grow w-trunc">{{ sel.label }}</span>
           <WChip>T{{ sel.tier }}</WChip>
         </div>
         <div :class="$style.hero">
-          <div><div :class="$style.k">Card value</div><div :class="$style.big"><WPrice :chaos="sel.value" :divine="divine" /></div></div>
-          <div><div :class="$style.k">Gain / map</div><div :class="[$style.big, (sel.gain ?? 0) > 0 ? 'w-up' : 'w-down']"><WPrice :chaos="sel.gain" :divine="divine" /></div></div>
+          <div>
+            <div :class="$style.k">Card value <WInfo :text="VALUE_HELP" /></div>
+            <div :class="$style.big"><WPrice :chaos="sel.value" :divine="divine" /></div>
+          </div>
+          <div>
+            <div :class="$style.k">Gain / map <WInfo :text="GAIN_HELP" /></div>
+            <div :class="[$style.big, (sel.gain ?? 0) > 0 ? 'w-up' : 'w-down']">
+              <WPrice :chaos="sel.gain" :divine="divine" />
+              <span v-if="fromUnpriced" class="w-chip" :class="$style.high" data-qa="scry-high" :title="unpricedTip"><i class="fas fa-exclamation-triangle" /> high</span>
+            </div>
+          </div>
           <div><div :class="$style.k">Orb</div><div :class="$style.big" data-qa="scry-orb">
             <i v-if="orbs.pending(sel.map)" class="fas fa-spinner fa-spin w-dim" />
-            <span v-else-if="sel.orb == null" class="w-faint text-sm">{{ orbNone(sel.map) ? 'none listed' : '?' }}</span>
+            <span v-else-if="sel.orb == null && orbNone(sel.map)" class="w-faint text-sm">none listed</span>
+            <WButton v-else-if="sel.orb == null" size="sm" variant="ghost" icon="fas fa-search" data-qa="scry-orb-price"
+              title="Look up this map's Scrying Orb on trade" @click="priceOne(sel.map)">Price</WButton>
             <WPrice v-else :chaos="sel.orb" :divine="divine" />
           </div></div>
-          <div><div :class="$style.k">Pays back</div><div :class="$style.big">{{ sel.payback == null ? '?' : `${sel.payback} ${sel.payback === 1 ? 'map' : 'maps'}` }}</div></div>
+          <div><div :class="$style.k">Pays back</div><div :class="$style.big" data-qa="scry-pays">
+            <template v-if="sel.payback != null">{{ sel.payback }} {{ sel.payback === 1 ? 'map' : 'maps' }}</template>
+            <span v-else-if="sel.orb != null" class="w-faint text-sm">never</span>
+            <span v-else class="w-faint">·</span>
+          </div></div>
         </div>
         <div class="flex items-center gap-2 flex-wrap" style="padding: 0 var(--w-pad) 8px;">
           <WButton size="sm" icon="fas fa-external-link-alt" :disabled="!orbUrl(sel.map)" data-qa="scry-buy" @click="buyOrb(sel.map)">Buy orb</WButton>
-          <WButton v-if="sel.orb == null && !orbs.pending(sel.map) && !orbNone(sel.map)" size="sm" variant="ghost" icon="fas fa-search" @click="priceOne(sel.map)">Price this orb</WButton>
           <span v-if="sel.orbListings" class="w-faint text-xs">{{ sel.orbListings.toLocaleString() }} on trade</span>
         </div>
         <div class="w-row w-row--head" :class="$style.cardGrid"><span>Card</span><span class="text-right">Chance</span><span class="text-right">Price</span><span class="text-right">Adds</span></div>
@@ -59,11 +94,6 @@
           <span class="text-right w-dim w-num">1 in {{ c.oneIn.toLocaleString() }}</span>
           <span class="text-right"><WPrice :chaos="c.price" :divine="divine" /></span>
           <span class="text-right"><WPrice :chaos="c.adds" :divine="divine" /></span>
-        </div>
-        <div class="text-xs w-faint" style="padding: 8px var(--w-pad);">
-          Card value: each of the map's own cards' price times its share of drops (the Prohibited Library weights, {{ data?.season ?? '' }}). Gain: {{ config.cardsPerMap }} cards a map{{ fromMap ? `, over ${mapLabel(fromMap)}'s own cards` : '' }}.
-          Scrying works on non-unique maps with bonus objectives.
-          <span v-if="fromUnpriced" style="color: var(--w-warn);">None of {{ mapLabel(fromMap!) }}'s own cards has a price, so it counts as 0 and gains read high.</span>
         </div>
       </div>
     </div>
@@ -75,11 +105,11 @@
 // against what the orb costs on trade. Laid out like Boss runs.
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { poeWebApi } from '@/web/Config'
-import { WBanner, WButton, WChip, WIcon, WListItem, WPanel, WPrice, WSegmented, WSelect, WSkeleton, itemArt, toast, vItemTip } from '../ui'
+import { WBanner, WButton, WChip, WDropChip, WIcon, WInfo, WListItem, WPanel, WPrice, WSegmented, WSelect, WSkeleton, itemArt, toast, vItemTip } from '../ui'
 import { usePriceIndex } from '../market/price-index'
 import { loadCardDrops, mapLabel } from '../card-drops/card-drops'
 import type { CardDropData } from '../card-drops/card-drops'
-import { fromValue, orbTradeUrl, rankScry, scryRows, scryableMaps } from './scry'
+import { baselinePerMap, cardSteps, cardsLabel, fromValue, orbTradeUrl, paybackShort, rankScry, scryRows, scryableMaps } from './scry'
 import type { ScryRow } from './scry'
 import { areaDisc, useOrbPrices } from './orb-prices'
 import type { ScryingWidget } from './widget'
@@ -92,6 +122,18 @@ const config = props.config
 const SORTS = [{ value: 'gain', label: 'Gain / map' }, { value: 'payback', label: 'Pays back' }]
 // Price orbs looks up this many of the top maps.
 const PRICE_TOP = 8
+// The game's map art: the item data has no art of each map's own.
+const MAP_ART = '/images/maps/normal.png'
+
+const VALUE_HELP = [
+  'One of the map\'s own cards on average: each card\'s price by its share of drops.',
+  '- Shares: the Prohibited Library\'s card weights.'
+].join('\n')
+const GAIN_HELP = [
+  'What a scry adds per map run, over your map\'s own cards.',
+  '- Cards per map, by how much more one card is worth.',
+  '- Scrying works on non-unique maps with bonus objectives.'
+].join('\n')
 
 const data = shallowRef<CardDropData | null>(null)
 loadCardDrops().then(d => { data.value = d }).catch(() => {})
@@ -146,20 +188,10 @@ const fromOptions = computed(() => [
 ])
 
 const fromUnpriced = computed(() => !!data.value && !!fromMap.value && fromValue(data.value, fromMap.value, cardPrice.value) == null)
+const baseline = computed(() => data.value ? baselinePerMap(data.value, fromMap.value, cardPrice.value, config.cardsPerMap) : 0)
+const unpricedTip = computed(() => fromMap.value ? `None of ${mapLabel(fromMap.value)}'s own cards has a price: it counts as 0, so every gain reads high` : '')
 
-function subline (r: ScryRow): string {
-  const parts: string[] = []
-  if (r.orb != null) parts.push(r.payback != null ? `orb pays back in ${r.payback} ${r.payback === 1 ? 'map' : 'maps'}` : 'orb never pays back')
-  if (r.top) parts.push(`${r.top.name} 1 in ${r.top.oneIn.toLocaleString()}`)
-  return parts.join(' · ')
-}
-
-function setCards (text: string, e: Event) {
-  const n = Number(text.trim().replace(',', '.'))
-  const rounded = Math.round(n * 10) / 10
-  if (Number.isFinite(rounded) && rounded > 0 && rounded <= 50) config.cardsPerMap = rounded
-  else (e.target as HTMLInputElement).value = String(config.cardsPerMap)
-}
+const cardOptions = computed(() => cardSteps(config.cardsPerMap).map(n => ({ value: String(n), label: cardsLabel(n) })))
 
 function orbNone (map: string) {
   return orbs.noneListed(league.value, map)
@@ -210,17 +242,21 @@ onBeforeUnmount(() => orbs.stop())
 .detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mapName { font-family: var(--w-head); font-size: var(--w-fs-xl); letter-spacing: var(--w-head-track); }
 .hero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0 var(--w-pad) 8px; }
-.k { font-size: var(--w-fs-caps); text-transform: var(--w-caps-case); letter-spacing: 0.08em; color: var(--w-faint); font-family: var(--w-caps-face); }
+.k { display: flex; align-items: center; gap: 4px; font-size: var(--w-fs-caps); text-transform: var(--w-caps-case); letter-spacing: 0.08em; color: var(--w-faint); font-family: var(--w-caps-face); }
 .big { font-family: var(--w-num); font-size: var(--w-fs-xl); font-weight: 500; display: flex; align-items: center; min-height: 1.6em; }
 .cardGrid { grid-template-columns: minmax(0, 1fr) 80px 80px 70px; }
-.input {
-  height: 24px;
-  padding: 0 6px;
-  font-size: var(--w-fs-md);
-  color: var(--w-fg);
-  background: var(--w-panel-2);
-  border: 1px solid var(--w-line);
-  border-radius: var(--w-r-sm);
+/* Your map: the baseline row, pinned above the list as you scroll. */
+.yours {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 6px 6px var(--w-pad);
+  background: var(--w-panel-solid);
+  border-bottom: 1px solid var(--w-line);
+  box-shadow: inset 2px 0 0 var(--w-line-strong);
 }
-.input:focus { outline: none; border-color: var(--w-accent); }
+.fromSel { flex: 1; min-width: 0; }
+.count { margin-left: 6px; color: var(--w-dim); }
+.chips { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.sc { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.high { margin-left: 6px; color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); }
 </style>

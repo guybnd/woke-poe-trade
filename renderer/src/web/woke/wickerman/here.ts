@@ -49,14 +49,12 @@ export function useVisceraPrices () {
   }
 }
 
-export function useVisceraHere (): { here: ComputedRef<VisceraHere[]>, zoneName: ComputedRef<string>, inMap: ComputedRef<boolean>, mapsKnown: ComputedRef<number> } {
+export function useVisceraHere (): { here: ComputedRef<VisceraHere[]>, zoneName: ComputedRef<string> } {
   const zone = useZone()
   const t = useVisceraTable()
   const here = computed(() => {
     if (!t.value || !zone.name || zone.kind === 'town' || zone.kind === 'hideout') return []
     return visceraHere(t.value, zone.name, actFromAreaId(zone.areaId))
   })
-  // Maps whose boss the drop list names, for "none known" in the others.
-  const mapsKnown = computed(() => new Set(t.value?.viscera.flatMap(v => v.maps.map(m => m.map)) ?? []).size)
-  return { here, zoneName: computed(() => zone.name), inMap: computed(() => zone.kind === 'map'), mapsKnown }
+  return { here, zoneName: computed(() => zone.name) }
 }

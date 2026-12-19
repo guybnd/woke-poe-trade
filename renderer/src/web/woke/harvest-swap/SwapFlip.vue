@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.flip">
     <div :class="$style.top">
-      <span class="w-dim">What this item sells for after each swap. The price above is the item as it is.</span>
+      <span :class="$style.label">Harvest swap</span>
       <w-button size="sm" :disabled="anyLoading" @click="swap.runAll()">Check all ({{ swap.candidates.value.length }} {{ swap.candidates.value.length === 1 ? 'search' : 'searches' }})</w-button>
     </div>
     <div v-for="cand of swap.candidates.value" :key="cand.filter.statRef" :class="$style.block">
@@ -37,7 +37,7 @@
           <button type="button" :class="$style.link" @click="swap.run(cand, runOf(cand)!.mode)">Check again (1 search)</button>
         </div>
         <div v-if="runOf(cand)!.error" :class="$style.warn">{{ runOf(cand)!.error }}</div>
-        <div v-if="runOf(cand)!.mode !== 'any'" class="w-faint" :class="$style.small">Only {{ KEY_LABEL[runOf(cand)!.mode] }} was searched. Press Any on the ⇄ to compare with your item.</div>
+        <div v-if="runOf(cand)!.mode !== 'any'" class="w-faint" :class="$style.small">Only {{ KEY_LABEL[runOf(cand)!.mode] }} was searched. Press Any on the mod's swap icon to compare with your item.</div>
         <div v-if="cand.randomTarget" :class="$style.warn">Another mod is hit by the same craft, so the swap may land on that one instead.</div>
       </template>
       <div v-else-if="runOf(cand)?.state === 'loading'" class="w-dim" :class="$style.small">Searching…</div>
@@ -116,6 +116,7 @@ function costText (cand: SwapCandidate, key: string): string {
 <style module>
 .flip { display: flex; flex-direction: column; gap: var(--w-s3); padding-top: var(--w-s2); font-size: var(--w-fs-sm); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
+.label { color: var(--w-dim); font-family: var(--w-caps-face); font-size: var(--w-fs-caps); text-transform: var(--w-caps-case); letter-spacing: 0.04em; }
 .block { display: flex; flex-direction: column; gap: var(--w-s1); }
 .title { display: flex; justify-content: space-between; gap: var(--w-s2); font-weight: 600; }
 .table { display: flex; flex-direction: column; }

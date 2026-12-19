@@ -2,7 +2,7 @@
 // game's files), the odds, and the average against real poe.ninja prices.
 import { describe, expect, it } from 'vitest'
 import data from '../../public/data/soul-cores.json'
-import { coreResult, CORES, imbueResults, MIN_LISTINGS, rankSkills, readImbuedLines, type SoulCoreData } from '@/web/woke/soul-cores/imbue'
+import { coreResult, CORES, imbueResults, MIN_LISTINGS, rankSkills, readImbuedLines, rollGroups, type SoulCoreData } from '@/web/woke/soul-cores/imbue'
 import { cleanLevel20 } from '@/web/woke/soul-cores/clean-price'
 import { matchTypes, supports, NEVER_DROP } from '../../scripts/build-soul-cores.mjs'
 import gemSources from '@/web/woke/pob-builds/gem-sources.json'
@@ -141,5 +141,25 @@ describe('imbue odds and prices', () => {
     const might = rankSkills({ data: DATA, prices: PRICES, corePrices: CORE_PRICES }, 'might', clean)
     expect(might.length).toBeLessThanOrEqual(rows.length)
     expect(might.every(r => r.result.core === 'might')).toBe(true)
+  })
+})
+
+describe('an opened row\'s rolls (soul-rolls A)', () => {
+  it('shows the first good supports, folds the rest and lists every bad one as a chip', () => {
+    const outcomes = coreResult({ skill: 'Cyclone', data: DATA, prices: PRICES, corePrices: CORE_PRICES, cleanGem: 127 }, core('instability'))!.outcomes
+    const good = outcomes.filter(o => !o.bad)
+    const shut = rollGroups(outcomes, 6, false)
+    expect(shut.good.map(o => o.support)).toEqual(good.slice(0, 6).map(o => o.support))
+    expect(shut.more).toBe(good.length - 6)
+    expect(shut.bad.map(o => o.support).sort()).toEqual(BAD)
+    // Open: every good support in place, the fold count unchanged.
+    const open = rollGroups(outcomes, 6, true)
+    expect(open.good.length).toBe(good.length)
+    expect(open.more).toBe(shut.more)
+  })
+
+  it('has no fold when every good support fits', () => {
+    const outcomes = [{ support: 'Empower', colour: 'r' as const, bad: false, chance: 0.5, chaos: null }, { support: 'Lethargy', colour: 'r' as const, bad: true, chance: 0.5, chaos: null }]
+    expect(rollGroups(outcomes, 6, false)).toMatchObject({ more: 0, good: [{ support: 'Empower' }], bad: [{ support: 'Lethargy' }] })
   })
 })

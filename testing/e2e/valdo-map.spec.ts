@@ -32,6 +32,15 @@ test('a Valdo map searches its reward and Void, and can pick another reward', as
   // A void map searches void maps, with its own reward.
   const voidSeg = strip.locator('[data-valdo-mod="Players who Die in area are sent to the Void"]')
   await expect(voidSeg.locator('[data-state="has"]')).toHaveAttribute('aria-checked', 'true')
+  // At rest the row shows a quiet Has; the switch shows on hover, in space held for it.
+  await strip.locator('[data-valdo-reward-pick]').hover()
+  await expect(voidSeg.locator('[data-valdo-quiet]')).toHaveText('Has')
+  await expect(voidSeg.locator('[role="radiogroup"]')).toHaveCSS('opacity', '0')
+  const atRest = await voidSeg.boundingBox()
+  await voidSeg.hover()
+  await expect(voidSeg.locator('[role="radiogroup"]')).toHaveCSS('opacity', '1')
+  await expect(voidSeg.locator('[data-valdo-quiet]')).toBeHidden()
+  expect(await voidSeg.boundingBox()).toEqual(atRest)
   await expect(strip.locator('[data-valdo-reward-pick]')).toHaveText(/Foil Nimis/)
   // Once: on the strip, not in the heading too.
   await expect(panel.getByText('Foil Nimis')).toHaveCount(1)

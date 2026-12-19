@@ -237,6 +237,10 @@ export function visceraHere (table: VisceraTable, zone: string, act: number | nu
   return out
 }
 
+// The dock icon shows only where a boss drops a Viscera: most maps have
+// none known, and an icon that says so is noise.
+export const wickermanIconShows = (here: readonly VisceraHere[]) => here.length > 0
+
 // ---- the version for your level ----
 
 // Which version drops where isn't published; a guess from how 3.30 tiers its
