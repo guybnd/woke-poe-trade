@@ -9,7 +9,7 @@ effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -26,6 +26,17 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T05:03:52.513Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T05:14:20.069Z'
+    comment: >-
+      Built on branch tooltip-word-colours (wt\tooltip-colours):
+      element-words.ts + item-words.css (full colour, Life/Mana/ES, ailments,
+      roll/range), KwText buff keywords gold, gear-groups.ts tags with art (PoE
+      2 essences/runes, PoE 1 essences). Unit tests tooltip-words.test.ts 9/9 (6
+      fail on master), fake-game spec tooltip-colours.spec.ts. CI + adversarial
+      review running.
+    id: a-2026-12-19t05-14-20-069z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
