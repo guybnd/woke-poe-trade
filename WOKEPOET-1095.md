@@ -72,6 +72,27 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-12-19t15-28-09-191z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1736 was closed without a
+      comment at 15:24 while the merge ran. Reopened and green (9bb7f4f80, all
+      checks pass, Proof in the body). Merge, or say why it was closed. Also
+      open: which always-on icon gets the stat strip? It's on the Net worth dock
+      icon's hover card for now.
+    date: '2026-12-19T15:37:35.212Z'
+    id: c-2026-12-19t15-37-35-212z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T15:37:35.212Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1736 was closed without a
+      comment at 15:24 while the merge ran. Reopened and green (9bb7f4f80, all
+      checks pass, Proof in the body). Merge, or say why it was closed. Also
+      open: which always-on icon gets the stat strip? It's on the Net worth dock
+      icon's hover card for now.
 needsAction: null
 swimlane: require-input
 ---
