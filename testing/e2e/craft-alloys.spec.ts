@@ -23,7 +23,7 @@ test('Alloys, poe2: a rare ring lists its alloys; Runic Alloy swaps a mod for Ru
   const runic = alloys.locator('[data-craft-essence="Runic Alloy"]')
   await expect(runic).toBeVisible()
   // Its mod is a row of its own, marked Alloy.
-  await expect(win.locator('[data-craft-row="special"] [data-craft-row-essence]', { hasText: 'Alloy' }).first()).toBeVisible()
+  await expect(win.locator('[data-craft-row="special"] [data-craft-row-essence="Alloy"]').first()).toBeVisible()
   await overlay.snap('craft-alloys-poe2')
   const before = await win.locator('[data-craft-card] [data-craft-mod]').count()
   await runic.click()

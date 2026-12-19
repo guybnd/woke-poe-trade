@@ -24,7 +24,9 @@
           <!-- Grades as the game counts them, I / II / III, in the orb's corner;
                the chips to switch show under the held orb only, and the mouse
                wheel over any orb changes its grade (Guy, 17 Dec). -->
-          <div v-for="a in railActions" :key="a.id" :class="$style.railItem">
+          <div v-for="(a, i) in railActions" :key="a.id" :class="$style.railItem">
+            <!-- A thin line where one kind of currency ends (Guy, 19 Dec, pick B). -->
+            <span v-if="i && a.group !== railActions[i - 1].group" :class="$style.railGap" data-craft-rail-gap />
             <button
               v-item-tip="{ name: gradeOf(a).name, delay: 500 }"
               data-tip-while-quiet
@@ -34,6 +36,7 @@
               @wheel.prevent="gradeWheel(a, $event)">
               <WIcon :item="gradeOf(a).name" size="lg" fallback="fas fa-coins" title="" />
               <span v-if="gradesOf(a).length > 1" :class="$style.gradeMark" data-craft-grade-mark>{{ gradesOf(a).find(g => g.id === gradeOf(a).id)?.short }}</span>
+              <span v-if="i < 9" :class="$style.keyMark" :data-craft-key-mark="i + 1">{{ i + 1 }}</span>
             </button>
             <div v-if="gradesOf(a).length > 1 && family(a) === family(action) && !essence" :class="$style.grades">
               <button
@@ -44,6 +47,7 @@
                 @click="pickUp(g.id)">{{ g.short }}</button>
             </div>
           </div>
+          <span v-if="pool && pool.essences.length && railActions.length" :class="$style.railGap" data-craft-rail-gap />
           <button
             v-if="pool && pool.essences.length"
             :class="[$style.orb, { [$style.on]: !!essence }]"
@@ -79,9 +83,6 @@
                   <span v-if="!s.used && i">{{ s.label }}</span>
                 </button>
               </template>
-            </div>
-            <div v-if="spent.count" class="w-dim" :class="$style.small" data-craft-spent>
-              {{ spent.count }} · <WPrice :chaos="spent.chaos" />
             </div>
           </div>
           <div
@@ -185,18 +186,20 @@
             </section>
             <div v-if="heldVial" class="w-dim" :class="$style.small" data-craft-blood-hint>Becomes one of {{ bloodRows.filter(b => b.vials.includes(heldVial!)).length }} Bloodforged suffixes: lit under Suffixes.</div>
           </div>
-          <!-- The last press in one line. -->
-          <div v-if="pos > 0" :class="$style.last" data-craft-last>
-            <span :class="$style.lastTag">Last</span>
-            <span class="grow min-w-0"><CraftText :text="steps[pos].note" /></span>
-            <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds">?</i>
-          </div>
-          <!-- Every press so far, folded (Guy, 17 Dec, pick B): a click goes back to it. -->
+          <!-- Every press so far, folded (Guy, 17 Dec, pick B): a click goes back to it.
+               Its heading is the last press (Guy, 19 Dec, pick A): one box, not a
+               "Last" line over a log of the same presses. -->
           <div v-if="steps.length > 1" :class="$style.log" data-craft-log>
             <div :class="$style.logHead" data-craft-fold data-craft-log-fold @click="flip('log')">
-              <WFoldCaret :open="!isShut('log')" /><b>Craft log</b>
+              <WFoldCaret :open="!isShut('log')" />
+              <span v-if="pos > 0" :class="$style.lastPress" data-craft-last>
+                <WIcon v-if="steps[pos].used" :item="steps[pos].used!" size="sm" fallback="fas fa-circle" title="" /><i v-else class="fas fa-pen" />
+                <span class="min-w-0"><CraftText :text="steps[pos].note" /></span>
+                <i v-if="steps[pos].odds" :class="$style.help" :title="steps[pos].odds" @click.stop>?</i>
+              </span>
+              <b v-else>Craft log</b>
               <span class="grow" />
-              <span class="w-dim" :class="$style.small">{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
+              <span class="w-dim" :class="$style.small" data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
             </div>
             <template v-if="!isShut('log')">
               <button
@@ -218,7 +221,7 @@
             @apply="applyAnoint" @fold="flip('anoint')" />
           <CraftEssenceGrid
             v-if="pool && essenceList.length && !item.corrupted && item.rarity !== 'unique'"
-            :essences="essenceShown" :takes="takesEssence"
+            :essences="essenceShown" :all="essenceList" :takes="takesEssence"
             :held="essence?.essence ?? null" :open="essencesOpen || !!modQuery.trim()" :lit="!!essence" :icon="essenceIcon"
             @pick="pickEssence" @fold="flip('ess')" />
           <CraftEmotions
@@ -241,13 +244,19 @@
                 <!-- While a currency is held, only what it touches shows (Guy, 16 Dec) -->
                 <button v-if="focusKeys && action" class="w-chip" :class="[$style.inChip, { on: focusOn }]" :aria-pressed="focusOn" :title="focusOn ? 'Showing only what it touches: click to show every list' : 'Click to show only what it touches'" data-craft-focus @click="showAll = !showAll"><i class="fas fa-crosshairs" /> {{ shortName(action) }}</button>
               </div>
+              <!-- Where the mod data comes from, on hover only (Guy, 19 Dec) -->
+              <i v-if="dataSource" :class="[$style.help, $style.dataInfo]" :title="`Data: ${dataSource}`" data-craft-data-source>i</i>
           </div>
 
           <!-- One stacked list: Implicits, Prefixes, Suffixes, Socketed. Each source of mods folds; the held currency lights what it touches. -->
           <template v-if="tab === 'mods'">
 
             <!-- Implicits: the base's lines, its corruption, and what a Vaal Orb can do -->
-            <div v-if="inFocus('imp')" :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
+            <!-- Nothing to show: one quiet line that doesn't fold (Guy, 19 Dec). -->
+            <div v-if="inFocus('imp') && implicitsEmpty && !isLit('imp')" :class="[$style.side, $style.emptySide]" data-craft-implicits data-craft-implicits-none>
+              <div :class="$style.sideHead"><span>Implicits</span><span class="w-faint">none</span></div>
+            </div>
+            <div v-else-if="inFocus('imp')" :class="[$style.side, isShut('imp') && $style.shut, isLit('imp') && $style.lit]" data-craft-implicits>
               <div :class="$style.sideHead" data-craft-fold @click="flip('imp')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('imp')" /></span>Implicits</span><span :class="$style.use">{{ implicitCount }}</span></div>
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
@@ -287,8 +296,11 @@
                         v-item-tip="{ name: essenceOf(r)! }"
                         :class="[$style.badge, $style.chip, $style.essTag]"
                         style="--tone: #c98bff"
-                        data-craft-row-essence><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /><span :class="$style.essWord">{{ r.badge === 'Alloy' ? 'Alloy' : 'Essence' }}</span></span>
-                      <span v-else :class="[$style.badge, $style.chip]" :style="{ '--tone': r.state === 'on' ? 'var(--w-up)' : 'var(--w-gold, #d9b25a)' }">{{ r.state === 'on' ? r.badge.replace(/^On item /, '') || 'On item' : r.range || r.badge }}</span>
+                        :data-craft-row-essence="r.badge === 'Alloy' ? 'Alloy' : 'Essence'"
+                        :aria-label="r.badge === 'Alloy' ? 'Alloy' : 'Essence'"><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /></span>
+                      <!-- The item's own mods keep their green tier box; the rest show their tiers as quiet text, T kept (Guy, 19 Dec). -->
+                      <span v-else-if="r.state === 'on'" :class="[$style.badge, $style.chip]" style="--tone: var(--w-up)">{{ r.badge.replace(/^On item /, '') || 'On item' }}</span>
+                      <span v-else :class="[$style.badge, $style.tierText]" data-craft-tier-text>{{ r.range || r.badge }}</span>
                       <span :class="$style.rowText">
                         <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /><span
                           v-if="j === r.text.split('\n').length - 1 && (clashes[r.key]?.length ?? 0) > 0"
@@ -307,7 +319,19 @@
                         data-craft-on-note
                         :data-craft-remove="removable(r) ? '' : undefined"
                         @click="removable(r) && removeRowMod(r, $event)"><span :class="$style.onWord">on item</span><span v-if="removable(r)" :class="$style.rmWord"><i class="fas fa-xmark" /> remove</span></span>
-                      <span v-else-if="lockOf(r)" :class="$style.lock" :title="lockOf(r)!" data-craft-lock><i class="fas fa-lock" /></span>
+                      <!-- Why it can't roll (Guy, 19 Dec, pick A): a full side fades its rows and keeps their odds;
+                           a mod group on the item is a link, a too-low item level its level, a too-high grade the grade. -->
+                      <span v-else-if="lockOf(r) && markOf(r) !== 'full'" :class="$style.lock" :title="lockOf(r)!" data-craft-lock :data-craft-lock-kind="markOf(r)">
+                        <i v-if="markOf(r) === 'group'" class="fas fa-link" />
+                        <template v-else-if="markOf(r) === 'level'">ilvl {{ r.needLevel }}</template>
+                        <span v-else-if="markOf(r) === 'grade' && heldGrade" :class="$style.gradeWord">{{ heldGrade }}</span>
+                        <i v-else class="fas fa-lock" />
+                      </span>
+                      <span
+                        v-else-if="markOf(r) === 'full'"
+                        class="w-num" :class="[$style.chance, $style.share, $style.faded]"
+                        :title="`${lockOf(r)}${r.open ? `\nOnce one is removed: ${pct(r.open)} of the pool` : ''}`"
+                        data-craft-full-odds><span v-if="r.open" :class="$style.shareBar" :style="{ width: shareWidth(side, r.open) }" /><span>{{ r.open ? pct(r.open) : r.unknown ? '–' : '' }}</span></span>
                       <span v-else class="w-num" :class="[$style.chance, $style.share]" :title="r.unknown ? 'Odds unknown: no weights for this kind of item' : undefined" :data-craft-unknown="r.unknown ? '' : undefined"><span v-if="r.chance" :class="$style.shareBar" :style="{ width: shareWidth(side, r.chance) }" /><span>{{ r.chance ? pct(r.chance) : r.unknown ? '–' : '' }}</span></span>
                     </div>
                     <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
@@ -463,8 +487,6 @@
               <div v-if="!rolls.length" class="w-dim" :class="$style.small">No numbers a Divine Orb can change.</div>
             </section>
           </template>
-
-          <div class="w-faint" :class="$style.small">Data: {{ dataSource }}.</div>
           <CraftHeld v-if="held && action" :name="action.name" />
           <Teleport to="body">
             <div v-if="fx" :key="fx.key" :class="$style.slam" :style="{ left: `${fx.x}px`, top: `${fx.y}px` }">
@@ -862,6 +884,7 @@ function go (i: number) {
 // Ctrl+Shift+Z, and the mouse's Back and Forward buttons.
 const shown = () => !!item.value && !!document.querySelector('[data-craft]')?.getClientRects().length
 function keys (e: KeyboardEvent) {
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.defaultPrevented && shown()) { railKeys(e); return }
   // Another window's undo (or a note's) took this press first.
   if (!e.ctrlKey || e.defaultPrevented || !shown()) return
   // Typing in a search box: its own undo.
@@ -869,6 +892,34 @@ function keys (e: KeyboardEvent) {
   if ((e.target instanceof HTMLInputElement && !['range', 'number'].includes(e.target.type)) || e.target instanceof HTMLTextAreaElement) return
   const k = e.key.toLowerCase()
   if (k === 'z' && !e.shiftKey) { go(pos.value - 1); e.preventDefault() } else if (k === 'y' || (k === 'z' && e.shiftKey)) { go(pos.value + 1); e.preventDefault() }
+}
+// Keys 1 to 9 pick up the rail's orbs in order (again: let it go), Space uses
+// the held one (Guy, 19 Dec, pick B). Never while typing, nor for another window.
+// Only for a press meant for Craft: focus in its window, or nowhere (the page)
+// with the last click in Craft. A click on another window's plain part leaves
+// focus on the page, so focus alone can't tell.
+let lastDownInCraft = false
+function noteDown (e: PointerEvent) {
+  lastDownInCraft = !!(e.target as Element | null)?.closest?.('[id^="widget-"]')?.querySelector('[data-craft]')
+}
+function railKeys (e: KeyboardEvent) {
+  const t = e.target
+  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return
+  const win = (t as Element | null)?.closest?.('[id^="widget-"]')
+  const page = t === document.body || t === document.documentElement || t === document || t === window
+  if (win ? !win.querySelector('[data-craft]') : !(page && lastDownInCraft)) return
+  if (/^[1-9]$/.test(e.key) && !e.repeat) {
+    const a = railActions.value[Number(e.key) - 1]
+    if (!a) return
+    e.preventDefault()
+    pickUp(gradeOf(a).id)
+  } else if (e.key === ' ' || e.code === 'Space') {
+    // Space never clicks the focused button instead (the orb last clicked).
+    e.preventDefault()
+    const a = action.value
+    // As a click on the item does: the slam, and a bone let go after it.
+    if (!e.repeat && a && held.value && canUse.value && a.op !== 'forgemark') slam()
+  }
 }
 function mouseKeys (e: MouseEvent) {
   if ((e.button !== 3 && e.button !== 4) || e.defaultPrevented || !shown()) return
@@ -1028,6 +1079,7 @@ function closeMenu () { menu.value = null }
 onMounted(() => {
   window.addEventListener('mousemove', track, { passive: true })
   window.addEventListener('keydown', escape)
+  window.addEventListener('pointerdown', noteDown, true)
   window.addEventListener('blur', drop)
   window.addEventListener('mouseup', mouseKeys)
   window.addEventListener('mousedown', noNav)
@@ -1057,6 +1109,7 @@ onBeforeUnmount(() => leftFit?.disconnect())
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
+  window.removeEventListener('pointerdown', noteDown, true)
   window.removeEventListener('blur', drop)
   window.removeEventListener('mouseup', mouseKeys)
   window.removeEventListener('mousedown', noNav)
@@ -1408,7 +1461,7 @@ const sideFull = (side: Gen) => !!sidePips.value.find(p => p.side === side)?.ful
 const slotsFull = computed(() => !!outcome.value && !outcome.value.ok && /no free|full/i.test(outcome.value.why ?? '') && sidePips.value.some(p => p.full))
 // A row's share as a bar, against the biggest share on its side.
 function shareWidth (side: Gen, p: number) {
-  const max = Math.max(0, ...listOf(side).map(r => r.chance ?? 0))
+  const max = Math.max(0, ...listOf(side).map(r => r.chance ?? r.open ?? 0))
   return max ? `${Math.max(4, Math.round(p / max * 100))}%` : '0%'
 }
 const sideUse = computed(() => {
@@ -1459,6 +1512,18 @@ function lockOf (r: ModRow): string | null {
   if (r.state === 'special' && free.value[r.gen] <= 0) return `${r.gen === 'prefix' ? 'Prefixes' : 'Suffixes'} full: room opens if one is removed`
   return null
 }
+// Which mark a row that can't roll shows: a full side shows its faded odds instead of a lock.
+function markOf (r: ModRow): ModRow['lock'] | null {
+  const lock = r.state === 'blocked' ? r.lock ?? 'other' : r.state === 'special' && free.value[r.gen] <= 0 ? 'full' : null
+  // No odds to fade (a currency's chances show, or an essence-only row): the lock stays.
+  return lock === 'full' && r.open == null && !r.unknown ? 'other' : lock
+}
+// The held currency's grade (II, III) for a row it is too high for.
+const heldGrade = computed(() => {
+  const a = action.value
+  if (!a) return ''
+  return gradesOf(a).find(g => g.id === a.id)?.short || (a.minLevel ? `L${a.minLevel}` : '')
+})
 // The essence an essence-only row's mod comes from (the best one), for its tag.
 const essenceOf = (r: ModRow) => pool.value ? essencesForRow(r.key, pool.value)[0]?.essence ?? null : null
 // Mods that exclude each other (one mod group), as Craft of Exile shows: each
@@ -1545,6 +1610,7 @@ function poolNote (name: string) {
 // Implicits: the base's lines and its corruption enchantments.
 const implicitOn = computed(() => [...implicits.value, item.value?.enchant, item.value?.enchant2].filter((l): l is string => !!l))
 const implicitCount = computed(() => implicitOn.value.length ? String(implicitOn.value.length) : '')
+const implicitsEmpty = computed(() => !implicitOn.value.length && !(enchants.value.length && !item.value?.corrupted && !corruptHeld.value))
 const corruptHeld = computed(() => ['corrupt', 'architect', 'cultivate', 'sacrifice'].includes(action.value?.op ?? ''))
 
 // What the picked currency touches: those sections light up and unfold.
@@ -1693,8 +1759,12 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .logRow:hover { background: rgba(255, 255, 255, 0.04); }
 .logOn { background: rgba(226, 187, 94, 0.1); }
 .heldList { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: var(--w-s1); }
-.last { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s1) var(--w-s2); display: flex; align-items: center; gap: var(--w-s2); font-size: var(--w-fs-md); overflow-wrap: anywhere; background: rgba(0, 0, 0, 0.25); }
-.lastTag { flex: none; font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: 2px; padding: 0 4px; }
+.lastPress { display: flex; align-items: center; gap: var(--w-s1); min-width: 0; font-size: var(--w-fs-md); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.railGap { display: block; flex: none; align-self: stretch; height: 1px; margin: 3px 6px; background: var(--w-frame, var(--w-border)); }
+.keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: calc(9px * var(--w-text-scale, 1)); line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
+.tierText { justify-self: start; align-self: center; color: var(--w-text-faint, #6a6256); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-family: var(--w-num-face, inherit); }
+.faded { opacity: 0.45; cursor: help; }
+.gradeWord { font-family: var(--w-num-face, inherit); }
 .fullRow { display: flex; align-items: center; gap: var(--w-s2); }
 .oddsStrip { display: flex; height: 18px; border: 1px solid var(--w-frame, var(--w-border)); border-radius: 2px; overflow: hidden; font-size: var(--w-fs-xs); }
 .oddsStrip > span { min-width: 0; display: flex; align-items: center; justify-content: center; color: #1a1410; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
@@ -1814,8 +1884,9 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .canRemove:hover > .rmWord { text-decoration: underline; }
 .lockRow .rowText { color: var(--w-text-dim); }
 .lock { justify-self: end; color: #c9a070; font-size: var(--w-fs-xs); cursor: help; padding: 0 4px; }
-.essTag { display: inline-flex; align-items: center; gap: 3px; cursor: help; max-width: 100%; }
-.essWord { overflow: hidden; text-overflow: ellipsis; }
+.essTag { display: inline-flex; align-items: center; justify-content: center; cursor: help; width: 20px; height: 20px; padding: 0; border-radius: 3px; }
+.emptySide { padding-bottom: 0; }
+.dataInfo { align-self: center; margin-left: auto; font-family: serif; font-weight: 400; }
 /* A group tab: the mods it excludes light up red while it's hovered. */
 .grpTab { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 4px; font-family: var(--w-num, inherit); font-size: var(--w-fs-xs); color: var(--w-text-dim); border: 1px solid var(--w-border); border-radius: var(--w-r-sm); cursor: help; vertical-align: 1px; }
 .grpTab:hover { color: #ff9a8a; border-color: #a04a40; }
