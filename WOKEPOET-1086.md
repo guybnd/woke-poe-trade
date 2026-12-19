@@ -1,0 +1,51 @@
+---
+id: WOKEPOET-1086
+title: >-
+  PoE 2 Loot tab: chaos-sized numbers read as 1/200 div (Chaos Orb hidden, Small
+  can't turn on)
+status: Require Input
+priority: High
+effort: None
+assignee: unassigned
+tags:
+  - loot-filter
+  - poe2
+createdBy: Agent
+updatedBy: Agent
+parentId: WOKEPOET-1071
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:58:46.921Z'
+    comment: Created ticket.
+    id: a-2026-12-19t09-58-46-921z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:58:46.921Z'
+    comment: Created as subtask of WOKEPOET-1071.
+    id: a-2026-12-19t09-58-46-921z
+  - type: comment
+    user: Agent
+    comment: >-
+      PoE 2 step ladder, kept in divines: hide line ¼c/½c/1c/2c (Strict→Uber+),
+      Normal 1c, Decent 2c, Big 0.1 div (0.2 from Uber), Tink 1 div. Use it?
+    date: '2026-12-19T09:58:49.801Z'
+    id: c-2026-12-19t09-58-49-801z
+  - type: swimlane_change
+    swimlane: require-input
+    action: set
+    user: Agent
+    date: '2026-12-19T09:58:49.801Z'
+    comment: >-
+      PoE 2 step ladder, kept in divines: hide line ¼c/½c/1c/2c (Strict→Uber+),
+      Normal 1c, Decent 2c, Big 0.1 div (0.2 from Uber), Tink 1 div. Use it?
+swimlane: require-input
+needsAction: null
+---
+> **TL;DR:** PoE 2 Loot tab numbers written as "1 = a chaos/exalt" are now read as 1/200 div (~0.1c). Chaos Orb priced at 0.1c and hidden; Small squeezed out. Fix on branch loot-sync.
+
+Done on branch `loot-sync` (wt\loot-sync): Chaos Orb priced from poe.ninja in PoE 2 (test fails on master: 1 vs 10.36).
+
+To fix in the same PR: EST_MIN unpriced=1c, kindMin.uniques 5c, EARLY_MIN 5c, SampleCard "20c" safety-net text (real: 0.1 div), chaos icon on Alt+F needle / price column, LINE_MAX 10.
+
+Open: PoE 2 step ladder (needs Guy's pick).

@@ -3,14 +3,14 @@ id: WOKEPOET-1075
 title: >-
   One price formatter: hand-rolled c/ex/div, orb toggles, divine cutoffs,
   listings
-status: Todo
+status: Done
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -52,6 +52,32 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T09:24:36.702Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:58:39.137Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t09-58-39-137z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1717: one divine cutoff everywhere, per-window orb toggles
+      gone (right-click any price), listings show your unit dimmed beside the
+      listed price. Tested PoE 1 and PoE 2.
+    date: '2026-12-19T09:58:40.307Z'
+    completionComment: true
+    id: c-2026-12-19t09-58-40-307z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-19T09:58:40.307Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T09:58:42.071Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1717'
+reviewState: null
 ---
 > **TL;DR:** About 30 places that write "c"/"ex"/"div" by hand go through the shared formatter, so the unit pick reaches them. The per-window orb toggles go (WOrbToggle, net-worth tableUnits, ninjaCheapUnit, salesUnit). The three "worth a divine" cutoffs become one. Trade listings show the seller's currency with the player's unit dimmed beside it (pick listings A).
