@@ -52,9 +52,9 @@ describe('Loot tab row: tick and pin', () => {
   // Guy's pick (WOKEPOET-1093): one spot per row steps price -> hidden ->
   // always -> price; a row the pin isn't offered on steps price <-> hidden.
   it('the state spot cycles price, hidden, always, and back', () => {
-    let e: ReturnType<typeof cycleEdit> | undefined
-    expect(rowState(e)).toBe('price')
-    e = cycleEdit(e, true); expect(e).toEqual({ step: 0 }); expect(rowState(e!)).toBe('hidden')
+    let e: ReturnType<typeof cycleEdit> = null
+    expect(rowState(e ?? undefined)).toBe('price')
+    e = cycleEdit(e ?? undefined, true); expect(e).toEqual({ step: 0 }); expect(rowState(e!)).toBe('hidden')
     e = cycleEdit(e!, true); expect(e).toEqual({ supply: 1 }); expect(rowState(e!)).toBe('always')
     e = cycleEdit(e!, true); expect(e).toBeNull(); expect(rowState(e ?? undefined)).toBe('price')
     // Other edits ride along the whole way.

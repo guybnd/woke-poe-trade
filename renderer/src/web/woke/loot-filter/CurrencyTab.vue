@@ -201,7 +201,7 @@
             <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
             </span>
-            
+
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
           <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
@@ -859,9 +859,6 @@ const ownShow = (e: ItemEdit | undefined) => e?.supply === 1 || (e?.step != null
 function rowLocked (it: CurrencyItem): boolean {
   const e = c.value.items[it.name]
   return sectionMode(c.value, it.cat) === 'off' && e?.step !== 0 && !ownShow(e)
-}
-function rowOn (it: CurrencyItem): boolean {
-  return c.value.items[it.name]?.step !== 0 && !rowLocked(it)
 }
 function rowTip (r: { it: CurrencyItem, state: RowState, pinnable: boolean }): string {
   if (rowLocked(r.it)) return 'This section is on Hide. Set its header to show its rows'
