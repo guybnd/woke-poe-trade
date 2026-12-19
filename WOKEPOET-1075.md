@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Agent
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -33,6 +33,15 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-19T08:53:30.126Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T09:09:08.448Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1717 open: shared price
+      text helper, one worth-a-divine cutoff, poe.ninja card and Market windows
+      follow the pick, trade listings show your unit dimmed. Net worth / Sales /
+      Session analytics switches split to WOKEPOET-1080 (question for Guy).
+    id: a-2026-12-19t09-09-08-448z
 needsAction: null
 claim:
   holder: claude-code@guy-pc
