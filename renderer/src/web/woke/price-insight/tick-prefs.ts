@@ -21,8 +21,18 @@ function widget (): PriceCheckWidget | undefined {
 // first price check has it; kept out of startup JS.
 import('@/web/price-check/filters/wanted-mods').then(m => m.loadWantedMods()).catch(() => {})
 
+// Rows that used to be a pseudo total: a choice saved on the old row still
+// counts for the new one (Movement Speed searches the mod itself since 2026-12-19).
+const MOVED_FROM_PSEUDO = new Set(['#% increased Movement Speed'])
+
+function prefFor (prefs: Record<string, TickPref> | undefined, f: StatFilter): TickPref | undefined {
+  if (!prefs) return undefined
+  return prefs[tickKey(f)] ??
+    (f.tag === 'explicit' && MOVED_FROM_PSEUDO.has(f.statRef) ? prefs[`pseudo|${f.statRef}`] : undefined)
+}
+
 export function tickPref (f: StatFilter): TickPref | undefined {
-  return widget()?.wokeTickPrefs?.[tickKey(f)]
+  return prefFor(widget()?.wokeTickPrefs, f)
 }
 
 /** Remembers it (undefined forgets) and ticks the row to match now. */
@@ -30,7 +40,10 @@ export function setTickPref (f: StatFilter, pref: TickPref | undefined) {
   const w = widget()
   if (!w) return
   const key = tickKey(f)
-  const prefs = Object.fromEntries(Object.entries(w.wokeTickPrefs ?? {}).filter(([k]) => k !== key))
+  // The old pseudo row's choice goes too, or forgetting would bring it back.
+  const old = `pseudo|${f.statRef}`
+  const prefs = Object.fromEntries(Object.entries(w.wokeTickPrefs ?? {}).filter(([k]) =>
+    k !== key && !(f.tag === 'explicit' && MOVED_FROM_PSEUDO.has(f.statRef) && k === old)))
   if (pref) prefs[key] = pref
   w.wokeTickPrefs = prefs
   if (pref) f.disabled = (pref === 'off')
@@ -49,7 +62,7 @@ export function applyTickPrefs (stats: FilterOrGroup[]) {
     if ('group' in s && s.group) continue
     const f = s as StatFilter
     if (f.not || f.inTotal || f.hidden || f.mapKind || f.mapExtra) continue
-    const pref = prefs[tickKey(f)]
+    const pref = prefFor(prefs, f)
     if (pref) f.disabled = (pref === 'off')
   }
 }

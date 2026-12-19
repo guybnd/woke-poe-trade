@@ -158,8 +158,8 @@ describe('listing values', () => {
     expect(listingStatValue(item(['6% increased Attack Speed']), column, HELMET)).toBe(-6)
   })
 
-  it('flips a "reduced" total, so the same mods read the same', () => {
-    const column = onlyColumn(filter({ tradeId: ['pseudo.pseudo_increased_movement_speed'], statRef: '#% increased Movement Speed', isNegated: true, value: 10, better: -1 }))
+  it('flips a "reduced" mod, so the same mods read the same', () => {
+    const column = onlyColumn(filter({ tradeId: ['explicit.stat_2250533757'], statRef: '#% increased Movement Speed', isNegated: true, value: 10, better: -1 }))
     expect(listingStatValue(item(['10% reduced Movement Speed']), column, ItemCategory.Boots)).toBe(10)
   })
 

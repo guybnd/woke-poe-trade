@@ -7,10 +7,12 @@ import * as Data from '@/assets/data'
 import { parseItem } from '../helpers/game-data'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
+const cfg = vi.hoisted(() => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } } as Record<string, unknown>))
 vi.mock('@/web/Config', () => ({
-  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
+  AppConfig: () => cfg,
   poeWebApi: () => 'www.pathofexile.com',
-  pushHostConfig: () => {}
+  pushHostConfig: () => {},
+  saveConfigQuietly: () => {}
 }))
 
 /* eslint-disable import-x/first */
@@ -21,6 +23,8 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
+import { applyTickPrefs, setTickPref } from '@/web/woke/price-insight/tick-prefs'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
@@ -29,7 +33,7 @@ const MS = 'stat_2250533757'
 function sent (text: string, poe2: boolean) {
   const out = createPresets(parseItem(text), OPTS)
   const active = out.presets.find(p => p.id === out.active)!
-  const row = active.stats.find(s => s.text.includes('Movement Speed'))!
+  const row = active.stats.find(s => !s.group && s.text.includes('Movement Speed')) as StatFilter
   const req = createTradeRequest(active.filters, active.stats)
   const stats = (poe2 ? toPoe2Request(req) : req).query.stats.flatMap(g => g.filters)
   return { row, stats }
@@ -82,7 +86,26 @@ Item Level: 82
 +20(18-20)% to all Elemental Resistances
 `
 
+const POE2_ENCHANTED = POE2_BOOTS
+  .replace('18% increased Armour, Evasion and Energy Shield (rune)', '18% increased Armour, Evasion and Energy Shield (rune)\n--------\n5% increased Movement Speed (enchant)')
+  .replace('35% increased Movement Speed', '30% increased Movement Speed') + '--------\nCorrupted\n'
+
 describe('Movement Speed searches the mod, not the total', () => {
+  it('a choice saved on the old pseudo row still ticks the mod row; forgetting it drops both', async () => {
+    Data.useGameData('poe1')
+    await Data.init('en')
+    cfg.wokeTickPrefs = { 'pseudo|#% increased Movement Speed': 'off' }
+    const out = createPresets(parseItem(POE1_BOOTS), OPTS)
+    const stats = out.presets.find(p => p.id === out.active)!.stats
+    const row = stats.find(s => !s.group && s.text.includes('Movement Speed')) as StatFilter
+    row.disabled = false
+    applyTickPrefs(stats)
+    expect(row.disabled).toBe(true)
+    setTickPref(row, undefined)
+    expect(cfg.wokeTickPrefs).toEqual({})
+    delete cfg.wokeTickPrefs
+  })
+
   it('PoE 1 boots: explicit Movement Speed, no pseudo total', async () => {
     Data.useGameData('poe1')
     await Data.init('en')
@@ -111,6 +134,18 @@ describe('Movement Speed searches the mod, not the total', () => {
       expect(row.tag).toBe('explicit')
       expect(stats.some(f => f.id === 'pseudo.pseudo_increased_movement_speed')).toBe(false)
       expect(stats.find(f => f.id === `explicit.${MS}`)).toMatchObject({ value: { min: 35 }, disabled: false })
+    })
+
+    // A Vaal Orb enchant stays ticked, as every corruption outcome is
+    // (create-stat-filters.ts): the mod and the enchant are searched apart,
+    // so 30% + 5% compares with boots that have both, not with any 35% total.
+    it('PoE 2 corrupted boots, 30% mod + 5% Vaal enchant: two rows, never a 35% total', () => {
+      const out = createPresets(parseItem(POE2_ENCHANTED), OPTS)
+      const active = out.presets.find(p => p.id === out.active)!
+      const stats = toPoe2Request(createTradeRequest(active.filters, active.stats)).query.stats.flatMap(g => g.filters)
+      expect(stats.some(f => f.id === 'pseudo.pseudo_increased_movement_speed')).toBe(false)
+      expect(stats.find(f => f.id === `explicit.${MS}`)).toMatchObject({ value: { min: 30 }, disabled: false })
+      expect(stats.find(f => f.id === `enchant.${MS}`)).toMatchObject({ value: { min: 5 }, disabled: false })
     })
   })
 })
