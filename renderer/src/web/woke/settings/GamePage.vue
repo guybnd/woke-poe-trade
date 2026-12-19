@@ -32,7 +32,7 @@
     <!-- woke: the unit every price reads in, this game's pick (ui/price-unit.ts). -->
     <w-setting-section title="Prices">
       <w-setting-row label="Prices in" data-setting="Prices in"
-        :hint="poe1 ? 'Chaos: prices under a divine in chaos. Divines: every price in divines. Also on a right-click on any price.' : 'Prices under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price.'">
+        :hint="poe1 ? 'Under a divine in chaos, or every price in divines. Also on a right-click on any price.' : 'Under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price.'">
         <w-segmented v-model="priceUnit" :options="unitOptions" />
       </w-setting-row>
     </w-setting-section>

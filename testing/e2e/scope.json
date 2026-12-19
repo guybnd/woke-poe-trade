@@ -773,6 +773,15 @@
    "renderer/src/web/background/poe2/ninja.ts",
    "testing/fixtures/ninja-history/"
   ],
+  "price-unit.spec.ts": [
+   "renderer/src/web/woke/ui/small-unit.ts",
+   "renderer/src/web/woke/ui/price-unit.ts",
+   "renderer/src/web/woke/ui/price-unit-menu.ts",
+   "renderer/src/web/woke/ui/layer.ts",
+   "renderer/src/web/woke/ui/WPrice.vue",
+   "renderer/src/web/woke/ui/format.ts",
+   "renderer/src/web/woke/market/"
+  ],
   "price-review.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "renderer/src/parser/",

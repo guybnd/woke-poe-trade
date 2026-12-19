@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { exaltChaos, exaltRateRaw, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'
 import { formatChaos } from '@/web/woke/ui/format'
-import { poe2SmallUnit, setPoe2SmallUnit } from '@/web/price-check/trade/poe2-currency'
+import { priceUnitFor, setPriceUnitFor } from '@/web/woke/ui/price-unit'
 
 afterEach(() => { setSmallUnitPick('ex'); setExaltRate(undefined) })
 
@@ -21,10 +21,11 @@ describe('PoE 2 small unit switch', () => {
     setExaltRate(0.1)
     expect(exaltChaos.value).toBeUndefined()
   })
-  it('saves the pick in PoE 2 settings, exalts unless chaos', () => {
-    const config = { woke: {} } as Parameters<typeof poe2SmallUnit>[0]
-    expect(poe2SmallUnit(config)).toBe('ex')
-    setPoe2SmallUnit(config, 'chaos')
-    expect(poe2SmallUnit(config)).toBe('chaos')
+  it('saves the pick for PoE 2, exalts unless chaos (or divines)', () => {
+    const config = { woke: {} }
+    expect(priceUnitFor(config, 'poe2')).toBe('ex')
+    setPriceUnitFor(config, 'poe2', 'chaos')
+    expect(priceUnitFor(config, 'poe2')).toBe('chaos')
+    expect(priceUnitFor(config, 'poe1')).toBe('chaos')
   })
 })
