@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1084
 title: 'Loot filter (PoE 2): louder tablet drops'
-status: Require Input
+status: In Progress
 priority: None
 effort: M
 assignee: unassigned
@@ -15,6 +15,13 @@ history:
     user: Agent
     date: '2026-12-19T09:32:52.877Z'
     comment: Created ticket.
+    id: a-2026-12-19t09-32-52-877z
+  - type: status_change
+    from: Require Input
+    to: In Progress
+    user: Agent
+    date: '2026-12-19T09:42:20.107Z'
+needsAction: null
 ---
 > **TL;DR:** Cheap Precursor tablets drop on Small (size 32, silent, no map icon, one purple). Guy wants them louder: bigger label, map icon, colour per mechanic, sound. Pick page up; build once picked.
 
