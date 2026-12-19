@@ -58,8 +58,10 @@
           <div v-if="showColumns" :class="[$style.row, $style.colHead]" data-testid="map-mods-columns">
             <span class="w-rate" :class="$style.ghost" />
             <span class="flex-1 min-w-0 w-faint">Mod</span>
-            <span v-for="c in NUM_COLS" :key="c" :class="$style.num"><WIcon v-bind="bonusIcon(c, BONUS_LABEL[c])" size="sm" /></span>
-            <span :class="[$style.num, $style.moreCol]" class="w-faint" title="More currency, maps, threads, div cards or scarabs from a T17 mod">More</span>
+            <span :class="$style.nums">
+              <span v-for="c in NUM_COLS" :key="c" :class="$style.num"><WIcon v-bind="bonusIcon(c, BONUS_LABEL[c])" size="sm" /></span>
+              <span :class="[$style.num, $style.moreCol]" class="w-faint" title="More currency, maps, threads, div cards or scarabs from a T17 mod">More</span>
+            </span>
             <span :class="$style.tokCol" class="w-faint" title="What the stash search types for the mod">Search</span>
           </div>
           <template v-for="row in visible" :key="row.kind === 'head' ? `head:${row.rating}` : row.matcher">
@@ -69,28 +71,17 @@
               <span v-mod-tip="{ head: modHead(row.matcher), text: row.matcher, notes: [bonusRows[row.matcher]?.tip] }" class="flex-1 min-w-0" :class="[$style.modText, { 'w-dim': !ratings[row.matcher] }]">
                 {{ row.matcher }}<span v-if="mode === 'maps' && t17.has(row.matcher)" :class="$style.t17">T17</span>
               </span>
-              <template v-if="showColumns">
-                <template v-if="bonusRows[row.matcher]">
-                  <span v-for="c in NUM_COLS" :key="c" class="w-num" :class="$style.num" :data-bonus="c"
-                    :style="{ opacity: shade(c, bonusRows[row.matcher].b[c]) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b[c] }}</span>
-                  <span :class="[$style.num, $style.moreCol]" :title="moreTitle(bonusRows[row.matcher].b)" data-bonus="more">
-                    <template v-if="moreShown(bonusRows[row.matcher].b)">
-                      <WIcon v-bind="bonusIcon(moreShown(bonusRows[row.matcher].b)!.kind, MORE_LABEL[moreShown(bonusRows[row.matcher].b)!.kind])" size="sm" />
-                      <span class="w-num">+{{ moreShown(bonusRows[row.matcher].b)!.pct }}</span>
-                    </template>
-                    <span v-else class="w-faint">·</span>
-                  </span>
-                </template>
-                <template v-else>
-                  <span v-for="c in NUM_COLS" :key="c" :class="$style.num" class="w-faint">·</span>
-                  <span :class="[$style.num, $style.moreCol]" class="w-faint">·</span>
-                </template>
-              </template>
-              <span :class="$style.tokCol">
-                <span v-if="regex.tokens[row.matcher]" :class="$style.cost"
-                  :title="`Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters`">{{ regex.tokens[row.matcher] }}</span>
-                <span v-else-if="regex.dropped.includes(row.matcher)" class="w-warn text-xs" title="Left out to fit the search">trimmed</span>
+              <!-- Few nodes a row: the list holds up to 200 rows (DOM node budget). -->
+              <span v-if="showColumns && bonusRows[row.matcher]" :class="$style.nums">
+                <span class="w-num" :class="$style.num" data-bonus="d" :style="{ opacity: shade('d', bonusRows[row.matcher].b.d) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.d }}</span>
+                <span class="w-num" :class="$style.num" data-bonus="r" :style="{ opacity: shade('r', bonusRows[row.matcher].b.r) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.r }}</span>
+                <span class="w-num" :class="$style.num" data-bonus="p" :style="{ opacity: shade('p', bonusRows[row.matcher].b.p) }" :title="bonusRows[row.matcher].tip">{{ bonusRows[row.matcher].b.p }}</span>
+                <span class="w-num" :class="[$style.num, $style.moreCol, { 'w-faint': !moreShown(bonusRows[row.matcher].b) }]" :title="moreTitle(bonusRows[row.matcher].b)" data-bonus="more"><WIcon
+                  v-if="moreShown(bonusRows[row.matcher].b)" v-bind="bonusIcon(moreShown(bonusRows[row.matcher].b)!.kind, MORE_LABEL[moreShown(bonusRows[row.matcher].b)!.kind])" size="sm" />{{ moreShown(bonusRows[row.matcher].b) ? `+${moreShown(bonusRows[row.matcher].b)!.pct}` : '·' }}</span>
               </span>
+              <span v-else-if="showColumns" :class="$style.nums" title="This mod adds none of these" />
+              <span :class="[$style.tokCol, regex.tokens[row.matcher] ? $style.cost : regex.dropped.includes(row.matcher) ? 'w-warn text-xs' : '']"
+                :title="regex.tokens[row.matcher] ? `Searched as &quot;${regex.tokens[row.matcher]}&quot;, ${tokenCost(regex.tokens[row.matcher])} characters` : regex.dropped.includes(row.matcher) ? 'Left out to fit the search' : undefined">{{ regex.tokens[row.matcher] || (regex.dropped.includes(row.matcher) ? 'trimmed' : '') }}</span>
             </div>
           </template>
           <WNoMatch v-if="!visible.length && search.trim()" :query="search" @clear="search = ''" />
@@ -625,6 +616,7 @@ onBeforeUnmount(() => {
 /* Fixed columns so the numbers line up row to row (pick A). */
 .num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
 .moreCol { width: 3.8em; gap: 2px; color: var(--w-accent); font-weight: 600; }
+.nums { display: flex; flex: none; gap: 8px; width: calc(3 * 2.6em + 3.8em + 24px); }
 .tokCol { width: 4.5em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .failPill {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: var(--w-r-pill); white-space: nowrap;
