@@ -76,7 +76,7 @@
             <WPrice :chaos="r.chaos" :divine="divine" class="text-right" />
             <WPrice :chaos="r.cost" unit="chaos" class="text-right" />
             <span class="text-right w-num" :class="r.low.chaos > r.cost ? 'w-up' : r.high.chaos < r.cost ? 'w-down' : ''"
-              :title="r.low.chaos > r.cost ? 'Even the worst result pays' : r.high.chaos < r.cost ? 'Even the best result loses' : 'Could go either way'"><WPriceText :text="`${amount(r.low.chaos)}–${amount(r.high.chaos)}`" /></span>
+              :title="r.low.chaos > r.cost ? 'Even the worst result pays' : r.high.chaos < r.cost ? 'Even the best result loses' : 'Could go either way'"><WPriceText :text="spanText(r.low.chaos, r.high.chaos)" /></span>
           </div>
         </template>
       </template>
@@ -652,6 +652,8 @@ function capitalize (s: string) { return s[0].toUpperCase() + s.slice(1) }
 const { fmt, divine } = usePriceText(snapshot)
 // One unit down every column (yours, small-unit.ts).
 function amount (chaos: number) { return formatPriceSmall(chaos) }
+// "0.3–4 c": the unit once, after the top end.
+function spanText (low: number, high: number) { return `${amount(low).replace(/ \S+$/, '')}–${amount(high)}` }
 function pct (p: number) {
   const v = p * 100
   return `${v < 1 ? Number(v.toFixed(2)) : Math.round(v)}%`

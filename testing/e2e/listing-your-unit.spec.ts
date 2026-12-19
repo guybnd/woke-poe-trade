@@ -31,7 +31,10 @@ async function fakePoe1Trade (page: Page) {
   }))
 }
 
+// The price check in the game-look window (as price-check-compact.spec.ts), with the unit picked.
 function pickUnit (config: any, unit: Record<string, string>) {
+  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
+  pc.wokeWindowStyle = 'poe'
   config.woke = { ...(config.woke ?? {}), priceUnit: unit }
 }
 

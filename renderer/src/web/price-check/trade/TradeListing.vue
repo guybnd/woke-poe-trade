@@ -151,7 +151,8 @@
                   <span v-if="coinFor(row.lead.priceCurrency)" class="w-pc-unit w-pc-coin-word" data-coin-word>{{ COIN_WORD[row.lead.priceCurrency] }}</span>
                   <span v-else class="w-pc-unit">{{ row.lead.priceCurrency }}</span>
                   <!-- woke: the price in your unit, dimmed, when the seller asked in another (Guy's pick listings A, 2026-12-19). -->
-                  <span v-if="yourUnit(row.lead)" class="w-pc-unit w-pc-yours" data-your-unit>{{ yourUnit(row.lead) }}</span>
+                  <!-- One slot on every row once any row has one, so the coins keep one edge. -->
+                  <span v-if="anyYours" class="w-pc-unit w-pc-yours" :data-your-unit="yourUnit(row.lead) ? '' : undefined">{{ yourUnit(row.lead) }}</span>
                 </span>
               </td>
               <td class="px-2">
@@ -1210,6 +1211,7 @@ export default defineComponent({
       insightOptions,
       divine,
       yourUnit: (l: { priceAmount: number, priceCurrency: string }) => yourUnitText(l.priceAmount, l.priceCurrency, insightOptions.value),
+      anyYours: computed(() => rows.value.some(r => yourUnitText(r.lead.priceAmount, r.lead.priceCurrency, insightOptions.value) != null)),
       logKey,
       rows,
       rowTitle,

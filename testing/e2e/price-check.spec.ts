@@ -94,15 +94,19 @@ test('currency: a Chaos Orb gets the instant card with the same 0.1 to 1 div pan
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/exchange/'))).toBe(false)
 })
 
-test('currency: in the window, a click on the cached price shows it per divine', async ({ overlay, fakeApp }) => {
+test('currency: in the window, the cached price reads per divine with Divines picked', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-chaos.txt')
-  // Guy, 2026-11-24.
+  // The unit pick (Guy's pick where A, 2026-12-19): right-click the price for the switch.
   const verdictPrice = overlay.widget('price-check').getByTestId('ninja-verdict-price')
   await expect(verdictPrice).toHaveText('1c')
-  await verdictPrice.click()
+  const pick = async (unit: string) => {
+    await verdictPrice.click({ button: 'right' })
+    await overlay.page.getByRole('menu').getByRole('menuitemradio', { name: unit }).click()
+  }
+  await pick('Divines')
   await expect(verdictPrice).toHaveText('180 per div')
-  await verdictPrice.click()
+  await pick('Chaos')
   await expect(verdictPrice).toHaveText('1c')
   // Chaos for divines trades in the Currency Exchange, not the trade site (Guy's pick Z,
   // WOKEPOET-768): no live button, no Search, and Enter searches nothing.
