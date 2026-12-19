@@ -11,7 +11,7 @@
             <WPrice :chaos="c.price" :divine="divine" none="No poe.ninja price for this core" :class="$style.corePrice" />
           </button>
         </span>
-        <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="width: 8rem;" />
+        <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="flex: 0 1 8rem; min-width: 5rem;" />
         <WChip clickable :active="config.paysOnly" title="Only skills whose average result sells for more than the core and the clean gem" data-soul-pays-only @click="config.paysOnly = !config.paysOnly">
           <i class="fas fa-coins" /> Pays only
         </WChip>
@@ -221,9 +221,10 @@ const tone = (d: number | null) => d == null ? 'w-faint' : d > 0 ? 'w-up' : d < 
 .c_g { color: var(--w-gem-g); }
 .c_b { color: var(--w-gem-b); }
 .c_w { color: var(--w-gem-w); }
-/* The core buttons carry art and price now: a narrow panel wraps the search
-   and chips under them rather than clipping. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1; min-width: 0; }
+/* The core buttons carry art and price now: the search box gives way first,
+   so the row stays one line at the default width. */
+.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; flex: 1; min-width: 0; }
+.bar > * { flex-shrink: 0; }
 .note { padding: 6px var(--w-pad); }
 .cores > button { display: inline-flex; align-items: center; gap: 4px; }
 .corePrice { color: var(--w-dim); font-size: var(--w-fs-sm); }

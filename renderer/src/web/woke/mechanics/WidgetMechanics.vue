@@ -502,7 +502,8 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .btrGrid { grid-template-columns: 22px 70px minmax(0, 1fr) 60px; }
 .scarabGrid { grid-template-columns: minmax(0, 1fr) minmax(64px, max-content); }
 .count { margin-left: 4px; font-family: var(--w-num); letter-spacing: 0; }
-.tipsHead { display: flex; }
+.tipsHead { display: flex; white-space: nowrap; }
+.tipsHead > * { min-width: 0; }
 /* The guide's game version: amber, on the heading it applies to. */
 .verChip { height: 18px; margin-left: 6px; color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); letter-spacing: 0; }
 /* Betrayal's divisions: the tab look, whole words, tight enough for the column. */
