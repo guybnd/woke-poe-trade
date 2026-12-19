@@ -46,7 +46,9 @@ const CASES = [
 for (const c of CASES) {
   test(`${c.game}: a listing in another unit shows yours dimmed beside it`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
-    if (c.game === 'poe2') await routePoe2(overlay)
+    // PoE 2 (1 div = 404.3 ex = 14.05 c): 40 and 60 ex are over 1c, so they read
+    // in chaos beside; 5 ex is under it, in exalts, so nothing (mixed by size).
+    if (c.game === 'poe2') await routePoe2(overlay, { listings: [{ amount: 5, currency: 'exalted' }, { amount: 40, currency: 'exalted' }, { amount: 60, currency: 'exalted' }, { amount: 1, currency: 'divine' }] })
     else await fakePoe1Trade(overlay.page)
     await overlay.boot(c.game === 'poe2'
       ? { game: 'poe2', patch: (config: any) => { poe2League(config); pickUnit(config, c.unit) } }
@@ -67,6 +69,7 @@ for (const c of CASES) {
     for (const w of await prices.locator('[data-coin-word]').allInnerTexts()) expect(c.asked).toContain(w.trim())
     // A divine listing already reads in divines or is a divine or more: nothing beside it.
     await expect(win.locator('.w-pc-price:has([data-coin-word]:text-is("div")) [data-your-unit]')).toHaveCount(0)
+    if (c.game === 'poe2') expect(await yours.count()).toBe(2)
     await overlay.snap(`${c.game} listing in your unit`)
     expect(overlay.errors).toEqual([])
   })
