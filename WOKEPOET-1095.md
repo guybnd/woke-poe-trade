@@ -11,7 +11,7 @@ tags:
   - net-worth
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -61,6 +61,17 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T15:00:39.059Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1736 was closed without a
+      comment at 15:24 while the merge ran. Reopened and green. Merge, or say
+      why it was closed. (Also still open: which always-on icon gets the stat
+      strip; it's on the Net worth dock icon's hover card for now.)
+    date: '2026-12-19T15:28:09.191Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-19t15-28-09-191z
 needsAction: null
 swimlane: require-input
 ---
