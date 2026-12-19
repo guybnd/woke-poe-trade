@@ -31,6 +31,11 @@ test('PoE 1: rows that fail show the error box, not the previous item', async ({
     await expect(panel.locator('pre')).toContainText('Bubonic Trail')
     await expect(panel.getByText('Dawnbreaker')).toHaveCount(0)
     await overlay.snap('rows error box')
+    // A second broken item right after the error box: the rows build on a fresh
+    // mount, with no rows from before. Still the box, and no page error.
+    await overlay.copyItem('items/unique-dawnbreaker.txt')
+    await expect(panel.locator('pre')).toContainText('Dawnbreaker')
+    await expect(panel).toContainText('An error occurred while parsing the item')
   } finally {
     await overlay.page.evaluate((k) => localStorage.removeItem(k), BREAK)
   }
@@ -38,6 +43,19 @@ test('PoE 1: rows that fail show the error box, not the previous item', async ({
   await overlay.copyItem('items/unique-dawnbreaker.txt')
   await expect(panel.getByText('Dawnbreaker').first()).toBeVisible()
   await expect(panel).not.toContainText('An error occurred while parsing the item')
+})
+
+test('PoE 1: the first check after start failing shows the error box', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.page.evaluate((k) => localStorage.setItem(k, '1'), BREAK)
+  try {
+    await overlay.copyItem('items/unique-bubonic-trail.txt')
+    const panel = overlay.widget('price-check')
+    await expect(panel).toContainText('An error occurred while parsing the item')
+    await expect(panel.locator('pre')).toContainText('Bubonic Trail')
+  } finally {
+    await overlay.page.evaluate((k) => localStorage.removeItem(k), BREAK)
+  }
 })
 
 test('PoE 2: rows that fail show the error box, not the previous item', async ({ overlay }) => {

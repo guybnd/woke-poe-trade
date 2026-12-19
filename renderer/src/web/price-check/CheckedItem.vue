@@ -411,6 +411,25 @@ export default defineComponent({
         buildFailed.value = false
       } catch (e) {
         buildFailed.value = true
+        // On the first item (overlay start, or right after an error box) there
+        // are no rows from before: an empty stand-in, so the rest of setup and
+        // the watchers that read the filters don't throw before the window swaps.
+        if (presets.value == null) {
+          const filters = {
+            searchExact: {},
+            trade: {
+              offline: false,
+              onlineInLeague: false,
+              merchantOnly: widget.value.merchantOnly,
+              listed: null,
+              currency: null,
+              league: leagues.selectedId.value ?? '',
+              collapseListings: widget.value.collapseListings,
+              collapseMerchant: false
+            }
+          } as ItemFilters
+          presets.value = { active: 'filters.preset_exact', presets: [{ id: 'filters.preset_exact', filters, stats: [] }] }
+        }
         const why = e instanceof Error ? e.message : String(e)
         uiTrace(`price check: rows failed for ${item.info.refName}: ${why}`)
         emit('build-error', why)
