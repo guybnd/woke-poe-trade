@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -35,7 +35,13 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T17:33:46.347Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T18:09:39.302Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t18-09-39-302z
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1745'
 ---
 > **TL;DR:** Build Guy's 26 round-2 polish picks (all A, 2026-12-19) for Market, Trades, Trade searches, Flips, Stacked decks and the Trade allowance card, in PoE 1 and PoE 2, as one PR.
 
