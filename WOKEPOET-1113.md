@@ -14,6 +14,20 @@ history:
     user: Agent
     date: '2026-12-19T18:13:03.534Z'
     comment: Created ticket.
+    id: a-2026-12-19t18-13-03-534z
+  - type: comment
+    user: Agent
+    comment: >-
+      PR #1744 (jewel tools polish, WOKEPOET-1107) adds about +16 KB of All JS:
+      CI measured 7121 KB on the branch against 7104.8 KB on master (budget
+      7100). Startup JS is not affected: 1735 KB, budget 1850. Most of the extra
+      comes from five new shared components (JewelFoot, JewelLoad, JewelTagChip,
+      SavedMenu, BuildStrip), all inside the lazy Jewel searcher chunk. Perf is
+      the only failing check; the e2e shards (1 to 4) are green. The PR is held,
+      not merged, until Guy decides on the budget.
+    date: '2026-12-19T18:16:35.954Z'
+    selfAttested: true
+    id: c-2026-12-19t18-16-35-954z
 ---
 > **TL;DR:** Master is already over the All JS perf budget (7104.8 KB of 7100), so every open PR fails that check. The polish passes add more. Proposal: raise `bundle.allJs` to **7200 KB**.
 

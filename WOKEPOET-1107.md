@@ -46,6 +46,16 @@ history:
       tests, 44 fake-game e2e in PoE 1 and PoE 2. 11 findings from the
       adversarial review are fixed. CI and the master before-shots are running.
     id: a-2026-12-19t18-06-52-939z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T18:16:37.657Z'
+    comment: >-
+      PR #1744 is held, not merged. Every check passes except perf: All JS is
+      7121 KB against a budget of 7100, and master is already over it
+      (WOKEPOET-1113, Guy decides). The PR adds about 16 KB. CI's layout-audit
+      failure is fixed (the screen-reader spans now use sr-only). The ## Proof
+      section has the master-fail lines and the before/after sheet.
+    id: a-2026-12-19t18-16-37-657z
 needsAction: null
 ---
 > **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
