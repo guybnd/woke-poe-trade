@@ -25,7 +25,7 @@ const AILMENT: Array<[RegExp, WordColour]> = [
   [/^Poison/, 'poison'],
   [/^Bleed/, 'bleed']
 ]
-const AILMENTS = 'Ignite[sd]?|Ignition|Shock(?:ed|s)?|Electrocut(?:e[sd]?|ion)|Freez(?:e[sd]?|ing)|Frozen|Chill(?:ed|s)?|Poison(?:ed|s)?|Bleed(?:ing|s)?'
+const AILMENTS = 'Ignit(?:e[sd]?|ing|ion)|Shock(?:ed|s|ing)?|Electrocut(?:e[sd]?|ion)|Freez(?:e[sd]?|ing)|Frozen|Chill(?:ed|s|ing)?|Poison(?:ed|s|ous)?|Bleed(?:ing|s)?'
 const WORDS = new RegExp(`(\\d[\\d,]*(?:\\.\\d+)?)(\\(-?[\\d.]+-[\\d.]+\\))|\\b(Fire|Cold|Lightning|Chaos|Physical|Life|Mana|Energy Shield|${AILMENTS})\\b`, 'g')
 
 export function wordColour (word: string): WordColour | undefined {

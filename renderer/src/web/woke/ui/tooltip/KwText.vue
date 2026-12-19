@@ -8,7 +8,8 @@
       :data-kw="p.kw"
       @mouseenter="enter($event, p.kw)"
       @mousedown="press($event, p.kw)"
-    ><template v-if="BUFFS.has(p.kw)">{{ p.text }}</template><WordText v-else :text="p.text" /></span>
+    ><template v-if="BUFFS.has(p.kw)">{{ p.text }}</template><template v-else-if="plain">{{ p.text }}</template><WordText v-else :text="p.text" /></span>
+    <template v-else-if="plain">{{ p.text }}</template>
     <WordText v-else :text="p.text" />
   </template>
 </template>
@@ -33,6 +34,8 @@ const props = defineProps<{
   live?: boolean
   // The keyword whose tooltip this is: its own word there opens nothing.
   self?: string
+  // Flavour text: the game never colours its words.
+  plain?: boolean
 }>()
 
 const pieces = computed(() => keywords.value.split(props.text))

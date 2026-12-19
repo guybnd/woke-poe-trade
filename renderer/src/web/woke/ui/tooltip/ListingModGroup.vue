@@ -185,6 +185,4 @@ function rollColour (quality: number) {
 :global(:root[data-woke-art]) .tag:is([data-tier="4"], [data-tier="5"]) { color: #8f897e; }
 :global(:root[data-woke-art]) .tag:is([data-tier="6"], [data-tier="7"]) { color: #6e695f; }
 :global(:root[data-woke-art]) .tag[data-tier="crafted"] { color: var(--w-mod-crafted); box-shadow: inset 0 0 0 1px var(--w-mod-crafted); }
-/* Element words, as in the price check's stat lines (colours in poe-mode.css). */
-:global(:root[data-woke-art]) .line :global(.w-ele) { color: color-mix(in srgb, var(--w-ele) 55%, currentColor); }
 </style>

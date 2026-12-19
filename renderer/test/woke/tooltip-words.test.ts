@@ -86,3 +86,18 @@ describe('gear-group tags', () => {
     expect(lines.find(l => l[0].text === 'Weapons: ')![0].tags).toEqual([['Weapons', 'Rusted Sword']])
   })
 })
+
+describe('review fixes', () => {
+  it('PoE 2 Mystic Alloy: "Caster Weapon" is one group, not Weapon after "Caster"', () => {
+    const lines = poe2SlotLines('Boots: +(10-15) to Spirit Quiver: (25-35)% chance to Chain an additional time Caster Weapon: +1 to maximum number of Elemental Infusions', 'text')
+    expect(lines.map(l => l[0].text)).toEqual(['Boots: ', 'Quiver: ', 'Caster Weapon: '])
+    expect(lines[1][1].text).toBe('(25-35)% chance to Chain an additional time')
+  })
+  it('rune groups the game words by hand count get tags', () => {
+    expect(poe2SlotLine('One Hand Maces: 10% increased Stun Buildup', 'mod')[0].tags).toEqual([['One Hand Maces', 'Wooden Club']])
+    expect(poe2SlotLine('All Equipment: +5 to all Attributes', 'mod')[0].tags).toEqual([['All Equipment', 'Rusted Cuirass']])
+  })
+  it('more ailment word forms', () => {
+    expect(coloured('Chilling, Shocking, Igniting, Poisonous')).toEqual(['Chilling=cold', 'Shocking=lightning', 'Igniting=fire', 'Poisonous=poison'])
+  })
+})
