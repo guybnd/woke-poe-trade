@@ -52,7 +52,9 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
 
 test('PoE 2: the switch goes Passive to Always on and back', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
+  // The game has focus (as when playing): the scan only starts for a focused game.
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  await overlay.showScreen('screens/runeshape-combos-1080p.png')
   const icon = await openCard(overlay)
   const watch = icon.getByTestId('runeshape-watch')
   await expect(watch).toBeVisible()
