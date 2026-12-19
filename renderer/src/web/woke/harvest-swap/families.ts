@@ -42,6 +42,22 @@ export function swapChaos (cost: SwapCost, price: (item: string) => number | nul
   return total
 }
 
+/** The craft that does it: "Genteel's Ducat" for the random family, else "Harvest swap". */
+export function swapCraftName (f: Pick<SwapFamily, 'random'>): string {
+  return f.random ? "Genteel's Ducat" : 'Harvest swap'
+}
+
+/** The family's label without the craft already named beside it: "Attributes", not "Attributes (Genteel's Ducat)". */
+export function swapWhat (f: Pick<SwapFamily, 'label'>): string {
+  return f.label.replace(/\s*\(Genteel's Ducat\)$/, '')
+}
+
+/** The Flip panel's heading: the crafts its mods can take, each named once. */
+export function swapPanelName (fams: ReadonlyArray<Pick<SwapFamily, 'random'>>): string {
+  const names = [...new Set(fams.map(swapCraftName))]
+  return names.length ? names.join(' · ') : 'Harvest swap'
+}
+
 /** "300 Wild + 300 Primal + 1 Rancour" */
 export function swapCostText (cost: SwapCost): string {
   return cost.parts.map(p => `${p.amount} ${p.items.map(i => i.replace(' Crystallised Lifeforce', '').replace('Crystallised ', '')).join(' or ')}`).join(' + ')

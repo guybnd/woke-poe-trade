@@ -6,7 +6,7 @@ import type { Overlay } from './harness'
 // at 2% the panel sat under the rail, and "CNQ" read "NQ" at 1920 wide.
 export async function expectTabsClearOfRail (overlay: Overlay) {
   const toolRail = overlay.widget('menu').locator('.w-surface').first()
-  const firstTab = overlay.widget('woke-mechanics').getByRole('tablist').getByRole('tab').first()
+  const firstTab = overlay.widget('woke-mechanics').locator('[data-mech-rail]').getByRole('tab').first()
   await expect(firstTab).toBeVisible()
   const railBox = (await toolRail.boundingBox())!
   const tabBox = (await firstTab.boundingBox())!

@@ -10,7 +10,7 @@ test('rail toggle switches art-only slots and full names, buttons never clipped'
   const widget = overlay.widget('woke-mechanics')
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
   await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
-  const rail = widget.getByRole('tablist')
+  const rail = widget.locator('[data-mech-rail]')
   const delve = rail.getByRole('tab', { name: 'Delve' })
   await expect(delve).toHaveText('')
   await expect(delve).toHaveAttribute('title', 'Delve')

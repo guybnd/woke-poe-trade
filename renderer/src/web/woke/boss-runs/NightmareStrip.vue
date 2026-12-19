@@ -91,7 +91,7 @@
       <template v-if="estimated">~ is an estimate: no drop rates are published. {{ perKill }} fragments a kill, % = copies a kill; the unique's 5% is a 3.29 guide's figure.</template>
       Fragments a kill and your kill log live in Boss runs › Nightmare.
     </div>
-    <VaultHoverCard :vault="hoverCard" :anchor="hovered?.rect ?? null" />
+    <VaultHoverCard :vault="hoverCard" :anchor="hovered?.rect ?? null" :close-tick="closeTick" />
   </div>
 </template>
 
@@ -177,12 +177,14 @@ function hoverVault (v: { id: string } | null, e: MouseEvent) {
 }
 const hoverCard = computed(() => vaultBlocks.value.find(b => b.id === hovered.value?.id) ?? null)
 // Folding or switching views removes the tag under the pointer without a mouseleave.
-watch([open, gridOpen, bigTab], () => { hovered.value = null })
+// closeTick closes the card at once: it otherwise lingers a moment for the mouse to reach it.
+const closeTick = shallowRef(0)
+watch([open, gridOpen, bigTab], () => { hovered.value = null; closeTick.value++ })
 // Never leave the card over the game: the overlay closing, the window losing
 // focus, a scroll or a drag all drop it (as VaalChip and HelpCard do).
 const wm = inject<WidgetManager | undefined>('wm', undefined)
-watch(() => wm?.active.value, (active) => { if (!active) hovered.value = null })
-const unhover = () => { hovered.value = null }
+watch(() => wm?.active.value, (active) => { if (!active) { hovered.value = null; closeTick.value++ } })
+const unhover = () => { hovered.value = null; closeTick.value++ }
 window.addEventListener('blur', unhover)
 document.addEventListener('scroll', unhover, true)
 document.addEventListener('dragstart', unhover, true)

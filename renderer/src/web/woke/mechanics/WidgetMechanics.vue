@@ -20,7 +20,7 @@
           <button class="w-icon-btn" title="Collapse to icon" @click="collapse"><i class="fas fa-compress-alt" /></button>
         </template>
         <div :class="$style.split">
-          <div :class="[$style.rail, { [$style.railWide]: config.railNames }]" class="w-scroll w-rule-r" role="tablist">
+          <div :class="[$style.rail, { [$style.railWide]: config.railNames }]" class="w-scroll w-rule-r" role="tablist" data-mech-rail>
             <!-- Bag slots with each mechanic's game art; the name is the tip (and
                  beside the art with full names on). -->
             <button v-for="m in visible" :key="m.id" type="button" role="tab" :aria-selected="m.id === mech.id" :aria-label="m.label"

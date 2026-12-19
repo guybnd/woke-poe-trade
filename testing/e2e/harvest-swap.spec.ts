@@ -95,7 +95,7 @@ test('a max res jewel gets a swap icon and a Flip tab that searches only on a cl
   await panel.getByRole('tab', { name: /Flip/ }).click()
   await expect(panel.getByRole('button', { name: 'Check (1 search)' })).toBeVisible()
   // A label heads the panel, not a sentence.
-  await expect(panel.getByText('Harvest swap', { exact: true })).toBeVisible()
+  await expect(panel.locator('[data-woke-swap-head]')).toHaveText('Harvest swap')
   await expect(panel).not.toContainText('What this item sells for')
   await overlay.page.waitForTimeout(300)
   const before = searches.length

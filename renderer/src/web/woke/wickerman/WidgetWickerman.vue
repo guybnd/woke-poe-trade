@@ -3,8 +3,8 @@
     <WPanel :title="config.wmTitle || 'Wickerman'" :icon="ninjaArt('Viscera', ICON_VISCERA)" :updated="pricesUpdated" :fresh-min="40" :stale-min="180" width="38rem" max-height="70vh" resizable>
       <div :class="$style.bar">
         <WDropChip v-model="config.slot" :options="SLOTS" title="Slot" />
-        <WChip active data-woke-wickerman-tier>
-          {{ TIER_NAME[levelTierLabel(level)] }}<template v-if="level != null"> · AL {{ level }}</template>
+        <WChip active>
+          <span data-woke-wickerman-tier>{{ TIER_NAME[levelTierLabel(level)] }}<template v-if="level != null"> · AL {{ level }}</template></span>
           <WInfo :text="TIER_HELP" />
         </WChip>
         <span class="ml-auto w-dim w-num text-xs">{{ rows.length }}</span>

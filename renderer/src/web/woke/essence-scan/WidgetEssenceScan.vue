@@ -53,7 +53,7 @@
         <div :class="[$style.card, $style[current.rated.verdict], { [$style.big]: current.bigValue }]" :style="cardStyle">
           <div class="flex items-center gap-2">
             <VerdictTag :verdict="current.rated.verdict" />
-            <span class="flex-1 w-dim text-xs w-trunc">{{ current.bigValue ? 'worth opening' : '' }}</span>
+            <span class="flex-1 w-dim text-xs w-trunc">{{ current.bigValue && current.rated.verdict === 'open' ? 'worth opening' : '' }}</span>
             <WPrice :chaos="current.rated.totalChaos || null" :divine="divine" class="w-accent font-semibold" />
           </div>
           <div v-for="(r, i) in current.rated.rows" :key="i" :class="$style.erow">
@@ -71,7 +71,8 @@
             <span :class="[$style.gain, current.rated.estimate.bestGain >= 0 ? 'w-up' : 'w-down']"><WPriceText :text="signed(current.rated.estimate.bestGain)" /></span>
           </div>
           <div v-for="sp in current.rated.specials" :key="sp.name" :class="$style.erow" style="font-size: var(--w-fs-sm);">
-            <span v-item-tip="{ name: sp.name, type: 'Essence' }" :class="[$style.flagged, $style.art]"><WIcon :item="sp.name" title="" fallback="fas fa-flask" />{{ sp.name.replace('Essence of ', '') }}</span>
+            <!-- A Vaal outcome, not an essence it holds: Vaal Orb → its art and name. -->
+            <span :class="$style.art" title="What a Vaal Orb can turn a flagged essence into" data-ess-vaal-outcome><WIcon currency="Vaal Orb" title="" /><span class="w-faint">→</span><span v-item-tip="{ name: sp.name, type: 'Essence' }" :class="[$style.flagged, $style.art]"><WIcon :item="sp.name" title="" fallback="fas fa-flask" />{{ sp.name.replace('Essence of ', '') }}</span></span>
             <WPrice :chaos="sp.chaos" :divine="divine" />
           </div>
           <div v-if="!hasPrices" class="w-faint" style="font-size: var(--w-fs-xs);">Waiting for poe.ninja prices.</div>

@@ -1,13 +1,13 @@
 <template>
   <div :class="$style.flip">
     <div :class="$style.top">
-      <span :class="$style.label">Harvest swap</span>
+      <span :class="$style.label" data-woke-swap-head>{{ swapPanelName(swap.candidates.value.map(c => c.family)) }}</span>
       <w-button size="sm" :disabled="anyLoading" @click="swap.runAll()">Check all ({{ swap.candidates.value.length }} {{ swap.candidates.value.length === 1 ? 'search' : 'searches' }})</w-button>
     </div>
     <div v-for="cand of swap.candidates.value" :key="cand.filter.statRef" :class="$style.block">
       <div :class="$style.title">
-        <span v-mod-tip="{ head: 'Mod', text: modLine(cand), notes: [`Harvest swap: ${cand.family.label}`] }">{{ modLine(cand) }}</span>
-        <span class="w-faint">{{ cand.family.label }}</span>
+        <span v-mod-tip="{ head: 'Mod', text: modLine(cand), notes: [`${swapCraftName(cand.family)}: ${swapWhat(cand.family)}`] }">{{ modLine(cand) }}</span>
+        <span class="w-faint">{{ swapWhat(cand.family) }}</span>
       </div>
       <template v-if="runOf(cand)?.state === 'done'">
         <div :class="$style.table">
@@ -55,7 +55,7 @@ import { WButton, WPrice, WPriceText } from '../ui'
 import { formatChaos, formatSigned } from '../ui/format'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import { usePoeninja } from '@/web/background/Prices'
-import { KEY_LABEL } from './families'
+import { KEY_LABEL, swapCraftName, swapPanelName, swapWhat } from './families'
 import { MIN_LISTINGS } from './search'
 import type { SwapCandidate } from './detect'
 import type { SwapController } from './useSwap'

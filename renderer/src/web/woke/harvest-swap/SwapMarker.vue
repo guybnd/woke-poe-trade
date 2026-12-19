@@ -2,8 +2,8 @@
   <ui-popover v-if="cand" trigger="click" placement="bottom-end" boundary="#price-window">
     <template #target>
       <button type="button" :class="[$style.marker, { [$style.dim]: !swap!.cheap(cand), [$style.on]: running }]"
-        :aria-label="cand.family.random ? `Genteel's Ducat` : 'Harvest swap'" data-woke-swap-marker
-        :title="`${cand.family.random ? `Genteel's Ducat` : 'Harvest swap'}: ${cand.family.label}`">
+        :aria-label="swapCraftName(cand.family)" data-woke-swap-marker
+        :title="`${swapCraftName(cand.family)}: ${swapWhat(cand.family)}`">
         <svg :class="$style.icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
           <path d="M1 4h9M7.5 1.5 10 4 7.5 6.5M11 8H2M4.5 5.5 2 8l2.5 2.5" />
         </svg>
@@ -11,7 +11,7 @@
     </template>
     <template #content>
       <div :class="$style.card">
-        <div :class="$style.head">{{ cand.family.random ? "Genteel's Ducat" : 'Harvest swap' }} · {{ cand.family.label }}</div>
+        <div :class="$style.head">{{ swapCraftName(cand.family) }} · {{ swapWhat(cand.family) }}</div>
         <div :class="$style.rows">
           <div v-for="t of cand.targets" :key="t" :class="$style.row">
             <span>{{ KEY_LABEL[cand.from] }} → {{ KEY_LABEL[t] }}</span>
@@ -40,7 +40,7 @@ import UiPopover from '@/web/ui/Popover.vue'
 import { WChip } from '../ui'
 import { formatPrice } from '../ui/format'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { KEY_LABEL, swapCostText } from './families'
+import { KEY_LABEL, swapCostText, swapCraftName, swapWhat } from './families'
 import { useSwap } from './useSwap'
 
 // The drawn swap icon next to a mod a swap can change. Its buttons pick what that mod is
