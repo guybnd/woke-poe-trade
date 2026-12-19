@@ -78,6 +78,7 @@ describe('ring mods', () => {
     const rows = card.sections[0].table!.rows.map(r => r.cells.map(String))
     expect(new Set(rows.map(r => r[0]))).toEqual(new Set(['Caster', 'Minion']))
     expect(rows.some(r => /Mana Flask/.test(r[1]))).toBe(true)
+    expect(slotModsLookup('poe2', p2file)('ring genesis tree mods', ctx)[0].id).toBe('slot-mods:Rings:genesis')
   })
   it('PoE 1: "boots mods" merges the str/dex/int kinds; no Vaal chip', () => {
     const [card] = slotModsLookup('poe1', p1file)('boots mods', ctx)

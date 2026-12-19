@@ -373,7 +373,7 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     }
     for (const [tag, p] of Object.entries(GENESIS)) {
       if (!p.classes.includes(def.cls)) continue
-      const own = all.filter(m => domains.has(m.domain) && affix(m) && !rolls(m) && tagSets.some(t => spawn(m, new Set([...t.tags, tag])) > 0)).map(m => row(m)).filter(Boolean)
+      const own = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && !rolls(m) && tagSets.some(t => spawn(m, new Set([...t.tags, tag])) > 0)).map(m => row(m)).filter(Boolean)
       addTiers(own, ladder, wording)
       for (const r of own) pools.push([...r, words.id(p.name)])
     }

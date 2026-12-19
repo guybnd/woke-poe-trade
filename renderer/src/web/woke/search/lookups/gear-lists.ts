@@ -89,7 +89,7 @@ export function baseListLookup (bases: readonly CraftBase[], uniques: readonly U
 
 // ---- slot mods ----
 type Source = 'rolls' | 'essence' | 'alloys' | 'desecrated' | 'runes' | 'genesis'
-const SOURCE_WORDS: Array<[Source, RegExp]> = [['essence', /^essences?$/], ['alloys', /^alloys?$/], ['desecrated', /^(desecrated|desecration|abyss(al)?)$/], ['runes', /^(runes?|rune pools?|unlocked)$/], ['genesis', /^(genesis|genesis tree|birthed|wombgifts?)$/]]
+const SOURCE_WORDS: Array<[Source, RegExp]> = [['essence', /^essences?$/], ['alloys', /^alloys?$/], ['desecrated', /^(desecrated|desecration|abyss(al)?)$/], ['runes', /^(runes?|rune pools?|unlocked)$/], ['genesis', /^(genesis|birthed|wombgifts?)$/]]
 const MODS = /^(?:(.+?) (?:mods?|modifiers?|affix(?:es)?|mod pool)|(?:mods?|modifiers?|affix(?:es)?) (?:for |on |of )?(.+))$/
 const SOURCE_LABEL: Record<Source, string> = { rolls: 'Rolls', essence: 'Essence', alloys: 'Alloys', desecrated: 'Desecrated', runes: 'Runes', genesis: 'Genesis Tree' }
 
@@ -134,7 +134,8 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
     const q = norm(query)
     const m = MODS.exec(q)
     if (!m) return []
-    let words = (m[1] ?? m[2]).split(' ')
+    // "genesis tree" is one source word.
+    let words = (m[1] ?? m[2]).replace(/\bgenesis tree\b/, 'genesis').split(' ')
     let source: Source = 'rolls'
     const named = words.findIndex(w => SOURCE_WORDS.some(([, re]) => re.test(w)))
     if (named >= 0) {
