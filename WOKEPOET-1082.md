@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1082
 title: 'Craft (PoE 2): show alloys and their mods'
-status: In Progress
+status: Done
 priority: Medium
 effort: S
 assignee: unassigned
@@ -21,7 +21,30 @@ history:
     date: '2026-12-19T09:17:05.337Z'
     comment: Updated implementation link.
     id: a-2026-12-19t09-17-05-337z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1718 (3da18f558): PoE 2's 13 alloys are in Craft. They
+      appear as a row under the essence grid and as Alloy mod rows. A held alloy
+      swaps a random mod on a Rare item. Ctrl+Space has a "<slot> alloy mods"
+      chip. Open: the game's rules for alloys (whether the one-essence-mod limit
+      and the Crystallisation omens apply to them).
+    date: '2026-12-19T09:41:33.889Z'
+    completionComment: true
+    id: c-2026-12-19t09-41-33-889z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-19T09:41:33.890Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T09:41:35.508Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1718'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Craft left PoE 2's 13 alloys out (the mod table build kept only "Essence" rows from the game's essence table). Add them: a row under the essence grid, "Alloy" mod rows, held alloys swap a random mod on a Rare item.
 
