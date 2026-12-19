@@ -11,9 +11,10 @@
       </WToggle>
       <span class="w-dim text-xs">{{ doc ? `Read ${agoPhrase(doc.readAt)}` : 'Not read yet' }}</span>
     </section>
-  <WEmpty v-if="!doc" icon="fas fa-store">
-    <template v-if="poe2">{{ poe2Running ? 'Reading your public tabs…' : 'Nothing synced yet. Press Sync now: items with a price note in your public tabs show here.' }}</template>
-    <template v-else>{{ reading ? 'Reading your Faustus listings…' : 'Press Refresh to read your Faustus listings (one trade search).' }}</template>
+  <ReadProgress v-if="!doc && (poe2 ? poe2Running : reading)" :label="poe2 ? 'Reading your public tabs' : 'Reading your Faustus listings'" />
+  <WEmpty v-else-if="!doc" icon="fas fa-store">
+    {{ poe2 ? 'Nothing synced yet' : 'Not read yet' }}
+    <template #actions><WButton size="sm" icon="fas fa-sync-alt" :title="poe2 ? 'Items with a price note in your public tabs show here' : 'One trade search on your account'" data-listed-empty-refresh @click="emit('refresh')">{{ poe2 ? 'Sync now' : 'Refresh' }}</WButton></template>
   </WEmpty>
   <template v-else>
     <section :class="$style.head">
@@ -104,6 +105,7 @@ import WTableKeys from '../ui/WTableKeys.vue'
 import { useTableSearch, vTableKeys } from '../ui/table-keys'
 import { WButton, WChip, WEmpty, WLineActs, WPrice, WPriceText, WToggle, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
+import ReadProgress from './ReadProgress.vue'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { lineOutDoc, loadLineOut, outIdsOf, setLineOut } from './line-out-store'
 import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
@@ -128,7 +130,7 @@ import type { PendingRow } from './pending'
 // `poe2`: PoE 2's listings, the public-tab items with a price note (stash
 // sync, poe2-stash-store.ts feeds pending-store), not a Faustus read.
 const props = defineProps<{ wmId: number, league: string, divine: number | null, staleDays?: number, auto: boolean, poe2?: boolean }>()
-const emit = defineEmits<{ 'stale-days': [d: number], 'auto': [on: boolean] }>()
+const emit = defineEmits<{ 'stale-days': [d: number], 'auto': [on: boolean], 'refresh': [] }>()
 
 watch(() => props.league, (l) => { loadPending(l).catch(() => {}); loadCheapest(l); loadLineOut(l).catch(() => {}) }, { immediate: true })
 

@@ -13,9 +13,13 @@
     <WPanel v-if="started" size-key="net-worth" :title="config.wmTitle || 'Net worth'" icon="divine" width="40rem" max-height="85vh"
       :hotkey="config.hotkey" :busy="salesReading || stashRunning" :stale="!!shownError">
       <template #actions>
-        <WSegmented v-if="stashOn" :model-value="view" :options="VIEWS" title="Your public tabs, the items you priced in them, or your sales" data-poe2-view @update:model-value="config.poe2View = $event as 'stash' | 'listed' | 'sales'" />
         <WButton v-if="view !== 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
         <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+      </template>
+      <!-- PoE 1's window tabs, its names and order (polish pick A): Holdings is
+           the public tabs' view. -->
+      <template v-if="stashOn" #tabs>
+        <WTabs :model-value="view" :options="VIEWS" data-poe2-view @update:model-value="config.poe2View = $event as 'stash' | 'listed' | 'sales'" />
       </template>
       <template v-if="shownError" #banner>
         <WBanner :tone="shownError.kind === 'rate-limited' || shownError.kind === 'busy' ? 'warn' : 'error'">{{ view !== 'sales' ? stashErrorLine : errorLine }}</WBanner>
@@ -23,14 +27,14 @@
       <div :class="$style.body">
         <WEmpty v-if="!league" icon="fas fa-coins">Pick a league under Settings › Game & league.</WEmpty>
         <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
-        <Poe2StashView v-else-if="view === 'stash'" :divine="divine" :config="config" :nw="nw" @view="config.poe2View = $event">
+        <Poe2StashView v-else-if="view === 'stash'" :divine="divine" :config="config" :nw="nw" :can-sync="!stashRunning && !coolingDown && !!league" @view="config.poe2View = $event" @sync="syncNow">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
         </Poe2StashView>
         <ListedView v-else-if="view === 'listed'" poe2 :wm-id="config.wmId" :league="league ?? ''" :divine="divine" :stale-days="config.staleDays" :auto="false"
-          @stale-days="config.staleDays = $event" />
-        <SalesView v-else :divine="divine" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event">
+          @stale-days="config.staleDays = $event" @refresh="syncNow" />
+        <SalesView v-else :divine="divine" @refresh="refresh" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show sales in divines or exalts" data-sales-unit @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
           </template>
@@ -40,14 +44,15 @@
           <WButton size="sm" icon="fas fa-cog" data-poe2-sync-hint-open @click="openSettingsPage(wm, 'Net worth')">Turn on stash sync</WButton>
         </div>
         <AllowanceMeter v-if="league" variant="meter" :league="league" data-goto-spot="trade-allowance" />
-        <div class="w-dim text-xs" :class="$style.foot">
+        <!-- PoE 1's footer: a cue, then how fresh it is (polish pick A). -->
+        <div :class="$style.foot">
           <template v-if="view !== 'sales'">
-            <span data-poe2-stash-read>{{ stashReadLine }}</span>
-            <span>poe.ninja · {{ ninjaAge }}</span>
+            <FootCue icon="fas fa-globe" text="Public tabs" tip="Read from the trade site: only public tabs, synced hourly" />
+            <ReadAge what="Public tabs" :at="poe2Stash?.readAt" :reading="stashRunning" :ninja-at="ninja.updatedAt.value" data-poe2-stash-read />
           </template>
           <template v-else>
-            <span>pathofexile.com sends your last 100 sales; older ones stay here once read</span>
-            <span><template v-if="readLine">Sales {{ readLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+            <FootCue icon="fas fa-info-circle" text="Last 100 sales" tip="pathofexile.com sends your last 100 sales; older ones stay here once read" />
+            <ReadAge what="Sales" :at="salesReply?.readAt" :reading="salesReading" :ninja-at="ninja.updatedAt.value" />
           </template>
         </div>
       </div>
@@ -83,7 +88,7 @@ import Widget from '@/web/overlay/Widget.vue'
 import DockItem from '../dock/DockItem.vue'
 import { hideWhilePlaying, openSettingsPage } from '../dock/dock'
 import { popupAnchor } from '../ui/window-anchor'
-import { WBanner, WButton, WEmpty, WPanel } from '../ui'
+import { WBanner, WButton, WEmpty, WPanel, WTabs } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
 import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
@@ -95,8 +100,11 @@ import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from '
 import { parseHotkeyTarget } from './widget'
 import { useSaleLines } from './sale-lines'
 import { useGoto } from '../tab-bar/goto'
+import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { askPoe2StashOn, loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
+import FootCue from './FootCue.vue'
+import ReadAge from './ReadAge.vue'
 import { usePoe2Ledger } from './poe2-ledger-store'
 import ListedView from './ListedView.vue'
 import AllowanceMeter from '../trade-allowance/AllowanceMeter.vue'
@@ -154,7 +162,8 @@ const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMi
 
 // Stash sync (experimental, Settings › Modules › Economy): Stash and Sales views.
 const stashOn = computed(() => poe2StashOn.value === true)
-const VIEWS = [{ value: 'stash', label: 'Stash' }, { value: 'listed', label: 'Listed' }, { value: 'sales', label: 'Sales' }]
+// PoE 1's labels and order (GOTO_TARGETS); PoE 2 has no Runs.
+const VIEWS = (['holdings', 'sales', 'listed'] as const).map(id => ({ value: id === 'holdings' ? 'stash' : id, label: GOTO_TARGETS['woke-net-worth'][id] }))
 const view = computed(() => stashOn.value ? (props.config.poe2View ?? 'stash') : 'sales')
 const stashRunning = computed(() => poe2Stash.value?.running === true)
 // Asked again when the switch turns on (Settings), so the view fills.
@@ -179,11 +188,6 @@ const stashErrorLine = computed(() => {
   if (!e) return ''
   if (e.kind === 'rate-limited' && e.retryAt) return `The trade site asked to slow down. The next sync can start in ${Math.max(1, Math.ceil((e.retryAt - nowMinute.value) / 60_000))} min.`
   return e.message
-})
-const stashReadLine = computed(() => {
-  const r = poe2Stash.value
-  if (r?.running) return 'Reading from the trade site…'
-  return r?.readAt ? `Read ${agoPhrase(r.readAt)} from the trade site` : 'Not read yet'
 })
 // Listed needs stash sync: without it, Show me opens the Settings page that
 // turns it on.
@@ -220,7 +224,6 @@ const readLine = computed(() => {
   const at = salesReply.value?.readAt
   return at ? `read ${agoPhrase(at)}` : ''
 })
-const ninjaAge = computed(() => ninja.updatedAt.value ? agoPhrase(ninja.updatedAt.value) : 'loading')
 
 function refresh () {
   loadSales(league.value, 'manual').catch(() => {})
@@ -243,5 +246,5 @@ onUnmounted(() => { hotkeys.abort() })
 .body { display: flex; flex-direction: column; }
 .card { padding: 6px var(--w-pad); }
 .hint { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s2); margin: 4px var(--w-pad); padding: 6px 10px; font-size: var(--w-fs-sm); color: var(--w-dim); border: 1px dashed var(--w-line); border-radius: var(--w-r-md); }
-.foot { display: flex; justify-content: space-between; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
 </style>
