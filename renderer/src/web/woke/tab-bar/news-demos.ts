@@ -289,6 +289,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // Onslaught, a PoE 2 gem with tabs.
   'tooltip-inspect': { search: "Kongor's Undying Rage" },
   'tooltip-inspect-poe2': { search: 'Earthshatter' },
+  // Coloured words and an essence's gear groups as tags (Guy's tooltip colour picks).
+  'tooltip-word-colours': { search: 'Deafening Essence of Greed' },
+  'tooltip-word-colours-poe2': { search: 'Perfect Essence of Flames' },
   // A Breach unique and its blessed upgrade.
   'price-check-related-upgrades': { check: { name: "Xoph's Inception", rarity: 'unique' }, spot: 'related' },
   // A unique with two Foulborn kinds and a Vestigial mod.

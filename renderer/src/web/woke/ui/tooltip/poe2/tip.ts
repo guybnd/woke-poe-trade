@@ -20,6 +20,7 @@ import type { TipBaseUnique } from '../tooltip'
 import { topTierLinesOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
 import { poe2GemTip } from './gem-tip'
+import { poe2SlotLine, poe2SlotLines } from '../gear-groups'
 // The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
 export { poe2GemTip }
 
@@ -62,10 +63,12 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
     name,
     frame: 'currency',
     sections: present([
-      (s.stats ?? []).map(t => line(t, 'mod')),
-      augment ? augment.stats.map(t => line(t, 'mod')) : [],
-      augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => line(t, 'mod'))] : [],
-      s.text ? [line(s.text, 'text')] : [],
+      // A gear group before a line ("Daggers: ...") as a tag (gear-groups.ts, Guy's pick 5C).
+      (s.stats ?? []).map(t => poe2SlotLine(t, 'mod')),
+      augment ? augment.stats.map(t => poe2SlotLine(t, 'mod')) : [],
+      augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => poe2SlotLine(t, 'mod'))] : [],
+      // An essence's groups run into one paragraph: one line per group.
+      s.text ? poe2SlotLines(s.text, 'text') : [],
       s.help ? [line(s.help, 'help')] : []
     ])
   }

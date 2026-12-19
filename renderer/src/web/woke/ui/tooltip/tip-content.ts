@@ -4,10 +4,11 @@
 // the result, item-tip.ts loads the data and adds the price.
 import { dataUniqueName } from '../../shared/item-identity'
 
-export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'help' | 'gem' | 'desc' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card'
+export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'help' | 'gem' | 'desc' | 'flavour' | 'corrupted' | 'mutated' | 'unique' | 'rare' | 'currency' | 'card' | 'slot'
 // `item`: the part names an item, whose tooltip it shows where it's hoverable
 // (TipInline.vue).
-export interface TipPart { text: string, tone: TipTone, item?: string }
+// `tags`: a 'slot' part's gear groups, drawn as framed tags with art (gear-groups.ts).
+export interface TipPart { text: string, tone: TipTone, item?: string, tags?: Array<[label: string, art?: string]> }
 export type TipLine = TipPart[]
 export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'quest' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 

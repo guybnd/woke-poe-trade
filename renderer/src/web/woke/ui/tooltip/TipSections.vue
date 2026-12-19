@@ -10,7 +10,7 @@
       >{{ t.name }}</button>
     </div>
     <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l">
-      <span v-for="(p, i) in line" :key="i" v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span>
+      <template v-for="(p, i) in line" :key="i"><span v-if="p.tags" :class="$style.tags" :data-tip-tags="p.text"><span v-for="([label, art], k) in p.tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span v-else v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span></template>
       <!-- The level's own control, by its line (TipInline.vue's wheel box). -->
       <slot v-if="line[0]?.tone === 'label' && line[0].text === 'Level: '" name="level" />
     </div>
@@ -24,6 +24,7 @@
 import { ref, watch } from 'vue'
 import type { TipLine, TipModel } from './tip-content'
 import KwText from './KwText.vue'
+import WIcon from '../WIcon.vue'
 import { vItemTip } from './item-tip'
 
 const props = defineProps<{
@@ -66,6 +67,17 @@ function onTab (line: TipLine): TipLine {
 }
 .tabOn { color: var(--tt-tab-on, #fff); border-color: var(--tt-tab-edge-on, rgba(var(--tip-rgb, 200, 200, 200), 0.8)); background: var(--tt-tab-bg, rgba(var(--tip-rgb, 200, 200, 200), 0.18)); }
 .left { text-align: left; }
+/* A gear group an essence or rune names ("Bow", "Gloves"): a small framed tag with its art (Guy's pick 5C, 2026-12-19). */
+.tags { display: inline; }
+.tag {
+  display: inline-flex; align-items: center; gap: 3px; vertical-align: 1px;
+  margin: 0 3px 1px 0; padding: 0 5px 0 2px;
+  font-family: var(--tt-tag-font, FontinSmallCaps, Fontin, serif); font-size: var(--w-fs-sm); line-height: 1.35; white-space: nowrap;
+  color: var(--tt-label, var(--w-faint));
+  background: rgba(var(--tip-rgb, 200, 200, 200), 0.08);
+  border: 1px solid rgba(var(--tip-rgb, 200, 200, 200), 0.3);
+  border-radius: 2px;
+}
 .t-label { color: var(--tt-label, var(--w-faint)); }
 .t-faint { color: var(--tt-faint, var(--w-faint)); }
 .t-value { color: var(--tt-value, #fff); }

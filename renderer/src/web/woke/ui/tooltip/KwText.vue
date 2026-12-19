@@ -2,22 +2,26 @@
   <template v-for="(p, i) in pieces" :key="i">
     <span
       v-if="p.kw && p.kw !== self"
-      :class="$style.kw"
+      :class="[$style.kw, { 'w-ele': BUFFS.has(p.kw) }]"
+      :data-ele="BUFFS.has(p.kw) ? 'buff' : undefined"
       data-keyword
       :data-kw="p.kw"
       @mouseenter="enter($event, p.kw)"
       @mousedown="press($event, p.kw)"
-    >{{ p.text }}</span>
-    <template v-else>{{ p.text }}</template>
+    ><template v-if="BUFFS.has(p.kw)">{{ p.text }}</template><WordText v-else :text="p.text" /></span>
+    <WordText v-else :text="p.text" />
   </template>
 </template>
 
 <script setup lang="ts">
-// A tooltip line with the game's keywords underlined (keywords.ts). While the
+// A tooltip line with the game's keywords underlined (keywords.ts), buffs and
+// conditions among them in gold, and its damage, Life/Mana/ES and ailment
+// words and rolled numbers coloured (WordText.vue; Guy's picks 2026-12-19). While the
 // tooltip is pinned (Alt), or drawn in a panel (live), hovering one opens its
 // keyword tooltip.
 import { computed } from 'vue'
-import { keywords } from './keywords'
+import { BUFFS, keywords } from './keywords'
+import WordText from './WordText.vue'
 import { holdKeyword, keywordHeld, openKeyword } from './keyword-stack'
 import { altHeld, tipPinned } from './tooltip'
 

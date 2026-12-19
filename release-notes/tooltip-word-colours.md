@@ -1,0 +1,1 @@
+- Tooltips: damage types, Life, Mana, Energy Shield and ailments are now coloured everywhere item text shows (tooltips, price check, Ctrl+Space), buff keywords like Onslaught are gold, a rolled number stands out from its range, and essences and runes show the gear they work on as small tags with art. PoE 1 and PoE 2.

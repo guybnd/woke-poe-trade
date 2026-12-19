@@ -2,6 +2,7 @@
 // tooltip audit, 2026-11-25), from tips/essences.json (scripts/
 // build-essence-data.mjs, from the game's own files). Pure.
 import type { TipLine, TipPart } from './tip-content'
+import { poe1Tags, tagPart } from './gear-groups'
 
 const part = (text: string, tone: TipPart['tone']): TipPart => ({ text, tone })
 
@@ -30,6 +31,7 @@ export function essenceSections (groups: Array<[string[], string[]]> | undefined
   if (!groups?.length) return []
   return [[
     [part('Forces one of these, by slot:', 'label')],
-    ...groups.map(([slots, lines]): TipLine => [part(`${slotLabel(slots)}: `, 'label'), part(lines.join(', '), 'mod')])
+    // The slot words as tags with art (gear-groups.ts, Guy's pick 5C).
+    ...groups.map(([slots, lines]): TipLine => { const label = slotLabel(slots); return [tagPart(poe1Tags(label), `${label}: `), part(lines.join(', '), 'mod')] })
   ]]
 }

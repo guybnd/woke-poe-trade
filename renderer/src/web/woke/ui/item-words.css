@@ -1,0 +1,35 @@
+/* Colours for the words that carry meaning in item text (Guy's tooltip colour
+ * picks, 2026-12-19, WOKEPOET-1076): damage types, Life, Mana and Energy
+ * Shield, and ailments in full colour wherever mod text shows (tooltips,
+ * keyword tooltips, price check, Ctrl+Space; Craft reads the same tokens).
+ * The words come from element-words.ts and KwText.vue. Both games. */
+:root {
+  --w-word-fire: #e05a3a;
+  --w-word-cold: #5aa8e8;
+  --w-word-lightning: #e8c84a;
+  --w-word-chaos: #c060c8;
+  --w-word-physical: #c8c0b0;
+  --w-word-life: #e0605a;
+  --w-word-mana: #6e8ef0;
+  --w-word-es: #78c8d0;
+  --w-word-poison: #7cc060;
+  --w-word-bleed: #d0584a;
+  /* Keywords for buffs and conditions (Onslaught, Unlucky, Low Life). */
+  --w-word-buff: #e2c77e;
+}
+.w-ele { color: var(--w-ele, inherit); }
+.w-ele[data-ele="fire"] { --w-ele: var(--w-word-fire); }
+.w-ele[data-ele="cold"] { --w-ele: var(--w-word-cold); }
+.w-ele[data-ele="lightning"] { --w-ele: var(--w-word-lightning); }
+.w-ele[data-ele="chaos"] { --w-ele: var(--w-word-chaos); }
+.w-ele[data-ele="physical"] { --w-ele: var(--w-word-physical); }
+.w-ele[data-ele="life"] { --w-ele: var(--w-word-life); }
+.w-ele[data-ele="mana"] { --w-ele: var(--w-word-mana); }
+.w-ele[data-ele="es"] { --w-ele: var(--w-word-es); }
+.w-ele[data-ele="poison"] { --w-ele: var(--w-word-poison); }
+.w-ele[data-ele="bleed"] { --w-ele: var(--w-word-bleed); }
+.w-ele[data-ele="buff"] { --w-ele: var(--w-word-buff); }
+
+/* A rolled number in white, its range behind it, faded toward the line's colour. */
+.w-roll { color: #fff; }
+.w-roll-of { color: color-mix(in srgb, currentColor 55%, transparent); }

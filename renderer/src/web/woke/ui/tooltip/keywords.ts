@@ -87,3 +87,12 @@ export function loadKeywords (): void {
     .then((f) => { if (asked === file) keywords.value = keywordsFrom(f) })
     .catch((e) => { console.warn('[tip] keywords', e); if (asked === file) asked = null })
 }
+
+/** Keywords for buffs and conditions, drawn in gold (Guy's tooltip colour
+ * picks, 2026-12-19). Ailments take their element's colour through their
+ * words (element-words.ts); other keywords keep the plain underline. Ids of
+ * both games' files. */
+export const BUFFS: ReadonlySet<string> = new Set([
+  'Onslaught', 'ArcaneSurge', 'Tailwind', 'Rage', 'Lucky', 'Unlucky', 'LowLife',
+  'Surge', 'StormSurge', 'Empowered', 'EmpoweredSpell', 'Intangibility', 'Toughness'
+])
