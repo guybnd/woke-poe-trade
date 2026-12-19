@@ -17,7 +17,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const panel = overlay.widget('woke-scarab-flip')
     const row = panel.locator('[data-sell-row] [data-item-tip]').first()
     await expect(row).toBeVisible({ timeout: 20_000 })
-    const name = (await row.innerText()).trim()
+    let name = (await row.innerText()).trim()
     const r = (await row.boundingBox())!
     // The panel's box: its widget element may draw none itself (display: contents).
     const p = await panel.evaluate((el) => {
@@ -41,7 +41,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     // Out past the panel's edge: the ghost turns gold, letting go pins it there.
     const dropX = p.x + p.width + 120 < vw ? p.x + p.width + 120 : Math.max(20, p.x - 200)
     const dropY = p.y + 40
+    // The rows can re-sort once every price is in: take the name of the row
+    // under the pointer now, as the drag starts.
     await page.mouse.move(r.x + 20, r.y + r.height / 2)
+    name = await page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('[data-item-tip]') as HTMLElement | null)?.innerText.trim() ?? '', [r.x + 20, r.y + r.height / 2])
     await page.mouse.down()
     await page.mouse.move(dropX, dropY, { steps: 12 })
     await expect(page.locator('[data-pin-ghost]')).toHaveAttribute('data-out', '')
