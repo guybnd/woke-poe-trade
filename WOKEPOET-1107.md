@@ -10,7 +10,7 @@ assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -37,6 +37,15 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T17:33:46.014Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T18:06:52.939Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1744 open with all 12
+      picks built. Local checks pass with PoE closed: lint, types, 2577 unit
+      tests, 44 fake-game e2e in PoE 1 and PoE 2. 11 findings from the
+      adversarial review are fixed. CI and the master before-shots are running.
+    id: a-2026-12-19t18-06-52-939z
 needsAction: null
 ---
 > **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
