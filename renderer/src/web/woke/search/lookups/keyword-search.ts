@@ -93,7 +93,8 @@ export const indexTick = shallowRef(0)
 const SLICE = 200
 const pending = new WeakMap<Keywords, WeakSet<readonly KeywordThing[]>>()
 export function mentionsLater (kw: Keywords, things: readonly KeywordThing[]): Map<string, Mention[]> | null {
-  void indexTick.value
+  // Read the tick, so the results run again once an index is in.
+  if (indexTick.value < 0) return null
   const perKw = perKwOf(kw)
   const had = perKw.get(things)
   if (had) return had
