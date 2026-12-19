@@ -15,6 +15,9 @@ export type LoadEvent =
   { type: 'start' } |
   { type: 'stop' } |
   { type: 'finish' } |
+  // dom-ready: the page's text is there, though images and ads still load, so
+  // the grey bars drop while the gold bar keeps running.
+  { type: 'ready' } |
   // did-fail-load: errorCode -3 is a load that was cut short by another one
   // (a redirect, a click), not a failure; a frame inside the page failing
   // leaves the page itself fine.
@@ -26,6 +29,8 @@ export function nextLoad (s: LoadState, e: LoadEvent): LoadState {
   switch (e.type) {
     case 'start':
       return { phase: 'loading', painted: s.phase === 'failed' ? false : s.painted }
+    case 'ready':
+      return s.phase === 'loading' ? { phase: 'loading', painted: true } : s
     case 'finish':
       return s.phase === 'failed' ? s : { phase: 'loaded', painted: true }
     case 'stop':

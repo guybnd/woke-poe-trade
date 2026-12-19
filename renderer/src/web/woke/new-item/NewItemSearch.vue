@@ -11,8 +11,8 @@
     <!-- A new transfigured gem: the trade site can't find it by this name, so no search. -->
     <template v-if="query.transfigured" />
     <WSkeleton v-else-if="state === 'loading'" :rows="3" />
-    <WBanner v-else-if="state === 'error'" :title="error" data-new-item-error>
-      Trade search failed
+    <WBanner v-else-if="state === 'error'" data-new-item-error>
+      Trade search failed: {{ error }}
       <template #actions>
         <WButton size="sm" icon="fas fa-redo" @click="search">Try again</WButton>
       </template>

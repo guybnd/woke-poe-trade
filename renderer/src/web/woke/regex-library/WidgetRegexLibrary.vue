@@ -46,8 +46,8 @@
           <!-- Every row ends in the same key slot: its hotkey, or "+ key" on the hovered row. -->
           <span v-if="config.enableHotkeys" :class="$style.keySlot">
             <WKbd v-if="entry.hotkey" :keys="entry.hotkey" />
-            <span v-else class="w-kbd" :class="$style.addKey" data-qa="regex-add-key"
-              title="Give it a hotkey: press it in game and the string goes into the stash search" @click.stop="edit(entry)">+ key</span>
+            <button v-else type="button" class="w-kbd" :class="$style.addKey" data-qa="regex-add-key"
+              title="Give it a hotkey: press it in game and the string goes into the stash search" @click.stop="edit(entry)">+ key</button>
           </span>
         </template>
         <template #sub="{ item: entry }">
@@ -443,7 +443,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .keySlot { flex: none; margin-left: auto; min-width: 3.4rem; display: inline-flex; justify-content: flex-end; }
 /* "+ key": in the slot on the hovered or focused row only; it never moves the row. */
 .addKey {
-  visibility: hidden; cursor: pointer; color: var(--w-dim);
+  visibility: hidden; cursor: pointer; color: var(--w-dim); background: transparent;
   font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: calc(14px * var(--w-text-scale, 1));
   padding: 0 5px; border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); white-space: nowrap;
 }

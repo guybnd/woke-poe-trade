@@ -135,6 +135,7 @@ function setView (t: PanelTab, el: unknown) {
   view.addEventListener('did-start-loading', () => onLoad(t, { type: 'start' }))
   view.addEventListener('did-stop-loading', () => onLoad(t, { type: 'stop' }))
   view.addEventListener('did-finish-load', () => onLoad(t, { type: 'finish' }))
+  view.addEventListener('dom-ready', () => onLoad(t, { type: 'ready' }))
   view.addEventListener('did-fail-load', (e) => {
     const { errorCode, isMainFrame } = e as Event & { errorCode: number, isMainFrame: boolean }
     onLoad(t, { type: 'fail', errorCode, isMainFrame })

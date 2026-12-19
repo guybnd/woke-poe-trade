@@ -49,6 +49,13 @@ describe('item lookup load state', () => {
     expect(isFailed(run([START, fail(-105, false), FINISH, STOP]))).toBe(false)
   })
 
+  it('the grey bars drop once the page text is there (dom-ready), the bar keeps running', () => {
+    const s = run([START, { type: 'ready' }])
+    expect(showPlaceholder(s)).toBe(false)
+    expect(isLoading(s)).toBe(true)
+    expect(isFailed(run([fail(-106), { type: 'ready' }], s))).toBe(true)
+  })
+
   it('Try again starts over with the grey bars', () => {
     const s = run([START, FINISH, STOP, START, fail(-106), STOP, START])
     expect(isFailed(s)).toBe(false)
