@@ -63,6 +63,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T14:57:58.276Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Follow-up hotfix https://github.com/guybnd/woke-poe-trade/pull/1738
+      (6442484): rail key numbers use var(--w-fs-xs), above the font floor;
+      fixes master's Unit tests (font-floor.test.ts).
+    date: '2026-12-19T15:24:46.126Z'
+    selfAttested: true
+    id: c-2026-12-19t15-24-46-126z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1730'
 needsAction: null
 reviewState: null
