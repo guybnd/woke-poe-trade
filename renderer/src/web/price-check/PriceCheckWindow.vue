@@ -32,8 +32,9 @@
         <div-rate-chip />
         <template #end>
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
-          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
-          <price-style-menu />
+          <!-- Packed right (ml-auto): the bar spreads its buttons, which put Craft under the centred league name. -->
+          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
+          <price-style-menu :class="{ 'ml-auto': !craftText }" />
         </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
