@@ -3,7 +3,7 @@ id: WOKEPOET-1098
 title: >-
   Map mods polish: reward columns, search card, load states, rewards pane, scan
   tiles, PoE 2 cues
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - map-mods
   - ui
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -38,7 +38,49 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-19T14:49:01.349Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-19T15:14:51.029Z'
+    comment: Updated implementation link.
+    id: a-2026-12-19t15-14-51-029z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1737 (squash 5a8aadba6). Map mods polish, all A picks:
+
+      - Number columns under an icon header (PoE 1 Maps, PoE 2 Waystones).
+
+      - One shared stash search card with too-long/trimmed chips and Save; PoE 2
+      can now save to the Regex library.
+
+      - Load failures show Try again in both games.
+
+      - One-line Rewards head, plus the PoE 2 lock chip.
+
+      - PoE 2 tab counts and one Trials chip per row.
+
+      - PoE 1 Scan tiles.
+
+      The Planner is untouched. Tests: map-mods-load-retry.test.ts (fails on
+      master), map-mods-polish.spec.ts (PoE 1 + PoE 2), and the updated
+      bonuses/rewards/scan/trials specs. CI is green, including perf, where row
+      DOM nodes were trimmed to fit the budget.
+    date: '2026-12-19T15:14:55.222Z'
+    completionComment: true
+    id: c-2026-12-19t15-14-55-222z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-19T15:14:55.222Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-19T15:14:56.643Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1737'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's six A picks from the Map mods polish page (2026-12-19). The Planner legend (idea 5) wasn't picked: leave it as it is.
 
