@@ -14,6 +14,17 @@ history:
     user: Agent
     date: '2026-12-19T14:17:57.009Z'
     comment: Created ticket.
+    id: a-2026-12-19t14-17-57-009z
+  - type: comment
+    user: Agent
+    comment: >-
+      Pick page for Guy: https://claude.ai/artifact/3prjEiqB11GZ858chnpodm (1:
+      one view for a unique, Rolls + Socketed; 2: crafting-only runes on a
+      unique: leave out / fold / fade). Open: whether Astrid's Creativity
+      (crafted modifiers) matters on a unique is unchecked.
+    date: '2026-12-19T14:40:17.409Z'
+    selfAttested: true
+    id: c-2026-12-19t14-40-17-409z
 ---
 > **TL;DR:** Guy's idea (19 Dec): on a unique in Craft, show its rolls and its sockets in one view, and leave out runes that only matter for crafting. Mock first.
 

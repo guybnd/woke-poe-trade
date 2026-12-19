@@ -16,6 +16,14 @@ history:
     user: Agent
     date: '2026-12-19T14:17:54.393Z'
     comment: Created ticket.
+    id: a-2026-12-19t14-17-54-393z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:40:18.427Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1730 open; review fixes
+      in; waiting on CI.
+    id: a-2026-12-19t14-40-18-427z
 ---
 > **TL;DR:** Build Guy's 19 Dec Craft polish picks in one PR, PoE 1 + PoE 2.
 
