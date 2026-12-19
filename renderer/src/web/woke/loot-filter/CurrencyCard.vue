@@ -28,7 +28,7 @@
       <WInfo :text="MODE_HELP" />
       <!-- The label parts pop up on hover of the label or its answer only. -->
       <span :class="$style.head" tabindex="0" data-parts-hover data-currency-card-head>
-        <LabelPreview :text="stackN > 1 ? `${stackN}x ${it.name}` : it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
+        <LabelPreview :text="stackN > 1 ? `${stackN}x ${it.name}` : it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, name: it.name, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
         <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
           <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
           <WInfo v-if="allHides" :text="ALL_HELP" />
@@ -311,7 +311,7 @@ const mode = computed(() => edit.value.step === 0 || fixed.value === 0 ? 'off' :
 // Always show at: its price's step (at least Small), or a step you pick.
 const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.step) : 'price')
 function stepCss (n: CStep) {
-  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value, { conds: it.value?.conds })
+  const look = currencyFullLook(n, it.value?.cat ?? '', cfg.value, { conds: it.value?.conds, name: it.value?.name })
   const border = look.border ? cssColour(look.border) : 'transparent'
   return { color: cssColour(look.text ?? DEFAULT_TEXT), background: cssColour(look.background ?? DEFAULT_BG), boxShadow: `inset 0 0 0 1px ${border}`, textShadow: 'none' }
 }
@@ -403,7 +403,7 @@ const cardParts = computed<LabelPart[]>(() => {
   const i = it.value
   if (!i) return []
   if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
-  const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds })
+  const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds, name: i.name })
   const step = CSTEP_NAMES[shown.value]
   const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
   const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
@@ -430,7 +430,7 @@ const rows = computed<Row[]>(() => {
   // The stack each step starts at; while the bias drags, at the dragged price.
   const live = dragging.value ? { chaos: base.value * liveMult.value * sizeCutNow(i, eff.value), full: i.full } : null
   return ([1, 2, 3, 4, 5] as CStep[]).map(s => {
-    const look = currencyFullLook(s, i.cat, cfg.value, { conds: i.conds })
+    const look = currencyFullLook(s, i.cat, cfg.value, { conds: i.conds, name: i.name })
     return {
       step: s,
       at: starts.value[s - 1],
@@ -737,12 +737,12 @@ const secBaseLook = computed(() => {
   const i = it.value
   if (!i) return {}
   const cats = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== i.cat))
-  return currencyFullLook(secStep.value, i.cat, { ...cfg.value, cats }, { conds: i.conds })
+  return currencyFullLook(secStep.value, i.cat, { ...cfg.value, cats }, { conds: i.conds, name: i.name })
 })
 // The step the section look is shown on: the item's, but never Tink (Tink
 // stays Tink) or hidden.
 const secStep = computed<CStep>(() => Math.min(4, Math.max(1, now.value)) as CStep)
-const secAfterLook = computed(() => it.value ? currencyFullLook(secStep.value, it.value.cat, cfg.value, { conds: it.value.conds }) : {})
+const secAfterLook = computed(() => it.value ? currencyFullLook(secStep.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 function setSecLook (p: StylePatch | null) {
   const cat = it.value?.cat
   if (!cat) return
@@ -750,7 +750,7 @@ function setSecLook (p: StylePatch | null) {
   if (p) next[cat] = { ...cfg.value.cats[cat], ...p }
   cfg.value.cats = next
 }
-const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds }) : {})
+const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 // The stack floor: a stack this big or more always shows (1 is Always show).
 const floorN = computed(() => (edit.value.supply ?? 0) > 1 ? edit.value.supply! : 0)
 function floorMenu (e: MouseEvent) {

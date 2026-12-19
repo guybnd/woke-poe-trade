@@ -1596,7 +1596,41 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   }
 }
 
-export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>): StylePatch {
+// PoE 2's Precursor tablets (Guy's picks 2026-12-19, louder tablet drops):
+// each base in its mechanic's colour (the shared mechanic palette), and never
+// quieter than size 40 with a medium map icon and game sound 5 ("Big map").
+// A tablet priced on Decent or Big keeps that step's box, sound and beam, in
+// its mechanic's colour. Tink stays Tink.
+export const TABLET_LOOK: Record<string, { rgb: Rgb, color: string }> = {
+  Breach: { rgb: [176, 92, 255], color: 'Purple' },
+  Ritual: { rgb: [255, 92, 158], color: 'Pink' },
+  Irradiated: { rgb: [240, 210, 60], color: 'Yellow' },
+  Delirium: { rgb: [220, 220, 240], color: 'White' },
+  Expedition: { rgb: [255, 153, 51], color: 'Orange' },
+  Abyss: { rgb: [92, 230, 92], color: 'Green' },
+  Overseer: { rgb: [100, 180, 255], color: 'Blue' },
+  Temple: { rgb: [70, 200, 200], color: 'Cyan' }
+}
+export const TABLET_CAT = 'tablets2'
+export const TABLET_FONT = 40
+export const TABLET_SOUND = { id: '5', volume: 250 }
+export const tabletMechanic = (name: string | undefined): { rgb: Rgb, color: string } | undefined =>
+  name ? TABLET_LOOK[/^(\w+) Tablet$/.exec(name)?.[1] ?? ''] : undefined
+function tabletLook (step: CStep, name: string | undefined, out: StylePatch, own: { sound?: unknown }): void {
+  if (step < 1 || step > 4) return
+  const m = tabletMechanic(name)
+  const col = (a: readonly number[]) => [a[0], a[1], a[2], 255] as [number, number, number, number]
+  out.fontSize = Math.max(out.fontSize ?? readStyle(currencyActions(step)).fontSize ?? 0, TABLET_FONT)
+  const icon = out.icon ?? readStyle(currencyActions(step)).icon
+  out.icon = { size: Math.min(icon?.size ?? 1, 1), color: m?.color ?? out.icon?.color ?? 'Purple', shape: 'Kite' }
+  if (own.sound === undefined && step <= 2) out.sound = { ...TABLET_SOUND }
+  if (!m) return
+  if (out.effect) out.effect = { ...out.effect, color: m.color }
+  if (step <= 2) Object.assign(out, { text: col(mixTo(m.rgb, 255, 0.3)), background: col(tintDark(m.rgb, 76)), border: col(m.rgb) })
+  else out.border = col(m.rgb)
+}
+
+export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, name?: string): StylePatch {
   if (step === 0) return {}
   const { rgb, color, shape } = catColour(cat, c)
   const own = c.steps[String(step)] ?? {}
@@ -1639,6 +1673,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   const top = cat === 'gold' ? 'Orange' : 'Red'
   out.icon = size == null ? null : { size, color: step === 5 ? top : color, shape }
   out.effect = effect ? { ...effect, color: step === 5 ? top : color } : null
+  if (cat === TABLET_CAT) tabletLook(step, name, out, own)
   if (cat === 'gold') {
     const t = c.cats[cat]?.text
     Object.assign(out, { text: col(t ?? GOLD_TEXT[step - 1]), border: null, background: col(GOLD_GLASS, GOLD_GLASS_ALPHA) })
@@ -1731,13 +1766,13 @@ export function normalMapOn (name: string, c: Pick<CurrencySettings, 'items' | '
   const from = normalMapFrom(c)
   return from <= 16 && (normalMapTier(name) ?? 0) >= from
 }
-export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean }): StylePatch {
+export function currencyFullLook (step: CStep, cat: string, c: Pick<CurrencySettings, 'steps' | 'cats' | 'chaseLook' | 'mapLook'> & Partial<Pick<CurrencySettings, 'palette' | 'goldSound'>>, row?: { conds?: readonly FilterCondition[] | null, hidden?: boolean, name?: string }): StylePatch {
   // A normal map wears its tier's map look (map-floor.ts MAP_BANDS).
   if (cat === NORMAL_MAP_CAT) {
     const t = Number(row?.conds?.find(x => x.key === 'MapTier')?.values[0] ?? 16)
     return { ...readStyle(currencyActions(2)), ...MAP_BANDS.find(b => t >= b.from)!.style, sound: null, effect: null, icon: { size: 2, color: 'White', shape: 'Square' } }
   }
-  const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c) }
+  const look = { ...readStyle(currencyActions(step)), ...currencyLook(step, cat, c, row?.name) }
   if (!row?.hidden && rarityTextOn(step, cat, { cats: c.cats, palette: c.palette })) look.text = [...gameTextOf(cat, row?.conds), 255]
   return look
 }
@@ -1938,7 +1973,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
         rescued.add(`${it.name}|${n.name}`)
         const conds = [...area, ...clsCond([n]), ...btCond([n]), ...(n.conds ?? [])]
         const look = cfg.items[n.name]?.look
-        blocks.push(block(top[0], conds, `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg), ...look }, n.cat))
+        blocks.push(block(top[0], conds, `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg, n.name), ...look }, n.cat))
       }
     }
   }
@@ -1950,8 +1985,8 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
       if (k > 1) conds.push(c('StackSize', '>=', [k]))
       if (hidden) {
         rescue([it])
-        blocks.push(offBlock(s, conds, `${it.name}, ${CSTEP_NAMES[s]} off${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg), ...cfg.items[it.name]!.look }))
-      } else blocks.push(block(s, conds, `${it.name}, own look${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg), ...cfg.items[it.name]!.look }, it.cat, !!cfg.items[it.name]!.look?.text))
+        blocks.push(offBlock(s, conds, `${it.name}, ${CSTEP_NAMES[s]} off${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg, it.name), ...cfg.items[it.name]!.look }))
+      } else blocks.push(block(s, conds, `${it.name}, own look${k > 1 ? `, ${k}+` : ''}`, { ...currencyLook(s, it.cat, cfg, it.name), ...cfg.items[it.name]!.look }, it.cat, !!cfg.items[it.name]!.look?.text))
     }
   }
   // The rest grouped: loudest first (the first rule that matches wins, so a
@@ -1962,7 +1997,8 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     for (const [s, k, hidden] of steps(it)) {
       // Tink looks the same for every category: one rule for all of them.
       const cat = it.cat
-      const key = `${s}|${k}|${cat}|${hidden ? 'off' : ''}|${it.conds ? JSON.stringify(it.conds) : ''}`
+      // Tablets: a rule per base, each in its mechanic's colour.
+      const key = `${s}|${k}|${cat}|${hidden ? 'off' : ''}|${it.conds ? JSON.stringify(it.conds) : ''}|${cat === TABLET_CAT ? it.name : ''}`
       const g = groups.get(key) ?? { step: s, k, cat, hidden, list: [] }
       g.list.push(it)
       groups.set(key, g)
@@ -1973,8 +2009,8 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     if (g.k > 1) conds.push(c('StackSize', '>=', [g.k]))
     if (g.hidden) {
       rescue(g.list, g.step)
-      blocks.push(offBlock(g.step, conds, [g.cat, `${CSTEP_NAMES[g.step]} off`, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg)))
-    } else blocks.push(block(g.step, conds, [g.cat, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg), g.cat))
+      blocks.push(offBlock(g.step, conds, [g.cat, `${CSTEP_NAMES[g.step]} off`, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg, g.list[0].name)))
+    } else blocks.push(block(g.step, conds, [g.cat, g.k > 1 ? `${g.k}+` : ''].filter(Boolean).join(', '), currencyLook(g.step, g.cat, cfg, g.list[0].name), g.cat))
   }
   // What was hidden by hand (its own Off, or its section's) hides before the
   // floors and Faint: a section set Off doesn't come back at 20% quality.

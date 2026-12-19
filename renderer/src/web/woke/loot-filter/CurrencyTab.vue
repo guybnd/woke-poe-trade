@@ -78,7 +78,7 @@
       <div v-if="ladTip" :class="$style.ladCard" :style="{ left: `${ladTip.x}px`, top: `${ladTip.y}px` }" data-currency-ladder-card data-no-item-tip="label look samples, not item rows">
         <b>{{ ladTip.name }}: an item on each step</b>
         <div v-for="s in [5, 4, 3, 2, 1]" :key="s" :class="$style.ladLine">
-          <span>{{ CSTEP_NAMES[s] }}</span><span v-if="ladTip.picks[s]" :class="$style.ladSample" data-ladder-pick :style="lookOf(currencyFullLook(s as CStep, ladTip.cat, c, { conds: ladTip.picks[s]?.conds }))">{{ ladTip.picks[s]?.name }}</span><span v-else :class="[$style.ladSample, $style.ladNone]" :style="miniLook(s as 1 | 2 | 3 | 4 | 5, ladTip.cat)">none on this step</span><span :class="$style.num">{{ countOf(ladTip.steps[s] ?? 0, 'item') }}</span>
+          <span>{{ CSTEP_NAMES[s] }}</span><span v-if="ladTip.picks[s]" :class="$style.ladSample" data-ladder-pick :style="lookOf(currencyFullLook(s as CStep, ladTip.cat, c, { conds: ladTip.picks[s]?.conds, name: ladTip.picks[s]?.name }))">{{ ladTip.picks[s]?.name }}</span><span v-else :class="[$style.ladSample, $style.ladNone]" :style="miniLook(s as 1 | 2 | 3 | 4 | 5, ladTip.cat)">none on this step</span><span :class="$style.num">{{ countOf(ladTip.steps[s] ?? 0, 'item') }}</span>
         </div>
       </div>
     </Teleport>
@@ -108,7 +108,7 @@
       <div v-if="isOpen(g.cat.id)" :class="$style.catBody" role="table" :aria-label="`${g.cat.name} and when they show`">
         <div v-if="panelIs(g.cat.id, 'look')" :class="[$style.catLook, $style.secPanel]" data-currency-cat-look>
           <span :class="$style.lookLab" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample-tip>Look</span>
-          <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" visibility="Show" :extras="false" :scale="0.75" /></span>
+          <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds, name: g.sample?.name })" visibility="Show" :extras="false" :scale="0.75" /></span>
           <template v-if="g.cat.id === 'uniqchase'">
             <span :class="$style.lookLab">Style</span>
             <select :value="chaseLookOf(c.chaseLook).id" :class="$style.sel2" aria-label="Chase uniques style" title="The ground, edge and icon colour every chase base gets" data-loot-chase-look
@@ -137,7 +137,7 @@
           </select>
           <button v-if="c.cats[g.cat.id]" type="button" class="w-icon-btn" :title="`${g.cat.name} back to its own colours`" :aria-label="`Reset ${g.cat.name} colours`" @click="setCatLook(g.cat.id, null)"><i class="fas fa-undo" /></button>
           <!-- Size, edge, ground, sound and beam too (Guy 2026-11-30, full section looks). -->
-          <LookBox v-if="g.cat.id !== 'mapnormal'" :class="$style.secLookBox" :base="secLookBase(g.cat.id, g.sample?.conds)" :after="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds })" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
+          <LookBox v-if="g.cat.id !== 'mapnormal'" :class="$style.secLookBox" :base="secLookBase(g.cat.id, g.sample?.conds)" :after="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds, name: g.sample?.name })" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
             data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
