@@ -372,7 +372,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'Updates, starting with Windows, crash reports, reporting an issue, the Discord and the setup window.',
     // Loaded when the page opens, not at startup (startup JS budget).
     parts: [defineAsyncComponent(() => import('./InstallPage.vue'))],
-    find: ['Auto update', 'Check for updates', 'Start with Windows', 'Crash reports', 'Report an issue', 'Discord', 'Setup window', 'Version']
+    find: ['Auto update', 'Check for updates', 'Go back to the previous version', 'Install now', 'Start with Windows', 'Crash reports', 'Report an issue', 'Discord', 'Setup window', 'Version']
   },
   {
     id: 'performance',
@@ -399,9 +399,9 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     name: 'About',
     group: 'app',
     icon: { fa: 'fas fa-info-circle' },
-    description: 'Version, updates and the people who support Awakened PoE Trade.',
+    description: 'Version, links and the people who support Awakened PoE Trade.',
     parts: [AboutPage],
-    find: ['About', 'Patreon', 'Check for updates'],
+    find: ['About', 'Patreon'],
     aliases: ['settings.about']
   },
   {

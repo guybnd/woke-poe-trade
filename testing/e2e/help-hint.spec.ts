@@ -6,9 +6,9 @@ test('a setting\'s hint sits behind a ?, and a warning stays on screen', async (
   await overlay.boot({ overlayActive: true, widgets: [] })
   await overlay.widget('menu').locator('.fa-cog').click()
   const page = overlay.page
-  const league = page.locator('[data-setting="Private league"]')
+  const league = page.locator('[data-setting="League"]')
   await expect(league).toBeVisible()
-  const text = 'Type its full name, like My League (PL12345). Clear it to go back to the list.'
+  const text = 'Price check, market, lab gems, trade searches and sessions all use this one.'
   await expect(page.getByText(text)).toHaveCount(0)
   await expect(page.locator('[data-setting="Game language"]').getByText('Must match the game')).toBeVisible()
 

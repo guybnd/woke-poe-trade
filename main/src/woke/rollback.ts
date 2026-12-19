@@ -1,4 +1,4 @@
-// woke: going back to the previous release, from Settings › About or the tray
+// woke: going back to the previous release, from Settings › Install & updates or the tray
 // (WOKEPOET-53, Guy's picks A + B). The installer comes from the release on
 // GitHub and must match the SHA-512 in that release's latest.yml. It installs
 // under the same rules as an update (AppUpdater.tryInstall): Path of Exile
@@ -20,7 +20,7 @@ const REPO = 'guybnd/woke-poe-trade'
 const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=30`
 const HEADERS = { 'User-Agent': 'woke-poe-trade (rollback)' }
 const INSTALLER_NAME = /^Woke-PoE-Trade-Setup-\d+\.\d+\.\d+\.exe$/
-// The release list is read with each update check, and when About opens if older.
+// The release list is read with each update check, and when Install & updates opens if older.
 const RELEASES_MAX_AGE_MS = 60 * 60_000
 // A request that answers nothing for this long is given up (the installer
 // download: no new data for this long).

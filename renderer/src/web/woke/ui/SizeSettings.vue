@@ -1,6 +1,6 @@
 <template>
   <w-setting-section title="Size">
-    <w-setting-row label="UI size" hint="Makes everything bigger or smaller together: panels, the price check, pinned things, menus and tooltips. Fine-tune each part below.">
+    <w-setting-row label="UI size" :reset="resetTo(uiSize, 100, setSize, pct)" hint="Makes everything bigger or smaller together: panels, the price check, pinned things, menus and tooltips. Fine-tune each part below.">
       <span class="w-num w-dim">{{ shownSize }}%</span>
       <input id="woke-ui-size" type="range" :min="MIN_UI_SIZE" :max="MAX_UI_SIZE" :step="UI_SIZE_STEP" :class="$style.range"
         :value="shownSize" @input="draftSize = Number(($event.target as HTMLInputElement).value)"
@@ -10,7 +10,7 @@
       <i :class="fineTune ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" /> Fine-tune each part
     </button>
     <div v-if="fineTune" :class="$style.parts">
-      <w-setting-row label="Text size" hint="Makes text bigger or smaller everywhere. Windows keep their width.">
+      <w-setting-row label="Text size" :reset="resetTo(textScale, 100, v => { textScale = v }, pct)" hint="Makes text bigger or smaller everywhere. Windows keep their width.">
         <span class="w-num w-dim">{{ textScale }}%</span>
         <input id="woke-text-scale" type="range" :min="MIN_TEXT_SCALE" :max="MAX_TEXT_SCALE" step="5" :class="$style.range"
           :value="textScale" @input="textScale = Number(($event.target as HTMLInputElement).value)">
@@ -29,7 +29,7 @@
           :value="windowPx" @input="draftPx = Number(($event.target as HTMLInputElement).value)"
           @change="setFontSize(Number(($event.target as HTMLInputElement).value))">
       </w-setting-row>
-      <w-setting-row label="Pinned size" hint="Sizes what you pinned to stay on screen while you play, apart from the rest.">
+      <w-setting-row label="Pinned size" :reset="resetTo(pinScale, 100, v => { pinScale = v }, pct)" hint="Sizes what you pinned to stay on screen while you play, apart from the rest.">
         <span class="w-num w-dim">{{ pinScale }}%</span>
         <input id="woke-pin-scale" type="range" :min="MIN_PIN_SCALE" :max="MAX_PIN_SCALE" step="5" :class="$style.range"
           :value="pinScale" @input="pinScale = Number(($event.target as HTMLInputElement).value)">
@@ -49,6 +49,9 @@ import { MAX_SCALE, MIN_SCALE, uiScale } from './scale'
 import { MAX_TEXT_SCALE, MIN_TEXT_SCALE, textScale } from './text-scale'
 import { MAX_UI_SIZE, MIN_UI_SIZE, UI_SIZE_STEP, clampUiSize, uiSize } from './ui-size'
 import { MAX_PIN_SCALE, MIN_PIN_SCALE, pinScale } from '../pins/pins'
+import { resetTo } from './setting-reset'
+
+const pct = (v: number) => `${v}%`
 
 const props = defineProps<{ config: Config }>()
 

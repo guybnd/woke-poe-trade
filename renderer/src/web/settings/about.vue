@@ -13,13 +13,8 @@
         <a class="border-b" href="#" @click.prevent="openCrashFolder()">Crash reports folder</a>
       </div>
     </div>
-    <div class="border border-gray-600 rounded p-2 whitespace-nowrap min-w-min w-72">
-      <p>{{ info.str1 }}</p>
-      <p>{{ info.str2 }}</p>
-      <button v-if="info.action" @click="info.action"
-        class="btn w-full mt-1">{{ info.actionText }}</button>
-    </div>
-    <rollback-rows />
+    <!-- woke: the version's updates live on Install & updates (one place, settings polish pick A). -->
+    <button type="button" class="btn" data-updates-link @click="emit('open', 'install')">Updates <i class="fas fa-arrow-right" /></button>
     <div class="text-center mt-auto py-8">
       <p>{{ t('app.contact_me') }} <br><span class="font-sans text-gray-500 select-all">@whec</span></p>
       <ul class="flex justify-center gap-4">
@@ -33,64 +28,20 @@
 import { defineComponent, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Host } from '@/web/background/IPC'
-import { DateTime } from 'luxon'
 import { openReportDialog, openCrashFolder, DISCORD_URL } from '@/web/woke/app/report'
 import { AppConfig } from '@/web/Config'
 import { appIconUrl } from '@/web/woke/ui/app-icon'
-import RollbackRows from '@/web/woke/app/RollbackRows.vue'
-
-function checkForUpdates () {
-  Host.sendEvent({
-    name: 'CLIENT->MAIN::user-action',
-    payload: { action: 'check-for-update' }
-  })
-}
-
-function openDownloadPage () {
-  window.open('https://github.com/guybnd/woke-poe-trade/releases/latest')
-}
-
-function quitAndInstall () {
-  Host.sendEvent({
-    name: 'CLIENT->MAIN::user-action',
-    payload: { action: 'update-and-restart' }
-  })
-}
-
-function fmtTime (millis: number) {
-  return DateTime.fromMillis(millis).toRelative({ style: 'long' }) ?? 'n/a'
-}
 
 export default defineComponent({
   name: 'settings.about',
-  components: { RollbackRows },
   inheritAttrs: false,
-  setup () {
+  emits: ['open'],
+  setup (_props, { emit }) {
     const { t } = useI18n()
-
-    const info = computed(() => {
-      const rawInfo = Host.updateInfo.value
-      switch (rawInfo.state) {
-        case 'initial':
-          return { str1: t('updates.maybe_outdated'), str2: t('updates.never_checked'), action: checkForUpdates, actionText: t('updates.check_now') }
-        case 'checking-for-update':
-          return { str1: t('updates.checking'), str2: t('please_wait') }
-        case 'update-not-available':
-          return { str1: t('updates.latest'), str2: t('updates.last_checked', [fmtTime(rawInfo.checkedAt)]), action: checkForUpdates, actionText: t('updates.check_now') }
-        case 'error':
-          return { str1: t('updates.maybe_outdated'), str2: t('updates.error'), action: openDownloadPage, actionText: t('updates.downloads_page') }
-        case 'update-downloaded':
-          return { str1: t('updates.available', [rawInfo.version]), str2: t(rawInfo.whenClosed ? 'updates.installed_when_closed' : 'updates.installed_on_exit'), ...(rawInfo.blocked ? {} : { action: quitAndInstall, actionText: t('updates.install_now') }) }
-        case 'update-available':
-          return (rawInfo.noDownloadReason)
-            ? { str1: t('updates.available', [rawInfo.version]), str2: (rawInfo.noDownloadReason === 'not-supported') ? t('updates.download_manually') : t('updates.download_disabled'), action: openDownloadPage, actionText: t('updates.downloads_page') }
-            : { str1: t('updates.available', [rawInfo.version]), str2: t('updates.downloading') }
-      }
-    })
 
     return {
       t,
-      info,
+      emit,
       version: Host.version,
       markUrl: computed(() => appIconUrl(AppConfig().appIcon)),
       openReportDialog,

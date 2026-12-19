@@ -1,21 +1,22 @@
 <template>
-  <div v-if="rows.length" class="border border-gray-600 rounded p-2 whitespace-nowrap min-w-min w-72 mt-2">
+  <div v-if="rows.length" :class="$style.rows">
     <div v-for="row in rows" :key="row.key" :class="$style.row">
       <div class="min-w-0">
         <p>{{ row.label }}</p>
-        <p class="text-gray-500" :class="$style.sub">{{ row.sub }}</p>
+        <p class="w-dim" :class="$style.sub">{{ row.sub }}</p>
       </div>
-      <button v-if="row.action" class="btn" :disabled="busy" @click="row.action">{{ row.actionText }}</button>
+      <w-button v-if="row.action" size="sm" :disabled="busy" @click="row.action">{{ row.actionText }}</w-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// Settings › About: going back to the previous release (WOKEPOET-53, pick A).
+// Settings › Install & updates: going back to the previous release (WOKEPOET-53, pick A).
 // Main does the work (main/src/woke/rollback.ts); the tray offers it too.
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '@/web/woke/shared/host'
+import { WButton } from '@/web/woke/ui'
 import type { WokeOp, WokeRollbackState } from '@ipc/woke-ops'
 
 interface Row { key: string, label: string, sub: string, action?: () => void, actionText?: string }
@@ -106,6 +107,7 @@ onBeforeUnmount(() => { off?.abort() })
 </script>
 
 <style module>
+.rows { display: flex; flex-direction: column; padding: var(--w-s1) 0; border-bottom: 1px solid var(--w-line-soft); }
 .row {
   display: flex;
   align-items: center;

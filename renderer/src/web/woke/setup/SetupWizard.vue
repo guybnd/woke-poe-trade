@@ -96,12 +96,9 @@
           <w-button size="sm" @click="leagues.load()">Try again</w-button>
           <span class="w-dim">You can also pick it later in the overlay's settings.</span>
         </div>
-        <div v-else :class="$style.chips" role="radiogroup" aria-label="League">
-          <button v-for="l in leagues.list.value" :key="l.id" type="button" role="radio"
-            :aria-checked="leagues.selectedId.value === l.id"
-            :class="[$style.chip, { [$style.chipOn]: leagues.selectedId.value === l.id }]"
-            @click="leagues.selectedId.value = l.id; persist()">{{ l.id }}</button>
-        </div>
+        <!-- The same league chips as Settings › Game & league, private leagues included. -->
+        <league-chips v-else :class="$style.leagueChips" :model-value="leagues.selectedId.value" :leagues="leagues.list.value.map(l => l.id)"
+          @update:model-value="leagues.selectedId.value = $event; persist()" />
 
         <!-- PoE 2's item data is English only (assets/data langDir). -->
         <template v-if="game === 'poe1'">
@@ -197,6 +194,7 @@ import type { Config } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WKbd, WToggle } from '../ui'
+import LeagueChips from '../settings/LeagueChips.vue'
 import { hostRequest } from '../shared/host'
 import { appIconUrl } from '../ui/app-icon'
 import { ensureWokeConfig, WOKE_CONFIG_VERSION } from '../modules'
@@ -539,6 +537,7 @@ async function finish () {
 .optOn { background: var(--w-accent-soft); }
 .toggle { justify-content: space-between; cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.leagueChips { justify-content: flex-start; }
 .chip { padding: 3px 12px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); color: var(--w-dim); }
 .chip:hover { color: var(--w-fg); }
 .chipOn { border-color: var(--w-accent); color: var(--w-accent); background: var(--w-accent-soft); }

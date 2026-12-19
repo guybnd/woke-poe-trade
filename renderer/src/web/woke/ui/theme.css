@@ -362,6 +362,14 @@ body {
 /* A value that just changed flashes once (P15). Toggle the class on update. */
 @keyframes w-flash { from { background: var(--w-accent-soft); } to { background: transparent; } }
 .w-flash { animation: w-flash 600ms ease-out; }
+/* Settings: a tick in the right margin beside the row just saved (settings/saved-mark.ts); nothing moves. */
+.w-saved { position: relative; }
+.w-saved::after {
+  content: "\2713"; position: absolute; right: calc(-1 * var(--w-s4)); top: 50%; transform: translateY(-50%);
+  color: var(--w-up); font-size: var(--w-fs-sm); font-weight: 600; pointer-events: none; animation: w-saved 1200ms ease-out forwards;
+}
+@keyframes w-saved { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .w-saved::after { animation: none; } }
 
 /* Tailwind text sizes inside woke surfaces map onto the five-step scale (P14). */
 :where([data-w-panel], .w-surface) .text-xs { font-size: var(--w-fs-sm); }

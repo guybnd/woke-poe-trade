@@ -42,7 +42,7 @@ function settings (live: Config) {
     },
     snapshotSame: () => JSON.stringify(s.copy) === s.last,
     snap: () => JSON.stringify(s.copy),
-    // The "Change saved" toast's Undo (SettingsShell restore()).
+    // Settings' Undo (SettingsShell restore()).
     restore (snap: string): void {
       const since = s.last
       const restored = JSON.parse(snap) as Config
