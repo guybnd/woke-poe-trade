@@ -3,13 +3,13 @@ id: WOKEPOET-1076
 title: >-
   Tooltips: colour damage types, Life/Mana/ES, keywords by kind, rolls, essence
   gear groups
-status: In Progress
+status: Todo
 priority: Medium
 effort: L
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -42,11 +42,17 @@ history:
     date: '2026-12-19T05:19:04.851Z'
     comment: Updated implementation link.
     id: a-2026-12-19t05-19-04-851z
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-19T05:35:01.790Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-19t05-35-01-790z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-19T05:35:01.798Z'
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-19T05:03:52.513Z'
-  expiresAt: '2026-12-19T05:33:52.513Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1712'
 ---
 > **TL;DR:** Colour the words that carry meaning in item text, everywhere mod text shows, in PoE 1 and PoE 2. Picks made on the tooltip colours page, 2026-12-19.
