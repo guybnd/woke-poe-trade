@@ -1,0 +1,1 @@
+- Ctrl+Space: type one of the game's tooltip keywords ("onslaught", "blind", "freeze") to read what it means and see every unique, mod, passive and other keyword that mentions it. In PoE 2 the list includes gems, currency and runes too. Each row shows the line that mentions the keyword. PoE 1 and PoE 2.

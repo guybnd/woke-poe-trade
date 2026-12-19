@@ -24,7 +24,11 @@ export interface Keywords {
   entry: (id: string) => { term: string, definition: string } | null
   /** A text split where it names keywords. */
   split: (text: string) => KeywordPiece[]
+  /** Every keyword, with the phrases that link to it (Ctrl+Space's keyword search). */
+  all: () => KeywordInfo[]
 }
+
+export interface KeywordInfo { id: string, term: string, definition: string, phrases: string[] }
 
 const MARKUP = /\[([^\]|\n]+)(?:\|([^\]\n]+))?\]/g
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -68,10 +72,19 @@ export function keywordsFrom (file: KeywordFile): Keywords {
     out.push(...plain(text.slice(last)))
     return out
   }
-  return { entry, split }
+  let list: KeywordInfo[] | null = null
+  const all = () => {
+    if (!list) {
+      const phrasesOf = new Map<string, string[]>()
+      for (const [phrase, id] of file.p) phrasesOf.set(id, [...phrasesOf.get(id) ?? [], phrase])
+      list = Object.entries(file.k).map(([id, [term, definition]]) => ({ id, term, definition, phrases: phrasesOf.get(id) ?? [] }))
+    }
+    return list
+  }
+  return { entry, split, all }
 }
 
-const NONE: Keywords = { entry: () => null, split: text => text ? [{ text }] : [] }
+const NONE: Keywords = { entry: () => null, split: text => text ? [{ text }] : [], all: () => [] }
 
 /** The keywords of the game the data is for, once loaded; none until then. */
 export const keywords = shallowRef<Keywords>(NONE)

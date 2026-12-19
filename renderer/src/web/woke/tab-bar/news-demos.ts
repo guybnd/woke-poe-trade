@@ -319,6 +319,7 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'search-bases-mods': { search: 'ring mods' },
   'search-skill-lists': { search: 'bow skills' },
   'search-stat-sources': { search: 'movement speed' },
+  'search-keywords': { search: 'onslaught' },
   'search-trade-words': { search: 'trade ring 70 life 30 fire res' },
   'search-passive-lists': { search: 'keystones' },
   'search-charms-poe2': { search: 'charms' },

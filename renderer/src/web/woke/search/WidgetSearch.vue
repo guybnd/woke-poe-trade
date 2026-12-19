@@ -336,6 +336,9 @@ import type { ScarabFlipWidget } from '../scarab-flip/widget'
 import { vaultLookup } from './lookups/vaults'
 import { forgetUniques, loadUniques, uniqueListLookup } from './lookups/unique-lists'
 import { gearData } from './lookups/gear-data'
+import { keywords, loadKeywords } from '../ui/tooltip/keywords'
+import { keywordLookup } from './lookups/keyword-search'
+import { commonSources, uniqueThings } from './lookups/keyword-sources'
 import { baseListLookup, basesOf, slotModsLookup } from './lookups/gear-lists'
 import { skillData, skillListLookup } from './lookups/skill-lists'
 import { huntedStat, statSourcesLookup } from './lookups/stat-sources'
@@ -1163,6 +1166,17 @@ function gearLists (): Lookup {
   const stats = statSourcesLookup(gear.game, gear.mods, list)
   return (q, ctx) => [...bases(q, ctx), ...mods(q, ctx), ...stats(q, ctx)]
 }
+// "onslaught", "blind": a tooltip keyword's definition and what mentions it
+// (keyword-search.ts). Mods load only once a search is a keyword.
+function keywordSearch (): Lookup {
+  if (query.value.trim().length < 3) return () => []
+  loadKeywords()
+  const kw = keywords.value
+  return keywordLookup(kw, () => [
+    { label: 'Uniques', things: () => { const m = modSearch.value; return m ? uniqueThings(m.index) : null } },
+    ...commonSources(kw, () => gearData(), () => passives.value)
+  ])
+}
 // "bow skills", "minion supports": the gem tooltip file, loaded once a query names one.
 function skillLists (): Lookup {
   if (!/\b(skills?|gems?|spells?|attacks?|supports?)\b/i.test(query.value)) return () => []
@@ -1181,7 +1195,7 @@ const compareItems: Lookup = (query, ctx) => {
   const data = loadCompareData()
   return compareLookup(n => data?.facts(n) ?? null, t => data?.name(t) ?? null)(query, ctx)
 }
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), tradeWordsLookup(statTradeId, namedItem, appTradeUrl(getTradeEndpoint())), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), dpsLookup, xpLookup('poe1'), priceHistoryLookup, compareItems, questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), keywordSearch(), tradeWordsLookup(statTradeId, namedItem, appTradeUrl(getTradeEndpoint())), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), dpsLookup, xpLookup('poe1'), priceHistoryLookup, compareItems, questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {

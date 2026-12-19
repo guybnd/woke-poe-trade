@@ -17,6 +17,7 @@ export const MOD_GROUP = 'Uniques with this mod'
 export const SEARCH_GROUPS: readonly GroupInfo[] = [
   { id: MOD_GROUP, name: MOD_GROUP, mode: 'folded', note: 'type part of a mod, Foulborn and Vestigial too' },
   { id: 'Other items', name: 'Other items', mode: 'folded', note: 'items with no price' },
+  { id: 'Keywords', name: 'Keywords', mode: 'folded', note: 'a tooltip keyword, and what mentions it' },
   { id: 'Tools', name: 'Tools', mode: 'folded' },
   { id: 'Bosses', name: 'Bosses', mode: 'folded' },
   { id: 'Where it drops', name: 'Where it drops', mode: 'folded' },
