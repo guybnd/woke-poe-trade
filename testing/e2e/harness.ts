@@ -111,7 +111,9 @@ export class Overlay {
   // The website's shots set this: the price check keeps the app's default layout
   // (Tooltip lines) instead of the Rows layout the other specs check.
   appDefaults = false
-  private ninjaInFlight = 0
+  // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
+  // can end with no requestfailed, and would hold every later price check for 15 s.
+  private ninjaInFlight = new Set<unknown>()
   private ninjaDoneAt = 0
   // No price check yet since this boot (see copyItem).
   private firstCheck = true
@@ -124,10 +126,10 @@ export class Overlay {
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.errors.push(m.text()) })
     // poe.ninja downloads in flight (see copyItem).
     const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && url.includes('/dense/overviews')
-    page.on('request', (r) => { if (isNinja(r.url())) this.ninjaInFlight++ })
+    page.on('request', (r) => { if (isNinja(r.url())) this.ninjaInFlight.add(r) })
     const done = (r: { url: () => string }) => {
       if (!isNinja(r.url())) return
-      this.ninjaInFlight = Math.max(0, this.ninjaInFlight - 1)
+      this.ninjaInFlight.delete(r)
       this.ninjaDoneAt = Date.now()
     }
     page.on('requestfinished', done)
@@ -206,6 +208,7 @@ export class Overlay {
     if (!defaultConfigJson) {
       fs.rmSync(this.app.configPath(), { force: true })
       this.app.clearReceived()
+      this.ninjaInFlight.clear()
       await this.page.goto(this.app.url)
       await this.app.waitForReceived('CLIENT->MAIN::update-host-config', undefined, 20_000)
     // A line written before the watcher is following the file counts as old and
@@ -268,6 +271,7 @@ export class Overlay {
       // Only a booted page's: the default-config capture isn't any test's screen.
       this.pastGaps = this.config ? await this.tipGaps() : []
       if (this.config) await this.settleLayout()
+      this.ninjaInFlight.clear()
       await this.page.goto('about:blank')
       await this.app.settled(300, 5000)
     }
@@ -290,6 +294,7 @@ export class Overlay {
     this.app.focusGame(true)
     // Set before the page loads, so a fault seen while it boots names its widget type.
     this.config = config
+    this.ninjaInFlight.clear()
     await this.page.goto(this.app.url)
     await this.app.waitForReceived('CLIENT->MAIN::update-host-config', undefined, 20_000)
     // A line written before the watcher is following the file counts as old and
@@ -374,7 +379,7 @@ export class Overlay {
     // and waiting for it would spoil "the key again on the same item".
     if (this.firstCheck && /\bD$/.test(hotkey)) {
       this.firstCheck = false
-      for (let waited = 0; waited < 15_000 && this.ninjaInFlight > 0; waited += 50) await this.page.waitForTimeout(50)
+      for (let waited = 0; waited < 15_000 && this.ninjaInFlight.size > 0; waited += 50) await this.page.waitForTimeout(50)
       const sinceDone = Date.now() - this.ninjaDoneAt
       if (sinceDone < 300) await this.page.waitForTimeout(300 - sinceDone)
     }
