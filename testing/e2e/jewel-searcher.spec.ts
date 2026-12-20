@@ -14,6 +14,12 @@ async function expectTagArt (overlay: { page: import('@playwright/test').Page },
   expect(await overlay.page.evaluate(async (u) => (await fetch(u)).ok, file)).toBe(true)
 }
 
+// A tag icon stays a circle wherever it sits (a group head's own rules once squashed it).
+async function expectRound (icon: import('@playwright/test').Locator) {
+  const b = await icon.boundingBox()
+  expect(b && Math.abs(b.width - b.height) < 0.5 && b.width > 8).toBe(true)
+}
+
 test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one per tier", async ({ overlay }) => {
   await routePoe2(overlay)
   const opened = await catchOpens(overlay)
@@ -41,6 +47,7 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
   await pale.locator('[data-qa="pale-tag-Physical"]').click()
   const groups = pale.locator('[data-qa="pale-group"]')
   await expect(groups).toHaveCount(2)
+  await expectRound(groups.first().locator('[data-tag-icon]').first())
 
   // Guy's copy: Moderate Crushing, Greater Assault; and Moderate Subdual as another option.
   const row = (name: string) => pale.locator('[data-qa="pale-row"]', { has: overlay.page.getByText(name, { exact: true }) })
