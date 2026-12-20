@@ -262,12 +262,11 @@
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
               </div>
-              <section v-if="enchants.length && !item.corrupted && !corruptHeld && !stacked" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
+              <section v-if="enchants.length && !item.corrupted && !corruptHeld && !stacked" :class="[$style.group, isShut('imp|ench') && $style.shut]" style="--row-cols: auto minmax(0, 1fr)" data-craft-enchants>
                 <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)" data-craft-fold @click="flip('imp|ench')"><span :class="$style.fold"><WFoldCaret :open="!isShut('imp|ench')" /></span><b>Corruption enchantments</b><span :class="$style.count">{{ enchants.length }}</span><span :class="$style.headNote">from a Vaal Orb · each {{ pct(1 / enchants.length) }}</span></div>
                 <div v-for="e in enchants" :key="e" :class="$style.row" data-craft-enchant>
-                  <span /><span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
+                  <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
                   <span :class="$style.rowText"><CraftText :text="e" /></span>
-                  <span />
                 </div>
               </section>
             </div>
@@ -277,10 +276,10 @@
               <div v-for="side in SIDES.filter(sideInFocus)" :key="side" :class="[$style.side, isShut(`side|${side}`) && $style.shut, sideFull(side) && $style.sideFull]" :data-craft-side="side">
                 <div :class="$style.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="$style.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="listOf(side).length" :class="$style.listNote" class="w-dim" data-craft-list-note><span v-if="!pool?.weighted && !hasChances(outcome)" :class="[$style.chip, $style.badge]" style="--tone: var(--w-text-dim)" title="No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll." data-craft-odds-unknown>odds unknown</span><template v-else>{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="$style.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></template></span><span v-if="sideChance[side]" :class="$style.chance" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="[$style.pips, sideFull(side) && $style.pipsFull]" :title="`${side === 'prefix' ? 'Prefixes' : 'Suffixes'} ${sideUse[side]}`" :data-craft-side-use="sideUse[side]"><i v-if="sideFull(side)" class="fas fa-lock" :class="$style.sideLock" /><b v-for="n in sidePips.find(x => x.side === side)!.limit" :key="n" :class="n > sidePips.find(x => x.side === side)!.used && $style.pipEmpty" /></span></div>
                 <!-- One list per side (Guy, 16 Dec): the item's mods green in place, a lock where a mod can't roll now, essence-only mods in purple -->
-                <section v-if="listOf(side).length" :class="[$style.group, isShut(`m|${side}`) && $style.shut, isLit(`m|${side}`) && $style.lit]" data-craft-list :data-craft-group="side">
+                <section v-if="listOf(side).length" :class="[$style.group, isShut(`m|${side}`) && $style.shut, isLit(`m|${side}`) && $style.lit]" :style="{ '--row-cols': layoutCols(layouts[side]) }" data-craft-list :data-craft-group="side" :data-craft-cols="layoutCols(layouts[side])">
                   <div
                     v-for="r in listOf(side)" :key="r.key"
-                    v-memo="[r, flash === r.key, !!open[r.key], free[side], clashOn.includes(r.key), lockOf(r)]"
+                    v-memo="[r, flash === r.key, !!open[r.key], free[side], clashOn.includes(r.key), lockOf(r), layoutCols(layouts[side])]"
                     :class="[$style.rowWrap, flash === r.key && $style.flash, clashOn.includes(r.key) && $style.clash]"
                     :data-craft-clash="clashOn.includes(r.key) ? '' : undefined"
                     :data-craft-key="r.key">
@@ -291,7 +290,8 @@
                       @mouseenter="hover = r.state === 'can' ? r : null"
                       @mouseleave="hover = null"
                       @click="rowClick(r)">
-                      <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
+                      <span v-if="layouts[side].caret"><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
+                      <template v-if="layouts[side].tier">
                       <span
                         v-if="r.state === 'special' && essenceOf(r)"
                         v-item-tip="{ name: essenceOf(r)! }"
@@ -302,8 +302,9 @@
                       <!-- The item's own mods keep their green tier box; the rest show their tiers as quiet text, T kept (Guy, 19 Dec). -->
                       <span v-else-if="r.state === 'on'" :class="[$style.badge, $style.chip]" style="--tone: var(--w-up)">{{ r.badge.replace(/^On item /, '') || 'On item' }}</span>
                       <span v-else :class="[$style.badge, $style.tierText]" data-craft-tier-text>{{ r.range || r.badge }}</span>
+                      </template>
                       <span :class="$style.rowText">
-                        <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /><span
+                        <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftModLine :text="t" /><span
                           v-if="j === r.text.split('\n').length - 1 && (clashes[r.key]?.length ?? 0) > 0"
                           :class="$style.grpTab"
                           :title="`Excludes ${clashes[r.key].length} other mod${clashes[r.key].length > 1 ? 's' : ''} (one mod group): hover to see them`"
@@ -332,8 +333,8 @@
                         v-else-if="markOf(r) === 'full'"
                         class="w-num" :class="[$style.chance, $style.share, $style.faded]"
                         :title="`${lockOf(r)}${r.open ? `\nOnce one is removed: ${pct(r.open)} of the pool` : ''}`"
-                        data-craft-full-odds><span v-if="r.open" :class="$style.shareBar" :style="{ width: shareWidth(side, r.open) }" /><span>{{ r.open ? pct(r.open) : r.unknown ? '–' : '' }}</span></span>
-                      <span v-else class="w-num" :class="[$style.chance, $style.share]" :title="r.unknown ? 'Odds unknown: no weights for this kind of item' : undefined" :data-craft-unknown="r.unknown ? '' : undefined"><span v-if="r.chance" :class="$style.shareBar" :style="{ width: shareWidth(side, r.chance) }" /><span>{{ r.chance ? pct(r.chance) : r.unknown ? '–' : '' }}</span></span>
+                        data-craft-full-odds><span v-if="r.open" :class="$style.shareBar" :style="{ width: shareWidth(side, r.open) }" /><span>{{ r.open ? pct(r.open) : r.unknown && layouts[side].odds ? '–' : '' }}</span></span>
+                      <span v-else class="w-num" :class="[$style.chance, $style.share]" :title="r.unknown ? 'Odds unknown: no weights for this kind of item' : undefined" :data-craft-unknown="r.unknown ? '' : undefined"><span v-if="r.chance" :class="$style.shareBar" :style="{ width: shareWidth(side, r.chance) }" /><span>{{ r.chance ? pct(r.chance) : r.unknown && layouts[side].odds ? '–' : '' }}</span></span>
                     </div>
                     <div v-if="open[r.key]" :class="$style.tiers" data-craft-tiers>
                       <div
@@ -358,7 +359,7 @@
 
                 <template v-if="filter === 'all'">
                   <!-- PoE 2: the desecrated mods a bone can add -->
-                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
+                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, $style.noCaret, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
                     <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely." @click.stop>?</i></span></div>
                     <div
                       v-for="r in bones[side]" :key="r.key"
@@ -366,15 +367,14 @@
                       :title="addable(r) ? 'Click to add it to the item' : undefined"
                       data-craft-bone
                       @click="addable(r) && addMod(r.mod!, { desecrated: true })">
-                      <span />
                       <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.badge === 'Normal' ? NORMAL_TONE : lordColourOf(r.lord) }">{{ r.badge }}</span>
-                      <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
+                      <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftModLine :text="t" /></span><span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
                       <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
                     </div>
                   </section>
 
                   <!-- PoE 2: the mods a rune unlocks (Soul, Decay ...), with the rune that does it -->
-                  <section v-for="ps in pools[side].filter(x => inFocus(`p|${side}|${x.pool}`))" :key="ps.pool" :class="[$style.group, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
+                  <section v-for="ps in pools[side].filter(x => inFocus(`p|${side}|${x.pool}`))" :key="ps.pool" :class="[$style.group, !ps.rows.some(r => r.tiers.length > 1) && $style.noCaret, isShut(`p|${side}|${ps.pool}`) && $style.shut, isLit(`p|${side}|${ps.pool}`) && $style.lit]" :data-craft-pool="ps.pool">
                     <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`p|${side}|${ps.pool}`)">
                       <span :class="$style.fold"><WFoldCaret :open="!isShut(`p|${side}|${ps.pool}`)" /></span><b>{{ ps.pool }}</b><span :class="$style.count">{{ ps.rows.length }}</span>
                       <span :class="$style.headNote">{{ poolNote(ps.pool) }} <i :class="$style.help" :title="poolHelp(ps.pool)" @click.stop>?</i></span>
@@ -386,10 +386,10 @@
                         @mouseenter="hover = r.state === 'can' ? r : null"
                         @mouseleave="hover = null"
                         @click="rowClick(r)">
-                        <span><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
+                        <span v-if="ps.rows.some(x => x.tiers.length > 1)"><WFoldCaret v-if="r.tiers.length > 1" :open="!!open[r.key]" /></span>
                         <span :class="[$style.badge, $style.chip]" style="--tone: #8fd8ff">{{ r.badge }}</span>
                         <span :class="$style.rowText">
-                          <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span>
+                          <span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftModLine :text="t" /></span>
                           <span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span>
                           <span v-if="poolRune(ps.pool)" v-item-tip="{ name: poolRune(ps.pool)! }" :class="[$style.chip, $style.badge, $style.runeChip]" style="--tone: #8fd8ff" data-craft-pool-rune><WIcon :item="poolRune(ps.pool)!" size="sm" fallback="fas fa-gem" title="" /> Needs {{ poolRune(ps.pool) }}</span>
                         </span>
@@ -414,7 +414,7 @@
                   </section>
 
                   <!-- PoE 2: the Bloodforged suffixes a Bloodmark becomes -->
-                  <section v-if="side === 'suffix' && bloodRows.length && inFocus('x|suffix|blood')" :class="[$style.group, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
+                  <section v-if="side === 'suffix' && bloodRows.length && inFocus('x|suffix|blood')" :class="[$style.group, $style.noCaret, isShut('x|suffix|blood') && $style.shut, isLit('x|suffix|blood') && $style.lit]" data-craft-blood-list>
                     <div :class="$style.groupHead" style="--tone: #d0605a" data-craft-fold @click="flip('x|suffix|blood')"><span :class="$style.fold"><WFoldCaret :open="!isShut('x|suffix|blood')" /></span><b>Bloodforged</b><span :class="$style.count">{{ bloodRows.length }}</span><span :class="$style.headNote">{{ heldVial ? `from ${heldVial}, each as likely` : 'from a Bloodmark at the Reforging Bench' }}</span></div>
                     <div
                       v-for="b in bloodRows" :key="b.text"
@@ -422,7 +422,6 @@
                       :title="free.suffix > 0 && !item.corrupted ? 'Click to add it to the item (fractured, as the bench makes it)' : undefined"
                       data-craft-blood
                       @click="free.suffix > 0 && !item.corrupted && addBlood(b.text)">
-                      <span />
                       <span :class="$style.vials"><span v-for="v in b.vials" :key="v" v-item-tip="{ name: v }" :class="$style.vial" :data-craft-vial="v"><WIcon :item="v" size="sm" fallback="fas fa-tint" title="" /></span></span>
                       <span :class="$style.rowText"><span v-for="(t, j) in b.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span></span>
                       <span class="w-num" :class="[$style.chance, heldVial && b.vials.includes(heldVial) && $style.pill]">{{ heldVial && b.vials.includes(heldVial) ? pct(1 / bloodRows.filter(x => x.vials.includes(heldVial!)).length) : '' }}</span>
@@ -565,7 +564,7 @@ import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
 import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances } from './rows'
+import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -574,6 +573,7 @@ import type { Rune, RuneGroup } from './poe2/runes'
 import { craftOnly } from './rune-craft-only'
 import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
+import CraftModLine from './CraftModLine.vue'
 import CraftSetup from './CraftSetup.vue'
 import CraftScratch from './CraftScratch.vue'
 import CraftEssenceGrid from './CraftEssenceGrid.vue'
@@ -1545,6 +1545,7 @@ const takesEssence = (e: EssenceMod) => {
 // search and, while a currency is held, its focus narrow it.
 const lists = computed(() => ({ prefix: listFor(prefixRows.value, 'prefix'), suffix: listFor(suffixRows.value, 'suffix') }))
 const listOf = (side: Gen) => lists.value[side]
+const layouts = computed(() => ({ prefix: listLayout(lists.value.prefix), suffix: listLayout(lists.value.suffix) }))
 function listFor (rows: ModRow[], side: Gen): ModRow[] {
   return rows
     .filter(r => (filter.value === 'all' || r.state === filter.value) && matches(r.text) && inFocus(`m|${side}|${r.state}`))
@@ -1938,7 +1939,9 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }
 .rowWrap { display: flex; flex-direction: column; }
 /* Rows on one line where they can (Guy, 17 Dec): a narrow tier column, the chance as wide as it needs. */
-.row { display: grid; grid-template-columns: 1em 4.2rem minmax(0, 1fr) minmax(2.6rem, auto); gap: var(--w-s1) var(--w-s2); align-items: center; font-size: var(--w-fs-md); line-height: 1.3; padding: 3px var(--w-s1); cursor: default; }
+.row { display: grid; grid-template-columns: var(--row-cols, 1em 4.2rem minmax(0, 1fr) minmax(2.6rem, auto)); gap: var(--w-s1) var(--w-s2); align-items: center; font-size: var(--w-fs-md); line-height: 1.3; padding: 3px var(--w-s1); cursor: default; }
+/* Lists whose rows never fold drop the caret column (Guy, 20 Dec, pick A). */
+.noCaret { --row-cols: 4.2rem minmax(0, 1fr) minmax(2.6rem, auto); }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
 .listNote { margin-left: auto; font-family: var(--w-body, inherit); font-size: var(--w-fs-xs); white-space: nowrap; }

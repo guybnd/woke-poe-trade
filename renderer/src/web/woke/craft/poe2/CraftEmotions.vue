@@ -1,7 +1,7 @@
 <template>
-  <!-- Liquid Emotions under the card (Guy, 18 Dec, pick A2): a list to read
-       down, one row per emotion grouped by grade, each with the mod it adds to
-       this jewel. Click one to hold it; click the item to use it. -->
+  <!-- Liquid Emotions under the card: one row per emotion with the mod it adds
+       to this jewel. Grouped by the side it adds to, its grade a tag at the end
+       (Guy, 20 Dec, pick C). Click one to hold it; click the item to use it. -->
   <div :class="[$style.box, lit && $style.lit]" data-craft-emotions>
     <div :class="$style.head" data-craft-fold @click="emit('fold')">
       <WFoldCaret :open="open" />
@@ -11,27 +11,26 @@
       <span class="grow" />
       <span v-if="open" class="w-dim" :class="$style.note">removes 1 mod at random, adds its own</span>
     </div>
-    <div v-if="open" :class="$style.list">
-      <template v-for="g in groups" :key="g.grade">
-        <div :class="$style.grade" data-craft-emotion-grade>{{ g.grade }}</div>
+    <div v-if="open" :class="$style.list" :style="{ '--name-w': `${nameCh}ch` }">
+      <template v-for="g in groups" :key="g.side ?? 'none'">
+        <div :class="[$style.sideHead, g.side && $style[g.side]]" :data-craft-emotion-side="g.side ?? 'none'">
+          <span v-if="g.side" :class="[$style.chip, $style[g.side]]">{{ g.side === 'prefix' ? 'P' : 'S' }}</span>{{ g.side === 'prefix' ? 'Prefixes' : g.side === 'suffix' ? 'Suffixes' : 'Nothing on this jewel' }}
+        </div>
         <button
-          v-for="r in g.rows" :key="r.name"
-          :class="[$style.row, { [$style.on]: held === r.name, [$style.dim]: !takes(r) }]"
-          :data-craft-emotion="r.name"
-          :data-craft-emotion-dim="takes(r) ? undefined : ''"
-          :aria-pressed="held === r.name"
-          :aria-disabled="!r.adds.length || undefined"
-          @click="r.adds.length && emit('pick', r)">
-          <WIcon :item="r.name" size="sm" fallback="fas fa-droplet" title="" />
-          <span v-item-tip="{ name: r.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(r.name) }}</span>
+          v-for="x in g.rows" :key="x.row.name"
+          :class="[$style.row, { [$style.on]: held === x.row.name, [$style.dim]: !takes(x.row) }]"
+          :data-craft-emotion="x.row.name"
+          :data-craft-emotion-dim="takes(x.row) ? undefined : ''"
+          :aria-pressed="held === x.row.name"
+          :aria-disabled="!x.row.adds.length || undefined"
+          @click="x.row.adds.length && emit('pick', x.row)">
+          <WIcon :item="x.row.name" size="sm" fallback="fas fa-droplet" title="" />
+          <span v-item-tip="{ name: x.row.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(x.row.name) }}</span>
           <span :class="$style.adds">
-            <span v-for="(a, k) in r.adds" :key="k" :class="$style.add">
-              <span :class="$style.side">{{ a.gen === 'prefix' ? 'P' : 'S' }}</span>
-              <CraftText :text="a.text" />
-              <span v-if="k < r.adds.length - 1" :class="$style.or">or</span>
-            </span>
-            <span v-if="!r.adds.length" class="w-dim">nothing on this jewel</span>
+            <span v-for="(a, k) in x.adds" :key="k" class="block"><CraftModLine :text="a.text" /><span v-if="k < x.adds.length - 1" :class="$style.or"> or</span></span>
+            <span v-if="!x.adds.length" class="w-dim">nothing</span>
           </span>
+          <span :class="$style.grade" data-craft-emotion-grade>{{ x.row.grade }}</span>
         </button>
       </template>
     </div>
@@ -42,8 +41,8 @@
 import { computed } from 'vue'
 import { WIcon, vItemTip } from '../../ui'
 import WFoldCaret from '../../ui/WFoldCaret.vue'
-import CraftText from '../CraftText.vue'
-import { GRADES, type EmotionRow } from './emotions'
+import CraftModLine from '../CraftModLine.vue'
+import { emotionSides, type EmotionRow } from './emotions'
 
 const props = defineProps<{
   rows: EmotionRow[]
@@ -54,9 +53,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ pick: [EmotionRow], fold: [] }>()
 
-const groups = computed(() => GRADES.map(grade => ({ grade, rows: props.rows.filter(r => r.grade === grade) })).filter(g => g.rows.length))
-// "Ancient Concentrated Liquid Fear" reads "Fear" under its grade's heading.
+const groups = computed(() => emotionSides(props.rows))
+// "Ancient Concentrated Liquid Fear" reads "Fear"; its grade is the tag.
 const short = (name: string) => name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '')
+// The name column is as wide as the longest name, so the mod starts right after it.
+const nameCh = computed(() => Math.max(4, ...props.rows.map(r => short(r.name).length)) + 1)
 </script>
 
 <style module>
@@ -66,16 +67,21 @@ const short = (name: string) => name.replace(/^(?:Ancient )?(?:Diluted |Concentr
 .count { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); }
 .note { font-size: var(--w-fs-xs); }
 .list { display: flex; flex-direction: column; padding: 0 0 var(--w-s1); }
-.grade { font-family: var(--w-head); font-size: var(--w-fs-xs); color: var(--w-gold, #d9b25a); padding: var(--w-s1) var(--w-s2) 1px; }
-.row { display: grid; grid-template-columns: 22px minmax(4.5rem, 7rem) minmax(0, 1fr); gap: var(--w-s1); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
+/* Prefix gold and suffix blue: the item card's own colours for the two sides. */
+.sideHead { display: flex; align-items: center; gap: 6px; font-family: var(--w-head); font-size: var(--w-fs-sm); color: var(--w-text-dim); padding: var(--w-s1) var(--w-s2) 2px; }
+.sideHead.prefix { color: #c9a45a; }
+.sideHead.suffix { color: #7fb0c9; }
+.chip { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); font-weight: 700; width: 18px; line-height: 16px; text-align: center; border-radius: 3px; }
+.chip.prefix { color: #c9a45a; background: rgba(201, 164, 90, 0.14); border: 1px solid rgba(201, 164, 90, 0.55); }
+.chip.suffix { color: #7fb0c9; background: rgba(127, 176, 201, 0.14); border: 1px solid rgba(127, 176, 201, 0.55); }
+.row { display: grid; grid-template-columns: 20px var(--name-w, 6ch) minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
 .row img { width: 20px; height: 20px; object-fit: contain; }
 .row:hover:not([aria-disabled]) { background: rgba(255, 255, 255, 0.04); }
 .row[aria-disabled] { cursor: default; }
 .on { background: rgba(80, 140, 70, 0.25); box-shadow: inset 3px 0 0 #6fb060; }
 .dim { opacity: 0.45; }
 .name { color: var(--w-gold-hi, #ffe2a0); min-width: 0; }
-.adds { display: flex; flex-direction: column; min-width: 0; }
-.add { display: flex; align-items: baseline; gap: var(--w-s1); }
-.side { flex: none; font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); }
+.adds { min-width: 0; }
 .or { font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); }
+.grade { font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); white-space: nowrap; }
 </style>

@@ -67,3 +67,17 @@ export function emotionHold (row: EmotionRow): EssenceMod | null {
   const [first, ...rest] = row.adds
   return first ? { ...first, emotion: { ...first.emotion!, alts: rest } } : null
 }
+
+/** The list grouped by the side each emotion adds to (Guy, 20 Dec, pick C):
+ *  Prefixes, then Suffixes, weakest grade first in each; one that can add to
+ *  either side shows in both with that side's mod; ones that add nothing here last. */
+export interface EmotionSideRow { row: EmotionRow, adds: EssenceMod[] }
+export interface EmotionSideGroup { side: 'prefix' | 'suffix' | null, rows: EmotionSideRow[] }
+export function emotionSides (rows: readonly EmotionRow[]): EmotionSideGroup[] {
+  const groups: EmotionSideGroup[] = (['prefix', 'suffix'] as const).map(side => ({
+    side,
+    rows: rows.map(row => ({ row, adds: row.adds.filter(a => a.gen === side) })).filter(x => x.adds.length)
+  }))
+  groups.push({ side: null, rows: rows.filter(r => !r.adds.length).map(row => ({ row, adds: [] })) })
+  return groups.filter(g => g.rows.length)
+}

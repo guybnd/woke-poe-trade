@@ -18,11 +18,15 @@ async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
 test('Liquid Emotions, poe2: a Ruby lists them with its own mods; Paranoia swaps Attack Damage in', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRubyJewel.txt', 'poe2')
   const list = win.locator('[data-craft-emotions]')
-  await expect(list.locator('[data-craft-emotion]')).toHaveCount(13, SLOW)
-  await expect(list.locator('[data-craft-emotion-grade]')).toHaveText(['Diluted', 'Liquid', 'Concentrated', 'Potent'])
+  await expect(list.locator('[data-craft-emotion]').first()).toBeVisible(SLOW)
+  expect(new Set(await list.locator('[data-craft-emotion]').evaluateAll(els => els.map(e => e.getAttribute('data-craft-emotion'))))).toHaveProperty('size', 13)
+  // Grouped by side (Guy, 20 Dec, pick C); Contempt adds to either, so it shows in both.
+  await expect(list.locator('[data-craft-emotion-side]')).toHaveText(['PPrefixes', 'SSuffixes'])
+  await expect(list.locator('[data-craft-emotion="Potent Liquid Contempt"]')).toHaveCount(2)
   const paranoia = list.locator('[data-craft-emotion="Liquid Paranoia"]')
+  await expect(paranoia.locator('[data-craft-emotion-grade]')).toHaveText('Liquid')
   await expect(paranoia).toContainText('increased Attack Damage')
-  await expect(list.locator('[data-craft-emotion="Potent Liquid Contempt"]')).toContainText('+1 Suffix Modifier allowed')
+  await expect(list.locator('[data-craft-emotion="Potent Liquid Contempt"]').first()).toContainText('+1 Suffix Modifier allowed')
   await overlay.snap('craft-emotions-poe2')
   await paranoia.click()
   await expect(paranoia).toHaveAttribute('aria-pressed', 'true')

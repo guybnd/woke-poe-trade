@@ -1,0 +1,1 @@
+- Craft: tidier mod lists. Lists drop the tier column when every mod is T1 (jewels) and the odds column when no odds are known; a Time-Lost jewel's "Notable/Small Passive Skills in Radius also grant" becomes a short Notable or Small tag; the Delirium list groups emotions by prefix and suffix, with the grade as a tag (PoE 1 and PoE 2).

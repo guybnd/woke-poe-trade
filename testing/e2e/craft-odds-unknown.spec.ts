@@ -1,6 +1,7 @@
 // Odds unknown (Guy, 18 Dec, pick A): gear with no known spawn weights (PoE 2's
-// jewels) says "odds unknown" over its mod lists and a dash per mod, never a
-// guessed share. Gear with weights keeps "share of the pool". Both games.
+// jewels) says "odds unknown" over its mod lists, never a guessed share. Gear
+// with weights keeps "share of the pool". With no odds on any row the list drops
+// its odds column and the dashes with it (Guy, 20 Dec, pick A). Both games.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
@@ -14,7 +15,7 @@ async function open (overlay: Overlay, fixture: string, game?: 'poe2') {
   return win
 }
 
-test('Odds unknown, poe2: a rare Ruby says so, and each mod that can roll gets a dash', async ({ overlay }) => {
+test('Odds unknown, poe2: a rare Ruby says so, and its list has no odds column', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRubyJewel.txt', 'poe2')
   await expect(win.locator('[data-craft-card]')).toContainText('Dread Glimmer', SLOW)
   const pre = win.locator('[data-craft-side="prefix"]')
@@ -22,10 +23,13 @@ test('Odds unknown, poe2: a rare Ruby says so, and each mod that can roll gets a
   await expect(pre.locator('[data-craft-list-note]')).not.toContainText('share of the pool')
   // Both prefixes are on: nothing can roll yet, so no dashes.
   await expect(pre.locator('[data-craft-unknown]')).toHaveCount(0)
-  // Remove one, and every prefix that fits gets its dash, no percent.
+  // Remove one: the prefixes that fit can roll, still no percent and no dash,
+  // and every row is T1, so the list is just the mods.
   await pre.locator('[data-craft-remove]').first().click()
-  await expect(pre.locator('[data-craft-unknown]').first()).toHaveText('–', SLOW)
-  expect(await pre.locator('[data-craft-unknown]').count()).toBeGreaterThan(5)
+  await expect.poll(() => pre.locator('[data-craft-unknown]').count(), SLOW).toBeGreaterThan(5)
+  await expect(pre.locator('[data-craft-unknown]').first()).toHaveText('')
+  await expect(pre.locator('[data-craft-list]')).toHaveAttribute('data-craft-cols', 'minmax(0, 1fr) auto')
+  await expect(pre.locator('[data-craft-tier-text]')).toHaveCount(0)
   await overlay.snap('craft-odds-unknown-poe2')
 })
 
