@@ -94,7 +94,8 @@
       <span class="w-chip" data-price-count :title="`${filtered.length} of ${rows.length} ${rows.length === 1 ? 'item' : 'items'} shown`">
         <span class="w-num">{{ filtered.length }}</span>/<span class="w-num">{{ rows.length }}</span></span>
       <span v-if="unpriced.est" class="w-chip" :title="EST_TITLE"><span class="w-num">{{ unpriced.est }}</span> est.</span>
-      <span v-if="unpriced.none" class="w-chip" :title="NO_PRICE_TITLE"><span class="w-num">{{ unpriced.none }}</span> no price</span>
+      <!-- Rows with no price: their count beside the shared no-price dash (WPrice null). -->
+      <span v-if="unpriced.none" class="w-chip" :title="NO_PRICE_TITLE" data-unpriced-count><span class="w-num">{{ unpriced.none }}</span> × <WPrice :chaos="null" :none="NO_PRICE_TITLE" /></span>
       <span v-if="divine" class="w-chip" data-divine-rate :title="`A Divine Orb is worth ${exalt ? `${Math.round(divine / exalt)} Exalted Orbs` : `${Math.round(divine)} Chaos Orbs`} on poe.ninja`">
         1 <WIcon currency="divine" /> = <span class="w-num">{{ exalt ? Math.round(divine / exalt) : Math.round(divine) }}</span><WIcon :currency="exalt ? 'exalted' : 'chaos'" /></span>
       <WAgeDot :at="loadedAt" :loading="!chunks && poeninja.isLoading.value" :fresh-min="40" :stale-min="180" source="poe.ninja" />
