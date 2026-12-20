@@ -107,7 +107,12 @@ test('PoE 2: the card lines up: step circles centred on their first line, even l
         clipped: nb.left < rootBox.left || nb.width !== nb.height
       }
     })
-    const ratio = (el: Element) => parseFloat(cs(el).lineHeight) / parseFloat(cs(el).fontSize)
+    // The real line step: from one wrapped line's top to the next, over the font size.
+    const ratio = (el: Element) => {
+      const r = document.createRange(); r.selectNodeContents(el)
+      const tops = [...new Set([...r.getClientRects()].map(b => Math.round(b.bottom)))].sort((a, b) => a - b)
+      return tops.length > 1 ? (tops[1] - tops[0]) / parseFloat(cs(el).fontSize) : 0
+    }
     const hint = root.querySelector('[data-testid="runeshape-card"] > span')!
     const legend = root.querySelector('[data-testid="runeshape-legend"]')!
     const kids = [...legend.children]
@@ -122,7 +127,7 @@ test('PoE 2: the card lines up: step circles centred on their first line, even l
     return {
       steps,
       hintRatio: ratio(hint),
-      stepRatio: ratio(root.querySelector('ol')!),
+      stepRatio: ratio(root.querySelector('ol > li:nth-child(3) > div')!),
       marks,
       markColumnLeft: col,
       legendLeft: box(legend).left,
