@@ -32,6 +32,18 @@ history:
       Add a second trigger (any unique on the base worth ≥ 100 div) so Heavy and
       Leather Belt show again? A = yes (recommended), B = keep average only, C =
       lower the line to 0.25 div.
+  - type: comment
+    user: Agent
+    comment: >-
+      Mocked on the pick page (section 5):
+      https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1. Chancing page rows +
+      ground labels for A second 100 div trigger with crown chip (recommended),
+      B average only (tick by hand under the line), C line 0.25 div (24 bases).
+      Numbers from the day-1 probe. PoE 2 bases not checked for a 100 div
+      unique.
+    date: '2026-12-20T01:20:24.960Z'
+    selfAttested: true
+    id: c-2026-12-20t01-20-24-960z
 swimlane: require-input
 needsAction: null
 ---

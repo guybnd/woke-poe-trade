@@ -33,6 +33,18 @@ history:
     date: '2026-12-19T08:53:29.769Z'
     selfAttested: true
     id: c-2026-12-19t08-53-29-769z
+  - type: comment
+    user: Agent
+    comment: >-
+      Mocked on the pick page (section 6):
+      https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1. Still open on master:
+      Net worth Each/Total coin buttons (ItemTable.vue) and PoE 2 Sales/Stash
+      div|ex switch (WidgetSalesPoe2.vue, salesUnit). Session analytics' own
+      switch already went in #1739 and reads strictly in the unit (B's way).
+      Mocked A (recommended), B, C on a PoE 1 table and PoE 2 Sales.
+    date: '2026-12-20T01:20:26.041Z'
+    selfAttested: true
+    id: c-2026-12-20t01-20-26-041z
 ---
 > **TL;DR:** Net worth's item table (Each/Total), PoE 2 Sales and Session analytics each have their own div/chaos switch, and all three default to divines. Pick "where A" removes them so they follow your one unit. Question: with Exalted or Chaos picked, what do these big-number views show?
 

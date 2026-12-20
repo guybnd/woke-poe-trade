@@ -39,6 +39,18 @@ history:
       should pinning be a pin button in the title bar, a hotkey, or both? I'll
       put both shapes on a pick page once you say which way leans right, or say
       "mock both".
+  - type: comment
+    user: Agent
+    comment: >-
+      Mocked on the pick page (sections 1 and 2):
+      https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1. 1: A whole window kept,
+      B small pinned strip of listings with bought rows ticked (recommended:
+      price checks keep working while it's up), C leave it. 2: A pin button +
+      unset key (recommended), B button only, C key only. Shown over a seller's
+      hideout in PoE 1 and PoE 2.
+    date: '2026-12-20T01:20:12.524Z'
+    selfAttested: true
+    id: c-2026-12-20t01-20-12-524z
 swimlane: require-input
 needsAction: null
 ---

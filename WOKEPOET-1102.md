@@ -14,7 +14,24 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-19T14:43:01.445Z'
+    comment: Created ticket.
+    id: a-2026-12-19t14-43-01-445z
+  - type: activity
+    user: Agent
+    date: '2026-12-19T14:43:01.445Z'
     comment: Created as subtask of WOKEPOET-1099.
+    id: a-2026-12-19t14-43-01-445z
+  - type: comment
+    user: Agent
+    comment: >-
+      Mocked on the pick page (section 3):
+      https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1. Icon row after restart
+      / new problem / changed text for A, B (recommended), C. Found while
+      reading health.ts: every hotkey problem shares the 'hotkeys' key, so under
+      today's A a second clash while dismissed doesn't wake the icon.
+    date: '2026-12-20T01:20:19.629Z'
+    selfAttested: true
+    id: c-2026-12-20t01-20-19-629z
 ---
 > **TL;DR:** PR 1729 removed the toolbar's hotkey warning, so the Toolkit icon is now the only place hotkey problems show. The safe default is built: any problem not shown yet this run brings a dismissed Toolkit icon back, including problems found at start-up. Keep it, or make it quieter?
 
