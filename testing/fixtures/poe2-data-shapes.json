@@ -569,6 +569,7 @@
     "enchants[].on.Gloves: string",
     "enchants[].on.Helmet: null",
     "enchants[].on.Helmet: string",
+    "enchants[].on.Jewel: null",
     "enchants[].on.One Hand Axe: null",
     "enchants[].on.One Hand Mace: null",
     "enchants[].on.One Hand Sword: null",
