@@ -80,3 +80,27 @@ describe('PoE 2', () => {
     expect(filtered.rows[0].type).toBe('Essence of the Mind')
   })
 })
+
+// Each row sits under the side its essences add to (Guy, 21 Dec: PoE 2's
+// Perfect Essence of Command, a suffix on a sceptre, showed under Prefixes).
+describe('every essence under its own side, both games', () => {
+  for (const [game, file] of [['poe1', poe1File], ['poe2', poe2File]] as const) {
+    it(`${game}: every kind of item`, () => {
+      const kinds = Object.keys((file as unknown as { classes: Record<string, unknown> }).classes)
+      expect(kinds.length).toBeGreaterThan(10)
+      for (const kind of kinds) {
+        const pool = new ModPool(game, kind, file)
+        for (const r of essenceGrid(pool.essences).rows) {
+          for (const e of r.cells) if (e) expect(e.gen, `${kind}: ${e.essence}`).toBe(r.side)
+        }
+      }
+    })
+  }
+
+  it('poe2: a sceptre lists Perfect Essence of Command under Suffixes, its lower ranks under Prefixes', () => {
+    const rows = essenceGrid(new ModPool('poe2', 'Sceptres', poe2File).essences).rows.filter(r => r.type === 'Essence of Command')
+    expect(rows.map(r => r.side)).toEqual(['prefix', 'suffix'])
+    expect(rows[1].cells.filter(Boolean).map(e => e!.essence)).toEqual(['Perfect Essence of Command'])
+    expect(rows[0].cells.filter(Boolean).map(e => e!.essence)).not.toContain('Perfect Essence of Command')
+  })
+})

@@ -54,12 +54,21 @@ export const SUB_SPLITS: SubSplitDef[] = [
 // character walk into a later act.
 const MIN_ACT_MS = 30_000
 
-export interface RunMark {
+// Run time spent in towns and hideouts, AFK, and both at once, up to a split
+// or mark (missing on ones saved before these were kept). The Splits tab can
+// leave town and AFK time out; time that was both comes off once.
+export interface AwayMs {
+  townMs?: number
+  afkMs?: number
+  bothMs?: number
+}
+
+export interface RunMark extends AwayMs {
   id: string
   totalMs: number
 }
 
-export interface RunSplit {
+export interface RunSplit extends AwayMs {
   act: number
   // Run time when the act was finished (the first entry into the next act).
   totalMs: number
@@ -90,6 +99,12 @@ export interface CampaignRun {
   // run time the current one started (null when not in one).
   townMs?: number
   townSinceMs?: number | null
+  // The same for AFK (the game's "AFK mode is now ON/OFF" lines), and for
+  // time that was town and AFK at once.
+  afkMs?: number
+  afkSinceMs?: number | null
+  bothMs?: number
+  bothSinceMs?: number | null
   // Paused because the game closed; the next area entered resumes it.
   pausedByClose?: boolean
   // The start area's seed when the run began there. Before the first split,
@@ -125,6 +140,9 @@ export interface RunTimerWidget extends Widget {
   // Runs whose timeline file is to be deleted (removed from history). Kept
   // until the next start, so Undo on a deleted run still finds its timeline.
   timelineTrash?: number[]
+  // Splits tab: leave town and hideout time, or AFK time, out of every time.
+  skipTown?: boolean
+  skipAfk?: boolean
   // PoE 2's own runs, PB and log position: the fields above are PoE 1's.
   poe2?: RunTimerStore
 }
@@ -136,6 +154,8 @@ export interface RunTimerStore {
   compareTo: number | null
   lastLogAt: number
   timelineTrash?: number[]
+  skipTown?: boolean
+  skipAfk?: boolean
 }
 
 export type HistoryHolder = Pick<RunTimerWidget, 'run' | 'history'> & { timelineTrash?: number[] }
@@ -162,7 +182,11 @@ export function newRun (now: number): CampaignRun {
     finished: false,
     endedAt: null,
     townMs: 0,
-    townSinceMs: null
+    townSinceMs: null,
+    afkMs: 0,
+    afkSinceMs: null,
+    bothMs: 0,
+    bothSinceMs: null
   }
 }
 
@@ -190,6 +214,53 @@ export function runElapsed (run: CampaignRun, now: number): number {
 // Run time spent in towns and hideouts so far.
 export function townElapsed (run: CampaignRun, now: number): number {
   return (run.townMs ?? 0) + (run.townSinceMs != null ? Math.max(0, runElapsed(run, now) - run.townSinceMs) : 0)
+}
+
+// Town, AFK and both-at-once time so far, open segments included.
+export function awayNow (run: CampaignRun, now: number): Required<AwayMs> {
+  const t = runElapsed(run, now)
+  const open = (since: number | null | undefined) => since != null ? Math.max(0, t - since) : 0
+  return {
+    townMs: (run.townMs ?? 0) + open(run.townSinceMs),
+    afkMs: (run.afkMs ?? 0) + open(run.afkSinceMs),
+    bothMs: (run.bothMs ?? 0) + open(run.bothSinceMs)
+  }
+}
+
+// A split for `act` at the run's time now, with its town and AFK time.
+export function makeSplit (run: CampaignRun, act: number, now: number, totalMs = runElapsed(run, now)): RunSplit {
+  return { act, totalMs, level: run.level, ...awayNow(run, now) }
+}
+
+function closeAfk (run: CampaignRun, t: number) {
+  if (run.afkSinceMs != null) run.afkMs = (run.afkMs ?? 0) + Math.max(0, t - run.afkSinceMs)
+  if (run.bothSinceMs != null) run.bothMs = (run.bothMs ?? 0) + Math.max(0, t - run.bothSinceMs)
+  run.afkSinceMs = null
+  run.bothSinceMs = null
+}
+
+// The game's AFK lines: `: AFK mode is now ON. Autoreply "..."` / `: AFK mode is now OFF.`
+// (both games). Null for any other line.
+export function afkLine (line: string): boolean | null {
+  if (line.includes('] : AFK mode is now ON')) return true
+  if (line.includes('] : AFK mode is now OFF')) return false
+  return null
+}
+
+// AFK on or off for the open run. True when that changed anything.
+export function applyAfk (w: Pick<RunTimerWidget, 'run'>, on: boolean, now: number): boolean {
+  const run = w.run
+  if (!run || run.finished) return false
+  const t = runElapsed(run, now)
+  if (on) {
+    if (run.afkSinceMs != null) return false
+    run.afkSinceMs = t
+    if (run.townSinceMs != null) run.bothSinceMs = t
+    return true
+  }
+  if (run.afkSinceMs == null) return false
+  closeAfk(run, t)
+  return true
 }
 
 export function isRunning (run: CampaignRun | null): boolean {
@@ -224,6 +295,8 @@ export function gameRestarted (w: Pick<RunTimerWidget, 'run'>, lastAt: number | 
   if (!run || run.finished || run.runningSince == null || lastAt == null) return false
   pauseRun(run, Math.max(run.runningSince, lastAt))
   run.pausedByClose = true
+  // AFK ends with the game: the next start never says it's off.
+  closeAfk(run, run.elapsedMs)
   return true
 }
 
@@ -261,11 +334,19 @@ export function enterArea (
     resumeRun(run, now)
   }
   // Town and hideout time: close the segment you're leaving, open the next.
+  const t = runElapsed(run, now)
   if (run.townSinceMs != null) {
-    run.townMs = (run.townMs ?? 0) + Math.max(0, runElapsed(run, now) - run.townSinceMs)
+    run.townMs = (run.townMs ?? 0) + Math.max(0, t - run.townSinceMs)
     run.townSinceMs = null
   }
-  if (isTownLike(areaId)) run.townSinceMs = runElapsed(run, now)
+  if (run.bothSinceMs != null) {
+    run.bothMs = (run.bothMs ?? 0) + Math.max(0, t - run.bothSinceMs)
+    run.bothSinceMs = null
+  }
+  if (isTownLike(areaId)) {
+    run.townSinceMs = t
+    if (run.afkSinceMs != null) run.bothSinceMs = t
+  }
   return run
 }
 
@@ -317,7 +398,7 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     // A character can't skip an act, so a bigger jump is another character:
     // the run stays where it is, until its own character levels up there.
     if (act === run.act + 1) {
-      run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
+      run.splits.push(makeSplit(run, run.act, now))
       if (act > LAST_ACT) {
         finishRun(run, now)
         saveToHistory(w, run)
@@ -349,7 +430,7 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     const here = run.areaId ? actFromAreaId(run.areaId) : null
     if (here != null && here > run.act && here <= LAST_ACT) {
       const at = runElapsed(run, now)
-      for (let a = run.act; a < here; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
+      for (let a = run.act; a < here; a++) run.splits.push(makeSplit(run, a, now, at))
       run.act = here
     }
     return true
@@ -359,7 +440,7 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
 
 export function addMark (run: CampaignRun, def: SubSplitDef, now: number) {
   if (markAt(run, def.id)) return
-  run.marks = [...(run.marks ?? []), { id: def.id, totalMs: runElapsed(run, now) }]
+  run.marks = [...(run.marks ?? []), { id: def.id, totalMs: runElapsed(run, now), ...awayNow(run, now) }]
 }
 
 // A boss's first line in its own area marks reaching it. Returns true when
@@ -510,7 +591,7 @@ export function runStats (shape: RunShape) {
     const run = w.run
     if (!run || run.finished) return
     if (shape.endFinishesChapter(run)) {
-      run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
+      run.splits.push(makeSplit(run, run.act, now))
     }
     finishRun(run, now)
     if (run.splits.length === 0 && run.elapsedMs < 60_000) {
@@ -663,6 +744,61 @@ export function headlineDelta (rows: SplitRow[]): number | null {
   if (mark) return mark.deltaMs
   const done = rows.filter(r => r.state === 'done' && r.deltaMs != null)
   return done.length ? done[done.length - 1].deltaMs : null
+}
+
+// ---- leaving town and AFK time out ----
+
+export interface LeaveOut { town: boolean, afk: boolean }
+
+export function leaveOutOf (st: Pick<RunTimerStore, 'skipTown' | 'skipAfk'>): LeaveOut {
+  return { town: st.skipTown === true, afk: st.skipAfk === true }
+}
+
+const leaving = (o: LeaveOut) => o.town || o.afk
+
+// Time to take off at a split or mark.
+export function cutMs (a: AwayMs, o: LeaveOut): number {
+  const town = o.town ? a.townMs ?? 0 : 0
+  const afk = o.afk ? a.afkMs ?? 0 : 0
+  return town + afk - (o.town && o.afk ? a.bothMs ?? 0 : 0)
+}
+
+// Whether a run's splits have their town and AFK time (runs saved before
+// they were kept don't: their times stay whole, marked ~).
+export function hasAway (run: CampaignRun): boolean {
+  return run.splits.every(s => s.townMs != null && s.afkMs != null) && (run.marks ?? []).every(m => m.townMs != null)
+}
+
+// Whether a run's times shown with `o` still hold time that was to be left out.
+export function isApprox (run: CampaignRun | null | undefined, o: LeaveOut): boolean {
+  return run != null && leaving(o) && !hasAway(run)
+}
+
+// The run as the Splits tab shows it: every split, mark and the clock without
+// the time left out. A live run comes back stopped at `now`, to read only.
+export function adjustRun (run: CampaignRun, o: LeaveOut, now: number): CampaignRun {
+  if (!leaving(o) || !hasAway(run)) return run
+  const less = <T extends AwayMs & { totalMs: number }>(x: T): T =>
+    x.townMs != null ? { ...x, totalMs: x.totalMs - cutMs(x, o) } : x
+  const out: CampaignRun = { ...run, splits: run.splits.map(less), marks: run.marks?.map(less) }
+  // A finished run's clock too: awayNow stops where the run stopped.
+  const cut = cutMs(awayNow(run, now), o)
+  out.elapsedMs = runElapsed(run, now) - cut
+  out.runningSince = null
+  // Zone time stays the real time in the zone.
+  if (!run.finished) out.zoneSinceMs = run.zoneSinceMs - cut
+  return out
+}
+
+// A game's runs as the Splits tab shows them (same ids, to compare by).
+export function adjustedStore (st: RunTimerStore, now: number): Pick<RunTimerStore, 'run' | 'history' | 'compareTo'> {
+  const o = leaveOutOf(st)
+  if (!leaving(o)) return st
+  return {
+    run: st.run ? adjustRun(st.run, o, now) : null,
+    history: st.history.map(r => adjustRun(r, o, now)),
+    compareTo: st.compareTo
+  }
 }
 
 // ---- formatting ----

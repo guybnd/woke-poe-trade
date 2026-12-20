@@ -21,7 +21,7 @@
 // they were reached in, and an act's time is from the split before it.
 import type { LogEvent } from '../campaign/log-parse'
 import {
-  addMark, enterArea, finishRun, followLevel, headlineDelta, newCharacterRun, pauseRun, runElapsed, runStats,
+  addMark, enterArea, makeSplit, finishRun, followLevel, headlineDelta, newCharacterRun, pauseRun, runElapsed, runStats,
   type CampaignRun, type EventHolder, type RunRules, type SubSplitDef
 } from '../campaign/run-timer'
 import type { TimelineRules } from '../campaign/run-timeline'
@@ -152,13 +152,13 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     run.zoneSinceMs = runElapsed(run, now)
     if (ev.areaId === END_AREA_ID && (run.act === LAST_ACT || isInterlude(run.act))) {
       // The endgame town: the campaign is over.
-      if (!splitAt(run, run.act)) run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
+      if (!splitAt(run, run.act)) run.splits.push(makeSplit(run, run.act, now))
       finishRun(run, now)
       saveToHistory(w, run)
       return true
     }
     if (ch != null && isNext(run, ch)) {
-      run.splits.push({ act: run.act, totalMs: runElapsed(run, now), level: run.level })
+      run.splits.push(makeSplit(run, run.act, now))
       run.act = ch
     }
     if (w.subSplits !== false) {
@@ -185,13 +185,13 @@ export function applyRunEvent (w: EventHolder, ev: LogEvent, now: number): boole
     const here = run.areaId ? chapterOf(run.areaId) : null
     if (here != null && !isInterlude(here) && !isInterlude(run.act) && here > run.act) {
       const at = runElapsed(run, now)
-      for (let a = run.act; a < here; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
+      for (let a = run.act; a < here; a++) run.splits.push(makeSplit(run, a, now, at))
       run.act = here
     } else if (here != null && isInterlude(here) && !isInterlude(run.act) && !splitAt(run, here)) {
       // In an interlude while the run is still on an act: acts up to 4 were
       // missed, then the interlude was entered.
       const at = runElapsed(run, now)
-      for (let a = run.act; a <= INTERLUDES_AFTER; a++) run.splits.push({ act: a, totalMs: at, level: run.level })
+      for (let a = run.act; a <= INTERLUDES_AFTER; a++) run.splits.push(makeSplit(run, a, now, at))
       run.act = here
     }
     return true

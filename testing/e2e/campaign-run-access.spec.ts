@@ -1,0 +1,124 @@
+// Campaign card → run times (picks B and N1) and leaving town, hideout and
+// AFK time out of the splits (pick T1). PoE 1 and PoE 2.
+import { test, expect } from './harness'
+
+test.describe.configure({ mode: 'parallel' })
+
+const CAMPAIGN = { wmType: 'woke-campaign', wmWants: 'show' as const }
+const RUN_TIMER = {
+  wmType: 'woke-run-timer',
+  wmWants: 'show' as const,
+  wmFlags: ['invisible-on-blur'],
+  anchor: { pos: 'tc', x: 50, y: 1 },
+  autoStart: false,
+  charName: '',
+  expanded: false,
+  compareTo: null,
+  subSplits: true,
+  run: null,
+  history: [] as unknown[]
+}
+const MIN = 60_000
+// After PoE 2's Early Access (its runs there can't be PB).
+const T0 = new Date(2026, 11, 14, 10, 0, 0).getTime()
+
+// A finished run: `acts` with 30 minutes each, 5 of them in town. Without
+// `stamped` it was timed before town time was kept per split.
+function finished (id: number, acts: number[], stamped: boolean) {
+  return {
+    id,
+    startedAt: T0,
+    elapsedMs: acts.length * 30 * MIN,
+    runningSince: null,
+    act: acts[acts.length - 1],
+    zone: '',
+    zoneSinceMs: 0,
+    charName: 'whekq',
+    className: 'Slayer',
+    level: 66,
+    splits: acts.map((act, i) => ({ act, totalMs: (i + 1) * 30 * MIN, level: null, ...(stamped ? { townMs: (i + 1) * 5 * MIN, afkMs: 0, bothMs: 0 } : {}) })),
+    marks: [],
+    finished: true,
+    endedAt: T0 + acts.length * 30 * MIN,
+    townMs: 0,
+    townSinceMs: null
+  }
+}
+
+const POE1_ACTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const POE2_ACTS = [1, 2, 3, 4, 5, 6]
+
+test('PoE 1: the card\'s Runs button opens Past runs, Splits opens Splits', async ({ overlay }) => {
+  await overlay.boot({ widgets: [CAMPAIGN, { ...RUN_TIMER, autoStart: true, history: [finished(T0, POE1_ACTS, false)] }], overlayActive: true })
+  await overlay.replayLog('client-logs/campaign-act1.txt')
+  await overlay.hoverDockIcon('campaign')
+  const icon = overlay.dockIcon('campaign')
+  const line = icon.getByTestId('campaign-run-line')
+  await expect(line.locator('[data-run-open="splits"]')).toBeVisible()
+  await expect(line.locator('[data-run-open="history"]')).toContainText('Runs1')
+  // Icon and label sit side by side on one line, not stacked and cut off.
+  for (const b of ['splits', 'history']) expect((await line.locator(`[data-run-open="${b}"]`).boundingBox())!.height).toBeLessThan(30)
+  await overlay.snap('poe1 campaign card run line')
+  await line.locator('[data-run-open="history"]').click()
+  const timer = overlay.widget('woke-run-timer')
+  await expect(timer.getByRole('tab', { name: /Past runs/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(timer).toContainText('whekq')
+  await overlay.snap('poe1 runs from the card')
+})
+
+test('PoE 1: no run going, the card shows your best and Runs', async ({ overlay }) => {
+  await overlay.boot({ widgets: [CAMPAIGN, { ...RUN_TIMER, history: [finished(T0, POE1_ACTS, false)] }], overlayActive: true })
+  await overlay.replayLog('client-logs/campaign-act1.txt')
+  await overlay.hoverDockIcon('campaign')
+  const idle = overlay.dockIcon('campaign').getByTestId('campaign-run-idle')
+  await expect(idle).toContainText('No run going')
+  await expect(idle).toContainText('5:00:00')
+  await overlay.snap('poe1 campaign card no run')
+  await idle.locator('[data-run-open="history"]').click()
+  await expect(overlay.widget('woke-run-timer').getByRole('tab', { name: /Past runs/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('PoE 2: no run yet, the card says where the timer starts', async ({ overlay }) => {
+  const poe2 = {
+    step: 0,
+    route: { leagueStart: true, library: true, bandit: 'kill' },
+    craftsFolded: true,
+    state: { zone: 'Clearfell', areaId: 'G1_2', areaLevel: 2, act: 1, charName: '', className: '', level: 3, updatedAt: 0, gemsGot: [], stepStarts: {} }
+  }
+  await overlay.boot({ game: 'poe2', widgets: [{ ...CAMPAIGN, poe2 }, RUN_TIMER], overlayActive: true })
+  const icon = overlay.dockIcon('campaign')
+  await expect(icon).toBeVisible()
+  await overlay.hoverDockIcon('campaign')
+  const idle = icon.getByTestId('campaign-run-idle')
+  await expect(idle).toContainText('No run yet')
+  await expect(idle).toContainText('Starts in The Riverbank')
+  await overlay.snap('poe2 campaign card no run')
+  await idle.locator('[data-run-open="history"]').click()
+  await expect(overlay.widget('woke-run-timer').getByRole('tab', { name: /Past runs/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the Town switch leaves town time out of the splits and PB`, async ({ overlay }) => {
+    const acts = game === 'poe1' ? POE1_ACTS : POE2_ACTS
+    const best = finished(T0, acts, true)
+    const old = finished(T0 + 1, acts, false)
+    const runs = { run: null, history: [best, old], compareTo: null, lastLogAt: T0, timelineTrash: [] }
+    await overlay.boot({ game, widgets: [{ ...RUN_TIMER, expanded: true, ...(game === 'poe1' ? runs : { poe2: runs }) }], overlayActive: true })
+    const timer = overlay.widget('woke-run-timer')
+    const chips = timer.getByTestId('run-timer-leave')
+    const full = acts.length * 30
+    const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:00`
+    await expect(timer).toContainText(`PB ${clock(full)}`)
+    await chips.locator('[data-leave="town"]').click()
+    // Town (5 min an act) comes off the stamped run; the old one keeps it, marked ~.
+    await expect(timer).toContainText(`PB ${clock(full - acts.length * 5)}`)
+    await overlay.snap(`${game} splits tab town switch off`)
+    await timer.getByRole('tab', { name: /Past runs/ }).click()
+    await expect(timer).toContainText(`~${clock(full)}`)
+    await overlay.snap(`${game} splits without town`)
+    await expect.poll(() => {
+      const w = overlay.savedWidget('woke-run-timer')
+      return game === 'poe1' ? w?.skipTown : w?.poe2?.skipTown
+    }).toBe(true)
+  })
+}

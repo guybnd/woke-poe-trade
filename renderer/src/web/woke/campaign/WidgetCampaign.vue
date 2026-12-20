@@ -46,12 +46,35 @@
           <div v-if="note" :class="$style.callout" class="whitespace-pre-wrap">{{ note }}</div>
           <!-- 3.30 Wickerman module: the Viscera this zone's boss drops (remove with the league). -->
           <CampaignViscera v-if="wickermanOn" :zone="s.zone" :act="areaAct" />
-          <!-- The Run timer strip's look: same labels, order and colours (pick C6). -->
+          <!-- The Run timer strip's look: same labels, order and colours (pick C6).
+               The line opens Splits; Splits and Runs open their tabs (pick B). -->
           <div v-if="timer" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-line">
-            <span :class="$style.k">Run</span><span class="w-num">{{ formatClock(timer.total) }}</span>
-            <template v-if="timer.act"><span :class="$style.k" style="margin-left: 6px;">Act</span><span class="w-num">{{ formatClock(timer.act) }}</span></template>
-            <span v-if="timer.delta != null" class="w-chip w-num ml-auto" :class="timer.delta <= 0 ? 'w-up' : 'w-down'">{{ formatDelta(timer.delta) }}</span>
+            <button type="button" class="flex items-center gap-1.5 min-w-0" :class="$style.runOpen" title="Open your splits" @click="openRuns('splits')">
+              <span :class="$style.k">Run</span><span class="w-num">{{ formatClock(timer.total) }}</span>
+              <template v-if="timer.act"><span :class="$style.k" style="margin-left: 6px;">Act</span><span class="w-num">{{ formatClock(timer.act) }}</span></template>
+            </button>
+            <span v-if="timer.delta != null" class="w-chip w-num ml-auto" :class="timer.delta <= 0 ? 'w-up' : 'w-down'"
+              :title="timer.approx ? 'Timed before town and AFK time were kept, so this still has some of them in' : undefined"><span v-if="timer.approx" class="w-faint">~</span>{{ formatDelta(timer.delta) }}</span>
             <span v-if="timer.paused" class="w-chip" :class="[$style.pausedChip, timer.delta == null && 'ml-auto']" title="Paused"><i class="fas fa-pause" /></span>
+            <button type="button" class="w-icon-btn" :class="[$style.textBtn, timer.delta == null && !timer.paused && 'ml-auto']" data-run-open="splits"
+              title="Splits: each act against your best run" @click="openRuns('splits')"><i class="fas fa-stopwatch text-xs" /> Splits</button>
+            <button type="button" class="w-icon-btn" :class="$style.textBtn" data-run-open="history" title="Past runs" @click="openRuns('history')">
+              <i class="fas fa-list text-xs" /> Runs<span v-if="timer.runs" class="w-faint w-num">{{ timer.runs }}</span></button>
+          </div>
+          <!-- No run going: your best and past runs stay one click away (pick N1). -->
+          <div v-else-if="idle" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-idle">
+            <template v-if="idle.runs">
+              <span :class="$style.k">No run going</span>
+              <template v-if="idle.pb != null">
+                <span class="w-faint">Best</span><span class="w-num w-dim" :title="idle.approx ? 'Timed before town and AFK time were kept: this still has them in' : undefined"><span v-if="idle.approx" class="w-faint">~</span>{{ formatClock(idle.pb) }}</span>
+              </template>
+            </template>
+            <template v-else>
+              <span :class="$style.k">No run yet</span>
+              <span class="w-faint w-trunc">Starts in {{ idle.startZone }}</span>
+            </template>
+            <button type="button" class="w-icon-btn ml-auto" :class="$style.textBtn" data-run-open="history" title="Past runs" @click="openRuns('history')">
+              <i class="fas fa-list text-xs" /> Runs<span v-if="idle.runs" class="w-faint w-num">{{ idle.runs }}</span></button>
           </div>
           <!-- Pinned by a click with the overlay open: the card grows to hold the
                step buttons and the full build. -->
@@ -59,7 +82,6 @@
           <div v-if="expanded" class="flex flex-wrap items-center gap-1" :class="$style.build">
             <button class="w-btn" :class="$style.arrowBtn" title="Step back" aria-label="Step back" @click="move(-1)"><i class="fas fa-chevron-left text-xs" /></button>
             <button class="w-btn" :class="$style.arrowBtn" title="Step done" aria-label="Step done" @click="move(1)"><i class="fas fa-chevron-right text-xs" /></button>
-            <button v-if="timerWidget" class="w-icon-btn" :class="[$style.textBtn, { 'w-icon-btn--on': timerWidget.expanded }]" @click="toggleSplits"><i class="fas fa-stopwatch text-xs" /> Splits</button>
             <button v-if="otherChar" class="w-icon-btn ml-auto" :class="$style.textBtn"
               :title="`Follow ${otherChar.charName} (${otherChar.className}, level ${otherChar.level}) instead`" @click="follow(otherChar)">
               <i class="fas fa-exchange-alt text-xs" /> {{ otherChar.charName }}
@@ -123,8 +145,9 @@ import { followChar, setFollowChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
-  RUN_TIMER_TYPE, formatDelta, headlineDelta, runElapsed, runRules, timerStore
+  RUN_TIMER_TYPE, adjustedStore, formatDelta, headlineDelta, isApprox, leaveOutOf, runElapsed, runRules, timerStore
 } from './run-timer'
+import { requestGoto } from '../tab-bar/goto'
 import type { RunTimerWidget } from './run-timer'
 import { isWidgetTypeOn } from '../modules'
 
@@ -299,12 +322,15 @@ function stepChanged (step: number, at: number) {
   if (caughtUp) setTimeout(peekStep, 0)
 }
 
-// The splits panel opens where the card may be, so the card lets go.
-function toggleSplits () {
+// The run line's buttons: the Run timer's panel on Splits or Past runs. It
+// opens where the card may be, so a pinned card lets go.
+function openRuns (target: 'splits' | 'history') {
   const w = timerWidget.value
   if (!w) return
-  w.expanded = !w.expanded
-  if (w.expanded) dockRef.value?.togglePin()
+  w.expanded = true
+  requestGoto(w.wmId, target)
+  if (expanded.value) dockRef.value?.togglePin()
+  showWithOverlay(wm, w.wmId)
 }
 
 function openSettings () {
@@ -411,18 +437,38 @@ const timerWidget = computed(() => {
   if (!isWidgetTypeOn(cfg, RUN_TIMER_TYPE)) return undefined
   return cfg.widgets.find(w => w.wmType === RUN_TIMER_TYPE && w.wmWants === 'show') as RunTimerWidget | undefined
 })
-const timer = computed(() => {
+// This game's runs (PoE 2 keeps its own), with town or AFK time left out
+// when the Splits tab says so.
+const timerRuns = computed(() => {
   const tw = timerWidget.value
-  // This game's runs (PoE 2 keeps its own).
   const w = tw ? timerStore(tw) : null
-  const run = w?.run
-  if (!w || !run) return null
-  const rows = runRules.value.splitRows(run, runRules.value.comparisonRun(w), w.history, now.value)
+  return w ? { raw: w, shown: adjustedStore(w, now.value) } : null
+})
+const timer = computed(() => {
+  const t = timerRuns.value
+  const raw = t?.raw.run
+  const run = t?.shown.run
+  if (!t || !run || !raw) return null
+  const rows = runRules.value.splitRows(run, runRules.value.comparisonRun(t.shown), t.shown.history, now.value)
   return {
     total: runElapsed(run, now.value),
     delta: headlineDelta(rows),
     act: rows.find(r => r.state === 'current')?.segmentMs ?? null,
-    paused: !run.finished && run.runningSince == null
+    paused: !raw.finished && raw.runningSince == null,
+    runs: t.raw.history.length,
+    // The run or the one it races still has time in that was to be left out.
+    approx: isApprox(raw, leaveOutOf(t.raw)) || isApprox(runRules.value.comparisonRun(t.shown), leaveOutOf(t.raw))
+  }
+})
+const idle = computed(() => {
+  const t = timerRuns.value
+  if (!t || t.raw.run) return null
+  const pb = runRules.value.personalBest(t.shown.history)
+  return {
+    pb: pb ? runRules.value.runTotal(pb) : null,
+    approx: isApprox(pb, leaveOutOf(t.raw)),
+    runs: t.raw.history.length,
+    startZone: runRules.value.startZone.replace(/^the /, 'The ')
   }
 })
 
@@ -446,7 +492,7 @@ const expanded = computed(() => dockRef.value?.clickPinned ?? false)
 
 const readouts = computed(() => {
   const tw = timerWidget.value
-  const w = tw ? timerStore(tw) : null
+  const w = timerRuns.value?.shown ?? null
   const run = w?.run ?? null
   return pinnedReadouts({
     pins: props.config.pins,
@@ -723,6 +769,8 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   color: var(--w-faint);
 }
 .runLine { white-space: nowrap; }
+.runOpen { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.runOpen:hover :global(.w-num) { color: var(--w-accent); }
 .pausedChip { color: var(--w-warn); }
 .pausedChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
 .arrowBtn { width: calc(24px * var(--w-text-scale, 1)); padding: 0; justify-content: center; }
@@ -748,7 +796,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   overflow: hidden;
 }
 .prog i { display: block; height: 100%; background: var(--w-accent); }
-.textBtn { width: auto; padding: 0 6px; gap: 4px; font-size: var(--w-fs-sm); }
+.textBtn { display: inline-flex; align-items: center; width: auto; padding: 0 6px; gap: 4px; white-space: nowrap; font-size: var(--w-fs-sm); }
 .body {
   display: flex;
   flex-direction: column;
