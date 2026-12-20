@@ -78,7 +78,11 @@ test('PoE 2: the switch goes Passive to Always on and back', async ({ overlay })
 // Guy saw the card's parts off-centre: step circles high and clipped, double
 // line height, legend marks off their column, a bigger "Empty.". Each part is
 // measured against the text it sits beside.
-test('PoE 2: the card lines up: step circles centred on their first line, even line height, legend marks centred, Empty. like the rest', async ({ overlay }) => {
+// At the default text size and a larger one (Settings › Text size), where the
+// fixed-size circles used to fall off their line.
+for (const scale of [100, 130]) {
+test(`PoE 2: the card lines up at text size ${scale}%: step circles centred on their first line, even line height, legend marks centred, Empty. like the rest`, async ({ overlay }) => {
+  if (scale !== 100) await overlay.page.addInitScript(v => { try { localStorage.setItem('woke.textScale', v) } catch {} }, String(scale))
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
   const icon = await openCard(overlay)
   const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
@@ -149,5 +153,6 @@ test('PoE 2: the card lines up: step circles centred on their first line, even l
   expect(m.markColumnLeft).toBeGreaterThanOrEqual(m.legendLeft)
   expect(m.emptySize, 'Empty. in the same size as the intro line').toBe(m.hintSize)
   expect(Math.abs(m.emptyLeft - m.headLeft), 'Empty. lined up with its heading').toBeLessThanOrEqual(1)
-  await overlay.snap('expedition solver card empty')
+  await overlay.snap(`expedition solver card empty ${scale}`)
 })
+}
