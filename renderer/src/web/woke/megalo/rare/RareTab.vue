@@ -144,7 +144,8 @@ const poolOptions = computed(() => (['jewels', 'alt'] as const).map(id => ({ val
 
 // ---- the mod list ----
 const files = reactive<Partial<Record<RareGame, JewelModFile>>>({})
-// PoE 2's Liquid Emotions: the crafted mods they instil are rows too.
+// PoE 2's Liquid Emotions: the crafted mods they instil are rows too. Not
+// read (offline, old data): the tab still lists the rest.
 const emotions = shallowRef<JewelEmotionFile | null>(null)
 const failed = shallowRef(false)
 let loading: Promise<void> | null = null
@@ -153,7 +154,7 @@ function loadFile () {
   if (files[g] || loading) return
   failed.value = false
   const read = <T>(file: string) => fetch(dataFileUrl(file)).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> })
-  loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' ? read<JewelEmotionFile>('poe2/emotions.json') : null])
+  loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null])
     .then(([f, e]) => { if (e) emotions.value = e; files[g] = f })
     .catch(() => { failed.value = true })
     // A game switch while reading reads the other game's list; a failure waits for Try again.
