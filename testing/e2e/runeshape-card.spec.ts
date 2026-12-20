@@ -123,7 +123,7 @@ test(`PoE 2: the card lines up at text size ${scale}%: step circles centred on t
     const marks = []
     for (let i = 0; i < kids.length; i += 2) {
       const mk = box(kids[i]); const tx = box(kids[i + 1])
-      marks.push({ dy: Math.abs((mk.top + mk.height / 2) - (tx.top + tx.height / 2)), right: mk.right })
+      marks.push({ dy: Math.abs((mk.top + mk.height / 2) - (tx.top + tx.height / 2)), gap: tx.left - mk.right })
     }
     const col = box(kids[0]).left
     const empty = [...root.querySelectorAll('div')].find(d => d.textContent?.trim() === 'Empty.')!
@@ -149,7 +149,10 @@ test(`PoE 2: the card lines up at text size ${scale}%: step circles centred on t
   }
   expect(m.hintRatio, 'intro line height').toBeLessThanOrEqual(1.5)
   expect(m.stepRatio, 'step line height').toBeLessThanOrEqual(1.5)
-  for (const [i, mk] of m.marks.entries()) expect(mk.dy, `legend mark ${i + 1} centred on its words`).toBeLessThanOrEqual(2)
+  for (const [i, mk] of m.marks.entries()) {
+    expect(mk.dy, `legend mark ${i + 1} centred on its words`).toBeLessThanOrEqual(2)
+    expect(mk.gap, `legend mark ${i + 1} clear of its words`).toBeGreaterThanOrEqual(3)
+  }
   expect(m.markColumnLeft).toBeGreaterThanOrEqual(m.legendLeft)
   expect(m.emptySize, 'Empty. in the same size as the intro line').toBe(m.hintSize)
   expect(Math.abs(m.emptyLeft - m.headLeft), 'Empty. lined up with its heading').toBeLessThanOrEqual(1)

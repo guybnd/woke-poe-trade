@@ -592,7 +592,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .steps li { display: grid; grid-template-columns: var(--n) minmax(0, 1fr); overflow-wrap: anywhere; gap: 6px; align-items: start; }
 .steps b { color: var(--w-gold-hi); font-weight: 400; }
 .n { box-sizing: border-box; width: var(--n); height: var(--n); margin-top: calc((1.35 * var(--w-fs-sm) - var(--n)) / 2); border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font: 600 var(--w-fs-xs)/1 var(--w-num); display: grid; place-items: center; }
-.legend { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
+.legend { display: grid; grid-template-columns: calc(38px * var(--w-text-scale, 1)) minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
 .sw { position: relative; justify-self: center; width: 18px; height: 18px; border-radius: 2px; background: var(--w-panel-2); display: grid; place-items: center; }
 .sw.gold { outline: 2px solid #ffe2a0; box-shadow: 0 0 6px 1px rgba(255, 226, 160, 0.55); }
 .sw.under::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 2px; height: 2px; background: #6fd36f; border-radius: 1px; }
