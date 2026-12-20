@@ -20,7 +20,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildStats, descriptions, describe } from './poe2-stat-build.mjs'
+import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/en/stats.ndjson')
@@ -33,6 +33,23 @@ export const POE1_STAT_FILES = ['active_skill_gem', 'advanced_mod', 'atlas', 'ch
   .map(n => n === 'stat' ? 'stat_descriptions' : `${n}_stat_descriptions`)
 
 const hashOf = id => { const n = id.split('|')[0].split('_').pop(); return /^\d+$/.test(n) ? Number(n) : null }
+
+// Descriptions that print one stat's number only: one stat, or others that
+// every wording ignores (Perforate's "quality_display_perforate_is_gem").
+// Not "Gain Unholy Might on Block for # seconds" (value 100): its "#" is the
+// duration, the 100 the chance a sibling wording prints.
+export function oneNumberHashes (files) {
+  const out = new Set()
+  for (const entries of Object.values(files)) {
+    for (const e of entries) {
+      const shown = new Set()
+      for (const v of e.English ?? []) (v.format ?? []).forEach((f, i) => { if (f !== 'ignore') shown.add(i) })
+      if (shown.size <= 1) out.add(statHash(e.ids))
+    }
+  }
+  return out
+}
+const oneStat = (f, oneNumber) => Object.values(f.trade?.ids ?? {}).flat().some(id => oneNumber.has(hashOf(id)))
 
 // The kinds the price check searches by (the rest, Crucible trees, Sanctum,
 // Ultimatum, Delve and such, the file never had): ids of other kinds are left out.
@@ -89,9 +106,10 @@ export function freshStats (files, tradeStats, areaStats = new Set()) {
  * @param prev the file's lines now
  * @param fresh freshStats()
  * @param tradeStats [[id, text]]: option ids are read from here
+ * @param oneNumber oneNumberHashes(): stats whose every wording prints one number
  * @returns {{ lines, report }}
  */
-export function refreshStats (prev, fresh, tradeStats) {
+export function refreshStats (prev, fresh, tradeStats, oneNumber = new Set()) {
   const lines = prev.map(l => structuredClone(l))
   const report = { newIds: 0, newLines: 0, newWordings: 0, newOptions: 0, sameWordsOtherStat: 0, mapModsLeft: 0, unplacedOptions: [] }
   const byId = new Map()
@@ -199,12 +217,28 @@ export function refreshStats (prev, fresh, tradeStats) {
     // line's count of numbers, or none with a set value.
     if (otherStat) continue
     const want = holes(target.ref)
+    // A description that prints one stat's number has only that stat's words,
+    // so its count of numbers can differ from the line's ref: the game prints
+    // a value of 1 with its number ("Throw up to 1 additional Trap": a set
+    // value of 1 on "#"; not a set 0, whose "#" is another number), and an
+    // enchant line kept by its value-1 words ("Spark fires an additional
+    // Projectile") also reads the plural ("Spark fires 2 additional
+    // Projectiles"). Lab enchants roll several values, so their lines take
+    // every wording of their one stat. The wording key above still counts
+    // numbers as "#", so none of these takes another line's copies.
+    const single = oneStat(f, oneNumber)
+    const enchant = Object.keys(target.trade?.ids ?? {}).every(k => k === 'enchant')
+    const fits = (m) => 'value' in m
+      ? holes(m.string) === 0 || (single && holes(m.string) === 1 && !m.negate && m.value !== 0)
+      : holes(m.string) === want || (single && enchant && holes(m.string) === 1)
     for (const m of freshMatchers) {
       if (byWording.has(wkey(m.string))) continue
-      if ('value' in m ? holes(m.string) !== 0 : holes(m.string) !== want) continue
+      if (!fits(m)) continue
       target.matchers.push(m)
       claim(m.string, target)
       report.newWordings++
+      // A flag line (better 0) that now reads a number compares it.
+      if (target.better === 0 && holes(m.string) && !('value' in m)) target.better = f.better ?? 1
     }
   }
 
@@ -255,7 +289,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     : await (await fetch('https://www.pathofexile.com/api/trade/data/stats', { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })).json()
   const tradeStats = trade.result.flatMap(g => g.entries.map(e => [e.id, e.text]))
   const prev = readFileSync(OUT, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
-  const { lines, report } = refreshStats(prev, freshStats(files, tradeStats, areaOnlyStats(mods)), tradeStats)
+  const { lines, report } = refreshStats(prev, freshStats(files, tradeStats, areaOnlyStats(mods)), tradeStats, oneNumberHashes(files))
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`, report)
 }
