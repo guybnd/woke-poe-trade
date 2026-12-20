@@ -9,6 +9,7 @@ import { openWebLink } from '../woke/web-guard'
 import { showNeedsAdmin } from '../woke/run-as-admin'
 import { SnipHold } from './snip-hold'
 import { startForegroundWatch } from './foreground-watch'
+import { noteOverlayUse } from '../woke/overlay-use'
 
 // The failsafe: while the window takes clicks for a dock icon or card, check the
 // cursor this often, and give the clicks back to the game once it has been off
@@ -155,6 +156,7 @@ export class OverlayWindow {
   takeMouse = () => {
     if (this.isMouseTaken || this.isInteractable || !this.isGameActive) return
     this.isMouseTaken = true
+    noteOverlayUse()
     this.setClickThrough(false, 'mouse over a dock zone')
   }
 
@@ -166,6 +168,7 @@ export class OverlayWindow {
   }
 
   assertOverlayActive = () => {
+    noteOverlayUse()
     this.why = 'overlay opened'
     this.isMouseTaken = false
     if (this.isCardActive) {
@@ -184,6 +187,7 @@ export class OverlayWindow {
   // A dock icon or card was clicked: the window takes focus too, without opening
   // the overlay: other widgets, the widget menu and the dimmed background stay away.
   assertCardActive = () => {
+    noteOverlayUse()
     this.why = 'dock card clicked'
     if (!this.isInteractable) {
       this.isMouseTaken = false

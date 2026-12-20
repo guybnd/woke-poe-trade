@@ -178,10 +178,16 @@ function removeFile (file: string) {
 const NOTE_FILE = 'woke-update-note.json'
 export function writeUpdateNote (version: string) { writeJson(NOTE_FILE, { version }) }
 export function clearUpdateNote () { removeFile(dataFile(NOTE_FILE)) }
-export function takeUpdateNote (current: string): string | null {
-  const shown = noteToShow(readJson(NOTE_FILE), current)
+// The version an automatic install started for, when another version runs
+// now: that install didn't take (a declined prompt, antivirus, a locked file).
+export function noteFailed (note: unknown, current: string): string | null {
+  const v = (note as { version?: unknown } | null)?.version
+  return typeof v === 'string' && v !== current ? v : null
+}
+export function takeUpdateNote (current: string): { shown: string | null, failed: string | null } {
+  const note = readJson(NOTE_FILE)
   clearUpdateNote()
-  return shown
+  return { shown: noteToShow(note, current), failed: noteFailed(note, current) }
 }
 
 // ---------- The rollback itself ----------

@@ -8,7 +8,7 @@ import os from 'os'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
 import {
-  compareVersions, droppedRollback, fileSha512, installerUrl, isSkipped, noteToShow, parseLatestYml, parseVersion,
+  compareVersions, droppedRollback, fileSha512, installerUrl, isSkipped, noteFailed, noteToShow, parseLatestYml, parseVersion,
   previousVersion, skipAfterRollback, skipStillNeeded, trayEntry, ymlProblem
 } from '../../main/src/woke/rollback'
 import type { WokeRollbackState } from '../../ipc/woke-ops'
@@ -193,5 +193,14 @@ describe('leftover rollback installer at start', () => {
 
   it('ignores other files', () => {
     expect(droppedRollback('Woke-PoE-Trade-Setup-1.330.8.exe.part', '1.330.9')).toBe(false)
+  })
+})
+
+describe('an automatic install that didn\'t take (noteFailed)', () => {
+  it('names the version when another one runs now, so it isn\'t tried by itself again', () => {
+    expect(noteFailed({ version: '1.330.10' }, '1.330.9')).toBe('1.330.10')
+    expect(noteFailed({ version: '1.330.10' }, '1.330.10')).toBeNull()
+    expect(noteFailed(null, '1.330.9')).toBeNull()
+    expect(noteFailed({ version: 7 }, '1.330.9')).toBeNull()
   })
 })

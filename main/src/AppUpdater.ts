@@ -7,9 +7,10 @@ import type { GameWindow } from './windowing/GameWindow'
 import { appPrefs, canRestartApp, onPlainQuit, onRestartWithUpdate } from './woke/app-prefs'
 import {
   GAME_CLOSED_GRACE_MS, NO_AUTO_INSTALL_ARG, RECHECK_MS, VERDICT_TEXT, afterEvent, describeUpdateError,
-  installGate, installVerdict, installerLogFailure, installerProblem, isGameRunning, isSpawnFailure, quitInstallAllowed, relaunchArgs, stillClosed,
-  type InstallVerdict, type UpdaterEvent
+  installGate, installVerdict, installerLogFailure, installerProblem, isGameRunning, isSpawnFailure, quitInstallAllowed, relaunchArgs, restartVerdict, stillClosed,
+  type InstallVerdict, type RestartVerdict, type UpdaterEvent
 } from './woke/update-install'
+import { lastOverlayUse } from './woke/overlay-use'
 import { Rollback, clearUpdateNote, isSkipped, takeUpdateNote, trayEntry, writeUpdateNote } from './woke/rollback'
 import type { WokeRollbackState, WokeUpdateCheck } from '../../ipc/woke-ops'
 import { checkLatestRelease, fromUpdaterInfo } from './woke/update-check'
@@ -29,7 +30,7 @@ export class AppUpdater {
   private gameAttached = false
   private gameSeenAt = Date.now()
   private recheck: ReturnType<typeof setInterval> | undefined
-  private lastVerdict: InstallVerdict | 'blocked' | null = null
+  private lastVerdict: InstallVerdict | 'blocked' | 'failed-before' | null = null
   // woke: the version downloaded and waiting to install. Kept apart from
   // info, so a later failed check doesn't hide it (afterEvent).
   private downloaded: string | null = null
@@ -44,11 +45,19 @@ export class AppUpdater {
   private loggedSkip: string | null = null
   // woke: a plain restart was chosen; nothing installs on this quit.
   private plainRestart = false
+  // woke: when the startup check began: an update ready soon after installs
+  // straight away, before the overlay is used (restartVerdict).
+  private launchAt: number | null = null
+  // woke: a version installed by itself last run that didn't take: not
+  // installed by itself again this run (else every start would try it).
+  private failedAuto: string | null = null
   // woke: going back to the previous release (rollback.ts).
   readonly rollback: Rollback
   // woke: the tray's notifications and menu (set in main.ts).
   notify: (title: string, body: string) => void = () => {}
   onTrayChange: () => void = () => {}
+  // woke: the overlay has the mouse or keyboard (set in main.ts).
+  overlayInUse: () => boolean = () => false
 
   public noAutoUpdatesReason:
     Extract<UpdateInfo, { state: 'update-available' }>['noDownloadReason'] = null
@@ -229,7 +238,13 @@ export class AppUpdater {
     this.autoWanted = on
     this.applyAutoDownload()
     this.noAutoUpdatesReason = on ? null : 'disabled-by-flag'
+    this.refreshDownloaded()
+  }
+
+  // woke: Settings' "Restart to update while playing" changed.
+  refreshDownloaded () {
     if (this.downloaded && this._info.state === 'update-downloaded') this.info = this.downloadedInfo(this.downloaded)
+    if (this.downloaded) this.waitForGameClosed()
   }
 
   // electron-updater installs the downloaded update on quit only with this on.
@@ -250,6 +265,7 @@ export class AppUpdater {
       state: 'update-downloaded',
       version,
       whenClosed: this.autoWanted && !this.autoInstallBlocked && canRestartApp(),
+      whenIdle: this.autoWanted && !this.autoInstallBlocked && canRestartApp() && appPrefs().updateWhilePlaying === true,
       // Restart now / Install now are hidden while going back.
       blocked: this.rollback.active
     }
@@ -270,8 +286,12 @@ export class AppUpdater {
   // woke: update notice E. Once, on the first start after an update that
   // installed by itself.
   showUpdateNote () {
-    const version = takeUpdateNote(app.getVersion())
-    if (version) this.notify(`Updated to ${version}`, 'Installed while Path of Exile was closed. Release notes are in Settings › About.')
+    const { shown, failed } = takeUpdateNote(app.getVersion())
+    if (shown) this.notify(`Updated to ${shown}`, 'Installed by itself. Release notes are in Settings › About.')
+    if (failed) {
+      this.failedAuto = failed
+      this.logger.write(`warn [AppUpdater] ${failed} was installed by itself last run but ${app.getVersion()} is running: not installing it by itself again this run.`)
+    }
   }
 
   // ---------- Going back (Settings › About, tray) ----------
@@ -444,6 +464,13 @@ export class AppUpdater {
       this.logVerdict('blocked')
       return
     }
+    if (job === 'update') {
+      const restart = this.restartNow()
+      if (restart) {
+        await this.installUpdate(restart)
+        return
+      }
+    }
     const gameRunning = this.gameAttached ? true : await isGameRunning()
     if (gameRunning !== false) this.gameSeenAt = Date.now()
     const verdict = installVerdict({
@@ -474,12 +501,39 @@ export class AppUpdater {
       await this.installRollback(true)
       return
     }
+    if (this.downloaded === this.failedAuto) {
+      this.logVerdict('failed-before')
+      return
+    }
+    await this.installUpdate('closed')
+  }
+
+  // Launch or idle restart, or null (restartVerdict). Cheap: no process check.
+  private restartNow (): RestartVerdict | null {
+    if (!this.downloaded || this.downloaded === this.failedAuto) return null
+    return restartVerdict({
+      autoUpdate: this.autoWanted,
+      whilePlaying: appPrefs().updateWhilePlaying === true,
+      canRestart: canRestartApp(),
+      blocked: this.autoInstallBlocked,
+      launchAt: this.launchAt,
+      lastUseAt: lastOverlayUse(),
+      inUse: this.overlayInUse() || BrowserWindow.getFocusedWindow() != null,
+      now: Date.now()
+    })
+  }
+
+  private async installUpdate (why: RestartVerdict | 'closed') {
     if (!this.downloaded) return
     this.stopWaiting()
     // Left for the next normal start (or quit), which checks again.
     if (!this.installerOk()) return
     this.isRestarting = true
-    this.logger.write(`info [AppUpdater] Installing ${this.downloaded}: Path of Exile is closed.`)
+    const reason = why === 'closed'
+      ? 'Path of Exile is closed'
+      : why === 'launch' ? 'the app just opened, overlay not used yet' : 'overlay unused for a while (restart while playing is on)'
+    this.logger.write(`info [AppUpdater] Installing ${this.downloaded}: ${reason}.`)
+    if (why !== 'closed') this.notify(`Updating to ${this.downloaded}`, 'The overlay restarts in a few seconds.')
     // Update notice E: "Updated to X" on the next start, if it ran.
     writeUpdateNote(this.downloaded)
     this.install(true, true)
@@ -491,12 +545,14 @@ export class AppUpdater {
     this.recheck = undefined
   }
 
-  private logVerdict (verdict: InstallVerdict | 'blocked') {
+  private logVerdict (verdict: InstallVerdict | 'blocked' | 'failed-before') {
     if (verdict === this.lastVerdict) return
     this.lastVerdict = verdict
     const text = verdict === 'blocked'
       ? 'the installer failed to start last time, installs on quit'
-      : VERDICT_TEXT[verdict]
+      : verdict === 'failed-before'
+        ? 'installing it by itself didn\'t take last run, installs on quit or Restart now'
+        : VERDICT_TEXT[verdict]
     const what = this.rollback.readyFile ? `Going back to ${this.rollback.state.target ?? ''}` : `${this.downloaded ?? 'Update'} downloaded`
     this.logger.write(`info [AppUpdater] ${what}: ${text}.`)
   }
@@ -504,6 +560,7 @@ export class AppUpdater {
   checkAtStartup () {
     if (!this._checkedAtStartup) {
       this._checkedAtStartup = true
+      this.launchAt = Date.now()
       this.check()
     }
   }

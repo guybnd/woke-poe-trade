@@ -9,8 +9,16 @@ import { AFTER_PID_ARG } from './after-pid'
 // The game must stay closed this long first: a crash, a relaunch or a patch
 // restart brings it back within seconds.
 export const GAME_CLOSED_GRACE_MS = 3 * 60_000
-// How often a waiting update looks again.
-export const RECHECK_MS = 5 * 60_000
+// How often a waiting update looks again. Cheap: one tasklist call, and only
+// while an update waits.
+export const RECHECK_MS = 60_000
+// An update ready this soon after the startup check installs straight away, as
+// long as the overlay hasn't been used yet: the player just opened the app, so
+// a restart into the new version is what they expect. A cached download is
+// ready within seconds; a fresh one within a minute or two.
+export const LAUNCH_WINDOW_MS = 3 * 60_000
+// "Restart to update while playing": no hotkey, dock or panel use for this long.
+export const IDLE_MS = 3 * 60_000
 
 export interface InstallInputs {
   // An update has downloaded and waits to install.
@@ -53,6 +61,38 @@ export function installVerdict (i: InstallInputs): InstallVerdict {
   if (i.now - i.gameSeenAt < GAME_CLOSED_GRACE_MS) return 'game-just-closed'
   if (i.appFocused) return 'app-in-use'
   return 'install'
+}
+
+// Installing restarts the app, with the game still running if it is: on
+// opening the app (launch), or, if the player turned it on, once the overlay
+// has sat unused for a while (idle). Never while the overlay is in use, so
+// never mid price check. null: wait for the game to close (installVerdict).
+export interface RestartInputs {
+  // The player's "Install updates automatically" switch.
+  autoUpdate: boolean
+  // The player's "Restart to update while playing" switch.
+  whilePlaying: boolean
+  // A packaged, installed build (not dev, not portable).
+  canRestart: boolean
+  // This run may not install by itself: the installer failed to start last
+  // run, or this version was installed by itself before and didn't take.
+  blocked: boolean
+  // When the startup check began; null before it (or in tests).
+  launchAt: number | null
+  // Last hotkey, dock or panel use this run; null when none yet.
+  lastUseAt: number | null
+  // The overlay has the mouse or keyboard, or an app window has focus.
+  inUse: boolean
+  now: number
+}
+export type RestartVerdict = 'launch' | 'idle'
+
+export function restartVerdict (i: RestartInputs): RestartVerdict | null {
+  if (!i.autoUpdate || !i.canRestart || i.blocked || i.inUse) return null
+  if (i.launchAt != null && i.lastUseAt == null && i.now - i.launchAt < LAUNCH_WINDOW_MS) return 'launch'
+  if (!i.whilePlaying) return null
+  const since = i.lastUseAt ?? i.launchAt
+  return since == null || i.now - since >= IDLE_MS ? 'idle' : null
 }
 
 // For the log: why a waiting update didn't install this time.

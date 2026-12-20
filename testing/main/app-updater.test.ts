@@ -11,7 +11,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const h = vi.hoisted(() => ({
   restartHook: null as null | (() => boolean),
   plainQuit: null as null | (() => void),
-  skipped: null as string | null
+  skipped: null as string | null,
+  whilePlaying: false,
+  lastUse: null as number | null,
+  failed: null as string | null
 }))
 
 // main's own copy: testing/ has no electron-updater to resolve by name.
@@ -34,7 +37,7 @@ vi.mock('electron', async (orig) => {
   return { ...real, BrowserWindow: { getFocusedWindow: () => null } }
 })
 vi.mock('../../main/src/woke/app-prefs', () => ({
-  appPrefs: () => ({ autoUpdate: true }),
+  appPrefs: () => ({ autoUpdate: true, updateWhilePlaying: h.whilePlaying }),
   canRestartApp: () => true,
   onRestartWithUpdate: (fn: () => boolean) => { h.restartHook = fn },
   onPlainQuit: (fn: () => void) => { h.plainQuit = fn }
@@ -54,9 +57,13 @@ vi.mock('../../main/src/woke/rollback', async (orig) => {
     Rollback,
     writeUpdateNote: () => {},
     clearUpdateNote: () => {},
-    takeUpdateNote: () => null
+    takeUpdateNote: () => ({ shown: null, failed: h.failed })
   }
 })
+vi.mock('../../main/src/woke/overlay-use', () => ({
+  lastOverlayUse: () => h.lastUse,
+  noteOverlayUse: () => {}
+}))
 // The game is "running", so nothing installs by itself while a test runs.
 vi.mock('../../main/src/woke/update-install', async (orig) => ({
   ...await orig<typeof import('../../main/src/woke/update-install')>(),
@@ -98,6 +105,9 @@ beforeEach(() => {
   autoUpdater.quitAndInstallCalled = false
   h.skipped = null
   h.restartHook = null
+  h.whilePlaying = false
+  h.lastUse = null
+  h.failed = null
   installer = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'woke-updater-')), 'setup.exe')
   fs.writeFileSync(installer, 'MZ')
   autoUpdater.installerPath = installer
@@ -202,5 +212,66 @@ describe('installing from the overlay', () => {
     expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
     expect(h.restartHook!()).toBe(true)
     expect(install).not.toHaveBeenCalled()
+  })
+})
+
+describe('installing with the game running', () => {
+  it('an update ready on opening the app installs and starts again at once', () => {
+    const u = makeUpdater()
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    u.updater.checkAtStartup()
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(install).toHaveBeenCalledWith(true, true)
+    expect(u.log.some(l => l.includes('Installing 1.330.5: the app just opened'))).toBe(true)
+  })
+
+  it('not once a hotkey was pressed: never mid price check', () => {
+    const u = makeUpdater()
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    u.updater.checkAtStartup()
+    h.lastUse = Date.now()
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('not while the overlay has the mouse or keyboard', () => {
+    const u = makeUpdater()
+    u.updater.overlayInUse = () => true
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    u.updater.checkAtStartup()
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('not a version that was installed by itself last run and didn\'t take', () => {
+    h.failed = '1.330.5'
+    const u = makeUpdater()
+    u.updater.showUpdateNote()
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    u.updater.checkAtStartup()
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(install).not.toHaveBeenCalled()
+    // A newer one still does.
+    autoUpdater.emit('update-available', { version: '1.330.6' })
+    autoUpdater.emit('update-downloaded', { version: '1.330.6' })
+    expect(install).toHaveBeenCalledWith(true, true)
+  })
+
+  it('later on, only with Restart to update while playing, once the overlay sat unused', () => {
+    const u = makeUpdater()
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    h.lastUse = Date.now()
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', whenIdle: false })
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(install).not.toHaveBeenCalled()
+    h.whilePlaying = true
+    h.lastUse = Date.now()
+    u.updater.refreshDownloaded()
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', whenIdle: true })
+    vi.advanceTimersByTime(60_000)
+    expect(install).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(3 * 60_000)
+    expect(install).toHaveBeenCalledWith(true, true)
   })
 })
