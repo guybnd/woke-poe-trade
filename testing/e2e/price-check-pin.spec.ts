@@ -64,9 +64,17 @@ for (const game of ['poe1', 'poe2'] as const) {
     fakeApp.sendToOverlay(missed)
     await expect(panel).toBeVisible()
     await expect(panel).toContainText(text)
-    // No "no item" toast, and the mouse is tracked into the window again.
+    // No "no item" toast. It opens like the locked key's check: the overlay takes
+    // the mouse, and no mouse tracking that would close it on the first move.
     await expect(page.getByText('No item under the mouse')).toHaveCount(0)
-    await fakeApp.waitForReceived('OVERLAY->MAIN::track-area')
+    await fakeApp.waitForReceived('OVERLAY->MAIN::stop-track-area')
+    await fakeApp.waitForReceived('OVERLAY->MAIN::woke-open-overlay')
+    expect(fakeApp.received.filter(r => r.name === 'OVERLAY->MAIN::track-area')).toHaveLength(0)
+    // The mouse going anywhere doesn't close it (it did while tracked, Guy 20 Dec).
+    fakeApp.moveMouse(5, 5)
+    fakeApp.moveMouse(900, 700)
+    await page.waitForTimeout(500)
+    await expect(panel).toBeVisible()
   })
 }
 

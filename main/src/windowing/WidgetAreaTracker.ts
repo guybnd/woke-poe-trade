@@ -35,6 +35,11 @@ export class WidgetAreaTracker {
       uIOhook.addListener('mousemove', this.handleMouseMove)
       uIOhook.addListener('mousedown', this.handleMouseDown)
     })
+    // woke: a check reopened to be used (the price check key on empty space):
+    // an earlier check's tracking mustn't close it on the next mouse move.
+    this.server.onEventAnyClient('OVERLAY->MAIN::stop-track-area', () => {
+      this.removeListeners()
+    })
   }
 
   removeListeners () {

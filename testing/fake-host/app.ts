@@ -49,6 +49,8 @@ const CLIENT_EVENTS: Array<IpcEvent['name']> = [
   'CLIENT->MAIN::woke-request',
   'OVERLAY->MAIN::focus-game',
   'OVERLAY->MAIN::track-area',
+  'OVERLAY->MAIN::stop-track-area',
+  'OVERLAY->MAIN::woke-open-overlay',
   'OVERLAY->MAIN::woke-hover-zones'
 ]
 
