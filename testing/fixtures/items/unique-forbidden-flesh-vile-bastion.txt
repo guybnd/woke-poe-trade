@@ -1,0 +1,16 @@
+Item Class: Jewels
+Rarity: Unique
+Forbidden Flesh
+Cobalt Jewel
+--------
+Limited to: 1
+--------
+Item Level: 84
+--------
+{ Unique Modifier }
+Allocates Vile Bastion if you have the matching modifier on Forbidden Flame
+--------
+The minds of those studied utterly by the Cleansing Fire
+continue to think and dream and beg for silence...
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

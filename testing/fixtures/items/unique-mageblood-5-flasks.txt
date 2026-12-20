@@ -1,0 +1,27 @@
+Item Class: Belts
+Rarity: Unique
+Mageblood
+Heavy Belt
+--------
+Requirements:
+Level: 44
+--------
+Item Level: 86
+--------
+{ Implicit Modifier — Attribute }
++33(25-35) to Strength
+--------
+{ Unique Modifier — Attribute }
++51(30-60) to Dexterity
+{ Unique Modifier — Elemental, Fire, Resistance }
++27(15-30)% to Fire Resistance
+{ Unique Modifier — Elemental, Cold, Resistance }
++24(15-30)% to Cold Resistance
+{ Unique Modifier — Flask }
+Magic Utility Flasks cannot be Used
+{ Unique Modifier — Flask }
+Leftmost 5 Magic Utility Flasks constantly apply their Flask Effects to you
+{ Unique Modifier — Flask }
+Magic Utility Flask Effects cannot be removed
+--------
+Rivers of power course through your veins.

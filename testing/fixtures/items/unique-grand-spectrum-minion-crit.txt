@@ -1,0 +1,13 @@
+Item Class: Jewels
+Rarity: Unique
+Grand Spectrum
+Cobalt Jewel
+--------
+Item Level: 83
+--------
+{ Unique Modifier — Minion, Critical }
+Minions have +10% to Critical Strike Multiplier per Grand Spectrum
+--------
+Thoughts that shimmer like light across the rain.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
