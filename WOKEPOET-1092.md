@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1092
 title: Pin a trade search open to buy several items from one search
-status: Grooming
+status: In Progress
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: claude-code@guy-pc
 history:
   - type: activity
     user: Agent
@@ -60,13 +60,57 @@ history:
       listings strip pin (rec) / C key reopens last search. 2: button + optional
       key (rec) / button only.
     id: a-2026-12-20t04-33-23-657z
-swimlane: require-input
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked A + C (pinned see-through window, and price check key on empty
+      space reopens last check) with pin button + optional unset key.
+    date: '2026-12-20T04:43:33.592Z'
+    id: c-2026-12-20t04-43-33-592z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-20T04:43:33.592Z'
+    comment: >-
+      Guy picked A + C (pinned see-through window, and price check key on empty
+      space reopens last check) with pin button + optional unset key.
+  - type: activity
+    user: Agent
+    date: '2026-12-20T04:43:40.147Z'
+    comment: Updated description.
+    id: a-2026-12-20t04-43-40-147z
+  - type: status_change
+    from: Grooming
+    to: Todo
+    user: Agent
+    date: '2026-12-20T04:43:42.617Z'
+  - type: activity
+    user: claude-code@guy-pc
+    date: '2026-12-20T04:43:44.733Z'
+    comment: Claimed by claude-code@guy-pc
+    id: a-2026-12-20t04-43-44-733z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: claude-code@guy-pc
+    date: '2026-12-20T04:43:44.733Z'
+swimlane: null
 needsAction: null
+claim:
+  holder: claude-code@guy-pc
+  claimedAt: '2026-12-20T04:43:44.733Z'
+  expiresAt: '2026-12-20T05:13:44.733Z'
 ---
-> **TL;DR:** Guy wants to pin the price check's listings open (see-through until hovered) so he can buy several items from one search, one after another.
+> **TL;DR:** Pin the price check window open (see-through until hovered) so Guy can buy several items from one search, and let the price check key on empty space reopen the last check. Picks A + C, button + optional key (pick page https://claude.ai/artifact/DRu4JEKWZd5FLvRLAanji4).
 
-Guy's comment on the Price check polish page (https://claude.ai/artifact/DCYybHqdGf4wctiSB5v9ff, 2026-12-19): "we need some way to 'pin' a trade search open (but opaque\translucent when i dont hover it) so i can go and buy multiple things from the same search one after the other, if im trying to buy in bulk. today it closes the window after i go to the first buy and i cant go back to it in any way."
+Guy's comment on the Price check polish page (2026-12-19): "we need some way to 'pin' a trade search open (but opaque\translucent when i dont hover it) so i can go and buy multiple things from the same search one after the other, if im trying to buy in bulk. today it closes the window after i go to the first buy and i cant go back to it in any way."
 
-Today: the price check window has hide-on-blur, so travelling to a seller's hideout (or whispering and tabbing to the game) closes it, and the search can't be reopened.
+Today: the price check window has hide-on-blur, so whispering or loading into a seller's hideout closes it, and the search can't be reopened.
 
-Needs a pick page: how to pin (pin button in the title bar / a hotkey), what shows while pinned (all listings vs a compact strip, bought rows ticked off), see-through level, how to unpin, how it reopens after a hideout load.
+## Acceptance criteria
+- [ ] A pin button in the price check title bar keeps the window open when the game takes focus; while pinned it is see-through when the mouse is off it and solid on hover. Clicking it again (or the close button) unpins/closes.
+- [ ] An optional "Pin price check" hotkey in Settings, unset by default, toggles the pin.
+- [ ] Pressing the price check key with nothing readable under the mouse reopens the last check as it was (listings, whispered marks), instead of doing nothing.
+- [ ] A new price check while pinned replaces the content and stays pinned (one window).
+- [ ] Works in PoE 1 and PoE 2, with tests for both.
