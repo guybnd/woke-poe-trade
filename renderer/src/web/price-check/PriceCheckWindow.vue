@@ -518,7 +518,11 @@ export default defineComponent({
       // takes the mouse and the window stays until closed or the game is clicked.
       // Tracked like a quick check, any mouse move closed it (Guy, 20 Dec).
       advancedCheck.value = true
-      if (Host.isElectron && !pinned.value) Host.sendEvent({ name: 'OVERLAY->MAIN::woke-open-overlay', payload: undefined })
+      // The last check's tracking is stopped first, or it closes this one on the next move.
+      if (Host.isElectron && !pinned.value) {
+        Host.sendEvent({ name: 'OVERLAY->MAIN::stop-track-area', payload: undefined })
+        Host.sendEvent({ name: 'OVERLAY->MAIN::woke-open-overlay', payload: undefined })
+      }
     })
     // The optional pin key: pins or unpins the window, and brings the last check back pinned.
     MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
