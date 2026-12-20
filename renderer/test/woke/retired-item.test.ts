@@ -28,6 +28,12 @@ describe('PoE 1 retired exchange items', () => {
     expect(item.info.exchangeable).toBe(true)
   })
 
+  it('the permanent leagues still trade them, so there they price as before', () => {
+    const item = parseItem(fixture('items/scarab-ambush-containment-329.txt'))
+    expect(isRetiredItem(item, 'Covens')).toBe(true)
+    for (const league of ['Standard', 'Hardcore', 'SSF Standard', '標準模式']) expect(isRetiredItem(item, league)).toBe(false)
+  })
+
   it('a Sacrifice fragment copy is retired', () => {
     expect(isRetiredItem(parseItem(fixture('items/fragment-sacrifice-at-dawn.txt')))).toBe(true)
   })

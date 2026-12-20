@@ -321,7 +321,7 @@ export default defineComponent({
     // another league than poe.ninja's, a Chaos Orb searches as before.
     // woke: PoE 1's exchange items the trade site dropped (items.ndjson tradeRetired,
     // scripts/trade-retired.mjs): no search at all, the window says it's retired.
-    const retired = computed(() => isRetiredItem(props.item))
+    const retired = computed(() => isRetiredItem(props.item, leagues.selectedId.value))
     const noLiveSearch = computed(() => retired.value || (widget.value.wokeNinjaFirst !== false &&
       chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null))
     watch(doSearch, (on) => { if (on && noLiveSearch.value) doSearch.value = false }, { flush: 'sync' })

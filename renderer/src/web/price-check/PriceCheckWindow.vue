@@ -309,7 +309,7 @@ export default defineComponent({
       if (cfg.wokeNinjaFirst === false || cfg.wokeNinjaInstant === false) return false
       // An item the trade site dropped (PoE 1's old scarabs): the window, which says it's
       // retired, not a card promising live offers on a key.
-      if (isRetiredItem(it)) return false
+      if (isRetiredItem(it, leagues.selectedId.value)) return false
       const q = exactDetailsId(it)
       if (!instantCardKind(it, q?.variant) || !leagues.selectedId.value) return false
       if (chaosOrbRow(it, poeninja.xchgRate.value) ?? (q && (poeninja.findPriceByQuery(q)?.chaos ?? 0) > 0)) return true
