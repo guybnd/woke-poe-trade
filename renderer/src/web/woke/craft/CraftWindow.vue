@@ -359,7 +359,7 @@
                 <template v-if="filter === 'all'">
                   <!-- PoE 2: the desecrated mods a bone can add -->
                   <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
-                    <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Once it is on the item, the Well can show any of these and the item's own mods of that side (Normal), unless an omen named a lord. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
+                    <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely." @click.stop>?</i></span></div>
                     <div
                       v-for="r in bones[side]" :key="r.key"
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: addable(r) }]"
@@ -1317,8 +1317,9 @@ const wellText = computed(() => {
   const n = wellPool.value.length
   if (!n) return 'Nothing in the data fits this unrevealed modifier.'
   const normal = pool.value ? wellPool.value.filter(c => isNormalChoice(pool.value!, c)).length : 0
-  const from = `${n - normal} desecrated modifier${n - normal === 1 ? '' : 's'}${normal ? ` and ${normal} of the item's own` : ''}${veiled.value!.veil?.lord ? ` (${veiled.value!.veil.lord} only)` : ''}`
-  if (well.value) return `Keep one. The three come from ${from}; the game publishes no odds for these, so each counts as equally likely.${well.value.rolls > 1 ? ` Rerolled ${well.value.rolls - 1} time${well.value.rolls === 2 ? '' : 's'}: the game allows one, with an Omen of Abyssal Echoes.` : ''}`
+  const from = `${n - normal} desecrated${normal ? ` and ${normal} own` : ''} mods${veiled.value!.veil?.lord ? ` (${veiled.value!.veil.lord} only)` : ''}`
+  // Short: a hover title (help-format's limit).
+  if (well.value) return `Keep one. From ${from}, each as likely (odds unpublished).${well.value.rolls > 1 ? ` Rerolled ${well.value.rolls - 1}×; the game allows one.` : ''}`
   return `This ${veiled.value!.gen} comes from ${from}.`
 })
 function drawWell () {
