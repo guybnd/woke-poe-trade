@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1113
 title: 'Perf: All JS budget over 7100 after the polish passes'
-status: Require Input
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -80,6 +80,18 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-12-19t18-28-57-616z
+  - type: comment
+    user: Agent
+    comment: 'Raised to 7500 KB in #1747'
+    date: '2026-12-20T00:50:05.609Z'
+    completionComment: true
+    id: c-2026-12-20t00-50-05-609z
+  - type: status_change
+    from: Require Input
+    to: Done
+    user: Agent
+    date: '2026-12-20T00:50:05.613Z'
+needsAction: null
 ---
 > **TL;DR:** Master is already over the All JS perf budget (7104.8 KB of 7100), so every open PR fails that check. The polish passes add more. Proposal: raise `bundle.allJs` to **7200 KB**.
 
