@@ -1,5 +1,5 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : tab === 'pale' ? '37rem' : '34rem'" max-height="80vh">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : '37rem'" max-height="80vh">
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>
@@ -586,7 +586,7 @@ function saveName (): string {
 .ngroup { display: grid; gap: 2px; }
 .ghead { display: flex; align-items: center; gap: 6px; color: var(--w-label); font-family: var(--w-label); padding-top: 4px; }
 .ghead i { width: 1.1em; text-align: center; font-size: 0.85em; }
-.gn { color: var(--w-dim); font-size: 0.9em; }
+.gn { color: var(--w-dim); font-size: var(--w-fs-xs); }
 .ncols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
 .nrow {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto 3.1em 1.1em; align-items: center; gap: 5px;
