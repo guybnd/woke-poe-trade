@@ -243,7 +243,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(win).toBeVisible(SLOW)
     // No build: add one tag from the browser so a group shows.
     await win.locator('[data-qa="megalo-add-tags"]').click()
-    await win.locator('[data-qa="megalo-browser"] [data-qa="jewel-tag-chip"]').first().click()
+    await win.locator('[data-qa="megalo-browser"] [data-qa="jewel-tag-chip"][aria-pressed="false"]').first().click()
     await win.locator('[data-qa="megalo-add-tags"]').click()
     const group = win.locator('[data-qa="megalo-group"]').first()
     await expect(group).toBeVisible(SLOW)

@@ -78,7 +78,7 @@
                 role="checkbox" :aria-checked="isMust(r.name) ? 'true' : isOn(r.name) ? 'mixed' : 'false'" :data-state="isMust(r.name) ? 'must' : isOn(r.name) ? 'want' : 'off'" tabindex="0"
                 @click="cycle(r.name)" @keydown.enter.space.prevent="cycle(r.name)">
                 <span :class="[$style.box, { [$style.boxOn]: isOn(r.name) }]" aria-hidden="true"><i v-if="isMust(r.name)" class="fas fa-lock" :class="$style.lock" /></span>
-                <span v-mod-tip="notableTip(r)" :class="$style.nname">{{ r.name }}</span>
+                <span v-mod-tip="notableTip(r)" :class="$style.nname" data-no-item-tip="a passive notable, not an item: its mod card shows on hover">{{ r.name }}</span>
                 <span :class="$style.ntags" aria-hidden="true"><i v-for="t in r.matched.slice(0, 2)" :key="t" class="fas" :class="[tagLook(t).icon]" :style="{ color: tagLook(t).colour }" /></span>
                 <input :class="[$style.wt, { [$style.edited]: edited(r.name) }]" type="number" min="0" max="100" step="5"
                   :value="weightOf(r)" :aria-label="`Weight for ${r.name}`" data-qa="megalo-weight"
