@@ -237,7 +237,7 @@
           <div :class="$style.tabRow">
             <WTabs v-if="!stacked" v-model="tab" :options="tabs" data-craft-tabs />
               <!-- Search and its filters in one box (Guy, 17 Dec, pick A); each side's heading shows its slots. -->
-              <div v-if="showMods" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
+              <div v-if="tab === 'mods' && !stacked" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
                 <i class="fas fa-search" :class="$style.searchIcon" />
                 <input v-model="modQuery" :class="$style.searchInput" placeholder="Search mods or essences…" data-craft-mod-search>
                 <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="[$style.inChip, { on: filter === f.value }]" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
@@ -1623,7 +1623,7 @@ const corruptBlocks = computed<Array<{ id: string, currency: string, badge: stri
     const list = corruptListFor('corrupt', false)
     return [{ id: 'vaal', currency: 'Vaal Orb', badge: 'Vaal', note: `each ${pct(1 / list.length)} · odds not published`, outcomes: list }]
   }
-  if (game !== 'poe2') return [{ id: 'none', currency: 'Vaal Orb', badge: 'Vaal', note: 'Corrupted: no currency changes it now.', outcomes: [] }]
+  if (game !== 'poe2') return [{ id: 'none', currency: 'Vaal Orb', badge: 'Vaal', note: 'Corrupted: none of the currencies here changes it now.', outcomes: [] }]
   const out = []
   if (!i.enchant2) {
     const list = corruptListFor('architect', true)
