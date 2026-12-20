@@ -54,6 +54,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T15:25:53.882Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy 2026-12-20: Mjölner stays out of the PoE 2 chase list. Shipped list
+      unchanged.
+    date: '2026-12-20T02:01:11.980Z'
+    selfAttested: true
+    id: c-2026-12-20t02-01-11-980z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1734'
 needsAction: null
 reviewState: null
