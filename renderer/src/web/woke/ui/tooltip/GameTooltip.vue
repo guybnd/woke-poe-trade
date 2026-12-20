@@ -365,7 +365,7 @@ const tierKey = computed(() => {
     for (const key of Object.keys(bases ?? {})) if (i.name.includes(key) && key.length > best.length) best = key
     base = best || base
   }
-  return tipTierKey(tierData.value, base, bases?.[base])
+  return tipTierKey(tierData.value, base, bases?.[base], i.name)
 })
 const NUMBER_RE = /\d+(?:\.\d+)?/g
 const tieredMods = computed<ModLine[] | null>(() => {

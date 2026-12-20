@@ -41,6 +41,8 @@ describe('PoE 2 tooltips read PoE 2 data only', () => {
     expect(key).toBe('Rings')
     const [life] = tiersOfMods(data, key!, ['+50 to maximum Life'])
     expect(life).not.toBeNull()
+    // A magic ring (no base on Character tab items) finds its base in its name.
+    expect(tipTierKey(data, '', undefined, 'Glowing Amethyst Ring of the Whale')).toBe('Rings')
   })
 
   it('"price varies" uses PoE 2\'s list: Spinehail and The Devouring Diadem roll nothing hidden there', () => {

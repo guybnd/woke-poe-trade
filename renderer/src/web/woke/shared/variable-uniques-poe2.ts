@@ -3,7 +3,7 @@
 // Voices (its socket count). variable-uniques.ts is PoE 1's list (Path of
 // Building) and must not be read in PoE 2: Spinehail or The Devouring Diadem
 // share a name there but roll nothing hidden in PoE 2.
-// test/woke/variable-uniques-poe2.test.ts checks every <random> unique is here.
+// test/woke/poe2-tip-leaks.test.ts checks every <random> unique is here.
 export const VARIABLE_UNIQUE_NAMES_POE2: readonly string[] = [
   'Against the Darkness',
   "Atziri's Splendour",
