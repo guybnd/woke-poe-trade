@@ -815,7 +815,7 @@ function run (p: Promise<unknown>) {
 .mode {
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; flex: none;
-  font-size: calc(10px * var(--w-text-scale, 1));
+  font-size: var(--w-fs-xs);
   color: var(--w-dim);
   border-right: 1px solid var(--w-line-strong);
 }
@@ -841,7 +841,7 @@ function run (p: Promise<unknown>) {
   width: 12px; height: 12px;
   border: 1px solid var(--w-line-strong);
   border-radius: 2px;
-  font-size: calc(8px * var(--w-text-scale, 1));
+  font-size: var(--w-fs-xs);
   color: var(--w-accent-fg, #1a1208);
 }
 .ticked { background: var(--w-up); border-color: var(--w-up); }
