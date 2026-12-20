@@ -1,1 +1,0 @@
-- Essence tooltips now mark each slot's mod as Prefix or Suffix, in both games (from the game's own mod data).
