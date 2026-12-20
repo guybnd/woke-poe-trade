@@ -65,6 +65,14 @@ history:
       Bug fix merged in PR 1774: right after Craft opens from its key, the
       number keys go to Craft, not to type-to-search.
     id: a-2026-12-20t11-28-40-576z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T13:35:07.025Z'
+    comment: >-
+      Bug fix merged in PR 1778: the Craft essence list now splits rows by side.
+      Perfect Command, Battle and Ruin in PoE 2 sit under the side they really
+      add to.
+    id: a-2026-12-20t13-35-07-025z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1771'
 reviewState: null
