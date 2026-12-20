@@ -335,7 +335,7 @@ describe("Coven Queen's Crown", () => {
 
   it('each version takes its own poe.ninja row', () => {
     const v = TABLE.byName.get("coven queen's crown")!
-    const price = (i: number) => pickPriceRow(ROWS, v.tiers[i].text)?.chaos ?? null
+    const price = (i: number) => (pickPriceRow(ROWS, v.tiers[i].text) as { chaos?: number } | null)?.chaos ?? null
     expect([0, 1, 2, 3].map(price)).toEqual([234.4, 7032, 5860, 34.8])
   })
 })
@@ -347,7 +347,7 @@ describe('build script, renamed helpers', () => {
       'q("Test Crown","Head","life",[["Dweller","x","attack"],["Brutus","y"]],null,[["Queen","Coven Queen encounter",k]]),window.VISCERA=v}()'
     const out = readViscera(src)
     expect(out.map(v => v.name)).toEqual(['Test Arm', 'Test Crown'])
-    expect(out[0].tiers.map(t => t.label)).toEqual(['Low', 'Med', 'High'])
+    expect(out[0].tiers.map((t: { label: string }) => t.label)).toEqual(['Low', 'Med', 'High'])
     expect(out[1].maps).toEqual([{ boss: 'Queen', map: 'Coven Queen encounter', kind: 'Pinnacle' }])
   })
 })
