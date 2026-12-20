@@ -30,6 +30,8 @@ export interface CraftWidget extends Widget {
   // The base and item level last set up or started from scratch.
   lastBase: string | null
   lastLevel: number | null
+  // The left column's width in px, dragged on the bar beside it (Guy, 20 Dec); unset is the default.
+  leftW?: number | null
 }
 
 export function initCraftWidget (wmId: number): CraftWidget {
