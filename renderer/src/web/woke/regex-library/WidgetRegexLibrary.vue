@@ -4,12 +4,13 @@
     <DockItem :menu="dockMenu" id="regex-library" title="Regex library" :show="dockShow" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div style="padding: 4px 0 6px;">
-          <button v-for="e in glance" :key="e.id" type="button" class="w-row w-full text-left" style="grid-template-columns: minmax(0, 1fr) auto;"
-            :title="effectiveText(e)" @click="stashSearch(effectiveText(e))">
+          <!-- Pick A (2026-12-19): a search glyph per row and the click in the hover, no hint line. -->
+          <button v-for="e in glance" :key="e.id" type="button" class="w-row w-full text-left" style="grid-template-columns: auto minmax(0, 1fr) auto;"
+            :title="effectiveText(e)" data-tip-acts="click:Search stash" data-regex-card-row @click="stashSearch(effectiveText(e))">
+            <i class="fas fa-search w-faint text-xs" aria-hidden="true" />
             <span class="w-trunc">{{ e.name || effectiveText(e) }}</span>
             <WKbd v-if="e.hotkey && config.enableHotkeys" :keys="e.hotkey" />
           </button>
-          <div class="w-faint text-xs" style="padding: 2px var(--w-pad);">Click to search your stash</div>
         </div>
       </template>
     </DockItem>
@@ -28,7 +29,7 @@
       <!-- The list (shared/SavedTree): folders that fold, drag, Ctrl / Shift
            picks, Alt + arrows, F2 rename. A click searches the stash. -->
       <SavedTree :tree="tree" list-id="regex-folders" :active-id="selectedId" :editor-for="typeof editing === 'number' ? editing : null"
-        :copy="copyMany" :title-of="tooltip" :sub-for="e => !!e.name" @item-menu="rowMenu" @folder-menu="folderMenu">
+        :copy="copyMany" :title-of="tooltip" :sub-for="e => !!e.name || rowMarks(e).meter != null" @item-menu="rowMenu" @folder-menu="folderMenu">
         <template #editor="{ item: entry }">
           <RegexEntryForm :entry="entry" @save="saveEntry" @cancel="editing = null" />
         </template>
@@ -36,11 +37,24 @@
           <span class="w-trunc">{{ entry.name || effectiveText(entry) }}</span>
           <WChip v-if="entry.negate && canNegate(entry.text)" title="Highlights items WITHOUT this">not</WChip>
           <WChip v-for="tag in entry.tags.slice(0, 2)" :key="tag">{{ tag }}</WChip>
-          <span v-if="entry.patch && entry.patch !== GAME_PATCH" class="text-xs shrink-0" style="color: var(--w-warn);" :title="`Saved in ${entry.patch}: mods may be worded differently in ${GAME_PATCH}`">{{ entry.patch }}</span>
-          <span v-if="effectiveText(entry).length > MAX_SEARCH_LENGTH" class="w-down text-xs shrink-0" title="Too long: the game cuts the search off at 250 characters">{{ effectiveText(entry).length }}/{{ MAX_SEARCH_LENGTH }}</span>
-          <WKbd v-if="entry.hotkey && config.enableHotkeys" :keys="entry.hotkey" class="ml-auto" />
+          <!-- Pick A (2026-12-19): an old patch is a clock chip, a string past the limit a red
+               scissors chip; the words and numbers are in their hovers. -->
+          <WChip v-if="rowMarks(entry).oldPatch" :class="[$style.mark, $style.warn]" data-regex-old-patch
+            :title="`Saved in ${entry.patch}: mods may be worded differently in ${GAME_PATCH}`"><i class="far fa-clock" aria-hidden="true" />{{ entry.patch }}</WChip>
+          <WChip v-if="rowMarks(entry).tooLong" :class="[$style.mark, $style.bad]" data-regex-too-long
+            :title="`Too long: ${rowMarks(entry).length} of ${MAX_SEARCH_LENGTH} characters. The game cuts the search off at ${MAX_SEARCH_LENGTH}`"><i class="fas fa-scissors" aria-hidden="true" />{{ rowMarks(entry).length }}</WChip>
+          <!-- Every row ends in the same key slot: its hotkey, or "+ key" on the hovered row. -->
+          <span v-if="config.enableHotkeys" :class="$style.keySlot">
+            <WKbd v-if="entry.hotkey" :keys="entry.hotkey" />
+            <button v-else type="button" class="w-kbd" :class="$style.addKey" data-qa="regex-add-key"
+              title="Give it a hotkey: press it in game and the string goes into the stash search" @click.stop="edit(entry)">+ key</button>
+          </span>
         </template>
-        <template #sub="{ item: entry }"><span class="w-mono" :class="$style.sub">{{ effectiveText(entry) }}</span></template>
+        <template #sub="{ item: entry }">
+          <span v-if="entry.name" class="w-mono" :class="$style.sub">{{ effectiveText(entry) }}</span>
+          <span v-if="rowMarks(entry).meter != null" :class="[$style.meter, rowMarks(entry).tooLong && $style.over]" data-regex-meter
+            :title="`${rowMarks(entry).length} of ${MAX_SEARCH_LENGTH} characters`"><i :style="{ width: `${(rowMarks(entry).meter ?? 0) * 100}%` }" /></span>
+        </template>
         <template #actions="{ item: entry }">
           <!-- Copy always on; Edit and Remove on hover (WRowActs, the same in every saved list). -->
           <WRowActs>
@@ -58,10 +72,6 @@
           </WRowActs>
         </template>
       </SavedTree>
-      <!-- Until any string has a hotkey (shared/hints.ts). -->
-      <WTipLine v-if="lib.entries.length && !hasHotkeys && config.enableHotkeys" :id="REGEX_KEY_HINT">
-        Give a string a hotkey (<i class="fas fa-pen" aria-label="Edit" />, then Hotkey): press it in game and it goes into the stash search
-      </WTipLine>
       <WNoMatch v-if="!tree.rows.value.length && lib.entries.length && searching" :query="filter" @clear="filter = ''" />
       <WEmpty v-else-if="!lib.entries.length && !(lib.folders ?? []).length && editing !== 'new'" :art="{ mechanic: 'stash' }">
         No saved searches yet. Add one, or build one on {{ site }} and save it from there.
@@ -72,7 +82,7 @@
       </WEmpty>
 
       <template #footer>
-        <button type="button" class="ml-auto w-accent hover:underline" data-qa="regex-poe-re" data-goto-spot="generate" data-act="poe-re" :title="`Opens ${site} inside the app; save what you build straight to this list`">Generate on {{ site }}</button>
+        <WButton size="sm" icon="fas fa-up-right-from-square" class="ml-auto" data-qa="regex-poe-re" data-goto-spot="generate" data-act="poe-re" :title="`Opens ${site} inside the app; save what you build straight to this list`">Generate on {{ site }}</WButton>
       </template>
     </WPanel>
   </Widget>
@@ -89,8 +99,6 @@ export default { widget: widgetRegexLibrarySpec }
 
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
-import WTipLine from '../ui/WTipLine.vue'
-import { retireHint } from '../shared/hints'
 import { inject, computed, watch, shallowRef, defineAsyncComponent } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
@@ -109,7 +117,7 @@ import SavedTree from '../shared/SavedTree.vue'
 import { ATLAS_FOLDER, POB_FOLDER } from './folder-names'
 import { openPoeReWindow } from './poe-re'
 import { useCopy } from '../ui/copy'
-import { GAME_PATCH, MAX_SEARCH_LENGTH, REGEX_LIBRARY_TYPE, canNegate, effectiveText, emptyEntry, matchesFilter } from './widget'
+import { GAME_PATCH, MAX_SEARCH_LENGTH, REGEX_LIBRARY_TYPE, canNegate, effectiveText, emptyEntry, matchesFilter, rowMarks } from './widget'
 import type { RegexEntry } from './widget'
 import DockItem from '../dock/DockItem.vue'
 import { saveDock } from '../dock/dock'
@@ -186,9 +194,6 @@ const glance = computed(() => [...lib.value.entries]
   .slice(0, 6))
 
 const hasHotkeys = computed(() => lib.value.entries.some(e => e.hotkey != null))
-// The hotkey tip is done once any string has one.
-const REGEX_KEY_HINT = 'regex-entry-hotkey'
-watch(hasHotkeys, (on) => { if (on) retireHint(REGEX_KEY_HINT) }, { immediate: true })
 
 watch(() => props.config.enableHotkeys, () => { pushHostConfig() })
 
@@ -430,4 +435,23 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* Pick A (2026-12-19): the clock and scissors chips. */
+:root .mark.mark { flex: none; gap: 3px; }
+:root .warn.warn.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 55%, transparent); }
+:root .bad.bad.bad { color: var(--w-bad-fg, var(--w-down)); border-color: var(--w-bad-line, var(--w-down)); }
+/* Every row ends in the same place: a fixed key slot. */
+.keySlot { flex: none; margin-left: auto; min-width: 3.4rem; display: inline-flex; justify-content: flex-end; }
+/* "+ key": in the slot on the hovered or focused row only; it never moves the row. */
+.addKey {
+  visibility: hidden; cursor: pointer; color: var(--w-dim); background: transparent;
+  font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: calc(14px * var(--w-text-scale, 1));
+  padding: 0 5px; border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); white-space: nowrap;
+}
+.addKey:hover { color: var(--w-fg); }
+:global([data-rows]) > :hover .addKey,
+:global([data-rows]) > :focus-within .addKey { visibility: visible; }
+/* The length meter under a string past LENGTH_METER_FROM: red past the game's limit. */
+.meter { display: block; height: 2px; margin: 3px 0 1px; border-radius: 1px; background: var(--w-line); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--w-warn); }
+.meter.over > i { background: var(--w-bad-fg, var(--w-down)); }
 </style>

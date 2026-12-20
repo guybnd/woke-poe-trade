@@ -79,12 +79,15 @@ test('Boss runs: unidentified jewel prices and estimated chances', async ({ over
   const row = panel.locator('.w-row').filter({ hasText: 'Sublime Vision' }).first()
   await expect(row).toBeVisible(SLOW)
   await expect(row).toContainText('~1.50%', SLOW)
-  await expect(panel).toContainText('is an estimated chance')
+  // The notes under the table are one chip row, each sentence in its tip (pick b1).
+  await expect(panel.locator('[data-note="estimate"]')).toHaveAttribute('title', /is an estimated chance/)
+  await expect(row.locator('[data-rate-source="estimate"]').first()).toBeVisible()
 
   // Nothing searches trade until you ask: poe.ninja's one price would mislead,
   // so the jewel "varies", the list says what it leaves out and offers a check.
   await expect(row.getByText('varies', { exact: true })).toBeVisible(SLOW)
-  await expect(panel.getByTestId('boss-varies-drops')).toContainText('Sublime Vision')
+  await expect(panel.getByTestId('boss-varies-drops')).toHaveAttribute('title', /Sublime Vision/)
+  await expect(panel.getByTestId('boss-varies-drops')).toContainText('Check')
   expect(searches).toEqual([])
   // Search trade looks up the opened boss's jewels, unidentified at instant buyout.
   await panel.getByText('Search trade').click()

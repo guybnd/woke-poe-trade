@@ -52,6 +52,20 @@ test('dragging the toast corner makes it wider and taller, text the same size', 
   const before = (await toast.boundingBox())!
   // As designed until it is made taller.
   expect((await bars.boundingBox())!.height).toBeCloseTo(40, 0)
+  // Pick s3 A: a hovered run bar fills the Last row in place, same height.
+  const lastRow = page.locator('[data-map-toast-last]')
+  const rowHeight = (await lastRow.boundingBox())!.height
+  const firstBar = (await page.locator('[data-map-toast-bar="0"]').boundingBox())!
+  await page.mouse.move(firstBar.x + firstBar.width / 2, firstBar.y + firstBar.height - 2)
+  await expect(page.locator('[data-map-toast-hovered]')).toBeVisible()
+  await expect(page.locator('[data-map-toast-hovered]')).toContainText('Strand')
+  expect((await lastRow.boundingBox())!.height).toBeCloseTo(rowHeight, 0)
+  expect((await toast.boundingBox())!.height).toBeCloseTo(before.height, 0)
+  // Off the bar (still on the toast, so it stays): the last map again.
+  const t = (await time.boundingBox())!
+  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2)
+  await expect(page.locator('[data-map-toast-hovered]')).toHaveCount(0)
+  await expect(lastRow).toBeVisible()
 
   const grip = (await page.locator('[data-map-toast-grip]').boundingBox())!
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)

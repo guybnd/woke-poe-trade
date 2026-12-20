@@ -17,7 +17,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const panel = overlay.widget('woke-scarab-flip')
     const row = panel.locator('[data-sell-row] [data-item-tip]').first()
     await expect(row).toBeVisible({ timeout: 20_000 })
-    const name = (await row.innerText()).trim()
+    let name = (await row.innerText()).trim()
     const r = (await row.boundingBox())!
     // The panel's box: its widget element may draw none itself (display: contents).
     const p = await panel.evaluate((el) => {
@@ -41,7 +41,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     // Out past the panel's edge: the ghost turns gold, letting go pins it there.
     const dropX = p.x + p.width + 120 < vw ? p.x + p.width + 120 : Math.max(20, p.x - 200)
     const dropY = p.y + 40
+    // The rows can re-sort once every price is in: take the name of the row
+    // under the pointer now, as the drag starts.
     await page.mouse.move(r.x + 20, r.y + r.height / 2)
+    name = await page.evaluate(([x, y]) => (document.elementFromPoint(x, y)?.closest('[data-item-tip]') as HTMLElement | null)?.innerText.trim() ?? '', [r.x + 20, r.y + r.height / 2])
     await page.mouse.down()
     await page.mouse.move(dropX, dropY, { steps: 12 })
     await expect(page.locator('[data-pin-ghost]')).toHaveAttribute('data-out', '')
@@ -56,5 +59,23 @@ for (const game of ['poe1', 'poe2'] as const) {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('woke.pins') ?? '[]'))
     expect(stored).toEqual([expect.objectContaining({ kind: 'item-price', title: `${name} price`, data: expect.objectContaining({ name, game }) })])
     await overlay.snap(`drag-to-pin-${game}`)
+
+    // The pin's head (polish round 2, pick A): its controls fade in with the
+    // mouse on the pin, the unpin button is a crossed-out thumbtack, and the
+    // half-moon turns the head itself into the slider, so nothing moves.
+    const frame = page.locator('[data-pin]', { has: pin })
+    const head = frame.locator('[title^="Drag to move"]')
+    const hb = (await head.boundingBox())!
+    await overlay.moveMouse(Math.round(hb.x + 20), Math.round(hb.y + hb.height / 2))
+    await page.mouse.move(hb.x + 20, hb.y + hb.height / 2)
+    const fade = frame.locator('[data-pin-fade]')
+    await expect.poll(() => fade.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    await expect(frame.locator('[data-pin-close] .fa-thumbtack-slash')).toHaveCount(1)
+    const body = (await pin.locator('[data-pin-price]').boundingBox())!
+    await fade.click()
+    await expect(frame.locator('[data-pin-fade-range]')).toBeVisible()
+    const sliding = (await head.boundingBox())!
+    expect(Math.abs(sliding.height - hb.height)).toBeLessThan(1)
+    expect(Math.abs((await pin.locator('[data-pin-price]').boundingBox())!.y - body.y)).toBeLessThan(1)
   })
 }

@@ -5,13 +5,14 @@
     <DockItem ref="dockRef" id="session-story" title="Session analytics" :show="!!shown" :wm-id="analyticsId"
       :wake="store.finished.value" card-width="24rem" :menu="dockMenu" @activate="openAnalytics('history')">
       <template #card>
-        <TonightBand />
-        <div :class="$style.cardGear">
-          <!-- A text button: an icon button is a fixed square, and its label wrapped word by word. -->
-          <WButton variant="ghost" size="sm" icon="fas fa-cog" :class="{ 'w-accent': cardGear }" data-chip-gear-card
-            title="After a map: where its time shows and how it goes away" @click="cardGear = !cardGear">After a map</WButton>
-          <ChipSettings v-if="cardGear" :config="config" :show-me="showMe" :can-show="!!store.maps.value.length" live class="mt-1" />
-        </div>
+        <!-- The cog in the card's head opens the "After a map" settings as a menu
+             (pick s4 A): the card keeps its height. -->
+        <TonightBand>
+          <template #head>
+            <button type="button" :class="[$style.cog, { 'w-accent': cardGear }]" class="w-dim" data-chip-gear-card
+              title="After a map: where its time shows and how it goes away" @click="openChipMenu"><i class="fas fa-cog" /></button>
+          </template>
+        </TonightBand>
       </template>
     </DockItem>
     <GlanceBar v-if="glanceOn(config)" :map="glanceMap" :after="barLine" :since="glanceSince" :before="glanceBefore" :editing="placingGlance" :movable="wm.active.value" :pos="config.glancePos ?? null"
@@ -37,14 +38,16 @@ export { default as NightsList } from './NightsList.vue'
 import { computed, inject, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WButton, toast } from '../ui'
+import { toast } from '../ui'
 import MapToast from './MapToast.vue'
 import GlanceBar from './GlanceBar.vue'
-import ChipSettings from './ChipSettings.vue'
+import { chipMenu } from './chip-menu'
+import { menuState, openMenu, refreshMenu } from '../ui/layer'
+import type { MenuEntry } from '../ui/layer'
 import { formatChaos, formatClock, formatDuration, formatSigned } from '../ui/format'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { hideWhilePlaying, openOverlay } from '../dock/dock'
+import { hideWhilePlaying, openOverlay, openSettingsPage } from '../dock/dock'
 import { lineTime } from '../campaign/log-tail'
 import { followGameLog } from '../shared/game-log'
 import TonightBand from './TonightBand.vue'
@@ -67,7 +70,7 @@ import { CHIP_CLOSE_TARGET } from './widget'
 import { chipPlaceOf, glanceOn } from './glance'
 import type { SessionStoryWidget } from './widget'
 import { MainProcess } from '@/web/background/IPC'
-import { AppConfig, saveConfig } from '@/web/Config'
+import { AppConfig, pushHostConfig, saveConfig } from '@/web/Config'
 import { MODULES, isModuleOn } from '../modules'
 
 const props = defineProps<{ config: SessionStoryWidget }>()
@@ -89,7 +92,7 @@ watch(() => props.config.skipAreas, (list, old) => {
   // Tonight's card and Ctrl+Space follow a changed list right away.
   if (old !== undefined || list !== undefined) store.setLive(store.keptDraft())
 }, { immediate: true, deep: true })
-const dockRef = shallowRef<{ peek: (text: string, ms?: number) => void, unpeek: () => void } | null>(null)
+const dockRef = shallowRef<{ peek: (text: string, ms?: number) => void, unpeek: () => void, togglePin: () => void, pinned: boolean } | null>(null)
 // The map chip stays this long after you leave a map.
 const CHIP_MS = 8000
 // "Until the next map" still lets go after this long.
@@ -307,7 +310,39 @@ function chipText (rec: MapRecord): string {
 }
 
 // The settings' preview: your last saved map, against the maps before it.
+// The cog's menu, while it's open; the card stays pinned open under it.
 const cardGear = shallowRef(false)
+let pinnedForMenu = false
+let menuAt: { x: number, y: number, from: Element | null } = { x: 0, y: 0, from: null }
+function chipHooks () {
+  return {
+    redraw: (items: MenuEntry[]) => {
+      if (!menuState.value) return
+      menuState.value.items = items
+      refreshMenu()
+    },
+    open: (items: MenuEntry[]) => { openMenu({ ...menuAt }, items); cardGear.value = true },
+    openKeySettings: () => { openSettingsPage(wm, 'Sessions') },
+    showMe: store.maps.value.length ? showMe : null,
+    push: () => { pushHostConfig() },
+    save: () => { saveConfig() }
+  }
+}
+function openChipMenu (e: MouseEvent) {
+  const btn = e.currentTarget as HTMLElement
+  const r = btn.getBoundingClientRect()
+  menuAt = { x: r.left, y: r.bottom + 4, from: btn }
+  // The menu's backdrop takes the pointer off the card: hold the card open.
+  if (!dockRef.value?.pinned) { dockRef.value?.togglePin(); pinnedForMenu = true }
+  openMenu({ ...menuAt }, chipMenu(props.config, chipHooks()))
+  cardGear.value = true
+}
+watch(menuState, (m) => {
+  if (m || !cardGear.value) return
+  cardGear.value = false
+  if (pinnedForMenu && dockRef.value?.pinned) dockRef.value.togglePin()
+  pinnedForMenu = false
+})
 function showMe () {
   const [last, ...before] = store.maps.value.filter(m => !isSkippedArea(m.name))
   if (!last) return
@@ -359,5 +394,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 </script>
 
 <style module>
-.cardGear { padding: 4px var(--w-pad) 6px; border-top: 1px solid var(--w-line-soft); }
+.cog { all: unset; cursor: pointer; padding: 0 2px; align-self: center; }
+.cog:hover { color: var(--w-accent); }
 </style>

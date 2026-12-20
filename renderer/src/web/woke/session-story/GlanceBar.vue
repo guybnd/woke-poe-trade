@@ -6,24 +6,37 @@
          whether it stays out of maps (a run going, or all night) are settings. -->
     <div v-if="map || editing || outside || after" :class="[$style.bar, { [$style.movable]: movable || editing, [$style.editing]: editing }]" :style="place" class="w-num" data-glance-bar role="status"
       :title="(movable || editing) && !popover ? 'Drag to move' : undefined" @pointerdown="startDrag">
+      <!-- Three groups split by thin bronze lines (pick s2 A): the map, this
+           map's run, then the session or the strategy run. -->
       <template v-if="map">
-        <template v-if="on.map">
+        <span v-if="on.map" :class="$style.grp" data-glance-group="map">
           <span :class="$style.name" data-glance-map>{{ map.name }}</span>
           <span class="w-dim">{{ tierText(map.areaLevel, map.name) }}</span>
-        </template>
-        <span v-if="on.time" :class="{ 'w-warn': slow }" data-glance-time
-          :title="pace != null ? `Your average for it: ${formatClock(pace)}` : undefined">{{ formatClock(elapsed) }}</span>
-        <span v-if="on.deaths && map.deaths" class="w-down" data-glance-deaths><i class="fas fa-skull" /> {{ map.deaths }}</span>
-        <span v-if="on.mechanics && map.npcs.length" :class="$style.mechs" class="w-dim" data-glance-mechanics>
-          <span v-for="n in map.npcs" :key="n" :class="$style.mech"><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span>
+        </span>
+        <span v-if="on.map && runGroup" :class="$style.sep" />
+        <span v-if="runGroup" :class="$style.grp" data-glance-group="run">
+          <!-- The time, a thin bar under it filling toward your usual time for the map, amber past it. -->
+          <span v-if="on.time" :class="[$style.pace, { 'w-warn': slow }]" data-glance-time
+            :title="pace != null ? `Your usual: ${formatClock(pace)} · now ${formatClock(elapsed)}` : undefined">
+            <span><i class="far fa-clock" :class="$style.clockIcon" /> {{ formatClock(elapsed) }}</span>
+            <s v-if="paceShare != null" :class="$style.paceBar" data-glance-pace><i :style="{ width: `${paceShare * 100}%` }" /></s>
+          </span>
+          <span v-if="on.deaths && map.deaths" class="w-down" data-glance-deaths title="Deaths in this map"><i class="fas fa-skull" /> {{ map.deaths }}</span>
+          <span v-if="on.mechanics && map.npcs.length" :class="$style.mechs" data-glance-mechanics>
+            <!-- Known art for the mechanic, its name in the tip; else its name as a chip. -->
+            <template v-for="n in map.npcs" :key="n">
+              <WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" :title="n" size="sm" :data-glance-mech="n" />
+              <span v-else :class="$style.mechChip" :data-glance-mech="n">{{ n }}</span>
+            </template>
+          </span>
         </span>
       </template>
-      <template v-else-if="outside && on.last && last">
+      <span v-else-if="outside && on.last && last" :class="$style.grp" data-glance-group="last">
         <span class="w-dim">Last</span>
         <span :class="$style.name" data-glance-last>{{ last.name }}</span>
         <span>{{ formatClock(last.mapMs) }}</span>
-        <span v-if="last.diff != null && Math.abs(last.diff) >= 1000" :class="last.diff > 0 ? 'w-down' : 'w-up'" title="Against your average for it">{{ formatSigned(last.diff, formatClock) }}</span>
-      </template>
+        <span v-if="last.diff != null && Math.abs(last.diff) >= 1000" :class="last.diff > 0 ? 'w-down' : 'w-up'" title="Against your usual time for it">{{ formatSigned(last.diff, formatClock) }}</span>
+      </span>
       <!-- In maps only: the map you just left, for a few seconds (its time against your usual). -->
       <span v-else-if="after" :class="$style.name" data-glance-after>{{ after }}</span>
       <span v-else-if="outside" class="w-dim" data-glance-out>Out of maps</span>
@@ -31,24 +44,28 @@
       <!-- A strategy run going (Net worth › Runs): its maps and profit instead of tonight's. -->
       <template v-if="run && runFields">
         <span :class="$style.sep" />
-        <span class="w-dim" data-glance-run>Run</span>
-        <template v-if="on.maps">
-          <span v-if="runMaps || !run.fights" data-glance-run-maps>{{ runMaps }} {{ runMaps === 1 ? 'map' : 'maps' }}</span>
-          <span v-if="run.fights">{{ run.fights }} {{ run.fights === 1 ? 'fight' : 'fights' }}</span>
-        </template>
-        <span v-if="on.profit" :class="run.profitChaos >= 0 ? 'w-up' : 'w-down'" :title="run.readAt ? `Profit at the last stash read, ${clock(run.readAt)}` : undefined">{{ formatSigned(run.profitChaos, chaosAt(run.divine)) }}</span>
-        <span v-if="on.perHour && runRate != null" data-glance-rate :title="leftOutText(time)">{{ formatChaos(runRate, run.divine) }}/h</span>
-        <span v-if="on.total" data-glance-total title="Since the run started">{{ hoursText(clockNow - run.startAt) }}</span>
-        <span v-if="on.avg && runAvg != null" class="w-dim" data-glance-avg title="Average map time in the run, its last 20 maps at most">avg {{ formatClock(runAvg) }}</span>
+        <span :class="$style.grp" data-glance-group="session">
+          <span class="w-dim" data-glance-run>Run</span>
+          <template v-if="on.maps">
+            <span v-if="runMaps || !run.fights" data-glance-run-maps>{{ runMaps }} {{ runMaps === 1 ? 'map' : 'maps' }}</span>
+            <span v-if="run.fights">{{ run.fights }} {{ run.fights === 1 ? 'fight' : 'fights' }}</span>
+          </template>
+          <span v-if="on.profit" :class="run.profitChaos >= 0 ? 'w-up' : 'w-down'" :title="run.readAt ? `Profit at the last stash read, ${clock(run.readAt)}` : undefined"><WPriceText :text="formatSigned(run.profitChaos, chaosAt(run.divine))" /></span>
+          <span v-if="on.perHour && runRate != null" data-glance-rate :title="leftOutText(time)"><WPriceText :text="formatChaos(runRate, run.divine)" />/h</span>
+          <span v-if="on.total" data-glance-total title="Since the run started">{{ hoursText(clockNow - run.startAt) }}</span>
+          <span v-if="on.avg && runAvg != null" class="w-dim" data-glance-avg title="Average map time in the run, its last 20 maps at most">avg {{ formatClock(runAvg) }}</span>
+        </span>
       </template>
       <template v-else-if="night && nightFields">
         <span :class="$style.sep" />
-        <span class="w-dim" data-glance-session>This session</span>
-        <span v-if="on.maps">{{ night.maps.length }} {{ night.maps.length === 1 ? 'map' : 'maps' }}</span>
-        <span v-if="on.profit && profit != null" :class="profit >= 0 ? 'w-up' : 'w-down'">{{ formatSigned(profit, chaosAt(night.divine)) }}</span>
-        <span v-if="on.perHour && nightRate != null" data-glance-rate :title="leftOutText(time)">{{ formatChaos(nightRate, night.divine) }}/h</span>
-        <span v-if="on.total" data-glance-total title="This session so far, AFK left out">{{ hoursText(playedMs(nightNow ?? night)) }}</span>
-        <span v-if="on.avg && nightAvg != null" class="w-dim" data-glance-avg>avg {{ formatClock(nightAvg) }}</span>
+        <span :class="$style.grp" data-glance-group="session">
+          <span class="w-dim" data-glance-session>Session</span>
+          <span v-if="on.maps">{{ night.maps.length }} {{ night.maps.length === 1 ? 'map' : 'maps' }}</span>
+          <span v-if="on.profit && profit != null" :class="profit >= 0 ? 'w-up' : 'w-down'"><WPriceText :text="formatSigned(profit, chaosAt(night.divine))" /></span>
+          <span v-if="on.perHour && nightRate != null" data-glance-rate :title="leftOutText(time)"><WPriceText :text="formatChaos(nightRate, night.divine)" />/h</span>
+          <span v-if="on.total" data-glance-total title="This session so far, AFK left out">{{ hoursText(playedMs(nightNow ?? night)) }}</span>
+          <span v-if="on.avg && nightAvg != null" class="w-dim" data-glance-avg title="Your average map this session">avg {{ formatClock(nightAvg) }}</span>
+        </span>
       </template>
       <!-- With the overlay open (not in Settings already): its settings, one click away. -->
       <button v-if="movable && !editing && config" type="button" :class="[$style.cog, { 'w-accent': popover }]" class="w-dim" data-glance-cog title="What the bar shows"
@@ -76,11 +93,12 @@ import type { MapRecord } from './map-log'
 import { useNightList } from './nights'
 import { useNights } from './store'
 import { runMapsNow } from './glance-run'
-import { avgMapMs, glanceFields, glanceOutside, glanceShow, hoursText, perHourOf } from './glance-fields'
+import { avgMapMs, glanceFields, glanceOutside, glanceShow, hoursText, paceFill, perHourOf } from './glance-fields'
 import type { LastMap } from './glance-fields'
 import type { SessionStoryWidget } from './widget'
 import GlanceSettings from './GlanceSettings.vue'
 import WIcon from '../ui/WIcon.vue'
+import WPriceText from '../ui/WPriceText.vue'
 import { logMechanic } from '../ui/game-icons'
 import { isSkippedArea } from '../shared/skip-areas'
 import { nightRateMs, nightUpTo, playedMs } from './night-rate'
@@ -246,14 +264,25 @@ const pace = computed(() => {
   return same.length ? same.reduce((s, r) => s + r.mapMs, 0) / same.length : usualMapMs(others)
 })
 const slow = computed(() => pace.value != null && elapsed.value > pace.value)
+// How far toward your usual time this map is (full, amber, past it).
+const paceShare = computed(() => paceFill(elapsed.value, pace.value))
+// The run group shows when any of its fields has something.
+const runGroup = computed(() => !!props.map && (on.value.time || (on.value.deaths && props.map.deaths > 0) || (on.value.mechanics && props.map.npcs.length > 0)))
 const clock = formatTimeOfDay
 // Chaos at a divine rate, for formatSigned.
 const chaosAt = (divine: number | null | undefined) => (chaos: number) => formatChaos(chaos, divine)
 </script>
 
 <style module>
-.mechs { display: inline-flex; align-items: center; gap: 8px; }
-.mech { display: inline-flex; align-items: center; gap: 3px; }
+.grp { display: inline-flex; align-items: baseline; gap: 8px; }
+.mechs { display: inline-flex; align-items: center; gap: 4px; align-self: center; }
+.mechChip { padding: 0 4px; font-size: var(--w-fs-xs); color: var(--w-dim); border: 1px solid var(--w-line); line-height: 1.3; }
+/* The time over a thin bar filling toward your usual time; amber past it. */
+.pace { position: relative; display: inline-flex; flex-direction: column; }
+.clockIcon { font-size: 0.85em; color: var(--w-dim); }
+.paceBar { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--w-line); text-decoration: none; }
+.paceBar > i { display: block; height: 100%; background: var(--w-accent); }
+.pace:global(.w-warn) .paceBar > i { background: var(--w-warn); }
 .bar {
   position: fixed;
   /* Below the dock's default row; the dock sits at z-index 900. */
@@ -297,5 +326,5 @@ const chaosAt = (divine: number | null | undefined) => (chaos: number) => format
 }
 .popover > * { justify-self: start; }
 .up { top: auto; bottom: calc(100% + 4px); }
-.sep { width: 1px; align-self: stretch; background: var(--w-line); }
+.sep { width: 1px; align-self: stretch; margin: 2px 2px; background: var(--w-frame, var(--w-line)); }
 </style>

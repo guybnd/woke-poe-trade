@@ -69,3 +69,12 @@ export function clampToastSize (s: unknown): ToastSize | null {
   if (typeof h === 'number' && Number.isFinite(h) && h > 0) out.h = Math.round(Math.min(TOAST_SIZE.maxH, h))
   return out
 }
+
+// The toast's "Last" row while a run bar is hovered (Guy's pick s3 A,
+// 2026-12-20): that run's map, time and this map against it. `i` indexes
+// `cmp.runs` (the last one is this map itself). Null: no such bar.
+export function hoveredRun (rec: Pick<MapRecord, 'name' | 'mapMs'>, cmp: Pick<MapCompare, 'runs'>, i: number | null): { name: string, mapMs: number, diff: number, now: boolean } | null {
+  if (i == null || i < 0 || i >= cmp.runs.length) return null
+  const ms = cmp.runs[i]
+  return { name: rec.name, mapMs: ms, diff: rec.mapMs - ms, now: i === cmp.runs.length - 1 }
+}
