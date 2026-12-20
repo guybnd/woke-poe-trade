@@ -48,10 +48,13 @@ test('Craft rows, poe2: a ring keeps its tier column (T1-T8) and odds', async ({
   await expect(suf.locator('[data-craft-tier-text]').first()).toHaveText(/^T\d/, SLOW)
   await expect(suf.locator('[data-craft-list]')).toHaveAttribute('data-craft-cols', /^1em max\(.+\) minmax\(0, 1fr\) minmax\(2\.6rem, auto\)$/)
   // No gap left after the widest tier label (Guy, 20 Dec): the mod starts a row gap after it.
-  const row = suf.locator('[data-craft-row="can"]').filter({ has: overlay.page.locator('[data-craft-tier-text]') }).first()
-  const tier = (await row.locator('[data-craft-tier-text]').boundingBox())!
-  const text = (await row.locator('[class*="rowText"]').boundingBox())!
-  expect(text.x - (tier.x + tier.width)).toBeLessThan(16)
+  // Measured on the widest label: the smallest gap of all the rows.
+  const gap = await suf.evaluate(el => Math.min(...[...el.querySelectorAll('[data-craft-row]')].flatMap(r => {
+    const t = r.querySelector('[data-craft-tier-text]'); const x = r.querySelector('[class*="rowText"]')
+    return t && x ? [x.getBoundingClientRect().left - t.getBoundingClientRect().right] : []
+  })))
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(16)
   await overlay.snap('craft-rows-ring-poe2')
 })
 

@@ -18,7 +18,7 @@
     <div v-if="item" :class="$style.page" @contextmenu.prevent="letGo">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
       <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :opens="opensAt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
-      <div :class="$style.layout" :style="config.leftW ? { '--left-w': `${config.leftW}px` } : undefined">
+      <div :class="$style.layout" :style="config.leftW ? { '--left-w': `max(${LEFT_MIN}px, min(${config.leftW}px, 100% - ${MAIN_MIN}px - 6rem))` } : undefined">
         <!-- The currencies this item takes -->
         <div :class="$style.rail" data-craft-rail>
           <!-- Grades as the game counts them, I / II / III, in the orb's corner;
@@ -1154,12 +1154,22 @@ function splitDown (e: PointerEvent) {
   dragging.value = true
   const rect = el.getBoundingClientRect()
   const scale = rect.width ? el.offsetWidth / rect.width : 1
+  const from = el.offsetWidth
   const max = Math.max(LEFT_MIN, layout.clientWidth - (el.offsetLeft - layout.offsetLeft) - MAIN_MIN)
-  const move = (m: PointerEvent) => { props.config.leftW = Math.round(Math.min(max, Math.max(LEFT_MIN, (m.clientX - rect.left) * scale))) }
-  const up = () => { dragging.value = false; bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up) }
+  // By how far the pointer moved, so the bar doesn't jump on the first move.
+  const move = (m: PointerEvent) => {
+    if (!(m.buttons & 1)) return up()
+    props.config.leftW = Math.round(Math.min(max, Math.max(LEFT_MIN, from + (m.clientX - e.clientX) * scale)))
+  }
+  // Lost capture covers the game taking focus mid-drag: pointerup never comes then.
+  const ends = ['pointerup', 'pointercancel', 'lostpointercapture'] as const
+  function up () {
+    dragging.value = false
+    bar.removeEventListener('pointermove', move)
+    for (const t of ends) bar.removeEventListener(t, up)
+  }
   bar.addEventListener('pointermove', move)
-  bar.addEventListener('pointerup', up)
-  bar.addEventListener('pointercancel', up)
+  for (const t of ends) bar.addEventListener(t, up)
 }
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
