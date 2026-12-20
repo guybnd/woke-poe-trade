@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1130
 title: 'Craft: tidier mod rows and Delirium list spacing'
-status: In Progress
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -27,7 +27,32 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-20T07:15:31.157Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T07:46:33.380Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t07-46-33-380z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1771 (picks B/C/A): tier/odds columns hide or hug per list,
+      radius Notable/Small tag, Delirium grouped by side. Tests PoE 1 + PoE 2.
+    date: '2026-12-20T07:46:34.579Z'
+    completionComment: true
+    id: c-2026-12-20t07-46-34-579z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-20T07:46:34.579Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T07:46:35.071Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1771'
+reviewState: null
 ---
 > **TL;DR** Craft window on PoE 2 jewels: mod rows waste space (lone T1 column, "–" odds, repeated radius wording) and the Delirium list puts mods far from names with a faint P/S mark. Pick page out: https://claude.ai/artifact/PBB9UmabAsbu9vPR9ErCRq
 
