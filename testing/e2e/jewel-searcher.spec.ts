@@ -8,6 +8,12 @@ import { POE2_LEAGUE, catchOpens, poe2League, routePoe2 } from './poe2-world'
 
 const SLOW = { timeout: 20_000 }
 
+// A tag's icon is its passive art from the loaded game's tree (tag icons, Guy's pick B): the file it names loads.
+async function expectTagArt (overlay: { page: import('@playwright/test').Page }, icon: import('@playwright/test').Locator, file: string) {
+  await expect(icon).toHaveCSS('background-image', new RegExp(file.replace(/[/.]/g, '\\$&')))
+  expect(await overlay.page.evaluate(async (u) => (await fetch(u)).ok, file)).toBe(true)
+}
+
 test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one per tier", async ({ overlay }) => {
   await routePoe2(overlay)
   const opened = await catchOpens(overlay)
@@ -21,6 +27,11 @@ test("PoE 2: the Pale Sovereign tab ticks Affinities by tier and searches one pe
 
   const pale = win.locator('[data-qa="pale"]')
   await expect(pale.locator('[data-qa="pale-tag-Attack"]')).toBeVisible(SLOW)
+  // Each tag its own PoE 2 passive icon: the four defences and Curse/Aura no longer share one.
+  for (const [tag, file] of [['Armour', 'armour'], ['Evasion', 'evasion'], ['Energy Shield', 'energy-shield'], ['Resistance', 'resistance'], ['Curse', 'curse'], ['Aura', 'aura'], ['Fire', 'fire']]) {
+    await expectTagArt(overlay, pale.locator(`[data-qa="pale-tag-${tag}"] [data-tag-icon]`), `/images/tag-icons/poe2/${file}.webp`)
+  }
+  await overlay.snap('jewel searcher pale tags poe2')
   await expect(pale.getByText('Pick a tag or search to see Affinities.')).toBeVisible()
   // The search box finds Affinities whatever tags are picked.
   await pale.locator('[data-qa="pale-search-box"] input').fill('ambush')
@@ -110,6 +121,7 @@ test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weig
   await expect(rare.locator('[data-qa="rare-grid"] thead [data-item-tip]')).toHaveCount(3)
 
   await rare.locator('[data-qa="rare-tag-Critical"]').click()
+  await expectTagArt(overlay, rare.locator('[data-qa="rare-tag-Critical"] [data-tag-icon]'), '/images/tag-icons/poe2/critical.webp')
   await expect(rare.locator('[data-qa="rare-tag-Critical"]')).toHaveAttribute('aria-pressed', 'true')
   const crit = rareRow(rare, /increased Critical Damage Bonus$/)
   await crit.locator('[data-qa="rare-tick"]').click()
@@ -207,6 +219,8 @@ test('PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool tha
   await expect(rareRow(rare, /Global Critical Strike Multiplier$/)).toBeVisible()
   await rare.locator('[data-qa="rare-search-mods"] input').fill('')
   await rare.locator('[data-qa="rare-tag-Caster"]').click()
+  await expectTagArt(overlay, rare.locator('[data-qa="rare-tag-Caster"] [data-tag-icon]'), '/images/tag-icons/poe1/caster.webp')
+  await expectTagArt(overlay, rare.locator('[data-qa="rare-tag-Defence"] [data-tag-icon]'), '/images/tag-icons/poe1/defence.webp')
   await rareRow(rare, /^\(\d+-\d+\)% increased Spell Damage$/).locator('[data-qa="rare-tick"]').click()
   await expect(rare.locator('[data-qa="rare-summary"]')).toContainText('Cobalt Jewel only')
   await overlay.snap('jewel searcher rare jewels poe1')

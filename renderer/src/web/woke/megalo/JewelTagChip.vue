@@ -1,6 +1,6 @@
 <template>
   <button type="button" class="w-chip" :class="[{ on }, $style.chip]" :style="{ '--tc': look.colour }" :aria-pressed="on" data-qa="jewel-tag-chip">
-    <i class="fas" :class="[look.icon, $style.ico]" aria-hidden="true" />
+    <TagIcon :tag="id" :class="$style.ico" />
     <span>{{ label ?? id }}</span>
     <span v-if="found" :class="$style.dot" data-qa="jewel-tag-found">•</span>
     <i v-if="main" class="fas fa-crown" :class="$style.crown" data-qa="jewel-tag-main" aria-label="main skill" />
@@ -14,6 +14,7 @@
 // it, a crown for your main skill's tags, and a count where the tab has one.
 import { computed } from 'vue'
 import { tagLook } from './rare/tags'
+import TagIcon from '../ui/TagIcon.vue'
 
 const props = defineProps<{ id: string, label?: string, on?: boolean, found?: boolean, main?: boolean, count?: number | null }>()
 const look = computed(() => tagLook(props.id))
@@ -21,7 +22,7 @@ const look = computed(() => tagLook(props.id))
 
 <style module>
 .chip { display: inline-flex; align-items: center; gap: 4px; }
-.ico { color: var(--tc); opacity: 0.45; font-size: 0.85em; width: 1.1em; text-align: center; }
+.ico { opacity: 0.45; font-size: 0.9em; }
 .chip:global(.on) .ico { opacity: 1; }
 .dot { color: var(--w-gold-hi); }
 .crown { color: var(--w-gold-hi); font-size: 0.7em; }

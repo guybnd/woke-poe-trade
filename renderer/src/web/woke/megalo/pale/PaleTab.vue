@@ -24,7 +24,7 @@
 
     <!-- One row per name, with its tiers -->
     <section v-for="g in groups" :key="g.tag" :class="$style.sec" data-qa="pale-group">
-      <div :class="$style.head"><i class="fas" :class="[tagLook(g.tag).icon, $style.gico]" :style="{ color: tagLook(g.tag).colour }" aria-hidden="true" /><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
+      <div :class="$style.head"><TagIcon :tag="g.tag" :class="$style.gico" /><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
       <template v-for="r in g.rows" :key="r.name">
       <div :class="[$style.row, { [$style.on]: rowOn(r) }]" data-qa="pale-row">
         <button type="button" :class="$style.name" :aria-expanded="isOpen(r.name)" :aria-controls="`pale-drill-${r.name}`" :title="isOpen(r.name) ? 'Close' : 'Show every line and the items it needs'"
@@ -71,7 +71,7 @@ import { WButton, WInfo, WSegmented, toast } from '../../ui'
 import JewelFoot from '../JewelFoot.vue'
 import JewelLoad from '../JewelLoad.vue'
 import JewelTagChip from '../JewelTagChip.vue'
-import { tagLook } from '../rare/tags'
+import TagIcon from '../../ui/TagIcon.vue'
 import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
@@ -230,5 +230,5 @@ function saveName (): string {
 .box:hover, .box:focus-visible { color: var(--w-fg); border-color: var(--w-frame-hi, var(--w-accent)); outline: none; }
 .box.boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); }
 .line { flex: 1 1 auto; min-width: 0; color: var(--w-r-magic, #8888ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gico { width: 1.1em; text-align: center; font-size: 0.85em; }
+.gico { font-size: 0.9em; }
 </style>

@@ -267,6 +267,7 @@ button.w-chip:hover { color: var(--w-fg); }
 }
 .w-dropchip:hover { color: var(--w-gold-hi, var(--w-fg)); border-color: var(--w-gold); }
 .w-dropchip > i { font-size: .85em; }
+.w-dropchip-img { width: 1.25em; height: 1.25em; border-radius: 50%; box-shadow: 0 0 0 1px #8a6d3e; flex: none; }
 .w-dropchip-car { font-size: .75em !important; opacity: .7; }
 :root:is([data-woke-look="game"], [data-woke-art]) .w-dropchip {
   border: 1px solid #6a5030; outline: 1px solid #000; border-radius: 2px;

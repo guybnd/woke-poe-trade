@@ -1,0 +1,1 @@
+- Tag icons now use each game's own passive tree art, one per tag: the Jewel searcher's tag chips, group heads and Rare jewels column, and Loot's build type. Armour, Evasion, Energy Shield and Resistance, and Curse and Aura, no longer share an icon, and Energy Shield no longer shows Attack's.

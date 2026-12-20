@@ -200,6 +200,8 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
   // The build template: Bow keeps bows and evasion; a chip turns one on.
   await page.locator('[data-levelling-build-type]').click()
   await page.getByRole('menuitemcheckbox', { name: 'Bow', exact: true }).click()
+  // The build type draws the tag icon set: PoE 1's Bow passive art.
+  await expect(page.locator('[data-levelling-build-type] img')).toHaveAttribute('src', '/images/tag-icons/poe1/bow.webp')
   const defences = page.locator('[data-levelling-defences]')
   await expect(defences.getByRole('button', { name: 'Evasion', pressed: true })).toBeVisible()
   await expect(defences.getByRole('button', { name: 'Armour', pressed: false })).toBeVisible()

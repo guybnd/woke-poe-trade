@@ -63,7 +63,7 @@
           </JewelLoad>
           <div v-for="g in shownGroups" :key="g.tag" :class="$style.ngroup" data-qa="megalo-group">
             <div :class="$style.ghead">
-              <i class="fas" :class="[tagLook(g.tag).icon]" :style="{ color: tagLook(g.tag).colour }" aria-hidden="true" />
+              <TagIcon :tag="g.tag" />
               <span>{{ g.tag }}</span><span :class="$style.gn">{{ g.rows.length }}</span>
             </div>
             <div :class="$style.ncols">
@@ -72,7 +72,7 @@
                 @click="cycle(r.name)" @keydown.enter.space.prevent="cycle(r.name)">
                 <span :class="[$style.box, { [$style.boxOn]: isOn(r.name) }]" aria-hidden="true"><i v-if="isMust(r.name)" class="fas fa-lock" :class="$style.lock" /></span>
                 <span v-mod-tip="notableTip(r)" :class="$style.nname">{{ r.name }}</span>
-                <span :class="$style.ntags" aria-hidden="true"><i v-for="t in r.matched.slice(0, 2)" :key="t" class="fas" :class="[tagLook(t).icon]" :style="{ color: tagLook(t).colour }" /></span>
+                <span :class="$style.ntags" aria-hidden="true"><TagIcon v-for="t in r.matched.slice(0, 2)" :key="t" :tag="t" /></span>
                 <input :class="[$style.wt, { [$style.edited]: edited(r.name) }]" type="number" min="0" max="100" step="5"
                   :value="weightOf(r)" :aria-label="`Weight for ${r.name}`" data-qa="megalo-weight"
                   @click.stop @keydown.stop @change="setWeight(r, ($event.target as HTMLInputElement).value)">
@@ -122,7 +122,7 @@ import type { SourceOption } from './BuildStrip.vue'
 import JewelFoot from './JewelFoot.vue'
 import JewelLoad from './JewelLoad.vue'
 import JewelTagChip from './JewelTagChip.vue'
-import { tagLook } from './rare/tags'
+import TagIcon from '../ui/TagIcon.vue'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
@@ -572,7 +572,7 @@ function saveName (): string {
 .boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); }
 .lock { font-size: 0.6em; color: var(--w-panel-solid-base, #0a0806); }
 .nname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ntags { display: inline-flex; gap: 3px; font-size: 0.8em; }
+.ntags { display: inline-flex; gap: 4px; font-size: 0.8em; }
 .wt {
   width: 100%; background: transparent; border: 1px solid transparent; color: var(--w-gold-hi);
   font: inherit; font-variant-numeric: tabular-nums; text-align: right; padding: 0 2px;

@@ -4,7 +4,7 @@
        opens the list, each line drawn as what it stands for when it can be. -->
   <button ref="btn" type="button" class="w-dropchip" :style="cur?.labelStyle" :title="cur?.title ?? title" :aria-label="`${title ?? ''}${title ? ': ' : ''}${cur?.label ?? ''}`"
     aria-haspopup="menu" v-bind="cur?.attrs" @click="open">
-    <i v-if="cur?.icon" :class="cur.icon" aria-hidden="true" />
+    <img v-if="cur?.img" :src="cur.img" class="w-game-icon w-dropchip-img" alt=""><i v-else-if="cur?.icon" :class="cur.icon" aria-hidden="true" />
     <span>{{ cur?.short ?? cur?.label }}</span>
     <i class="fas fa-caret-down w-dropchip-car" aria-hidden="true" />
   </button>
@@ -14,7 +14,8 @@
 import { computed, ref } from 'vue'
 import { openMenu } from './layer'
 
-export interface DropOption { value: string, label: string, short?: string, icon?: string, title?: string, labelStyle?: Record<string, string>, attrs?: Record<string, string> }
+// img: game art for the line (a tag's passive icon), drawn instead of icon.
+export interface DropOption { value: string, label: string, short?: string, icon?: string, img?: string, title?: string, labelStyle?: Record<string, string>, attrs?: Record<string, string> }
 const props = defineProps<{ modelValue: string, options: DropOption[], title?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [v: string] }>()
 const btn = ref<HTMLElement | null>(null)
@@ -28,7 +29,7 @@ function open () {
   const pick = (v: string) => { if (v !== props.modelValue) emit('update:modelValue', v); el.focus() }
   openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
     ...(props.title ? [{ separator: true as const, heading: props.title }] : []),
-    ...props.options.map(o => ({ label: o.label, icon: o.icon, labelStyle: o.labelStyle, checked: o.value === props.modelValue, action: () => { pick(o.value) } }))
+    ...props.options.map(o => ({ label: o.label, icon: o.icon, gameIcon: o.img, labelStyle: o.labelStyle, checked: o.value === props.modelValue, action: () => { pick(o.value) } }))
   ])
 }
 </script>

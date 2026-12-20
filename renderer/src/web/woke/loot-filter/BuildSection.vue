@@ -77,6 +77,7 @@ import type { LootFilterStore } from './store'
 import { ARCHETYPES, archetypeClasses, toggleWeaponClass } from './presets'
 import { BUILD_RULE_TYPE, gameBuildRules } from './build-rules'
 import { isPoe2Loot } from './loot-game'
+import { tagArtUrl } from '../megalo/rare/tags'
 import type { BuildRuleSwitches } from './build-rules'
 import { COLOUR_NAME } from '../pob-builds/build-model'
 import { DEFENCE_CHIPS, clearLvDefences, followOffHands, lvDefences, lvTemplate, offHandKinds, setLvDefences, toggleOffHand } from './levelling-gear'
@@ -89,8 +90,14 @@ const input = computed(() => props.store.buildInput.value)
 
 // The gear template (pick "weapons" A and Guy's note: templates by build
 // type). Shared with the Presets tab's "only weapons for" switch.
-const ARCH_ICONS: Record<string, string> = { auto: 'fas fa-file-code', caster: 'fas fa-hat-wizard', melee: 'fas fa-hand-fist', bow: 'fas fa-bullseye', minion: 'fas fa-skull' }
-const ARCH = ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({ value: a.key, label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label, icon: ARCH_ICONS[a.key] }))
+// Build types draw the tag icon set (Guy's pick, tag icons 2026-12-20): the
+// passive art of Caster, Attack, Bow and Minion from the loaded game's tree.
+const ARCH_TAG: Record<string, string> = { caster: 'Caster', melee: 'Attack', bow: 'Bow', minion: 'Minion' }
+const ARCH = computed(() => ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({
+  value: a.key,
+  label: a.key === 'auto' ? 'Auto (PoB)' : a.label === 'Melee attack' ? 'Melee' : a.label,
+  ...(ARCH_TAG[a.key] ? { img: tagArtUrl(ARCH_TAG[a.key], isPoe2Loot() ? 'poe2' : 'poe1') ?? undefined } : { icon: 'fas fa-file-code' })
+})))
 // This game's weapon classes and levelling end (build-rules.ts).
 const game = gameBuildRules()
 const weaponClasses = game.weaponClasses

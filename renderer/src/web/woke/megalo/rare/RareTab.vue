@@ -21,7 +21,7 @@
         </div>
         <button v-for="t in tagList" :key="t.id" type="button" :title="t.marked ? `${t.id}: ${t.marked} marked of ${t.count}` : t.id" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
           :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" @click="toggleTag(t.id)">
-          <i class="fas" :class="[t.icon, $style.ico]" />
+          <TagIcon :tag="t.id" :class="$style.ico" />
           <span :class="$style.tname">{{ t.id }}</span>
           <span v-if="fromBuild.includes(t.id)" :class="$style.dot" title="Your build uses it">•</span>
           <span v-if="t.marked" :class="$style.mk" :title="`${t.marked} marked`" data-qa="rare-tag-marked">{{ t.marked }}</span>
@@ -58,7 +58,7 @@
                   <i v-if="stateOf(m) === 'must'" class="fas fa-lock" :class="$style.lock" />
                 </button>
               </td>
-              <td :class="$style.icos"><i v-for="t in m.tags" :key="t" class="fas" :class="[TAG_BY_ID.get(t)?.icon]" :style="{ color: TAG_BY_ID.get(t)?.colour }" :title="t" /></td>
+              <td :class="$style.icos"><span v-for="t in m.tags" :key="t" :title="t" :class="$style.icoCell"><TagIcon :tag="t" /></span></td>
               <td :class="$style.fx" v-mod-tip="tipFor(m)">{{ m.text }}</td>
               <td v-for="c in pool.cols" :key="c.kind" :class="$style.gemCell">
                 <i v-if="m.kinds.includes(c.kind)" :class="$style.gem" :style="{ background: c.colour }" :title="`Rolls on ${c.base}`" />
@@ -110,6 +110,7 @@ import { tradeUrl } from '../../search/search'
 import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
 import type { JewelModFile, RareGame, RareMod, RarePoolId } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
+import TagIcon from '../../ui/TagIcon.vue'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
 import { rareStat } from './trade'
@@ -372,7 +373,7 @@ function saveName (): string {
   color: var(--w-dim); font: inherit; font-family: var(--w-label); text-align: left; border-radius: 2px;
 }
 .tag:hover, .tag:focus-visible { color: var(--w-fg); outline: none; background: var(--w-well); }
-.tag .ico { width: 1.1em; text-align: center; color: var(--tc); opacity: 0.45; }
+.tag .ico { opacity: 0.45; font-size: 0.9em; }
 .tagOn { color: var(--tc); background: color-mix(in srgb, var(--tc) 12%, transparent); box-shadow: inset 2px 0 0 var(--tc); }
 .tagOn .ico { opacity: 1; }
 .tname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -400,7 +401,7 @@ function saveName (): string {
 .boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); }
 .lock { font-size: 0.6em; color: var(--w-panel-solid-base, #0a0806); }
 .icos { white-space: nowrap; width: 1px; }
-.icos i { font-size: 0.85em; margin-right: 3px; }
+.icoCell { display: inline-flex; font-size: 0.85em; margin-right: 4px; }
 .fx { color: var(--w-r-magic, #8888ff); white-space: pre-line; }
 .row:not(.on) .fx { opacity: 0.78; }
 .gemCell { text-align: center; width: 1.6rem; }
