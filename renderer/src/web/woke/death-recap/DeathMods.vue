@@ -26,12 +26,20 @@
     </div>
     <div v-if="run.match === 'likely'" :class="$style.note">{{ likelyNote }}</div>
   </template>
-  <div v-else-if="poe2" :class="$style.note">
-    The game doesn't log a waystone's mods. Price check a waystone before opening it to have them kept.
+  <!-- How to have them next time, as cues with the player's own key (pick r4); each tip says it in full. -->
+  <div v-else-if="poe2" :class="[$style.note, $style.cues]" data-death-cues>
+    <span :class="$style.cue" title="The game doesn't log a waystone's mods. Price check a waystone before opening it to have them kept.">
+      <WKbd v-if="pcKey" :keys="pcKey" /><i v-else class="fas fa-tag" /> on the waystone
+    </span>
   </div>
-  <div v-else :class="$style.note">
-    The game doesn't log a map's mods. Keep its mod list open at the top right to have them read,
-    or press <WKbd :keys="hotkey" /> on a map before opening it.
+  <div v-else :class="[$style.note, $style.cues]" data-death-cues>
+    <span :class="$style.cue" title="The game doesn't log a map's mods. Keep its mod list open at the top right to have them read off the screen.">
+      <i class="fas fa-list" /> Mod list open
+    </span>
+    <span class="w-faint">or</span>
+    <span :class="$style.cue" title="Press it on a map before opening it to have its mods kept.">
+      <WKbd :keys="hotkey" /> on the map
+    </span>
   </div>
 </template>
 
@@ -47,6 +55,9 @@ import type { CheckedMod, ModRating } from '../map-mods/rules'
 import { rateSavedMods } from '../map-mods/data'
 import { activeGame } from '../game'
 import { shortTime } from './death-log'
+import { priceCheckKey } from './death-view'
+import { AppConfig } from '@/web/Config'
+import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import type { RunRecord } from './death-log'
 
 const props = defineProps<{ run: RunRecord | null }>()
@@ -57,6 +68,8 @@ const Poe2DeathMods = defineAsyncComponent(() => import('./poe2/Poe2DeathMods.vu
 const config = computed(() => poe2 ? null : findMapModsConfig())
 const profileName = computed(() => config.value ? activeProfile(config.value).name : '')
 const hotkey = computed(() => config.value?.hotkey ?? 'Alt + M')
+// PoE 2: the price check key, as Settings has it.
+const pcKey = computed(() => poe2 ? priceCheckKey(AppConfig<PriceCheckWidget>('price-check')) : null)
 
 const rated = computed(() => {
   const mods = props.run?.mods ?? []
@@ -110,6 +123,8 @@ function rate (mod: CheckedMod, next: ModRating) {
 .tag.exact { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 14%, transparent); }
 .tag.likely { color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 14%, transparent); }
 .tag.unknown { color: var(--w-dim); background: var(--w-panel-3); }
+.cues { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cue { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--w-fg); }
 .note {
   padding: 4px var(--w-pad);
   color: var(--w-dim);

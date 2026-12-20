@@ -5,20 +5,22 @@
       :class="[$style.tab, { [$style.active]: opt.value === modelValue, [$style.tinted]: !!opt.colour }]"
       :style="opt.colour ? { '--tab-colour': opt.colour } : undefined" :title="opt.title" v-item-tip="opt.tip"
       @click="emit('update:modelValue', opt.value)">
-      {{ opt.label }}<span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
+      <i v-if="opt.icon" :class="[opt.icon, $style.icon]" aria-hidden="true" />{{ opt.label }}<WKbd v-if="opt.keys" :keys="opt.keys" :class="$style.keys" /><span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import WKbd from './WKbd.vue'
 import { vItemTip } from './tooltip/item-tip'
 import type { ItemTipRef } from './tooltip/item-tip'
 
 defineProps<{
   modelValue: string
   // colour: a stash tab's own colour, as a strip along its top. title: a hover
-  // note. tip: a tab named after an item shows its item tooltip.
-  options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef }>
+  // note. tip: a tab named after an item shows its item tooltip. icon: a small
+  // glyph before the name (FA classes). keys: the tab's hotkey as key caps after it.
+  options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef, icon?: string, keys?: string | null }>
   // Counts as a small gold badge instead of faint text (the Loot filter's
   // tabs, Guy's pick, WOKEPOET-1093): something waiting, not a figure.
   badges?: boolean
@@ -27,6 +29,8 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 </script>
 
 <style module>
+.icon { font-size: 0.85em; margin-right: 6px; opacity: 0.8; }
+.keys { margin-left: 6px; align-self: center; font-family: var(--w-num); letter-spacing: 0; text-transform: none; }
 /* Boxed tabs on a baseline for the Modern look; the game looks restyle them as a
    lit underline (controls.css). Too many for the width wraps to a second row. */
 .tabs {

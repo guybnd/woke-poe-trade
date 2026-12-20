@@ -88,13 +88,24 @@ test('a gem lists its other versions with poe.ninja prices and searches one only
   await expect(table.getByRole('row')).toHaveCount(7)
   await expect(row).toContainText('25')
   await expect(row).toContainText('20')
-  await expect(table.locator('[data-version-row="21/20"]')).toContainText('yours')
+  // Your row: the gold edge, no word (Guy's pick A, 2026-12-20); the word stays on hover.
+  await expect(table.locator('[data-version-row="21/20"]')).toHaveAttribute('data-own', 'true')
+  await expect(table.locator('[data-version-row="21/20"] td').first()).toHaveAttribute('title', 'yours')
+  await expect(table).not.toContainText('yours')
+  await expect(table).not.toContainText('–')
   await overlay.page.waitForTimeout(300)
   const before = searches.length
 
   // Folding and opening again spends nothing.
   await fold.click()
   await expect(table.getByRole('row')).toHaveCount(0)
+  // Folded: low and high around a range bar, a tick where your gem sits, and your price.
+  const range = fold.locator('[data-version-range]')
+  await expect(range.locator('[data-own-tick]')).toBeVisible()
+  await expect(range).toContainText('3')
+  await expect(range).toContainText('155')
+  await expect(range).toContainText('yours')
+  await expect(range).toContainText('90')
   await fold.click()
   await expect(table.getByRole('row')).toHaveCount(7)
   await overlay.page.waitForTimeout(300)
@@ -102,7 +113,9 @@ test('a gem lists its other versions with poe.ninja prices and searches one only
 
   // A click on a price sets the price check to that version and runs its search, once.
   await cell.click()
-  await expect(row).toContainText('searched')
+  await expect(row).toHaveAttribute('data-searched', 'true')
+  await expect(cell).toHaveAttribute('aria-current', 'true')
+  await expect(table).not.toContainText('searched')
   await expect.poll(() => searches.length).toBe(before + 1)
   const body = JSON.parse(searches[searches.length - 1])
   expect(body.query.filters.misc_filters.filters).toMatchObject({
@@ -118,9 +131,10 @@ test('a gem lists its other versions with poe.ninja prices and searches one only
 
   // Your own row puts the search back to your gem.
   const own = table.locator('[data-version-row="21/20"]')
-  await expect(own).toContainText('yours')
+  await expect(own).toHaveAttribute('data-own', 'true')
   await table.locator('[data-version="21/20c"]').click()
-  await expect(own).toContainText('searched')
+  await expect(own).toHaveAttribute('data-searched', 'true')
+  await expect(own.locator('td').first()).toHaveAttribute('title', 'yours, searched')
   // The copied gem's filters were searched when it opened: that answer is
   // reused (trade cache), so going back costs at most one search.
   await overlay.page.waitForTimeout(300)
@@ -145,14 +159,14 @@ test('a version that matches the copied filters still searches on its first clic
   await overlay.copyItem(GEM.replace('Level: 21 (Max)', 'Level: 20 (Max)').replace('\n--------\nCorrupted', ''))
   const table = overlay.widget('price-check').locator('[data-gem-versions]')
   const own = table.locator('[data-version-row="20/20"]')
-  await expect(own).toContainText('yours')
-  await expect(own).not.toContainText('searched')
+  await expect(own).toHaveAttribute('data-own', 'true')
+  await expect(own).not.toHaveAttribute('data-searched', 'true')
   await overlay.page.waitForTimeout(300)
   const before = searches.length
   // The click isn't dead: it marks the row and asks for the search, which the
   // trade cache answers if the copy already searched these filters.
   await table.locator('[data-version="20/20"]').click()
-  await expect(own).toContainText('searched')
+  await expect(own).toHaveAttribute('data-searched', 'true')
   await overlay.page.waitForTimeout(300)
   expect(searches.length).toBeLessThanOrEqual(before + 1)
 })

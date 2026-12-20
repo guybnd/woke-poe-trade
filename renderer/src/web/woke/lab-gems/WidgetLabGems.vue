@@ -14,52 +14,77 @@
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Lab gems'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="30rem">
+      <!-- Guy's pick A (2026-12-20): the two switches are pressed-look icon
+           buttons at the right of the tab row; their hover keeps the words. -->
       <template #tabs>
-        <WTabs v-model="config.view" :options="[{ value: 'color', label: 'Colour roll' }, { value: 'specific', label: 'Specific gem' }]" />
+        <div :class="$style.tabRow">
+          <WTabs v-model="config.view" :options="[{ value: 'color', label: 'Colour roll' }, { value: 'specific', label: 'Specific gem' }]" />
+          <span :class="$style.switches">
+            <button type="button" class="w-icon-btn" :class="[$style.press, { [$style.pressOn]: !!config.skipThin }]" :aria-pressed="!!config.skipThin"
+              aria-label="Skip low confidence" data-tip-acts="click:On / off" data-lab-switch="skip-thin"
+              title="Skip low confidence: leave thin-market gems out. They count as 0 and leave the lists. Most gems are thin, so EVs become a floor."
+              @click="config.skipThin = !config.skipThin"><i class="fas fa-exclamation-circle" /></button>
+            <button type="button" class="w-icon-btn" :class="[$style.press, { [$style.pressOn]: !!config.runner }]" :aria-pressed="!!config.runner"
+              aria-label="Runner" data-tip-acts="click:On / off" data-lab-switch="runner"
+              title="Runner: count the lab entry, the gem you insert and your run time"
+              @click="config.runner = !config.runner"><i class="fas fa-running" /></button>
+          </span>
+        </div>
       </template>
       <template #toolbar>
-        <WSelect v-model="config.gemState" :options="GEM_STATES.map(s => ({ value: s, label: stateLabel(s) }))" title="Gem level / quality" />
+        <span :class="$style.label">Bring</span>
+        <WSelect v-model="config.gemState" :options="GEM_STATES.map(s => ({ value: s, label: shortState(s) }))" title="The gem's level / quality you bring" />
         <template v-if="config.view !== 'color'">
           <WSelect v-model="config.specificMode" title="The font only sometimes offers the choice of version; otherwise it's a random gem of that colour"
             :options="[{ value: 'choose', label: 'I pick the version' }, { value: 'random', label: 'Random version' }]" />
-          <WField v-model="config.minProfit" type="number" suffix="c profit min" style="width: 9rem;" />
+          <span class="ml-auto" :class="$style.label">Min profit</span>
+          <span :class="$style.minProfit" title="Minimum profit, in chaos">
+            <WField v-model="config.minProfit" type="number" label="Minimum profit, in chaos" style="width: 4rem;" />
+            <img :src="coinSrc('chaos')" :class="$style.coin" alt="chaos">
+          </span>
         </template>
-        <WChip clickable :active="!!config.skipThin" title="Leave thin-market gems out: they count as 0 and leave the lists. Most gems are thin, so EVs become a floor."
-          @click="config.skipThin = !config.skipThin"><i class="fas fa-exclamation-circle" /> Skip low confidence</WChip>
-        <WChip clickable :active="!!config.runner" title="Count the lab entry, the gem you insert and your run time"
-          @click="config.runner = !config.runner"><i class="fas fa-running" /> Runner</WChip>
-        <WInfo class="ml-auto" :text="`EV: the best of 3 offered gems. Unpriced${config.skipThin ? ' and thin' : ''} gems count as 0. poe.ninja prices, uncorrupted only.`" />
+        <WInfo :class="config.view === 'color' ? 'ml-auto' : undefined" :text="`EV: the best of 3 offered gems. Unpriced${config.skipThin ? ' and thin' : ''} gems count as 0. poe.ninja prices, uncorrupted only.`" />
       </template>
       <template v-if="!snapshot" #meta>
         <span>Waiting for poe.ninja prices.</span>
       </template>
 
-      <div v-if="config.runner" class="flex flex-wrap gap-2 items-center py-2" style="padding-left: var(--w-pad); padding-right: var(--w-pad); border-bottom: 1px solid var(--w-line);">
-        <span class="w-dim text-xs">{{ config.runnerLab === 'eternal' ? 'Eternal' : 'Merciless' }}, {{ config.runnerGemCost ?? 1 }}c gem, {{ config.runnerMinutes ?? 6 }} min a run</span>
-        <span class="w-dim text-xs">Entry <WPrice :chaos="entryCost" :divine="divine" /></span>
-        <span v-if="config.view === 'color' && bestRoll" class="ml-auto w-num" title="Best colour EV for each font craft in this lab, minus entry and gems, per run and per hour">
-          <span :class="runProfit >= 0 ? 'w-up' : 'w-down'">{{ fmt(runProfit) }}</span> / run
-          <template v-if="perHour != null"> · {{ fmt(perHour) }}/h</template>
+      <div v-if="config.runner" :class="$style.runner" data-lab-runner>
+        <i class="fas fa-running w-faint" aria-hidden="true" />
+        <span class="w-dim text-xs" :class="$style.inline">{{ config.runnerLab === 'eternal' ? 'Eternal' : 'Merciless' }} · <WPrice :chaos="config.runnerGemCost ?? 1" :divine="divine" /> gem · {{ config.runnerMinutes ?? 6 }} min</span>
+        <span class="w-dim text-xs" :class="$style.inline">Entry <WPrice :chaos="entryCost" :divine="divine" /></span>
+        <span v-if="config.view === 'color' && bestRoll" class="ml-auto w-num" :class="$style.inline" title="Best colour EV for each font craft in this lab, minus entry and gems, per run and per hour">
+          <span :class="[$style.inline, runProfit >= 0 ? 'w-up' : 'w-down']">{{ runProfit >= 0 ? '+' : '−' }}<WPrice :chaos="Math.abs(runProfit)" :divine="divine" /></span> / run
+          <template v-if="perHour != null"> · <WPrice :chaos="perHour" :divine="divine" />/h</template>
         </span>
       </div>
 
       <WSkeleton v-if="!snapshot" :rows="8" />
       <template v-else-if="config.view === 'color'">
+        <!-- Guy's pick A (2026-12-20): socket colours for heads, the best cell per
+             colour in the gold box, orbs on every value, the row you bring on the
+             gold edge of a picked row. -->
         <div class="w-row w-row--head" :class="$style.stateGrid" title="Colour-roll EV for each level / quality you could bring">
-          <span>Bring</span><span class="text-right">Red</span><span class="text-right">Green</span><span class="text-right">Blue</span>
+          <span>Bring</span>
+          <span v-for="c in (['r', 'g', 'b'] as const)" :key="c" class="text-right" :aria-label="COLOR_NAMES[c]"><SocketDots :colours="[c]" /></span>
         </div>
         <button v-for="row in stateEvs" :key="row.state" class="w-row w-full text-left" :class="[$style.stateGrid, { [$style.current]: row.state === config.gemState }]"
-          @click="config.gemState = row.state">
-          <span>{{ stateLabel(row.state) }}</span>
-          <span v-for="c in (['r', 'g', 'b'] as const)" :key="c" class="text-right w-num" :class="row.state === bestState[c] ? 'w-up' : 'w-dim'"
-            :title="row.state === bestState[c] ? 'Best level / quality to bring for this colour' : undefined">{{ fmt(row.ev[c]) }}</span>
+          :aria-current="row.state === config.gemState ? 'true' : undefined" :title="row.state === config.gemState ? 'The gem you bring' : undefined"
+          :data-state="row.state" @click="config.gemState = row.state">
+          <span class="w-num">{{ shortState(row.state) }}</span>
+          <span v-for="c in (['r', 'g', 'b'] as const)" :key="c" class="text-right"
+            :title="row.state === bestState[c] ? 'Best level / quality to bring for this colour' : undefined">
+            <span :class="row.state === bestState[c] ? $style.best : 'w-dim'" :data-best="row.state === bestState[c] || undefined"><WPrice :chaos="row.ev[c]" :divine="divine" /></span>
+          </span>
         </button>
         <div v-for="roll in rolls" :key="roll.color" class="pb-1">
-          <div class="w-row" :class="$style.poolGrid">
-            <span :class="[$style.dot, $style[roll.color]]" />
-            <span>{{ COLOR_NAMES[roll.color] }} pool</span>
-            <span class="w-faint text-xs whitespace-nowrap">{{ roll.listed }}/{{ roll.poolSize }} priced · <template v-if="config.skipThin">{{ thinInPool(allPrices, thin, roll.color) }} thin left out</template><template v-else>each {{ pct(roll.chanceEach) }}</template></span>
-            <span class="w-num text-right" :class="roll.ev > 0 && roll.ev === bestRoll ? 'w-up' : ''" title="Expected value of the best of the 3 offered gems">EV {{ fmt(roll.ev) }}</span>
+          <div :class="$style.poolHead" :data-pool="roll.color">
+            <SocketDots :colours="[roll.color]" />
+            <span :class="$style.poolName">{{ COLOR_NAMES[roll.color] }}</span>
+            <WChip>{{ roll.listed }} / {{ roll.poolSize }} priced</WChip>
+            <WChip v-if="config.skipThin">{{ thinInPool(allPrices, thin, roll.color) }} thin left out</WChip>
+            <WChip v-else>{{ pct(roll.chanceEach) }} each</WChip>
+            <span class="w-num ml-auto" :class="[$style.inline, roll.ev > 0 && roll.ev === bestRoll ? 'w-up' : '']" title="Expected value of the best of the 3 offered gems" data-pool-ev>EV <WPrice :chaos="roll.ev" :divine="divine" /></span>
           </div>
           <div v-for="g in roll.top" :key="g.name" v-item-tip="gemTip(g.name)" class="w-row" :class="$style.gemGrid" @contextmenu="gemMenu($event, g.name)">
             <img v-if="gemIcon(g.name)" :src="gemIcon(g.name)!" :class="$style.icon" alt="" loading="lazy" decoding="async" draggable="false"><span v-else />
@@ -72,23 +97,27 @@
       <template v-else>
         <WEmpty v-if="!picks.length" :art="{ mechanic: 'lab' }">No gems match these filters.</WEmpty>
         <template v-else>
-          <div class="w-row w-row--head" :class="$style.pickGrid"><span /><span>Base gem</span><span class="text-right">Base</span><span class="text-right">Value</span><span class="text-right">Profit</span></div>
+          <div class="w-row w-row--head" :class="$style.pickGrid"><span /><span /><span>Base gem</span><span class="text-right">Base</span><span class="text-right">Value</span><span class="text-right">Profit</span></div>
+          <!-- Guy's pick A (2026-12-20): the fold caret leads the row; opened, the
+               versions sit on a bronze guide line, the one that makes the Value
+               marked "best". -->
           <template v-for="p in picks" :key="p.baseName">
-            <button class="w-row w-full text-left" :class="$style.pickGrid" @click="toggle(p.baseName)"
+            <button class="w-row w-full text-left" :class="$style.pickGrid" :aria-expanded="expanded === p.baseName" @click="toggle(p.baseName)"
               @contextmenu="gemMenu($event, p.baseName)">
+              <WFoldCaret :open="expanded === p.baseName" />
               <span :class="[$style.dot, $style[p.color]]" />
-              <span v-item-tip="gemTip(p.baseName)" :class="$style.named"><img v-if="gemIcon(p.baseName)" :src="gemIcon(p.baseName)!" :class="$style.icon" alt="" loading="lazy" decoding="async" draggable="false"><span v-else :class="$style.icon" /><span class="w-trunc">{{ p.baseName }} <i class="fas text-xs w-faint" :class="expanded === p.baseName ? 'fa-chevron-up' : 'fa-chevron-down'" /></span></span>
+              <span v-item-tip="gemTip(p.baseName)" :class="$style.named"><img v-if="gemIcon(p.baseName)" :src="gemIcon(p.baseName)!" :class="$style.icon" alt="" loading="lazy" decoding="async" draggable="false"><span v-else :class="$style.icon" /><span class="w-trunc">{{ p.baseName }}</span></span>
               <span class="text-right w-dim" :title="p.baseChaos != null ? 'Base gem price' : undefined"><WPrice :chaos="p.baseChaos" :divine="divine" /></span>
               <WPrice :chaos="value(p)" :divine="divine" />
-              <span class="text-right w-up w-num" :title="config.runner ? 'Profit after the base gem and the lab entry' : 'Profit after buying the base gem'">+<WPrice :chaos="profit(p)" :divine="divine" /></span>
+              <span class="text-right w-num" :class="[$style.profit, profit(p) >= 0 ? 'w-up' : 'w-down']" :title="config.runner ? 'Profit after the base gem and the lab entry' : 'Profit after buying the base gem'"><i class="fas" :class="profit(p) >= 0 ? 'fa-caret-up' : 'fa-caret-down'" aria-hidden="true" /><WPrice :chaos="Math.abs(profit(p))" :divine="divine" /></span>
             </button>
-            <template v-if="expanded === p.baseName">
-              <div v-for="v in shownVariants(p)" :key="v.name" v-item-tip="gemTip(v.name)" class="w-row" :class="$style.gemGrid" @contextmenu="gemMenu($event, v.name)">
+            <div v-if="expanded === p.baseName" :class="$style.versions" data-lab-versions>
+              <div v-for="v in shownVariants(p)" :key="v.name" v-item-tip="gemTip(v.name)" class="w-row" :class="$style.versionGrid" @contextmenu="gemMenu($event, v.name)">
                 <img v-if="gemIcon(v.name)" :src="gemIcon(v.name)!" :class="$style.icon" alt="" loading="lazy" decoding="async" draggable="false"><span v-else />
-                <span class="w-trunc w-rarity-gem">{{ v.name }}</span>
+                <span :class="$style.named"><span class="w-trunc w-rarity-gem">{{ v.name }}</span><WChip v-if="v.name === valueVariant(p, config.specificMode)" :class="$style.bestChip" title="This version makes the Value" data-best-version>best</WChip></span>
                 <WPrice :chaos="v.chaos" :divine="divine" :thin="thin.has(v.name)" />
               </div>
-            </template>
+            </div>
           </template>
         </template>
       </template>
@@ -109,6 +138,9 @@ import { inject, computed, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WInfo, WPanel, WTabs, WSelect, WField, WPrice, WEmpty, WChip, WSkeleton, vItemTip } from '../ui'
+import WFoldCaret from '../ui/WFoldCaret.vue'
+import { coinSrc } from '../ui/coins'
+import SocketDots from '../pob-builds/SocketDots.vue'
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import { useLeagues } from '@/web/background/Leagues'
 import { useMarketCollector } from '../market/collector'
@@ -116,7 +148,7 @@ import { latestSnapshots } from '../market/db'
 import { countedSnapshot } from '../market/parse'
 import { usePriceText } from '../shared/price'
 import type { Snapshot } from '../market/types'
-import { GEM_STATES, colorRolls, evByState, gemPrices, pickProfit, pickValue, specificPicks, thinGems, thinInPool, withoutThinGems } from './font'
+import { GEM_STATES, colorRolls, evByState, gemPrices, pickProfit, pickValue, specificPicks, thinGems, thinInPool, valueVariant, withoutThinGems } from './font'
 import type { GemColor, GemState, SpecificPick } from './font'
 import type { LabGemsWidget } from './widget'
 import { gemIcon } from './icons'
@@ -223,23 +255,43 @@ function toggle (name: string) { expanded.value = expanded.value === name ? null
 function gemMenu (e: MouseEvent, name: string) {
   openItemMenu(e, gemTip(name))
 }
-const { fmt, divine } = usePriceText(snapshot)
+const { divine } = usePriceText(snapshot)
 function pct (p: number) { return `${(p * 100).toFixed(1)}%` }
 
-function stateLabel (s: GemState) {
+// "20 / 20%": the toolbar's Bring and the grid's head say what it is once.
+function shortState (s: GemState) {
   const [level, quality] = s.split('/')
-  return `Level ${level}${quality ? ` / ${quality}%` : ' / 0%'}`
+  return `${level} / ${quality ?? 0}%`
 }
 </script>
 
 <style module>
-.poolGrid { grid-template-columns: 10px minmax(0, 1fr) auto 84px; }
+.tabRow { position: relative; }
+/* The two switches sit on the tab row's right end, over its baseline. */
+.switches { position: absolute; right: 0; bottom: 4px; display: flex; gap: 2px; }
+.press { border: 1px solid transparent; }
+.pressOn, .pressOn:hover { color: var(--w-gold-hi); border-color: var(--w-frame-hi); background: rgba(212, 166, 74, 0.12); }
+.label { font-size: var(--w-fs-sm); color: var(--w-faint); white-space: nowrap; }
+.minProfit { display: inline-flex; align-items: center; gap: 3px; }
+.coin { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.inline { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.runner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line); }
+.poolHead { display: flex; align-items: center; gap: 6px; min-height: var(--w-row-h); margin-top: 4px; padding: 0 var(--w-pad); border-bottom: 1px solid var(--w-line); }
+.poolName { font-family: var(--w-head); color: var(--w-gold, var(--w-fg)); }
+/* The best cell per colour: the gold box (as on Craft's tiers). */
+.best { display: inline-flex; padding: 0 4px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--w-frame-hi); background: rgba(212, 166, 74, 0.12); color: var(--w-gold-hi); }
 .gemGrid { grid-template-columns: 20px minmax(0, 1fr) 76px; padding-left: calc(var(--w-pad) + 18px); }
 .icon { width: 20px; height: 20px; object-fit: contain; flex: none; }
 .named { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.stateGrid { grid-template-columns: minmax(0, 1fr) 64px 64px 64px; }
-.current { background: var(--w-accent-soft); }
-.pickGrid { grid-template-columns: 10px minmax(0, 1fr) 70px 70px 76px; }
+.stateGrid { grid-template-columns: minmax(0, 1fr) 76px 76px 76px; }
+/* The row you bring: the gold edge of a picked row. */
+.current { background: var(--w-accent-soft); box-shadow: inset 2px 0 0 var(--w-accent); color: var(--w-gold-hi); }
+.pickGrid { grid-template-columns: 12px 10px minmax(0, 1fr) 70px 70px 80px; }
+.profit { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+/* Opened versions: indented on a bronze guide line under the caret. */
+.versions { margin-left: calc(var(--w-pad) + 5px); border-left: 1px solid var(--w-frame, var(--w-line-strong)); }
+.versionGrid { grid-template-columns: 20px minmax(0, 1fr) 76px; padding-left: 20px; }
+.bestChip { flex: none; height: 16px; padding: 0 4px; font-size: var(--w-fs-xs); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .r { background: var(--w-sock-r); }
 .g { background: var(--w-sock-g); }

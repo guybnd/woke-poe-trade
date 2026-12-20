@@ -159,3 +159,10 @@ export function pickValue (pick: SpecificPick, mode: SpecificMode): number {
 export function pickProfit (pick: SpecificPick, mode: SpecificMode): number {
   return pickValue(pick, mode) - (pick.baseChaos ?? 0)
 }
+
+// The version that makes a pick's Value: the dearest one when you pick the
+// version. A random version's Value is the average, so no one version makes it.
+export function valueVariant (pick: SpecificPick, mode: SpecificMode): string | null {
+  if (mode !== 'choose' || !(pick.best > 0)) return null
+  return pick.variants.find(v => (v.chaos ?? 0) === pick.best)?.name ?? null
+}

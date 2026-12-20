@@ -23,14 +23,15 @@
           </span>
           <span class="w-num text-right" :class="$style.stripTime">{{ fmt(actSec(run, s.act)) }}</span>
         </div>
-        <div :class="$style.hoverLine" class="w-trunc">
+        <!-- Keeps its height: idle, a faint pointer; on a block, its zone. -->
+        <div :class="$style.hoverLine" class="w-trunc" data-run-hover-line>
           <template v-if="hover">
             <span style="color: var(--w-fg);">{{ hover.name }}</span>
-            · <span class="w-num">{{ formatClock((hover.dur ?? 0) * 1000) }}</span>
-            <template v-if="hover.level != null"> · lv {{ hover.level }}</template>
-            <span v-if="hover.deaths" :class="$style.dead"> · ☠ {{ hover.deaths }}</span>
+            <span class="w-num">{{ formatClock((hover.dur ?? 0) * 1000) }}</span>
+            <span v-if="hover.level != null">lv {{ hover.level }}</span>
+            <span v-if="hover.deaths" :class="$style.dead" :title="deathsTitle(hover.deaths)"><i class="fas fa-skull" aria-hidden="true" /> <span class="w-num">{{ hover.deaths }}</span></span>
           </template>
-          <template v-else>Point at a block for its zone</template>
+          <i v-else class="fas fa-mouse-pointer" :class="$style.idle" aria-hidden="true" />
         </div>
       </div>
 
@@ -84,7 +85,7 @@
             <span class="text-right w-num" :class="toneOf(actDelta(a.act))">{{ fmtDelta(actDelta(a.act)) }}</span>
           </div>
           <div v-for="z in a.zones" :key="z.areaId" class="w-row" :class="[$style.grid, z.town && 'w-faint', isNow(a.act, z.areaId) && $style.now]" :title="z.town ? 'Town or hideout' : undefined">
-            <span class="w-trunc">{{ z.name }}<span v-if="isNow(a.act, z.areaId)" class="w-faint"> · now</span><span v-if="z.deaths" :class="$style.dead" :title="z.deaths === 1 ? 'Died here' : `Died here ${z.deaths} times`"> ☠{{ z.deaths > 1 ? z.deaths : '' }}</span></span>
+            <span class="w-trunc">{{ z.name }}<span v-if="isNow(a.act, z.areaId)" class="w-faint"> · now</span><span v-if="z.deaths" :class="$style.dead" :title="deathsTitle(z.deaths)"> <i class="fas fa-skull" aria-hidden="true" />{{ z.deaths > 1 ? ' ' + z.deaths : '' }}</span></span>
             <span class="text-right w-num w-faint">{{ z.visits > 1 ? z.visits : '' }}</span>
             <span class="text-right w-num">{{ formatClock(z.sec * 1000) }}</span>
             <span class="text-right w-num" :class="toneOf(zoneDelta(z))">{{ fmtDelta(zoneDelta(z)) }}</span>
@@ -214,6 +215,7 @@ function stepDelta (r: StepRow): number | null { return r.took == null || r.cmpT
 function isNow (act: number, areaId: string): boolean {
   return !!props.nowAreaId && areaId === props.nowAreaId && act === acts.value?.[acts.value.length - 1]?.act
 }
+function deathsTitle (n: number): string { return n === 1 ? 'Died here' : `Died here ${n} times` }
 function fmt (ms: number | null) { return ms == null ? '—' : formatClock(ms) }
 // ms.
 function fmtDelta (v: number | null) { return v == null ? '—' : formatDelta(v) }
@@ -271,7 +273,8 @@ const chart = computed(() => {
 .deathBlock { box-shadow: inset 0 -2px 0 var(--w-down); }
 .block.on { background: var(--w-accent); }
 .stripTime { color: var(--w-dim); }
-.hoverLine { font-size: var(--w-fs-xs); color: var(--w-faint); min-height: 1.4em; padding-top: 2px; }
+.hoverLine { font-size: var(--w-fs-xs); color: var(--w-dim); min-height: 1.4em; padding-top: 2px; display: flex; align-items: center; gap: 8px; }
+.idle { color: var(--w-faint); opacity: 0.6; font-size: 0.9em; }
 .chart { display: block; width: 100%; height: auto; padding: 6px var(--w-pad) 0; box-sizing: border-box; }
 .gridLine { stroke: var(--w-line); stroke-width: 0.6; }
 .actLine { stroke: var(--w-line-strong); stroke-width: 0.6; stroke-dasharray: 2 3; }

@@ -19,15 +19,26 @@
           </div>
         </div>
         <div v-if="chip.cmp.runs.length > 1" :class="$style.bars" data-map-toast-bars>
-          <i v-for="(ms, i) in chip.cmp.runs" :key="i" :class="{ [$style.now]: i === chip.cmp.runs.length - 1 }"
-            :style="{ height: `${Math.max(8, ms / barTop * 100)}%` }" />
+          <!-- Each bar's column takes the hover, so a thin bar is easy to point at;
+               the Last row below shows that run in place (pick s3 A). -->
+          <span v-for="(ms, i) in chip.cmp.runs" :key="i" :class="$style.col" :data-map-toast-bar="i"
+            @mouseenter="hoverBar = i" @mouseleave="hoverBar = null">
+            <i :class="{ [$style.now]: i === chip.cmp.runs.length - 1, [$style.hv]: i === hoverBar }"
+              :style="{ height: `${Math.max(8, ms / barTop * 100)}%` }" />
+          </span>
           <span v-if="chip.cmp.hourAvg != null" :class="$style.avg" :style="{ bottom: `${chip.cmp.hourAvg / barTop * 100}%` }" />
         </div>
         <div :class="$style.props" class="w-num">
           <div v-if="chip.cmp.hourAvg != null"><span :class="$style.label">1h avg ({{ chip.cmp.hourRuns }})</span><span>{{ formatClock(chip.cmp.hourAvg) }}</span></div>
           <div v-else-if="chip.cmp.usual != null"><span :class="$style.label">Usual</span><span>{{ formatClock(chip.cmp.usual) }}</span></div>
-          <div v-if="chip.cmp.prev">
-            <span :class="$style.label" :title="chip.cmp.prev.name !== chip.rec.name ? chip.cmp.prev.name : undefined">Last</span>
+          <!-- A hovered bar's run in place of the last map, same row, same height. -->
+          <div v-if="hovered" :class="$style.hvRow" data-map-toast-last data-map-toast-hovered>
+            <span :class="[$style.label, $style.hvName]">{{ hovered.now ? 'This map' : hovered.name }}</span>
+            <span>{{ formatClock(hovered.mapMs) }} <span v-if="!hovered.now" :class="tone(hovered.diff)">{{ signed(hovered.diff) }}</span></span>
+          </div>
+          <div v-else-if="chip.cmp.prev" data-map-toast-last>
+            <!-- Another map's name, when the last map was a different one, as the row's own text. -->
+            <span :class="$style.label">Last<template v-if="chip.cmp.prev.name !== chip.rec.name"> <span :class="$style.prevName">{{ chip.cmp.prev.name }}</span></template></span>
             <span>{{ formatClock(chip.cmp.prev.mapMs) }} <span :class="tone(chip.rec.mapMs - chip.cmp.prev.mapMs)">{{ signed(chip.rec.mapMs - chip.cmp.prev.mapMs) }}</span></span>
           </div>
           <div v-if="chip.cmp.runs.length > 1"><span :class="$style.label">Best</span><span>{{ formatClock(chip.cmp.best) }}</span></div>
@@ -64,7 +75,7 @@ import { logMechanic } from '../ui/game-icons'
 import { hoverZonesMoved, useHoverZone } from '../shared/hover'
 import { tierText } from './map-log'
 import type { MapRecord } from './map-log'
-import { TOAST_WIDTH, clampToastSize } from './chip'
+import { TOAST_WIDTH, clampToastSize, hoveredRun } from './chip'
 import type { MapCompare, ToastSize } from './chip'
 
 const props = defineProps<{
@@ -277,6 +288,10 @@ const headDiff = computed(() => {
   const base = c.cmp.hourAvg ?? c.cmp.usual
   return base != null ? c.rec.mapMs - base : null
 })
+// The run bar under the pointer; back to the last map when it leaves.
+const hoverBar = shallowRef<number | null>(null)
+watch(() => props.chip, () => { hoverBar.value = null })
+const hovered = computed(() => props.chip ? hoveredRun(props.chip.rec, props.chip.cmp, hoverBar.value) : null)
 const headLabel = computed(() => props.chip?.cmp.hourAvg != null ? 'vs 1h avg' : 'vs usual')
 const barTop = computed(() => Math.max(1, ...(props.chip?.cmp.runs ?? [1]), props.chip?.cmp.hourAvg ?? 0) * 1.05)
 
@@ -336,8 +351,12 @@ function tone (diff: number): string {
 .bars { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 40px; flex: 0 1 auto; min-width: 0; }
 /* Made taller by its corner: the bars take the row's height. */
 .tall .bars { align-self: stretch; height: auto; min-height: 40px; }
-.bars i { display: block; width: 9px; flex: 0 1 9px; min-width: 3px; background: #5a4c3a; }
-.bars i.now { background: #e3c27d; }
+.col { display: flex; align-items: flex-end; align-self: stretch; width: 9px; flex: 0 1 9px; min-width: 3px; }
+.col i { display: block; width: 100%; background: #5a4c3a; }
+.col i.now { background: #e3c27d; }
+.col i.hv { background: var(--w-info, #7fb5d6); }
+.hvName { color: var(--w-info, #7fb5d6); }
+.prevName { color: #cdbb98; }
 .avg { position: absolute; left: -3px; right: -3px; border-top: 1px dashed rgba(227, 194, 125, 0.7); }
 .props { flex: 1; min-width: 0; }
 .props > div { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }

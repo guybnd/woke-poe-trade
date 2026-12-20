@@ -153,3 +153,41 @@ export function peekText (line: DropLine, maps: number): string {
   const before = count >= 2 ? maps - line.drops[count - 2] : null
   return `${line.name} ${count}${before != null && before > 0 ? ` · ${mapsWord(before)} since the last` : ''}`
 }
+
+// A row's rate and dry spell (pick d3): "1 in 10" first, then a bar of maps
+// since the last drop against the usual gap. The bar's scale is the longer of
+// the two, so the tick (the usual gap) sits at its end until the drop is
+// overdue, then slides back as the bar fills past it.
+export interface DrySpell {
+  // Maps per drop, rounded ("1 in N"); null without a drop or a map.
+  rate: number | null
+  // Maps since the last drop; null before the first one.
+  since: number | null
+  // The bar, 0 to 1, and where the usual gap's tick is on it.
+  fill: number
+  tick: number
+  // Past the usual gap: the bar and count turn amber.
+  over: boolean
+}
+
+export function drySpell (line: DropLine, maps: number): DrySpell {
+  const count = line.drops.length
+  if (!count) return { rate: null, since: null, fill: 0, tick: 1, over: false }
+  const since = Math.max(0, maps - line.drops[count - 1])
+  if (!maps) return { rate: null, since, fill: 0, tick: 1, over: false }
+  const usual = Math.max(1, maps / count)
+  const scale = Math.max(since, usual)
+  return { rate: Math.max(1, Math.round(usual)), since, fill: since / scale, tick: usual / scale, over: since > usual }
+}
+
+// The drop's "since" words for its row: "This map", "1 map", "14 maps".
+export function sinceText (since: number): string {
+  return since === 0 ? 'This map' : mapsWord(since)
+}
+
+// One line's count back to zero (its ⋯ menu). Returns the drops to undo it.
+export function resetLine (line: DropLine): number[] {
+  const had = [...line.drops]
+  line.drops = []
+  return had
+}

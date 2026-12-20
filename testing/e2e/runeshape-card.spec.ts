@@ -1,5 +1,5 @@
 // Expedition Solver's dock card (PoE 2): a Watch button, three steps with the
-// marks legend under step 2, and the "Taking to the next Remnant" list.
+// marks legend under step 2, and the "Taking to the next Remnant" rune grid.
 // PoE 1 has no Expedition Solver (runeshape-scan.spec.ts checks that).
 import { test, expect, haveOcr } from './harness'
 import type { Overlay } from './harness'
@@ -46,7 +46,11 @@ test('PoE 2: the card says what each key does, shows the marks legend and the li
   await expect(card).toContainText('Taking to the next Remnant')
   await expect(card).not.toContainText('Carried this run')
   await expect(card).not.toContainText('Runeshape')
-  for (const name of ['Opulent', 'Power', 'Rebirth']) await expect(card).toContainText(name)
+  // The list is a grid of rune icons with one count badge; each name is in its hover.
+  await expect(card.locator('.w-count')).toHaveText('3')
+  for (const name of ['Opulent', 'Power', 'Rebirth']) {
+    await expect(card.locator(`[data-testid="runeshape-carried"] [data-rune-name="${name}"]`)).toHaveAttribute('title', new RegExp(`^${name} Rune: `))
+  }
   await overlay.snap('expedition solver card off')
 })
 

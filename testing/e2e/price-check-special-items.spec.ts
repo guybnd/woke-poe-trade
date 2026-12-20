@@ -104,22 +104,25 @@ test('Chronicle of Atzoatl: open rooms priced, a room opens its own trade search
   expect(q.query.type).toBe('Chronicle of Atzoatl')
   const stats = q.query.stats.flatMap((g: { filters: unknown[] }) => g.filters)
   expect(stats).toEqual([expect.objectContaining({ id: 'pseudo.pseudo_temple_gem_room_3', value: { option: 1 } })])
-  // Each line ends with two icons only: search (the room alone) and bulk search, no text button.
-  await expect(rooms.nth(1).locator('button')).toHaveCount(2)
-  await expect(rooms.nth(1).locator('button')).toHaveText(['', ''])
+  // Each line ends with one icon only (pick A, 2026-12-19): search the room alone, no text button.
+  await expect(rooms.nth(1).locator('button')).toHaveCount(1)
+  await expect(rooms.nth(1).locator('button')).toHaveText([''])
   await expect(rooms.nth(1).locator('[data-temple-trade] .fa-search')).toHaveCount(1)
   await expect(rooms.nth(1).locator('[data-temple-trade]')).toHaveAttribute('title', /Doryani's Institute open/)
-  // Bulk search: Breach (unticked) with every ticked room (Locus, Doryani's, the Apex), one link.
-  const bulk = rooms.nth(3).locator('[data-temple-bulk]')
-  await expect(bulk.locator('.fa-layer-group')).toHaveCount(1)
-  await expect(bulk).toHaveAttribute('title', /Breach Containment Chamber \(Tier 2\) and the other ticked rooms \(4 rooms\)/)
-  await bulk.click()
+  await expect(strip.locator('[data-temple-bulk]')).toHaveCount(0)
+  // Search all ticked, under the list: the ticked rooms (Locus, Doryani's, the Apex) in one link, Breach (unticked) not.
+  const all3 = strip.locator('[data-temple-search-ticked]')
+  await expect(all3).toHaveText('Search all ticked')
+  await expect(all3.locator('.fa-layer-group')).toHaveCount(1)
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveText('3')
+  await expect(all3).toHaveAttribute('title', /all 3 ticked rooms/)
+  await all3.click()
   const all = await opened()
   expect(all).toHaveLength(2)
   const bq = JSON.parse(decodeURIComponent(all[1].split('?q=')[1]))
   const bulkIds = bq.query.stats.flatMap((g: { filters: Array<{ id: string }> }) => g.filters).map((f: { id: string }) => f.id)
-  expect(bulkIds[0]).toContain('breach')
-  expect(bulkIds).toHaveLength(4)
+  expect(bulkIds).toHaveLength(3)
+  expect(bulkIds.some((id: string) => id.includes('breach'))).toBe(false)
   expect(bulkIds).toEqual(expect.arrayContaining(['pseudo.pseudo_temple_gem_room_3', 'pseudo.pseudo_temple_corruption_room_3']))
   // Opening a link isn't a search in the app.
   expect(searches).toHaveLength(before)
@@ -139,7 +142,8 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect(tick("Doryani's Institute (Tier 3)")).toBeChecked()
   await expect(tick('Apex of Atzoatl')).toBeChecked()
   await expect(tick('Breach Containment Chamber (Tier 2)')).not.toBeChecked()
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 3.')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveText('3')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveAttribute('title', 'Ticked rooms are searched together: the search asks for a Chronicle with all 3.')
   // The rooms are ticked here only: the stat rows below leave them out.
   await expect(panel.getByText(/Doryani's Institute/)).toHaveCount(1)
   const asked = () => (searches.at(-1) as { query: { stats: Array<{ filters: Array<{ id: string, disabled?: boolean }> }> } })
@@ -152,15 +156,20 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   // (Each step is a query not searched before: a repeat would come from the app's trade cache.)
   const mine = strip.locator('[data-temple-mine-tick]')
   await expect(strip.locator('[data-temple-mine]')).toContainText('My temple')
+  // Its rule is in the hover now, the rooms it ticks in the round badge.
+  await expect(strip.locator('[data-temple-mine]')).not.toContainText('ticks Tier 3')
+  await expect(strip.locator('[data-temple-mine]')).toHaveAttribute('title', /Tier 3 rooms, the Apex/)
   expect(await mine.evaluate(el => (el as HTMLInputElement).indeterminate)).toBe(true)
   let before = searches.length
   await mine.click()
   await expect.poll(() => searches.length, SLOW).toBe(before + 1)
   await expect(mine).toBeChecked()
   for (const name of ['Locus of Corruption (Tier 3)', "Doryani's Institute (Tier 3)", 'Apex of Atzoatl', 'Breach Containment Chamber (Tier 2)']) await expect(tick(name)).toBeChecked()
+  await expect(strip.locator('[data-temple-mine-count]')).toHaveText('4')
   expect(asked()).toEqual(expect.arrayContaining(['pseudo.pseudo_temple_gem_room_3', 'pseudo.pseudo_temple_corruption_room_3']))
   expect(asked().some(id => id.includes('breach'))).toBe(true)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 4.')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveText('4')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveAttribute('title', 'Ticked rooms are searched together: the search asks for a Chronicle with all 4.')
   await overlay.snap('chronicle my temple')
   // Again: those rooms cleared.
   before = searches.length
@@ -168,7 +177,8 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect.poll(() => searches.length, SLOW).toBe(before + 1)
   await expect(mine).not.toBeChecked()
   expect(asked().some(id => id.startsWith('pseudo.pseudo_temple'))).toBe(false)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('No room ticked: the search asks for any Chronicle at this area level.')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveText('0')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveAttribute('title', 'No room ticked: the search asks for any Chronicle at this area level.')
 
   // Single rooms still tick on their own: Breach, then Doryani's, each a search of exactly those.
   before = searches.length
@@ -181,7 +191,8 @@ test('Chronicle of Atzoatl: tick several rooms on the strip, one search asks for
   await expect.poll(() => searches.length, SLOW).toBe(before + 1)
   expect(asked()).toContain('pseudo.pseudo_temple_gem_room_3')
   expect(asked().filter(id => id.startsWith('pseudo.pseudo_temple')).length).toBe(2)
-  await expect(strip.locator('[data-temple-sum]')).toHaveText('Ticked rooms are searched together: the search asks for a Chronicle with all 2.')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveText('2')
+  await expect(strip.locator('[data-temple-ticked-count]')).toHaveAttribute('title', 'Ticked rooms are searched together: the search asks for a Chronicle with all 2.')
   expect(await mine.evaluate(el => (el as HTMLInputElement).indeterminate)).toBe(true)
   await overlay.snap('chronicle rooms ticked')
   // Ticks in a row are one search: Apex on, Breach off, then the search for Doryani's + the Apex.

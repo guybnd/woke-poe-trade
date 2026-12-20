@@ -1,4 +1,6 @@
 // The build detail panel looks like the game: gem colours, item art, tooltips.
+import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
@@ -182,17 +184,23 @@ test('a picked loadout reaches the other windows, is saved, and Auto undoes it',
 
   // The panel opens on the build in use.
   const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-  // The set chips, not the buttons for the same set in Next and the stage
-  // costs, nor the Tree row's chip of the same name (after the sets).
-  const chip = (name: string) => detail.locator('button:not([class*="next"]):not([class*="stage"])').filter({ hasText: name }).first()
+  // The loadout strip's set buttons (the set in use is pressed), not the
+  // buttons for the same set in Next and the stage costs.
+  const chip = (name: string) => detail.locator('[data-loadout-strip] button[aria-pressed]').filter({ hasText: name }).first()
+  const inUse = (name: string) => expect(chip(name)).toHaveAttribute('aria-pressed', 'true')
+  const pin = detail.locator('[data-loadout-mode="pin"]')
   // The campaign card stays open over part of the panel (the test reads it
   // after each pick), so chips are clicked without aiming the mouse.
   const pickChip = (name: string) => chip(name).dispatchEvent('click')
-  await expect(chip(day1)).toContainText('now')
+  await inUse(day1)
+  // Not picked by hand: no pin (these set names say no level, so no arrow either).
+  await expect(pin).toHaveCount(0)
 
   await pickChip(later)
-  await expect(chip(later)).toContainText('now')
-  await expect(chip(day1)).not.toContainText('now')
+  await inUse(later)
+  await expect(chip(day1)).toHaveAttribute('aria-pressed', 'false')
+  // Picked by hand: the pin mark.
+  await expect(pin.first()).toBeVisible()
   await expect(detail.getByText(`Links · ${later}`)).toBeVisible()
 
   // The campaign card, on another widget, follows the pick.
@@ -201,7 +209,7 @@ test('a picked loadout reaches the other windows, is saved, and Auto undoes it',
 
   // Gear tab: its set and the gems on its items are the same loadout.
   await detail.getByRole('tab', { name: 'Gear' }).dispatchEvent('click')
-  await expect(chip(later)).toContainText('now')
+  await inUse(later)
   await expect(detail.locator('[class*="gearRow"]').filter({ hasText: 'Later Loop' })).toBeVisible()
   await expect(detail.getByText('Fireball').first()).toBeVisible()
   await overlay.snap('gear follows the picked loadout')
@@ -211,10 +219,11 @@ test('a picked loadout reaches the other windows, is saved, and Auto undoes it',
   await expect.poll(() => overlay.savedWidget('woke-pob-builds')?.loadouts?.[LOADOUTS_FILE]).toEqual({ skillSet: later })
 
   await detail.getByRole('tab', { name: 'Leveling' }).dispatchEvent('click')
-  await pickChip('Auto')
-  await expect(chip(day1)).toContainText('now')
+  // The pin goes back to following your level.
+  await pin.first().dispatchEvent('click')
+  await inUse(day1)
   await expect(strip).toContainText(`Your links · ${day1}`)
-  await expect(chip('Auto')).toHaveCount(0)
+  await expect(pin).toHaveCount(0)
   await expect.poll(() => overlay.savedWidget('woke-pob-builds')?.loadouts?.[LOADOUTS_FILE]).toBeUndefined()
 })
 
@@ -232,16 +241,21 @@ test('the price check chip reads the saved loadout', async ({ overlay }) => {
   await expect(overlay.widget('price-check')).toContainText('Your base · Ring')
 })
 
-test('a build that is not active says its loadout only applies once it is', async ({ overlay }) => {
+test('a build that is not in use is a preview, and Use build glows', async ({ overlay }) => {
   const widgets = loadoutSeed({})
   widgets[0].activeBuild = 'Showcase.xml'
   await overlay.boot({ widgets, overlayActive: true })
   await overlay.widget('woke-pob-builds').getByText('Loadouts', { exact: false }).first().click()
   const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-  const hint = detail.getByText('Other windows use your active build')
-  await expect(hint).toBeVisible()
-  await detail.getByRole('button', { name: 'Use build' }).click()
-  await expect(hint).toHaveCount(0)
+  const preview = detail.locator('[data-build-preview]')
+  await expect(preview).toBeVisible()
+  // No sentence on the tab: the button and the title carry it.
+  await expect(detail).not.toContainText('Other windows use your active build')
+  const use = detail.locator('[data-build-use]')
+  await expect(use).toHaveAttribute('title', /other windows use "Showcase"/)
+  await use.click()
+  await expect(preview).toHaveCount(0)
+  await expect(use).toHaveAttribute('title', 'Other windows use this build')
 })
 
 test('a build named after your character switches once, and Undo stops it coming back', async ({ overlay }) => {
@@ -372,6 +386,13 @@ test('two builds compare side by side, picked in the window', async ({ overlay }
   await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Loadouts.xml')
   await expect(panel).toContainText("Gear that's different")
   await expect(panel).toContainText('Passive tree')
+  // Gems only one build has: two columns of gem rows, each with the gem tooltip.
+  const gems = panel.locator('[data-compare-gems]')
+  await expect(gems).toHaveCount(1)
+  const gem = gems.locator('[class*="w-gem-"]').first()
+  await expect(gem.locator('img')).toBeVisible()
+  await gem.hover()
+  await expect(overlay.page.getByRole('tooltip')).toBeVisible()
 
   // The same build twice isn't a comparison.
   await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Showcase.xml')
@@ -391,4 +412,32 @@ test('the Gear tab says what each stage costs', async ({ overlay }) => {
   await detail.getByRole('tab', { name: 'Gear' }).click()
   await expect(detail.getByText('Cost of each stage')).toBeVisible()
   await overlay.snap('stage costs')
+})
+
+test("a build that can't be read says so inside the detail, with Try again", async ({ overlay }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-pob-'))
+  try {
+    const file = path.join(dir, 'Showcase.xml')
+    fs.copyFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'), file)
+    await overlay.boot({ widgets: [{ ...showcaseSeed()[0], buildsDir: dir, activeBuild: null, wmWants: 'show' as const }], overlayActive: true })
+    const list = overlay.widget('woke-pob-builds')
+    await expect(list).toContainText('Showcase')
+    // Gone between the list and the read.
+    const text = fs.readFileSync(file, 'utf8')
+    fs.rmSync(file)
+    await list.getByText('Showcase').first().click()
+    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+    const banner = detail.locator('[data-build-read-error]')
+    await expect(banner).toContainText("Couldn't read this build")
+    // No second window for it.
+    await expect(overlay.page.locator('[data-w-panel]').filter({ hasText: "Couldn't read the build" })).toHaveCount(0)
+    await overlay.snap('build read error')
+    fs.writeFileSync(file, text)
+    await banner.getByRole('button', { name: 'Try again' }).click()
+    await expect(banner).toHaveCount(0)
+    await expect(detail.getByRole('tab', { name: 'Gear' })).toBeVisible()
+    await expect(detail.locator('[data-build-loading]')).toHaveCount(0)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
