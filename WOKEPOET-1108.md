@@ -77,6 +77,17 @@ history:
       The question for Guy is on WOKEPOET-1113: raise All JS to 7200 KB? Once
       it's raised, this PR merges as it is. No picks were trimmed.
       https://github.com/guybnd/woke-poe-trade/pull/1745
+  - type: comment
+    user: Agent
+    comment: >-
+      After the All JS raise (7500), #1745 is green on everything except perf's
+      DOM nodes: 10744 against a budget of 10678. Master's own polish merges
+      (#1742, #1743) took about 67 of the headroom, and this PR adds about 88.
+      It is held unmerged; Guy's decision is on WOKEPOET-1122.
+      https://github.com/guybnd/woke-poe-trade/pull/1745
+    date: '2026-12-20T02:04:48.187Z'
+    selfAttested: true
+    id: c-2026-12-20t02-04-48-187z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1745'
 swimlane: require-input
