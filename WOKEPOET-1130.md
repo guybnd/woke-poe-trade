@@ -14,6 +14,14 @@ history:
     user: Agent
     date: '2026-12-20T06:45:39.142Z'
     comment: Created ticket.
+    id: a-2026-12-20t06-45-39-142z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T06:54:09.076Z'
+    comment: >-
+      Pick page now has 3 sections (mod rows, Delirium list, normal jewels +
+      other lists): https://claude.ai/artifact/PBB9UmabAsbu9vPR9ErCRq
+    id: a-2026-12-20t06-54-09-076z
 ---
 > **TL;DR** Craft window on PoE 2 jewels: mod rows waste space (lone T1 column, "–" odds, repeated radius wording) and the Delirium list puts mods far from names with a faint P/S mark. Pick page out: https://claude.ai/artifact/PBB9UmabAsbu9vPR9ErCRq
 
