@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1096
 title: 'Craft on uniques: merge Rolls and Socketed views, hide crafting-only runes'
-status: In Progress
+status: Done
 priority: Low
 effort: M
 assignee: unassigned
@@ -92,8 +92,50 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-20T01:16:58.575Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:40:18.462Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-40-18-462z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1752 (squash d90e0c4). In PoE 1 and PoE 2, a unique opens in one
+      view with no tabs:
+
+      - Implicits
+
+      - Rolls
+
+      - Socketed (PoE 2)
+
+      - Corruption: before corruption, the Vaal Orb's outcomes, with the
+      Headhunter and Strugglescream specials. Corrupted in PoE 2: the
+      Architect's Orb and the Vaal Cultivation Orb, using each Vaal unique's own
+      pool.
+
+
+      Crafting-only runes (Serle's, Medved's, Astrid's) sit in a closed group at
+      the end of the rune list. Tests: craft-rune-craft-only.test.ts and
+      craft-uniques.spec.ts (Briskwrap, Eternal Spark, Carcass Jack). CI is
+      green.
+    date: '2026-12-20T01:40:24.138Z'
+    completionComment: true
+    id: c-2026-12-20t01-40-24-138z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-20T01:40:24.138Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T01:40:28.858Z'
 swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1752'
+reviewState: null
 ---
 > **TL;DR:** On a unique in Craft, show its Rolls, Socketed runes and Vaal outcomes in one stacked view; runes that only matter for crafting fold away at the bottom. Picked by Guy 20 Dec (merge A, craftonly B).
 

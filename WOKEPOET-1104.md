@@ -43,6 +43,12 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T15:17:25.606Z'
+  - type: comment
+    user: Agent
+    comment: 'Guy, 2026-12-20: keep the duration minimum on the spirit row (as shipped).'
+    date: '2026-12-20T01:40:51.207Z'
+    selfAttested: true
+    id: c-2026-12-20t01-40-51-207z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1735'
 needsAction: null
 reviewState: null

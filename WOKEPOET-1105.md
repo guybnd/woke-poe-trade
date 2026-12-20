@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1105
 title: 'League mechanics tools polish (round 2 picks, all A)'
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -69,9 +69,54 @@ history:
       (WOKEPOET-1113) so #1742 can merge as is? Default: it stays unmerged and
       green otherwise until you decide. Before/after:
       https://claude.ai/artifact/86sK1JjfJrDkV8ANHorC85
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:40:53.164Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-40-53-164z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy raised the All JS budget to 7500 KB (#1747), so CI went fully green
+      and #1742 merged.
+    date: '2026-12-20T01:40:54.000Z'
+    id: c-2026-12-20t01-40-54-000z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-20T01:40:54.000Z'
+    comment: >-
+      Guy raised the All JS budget to 7500 KB (#1747), so CI went fully green
+      and #1742 merged.
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1742 (merge 69cdcd14): all 22 league mechanics picks (A).
+      League mechanics (PoE 1 and PoE 2): rail art slots, no banners, best/next
+      tags, scarab art, Rules of thumb fold, full Betrayal names, Expand in the
+      card head. PoE 1: Scrying baseline row and orb Price in its cell; Essence
+      scan Read once and verdict icons; Soul cores art and price; Wickerman only
+      where a Viscera drops, with prices; Harvest swap icon; Valdo switch on
+      hover; vault card (i). CI fully green, including perf. Before/after:
+      https://claude.ai/artifact/86sK1JjfJrDkV8ANHorC85
+    date: '2026-12-20T01:40:57.689Z'
+    completionComment: true
+    id: c-2026-12-20t01-40-57-689z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-20T01:40:57.689Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T01:40:59.279Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1742'
-swimlane: require-input
+swimlane: null
+reviewState: null
 ---
 > **TL;DR:** Build Guy's 22 picks (all A) from the league mechanics polish page: League mechanics window + dock card, Scrying, Essence scan, Soul cores, Wickerman, Harvest swap, Valdo, Vault card.
 
