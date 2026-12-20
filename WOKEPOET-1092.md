@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1092
 title: Pin a trade search open to buy several items from one search
-status: Todo
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -105,8 +105,36 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-20T05:14:21.410Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T05:30:11.203Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t05-30-11-203z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1765: pin button keeps the price check open (see-through
+      until hovered, non-exclusive), close unpins, optional unset pin key on
+      Hotkeys; price check key on empty space reopens the last check. Tested PoE
+      1 + PoE 2 in fake-game specs. Open: hover/Travel on a pinned window in the
+      real game.
+    date: '2026-12-20T05:30:14.117Z'
+    completionComment: true
+    id: c-2026-12-20t05-30-14-117z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-20T05:30:14.117Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T05:30:16.839Z'
 swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1765'
+reviewState: null
 ---
 > **TL;DR:** Pin the price check window open (see-through until hovered) so Guy can buy several items from one search, and let the price check key on empty space reopen the last check. Picks A + C, button + optional key (pick page https://claude.ai/artifact/DRu4JEKWZd5FLvRLAanji4).
 
