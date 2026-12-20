@@ -1007,13 +1007,30 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 :global([data-woke-art]) .rail { padding: 3px 1px; gap: 3px; align-items: center; }
 /* Slots are square, the icon centred in each. */
 :global([data-woke-art]) .ic { width: 34px; height: 34px; display: grid; place-items: center; }
-:global([data-woke-art]) .ic { border-radius: 0; background: var(--art-slot) center / 100% 100% no-repeat; color: #a38d6d; }
-:global([data-woke-art]) .ic:hover { background: var(--art-slot) center / 100% 100% no-repeat; color: #e7d3a8; filter: brightness(1.3); }
+/* Smoked slot, as on the icon row (Guy's pick A, 2026-12-20): half-strength art
+   over a warm tint, a bronze line inside, a dark edge outside. */
+:global([data-woke-art]) .ic {
+  border-radius: 0; isolation: isolate; color: #a38d6d;
+  background: rgba(24, 17, 10, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6);
+}
+:global([data-woke-art]) .ic::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--art-slot) center / 100% 100% no-repeat; opacity: 0.5; transition: opacity 0.15s;
+}
+:global([data-woke-art]) .ic:hover { background: rgba(24, 17, 10, 0.45); color: #e7d3a8; }
+:global([data-woke-art]) .ic:hover::before, :global([data-woke-art]) .ic.open::before, :global([data-woke-art]) .toolsOn::before { opacity: 0.75; }
 :global([data-woke-art]) .ic.open,
-:global([data-woke-art]) .toolsOn { background: var(--art-slot) center / 100% 100% no-repeat; box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); color: #fff3d6; }
+:global([data-woke-art]) .toolsOn { background: rgba(24, 17, 10, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); color: #fff3d6; }
 :global([data-woke-art]) .ic.open::after { display: none; }
 :global([data-woke-art]) .tools { color: #e3c48d; }
-:global([data-woke-art]) .top .ic, :global([data-woke-art]) .cfg { background: none; }
+:global([data-woke-art]) .top .ic, :global([data-woke-art]) .cfg { background: none; box-shadow: none; }
+:global([data-woke-art]) .top .ic::before, :global([data-woke-art]) .cfg::before { display: none; }
+/* The slot's own edge is a box-shadow, so drag markers and the ghost restate theirs on top. */
+:global([data-woke-art]) .dropBefore { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 0 -3px 0 var(--w-accent); }
+:global([data-woke-art]) .dropAfter { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 0 3px 0 var(--w-accent); }
+:global([data-woke-art]) .flat .dropBefore { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), -3px 0 0 var(--w-accent); }
+:global([data-woke-art]) .flat .dropAfter { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 3px 0 0 var(--w-accent); }
+:global([data-woke-art]) .ghost { box-shadow: var(--w-shadow); }
 :global([data-woke-art]) .sep { width: 26px; height: 2px; background: #3d3121; box-shadow: 0 1px 0 #000; }
 :global([data-woke-art]) .flat .sep { width: 2px; height: 26px; }
 .flat .sep { width: 1px; height: 22px; margin: 0 4px; }

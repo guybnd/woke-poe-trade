@@ -392,21 +392,35 @@ const styles = useCssModule()
 :global([data-woke-art]) .icon {
   height: 32px; min-width: 32px; border-radius: 0; border: 0; background: none; opacity: 1;
 }
-:global([data-woke-art]) .glyph { width: 32px; height: 32px; flex: none; background: var(--art-slot) center / 100% 100% no-repeat; filter: brightness(0.85); transition: filter 0.15s; }
-:global([data-woke-art]) .icon:hover .glyph, :global([data-woke-art]) .hot .glyph, :global([data-woke-art]) .glow .glyph { filter: none; }
+:global([data-woke-art]) .icon { --slot-tint: rgba(24, 17, 10, 0.45); --slot-line: rgba(168, 136, 79, 0.6); --slot-edge: rgba(0, 0, 0, 0.7); }
+/* Smoked slot (Guy's pick A, 2026-12-20): the slot art at half strength over a
+   warm tint, so the game shows through; a bronze line inside, a dark edge outside. */
+:global([data-woke-art]) .glyph {
+  width: 32px; height: 32px; flex: none; position: relative; isolation: isolate;
+  background: var(--slot-tint); box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);
+}
+:global([data-woke-art]) .glyph::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--art-slot) center / 100% 100% no-repeat; opacity: 0.5; transition: opacity 0.15s;
+}
+:global([data-woke-art]) .icon:hover .glyph::before, :global([data-woke-art]) .hot .glyph::before, :global([data-woke-art]) .glow .glyph::before { opacity: 0.75; }
 :global([data-woke-art]) .art { width: 22px; height: 22px; }
 :global([data-woke-art]) .hot .glyph, :global([data-woke-art]) .glow .glyph {
-  box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45), 0 0 8px rgba(214, 160, 80, 0.35);
+  box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45), 0 0 8px rgba(214, 160, 80, 0.35);
 }
 :global([data-woke-art]) .hot { box-shadow: none; }
+/* One plate (Guy's pick A): the slot and its readout share one tinted plate,
+   one outline, a thin divider; the text centred in it. */
 :global([data-woke-art]) .withRead, :global([data-woke-art]) .peek {
-  /* The strip's edge drawn inside (no border), so the slot keeps its 32px. */
-  gap: 8px; padding-right: 10px; background: var(--w-panel-solid-base, var(--w-panel));
-  box-shadow: inset 0 1px 0 var(--w-frame), inset -1px 0 0 var(--w-frame), inset 0 -1px 0 var(--w-frame);
+  gap: 9px; padding-right: 10px; background: rgba(24, 17, 10, 0.55);
+  box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);
 }
+:global([data-woke-art]) .withRead .glyph, :global([data-woke-art]) .peek .glyph { background: none; box-shadow: inset -1px 0 0 var(--slot-line); }
+:global([data-woke-art]) .hot.withRead .glyph, :global([data-woke-art]) .hot.peek .glyph,
+:global([data-woke-art]) .glow.withRead .glyph, :global([data-woke-art]) .glow.peek .glyph { box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); }
 :global([data-woke-art]) .twoLine { height: auto; min-height: 32px; }
 :global([data-woke-art]) .twoLine .glyph, :global([data-woke-art]) .readRow { height: 32px; }
-:global([data-woke-art]) .ring { left: -2px; top: -2px; }
+:global([data-woke-art]) .ring { left: -2px; top: -2px; z-index: 1; }
 .led {
   position: absolute;
   bottom: -1px;
