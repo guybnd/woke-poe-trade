@@ -20,7 +20,7 @@
           <i class="fas fa-check" aria-hidden="true" /> {{ ticked.length }} marked<template v-if="mustCount"> · <i class="fas fa-lock" aria-hidden="true" /> {{ mustCount }}</template>
         </div>
         <button v-for="t in tagList" :key="t.id" type="button" :title="t.marked ? `${t.id}: ${t.marked} marked of ${t.count}` : t.id" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
-          :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" @click="toggleTag(t.id)">
+          :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" :data-goto-spot="t.id === META_TAG ? 'meta-tag' : undefined" @click="toggleTag(t.id)">
           <i class="fas" :class="[t.icon, $style.ico]" />
           <span :class="$style.tname">{{ t.id }}</span>
           <span v-if="fromBuild.includes(t.id)" :class="$style.dot" title="Your build uses it">•</span>

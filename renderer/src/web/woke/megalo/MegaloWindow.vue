@@ -198,7 +198,7 @@ useGoto(config, 'woke-megalo', {
   forbidden: () => { config.tab = 'forbidden' },
   pale: () => { config.tab = 'pale' },
   rare: () => { config.tab = 'rare' },
-  spots: { 'group-tick': () => { config.tab = 'megalo' } }
+  spots: { 'group-tick': () => { config.tab = 'megalo' }, 'meta-tag': () => { config.tab = 'rare' } }
 })
 const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
 // PoE 2 notable name -> its node hash (the trade option).
