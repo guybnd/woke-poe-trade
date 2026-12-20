@@ -5260,6 +5260,62 @@
    }
   ]
  },
+ "PrismOfBelief.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Prism of Belief",
+   "refName": "Prism of Belief",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "# to Level of all # Skills",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_448592698"
+     ]
+    },
+    "values": [
+     3
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_448592698|278",
+         "value": {
+          "min": 3
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {},
+     "name": "Prism of Belief",
+     "type": "Diamond"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareAmuletInstilled.txt": {
   "item": {
    "namespace": "ITEM",
