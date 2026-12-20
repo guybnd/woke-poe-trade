@@ -58,6 +58,13 @@ history:
       between the left side and the lists, the tier column sized to its labels,
       and the Delirium grade moved under the name.
     id: a-2026-12-20t08-10-21-642z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T11:28:40.576Z'
+    comment: >-
+      Bug fix merged in PR 1774: right after Craft opens from its key, the
+      number keys go to Craft, not to type-to-search.
+    id: a-2026-12-20t11-28-40-576z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1771'
 reviewState: null
