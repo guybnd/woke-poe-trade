@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1092
 title: Pin a trade search open to buy several items from one search
-status: In Progress
+status: Todo
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: claude-code@guy-pc
+updatedBy: Event Horizon
 history:
   - type: activity
     user: Agent
@@ -95,12 +95,18 @@ history:
     to: In Progress
     user: claude-code@guy-pc
     date: '2026-12-20T04:43:44.733Z'
+  - type: activity
+    user: Event Horizon
+    date: '2026-12-20T05:14:21.397Z'
+    comment: Claim by claude-code@guy-pc expired (no heartbeat for 30 min)
+    id: a-2026-12-20t05-14-21-397z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Event Horizon
+    date: '2026-12-20T05:14:21.410Z'
 swimlane: null
 needsAction: null
-claim:
-  holder: claude-code@guy-pc
-  claimedAt: '2026-12-20T04:43:44.733Z'
-  expiresAt: '2026-12-20T05:13:44.733Z'
 ---
 > **TL;DR:** Pin the price check window open (see-through until hovered) so Guy can buy several items from one search, and let the price check key on empty space reopen the last check. Picks A + C, button + optional key (pick page https://claude.ai/artifact/DRu4JEKWZd5FLvRLAanji4).
 
