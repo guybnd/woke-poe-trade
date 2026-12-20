@@ -969,6 +969,16 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "price-check-pin.spec.ts": [
+   "main/src/shortcuts/",
+   "main/src/windowing/",
+   "renderer/src/parser/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/WokeOverlay.vue",
+   "renderer/src/web/woke/shared/config-disk.ts",
+   "renderer/src/web/woke/shared/hover.ts"
+  ],
   "price-check.spec.ts": [
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",

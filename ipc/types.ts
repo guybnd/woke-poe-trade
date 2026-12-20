@@ -178,7 +178,7 @@ type IpcWidgetAction =
   }>
 
 type IpcItemText =
-  Event<'MAIN->CLIENT::item-text-failed', { target: string }> |
+  Event<'MAIN->CLIENT::item-text-failed', { target: string, position?: { x: number, y: number } }> |
   Event<'MAIN->CLIENT::item-text', {
     target: string
     clipboard: string
