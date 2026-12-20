@@ -239,10 +239,10 @@ describe('reading PoE 1 volumes', () => {
 
   it('stops the batch at a 429 and backs off, doubling', async () => {
     resetVolumeCache()
-    const s = server({ Scarab: 429 })
+    const s = server({ Thread: 429 })
     const r = await readVolumes('Keepers', T0, s.get)
-    // Currency and Fragment, then Scarab's 429: nothing more is asked.
-    expect(s.asked).toEqual(['Currency', 'Fragment', 'Scarab'])
+    // Currency and Fragment, then Thread's 429: nothing more is asked.
+    expect(s.asked).toEqual(['Currency', 'Fragment', 'Thread'])
     expect(r.limited).toBe(true)
     expect(r.failed).toEqual(EXCHANGE_TYPES.slice(2))
     expect(r.retryAt - T0).toBe(60_000)

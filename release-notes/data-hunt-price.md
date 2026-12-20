@@ -1,2 +1,3 @@
 - Prices: Mageblood is priced by its flask count, Grand Spectrum by its mod, and an identified Forbidden Flame or Flesh by its notable, in the price check and Net worth (before, the price check found no poe.ninja price and Net worth took the cheapest kind: a 5-flask Mageblood counted as a 2-flask one). A Mageblood whose count can't be read stays unpriced.
 - Wickerman: Coven Queen's Crown is in the Viscera list, with its four versions, the Coven Queen as its source and a poe.ninja price per version.
+- Market: 3.30's Threads, Scrying Orbs, Forbidden jewels, Shrine belts, Incursion temples and flask bases are Market categories with their own poe.ninja page links; the Market map's traded view asks for Threads and Astrolabes (Scarabs only in Standard and Hardcore).
