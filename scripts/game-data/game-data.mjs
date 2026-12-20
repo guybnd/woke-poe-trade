@@ -118,10 +118,12 @@ function headersOf (spec, datFile, game) {
   const build = (gaps = {}) => {
     const headers = []
     let offset = 0
-    for (const column of spec.columns) {
+    for (const [i, column] of spec.columns.entries()) {
       if (column.name && gaps[column.name]) offset += gaps[column.name]
       const header = {
-        name: column.name || '',
+        // A column dat-schema hasn't named: `_<its place in the row>`, read only when asked for by that name.
+        name: column.name || `_${i}`,
+        unnamed: !column.name,
         offset,
         type: {
           array: column.array,
@@ -209,7 +211,8 @@ export async function openGame (game, opts = {}) {
     },
     /**
      * A table's rows, each with `_index` (what other tables' keys point at)
-     * and the named columns: all of them, or only `columns`. `lang`: a
+     * and the named columns: all of them, or only `columns` (`_5` asks for the
+     * sixth column while dat-schema has no name for it). `lang`: a
      * language folder (Russian, Korean, Traditional Chinese...), English if none.
      */
     async table (name, columns, { lang } = {}) {
@@ -218,7 +221,7 @@ export async function openGame (game, opts = {}) {
       if (!spec) throw new Error(`${game}: no table ${name} in the dat-schema`)
       // Another language's copy of a table sits in its own folder (Data/Russian/...).
       const datFile = readDatFile('.datc64', await loader.getFileContents(`${DATA_DIR[game]}/${lang ? lang + '/' : ''}${name}.datc64`))
-      const headers = headersOf(spec, datFile, game).filter(h => h.name && (!columns || columns.includes(h.name)))
+      const headers = headersOf(spec, datFile, game).filter(h => columns ? columns.includes(h.name) : !h.unnamed)
       for (const c of columns ?? []) if (!headers.some(h => h.name === c)) throw new Error(`${game}: ${name} has no column ${c}`)
       const data = headers.map(h => [h.name, readColumn(h, datFile)])
       return Array.from({ length: datFile.rowCount }, (_, i) => Object.fromEntries([['_index', i], ...data.map(([n, col]) => [n, col[i]])]))

@@ -80,6 +80,9 @@ export interface BaseType {
   // icon is '%NOT_FOUND%'. Its own field so an older app that downloads the data
   // keeps showing no art instead of a picture it doesn't have.
   localArt?: string
+  // woke: the game and the trade site have both dropped it (PoE 2: a removed gem,
+  // a pre-1.0 name, a placeholder unique). Found by name, left out of lists.
+  gone?: true
   w?: number
   h?: number
   tradeTag?: string

@@ -154,7 +154,11 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
   ITEM_BY_TRANSLATED = commonFind(indexNames, 'name')
   ITEM_BY_REF = commonFind(indexRefNames, 'refName')
   const lines = ndjsonFindLines<BaseType>(ndjson)
-  ITEMS_ITERATOR = function * (includes, andIncludes) { for (const r of lines(includes, andIncludes)) yield withArt(r) }
+  // woke: a `gone` line (an item the game and the trade site dropped: a removed gem,
+  // a pre-1.0 base or unique name, PoE 2's "INCOMPLETE" placeholders) still reads
+  // by name (ITEM_BY_REF, ITEM_BY_TRANSLATED), so an old copy parses, but lists
+  // and searches never offer it.
+  ITEMS_ITERATOR = function * (includes, andIncludes) { for (const r of lines(includes, andIncludes)) if (!r.gone) yield withArt(r) }
   ALTQ_GEM_NAMES = itemNamesFromLines(ITEMS_ITERATOR('altQuality":["Anomalous'))
   REPLICA_UNIQUE_NAMES = itemNamesFromLines(ITEMS_ITERATOR('refName":"Replica'))
 }
