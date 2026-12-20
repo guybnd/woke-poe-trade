@@ -23,6 +23,14 @@ describe('PoE 2 essence prefix / suffix', () => {
     expect(missing).toEqual([])
   })
 
+  it('guesses (the essence\'s one kind) only for the lines known to differ from the table', () => {
+    const essences = Object.keys(text).filter(n => /\bEssence\b/.test(n) && /:/.test(text[n].text ?? ''))
+    const guessed = new Set<string>()
+    for (const n of essences) withEssenceAffixes(poe2StackableTip(n, text[n] as never), n, file, l => guessed.add(l.replace(/[\d.()-]+/g, '#')))
+    // A new line here means the item text and the mod table disagree: check its mark by hand.
+    expect([...guessed].sort()).toEqual(['#% increased Spell Damage', '+#% to Critical Hit Chance'])
+  })
+
   it('a line worded unlike the table takes the essence\'s one kind (Sorcery: all prefixes)', () => {
     expect(marks('Essence of Sorcery').map(([, a]) => a)).toEqual(['P', 'P'])
     expect(marks('Essence of Seeking').map(([, a]) => a)).toEqual(['S', 'S', 'S'])

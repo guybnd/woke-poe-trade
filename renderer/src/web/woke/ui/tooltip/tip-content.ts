@@ -130,7 +130,7 @@ export interface TipPack {
   // A unique's Vestigial implicit, one list of lines per mod (scripts/build-vestigial-data.mjs).
   'vestigial'?: Record<string, string[][]>
   // The mod each essence forces per slot (scripts/build-essence-data.mjs).
-  'essences'?: Record<string, Array<[string[], string[]]>>
+  'essences'?: Record<string, Array<[string[], string[], ('P' | 'S')?]>>
   // Corpses by name (TipCorpse). Loaded only for a corpse.
   'corpses'?: Record<string, TipCorpse>
 }

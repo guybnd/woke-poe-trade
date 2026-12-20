@@ -145,11 +145,11 @@ export async function loadPoe2Tip<M> (name: string, kind: TipKind, variant?: str
 
 /** Marks each gear-group line of an essence with its mod's prefix or suffix
  *  (mod-tiers.json's essence rows: [gen 1 prefix / 2 suffix, family, level, text, essence]). */
-export function withEssenceAffixes (model: TipModel, essence: string, file: Pick<Poe2ModTierFile, 'texts' | 'words' | 'classes'>): TipModel {
+export function withEssenceAffixes (model: TipModel, essence: string, file: Pick<Poe2ModTierFile, 'texts' | 'words' | 'classes'>, onGuess?: (line: string) => void): TipModel {
   const norm = (t: string) => t.replace(/\s+/g, ' ').trim()
   // The item text's numbers can trail the mod table's (another patch): the
   // wording alone, numbers as #, is the second try.
-  const shape = (t: string) => norm(t).replace(/\(?[+-]?\d+(?:\.\d+)?(?:-[+-]?\d+(?:\.\d+)?)?\)?/g, '#')
+  const shape = (t: string) => norm(t).replace(/[+-]?\(?[+-]?\d+(?:\.\d+)?(?:-[+-]?\d+(?:\.\d+)?)?\)?/g, '#')
   const gen = new Map<string, 'P' | 'S' | null>()
   const put = (t: string, g: 'P' | 'S' | null) => { gen.set(t, gen.has(t) && gen.get(t) !== g ? null : g) }
   for (const c of Object.values(file.classes)) {
@@ -172,6 +172,7 @@ export function withEssenceAffixes (model: TipModel, essence: string, file: Pick
       if (!l[0]?.tags || !l[1]) return l
       const t = l.slice(1).map(p => p.text).join('')
       const g = gen.has(norm(t)) ? gen.get(norm(t)) : gen.has('~' + shape(t)) ? gen.get('~' + shape(t)) : only
+      if (!gen.has(norm(t)) && !gen.has('~' + shape(t)) && only) onGuess?.(t)
       return g ? [{ ...l[0], affix: g }, ...l.slice(1)] : l
     }))
   }
