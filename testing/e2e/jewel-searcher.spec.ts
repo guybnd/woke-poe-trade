@@ -130,6 +130,7 @@ test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weig
   await expect(rare.locator('[data-qa="rare-tag-Critical"] [data-qa="rare-tag-marked"]')).toHaveText('1')
   await expect(rare.locator('[data-qa="rare-row"][data-state="must"]').first()).toBeVisible()
   // Rows never move while the mouse is on the list; they pin once it leaves.
+  await rare.locator('[data-qa="rare-grid"]').hover()
   await rare.locator('[data-qa="rare-marked"]').hover()
   const states = await rare.locator('[data-qa="rare-row"]').evaluateAll(rows => rows.map(r => r.getAttribute('data-state')))
   const firstOff = states.indexOf('off')
