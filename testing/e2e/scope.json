@@ -106,6 +106,12 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-uniques.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-polish-pass.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
