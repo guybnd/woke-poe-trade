@@ -251,6 +251,8 @@ describe('installing with the game running', () => {
     u.updater.checkAtStartup()
     autoUpdater.emit('update-downloaded', { version: '1.330.5' })
     expect(install).not.toHaveBeenCalled()
+    // Nor does the overlay promise it.
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', whenClosed: false, whenIdle: false })
     // A newer one still does.
     autoUpdater.emit('update-available', { version: '1.330.6' })
     autoUpdater.emit('update-downloaded', { version: '1.330.6' })

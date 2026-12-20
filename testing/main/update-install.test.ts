@@ -276,6 +276,8 @@ describe('restarting to install with the game running (restartVerdict)', () => {
     expect(restartVerdict(r({ ...on, lastUseAt: NOW - IDLE_MS }))).toBe('idle')
     // Unused since the startup check, long ago.
     expect(restartVerdict(r({ ...on, lastUseAt: null }))).toBe('idle')
+    // No startup check yet: nothing to measure from.
+    expect(restartVerdict(r({ ...on, launchAt: null, lastUseAt: null }))).toBeNull()
     // In use right now: waits however long it has been.
     expect(restartVerdict(r({ ...on, lastUseAt: NOW - IDLE_MS * 10, inUse: true }))).toBeNull()
   })

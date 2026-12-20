@@ -92,7 +92,7 @@ export function restartVerdict (i: RestartInputs): RestartVerdict | null {
   if (i.launchAt != null && i.lastUseAt == null && i.now - i.launchAt < LAUNCH_WINDOW_MS) return 'launch'
   if (!i.whilePlaying) return null
   const since = i.lastUseAt ?? i.launchAt
-  return since == null || i.now - since >= IDLE_MS ? 'idle' : null
+  return since != null && i.now - since >= IDLE_MS ? 'idle' : null
 }
 
 // For the log: why a waiting update didn't install this time.

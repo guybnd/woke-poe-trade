@@ -184,10 +184,17 @@ export function noteFailed (note: unknown, current: string): string | null {
   const v = (note as { version?: unknown } | null)?.version
   return typeof v === 'string' && v !== current ? v : null
 }
+// The failed version is kept on disk until that version runs (installed on
+// quit or from Restart now), so a failure isn't retried every other start.
+const FAILED_FILE = 'woke-update-failed.json'
 export function takeUpdateNote (current: string): { shown: string | null, failed: string | null } {
   const note = readJson(NOTE_FILE)
   clearUpdateNote()
-  return { shown: noteToShow(note, current), failed: noteFailed(note, current) }
+  const failedNow = noteFailed(note, current)
+  if (failedNow) writeJson(FAILED_FILE, { version: failedNow })
+  const failed = failedNow ?? noteFailed(readJson(FAILED_FILE), current)
+  if (!failed) removeFile(dataFile(FAILED_FILE))
+  return { shown: noteToShow(note, current), failed }
 }
 
 // ---------- The rollback itself ----------

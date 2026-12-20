@@ -244,7 +244,7 @@ export class AppUpdater {
   // woke: Settings' "Restart to update while playing" changed.
   refreshDownloaded () {
     if (this.downloaded && this._info.state === 'update-downloaded') this.info = this.downloadedInfo(this.downloaded)
-    if (this.downloaded) this.waitForGameClosed()
+    if (this.downloaded && this.selfInstall(this.downloaded)) this.waitForGameClosed()
   }
 
   // electron-updater installs the downloaded update on quit only with this on.
@@ -264,11 +264,16 @@ export class AppUpdater {
     return {
       state: 'update-downloaded',
       version,
-      whenClosed: this.autoWanted && !this.autoInstallBlocked && canRestartApp(),
-      whenIdle: this.autoWanted && !this.autoInstallBlocked && canRestartApp() && appPrefs().updateWhilePlaying === true,
+      whenClosed: this.selfInstall(version),
+      whenIdle: this.selfInstall(version) && appPrefs().updateWhilePlaying === true,
       // Restart now / Install now are hidden while going back.
       blocked: this.rollback.active
     }
+  }
+
+  // This run may install the version by itself (else only on quit or Restart now).
+  private selfInstall (version: string): boolean {
+    return this.autoWanted && !this.autoInstallBlocked && canRestartApp() && version !== this.failedAuto
   }
 
   private gate (job: 'update' | 'rollback'): boolean {
@@ -464,6 +469,10 @@ export class AppUpdater {
       this.logVerdict('blocked')
       return
     }
+    if (job === 'update' && this.downloaded === this.failedAuto) {
+      this.logVerdict('failed-before')
+      return
+    }
     if (job === 'update') {
       const restart = this.restartNow()
       if (restart) {
@@ -501,10 +510,7 @@ export class AppUpdater {
       await this.installRollback(true)
       return
     }
-    if (this.downloaded === this.failedAuto) {
-      this.logVerdict('failed-before')
-      return
-    }
+    if (this.downloaded === this.failedAuto) return
     await this.installUpdate('closed')
   }
 
@@ -533,7 +539,7 @@ export class AppUpdater {
       ? 'Path of Exile is closed'
       : why === 'launch' ? 'the app just opened, overlay not used yet' : 'overlay unused for a while (restart while playing is on)'
     this.logger.write(`info [AppUpdater] Installing ${this.downloaded}: ${reason}.`)
-    if (why !== 'closed') this.notify(`Updating to ${this.downloaded}`, 'The overlay restarts in a few seconds.')
+    if (why !== 'closed') this.notify(`Updating to ${this.downloaded}`, 'The overlay closes and starts again once it has installed.')
     // Update notice E: "Updated to X" on the next start, if it ran.
     writeUpdateNote(this.downloaded)
     this.install(true, true)
