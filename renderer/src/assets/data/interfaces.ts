@@ -84,6 +84,10 @@ export interface BaseType {
   h?: number
   tradeTag?: string
   exchangeable?: true
+  // woke: PoE 1 only: an exchange item the trade site no longer lists (3.30's
+  // old scarabs and fragments, scripts/trade-retired.mjs). The price check says
+  // it's retired instead of searching; everything else reads it as before.
+  tradeRetired?: true
   tradeDisc?: string
   disc?: {
     propAR?: true

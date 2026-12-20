@@ -8,6 +8,12 @@
     <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
     </div>
+    <!-- woke: an item the trade site no longer lists (PoE 1's old scarabs and fragments, Guy's pick B,
+         2026-12-20): said plainly, and nothing searches. -->
+    <p v-if="retired" :class="$style.retired" data-retired-item>
+      <span :class="$style.retiredHead">Retired item</span>
+      The trade site no longer lists it, so there is nothing to search.
+    </p>
     <filter-name
       ref="nameComponent"
       :filters="itemFilters"
@@ -183,6 +189,7 @@ import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
 import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
 import { isPoe2Data } from '@/assets/data'
+import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { specialPanel } from '@/web/woke/special-items/panel'
 import { rawClone } from '@/web/woke/raw-clone'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
@@ -312,8 +319,11 @@ export default defineComponent({
     // there (Guy's pick Z, WOKEPOET-768). Sync, so no search starts in between.
     // Only while poe.ninja's verdict shows instead (ninjaHolds): with poe.ninja first off, or
     // another league than poe.ninja's, a Chaos Orb searches as before.
-    const noLiveSearch = computed(() => widget.value.wokeNinjaFirst !== false &&
-      chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null)
+    // woke: PoE 1's exchange items the trade site dropped (items.ndjson tradeRetired,
+    // scripts/trade-retired.mjs): no search at all, the window says it's retired.
+    const retired = computed(() => isRetiredItem(props.item))
+    const noLiveSearch = computed(() => retired.value || (widget.value.wokeNinjaFirst !== false &&
+      chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null))
     watch(doSearch, (on) => { if (on && noLiveSearch.value) doSearch.value = false }, { flush: 'sync' })
     let searchHover: ReturnType<typeof setTimeout> | undefined
     function cancelSearchHover () {
@@ -712,6 +722,7 @@ export default defineComponent({
     const poe2ExpeditionItem = computed(() => isPoe2 && /^(?:Expedition Logbook|(?:Medved|Vorana|Uhtred|Olroth|Aldur)'s Saga)$/.test(props.item.info.refName))
     return {
       noLiveSearch,
+      retired,
       isPoe2,
       poe2MapItem,
       poe2ExpeditionItem,
@@ -798,6 +809,17 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
+/* Plain text: what a retired item is, no search controls under it. */
+.retired {
+  margin: 0 0 theme('spacing.2');
+  padding: theme('spacing.2') theme('spacing.3');
+  border-radius: theme('borderRadius.DEFAULT');
+  background: theme('colors.gray.900');
+  color: var(--w-dim);
+  font-size: var(--w-fs-sm);
+  text-wrap-style: pretty;
+}
+.retiredHead { display: block; color: var(--w-fg); font-weight: 600; }
 .complexityHint {
   display: flex;
   align-items: baseline;
