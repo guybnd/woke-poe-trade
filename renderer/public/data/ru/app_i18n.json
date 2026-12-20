@@ -122,6 +122,8 @@
     "mod_implicit": "Собственное",
     "mod_fractured": "Расколотый",
     "mod_explicit": "Свойство",
+    "mod_prefix": "Префикс",
+    "mod_suffix": "Суффикс",
     "mod_crafted": "Мастерский",
     "mod_scourge": "Преображённое",
     "unidentified": "Неопознанный",

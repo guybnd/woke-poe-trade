@@ -172,7 +172,7 @@
               <span v-for="a in forcedAdds" :key="a.gen + a.text" class="block" data-craft-forced-alt><span class="w-dim">{{ a.gen }}:</span> <CraftText :text="a.text.replace(/\n/g, ' / ')" /></span>
             </div>
             <div v-else-if="outcome.forced" :class="$style.small" data-craft-forced>
-              <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
+              <span class="w-dim">Guaranteed {{ sidesOf(outcome.forced).join(' or ') }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
             </div>
             <!-- The held orb's own list sits under it (Guy, 17 Dec, pick A). -->
           <section v-if="corruptHeld" :class="[$style.group, $style.heldList]" data-craft-outcomes>
@@ -566,7 +566,7 @@ import WFoldCaret from '../ui/WFoldCaret.vue'
 import { usePrice } from '../shared/price'
 import type { CraftWidget } from './widget'
 import type { CraftPress } from './early'
-import { ModPool, loadCraftModFile, template, familyParts, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen } from './pool'
+import { ModPool, loadCraftModFile, sidesOf, template, familyParts, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen } from './pool'
 import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type KindOf } from './item'
 import { upgradeOf, type SpecialData } from './special'
 import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'

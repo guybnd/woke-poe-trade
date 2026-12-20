@@ -23,12 +23,13 @@ const LINE_MARKS = [' (desecrated)', ' (fractured)']
 // read the same way: the mod searches as the explicit it is (the trade site's
 // explicit ids find crafted and desecrated copies too, checked live), and
 // markModOrigins gives it its own look.
-const ORIGIN_HEADER = /^\{ (?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
+// An unrevealed desecrated mod may say so first ("{ Unrevealed Desecrated ...").
+const ORIGIN_HEADER = /^\{ (?:Unrevealed )?(?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
 // PoE 2 1.0 can fracture a crafted mod: "{ Fractured Crafted Suffix Modifier
 // "of Calamity" (Tier: 3) ...". It reads as the fractured mod it is (searched
 // as fractured, tier and range kept), and markModOrigins gives it the crafted
 // look. A fractured desecrated mod is read the same way.
-const FRACTURED_ORIGIN_HEADER = /^\{ Fractured (?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
+const FRACTURED_ORIGIN_HEADER = /^\{ Fractured (?:Unrevealed )?(?:Desecrated|Crafted) (Prefix|Suffix) Modifier/
 
 // A mod line marked " (fractured)" turns its header into the "{ Fractured
 // Prefix Modifier ..." one the advanced view writes for some fractured mods,
@@ -60,7 +61,7 @@ export function prepare (sections: string[][]) {
 // Each desecrated or crafted mod, by its header in the copy: its name and
 // kind find it among the item's mods (a crafted mod may have no tier). A
 // fractured one ("{ Fractured Crafted ...") keeps its fractured type too.
-const ORIGIN_HEADERS = /^\{ (?:Fractured )?(Desecrated|Crafted) (Prefix|Suffix) Modifier(?: "([^"]*)")?/gm
+const ORIGIN_HEADERS = /^\{ (?:Fractured )?(?:Unrevealed )?(Desecrated|Crafted) (Prefix|Suffix) Modifier(?: "([^"]*)")?/gm
 export function markModOrigins (item: ParserState) {
   for (const m of item.rawText.matchAll(ORIGIN_HEADERS)) {
     const origin = m[1] === 'Desecrated' ? 'desecrated' : 'crafted'
@@ -87,7 +88,7 @@ export function markCorruptionEnchants (item: ParserState) {
 // "Fractured ... Modifier" header; "(desecrated)" or a "Desecrated ...
 // Modifier" header.
 const FRACTURED = /^(?:Fractured Item|.+ \(fractured\)|\{ Fractured (?:(?:Desecrated|Crafted) )?(?:Prefix|Suffix) Modifier.*)$/m
-const DESECRATED = /^(?:.+ \(desecrated\)|\{ (?:Fractured )?Desecrated (?:Prefix|Suffix) Modifier.*)$/m
+const DESECRATED = /^(?:.+ \(desecrated\)|\{ (?:Fractured )?(?:Unrevealed )?Desecrated (?:Prefix|Suffix) Modifier.*)$/m
 export function markFracturedAndDesecrated (item: ParserState) {
   if (FRACTURED.test(item.rawText)) item.isFractured = true
   if (DESECRATED.test(item.rawText)) item.isDesecrated = true

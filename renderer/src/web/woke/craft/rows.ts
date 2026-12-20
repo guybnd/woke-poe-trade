@@ -5,7 +5,7 @@
 import { essenceActionFor, type CraftAction } from './actions'
 import { essenceOutcome, linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
-import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import { lordOf, wellChoices, isNormalChoice, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
@@ -140,7 +140,8 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     if (had) had.add(e.essence); else ranks.set(t, new Set([e.essence]))
   }
   for (const e of pool.essences) {
-    if (e.gen !== side || normal.has(template(e.text))) continue
+    // The Abyss's mark goes on either side: listed under both.
+    if (!sidesOf(e).includes(side) || normal.has(template(e.text))) continue
     const k = template(e.text)
     const had = essences.get(k)
     if (had) { if (!had.names.includes(e.essence)) had.names.push(e.essence); had.alloy &&= !!e.alloy } else essences.set(k, { text: e.text, names: [e.essence], alloy: !!e.alloy })
@@ -164,7 +165,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
 
 /** The essences that give an essence-only row's mod, best first. */
 export function essencesForRow (key: string, pool: ModPool): EssenceMod[] {
-  return pool.essences.filter(e => `${e.gen}|essence|${template(e.text)}` === key).sort((a, b) => b.level - a.level)
+  return pool.essences.filter(e => sidesOf(e).some(g => `${g}|essence|${template(e.text)}` === key)).sort((a, b) => b.level - a.level)
 }
 
 /** Whether an essence-only row's mod can go on the item now: some essence that

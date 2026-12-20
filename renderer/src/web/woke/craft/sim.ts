@@ -3,10 +3,10 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { boneReplaces, emotionPairs, essenceOutcome, limitsFor, markable, outcomeOf, rollsOf } from './engine'
+import { boneReplaces, emotionPairs, essenceOutcome, essenceSides, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
-import { familyParts, template } from './pool'
+import { familyParts, sidesOf, template } from './pool'
 import { cultivate, sacrifice, type SpecialData } from './special'
 
 export type Random = () => number
@@ -525,18 +525,24 @@ export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod,
   const out = essenceOutcome(item, pool, essence, action, omens)
   if (!out.ok) return null
   if (essence.emotion) return pressEmotion(item, essence, rnd)
-  const forced = essenceMod(essence, rnd)
   if (item.game === 'poe2') {
     let mods = item.mods
-    let note = `Added ${modText(forced)}`
-    if (out.removes.length) {
-      // essenceOutcome lists only removals that leave room for the essence's mod.
-      const gone = one(out.removes.map(r => r.mod), rnd)
-      mods = mods.filter(m => m !== gone)
-      note = `Removed ${modText(gone)}, added ${modText(forced)}`
-    }
-    return { item: { ...item, rarity: 'rare', mods: [...mods, forced] }, note, odds: out.removes.length ? `Removed: 1 in ${out.removes.length}` : 'The essence\'s modifier: always' }
+    const gone = out.removes.length ? one(out.removes.map(r => r.mod), rnd) : null
+    // essenceOutcome lists only removals that leave room for the essence's mod.
+    if (gone) mods = mods.filter(m => m !== gone)
+    // The side it lands on: one of those with room after the removal, at random
+    // (Essence of the Abyss: 50/50 when both have room). Unverified: what the
+    // game does when only one side has room; assumed it takes that side.
+    const sides = essenceSides(mods, limitsFor({ ...item, rarity: 'rare' }), essence)
+    const side = sides.length ? one(sides, rnd) : essence.gen
+    const forced = essenceMod({ ...essence, gen: side }, rnd)
+    const note = gone ? `Removed ${modText(gone)}, added ${modText(forced)}` : `Added ${modText(forced)}`
+    const which = sides.length > 1 ? ` · ${side}: 1 in ${sides.length}` : ''
+    return { item: { ...item, rarity: 'rare', mods: [...mods, forced] }, note, odds: (gone ? `Removed: 1 in ${out.removes.length}` : 'The essence\'s modifier: always') + which }
   }
+  const kept0 = item.mods.filter(m => m.fractured)
+  const room = freeOf({ ...item, rarity: 'rare', mods: kept0 })
+  const forced = essenceMod({ ...essence, gen: sidesOf(essence).find(g => room[g] > 0) ?? essence.gen }, rnd)
   // PoE 1: reforged as rare, the guaranteed mod and random ones (4 to 6 in all).
   let next: SimItem = { ...item, rarity: 'rare', mods: [...item.mods.filter(m => m.fractured), forced] }
   for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
