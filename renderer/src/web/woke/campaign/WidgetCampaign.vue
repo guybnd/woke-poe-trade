@@ -9,47 +9,68 @@
           <div class="flex items-baseline gap-2">
             <span class="w-head-font w-accent w-trunc" :title="s.charName ? `Following ${s.charName}'s level-ups` : undefined">{{ s.zone || 'Waiting for a zone change' }}</span>
             <span v-if="s.level != null" class="ml-auto w-num whitespace-nowrap" :title="xpTitle">Lv {{ s.level }}
-              <span v-if="xp" :class="[$style.pill, $style['pill--' + xp.band]]">{{ xpLabel }}</span></span>
+              <span v-if="xp" class="w-chip" :class="$style.xpChip" :data-band="xp.band"><i :class="$style.xpDot" />{{ xpChip }}</span></span>
           </div>
           <!-- The wheel over the steps moves them, the same as over the icon. -->
           <div v-if="current" :class="$style.steps" @wheel="cardWheel">
             <div :class="$style.actHead"><span>{{ game?.actLabel(current.act) }}</span><span v-if="actStep" class="w-num">{{ actStep.done }} of {{ actStep.total }}</span></div>
             <div v-if="actStep" :class="$style.prog"><i :style="{ width: `${actStep.done / actStep.total * 100}%` }" /></div>
+            <div :class="$style.rail">
             <div v-for="d in done" :key="d.step.index" class="flex gap-1.5" :class="$style.done">
-              <span>✓</span>
+              <span :class="$style.mk"><i class="fas fa-check" :class="$style.tick" /></span>
               <span class="min-w-0 w-trunc" :class="$style.doneText"><RouteParts :parts="d.step.parts" /></span>
               <span v-if="d.took != null" class="ml-auto w-num whitespace-nowrap" title="How long this step took">{{ formatClock(d.took) }}</span>
             </div>
             <div v-for="(st, i) in shown" :key="st.index" :class="i === 0 ? $style.now : $style.next">
               <div class="flex gap-1.5">
-                <span :class="i === 0 ? 'w-accent' : 'w-faint'">{{ i === 0 ? '›' : '·' }}</span>
-                <span class="min-w-0"><RouteParts :parts="st.parts" :crafts="i === 0 ? nowCrafts : st.crafts" />
-                  <span v-if="st.recommendedLevel != null" class="w-num" :class="lowFor(st) ? 'w-down' : 'w-faint'"> · lv {{ st.recommendedLevel }}</span></span>
+                <span :class="$style.mk"><i :class="i === 0 ? $style.diamond : $style.ring" /></span>
+                <span class="min-w-0"><RouteParts :parts="st.parts" :crafts="i === 0 ? nowCrafts : st.crafts" /></span>
+                <span v-if="st.recommendedLevel != null" class="ml-auto w-num whitespace-nowrap" :class="[$style.lvl, lowFor(st) ? 'w-down' : 'w-faint']"
+                  :title="lowFor(st) ? `Recommended level ${st.recommendedLevel}: you are under it` : `Recommended level ${st.recommendedLevel}`">lv {{ st.recommendedLevel }}</span>
               </div>
               <div v-for="(sub, j) in (i === 0 ? st.subs : [])" :key="j" :class="$style.sub" class="w-dim"><RouteParts :parts="sub" /></div>
             </div>
+            </div>
           </div>
+          <!-- PoE 2's route is still loading: grey rows in the steps' place (pick C1). -->
+          <div v-else-if="routeLoad === 'loading'" :class="$style.steps" data-testid="campaign-route-loading">
+            <div :class="$style.actHead"><span>&nbsp;</span></div>
+            <div :class="$style.prog" />
+            <WSkeleton :rows="3" :value="false" />
+          </div>
+          <WBanner v-else-if="routeLoad === 'error'" :class="$style.banner" data-testid="campaign-route-error">
+            <span :title="routeError">Couldn't load the PoE 2 route</span>
+            <template #actions><button class="w-btn" @click="loadRoute"><i class="fas fa-redo text-xs" /> Try again</button></template>
+          </WBanner>
           <div v-else class="w-dim">Route finished.</div>
           <div v-if="note" :class="$style.callout" class="whitespace-pre-wrap">{{ note }}</div>
           <!-- 3.30 Wickerman module: the Viscera this zone's boss drops (remove with the league). -->
           <CampaignViscera v-if="wickermanOn" :zone="s.zone" :act="areaAct" />
-          <div v-if="timer" class="flex gap-2 w-num" :class="$style.build">
-            <span class="w-dim">Run</span> {{ formatClock(timer.total) }}
-            <span v-if="timer.delta != null" :class="timer.delta <= 0 ? 'w-up' : 'w-down'">{{ formatDelta(timer.delta) }}</span>
-            <span v-if="timer.paused" style="color: var(--w-warn);">paused</span>
-            <span v-if="timer.act" class="ml-auto w-dim">act {{ formatClock(timer.act) }}</span>
+          <!-- The Run timer strip's look: same labels, order and colours (pick C6). -->
+          <div v-if="timer" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-line">
+            <span :class="$style.k">Run</span><span class="w-num">{{ formatClock(timer.total) }}</span>
+            <template v-if="timer.act"><span :class="$style.k" style="margin-left: 6px;">Act</span><span class="w-num">{{ formatClock(timer.act) }}</span></template>
+            <span v-if="timer.delta != null" class="w-chip w-num ml-auto" :class="timer.delta <= 0 ? 'w-up' : 'w-down'">{{ formatDelta(timer.delta) }}</span>
+            <span v-if="timer.paused" class="w-chip" :class="[$style.pausedChip, timer.delta == null && 'ml-auto']" title="Paused"><i class="fas fa-pause" /></span>
           </div>
           <!-- Pinned by a click with the overlay open: the card grows to hold the
                step buttons and the full build. -->
           <CampaignBuild v-if="gameId === 'poe1'" :config="config" :tickable="expanded" :show-tree="expanded" :max-links="expanded ? 2 : 1" />
           <div v-if="expanded" class="flex flex-wrap items-center gap-1" :class="$style.build">
-            <button class="w-icon-btn" :class="$style.textBtn" @click="move(-1)"><i class="fas fa-chevron-left text-xs" /> Step back</button>
-            <button class="w-icon-btn" :class="$style.textBtn" @click="move(1)">Step done <i class="fas fa-chevron-right text-xs" /></button>
+            <button class="w-btn" :class="$style.arrowBtn" title="Step back" aria-label="Step back" @click="move(-1)"><i class="fas fa-chevron-left text-xs" /></button>
+            <button class="w-btn" :class="$style.arrowBtn" title="Step done" aria-label="Step done" @click="move(1)"><i class="fas fa-chevron-right text-xs" /></button>
             <button v-if="timerWidget" class="w-icon-btn" :class="[$style.textBtn, { 'w-icon-btn--on': timerWidget.expanded }]" @click="toggleSplits"><i class="fas fa-stopwatch text-xs" /> Splits</button>
-            <button v-if="otherChar" class="w-icon-btn" :class="$style.textBtn"
+            <button v-if="otherChar" class="w-icon-btn ml-auto" :class="$style.textBtn"
               :title="`Follow ${otherChar.charName} (${otherChar.className}, level ${otherChar.level}) instead`" @click="follow(otherChar)">
               <i class="fas fa-exchange-alt text-xs" /> {{ otherChar.charName }}
             </button>
+          </div>
+          <!-- What the wheel and step keys do, with the keys you set (pick C5). -->
+          <div v-if="expanded" :class="$style.keys" class="w-faint" data-testid="campaign-keys">
+            <span><span :class="$style.glyph" v-html="MOUSE_GLYPHS.wheel" /> Step</span>
+            <span v-if="config.hotkeyPrev || config.hotkeyNext"><WKbd v-if="config.hotkeyPrev" :keys="config.hotkeyPrev" /> <WKbd v-if="config.hotkeyNext" :keys="config.hotkeyNext" /> Step</span>
+            <span><span :class="$style.glyph" v-html="MOUSE_GLYPHS.click" /> Unpin</span>
+            <button v-if="!config.hotkeyPrev && !config.hotkeyNext" class="w-kbd" :class="$style.setKeys" title="Set step keys in Settings" @click="openSettings">Set keys</button>
           </div>
         </div>
       </template>
@@ -72,6 +93,11 @@ import Widget from '@/web/overlay/Widget.vue'
 import { formatClock } from '../ui/format'
 import RouteParts from './RouteParts.vue'
 import { craftChip } from './recipes'
+import { xpChipText } from './xp-chip'
+import WSkeleton from '../ui/WSkeleton.vue'
+import WBanner from '../ui/WBanner.vue'
+import WKbd from '../ui/WKbd.vue'
+import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
@@ -135,6 +161,19 @@ const freshProgress = () => ({ step: 0, state: emptyState(), route: { ...DEFAULT
 const P = () => progressFor(props.config, gameId, freshProgress)
 // PoE 2's route loads as its own chunk: until it's in, no route and no log.
 const game = shallowRef<CampaignGame | null>(gameId === 'poe1' ? POE1_CAMPAIGN : null)
+// PoE 2's route chunk: loading, failed (Try again loads it again) or in.
+const routeLoad = shallowRef<'loading' | 'error' | 'ok'>(game.value ? 'ok' : 'loading')
+const routeError = shallowRef('')
+function loadRoute () {
+  routeLoad.value = 'loading'
+  loadCampaignGame(gameId)
+    .then(g => { game.value = g; routeLoad.value = 'ok'; startLog() })
+    .catch(e => {
+      console.warn('[campaign] could not load the PoE 2 route', e)
+      routeError.value = String((e as Error)?.message ?? e)
+      routeLoad.value = 'error'
+    })
+}
 const actOf = (areaId: string) => game.value?.actOf(areaId) ?? null
 const isTown = (areaId: string) => game.value?.isTown(areaId) ?? false
 const areaName = (areaId: string) => game.value?.areaName(areaId) ?? areaId
@@ -311,15 +350,10 @@ const xpPenalty = computed(() => (!game.value?.levelPill && s.value.level != nul
   : null)
 // The pill beside your level: band and gap, whichever game.
 const xp = computed(() => levelPill.value ?? xpPenalty.value)
-const xpLabel = computed(() => {
-  if (levelPill.value) return levelPill.value.label
-  const x = xpPenalty.value
-  if (!x) return ''
-  const sign = x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±'
-  const gap = `${sign}${Math.abs(x.diff)}`
-  if (x.band === 'penalty') return `${gap} · ${Math.round(x.multiplier * 100)}% XP`
-  if (x.band === 'edge') return `${gap} · edge`
-  return `${gap} · full XP`
+// The square chip's words (pick C4); the full sentence is the hover.
+const xpChip = computed(() => {
+  if (levelPill.value) return levelPill.value.chip
+  return xpPenalty.value ? xpChipText(xpPenalty.value) : ''
 })
 const xpTitle = computed(() => {
   if (levelPill.value) return levelPill.value.title
@@ -396,7 +430,11 @@ const timer = computed(() => {
 
 // Campaign areas and towns only, while the route is awake and has steps left
 // (the Epilogue still shows it, finished). Maps, hideouts and the lab hide it.
-const dockShow = computed(() => !s.value.asleep && areaAct.value != null && (current.value != null || areaAct.value === 11))
+const dockShow = computed(() => !s.value.asleep && (
+  (areaAct.value != null && (current.value != null || areaAct.value === 11)) ||
+  // PoE 2's route still loading or failed, last seen in a campaign zone: the
+  // icon stays, with grey rows or Try again (pick C1). Maps and hideouts don't.
+  (routeLoad.value !== 'ok' && /^[GP]\d/i.test(s.value.areaId ?? ''))))
 // Ticks only while the card is open, or the icon shows a pinned time.
 onUnmounted(tickWhile(() => cardShown.value || (dockShow.value && pinsTick(props.config.pins)), () => { now.value = Date.now() }, 1000))
 const dockTone = computed(() => {
@@ -629,11 +667,7 @@ function startLog () {
   })
 }
 if (game.value) startLog()
-else {
-  loadCampaignGame(gameId)
-    .then(g => { game.value = g; startLog() })
-    .catch(e => { console.warn('[campaign] could not load the PoE 2 route', e) })
-}
+else loadRoute()
 
 const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
   const parsed = parseHotkeyTarget(e.target)
@@ -668,16 +702,33 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-.pill {
-  font-family: var(--w-num);
-  font-size: var(--w-fs-xs);
-  padding: 0 7px;
-  border-radius: var(--w-r-pill);
-  line-height: calc(17px * var(--w-text-scale, 1));
+/* The XP chip: the app's square chip with a dot in the band's colour (pick C4). */
+.xpChip { --band: var(--w-up); display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; font-family: var(--w-num); color: var(--w-fg); cursor: help; }
+.xpChip[data-band="edge"] { --band: var(--w-warn); }
+.xpChip[data-band="penalty"] { --band: var(--w-down); color: var(--w-down); }
+.xpDot { width: 6px; height: 6px; border-radius: 50%; background: var(--band); flex: none; }
+/* The steps as a path (pick C2): a thin line joins the markers. */
+.rail { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.rail::before { content: ''; position: absolute; left: 4.5px; top: 8px; bottom: 8px; width: 1px; background: var(--w-line); }
+.mk { position: relative; z-index: 1; flex: none; width: 10px; height: 1.4em; display: inline-flex; align-items: center; justify-content: center; }
+.tick { font-size: calc(9px * var(--w-text-scale, 1)); color: var(--w-accent); background: var(--w-panel); }
+.diamond { width: 7px; height: 7px; transform: rotate(45deg); background: var(--w-accent); box-shadow: 0 0 5px var(--w-accent); }
+.ring { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--w-faint); background: var(--w-panel); }
+.lvl { font-size: var(--w-fs-sm); padding-left: 6px; }
+.banner { margin: 4px calc(-1 * var(--w-pad)) 0; }
+.k {
+  font-size: var(--w-fs-caps);
+  text-transform: var(--w-caps-case);
+  letter-spacing: 0.08em;
+  color: var(--w-faint);
 }
-.pill--safe { color: var(--w-up); background: color-mix(in srgb, var(--w-up) 15%, transparent); }
-.pill--edge { color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 15%, transparent); }
-.pill--penalty { color: var(--w-down); background: color-mix(in srgb, var(--w-down) 16%, transparent); }
+.runLine { white-space: nowrap; }
+.pausedChip { color: var(--w-warn); }
+.pausedChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
+.arrowBtn { width: calc(24px * var(--w-text-scale, 1)); padding: 0; justify-content: center; }
+.keys { display: flex; align-items: center; gap: 10px; font-size: var(--w-fs-xs); white-space: nowrap; }
+.glyph { display: inline-flex; vertical-align: -2px; }
+.setKeys { margin-left: auto; cursor: pointer; }
 .actHead {
   display: flex;
   justify-content: space-between;
@@ -718,7 +769,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .next { color: var(--w-dim); }
 .done { color: var(--w-faint); font-size: var(--w-fs-sm); }
 .doneText { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--w-faint) 55%, transparent); }
-.sub { padding-left: 14px; font-size: var(--w-fs-sm); }
+.sub { padding-left: 16px; font-size: var(--w-fs-sm); }
 .callout {
   margin-top: 4px;
   padding: 4px 8px;

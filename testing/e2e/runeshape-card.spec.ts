@@ -74,3 +74,88 @@ test('PoE 2: the switch goes Passive to Always on and back', async ({ overlay })
   await icon.getByTestId('runeshape-passive').dispatchEvent('click')
   await expect(icon.getByTestId('runeshape-passive')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 })
 })
+
+// Guy saw the card's parts off-centre: step circles high and clipped, double
+// line height, legend marks off their column, a bigger "Empty.". Each part is
+// measured against the text it sits beside.
+// At the default text size and a larger one (Settings › Text size), where the
+// fixed-size circles used to fall off their line.
+for (const scale of [100, 130]) {
+test(`PoE 2: the card lines up at text size ${scale}%: step circles centred on their first line, even line height, legend marks centred, Empty. like the rest`, async ({ overlay }) => {
+  if (scale !== 100) await overlay.page.addInitScript(v => { try { localStorage.setItem('woke.textScale', v) } catch {} }, String(scale))
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET] })
+  const icon = await openCard(overlay)
+  const card = icon.locator('[data-testid="runeshape-card"]').locator('..')
+  const m = await card.evaluate((root) => {
+    const box = (el: Element) => el.getBoundingClientRect()
+    const cs = (el: Element) => getComputedStyle(el)
+    const rootBox = box(root)
+    const steps = [...root.querySelectorAll('ol > li')].map(li => {
+      const n = li.firstElementChild!
+      const text = li.children[1]!
+      // The first line of the step's text: a range over its first word.
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
+      let first: Text | null = null
+      while (walker.nextNode()) { if ((walker.currentNode as Text).data.trim()) { first = walker.currentNode as Text; break } }
+      const r = document.createRange()
+      const at = first!.data.search(/\S/)
+      r.setStart(first!, at); r.setEnd(first!, at + 1)
+      const line = r.getBoundingClientRect()
+      const nb = box(n)
+      const digit = document.createRange(); digit.selectNodeContents(n)
+      const db = digit.getBoundingClientRect()
+      return {
+        dy: Math.abs((nb.top + nb.height / 2) - (line.top + line.height / 2)),
+        digitDx: Math.abs((db.left + db.width / 2) - (nb.left + nb.width / 2)),
+        digitDy: Math.abs((db.top + db.height / 2) - (nb.top + nb.height / 2)),
+        clipped: nb.left < rootBox.left || nb.width !== nb.height
+      }
+    })
+    // The real line step: from one wrapped line's top to the next, over the font size.
+    const ratio = (el: Element) => {
+      const r = document.createRange(); r.selectNodeContents(el)
+      const tops = [...new Set([...r.getClientRects()].map(b => Math.round(b.bottom)))].sort((a, b) => a - b)
+      return tops.length > 1 ? (tops[1] - tops[0]) / parseFloat(cs(el).fontSize) : 0
+    }
+    const hint = root.querySelector('[data-testid="runeshape-card"] > span')!
+    const legend = root.querySelector('[data-testid="runeshape-legend"]')!
+    const kids = [...legend.children]
+    const marks = []
+    for (let i = 0; i < kids.length; i += 2) {
+      const mk = box(kids[i]); const tx = box(kids[i + 1])
+      marks.push({ dy: Math.abs((mk.top + mk.height / 2) - (tx.top + tx.height / 2)), gap: tx.left - mk.right })
+    }
+    const col = box(kids[0]).left
+    const empty = [...root.querySelectorAll('div')].find(d => d.textContent?.trim() === 'Empty.')!
+    const head = [...root.querySelectorAll('span')].find(s => s.textContent === 'Taking to the next Remnant')!
+    return {
+      steps,
+      hintRatio: ratio(hint),
+      stepRatio: ratio(root.querySelector('ol > li:nth-child(3) > div')!),
+      marks,
+      markColumnLeft: col,
+      legendLeft: box(legend).left,
+      emptySize: parseFloat(cs(empty).fontSize),
+      hintSize: parseFloat(cs(hint).fontSize),
+      emptyLeft: box(empty).left + parseFloat(cs(empty).paddingLeft),
+      headLeft: box(head).left
+    }
+  })
+  for (const [i, s] of m.steps.entries()) {
+    expect(s.dy, `step ${i + 1}'s circle on its first line`).toBeLessThanOrEqual(2)
+    expect(s.digitDx, `step ${i + 1}'s digit centred across`).toBeLessThanOrEqual(1.5)
+    expect(s.digitDy, `step ${i + 1}'s digit centred down`).toBeLessThanOrEqual(2)
+    expect(s.clipped, `step ${i + 1}'s circle whole`).toBe(false)
+  }
+  expect(m.hintRatio, 'intro line height').toBeLessThanOrEqual(1.5)
+  expect(m.stepRatio, 'step line height').toBeLessThanOrEqual(1.5)
+  for (const [i, mk] of m.marks.entries()) {
+    expect(mk.dy, `legend mark ${i + 1} centred on its words`).toBeLessThanOrEqual(2)
+    expect(mk.gap, `legend mark ${i + 1} clear of its words`).toBeGreaterThanOrEqual(3)
+  }
+  expect(m.markColumnLeft).toBeGreaterThanOrEqual(m.legendLeft)
+  expect(m.emptySize, 'Empty. in the same size as the intro line').toBe(m.hintSize)
+  expect(Math.abs(m.emptyLeft - m.headLeft), 'Empty. lined up with its heading').toBeLessThanOrEqual(1)
+  await overlay.snap(`expedition solver card empty ${scale}`)
+})
+}

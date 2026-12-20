@@ -46,7 +46,12 @@ export function craftTitle (recipes: readonly string[]): string {
   return recipes.map(r => `Crafting recipe: ${r}`).join('\n')
 }
 
-// "⚒ DoT 1 · Fire 2" for the chip, or '' with no recipes.
+// "DoT 1 · Fire 2": the chip's words (the card draws a hammer icon before them).
+export function craftNames (recipes: readonly string[]): string {
+  return recipes.map(shortRecipe).join(' · ')
+}
+
+// "⚒ DoT 1 · Fire 2" for plain text (the icon's pinned step), or '' with no recipes.
 export function craftChip (recipes: readonly string[]): string {
-  return recipes.length ? `⚒ ${recipes.map(shortRecipe).join(' · ')}` : ''
+  return recipes.length ? `⚒ ${craftNames(recipes)}` : ''
 }

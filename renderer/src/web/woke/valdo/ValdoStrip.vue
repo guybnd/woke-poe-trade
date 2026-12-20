@@ -51,10 +51,15 @@
         <span v-mod-tip="modTip(m)" :class="$style.text">{{ m.split('\n')[0] }}</span>
         <span v-if="m !== VOID_TEXT && !onMap(m)" :class="$style.sub" title="Not on this map: it still filters the listings">other maps</span>
         <span v-if="m === VOID_TEXT && !hasVoid" :class="$style.sub" title="This map doesn't send you to the Void; the search looks for maps without it until you change it">not on this map</span>
-        <span v-if="m === VOID_TEXT ? !!voidFilter : canSkip" :class="$style.seg" role="radiogroup" @click.stop :aria-label="`Search ${m.split('\n')[0]}`">
-          <button v-for="opt in STATES" :key="opt" type="button" role="radio" :aria-checked="stateOf(m) === opt"
-            :class="stateOf(m) === opt && $style[`on_${opt}`]" :data-state="opt" :title="stateTitle(m, opt)"
-            @click="setState(m, opt)">{{ STATE_LABEL[opt] }}</button>
+        <!-- The switch shows on the hovered or focused row only; its space is always held, so nothing
+             moves. At rest the slot shows a quiet Has or Not word, or nothing for Any. -->
+        <span v-if="m === VOID_TEXT ? !!voidFilter : canSkip" :class="$style.slot">
+          <span v-if="stateOf(m) !== 'any'" :class="[$style.quiet, $style[`quiet_${stateOf(m)}`]]" aria-hidden="true" data-valdo-quiet>{{ STATE_LABEL[stateOf(m)] }}</span>
+          <span :class="$style.seg" role="radiogroup" @click.stop :aria-label="`Search ${m.split('\n')[0]}`">
+            <button v-for="opt in STATES" :key="opt" type="button" role="radio" :aria-checked="stateOf(m) === opt"
+              :class="stateOf(m) === opt && $style[`on_${opt}`]" :data-state="opt" :title="stateTitle(m, opt)"
+              @click="setState(m, opt)">{{ STATE_LABEL[opt] }}</button>
+          </span>
         </span>
       </div>
       <!-- Any other Valdo mod, from the ones met so far (on your maps and the listings loaded). -->
@@ -393,7 +398,14 @@ const headline = computed(() => {
 .text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .has .text { color: var(--w-up); }
 .not .text { color: var(--w-down); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--w-down) 50%, transparent); }
-.seg { flex: none; display: inline-flex; border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); overflow: hidden; }
+.slot { flex: none; position: relative; display: inline-flex; }
+/* Held in the layout at rest (opacity, not display), shown on the hovered or focused row. */
+.seg { flex: none; display: inline-flex; border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); overflow: hidden; opacity: 0; }
+.mod:hover .seg, .mod:focus-within .seg { opacity: 1; }
+.quiet { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 4px; font-size: var(--w-fs-xs); color: var(--w-dim); pointer-events: none; }
+.mod:hover .quiet, .mod:focus-within .quiet { visibility: hidden; }
+.quiet_has { color: var(--w-up); }
+.quiet_not { color: var(--w-down); }
 .seg button { padding: 0 6px; font-size: var(--w-fs-xs); color: var(--w-dim); border-left: 1px solid var(--w-line); }
 .seg button:first-child { border-left: 0; }
 .seg button:hover { background: var(--w-chip-ground); }

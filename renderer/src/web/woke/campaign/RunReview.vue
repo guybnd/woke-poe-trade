@@ -7,8 +7,14 @@
       <span>Run <span class="w-num">{{ total != null ? formatClock(total) : '—' }}</span></span>
     </div>
 
-    <div v-if="state === 'loading'" class="w-faint" :class="$style.pad">Loading…</div>
-    <div v-else-if="state === 'rebuilding'" class="w-faint" :class="$style.pad">Reading Client.txt for this run…</div>
+    <!-- Grey bars where the acts will be, so nothing jumps when they land (pick R3). -->
+    <div v-if="state === 'loading' || state === 'rebuilding'" :class="$style.strips" aria-busy="true"
+      :aria-label="state === 'rebuilding' ? 'Reading Client.txt for this run' : 'Loading'" :title="state === 'rebuilding' ? 'Reading Client.txt for this run' : undefined" data-testid="run-review-loading">
+      <div v-for="i in placeholderActs" :key="i" :class="$style.stripRow">
+        <span /><span :class="$style.skelBar" :style="{ width: `${100 - ((i * 13) % 30)}%` }" /><span />
+      </div>
+      <div :class="$style.hoverLine">&nbsp;</div>
+    </div>
     <WEmpty v-else-if="state === 'none'" icon="fas fa-route">{{ noneText }}</WEmpty>
 
     <template v-if="state === 'ready'">
@@ -31,7 +37,8 @@
             <span v-if="hover.level != null">lv {{ hover.level }}</span>
             <span v-if="hover.deaths" :class="$style.dead" :title="deathsTitle(hover.deaths)"><i class="fas fa-skull" aria-hidden="true" /> <span class="w-num">{{ hover.deaths }}</span></span>
           </template>
-          <i v-else class="fas fa-mouse-pointer" :class="$style.idle" aria-hidden="true" />
+          <!-- Nothing pointed at: a faint pointer and the run's own totals (pick R3). -->
+          <template v-else><i class="fas fa-mouse-pointer" :class="$style.idle" aria-hidden="true" /><span>{{ idleLine }}</span></template>
         </div>
       </div>
 
@@ -110,7 +117,7 @@ import WEmpty from '../ui/WEmpty.vue'
 import WSegmented from '../ui/WSegmented.vue'
 import { POE1_TIMELINE, formatDelta, runRules as R } from './run-timer'
 import type { CampaignRun } from './run-timer'
-import { deathCount, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
+import { deathCount, idleSummary, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
 import type { RunTimeline, StepRow, ZoneSum, ZoneVisit } from './run-timeline'
 import { loadTimeline, rebuildFromLog, timelineMissing } from './run-timeline-store'
 
@@ -180,6 +187,9 @@ watch(() => props.liveRev, () => {
   }
 })
 
+// As many placeholder bars as the run is likely to have: the comparison run's acts.
+const placeholderActs = computed(() => Math.min(10, Math.max(2, (props.cmp ?? props.run).splits.length || props.run.act || 3)))
+const idleLine = computed(() => idleSummary(visits.value, deaths.value))
 const who = computed(() => [props.run.className || 'Unknown', props.run.level].filter(x => x != null).join(' '))
 const date = computed(() => new Date(props.run.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
 const total = computed(() => props.nowMs ?? R.value.runTotal(props.run) ?? (props.run.splits.length ? props.run.splits[props.run.splits.length - 1].totalMs : props.run.elapsedMs))
@@ -273,6 +283,13 @@ const chart = computed(() => {
 .deathBlock { box-shadow: inset 0 -2px 0 var(--w-down); }
 .block.on { background: var(--w-accent); }
 .stripTime { color: var(--w-dim); }
+.skelBar {
+  height: 9px; border-radius: var(--w-r-sm);
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
+  background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skelBar { animation: none; } }
 .hoverLine { font-size: var(--w-fs-xs); color: var(--w-dim); min-height: 1.4em; padding-top: 2px; display: flex; align-items: center; gap: 8px; }
 .idle { color: var(--w-faint); opacity: 0.6; font-size: 0.9em; }
 .chart { display: block; width: 100%; height: auto; padding: 6px var(--w-pad) 0; box-sizing: border-box; }

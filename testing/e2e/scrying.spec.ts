@@ -72,23 +72,29 @@ test('Scrying ranks maps by card value, and Price orbs shows the orb and its pay
   // A map with no priced card isn't worth scrying.
   await expect(panel.getByText('Worth scrying', { exact: true })).toBeVisible()
   expect(searches).toEqual([])
-  await expect(detail.locator('[data-qa="scry-orb"]')).toContainText('?')
+  // An unpriced orb: its Price button sits in the Orb cell, Pays back a faint dot.
+  await expect(detail.locator('[data-qa="scry-pays"]')).toHaveText('·')
+  await expect(panel.locator('[data-qa="scry-high"]')).toHaveCount(0)
 
-  // Price this orb: one search, for Necropolis's orb.
-  await detail.getByText('Price this orb').click()
+  // Price: one search, for Necropolis's orb.
+  await detail.locator('[data-qa="scry-orb-price"]').click()
   await expect(detail.locator('[data-qa="scry-orb"]')).toContainText('150', SLOW)
   expect(searches).toHaveLength(1)
   expect(searches[0].query.type).toEqual({ discriminator: 'scrying_orb', option: '2279' })
   expect(searches[0].query.status.option).toBe('securable')
   await expect(detail).toContainText(/Pays back\s*\d+ maps?/)
-  await expect(rows.nth(1)).toContainText('orb pays back in')
+  await expect(rows.nth(1).locator('[data-qa="scry-payback"]')).toHaveText(/^\d+ maps?$|^never$/)
   // Price orbs looks up the rest of the top maps.
   await panel.locator('[data-qa="scry-price-orbs"]').click()
-  await expect(rows.first()).toContainText('orb pays back in', { timeout: 30_000 })
+  await expect(rows.first().locator('[data-qa="scry-payback"]')).toBeVisible({ timeout: 30_000 })
   await overlay.snap('scrying ranked with an orb priced')
 
   // The map you run comes off the gain, and leaves the list.
   await expect(rows.filter({ hasText: /^Cage/ })).toHaveCount(1)
+  // Your map is the pinned first row, still changeable there.
+  await expect(panel.locator('[data-qa="scry-yours"]')).toBeVisible()
   await panel.locator('select[data-qa="scry-from"]').selectOption('Cage Map')
   await expect(rows.filter({ hasText: /^Cage/ })).toHaveCount(0)
+  // Cards per map is a chip with a number menu.
+  await expect(panel.locator('[data-qa="scry-cards"]')).toHaveText(/3 cards/)
 })

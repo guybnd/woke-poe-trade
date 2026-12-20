@@ -1,15 +1,25 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <DockItem :menu="dockMenu" id="challenges" title="Challenges" :show="config.dockIcon === true"
-      :badge="summaryFresh ? `${config.summary!.done}/${config.summary!.total}` : null" :wm-id="config.wmId" card-width="20rem">
+      :badge="summaryFresh ? config.summary!.done : null" :wm-id="config.wmId" card-width="20rem">
       <template #card>
-        <div v-if="config.summary && !summaryFresh" class="text-xs" style="padding: 6px var(--w-pad); color: var(--w-warn);">A new league started. Open the guide to see its challenges.</div>
-        <div v-else-if="config.summary" style="padding: 6px var(--w-pad);">
-          <div class="flex justify-between w-dim text-xs mb-1">
-            <span>Next up</span><span>from when you last opened it</span>
+        <div v-if="config.summary && !summaryFresh" :class="$style.cardHead" title="A new league started: open the guide to see its challenges" data-challenges-new-league>
+          <span :class="$style.cardKey">{{ newLeague }}</span><WChip>0</WChip>
+        </div>
+        <div v-else-if="config.summary" style="padding-bottom: 4px;">
+          <div :class="$style.cardHead">
+            <span :class="$style.cardKey">Next</span>
+            <WChip v-if="config.lastSynced" :title="`Synced from your profile ${agoPhrase(config.lastSynced)}. The list is from when you last opened the guide.`">
+              <i class="fas fa-sync-alt" /> {{ agoPhrase(config.lastSynced) }}
+            </WChip>
           </div>
-          <div v-for="c in config.summary.next" :key="c.n" class="w-trunc">{{ c.n }} {{ c.name }}</div>
-          <div v-if="!config.summary.next.length">All {{ config.summary.total }} done.</div>
+          <div v-for="c in config.summary.next" :key="c.n" :class="[$style.cardRow, { [$style.started]: partDone(c) != null }]">
+            <span :class="$style.tick"><i class="far fa-circle" /></span>
+            <span class="w-trunc flex-1">{{ c.n }} {{ c.name }}</span>
+            <span v-if="c.need != null" class="w-num text-xs" :class="partDone(c) != null ? $style.countOn : 'w-dim'">{{ c.have }}/{{ c.need }}</span>
+            <i v-if="partDone(c) != null" :class="$style.part" :style="{ width: `${partDone(c)! * 100}%` }" />
+          </div>
+          <div v-if="!config.summary.next.length" style="padding: 2px var(--w-pad);">All {{ config.summary.total }} done.</div>
         </div>
         <div v-else class="w-dim text-xs" style="padding: 6px var(--w-pad);">Open the guide once to see your next challenges.</div>
       </template>
@@ -17,33 +27,49 @@
     <WPanel size-key="guide" :title="config.wmTitle || 'Challenges'" :scroll="false" max-height="none"
       width="70vw" height="85vh" :hotkey="config.hotkey" :busy="syncing">
       <template #actions>
-        <span v-if="rows.length" class="w-num text-xs whitespace-nowrap mr-1">{{ summary.done }} / {{ summary.total }}</span>
-        <WButton v-if="summary.next.length" class="mr-1" :title="`Go to ${summary.next[0].name}`" @click="goTo(firstOpenAnchor)">
-          Next: {{ summary.next[0].n }} {{ summary.next[0].name }}
-        </WButton>
+        <span v-if="rows.length" :class="$style.progress" class="mr-1" data-challenges-progress>
+          <span class="w-num text-xs">{{ summary.done }}</span>
+          <span :class="$style.pbar" :title="`${summary.done} of ${summary.total} done`">
+            <i :class="$style.pfill" :style="{ width: `${summary.done / summary.total * 100}%` }" />
+            <b v-for="n in notches" :key="n" :class="[$style.notch, { [$style.notchOn]: summary.done >= n }]"
+              :style="{ left: `${n / summary.total * 100}%` }" :title="rewardTip(n, summary.done)" />
+          </span>
+          <span class="w-num w-faint text-xs">{{ summary.total }}</span>
+        </span>
         <button class="w-icon-btn mr-1" :disabled="syncing" :title="syncTitle" @click="sync"><i class="fas fa-sync-alt" /></button>
         <button class="w-icon-btn" title="Open in your browser" @click="openExternal"><i class="fas fa-external-link-alt" /></button>
       </template>
       <template v-if="problem" #banner>
-        <WBanner tone="warn">{{ problem }}</WBanner>
+        <WBanner tone="warn" :title="problemTitle" data-challenges-problem>{{ problem }}
+          <template v-if="problemKind !== 'account'" #actions>
+            <WButton size="sm" icon="fas fa-redo" :disabled="syncing" @click="sync">Try again</WButton>
+            <button v-if="problemKind === 'private'" class="w-icon-btn" title="Open your privacy settings on pathofexile.com" @click="openPrivacy">
+              <i class="fas fa-external-link-alt" />
+            </button>
+          </template>
+        </WBanner>
       </template>
       <div class="flex w-full h-full min-h-0">
         <div :class="$style.list" class="pointer-events-auto">
           <div :class="$style.filter">
             <WField v-model="filter" placeholder="Filter challenges" />
-            <button class="w-icon-btn" :class="{ 'w-icon-btn--on': hideDone }" :title="hideDone ? 'Show finished' : 'Hide finished'" @click="hideDone = !hideDone">
-              <i class="fas fa-check" />
-            </button>
+            <WChip clickable :active="hideDone" :aria-pressed="hideDone" :title="hideDone ? 'Show finished' : 'Hide finished'" data-challenges-hide-done @click="hideDone = !hideDone">
+              <i class="fas fa-check" /> Done {{ summary.done }}
+            </WChip>
           </div>
           <div class="w-scroll flex-1 min-h-0">
-            <div v-for="r in shown" :key="r.n" :class="[$style.row, { [$style.done]: r.done, [$style.at]: at === r.anchor }]" @click="goTo(r.anchor)">
+            <div v-for="r in shown" :key="r.n"
+              :class="[$style.row, { [$style.done]: r.done, [$style.at]: at === r.anchor, [$style.next]: r === nextRow, [$style.started]: partDone(r) != null }]"
+              :title="r === nextRow ? 'Next challenge' : undefined" :data-challenge-next="r === nextRow ? '' : undefined" @click="goTo(r.anchor)">
               <button :class="$style.tick" :title="r.done ? 'Mark as not done' : 'Mark as done'" @click.stop="toggle(r.n)">
-                <i :class="r.done ? 'fas fa-check' : 'far fa-circle'" />
+                <span v-if="r === nextRow" :class="$style.diamond" aria-hidden="true" />
+                <i v-else :class="r.done ? 'fas fa-check' : 'far fa-circle'" />
               </button>
               <span class="w-trunc flex-1">{{ r.n }} {{ r.name }}</span>
-              <span v-if="r.need != null && !r.done" class="w-dim w-num text-xs">{{ r.have }}/{{ r.need }}</span>
+              <span v-if="r.need != null && !r.done" class="w-num text-xs" :class="partDone(r) != null ? $style.countOn : 'w-dim'">{{ r.have }}/{{ r.need }}</span>
+              <i v-if="partDone(r) != null" :class="$style.part" :style="{ width: `${partDone(r)! * 100}%` }" />
             </div>
-            <div v-if="!rows.length" class="w-dim text-xs" style="padding: 6px var(--w-pad);">Loading the guide…</div>
+            <WSkeleton v-if="!rows.length" :rows="8" :value="false" />
             <WNoMatch v-else-if="!shown.length && filterMisses" :query="filter" @clear="filter = ''" />
             <div v-else-if="!shown.length" class="w-dim text-xs" style="padding: 6px var(--w-pad);">{{ hideDone ? 'The matches are done (hidden).' : 'No challenges match.' }}</div>
           </div>
@@ -74,13 +100,14 @@ import { useLeagues } from '@/web/background/Leagues'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
-import { WBanner, WButton, WField, WPanel } from '../ui'
+import { WBanner, WButton, WChip, WField, WPanel, WSkeleton } from '../ui'
+import { agoPhrase } from '../ui/format'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
 import {
-  READ_GUIDE_JS, READ_PROFILE_JS, guideSkinCss, guideUrl, matchesFilter, mergeProgress, parseHotkeyTarget,
-  profileUrl, readProfile, scrollToJs, summarize, tickJs, toggleTickJs
+  READ_GUIDE_JS, READ_PROFILE_JS, guideSkinCss, guideUrl, matchesFilter, mergeProgress, parseHotkeyTarget, partDone,
+  profileUrl, readProfile, rewardNotches, rewardTip, scrollToJs, summarize, tickJs, toggleTickJs
 } from './widget'
 import type { GuideRow, ProfilePage, ProfileRow } from './widget'
 
@@ -119,6 +146,18 @@ const profile = shallowRef<ProfileRow[] | null>(null)
 const syncing = shallowRef(false)
 const profileSrc = shallowRef('')
 const problem = shallowRef<string | null>(null)
+// Which problem: all but a missing account name get Try again; a private
+// profile also gets the way to its privacy settings.
+type ProblemKind = 'account' | 'not-found' | 'private' | 'failed' | 'mismatch'
+const problemKind = shallowRef<ProblemKind | null>(null)
+const problemTitle = shallowRef<string | undefined>(undefined)
+function setProblem (kind: ProblemKind | null, text: string | null = null, title?: string) {
+  problemKind.value = kind
+  problem.value = text
+  problemTitle.value = title
+}
+const NO_ACCOUNT = 'Set your account name in Settings under Challenge guide to sync. Manual ticks still work.'
+const PRIVACY_URL = 'https://www.pathofexile.com/my-account/privacy'
 const filter = shallowRef('')
 const hideDone = shallowRef(false)
 const at = shallowRef<string | null>(null)
@@ -127,10 +166,17 @@ let ticksPending = false
 const merged = computed(() => mergeProgress(guide.value, profile.value))
 const rows = computed(() => merged.value.rows)
 const summary = computed(() => summarize(rows.value))
-const shown = computed(() => rows.value.filter(r => matchesFilter(r, filter.value) && !(hideDone.value && r.done)))
+// The next challenge leads the list, lit; a click on it goes there in the guide.
+const nextRow = computed(() => rows.value.find(r => !r.done) ?? null)
+const shown = computed(() => {
+  const list = rows.value.filter(r => matchesFilter(r, filter.value) && !(hideDone.value && r.done))
+  const next = nextRow.value
+  const i = next ? list.indexOf(next) : -1
+  return i > 0 ? [next!, ...list.slice(0, i), ...list.slice(i + 1)] : list
+})
+const notches = computed(() => rewardNotches(summary.value.total))
 // The filter itself finds nothing (not just done ones hidden): the no-match line.
 const filterMisses = computed(() => !!filter.value.trim() && !rows.value.some(r => matchesFilter(r, filter.value)))
-const firstOpenAnchor = computed(() => rows.value.find(r => !r.done)?.anchor ?? '')
 const syncTitle = computed(() => {
   const when = props.config.lastSynced
   return when ? `Sync from your profile (last ${new Date(when).toLocaleTimeString()})` : 'Sync from your profile'
@@ -170,7 +216,7 @@ function applyTicks () {
   if (!ticksPending || !el || !guide.value.length) return
   ticksPending = false
   if (profile.value && !merged.value.matched) {
-    problem.value = "Your profile's challenges don't match this guide. It may be for another league."
+    setProblem('mismatch', "Your profile's challenges don't match this guide. It may be for another league.")
     return
   }
   for (const n of merged.value.toTick) el.executeJavaScript(tickJs(n)).catch(() => {})
@@ -188,6 +234,8 @@ function challengeLeague (id: string | undefined | null): string | null {
   if (!id || /^Standard$|\(PL\d+\)/i.test(id) || /^(Hardcore|SSF Standard|SSF Hardcore|Ruthless)$/i.test(id)) return null
   return id.replace(/^(Hardcore |HC |SSF |Ruthless )+/i, '').trim() || null
 }
+// A new league's name for the icon's card, before the guide is opened in it.
+const newLeague = computed(() => challengeLeague(leagues.selectedId.value) ?? leagues.selectedId.value ?? 'New league')
 const summaryFresh = computed(() => {
   if (!props.config.summary) return false
   const was = challengeLeague(props.config.summaryLeague)
@@ -201,18 +249,18 @@ async function sync () {
   if (syncing.value || !Host.isElectron) return
   const account = AppConfig().accountName.trim()
   if (!account) {
-    problem.value = 'Set your account name in Settings under Challenge guide to sync. Manual ticks still work.'
+    setProblem('account', NO_ACCOUNT)
     return
   }
-  problem.value = null
+  setProblem(null)
   profileSrc.value = profileUrl(account)
   syncing.value = true
   try {
     await nextTick()
     const result = await readProfilePage()
-    if (result === 'not-found') problem.value = `No profile found for ${account}. Check the account name in Settings.`
-    else if (result === 'private') problem.value = 'No challenges visible on your profile. It may be private: public profiles are needed to sync.'
-    else if (result === 'failed') problem.value = "Couldn't read your profile. Try Sync again."
+    if (result === 'not-found') setProblem('not-found', `No profile found for ${account}. Check the account name in Settings.`)
+    else if (result === 'private') setProblem('private', 'Profile challenges may be private', 'No challenges visible on your profile. It may be private: public profiles are needed to sync.')
+    else if (result === 'failed') setProblem('failed', "Couldn't read your profile")
     else {
       profile.value = result
       props.config.lastSynced = Date.now()
@@ -248,7 +296,7 @@ watch(onScreen, (yes) => {
   const last = props.config.lastSynced ?? 0
   if (!profile.value || Date.now() - last > RESYNC_MS) {
     if (AppConfig().accountName.trim()) sync()
-    else problem.value = 'Set your account name in Settings under Challenge guide to sync. Manual ticks still work.'
+    else setProblem('account', NO_ACCOUNT)
   }
 }, { immediate: true })
 
@@ -262,6 +310,10 @@ function toggle (n: number) {
   guideEl.value?.executeJavaScript(toggleTickJs(n))
     .then(() => readGuide())
     .catch(() => {})
+}
+
+function openPrivacy () {
+  window.open(PRIVACY_URL)
 }
 
 function openExternal () {
@@ -321,6 +373,21 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .row { display: flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; cursor: pointer; }
 .row:hover { background: var(--w-panel-3); }
 .at { background: var(--w-accent-soft); }
+.next { background: var(--w-accent-soft); box-shadow: inset 2px 0 0 var(--w-accent); }
+.diamond { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); background: var(--w-accent); }
+.row, .cardRow { position: relative; }
+.started { padding-bottom: 6px; }
+.part { position: absolute; left: 6px; bottom: 1px; height: 3px; max-width: calc(100% - 14px); border-radius: 2px; background: var(--w-accent); }
+.countOn { color: var(--w-fg); }
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px var(--w-pad) 4px; }
+.cardKey { color: var(--w-dim); font-size: var(--w-fs-sm); }
+.cardRow { display: flex; align-items: center; gap: 6px; padding: 2px var(--w-pad) 2px 6px; }
+.progress { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pbar { position: relative; width: 6rem; height: 4px; border-radius: 2px; background: var(--w-panel-3); }
+.pfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--w-accent); }
+.notch { position: absolute; top: -4px; width: 7px; height: 12px; margin-left: -3px; cursor: default; }
+.notch::after { content: ''; position: absolute; left: 3px; top: 2px; width: 1px; height: 8px; background: var(--w-faint); }
+.notchOn::after { background: var(--w-panel-2); }
 .done { color: var(--w-dim); }
 .tick { width: 1.2rem; flex: none; color: var(--w-dim); font-size: .8em; }
 .done .tick { color: var(--w-accent); }

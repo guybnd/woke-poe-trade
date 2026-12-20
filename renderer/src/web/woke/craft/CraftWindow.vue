@@ -235,9 +235,9 @@
         <div :class="$style.main">
 
           <div :class="$style.tabRow">
-            <WTabs v-model="tab" :options="tabs" data-craft-tabs />
+            <WTabs v-if="!stacked" v-model="tab" :options="tabs" data-craft-tabs />
               <!-- Search and its filters in one box (Guy, 17 Dec, pick A); each side's heading shows its slots. -->
-              <div v-if="tab === 'mods'" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
+              <div v-if="tab === 'mods' && !stacked" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
                 <i class="fas fa-search" :class="$style.searchIcon" />
                 <input v-model="modQuery" :class="$style.searchInput" placeholder="Search mods or essences…" data-craft-mod-search>
                 <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="[$style.inChip, { on: filter === f.value }]" :data-craft-filter="f.value" @click="filter = f.value">{{ f.label }}</button>
@@ -249,7 +249,7 @@
           </div>
 
           <!-- One stacked list: Implicits, Prefixes, Suffixes, Socketed. Each source of mods folds; the held currency lights what it touches. -->
-          <template v-if="tab === 'mods'">
+          <template v-if="showMods">
 
             <!-- Implicits: the base's lines, its corruption, and what a Vaal Orb can do -->
             <!-- Nothing to show: one quiet line that doesn't fold (Guy, 19 Dec). -->
@@ -261,7 +261,7 @@
               <div v-if="implicitOn.length" :class="$style.implicitLines" data-craft-implicit-on>
                 <span v-for="(l, j) in implicitOn" :key="j" class="block"><CraftText :text="l" /></span>
               </div>
-              <section v-if="enchants.length && !item.corrupted && !corruptHeld" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
+              <section v-if="enchants.length && !item.corrupted && !corruptHeld && !stacked" :class="[$style.group, isShut('imp|ench') && $style.shut]" data-craft-enchants>
                 <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)" data-craft-fold @click="flip('imp|ench')"><span :class="$style.fold"><WFoldCaret :open="!isShut('imp|ench')" /></span><b>Corruption enchantments</b><span :class="$style.count">{{ enchants.length }}</span><span :class="$style.headNote">from a Vaal Orb · each {{ pct(1 / enchants.length) }}</span></div>
                 <div v-for="e in enchants" :key="e" :class="$style.row" data-craft-enchant>
                   <span /><span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">Vaal</span>
@@ -432,33 +432,9 @@
               </div>
             </div>
 
-            <!-- PoE 2: what the sockets can hold -->
-            <div v-if="game === 'poe2' && item.sockets && !focusOn" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
-              <div :class="$style.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="$style.use">{{ item.sockets - freeRuneSockets }}/{{ item.sockets }}</span></div>
-              <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
-              <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, isShut(`r|${g.id}`) && $style.shut]" data-craft-rune-group>
-                <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`r|${g.id}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`r|${g.id}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
-                <div :class="$style.runeGrid">
-                <div
-                  v-for="r in g.runes" :key="r.name"
-                  :class="$style.runeRow"
-                  data-craft-rune
-                  @mouseenter="hoverRune = r"
-                  @mouseleave="hoverRune = null">
-                  <WIcon :item="r.name" size="md" fallback="fas fa-gem" title="" />
-                  <span v-item-tip="{ name: r.name }" class="w-trunc">{{ r.name }}</span>
-                  <span :class="$style.wrap">
-                    <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
-                    <span v-if="runeNote(r)" class="block w-accent" :class="$style.small">{{ runeNote(r) }}</span>
-                  </span>
-                  <button class="w-btn" :disabled="!freeRuneSockets || item.corrupted" data-craft-socket @click="putRune(r)">Socket it</button>
-                </div>
-                </div>
-              </section>
-            </div>
           </template>
           <!-- Divine Orb: each number's place in its range, and what a reroll does to the totals -->
-          <template v-else-if="tab === 'rolls'">
+          <template v-if="showRolls">
             <table v-if="divineStats.length" :class="$style.divine" data-craft-divine>
               <thead><tr><th /><th>Now</th><th>Worst</th><th>Typical</th><th>Best</th><th>Upgrade chance <i :class="$style.help" title="Chance one Divine raises this above what it is now. Worst and best: every number at its low or high end; typical: the middle of 600 Divines.">?</i></th></tr></thead>
               <tbody>
@@ -487,6 +463,57 @@
               <div v-if="!rolls.length" class="w-dim" :class="$style.small">No numbers a Divine Orb can change.</div>
             </section>
           </template>
+          <template v-if="showMods">
+            <!-- PoE 2: what the sockets can hold -->
+            <div v-if="game === 'poe2' && item.sockets && !focusOn" :class="[$style.side, isShut('sock') && $style.shut]" data-craft-socketed>
+              <div :class="$style.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="$style.use">{{ item.sockets - freeRuneSockets }}/{{ item.sockets }}</span></div>
+              <div class="w-dim" :class="$style.small">{{ runeHead }}</div>
+              <section v-for="g in runeGroups" :key="g.id" :class="[$style.group, isShut(`r|${g.id}`) && $style.shut]" :data-craft-rune-group="g.id">
+                <div :class="$style.groupHead" style="--tone: #8fd8ff" data-craft-fold @click="flip(`r|${g.id}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`r|${g.id}`)" /></span><b>{{ g.title }}</b><span :class="$style.count">{{ g.runes.length }}</span><span v-if="g.sub" :class="$style.headNote">{{ g.sub }}</span></div>
+                <div :class="$style.runeGrid">
+                <div
+                  v-for="r in g.runes" :key="r.name"
+                  :class="$style.runeRow"
+                  data-craft-rune
+                  @mouseenter="hoverRune = r"
+                  @mouseleave="hoverRune = null">
+                  <WIcon :item="r.name" size="md" fallback="fas fa-gem" title="" />
+                  <span v-item-tip="{ name: r.name }" class="w-trunc">{{ r.name }}</span>
+                  <span :class="$style.wrap">
+                    <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
+                    <span v-if="runeNote(r)" class="block w-accent" :class="$style.small">{{ runeNote(r) }}</span>
+                  </span>
+                  <button class="w-btn" :disabled="!freeRuneSockets || item.corrupted" data-craft-socket @click="putRune(r)">Socket it</button>
+                </div>
+                </div>
+              </section>
+            </div>
+          </template>
+          <!-- A unique in one view (Guy, 20 Dec, pick A): Implicits, Rolls, Socketed, then what corrupting it can do
+               (hidden while a corrupting orb is held: its own list shows under it). -->
+          <div v-if="stacked && corruptBlocks.length && !corruptHeld" :class="[$style.side, isShut('vaal') && $style.shut]" data-craft-unique-vaal>
+            <div :class="$style.sideHead" data-craft-fold @click="flip('vaal')"><span><span :class="$style.fold"><WFoldCaret :open="!isShut('vaal')" /></span>Corruption</span><span :class="$style.use">{{ item.corrupted ? 'Corrupted' : '' }}</span></div>
+            <div v-if="!corruptBlocks.some(b => b.outcomes.length)" class="w-dim" :class="$style.small" data-craft-vaal-none>{{ corruptBlocks[0].note }}</div>
+            <section v-for="b in corruptBlocks.filter(x => x.outcomes.length)" :key="b.id" :class="[$style.group, isShut(`vc|${b.id}`) && $style.shut]" :data-craft-vaal-block="b.id">
+              <div :class="$style.groupHead" style="--tone: var(--w-mod-corrupted)" data-craft-fold @click="flip(`vc|${b.id}`)">
+                <span :class="$style.fold"><WFoldCaret :open="!isShut(`vc|${b.id}`)" /></span>
+                <span v-item-tip="{ name: b.currency }" :class="$style.vaalHead"><WIcon :item="b.currency" size="sm" fallback="fas fa-circle" title="" /><b>{{ b.currency }}</b></span>
+                <span :class="$style.count">{{ b.outcomes.length }}</span>
+                <span :class="$style.headNote">{{ b.note }}</span>
+              </div>
+              <div v-for="o in b.outcomes" :key="o.id" :class="$style.rowWrap" :data-craft-vaal-outcome="o.id">
+                <div :class="$style.row" @click="o.list && toggle(`vu|${b.id}|${o.id}`)">
+                  <span><WFoldCaret v-if="o.list" :open="!!open[`vu|${b.id}|${o.id}`]" /></span>
+                  <span :class="[$style.badge, $style.chip]" style="--tone: var(--w-mod-corrupted)">{{ OUTCOME_WORD[o.id] ?? b.badge }}</span>
+                  <span :class="$style.rowText">{{ o.label }}<span v-if="o.list" class="w-dim" :class="$style.small"> {{ o.list.length }} · each {{ pct(1 / o.list.length) }}</span></span>
+                  <span />
+                </div>
+                <div v-if="o.list && open[`vu|${b.id}|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
+                  <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span /></div>
+                </div>
+              </div>
+            </section>
+          </div>
           <CraftHeld v-if="held && action" :name="action.name" />
           <Teleport to="body">
             <div v-if="fx" :key="fx.key" :class="$style.slam" :style="{ left: `${fx.x}px`, top: `${fx.y}px` }">
@@ -543,6 +570,7 @@ import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
 import type { ItemMod } from './item'
 import type { Rune, RuneGroup } from './poe2/runes'
+import { craftOnly } from './rune-craft-only'
 import CraftItemCard, { type CardPreview } from './CraftItemCard.vue'
 import CraftText from './CraftText.vue'
 import CraftSetup from './CraftSetup.vue'
@@ -589,7 +617,7 @@ const open = ref<Record<string, boolean>>({})
 // Folded sections, by key; kept while the app runs.
 const shut = foldState
 // The extra sources (essences, bones, rune pools, Bloodforged, enchantments) start folded.
-const foldedFirst = (k: string) => /^(?:x\||b\||p\||imp\|ench$|log$)/.test(k)
+const foldedFirst = (k: string) => /^(?:x\||b\||p\||imp\|ench$|log$|r\|craftonly$)/.test(k)
 const isShut = (k: string) => shut[k] ?? foldedFirst(k)
 function flip (k: string) { shut[k] = !isShut(k) }
 const hover = shallowRef<ModRow | null>(null)
@@ -694,8 +722,8 @@ function begin (start: SimItem, label: string, note: string) {
   essence.value = null
   well.value = null
   open.value = {}
-  // A unique has no mod list: it opens on its rolls.
-  tab.value = start.rarity === 'unique' ? 'rolls' : 'mods'
+  // A unique shows everything in one view; a rare opens on its mods.
+  tab.value = 'mods'
   held.value = false
   menu.value = null
 }
@@ -1324,7 +1352,14 @@ const GROUPS: Array<[RuneGroup, string, string]> = [
   ['core', 'Soul cores', ''],
   ['other', 'Idols and others', '']
 ]
-const runeGroups = computed(() => GROUPS.map(([id, title, sub]) => ({ id, title, sub, runes: runes.value.filter(r => r.group === id) })).filter(g => g.runes.length))
+// On a unique, runes that only change crafting fold away at the end (Guy, 20 Dec, pick B).
+const runeGroups = computed(() => {
+  const away = stacked.value ? runes.value.filter(craftOnly) : []
+  const kept = runes.value.filter(r => !away.includes(r))
+  const out: Array<{ id: string, title: string, sub: string, runes: Rune[] }> = GROUPS.map(([id, title, sub]) => ({ id, title, sub, runes: kept.filter(r => r.group === id) }))
+  if (away.length) out.push({ id: 'craftonly', title: 'Only matter when crafting', sub: 'no use on a unique', runes: away })
+  return out.filter(g => g.runes.length)
+})
 const runeHead = computed(() => {
   const i = item.value
   if (!i) return ''
@@ -1371,7 +1406,7 @@ function totalsOf (i: SimItem) {
   return [...out.filter(x => x.value), ...lineTotals(lines)]
 }
 // Only the totals a Divine can move.
-const divineStats = computed(() => tab.value === 'rolls' && item.value ? divineOutcome(item.value, totalsOf, Math.random).filter(s => s.best - s.worst > 0.05) : [])
+const divineStats = computed(() => showRolls.value && item.value ? divineOutcome(item.value, totalsOf, Math.random).filter(s => s.best - s.worst > 0.05) : [])
 const fmt = (key: string, v: number) => key.endsWith('dps') ? v.toFixed(1) : String(Math.round(v))
 const placeColour = (p: number) => p >= 0.8 ? 'var(--w-up)' : p <= 0.25 ? 'var(--w-down)' : 'var(--w-accent)'
 const implicits = computed(() => copy.value ? implicitLines(copy.value) : [])
@@ -1555,9 +1590,10 @@ const bones = computed(() => ({
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
 // The Corruption tab: the Vaal Orb's outcomes, or once corrupted the Architect's Orb's.
 const architectNow = computed(() => !!item.value?.corrupted && (action.value?.op === 'architect' || game === 'poe2'))
-const corruptList = computed<Array<{ id: string, label: string, list?: string[] }>>(() => {
+type CorruptOutcome = { id: string, label: string, list?: string[] }
+const corruptList = computed<CorruptOutcome[]>(() => corruptListFor(action.value?.op, architectNow.value))
+function corruptListFor (op: string | undefined, architect: boolean): CorruptOutcome[] {
   const i = item.value
-  const op = action.value?.op
   if (op === 'cultivate' && i) {
     const own = special.value?.cultivation[i.name]
     return own
@@ -1569,15 +1605,39 @@ const corruptList = computed<Array<{ id: string, label: string, list?: string[] 
     const ups = [i.enchant, i.enchant2].filter((e): e is string => !!e).map(e => `${e}  →  ${up(e) ?? 'its upgrade (not in our data)'}`)
     return [{ id: 'sac', label: 'Its corruption enchantment upgraded, and a random modifier removed', list: ups }]
   }
-  return architectNow.value
+  return architect
     ? [
         { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: enchants.value.filter(e => e !== item.value?.enchant) },
         { id: 'arch-destroy', label: 'The item is destroyed' }
       ].filter(o => o.id !== 'arch-enchant' || o.list?.length)
     : corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length)
+}
+// A unique in one view (Guy, 20 Dec): what each corrupting currency can do to it
+// now, whatever is held. Not corrupted: the Vaal Orb (with Headhunter's and
+// Strugglescream's own outcomes). Corrupted, PoE 2: the Architect's Orb (once)
+// and the Vaal Cultivation Orb (a Vaal unique's own pool, else another unique).
+const corruptBlocks = computed<Array<{ id: string, currency: string, badge: string, note: string, outcomes: CorruptOutcome[] }>>(() => {
+  const i = item.value
+  if (!i || !stacked.value) return []
+  if (!i.corrupted) {
+    const list = corruptListFor('corrupt', false)
+    return [{ id: 'vaal', currency: 'Vaal Orb', badge: 'Vaal', note: `each ${pct(1 / list.length)} · odds not published`, outcomes: list }]
+  }
+  if (game !== 'poe2') return [{ id: 'none', currency: 'Vaal Orb', badge: 'Vaal', note: 'Corrupted: none of the currencies here changes it now.', outcomes: [] }]
+  const out = []
+  if (!i.enchant2) {
+    const list = corruptListFor('architect', true)
+    out.push({ id: 'architect', currency: "Architect's Orb", badge: 'Architect', note: 'half and half, by guides', outcomes: list })
+  }
+  out.push({ id: 'cultivate', currency: 'Vaal Cultivation Orb', badge: 'Cultivation', note: special.value?.cultivation[i.name] ? 'a Vaal unique: its own pool' : 'not a Vaal unique', outcomes: corruptListFor('cultivate', false) })
+  return out
 })
 const corruptBadge = computed(() => ({ cultivate: 'Cultivation', sacrifice: 'Sacrifice' } as Record<string, string>)[action.value?.op ?? ''] ?? (architectNow.value ? 'Architect' : 'Vaal'))
 
+// A unique has no mod list: one stacked view, no tabs (Guy, 20 Dec, pick A).
+const stacked = computed(() => item.value?.rarity === 'unique')
+const showMods = computed(() => tab.value === 'mods' || stacked.value)
+const showRolls = computed(() => tab.value === 'rolls' || stacked.value)
 const tabs = computed(() => {
   const out: Array<{ value: Tab, label: string, count?: number }> = [{ value: 'mods', label: 'Modifiers' }]
   if (rolls.value.length) out.push({ value: 'rolls', label: 'Rolls', count: rolls.value.length })
@@ -1610,7 +1670,7 @@ function poolNote (name: string) {
 // Implicits: the base's lines and its corruption enchantments.
 const implicitOn = computed(() => [...implicits.value, item.value?.enchant, item.value?.enchant2].filter((l): l is string => !!l))
 const implicitCount = computed(() => implicitOn.value.length ? String(implicitOn.value.length) : '')
-const implicitsEmpty = computed(() => !implicitOn.value.length && !(enchants.value.length && !item.value?.corrupted && !corruptHeld.value))
+const implicitsEmpty = computed(() => !implicitOn.value.length && !(enchants.value.length && !item.value?.corrupted && !corruptHeld.value && !stacked.value))
 const corruptHeld = computed(() => ['corrupt', 'architect', 'cultivate', 'sacrifice'].includes(action.value?.op ?? ''))
 
 // What the picked currency touches: those sections light up and unfold.
@@ -1886,6 +1946,7 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .lock { justify-self: end; color: #c9a070; font-size: var(--w-fs-xs); cursor: help; padding: 0 4px; }
 .essTag { display: inline-flex; align-items: center; justify-content: center; cursor: help; width: 20px; height: 20px; padding: 0; border-radius: 3px; }
 .emptySide { padding-bottom: 0; }
+.vaalHead { display: inline-flex; align-items: center; gap: var(--w-s1); }
 .dataInfo { align-self: center; margin-left: auto; font-family: serif; font-weight: 400; }
 /* A group tab: the mods it excludes light up red while it's hovered. */
 .grpTab { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 4px; font-family: var(--w-num, inherit); font-size: var(--w-fs-xs); color: var(--w-text-dim); border: 1px solid var(--w-border); border-radius: var(--w-r-sm); cursor: help; vertical-align: 1px; }

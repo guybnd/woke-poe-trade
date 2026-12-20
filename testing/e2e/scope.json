@@ -106,6 +106,12 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-uniques.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-polish-pass.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -339,6 +345,11 @@
   "landing-highlights.spec.ts": [],
   "landing-shots.spec.ts": [],
   "launch-toast.spec.ts": [],
+  "levelling-polish.spec.ts": [
+   "renderer/src/web/woke/campaign/",
+   "renderer/src/web/woke/poe2/campaign/",
+   "renderer/src/web/woke/poe2/run-timer.ts"
+  ],
   "listing-tooltip.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

@@ -1,4 +1,4 @@
-// Swappable mods: a ⇄ on a mod a Harvest swap can change, nothing searched until
+// Swappable mods: a swap icon on a mod a Harvest swap can change, nothing searched until
 // a button is pressed, and a Flip tab that splits one search by element.
 import type { Page } from '@playwright/test'
 import { test, expect, fixtureText } from './harness'
@@ -76,13 +76,15 @@ async function fakeMarket (page: Page) {
   return searches
 }
 
-test('a max res jewel gets a ⇄ and a Flip tab that searches only on a click', async ({ overlay }) => {
+test('a max res jewel gets a swap icon and a Flip tab that searches only on a click', async ({ overlay }) => {
   const searches = await fakeMarket(overlay.page)
   await overlay.boot()
   await overlay.copyItem(JEWEL)
   const panel = overlay.widget('price-check')
-  const marker = panel.getByRole('button', { name: '⇄' })
+  const marker = panel.locator('[data-woke-swap-marker]')
   await expect(marker).toHaveCount(1)
+  await expect(marker).toHaveAccessibleName('Harvest swap')
+  await expect(marker).not.toContainText('⇄')
   await expect(panel.getByRole('tab', { name: /Flip/ })).toBeVisible()
 
   // Opening the popover and the Flip tab spends nothing.
@@ -92,6 +94,9 @@ test('a max res jewel gets a ⇄ and a Flip tab that searches only on a click', 
   await marker.click()
   await panel.getByRole('tab', { name: /Flip/ }).click()
   await expect(panel.getByRole('button', { name: 'Check (1 search)' })).toBeVisible()
+  // A label heads the panel, not a sentence.
+  await expect(panel.locator('[data-woke-swap-head]')).toHaveText('Harvest swap')
+  await expect(panel).not.toContainText('What this item sells for')
   await overlay.page.waitForTimeout(300)
   const before = searches.length
 
