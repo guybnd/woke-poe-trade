@@ -7,8 +7,8 @@
 // the overlay: see OverlayWindow.assertCardActive.
 import { powerMonitor, screen } from 'electron'
 import type { Rectangle } from 'electron'
-import { uIOhook } from 'uiohook-napi'
-import type { UiohookMouseEvent } from 'uiohook-napi'
+import { uIOhook, UiohookKey } from 'uiohook-napi'
+import type { UiohookKeyboardEvent, UiohookMouseEvent } from 'uiohook-napi'
 import type { ServerEvents } from '../server'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
 
@@ -23,8 +23,13 @@ interface Zone {
   dip: Rectangle
   rect: Rectangle
   activate: boolean
+  // Takes the mouse only while Alt is held (a tooltip kept over the game):
+  // otherwise clicks go through it to the game.
+  altOnly: boolean
   inside?: boolean
 }
+
+const takes = (z: Zone, altDown: boolean) => z.activate && (!z.altOnly || altDown)
 
 export class WokeHoverTracker {
   private zones = new Map<string, Zone[]>()
@@ -45,6 +50,9 @@ export class WokeHoverTracker {
   // When the hook last reported the mouse, for the log: a hook Windows dropped
   // goes quiet, and the mouse then never leaves a zone.
   private lastHookAt = 0
+  // Alt held, seen by the hook: only watched while an Alt-only zone exists.
+  private altDown = false
+  private watchingAlt = false
 
   constructor (
     private server: ServerEvents,
@@ -54,7 +62,7 @@ export class WokeHoverTracker {
       if (this.listening && this.mouseX != null) this.update(this.mouseX, this.mouseY)
     }
     // For the overlay's failsafe, which reads the cursor itself (in DIP).
-    this.overlay.isOverClickZone = (p) => this.flat.some(z => z.activate && contains(z.dip, p.x, p.y))
+    this.overlay.isOverClickZone = (p) => this.flat.some(z => takes(z, this.altDown) && contains(z.dip, p.x, p.y))
     this.overlay.describeZones = () => this.describe()
     // A drag reports no moves. If the hook died mid-drag the button never
     // comes up for us, so a long hold stops counting.
@@ -81,6 +89,7 @@ export class WokeHoverTracker {
         return {
           id: z.id,
           activate: Boolean(z.activate),
+          altOnly: Boolean(z.altOnly),
           dip,
           rect: toScreenRect(dip),
           inside: prev.find(p => p.id === z.id)?.inside ?? false
@@ -129,7 +138,7 @@ export class WokeHoverTracker {
   }
 
   private describe () {
-    const zones = this.flat.filter(z => z.activate)
+    const zones = this.flat.filter(z => takes(z, this.altDown))
       .map(z => `${z.id}@${Math.round(z.dip.x)},${Math.round(z.dip.y)} ${Math.round(z.dip.width)}x${Math.round(z.dip.height)}${z.inside ? ' (inside)' : ''}`)
     const hook = !this.listening
       ? 'hook not watching'
@@ -138,6 +147,17 @@ export class WokeHoverTracker {
   }
 
   private updateListening () {
+    const alt = this.flat.some(z => z.altOnly)
+    if (alt && !this.watchingAlt) {
+      uIOhook.addListener('keydown', this.handleKeyDown)
+      uIOhook.addListener('keyup', this.handleKeyUp)
+      this.watchingAlt = true
+    } else if (!alt && this.watchingAlt) {
+      uIOhook.removeListener('keydown', this.handleKeyDown)
+      uIOhook.removeListener('keyup', this.handleKeyUp)
+      this.watchingAlt = false
+      this.setAlt(false)
+    }
     const want = this.zones.size > 0
     if (want && !this.listening) {
       uIOhook.addListener('mousemove', this.handleMouseMove)
@@ -168,7 +188,7 @@ export class WokeHoverTracker {
         zone.inside = inside
         this.emit(zone.id, inside)
       }
-      if (inside && zone.activate) inActivateZone = true
+      if (inside && takes(zone, this.altDown)) inActivateZone = true
     }
 
     if (!inActivateZone) {
@@ -179,6 +199,22 @@ export class WokeHoverTracker {
       this.overlay.takeMouse()
     }
     return inActivateZone
+  }
+
+  private setAlt (down: boolean) {
+    if (down === this.altDown) return
+    this.altDown = down
+    // The page's keyword tooltips open with Alt, and the game has the keyboard.
+    this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::woke-alt', payload: { down } })
+    if (this.listening && this.mouseX != null) this.update(this.mouseX, this.mouseY)
+  }
+
+  private readonly handleKeyDown = (e: UiohookKeyboardEvent) => {
+    if (e.keycode === UiohookKey.Alt || e.keycode === UiohookKey.AltRight) this.setAlt(true)
+  }
+
+  private readonly handleKeyUp = (e: UiohookKeyboardEvent) => {
+    if (e.keycode === UiohookKey.Alt || e.keycode === UiohookKey.AltRight) this.setAlt(false)
   }
 
   private readonly handleMouseMove = (e: UiohookMouseEvent) => {

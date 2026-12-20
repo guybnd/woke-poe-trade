@@ -15,9 +15,14 @@ describe('weaponStats', () => {
     expect(w.dps).toBe(202)
   })
 
-  it('adds quality to increased physical damage and leaves global attack adds out', () => {
+  it('multiplies by quality on its own and leaves global attack adds out', () => {
     const w = weaponStats(FOIL, ['Adds 10 to 20 Physical Damage', '100% increased Physical Damage', 'Adds 5 to 9 Fire Damage to Attacks'], 20)!
-    expect(w.damage).toEqual({ physical: [92, 176] })
+    expect(w.damage).toEqual({ physical: [101, 192] })
+  })
+
+  it('matches a live Q20 Starforge: 482% increased shows 433-901', () => {
+    const w = weaponStats({ ph: [62, 129], at: 741, cr: 500 }, ['482% increased Physical Damage'], 20)!
+    expect(w.damage.physical).toEqual([433, 901])
   })
 
   it('is null for a base that is not a weapon', () => {

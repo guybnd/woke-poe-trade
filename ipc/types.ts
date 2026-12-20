@@ -264,7 +264,8 @@ type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-hover-zones', {
     // Replaces all zones owned by `owner`. Rects in CSS pixels, screen space.
     owner: string
-    zones: Array<{ id: string, x: number, y: number, width: number, height: number, activate?: boolean }>
+    // altOnly: takes the mouse only while Alt is held (a tooltip kept over the game).
+    zones: Array<{ id: string, x: number, y: number, width: number, height: number, activate?: boolean, altOnly?: boolean }>
     dpr: number
   }>
 
@@ -274,7 +275,9 @@ type IpcWokeHover =
     inside: boolean
   }> |
   // Main dropped every zone (the rescue hotkey): send the live ones again.
-  Event<'MAIN->OVERLAY::woke-hover-resend', undefined>
+  Event<'MAIN->OVERLAY::woke-hover-resend', undefined> |
+  // Alt went down or up while an Alt-only zone is registered (the game has the keyboard).
+  Event<'MAIN->OVERLAY::woke-alt', { down: boolean }>
 
 // The left mouse button went down on a zone, seen by the global mouse hook.
 type IpcWokeHoverClick =

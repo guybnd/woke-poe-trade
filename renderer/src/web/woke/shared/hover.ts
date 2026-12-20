@@ -41,6 +41,8 @@ export function useHoverZone (
   opts: {
     // Make the overlay clickable after the mouse rests on the zone.
     activate?: () => boolean
+    // ...but only while Alt is held (main watches it): a tooltip kept over the game.
+    altOnly?: boolean
     // Register only while this returns true.
     enabled: () => boolean
     // The left button went down on the zone, even while the game has focus
@@ -75,7 +77,8 @@ export function useHoverZone (
           y: window.screenY + r.top,
           width: r.width,
           height: r.height,
-          activate: opts.activate?.() ?? false
+          activate: opts.activate?.() ?? false,
+          ...(opts.altOnly ? { altOnly: true } : {})
         })
       }
     }
@@ -86,7 +89,7 @@ export function useHoverZone (
   // Last zones the main process accepted; unchanged zones aren't resent.
   let lastSent: string | null = null
 
-  function post (zones: Array<{ id: string, x: number, y: number, width: number, height: number, activate: boolean }>) {
+  function post (zones: Array<{ id: string, x: number, y: number, width: number, height: number, activate: boolean, altOnly?: boolean }>) {
     const key = JSON.stringify(zones)
     if (key === lastSent) return
     // The socket may not be open yet right after startup; the periodic check catches up.

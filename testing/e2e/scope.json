@@ -1310,6 +1310,18 @@
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/ui/tooltip/"
   ],
+  "tooltip-picks.spec.ts": [
+   "main/src/woke/hover.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/WokeOverlay.vue",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/shared/hover.ts",
+   "renderer/src/web/woke/ui/tooltip/",
+   "testing/fixtures/trade/listing-tiers.json"
+  ],
   "trade-allowance.spec.ts": [
    "main/src/woke/trade-allowance.ts",
    "main/src/woke/trade-traffic.ts",

@@ -9,7 +9,7 @@ import { EventEmitter } from 'events'
 vi.mock('../../main/node_modules/electron-overlay-window/dist/index.js', () => import('../fake-host/stubs/electron-overlay-window'))
 vi.mock('../../main/node_modules/uiohook-napi/dist/index.js', () => {
   const hook = new EventEmitter()
-  return { uIOhook: hook, UiohookKey: {} }
+  return { uIOhook: hook, UiohookKey: { Alt: 56, AltRight: 3640 } }
 })
 
 // No real window in tests: the stub Electron has none to give.
@@ -216,6 +216,32 @@ describe('overlay click safety', () => {
     zones('woke-hover-1', [ICON])
     expect(overlay.isMouseTaken).toBe(true)
     expect(sent.some(e => e.name === 'MAIN->OVERLAY::woke-hover' && (e.payload as { inside: boolean }).inside)).toBe(true)
+  })
+
+  it('a tooltip kept over the game takes the clicks only while Alt is held, and says when Alt moves', () => {
+    const { overlay, zones, move, sent } = setup()
+    zones('woke-hover-2', [{ ...ICON, id: 'woke-hover-2:0', altOnly: true }])
+    move(110, 110)
+    // Playing: clicks on it go to the game.
+    expect(overlay.isMouseTaken).toBe(false)
+    uIOhook.emit('keydown', { keycode: 56 })
+    expect(overlay.isMouseTaken).toBe(true)
+    expect(sent.some(e => e.name === 'MAIN->OVERLAY::woke-alt' && (e.payload as { down: boolean }).down)).toBe(true)
+    uIOhook.emit('keyup', { keycode: 56 })
+    expect(overlay.isMouseTaken).toBe(false)
+    expect(sent.some(e => e.name === 'MAIN->OVERLAY::woke-alt' && !(e.payload as { down: boolean }).down)).toBe(true)
+    // Other keys change nothing.
+    uIOhook.emit('keydown', { keycode: 30 })
+    expect(overlay.isMouseTaken).toBe(false)
+  })
+
+  it('stops watching Alt once no kept tooltip is over the game', () => {
+    const { zones, move } = setup()
+    zones('woke-hover-2', [{ ...ICON, id: 'woke-hover-2:0', altOnly: true }])
+    expect(uIOhook.listenerCount('keydown')).toBe(1)
+    zones('woke-hover-2', [])
+    move(110, 110)
+    expect(uIOhook.listenerCount('keydown')).toBe(0)
   })
 
   it('logs a state only when it changes', () => {

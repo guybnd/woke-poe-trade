@@ -57,7 +57,8 @@ export function weaponBaseOf (text: string, lines: string[]): WeaponBase | null 
   const incCrit = sum(/^(\d+(?:\.\d+)?)% (increased|reduced) Critical (?:Hit|Strike) Chance$/)
   const flatCrit = [...fixed, ...lines].reduce((n, l) => { const m = /^\+(\d+(?:\.\d+)?)% to Critical (?:Hit|Strike) Chance$/.exec(l); return m ? n + Number(m[1]) : n }, 0)
   const added = lines.concat(fixed).reduce<[number, number]>((n, l) => { const m = /^Adds (\d+) to (\d+) Physical Damage$/.exec(l); return m ? [n[0] + Number(m[1]), n[1] + Number(m[2])] : n }, [0, 0])
-  const more = 1 + (incPhys + quality) / 100
+  // Quality is its own multiplier (weapon-stats.ts).
+  const more = (1 + incPhys / 100) * (1 + quality / 100)
   const ph: [number, number] = phys ? [Math.max(0, num(phys[1]) / more - added[0]), Math.max(0, num(phys[2]) / more - added[1])] : [0, 0]
   const rate = num(aps[1]) / (1 + incSpeed / 100)
   const cr = crit ? (num(crit[1]) / (1 + incCrit / 100) - flatCrit) * 100 : 0
