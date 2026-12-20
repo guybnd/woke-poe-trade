@@ -96,8 +96,8 @@
                 <WButton size="sm" @click="pickView('all')"><i class="fas fa-list" /> Show all</WButton>
               </template>
             </WEmpty>
-            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }" data-empty="searches">
-              <span title="Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.">No saved searches</span>
+            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }" data-empty="searches" title="Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.">
+              No saved searches
               <span :class="$style.how" title="The bookmark next to Trade in price check saves its search into a folder here">
                 <i class="far fa-bookmark" /> in price check <i class="fas fa-long-arrow-alt-right" /> a folder here
               </span>

@@ -8,11 +8,11 @@
       <template #actions><WButton size="sm" icon="fas fa-cog" @click="emit('pick-league')">Pick a league</WButton></template>
     </WEmpty>
     <WSkeleton v-else-if="!rows.length && loading" :rows="8" />
-    <WEmpty v-else-if="!rows.length && failed" :art="{ src: coinSrc('div') }" icon="fas fa-exchange-alt" data-sell-failed>
-      <span :title="`poe.ninja didn't answer. It is asked again at ${retryClock}.`">No answer from poe.ninja. Again at {{ retryClock }}</span>
+    <WEmpty v-else-if="!rows.length && failed" :art="{ src: coinSrc('div') }" icon="fas fa-exchange-alt" data-sell-failed :title="`poe.ninja didn't answer. It is asked again at ${retryClock}.`">
+      No answer from poe.ninja. Again at {{ retryClock }}
     </WEmpty>
-    <WEmpty v-else-if="!rows.length" :art="{ src: coinSrc('div') }" icon="fas fa-exchange-alt" data-sell-none>
-      <span title="No currency trades in both pairs (divines and the small unit) yet.">No trades in both pairs yet</span>
+    <WEmpty v-else-if="!rows.length" :art="{ src: coinSrc('div') }" icon="fas fa-exchange-alt" data-sell-none title="No currency trades in both pairs (divines and the small unit) yet.">
+      No trades in both pairs yet
     </WEmpty>
     <template v-else>
       <div class="w-row w-row--head" :class="$style.grid">

@@ -82,19 +82,19 @@
         <template #actions><WButton size="sm" icon="fas fa-cog" @click="openSettingsPage(wm, 'Game & league')">Pick a league</WButton></template>
       </WEmpty>
       <WSkeleton v-else-if="!snapshot" :rows="8" />
-      <WEmpty v-else-if="!flip" :art="familyArt" icon="fas fa-recycle" data-flip-empty="prices">
-        <span :title="`poe.ninja has no ${family.noun} prices yet.`">No {{ family.noun }} prices yet</span>
+      <WEmpty v-else-if="!flip" :art="familyArt" icon="fas fa-recycle" data-flip-empty="prices" :title="`poe.ninja has no ${family.noun} prices yet.`">
+        No {{ family.noun }} prices yet
       </WEmpty>
-      <WEmpty v-else-if="flip.kind === 'no-pool'" :art="familyArt" icon="fas fa-recycle" data-flip-empty="no-pool">
-        <span :title="`poe.ninja has ${family.noun} prices, but none this method can use yet.`">No usable {{ family.noun }} prices yet</span>
+      <WEmpty v-else-if="flip.kind === 'no-pool'" :art="familyArt" icon="fas fa-recycle" data-flip-empty="no-pool" :title="`poe.ninja has ${family.noun} prices, but none this method can use yet.`">
+        No usable {{ family.noun }} prices yet
       </WEmpty>
-      <WEmpty v-else-if="flip.kind === 'no-cost'" :art="{ item: lifeforceItem }" icon="fas fa-recycle" data-flip-empty="no-cost">
-        <span :title="`No ${method.lifeforce} Crystallised Lifeforce price yet, so the cost of a reroll is unknown.`">No {{ method.lifeforce }} lifeforce price yet</span>
+      <WEmpty v-else-if="flip.kind === 'no-cost'" :art="{ item: lifeforceItem }" icon="fas fa-recycle" data-flip-empty="no-cost" :title="`No ${method.lifeforce} Crystallised Lifeforce price yet, so the cost of a reroll is unknown.`">
+        No {{ method.lifeforce }} lifeforce price yet
         <template #actions><WButton size="sm" icon="fas fa-cog" @click="openSettingsPage(wm, 'market')">Lifeforce per item</WButton></template>
       </WEmpty>
 
       <template v-else-if="flip.kind === 'range'">
-        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle"><span :title="`Too few priced ${family.noun}s to show a range.`">Too few prices for a range</span></WEmpty>
+        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle" :title="`Too few priced ${family.noun}s to show a range.`">Too few prices for a range</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.rangeGrid">
             <span>{{ capitalize(family.noun) }}</span><span class="text-right">Price</span>
@@ -112,7 +112,7 @@
       </template>
 
       <template v-else-if="flip.kind === 'tribes'">
-        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle"><span title="poe.ninja has no tribe Tattoo prices yet.">No Tattoo prices yet</span></WEmpty>
+        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle" title="poe.ninja has no tribe Tattoo prices yet.">No Tattoo prices yet</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.tribeGrid">
             <span>Tribe</span>
@@ -149,8 +149,8 @@
       </template>
 
       <template v-else-if="view === 'buy'">
-        <WEmpty v-if="!buy.length" :art="familyArt" icon="fas fa-recycle" data-flip-empty="none-worth">
-          <span :title="`No ${family.noun} is worth flipping this way right now.`">Nothing worth flipping</span>
+        <WEmpty v-if="!buy.length" :art="familyArt" icon="fas fa-recycle" data-flip-empty="none-worth" :title="`No ${family.noun} is worth flipping this way right now.`">
+          Nothing worth flipping
         </WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.buyGrid">
@@ -203,7 +203,7 @@
           Rare but cheap, so they may rise later. Hold them rather than flipping them.
           <WInfo :text="`These drop under ${pct(family.rareShare ?? 0)} of the time but cost less than a third of a typical rare ${family.noun}${pool.typicalRare != null ? ` (${fmt(pool.typicalRare)})` : ''}.`" />
         </div>
-        <WEmpty v-if="!rareCheap.length" :art="familyArt" icon="fas fa-star"><span :title="`No exceptionally rare ${family.noun} is cheap right now.`">None rare and cheap now</span></WEmpty>
+        <WEmpty v-if="!rareCheap.length" :art="familyArt" icon="fas fa-star" :title="`No exceptionally rare ${family.noun} is cheap right now.`">None rare and cheap now</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.rareGrid">
             <span>{{ capitalize(family.noun) }}</span><span class="text-right">Price</span><span class="text-right" title="Chance per flip or drop, from the weights">Drops</span>

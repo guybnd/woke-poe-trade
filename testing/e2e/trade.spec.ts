@@ -419,7 +419,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const trade = overlay.widget('woke-trade')
     const empty = trade.locator('[data-empty="offers"]')
     await expect(empty).toContainText('No open offers', { timeout: 10_000 })
-    await expect(empty.getByText('No open offers')).toHaveAttribute('title', /Trade whispers you get/)
+    await expect(empty).toHaveAttribute('title', /Trade whispers you get/)
     await expect(empty.locator('[data-open-settings]')).toContainText('Set next-step key')
     await expect(trade.locator('[data-foot-cues] [data-cue="click"]')).toBeVisible()
     await overlay.snap(`${game} trades empty offers`)

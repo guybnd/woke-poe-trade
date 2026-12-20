@@ -32,8 +32,8 @@
       </template>
 
       <template v-if="config.tab === 'offers'">
-        <WEmpty v-if="!shown.length" :art="{ currency: 'divine' }" data-empty="offers">
-          <span title="Trade whispers you get (and send) show up here and in the trade icon while you play.">No open offers</span>
+        <WEmpty v-if="!shown.length" :art="{ currency: 'divine' }" data-empty="offers" title="Trade whispers you get (and send) show up here and in the trade icon while you play.">
+          No open offers
           <template v-if="!config.stepHotkey" #actions>
             <WButton size="sm" data-open-settings @click="openSettingsPage(wm, 'Trades')"><i class="far fa-keyboard" /> Set next-step key</WButton>
           </template>
@@ -54,8 +54,8 @@
           </WStatStrip>
         </div>
         <WSkeleton v-if="!log.loaded.value && !log.error.value" :rows="4" />
-        <WEmpty v-else-if="!leagueTrades.length" :art="{ currency: 'chaos' }" data-empty="log">
-          <span title="A trade is logged when the trade window completes with a buyer from your offers.">Nothing traded this league yet</span>
+        <WEmpty v-else-if="!leagueTrades.length" :art="{ currency: 'chaos' }" data-empty="log" title="A trade is logged when the trade window completes with a buyer from your offers.">
+          Nothing traded this league yet
         </WEmpty>
         <div v-else :class="$style.log">
           <template v-for="d in logDays" :key="d.key">

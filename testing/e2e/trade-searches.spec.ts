@@ -78,7 +78,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const w = overlay.widget('woke-trade-searches')
     const empty = w.locator('[data-empty="searches"]')
     await expect(empty).toContainText('No saved searches', { timeout: 15_000 })
-    await expect(empty.getByText('No saved searches')).toHaveAttribute('title', /bookmark next to Trade in price check/)
+    await expect(empty).toHaveAttribute('title', /bookmark next to Trade in price check/)
     await expect(empty.locator('i.fa-bookmark')).toBeVisible()
     await overlay.snap(`${game} trade searches empty`)
     await empty.getByRole('button', { name: /Paste a trade link/ }).click()

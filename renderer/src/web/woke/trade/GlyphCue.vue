@@ -5,7 +5,7 @@
     <!-- Our own constant markup (mouse-glyph.ts), never data. -->
     <span v-if="act" :class="$style.glyph" aria-hidden="true" v-html="MOUSE_GLYPHS[act]" />
     <WKbd v-else-if="keys" :keys="keys" />
-    <span><slot /></span>
+    <slot />
   </span>
 </template>
 

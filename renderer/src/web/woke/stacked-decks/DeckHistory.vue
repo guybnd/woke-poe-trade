@@ -1,8 +1,8 @@
 <template>
   <div ref="root" class="flex flex-col gap-2" data-deck="history">
     <!-- x-states: art or an icon, a short line, the fix as a button. -->
-    <WEmpty v-if="store.error.value" icon="fas fa-exclamation-triangle" data-deck="history-error">
-      <span :title="`Couldn't read your deck sessions: ${store.error.value}`">Couldn't read your sessions</span>
+    <WEmpty v-if="store.error.value" icon="fas fa-exclamation-triangle" data-deck="history-error" :title="`Couldn't read your deck sessions: ${store.error.value}`">
+      Couldn't read your sessions
       <template #actions><WButton size="sm" icon="fas fa-redo" @click="store.load(true)">Try again</WButton></template>
     </WEmpty>
     <WSkeleton v-else-if="!store.loaded.value" :rows="4" />

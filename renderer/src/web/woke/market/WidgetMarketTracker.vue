@@ -92,8 +92,8 @@
 
       <template v-else-if="config.view === 'movers'">
         <WSkeleton v-if="!latest" :rows="8" />
-        <WEmpty v-else-if="moversNote === 'history'" :art="{ currency: 'divine' }" data-market-state="no-history">
-          <span :title="`Not enough history yet for ${config.period}. Keep the app running and check back later.`">Not enough history for {{ config.period }}</span>
+        <WEmpty v-else-if="moversNote === 'history'" :art="{ currency: 'divine' }" data-market-state="no-history" :title="`Not enough history yet for ${config.period}. Keep the app running and check back later.`">
+          Not enough history for {{ config.period }}
           <template v-if="config.period !== '7d'" #actions>
             <button type="button" class="w-btn" @click="config.period = '7d'"><i class="fas fa-chart-line" /> Show 7d</button>
           </template>
@@ -123,8 +123,8 @@
       </template>
 
       <template v-else>
-        <WEmpty v-if="!state.watchlist.length" icon="far fa-star" data-market-state="no-watch">
-          <span title="Star items in Movers, press W on a row, or search above to watch them.">Nothing watched yet</span>
+        <WEmpty v-if="!state.watchlist.length" icon="far fa-star" data-market-state="no-watch" title="Star items in Movers, press W on a row, or search above to watch them.">
+          Nothing watched yet
           <span :class="$style.steps"><i class="far fa-star" /> or <WKbd keys="W" /> on a row</span>
           <template #actions>
             <button type="button" class="w-btn" @click="config.view = 'movers'"><i class="fas fa-chart-line" /> Open Movers</button>
