@@ -2,7 +2,7 @@
   <table :class="$style.table">
     <thead>
       <tr>
-        <th v-for="c in cols" :key="c.id" :class="[c.id === 'name' ? $style.left : '', sort === c.id ? $style.on : '']"
+        <th v-for="c in cols" :key="c.id" :class="[c.id === 'name' ? $style.left : '', sort === c.id ? $style.on : '', $style[`col-${c.id}`]]"
           :aria-sort="sort === c.id ? (desc ? 'descending' : 'ascending') : undefined" @click="sortBy(c.id)">
           <WSortHead :label="c.label" :active="sort === c.id" :desc="desc" :align="c.id === 'name' ? 'left' : 'right'" @sort="sortBy(c.id)" /><button v-if="(c.id === 'unit' || c.id === 'chaos') && divine" type="button" :class="$style.unitBtn"
             :title="`In ${inChaos(c.id) ? 'chaos' : 'divines'}. Click for ${inChaos(c.id) ? 'divines' : 'chaos'}`"
@@ -33,10 +33,8 @@
         <td v-else class="w-num" :class="l.mine ? '' : 'w-dim'">
           <i v-if="!l.mine && l.heldSince != null" class="fas fa-pause-circle" :class="$style.held" /><WLineNum :mine="l.mine" :out="l.state === 'ignored'" :title="unitTitle(l)" :label="`${l.mine ? 'Change my' : 'Set my'} price for one ${l.name}`" data-nw-price @edit="startEdit(l)">{{ l.state === 'unpriced' ? '—' : show('unit', l.unitChaos) }}</WLineNum>
         </td>
-        <td class="w-num" :class="{ [$style.struck]: l.state === 'ignored' }" :title="l.state === 'unpriced' ? undefined : other('chaos', l.chaos)">{{ l.state === 'unpriced' ? '—' : show('chaos', l.chaos) }}</td>
-        <td :class="$style.shareCell" :title="l.state ? undefined : `${shareText(l.chaos)} of your net worth`">
-          <template v-if="!l.state"><span class="w-num w-dim" :class="$style.pctText">{{ shareText(l.chaos) }}</span><span :class="$style.share"><i :style="{ width: Math.min(100, Math.max(2, share(l.chaos) * 100)) + '%' }" /></span></template>
-        </td>
+        <!-- Share is a hairline under Total (Guy's pick A, 2026-12-19): inside the row's own height, its % in the hover. -->
+        <td class="w-num" :class="[$style.totalCell, { [$style.struck]: l.state === 'ignored' }]" :title="totalTitle(l)" data-nw-total>{{ l.state === 'unpriced' ? '—' : show('chaos', l.chaos) }}<i v-if="!l.state" :class="$style.shareLine" :style="{ width: `calc((100% - 12px) * ${Math.min(1, Math.max(0.02, share(l.chaos))).toFixed(3)})` }" :data-nw-share="shareText(l.chaos)" aria-hidden="true" /></td>
         <td class="w-num" :class="tone(changes.get(l.key))">{{ pct(changes.get(l.key)) }}</td>
         <td v-if="week" class="w-num" :class="tone(week.get(l.key))" data-nw-week>{{ pct(week.get(l.key)) }}</td>
         <td class="w-dim w-trunc" :class="$style.tab" :title="l.tabIds.length > 1 ? l.tabIds.map(nameOfTab).join(', ') : undefined">{{ tabText(l) }}<WLineActs :name="l.name" :out="l.state === 'ignored'" :entries="entriesOf(l)" :head="e => itemMenuHead(menuOf(l), e)" @out="handlersOf(l).out($event)" /></td>
@@ -107,13 +105,12 @@ const show = (col: Col, chaos: number) => inChaos(col) ? chaosText(chaos) : div(
 // The hover gives the other unit.
 const other = (col: Col, chaos: number) => !props.divine ? undefined : inChaos(col) ? `${div(chaos)} div` : `${chaosText(chaos)} chaos`
 
-type Col = 'name' | 'count' | 'unit' | 'chaos' | 'share' | 'change' | 'week' | 'tab'
+type Col = 'name' | 'count' | 'unit' | 'chaos' | 'change' | 'week' | 'tab'
 const COLS: Array<{ id: Col, label: string }> = [
   { id: 'name', label: 'Item' },
   { id: 'count', label: 'Qty' },
   { id: 'unit', label: 'Each' },
   { id: 'chaos', label: 'Total' },
-  { id: 'share', label: 'Share' },
   { id: 'change', label: '24h' },
   { id: 'tab', label: 'Tab' }
 ]
@@ -168,6 +165,12 @@ const more = computed(() => Math.max(0, props.lines.filter(l => l.state !== 'unp
 // Share: a row's part of the whole net worth, so it stays put while filters change.
 const whole = computed(() => props.total ?? props.lines.reduce((x, l) => l.state ? x : x + l.chaos, 0))
 const share = (chaos: number) => whole.value > 0 ? chaos / whole.value : 0
+// Total's hover: the other unit, then its share of the whole.
+function totalTitle (l: ValuedLine): string | undefined {
+  if (l.state === 'unpriced') return undefined
+  const lines = [other('chaos', l.chaos), l.state ? '' : `${shareText(l.chaos)} of your net worth`].filter(Boolean)
+  return lines.length ? lines.join('\n') : undefined
+}
 function shareText (chaos: number) {
   const p = share(chaos) * 100
   return p >= 10 ? `${Math.round(p)}%` : p >= 0.1 ? `${p.toFixed(1)}%` : p > 0 ? '<0.1%' : '0%'
@@ -181,7 +184,9 @@ const div = (chaos: number) => {
 }
 const qty = (n: number) => formatAmount(n)
 const pct = (c: number | null | undefined) => c == null ? '—' : formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-const tone = (c: number | null | undefined) => c == null || Math.abs(c) < 0.0005 ? 'w-dim' : c > 0 ? 'w-up' : 'w-down'
+// Coloured only when it moved 2% or more: small moves stay dim (Guy's pick A, 2026-12-19).
+const MOVE_SHOWN = 0.02
+const tone = (c: number | null | undefined) => c == null || Math.abs(c) < MOVE_SHOWN ? 'w-dim' : c > 0 ? 'w-up' : 'w-down'
 
 function colourOf (l: ValuedLine) {
   switch (l.frame) {
@@ -297,18 +302,15 @@ function menuOf (l: ValuedLine): ItemMenuRef {
 .table { width: 100%; border-collapse: collapse; font-size: var(--w-fs-sm); table-layout: fixed; }
 .table th { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); font-weight: 500; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--w-line-strong); cursor: pointer; white-space: nowrap; user-select: none; }
 .table th:nth-child(1) { width: 34%; }
-.table th:nth-child(5) { width: calc(52px + 3.6em); }
-.table th:nth-child(7) { width: 16%; }
+.col-tab { width: 16%; }
 .table td { padding: 2px 6px; text-align: right; border-bottom: 1px solid var(--w-line-soft); white-space: nowrap; }
 .table tbody tr:hover td { background: var(--w-panel-2); }
 .left { text-align: left !important; }
 .on { color: var(--w-gold) !important; }
 .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .icon { object-fit: contain; flex: none; }
-.shareCell { white-space: nowrap; }
-.pctText { display: inline-block; min-width: 3.2em; margin-right: 6px; font-size: var(--w-fs-sm); text-align: right; }
-.share { display: inline-block; width: 40px; height: 5px; background: var(--w-panel-3); vertical-align: middle; }
-.share i { display: block; height: 100%; background: color-mix(in srgb, var(--w-gold) 70%, transparent); }
+.totalCell { position: relative; }
+.shareLine { position: absolute; right: 6px; bottom: 1px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--w-gold) 70%, transparent); pointer-events: none; }
 .unitBtn { cursor: pointer; padding: 0; border-radius: var(--w-r-sm); }
 .unitBtn:hover { box-shadow: 0 0 0 1px var(--w-gold); }
 .unitBtn:focus-visible { outline: 1px solid var(--w-accent); }

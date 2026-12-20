@@ -63,3 +63,14 @@ export function tagsFromBuild (buildTags: readonly string[]): string[] {
   const have = new Set(buildTags)
   return RARE_TAGS.filter(x => x.from.some(f => have.has(f))).map(x => x.id)
 }
+
+/** The icon and colour any jewel tab draws a tag with (Guy's pick, jewel
+ *  polish 4: Rare jewels' look on every tab). A Megalomaniac build tag
+ *  ("Spells") takes the tag it lights; any other name (Pale Sovereign's
+ *  "Energy Shield") the first tag its words name; else Other. */
+export function tagLook (name: string): RareTag {
+  return TAG_BY_ID.get(name) ??
+    RARE_TAGS.find(x => x.from.includes(name)) ??
+    RARE_TAGS.find(x => x.test.test(name)) ??
+    OTHER_TAG
+}

@@ -12,6 +12,10 @@ export interface ClusterSpot {
   points: number
   /** Only when the jewel's notables differ: front is nearest, back farthest. */
   side: 'front' | 'middle' | 'back' | null
+  /** Its place on the jewel's ring, 0 being where the jewel joins the tree. */
+  index?: number
+  /** How many places the ring has: 6 on a Small jewel, 12 on the others. */
+  slots?: number
 }
 
 const ORDER = new Map(NOTABLE_ORDER.map((n, i) => [n, i]))
@@ -85,7 +89,7 @@ export function clusterSpots (size: ClusterSize, nodeCount: number | null, socke
   notables.forEach((name, k) => {
     const p = points[k]
     if (!p) return
-    out.set(name, { points: p, side: lo === hi ? null : p === lo ? 'front' : p === hi ? 'back' : 'middle' })
+    out.set(name, { points: p, side: lo === hi ? null : p === lo ? 'front' : p === hi ? 'back' : 'middle', index: notableIdx[k], slots: t.total })
   })
   return out
 }

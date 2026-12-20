@@ -13,10 +13,21 @@ const slotArt = (overlay: Overlay, sel: string) => overlay.page.evaluate((s) => 
   const root = document.querySelector(s)
   if (!root) return 'missing'
   for (const el of [root, ...root.querySelectorAll('*')]) {
-    const bg = getComputedStyle(el).backgroundImage
-    if (/slot\.png/.test(bg)) return bg.match(/poe2?-ui/)?.[0] ?? bg
+    // The art sits on ::before since the smoked slot (pick A, 2026-12-20).
+    for (const pseudo of [null, '::before']) {
+      const bg = getComputedStyle(el, pseudo).backgroundImage
+      if (/slot\.png/.test(bg)) return bg.match(/poe2?-ui/)?.[0] ?? bg
+    }
   }
   return 'none'
+}, sel)
+
+// The smoked slot: art at half strength over a see-through tint, so the game shows through.
+const slotGround = (overlay: Overlay, sel: string) => overlay.page.evaluate((s) => {
+  const el = [...document.querySelectorAll(s + ' *')].find(e => /slot\.png/.test(getComputedStyle(e, '::before').backgroundImage))
+  if (!el) return null
+  const alpha = Number(getComputedStyle(el).backgroundColor.match(/rgba?\([^)]*,\s*([\d.]+)\)/)?.[1] ?? 1)
+  return { art: Number(getComputedStyle(el, '::before').opacity), ground: alpha }
 }, sel)
 
 for (const game of ['poe1', 'poe2'] as const) {
@@ -34,6 +45,9 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     // The game's own slot art, PoE 2's in PoE 2.
     expect(await slotArt(overlay, '[data-dock="toolkit"]')).toBe(game === 'poe2' ? 'poe2-ui' : 'poe-ui')
+    const ground = await slotGround(overlay, '[data-dock="toolkit"]')
+    expect(ground?.art).toBe(0.5)
+    expect(ground?.ground).toBeLessThan(1)
 
     // Its tip is the name and what the mouse does, not a sentence.
     const face = icon.locator('[data-woke-frame]').first()

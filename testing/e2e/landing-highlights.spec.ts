@@ -1346,7 +1346,7 @@ async function profitSetup (overlay: Overlay, fakeApp: FakeApp, widgets: WidgetS
 async function secondRead (overlay: Overlay, site: { after: boolean }, panel: Locator) {
   site.after = true
   await panel.getByRole('button', { name: 'Refresh' }).click()
-  await expect(panel.getByText('Stash read just now')).toBeVisible({ timeout: 15_000 })
+  await expect(panel.locator('[data-nw-foot] [data-read-age]').filter({ hasText: 'just now' })).toBeVisible({ timeout: 15_000 })
   await overlay.page.waitForTimeout(800)
 }
 
@@ -2157,7 +2157,7 @@ test.describe('clips', () => {
       site.after = true
       await clip.moveTo(refresh.x + refresh.width / 2, refresh.y + refresh.height / 2, 700)
       await clip.click()
-      await expect(panel.getByText('Stash read just now')).toBeVisible({ timeout: 15_000 })
+      await expect(panel.locator('[data-nw-foot] [data-read-age]').filter({ hasText: 'just now' })).toBeVisible({ timeout: 15_000 })
       await clip.hold(2200)
       for (const [name, ms] of [['Runs', 3600], ['Sales', 3000]] as const) {
         const b = (await tab(name).boundingBox())!

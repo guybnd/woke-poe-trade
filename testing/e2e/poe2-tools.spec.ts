@@ -248,6 +248,18 @@ test('Megalomaniac: a PoE 2 notable searches the PoE 2 trade site by its Allocat
   await expect(notable).toBeVisible(SLOW)
   await notable.click()
   await expect(notable).toHaveAttribute('data-state', 'want')
+  // Rows with a fixed weight column: editing a weight never changes the row's size (jewel polish 3).
+  const box = await notable.boundingBox()
+  await notable.locator('[data-qa="megalo-weight"]').fill('40')
+  await notable.locator('[data-qa="megalo-weight"]').press('Tab')
+  await expect(notable.getByRole('button', { name: /Back to the suggested/ })).toBeVisible()
+  const after = await notable.boundingBox()
+  expect([after!.width, after!.height]).toEqual([box!.width, box!.height])
+  // One build strip (Tags only in PoE 2), the rule chip, and Save search in PoE 2 too (jewel polish 1, 6).
+  const panel = overlay.page.locator('[data-w-panel]').filter({ has: win })
+  await expect(panel.locator('[data-qa="jewel-build-source"]')).toHaveText('Tags only')
+  await expect(win.locator('[data-qa="megalo-rule"]')).toHaveText(/1 of 1/)
+  await expect(win.locator('[data-qa="megalo-save-search"]')).toHaveCount(1)
   await win.locator('[data-qa="megalo-search"]').click()
   await expect.poll(opened).toHaveLength(1)
   const url = new URL((await opened())[0])

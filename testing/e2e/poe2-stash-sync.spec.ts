@@ -127,7 +127,7 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   const rows = panel.locator('[data-nw-row]')
   await expect(rows).toHaveCount(0)
   await expect(panel.locator('[data-poe2-unpriced]')).toContainText('18 no price')
-  await panel.locator('[data-poe2-unpriced] button').click()
+  await panel.locator('[data-poe2-unpriced]').click()
   await expect(rows.filter({ hasText: 'Uncut Skill Gem' }).first()).toBeVisible()
   await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(1)
   await expect(rows.first().locator('[data-item-tip]')).toHaveCount(1)
@@ -136,6 +136,14 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(0)
   await expect(rows.filter({ hasText: 'Uncut Skill Gem' }).first()).toBeVisible()
   await panel.getByRole('button', { name: 'All tabs' }).click()
+  // The window's views are tabs with PoE 1's names and order (WOKEPOET-1095, pick A).
+  await expect(overlay.page.locator('[data-poe2-view]').getByRole('tab')).toHaveText(['Holdings', 'Sales', 'Listed'])
+  // No Share column: every row stays one line high (Share is a hairline under Total).
+  await expect(panel.getByRole('columnheader', { name: /Share/ })).toHaveCount(0)
+  const heights = await rows.evaluateAll(rs => rs.map(r => r.getBoundingClientRect().height))
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(2)
+  // The footer cues are icons with their sentence in the hover.
+  await expect(cues.locator('[data-foot-cue] i.fa-globe')).toHaveCount(1)
 
   // This sync joined the two in the history: the chart draws, and Since
   // last sync names what came and went.
@@ -147,7 +155,11 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await expect(panel.locator('[data-poe2-per-hour]')).toContainText('Per hour')
   // Where it is counts priced items only: none here (its rows are in net-worth-poe2-ledger.test.ts).
   await expect(panel.locator('[data-poe2-where-none]')).toBeVisible()
-  await expect(overlay.page.locator('[data-poe2-stash-read]')).toContainText('from the trade site')
+  // The footer's age: just read, with poe.ninja's beside it; the sentence is in its hover.
+  const age = overlay.page.locator('[data-poe2-stash-read]')
+  await expect(age).toContainText('just now')
+  await expect(age).toHaveAttribute('title', /Public tabs read/)
+  await expect(age.locator('[data-read-dot]')).toHaveAttribute('data-tone', 'fresh')
   // Sync now waits 15 minutes after a sync.
   await expect(syncNow).toBeDisabled()
   await expect(syncNow).toContainText(/Sync now in 1[45] min/)
