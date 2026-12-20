@@ -163,9 +163,14 @@ const placed = computed(() => {
 function keepInside (): void {
   const el = groundEl.value
   if (!el) return
-  const right = el.getBoundingClientRect().right - 1
+  const box = el.getBoundingClientRect()
+  const room = box.width - 2
   for (const d of el.querySelectorAll<HTMLElement>(':scope > [role="button"]')) {
-    const over = d.getBoundingClientRect().right - right
+    d.style.transform = ''
+    const w = d.getBoundingClientRect().width
+    // Wider than the whole ground: shrink it to fit, from its left edge.
+    if (w > room) { d.style.transformOrigin = 'left top'; d.style.transform = `scale(${room / w})` }
+    const over = d.getBoundingClientRect().right - (box.right - 1)
     if (over > 0) d.style.left = `${Math.max(0, d.offsetLeft - Math.ceil(over))}px`
   }
 }
