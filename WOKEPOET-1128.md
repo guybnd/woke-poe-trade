@@ -47,6 +47,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T05:44:10.174Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T07:27:34.972Z'
+    comment: >-
+      Batch 2 merged: PR https://github.com/guybnd/woke-poe-trade/pull/1769
+      (compare, keep over game with Alt, number breakdown, quality multiplies).
+      Delivered page: https://claude.ai/artifact/2bdgxZ8P9p2yS92No4paRv
+    id: a-2026-12-20t07-27-34-972z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1767'
 needsAction: null
 reviewState: null
