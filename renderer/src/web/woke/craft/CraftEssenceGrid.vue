@@ -19,7 +19,7 @@
           <span />
           <span v-for="h in grid.heads" :key="h.numeral" :class="$style.rankHead" :title="h.name" :data-craft-essence-rank="h.name">{{ h.numeral }}</span>
         </div>
-        <template v-for="(r, i) in grid.rows" :key="r.type">
+        <template v-for="(r, i) in grid.rows" :key="`${r.type}|${r.side}`">
           <div v-if="!i || grid.rows[i - 1].side !== r.side" :class="$style.sideHead" :data-craft-essence-side="r.side">{{ r.side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</div>
           <div :class="$style.row" :data-craft-essence-group="r.type" :data-craft-essence-for="r.side">
             <span :class="$style.name"><span class="w-trunc">{{ shortType(r.type) }}</span></span>

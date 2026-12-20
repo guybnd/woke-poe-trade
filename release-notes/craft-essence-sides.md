@@ -1,0 +1,1 @@
+- Craft: an essence that adds a suffix while its lower ranks add prefixes (PoE 2's Perfect Essence of Command on a sceptre) now sits under Suffixes in the essence list.
