@@ -12,7 +12,7 @@
       </w-setting-row>
     </w-setting-section>
     <w-setting-section title="Offers">
-      <w-setting-row label="Keep the offer bubble" hint="The bubble with the buyer and item. A set time counts from the last whisper or reply, and keeps the icon that long after your last offer. An offer you haven't looked at leaves a ! on the icon.">
+      <w-setting-row label="Keep the offer bubble" hint="The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon.">
         <w-select v-model="bubbleSeconds" :options="BUBBLE_TIMES" class="w-64" />
       </w-setting-row>
       <w-setting-row label="Offer rows" hint="How offers look until you click one open. Clicking opens all the options either way.">
