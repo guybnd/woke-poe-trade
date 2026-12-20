@@ -2,20 +2,13 @@
   <div :class="$style.wrap" :style="{ '--rare-head': `${headH}px` }" data-qa="rare">
     <!-- Build, saved filters, pool, search: pinned to the window's top while the mods scroll -->
     <div ref="headEl" :class="$style.pinTop" data-qa="rare-head">
-    <div :class="$style.top">
-      <span :class="$style.dim" class="w-trunc" :title="buildLabel" data-qa="rare-build">{{ buildLabel }}</span>
-      <WSegmented :class="$style.end" :model-value="state.pool" :options="poolOptions" data-qa="rare-pool" @update:model-value="state.pool = $event as RarePoolId" />
-    </div>
-    <div :class="$style.top" data-qa="rare-saved">
-      <span :class="$style.dim">Saved</span>
-      <select :class="$style.sel" :value="current" aria-label="Saved filters" data-qa="rare-saved-pick" @change="load(($event.target as HTMLSelectElement).value)">
-        <option value="">{{ savedHere.length ? 'Pick a saved filter' : 'None saved for this build' }}</option>
-        <option v-for="s in savedHere" :key="s.name" :value="s.name">{{ s.name }}</option>
-      </select>
-      <input v-model="saveAs" :class="$style.name" type="text" placeholder="Name" aria-label="Filter name" data-qa="rare-save-name" @keydown.stop @keydown.enter="saveFilter">
-      <WButton size="sm" variant="ghost" :disabled="!saveAs.trim() || !ticked.length" data-qa="rare-save" @click="saveFilter">Save filter</WButton>
-      <WButton v-if="current" size="sm" variant="ghost" icon="fas fa-trash" title="Remove this saved filter" data-qa="rare-delete" @click="deleteFilter">Remove</WButton>
-    </div>
+    <!-- Pool switch and Saved sit at the end of the window's build strip (picks 6, 7) -->
+    <Teleport defer to="#jewel-strip-extra">
+      <WSegmented :model-value="state.pool" :options="poolOptions" data-qa="rare-pool" @update:model-value="state.pool = $event as RarePoolId" />
+      <SavedMenu qa="rare" :names="savedHere.map(x => x.name)" :current="current" :can-save="ticked.length > 0" :suggest-name="savedName"
+        @load="load" @remove="deleteFilter" @save="saveFilter" />
+    </Teleport>
+    <span class="sr-only" data-qa="rare-build">{{ buildLabel }}</span>
     <WSearchField v-if="mods.length" v-model="query" things="mods" placeholder="Search mods: crit multi, life, fire res…" data-qa="rare-search-mods" @keydown.stop />
     <div v-if="query.trim() && mods.length" :class="$style.dim" data-qa="rare-search-note">{{ searchNote }}</div>
     </div>
@@ -39,7 +32,7 @@
 
       <!-- Mods -->
       <div :class="$style.list">
-        <div v-if="!mods.length" :class="$style.dim">{{ loadNote }}</div>
+        <JewelLoad v-if="!mods.length" qa="rare-list" :failed="failed ? 'Couldn\'t read the jewel mod list.' : null" :rows="10" @retry="loadFile" />
         <table v-else :class="$style.grid" data-qa="rare-grid" @mouseleave="refreshPins" @focusout="onGridFocusOut">
           <thead>
             <tr>
@@ -81,29 +74,17 @@
       </div>
     </div>
 
-    <!-- The search: pinned to the window's bottom -->
-    <div :class="$style.pinBottom">
-    <div :class="$style.foot" data-qa="rare-foot">
+    <!-- The search: the jewel tools' one bar, pinned to the window's bottom -->
+    <JewelFoot qa="rare" :rule="rule" :tip="summary" :warn="noFit ? summary : null" :max-div="state.maxDiv" :clearable="ticked.length > 0" :can-search="ticked.length > 0"
+      :get-link="searchLink" :suggest-name="saveName" @update:max-div="state.maxDiv = $event" @clear="clearPool" @search="search" @saved="onTradeSaved">
       <WSegmented v-model="state.mode" :options="MODES" data-qa="rare-mode" />
-      <template v-if="state.mode === 'count'">
-        <span :class="$style.dim">Need</span>
-        <WSegmented :model-value="String(state.need)" :options="NEEDS" data-qa="rare-need" @update:model-value="state.need = Number($event)" />
-      </template>
-      <template v-else>
-        <span :class="$style.dim">Min total</span>
-        <input :class="$style.num" type="number" min="0" step="1" :placeholder="String(suggested)" :value="state.minWeight ?? ''"
+      <WSegmented v-if="state.mode === 'count'" :model-value="String(state.need)" :options="NEEDS" title="How many of the ticked mods a jewel needs" data-qa="rare-need" @update:model-value="state.need = Number($event)" />
+      <label v-else :class="$style.minw" title="The lowest weighted total a jewel has">
+        <i class="fas fa-weight-hanging" aria-hidden="true" />
+        <input :class="$style.bare" type="number" min="0" step="1" :placeholder="String(suggested)" :value="state.minWeight ?? ''"
           aria-label="Minimum weighted total" data-qa="rare-total" @keydown.stop @change="setTotal(($event.target as HTMLInputElement).value)">
-      </template>
-      <span :class="$style.dim">max</span>
-      <input :class="$style.num" type="number" min="0" step="0.5" placeholder="any" :value="state.maxDiv ?? ''"
-        aria-label="Highest price in divines" data-qa="rare-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
-      <span :class="$style.dim">div</span>
-      <WButton size="sm" variant="ghost" :class="$style.end" :disabled="!ticked.length" data-qa="rare-clear" @click="clearPool">Clear</WButton>
-      <span data-qa="rare-save-search"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" @saved="onTradeSaved" /></span>
-      <WButton size="sm" variant="primary" data-qa="rare-search" :disabled="!ticked.length" @click="search">Search</WButton>
-    </div>
-    <div :class="[$style.dim, { [$style.warn]: noFit }]" data-qa="rare-summary">{{ summary }}</div>
-    </div>
+      </label>
+    </JewelFoot>
   </div>
 </template>
 
@@ -115,7 +96,10 @@
 import { computed, onBeforeUnmount, reactive, shallowRef, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WSegmented, itemArt, toast, vItemTip } from '../../ui'
+import { WSegmented, itemArt, toast, vItemTip } from '../../ui'
+import JewelFoot from '../JewelFoot.vue'
+import JewelLoad from '../JewelLoad.vue'
+import SavedMenu from '../SavedMenu.vue'
 import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
@@ -123,7 +107,6 @@ import { priceCheckTradeStatus } from '../../shared/trade-status'
 import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import { activeGame } from '../../game'
 import { tradeUrl } from '../../search/search'
-import SaveSearchButton from '../../trade-searches/SaveSearchButton.vue'
 import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
 import type { JewelModFile, RareGame, RareMod, RarePoolId } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
@@ -168,11 +151,11 @@ function loadFile () {
     .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<JewelModFile> })
     .then(f => { files[g] = f })
     .catch(() => { failed.value = true })
-    .finally(() => { loading = null; if (props.shown && !files[game.value]) loadFile() })
+    // A game switch while reading reads the other game's list; a failure waits for Try again.
+    .finally(() => { loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
 }
 watch([() => props.shown, game], ([open]) => { if (open) loadFile() }, { immediate: true })
 onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2; if (props.shown) loadFile() }))
-const loadNote = computed(() => failed.value ? "Couldn't read the jewel mod list. Close the window and open it again to retry." : 'Reading the jewel mod list…')
 
 const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value) : [] })
 // Picks are kept per pool: the PoE 1 pools share some wordings (resistances,
@@ -265,11 +248,10 @@ const ticked = computed(() => Object.entries(state.value.picks).filter(([, p]) =
 const savedKey = computed(() => `${game.value}|${props.buildKey}`)
 const savedHere = computed(() => rare.saved[savedKey.value] ?? [])
 const current = shallowRef('')
-const saveAs = shallowRef('')
-watch(savedKey, () => { current.value = ''; saveAs.value = '' })
+watch(savedKey, () => { current.value = '' })
 function copy (s: RareState): RareState { return JSON.parse(JSON.stringify(s)) as RareState }
-function saveFilter () {
-  const name = saveAs.value.trim()
+function saveFilter (raw: string) {
+  const name = raw.trim()
   if (!name || !ticked.value.length) return
   const list = savedHere.value.filter(s => s.name !== name)
   rare.saved = { ...rare.saved, [savedKey.value]: [...list, { name, state: copy(state.value) }] }
@@ -277,22 +259,19 @@ function saveFilter () {
   toast(`Saved "${name}" with this build`, { anchor: props.anchor() })
 }
 // Saved to Trade searches: kept in the tab's Saved list too, under that name.
-function onTradeSaved (name: string) {
-  saveAs.value = name
-  saveFilter()
-}
+function onTradeSaved (name: string) { saveFilter(name) }
+// What the Saved menu's name box starts with.
+function savedName (): string { return saveName().replace(/^Rare jewel: /, '') }
 function load (name: string) {
   setTimeout(refreshPins)
   current.value = name
   const s = savedHere.value.find(x => x.name === name)
   if (!s) return
   rare[game.value] = copy(s.state)
-  saveAs.value = name
 }
-function deleteFilter () {
-  const name = current.value
+function deleteFilter (name: string) {
   rare.saved = { ...rare.saved, [savedKey.value]: savedHere.value.filter(s => s.name !== name) }
-  current.value = ''
+  if (current.value === name) current.value = ''
 }
 
 // ---- tooltip ----
@@ -309,8 +288,15 @@ function tipFor (m: RareMod): ModLine {
 const noFit = computed(() => noJewelFits(ticked.value, pool.value))
 const only = computed(() => onlyJewel(ticked.value, pool.value))
 const suggested = computed(() => bestTotal(ticked.value.map(m => ({ hi: m.hi, weight: weightOf(m) }))) / 2 | 0)
-function setMax (raw: string) { const v = Number(raw); state.value.maxDiv = raw.trim() === '' || !(v > 0) ? null : v }
 function setTotal (raw: string) { const v = Number(raw); state.value.minWeight = raw.trim() === '' || !(v >= 0) ? null : v }
+// The rule as one chip: must-haves, then "1 of 3" (Count) or "12+ weight".
+const rule = computed(() => {
+  const n = ticked.value.length
+  if (!n) return null
+  const must = mustCount.value
+  if (state.value.mode === 'count') return { must, text: n === must ? 'all' : `${Math.min(state.value.need, n - must)} of ${n - must}` }
+  return { must, text: `${state.value.minWeight ?? suggested.value}+ weight` }
+})
 const summary = computed(() => {
   const n = ticked.value.length
   if (!n) return 'Tick the mods you want. Click a tick again for Must: every result has it.'
@@ -364,17 +350,14 @@ function saveName (): string {
 
 <style module>
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: var(--w-fs-sm); }
-.top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
 .warn { color: var(--w-bad-fg, var(--w-down)); }
 .n { color: var(--w-dim); margin-left: auto; }
-.sel, .name, .num {
+.num {
   background: var(--w-well); border: 1px solid var(--w-well-line, var(--w-line)); color: var(--w-fg);
   font: inherit; padding: 1px 4px; border-radius: 2px; min-width: 0;
 }
-.sel { max-width: 14rem; }
-.name { width: 9rem; }
 .num { width: 3.6em; font-variant-numeric: tabular-nums; text-align: right; }
 .split { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
 .marked { color: var(--w-dim); padding: 2px 6px 4px; border-bottom: 1px solid var(--w-line-soft); margin-bottom: 2px; white-space: nowrap; }
@@ -382,9 +365,8 @@ function saveName (): string {
 .mk { margin-left: auto; min-width: 1.4em; text-align: center; border-radius: 2px; background: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); font-variant-numeric: tabular-nums; }
 .mk + .n { margin-left: 6px; }
 .rail { display: grid; gap: 1px; border-right: 1px solid var(--w-line); padding-right: 6px; position: sticky; top: calc(var(--rare-head, 0px) + 8px); align-self: start; }
-.pinTop, .pinBottom { position: sticky; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; background: var(--w-panel-solid-base, #13110f); }
+.pinTop { position: sticky; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; background: var(--w-panel-solid-base, #13110f); }
 .pinTop { top: 0; padding-bottom: 6px; border-bottom: 1px solid var(--w-line); }
-.pinBottom { bottom: 0; padding: 0 0 4px; }
 .tag {
   display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 0; background: none; cursor: pointer;
   color: var(--w-dim); font: inherit; font-family: var(--w-label); text-align: left; border-radius: 2px;
@@ -423,5 +405,6 @@ function saveName (): string {
 .row:not(.on) .fx { opacity: 0.78; }
 .gemCell { text-align: center; width: 1.6rem; }
 .gem { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--w-line); padding-top: 6px; }
+.minw { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: var(--w-ctl-h); background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-dim); }
+.bare { width: 3.6em; background: transparent; border: 0; color: var(--w-fg); outline: none; font: inherit; font-variant-numeric: tabular-nums; padding: 0; }
 </style>

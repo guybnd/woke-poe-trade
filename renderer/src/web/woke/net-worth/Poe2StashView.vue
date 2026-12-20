@@ -11,14 +11,15 @@
       <slot name="head" />
     </section>
 
-    <div v-if="progress" class="text-xs" :class="$style.progress" data-poe2-stash-progress>
-      <i class="fas fa-spinner fa-spin" /> {{ progress }}
-    </div>
+    <!-- A sync under way (polish pick A): a thin bar under the numbers, or the
+         full one while nothing is read yet. -->
+    <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" data-poe2-stash-progress />
 
-    <WEmpty v-if="!items.length" icon="fas fa-box-open">
-      {{ running ? 'Reading your public tabs…' : 'Nothing read yet. Press Sync now.' }}
+    <WEmpty v-if="!items.length && !running" icon="fas fa-box-open">
+      Nothing read yet
+      <template #actions><WButton size="sm" icon="fas fa-sync-alt" :disabled="!canSync" data-poe2-empty-sync @click="emit('sync')">Sync tabs</WButton></template>
     </WEmpty>
-    <template v-else>
+    <template v-if="items.length">
       <!-- Chart | Per hour (PoE 1's halves). -->
       <section :class="$style.halves">
         <div :class="$style.box" data-poe2-chart>
@@ -38,8 +39,8 @@
             <div><span :class="$style.caps">Played</span><b class="w-num">{{ span(rate.playMs) }}</b></div>
           </div>
           <template v-if="splitTotal > 0">
-            <div :class="$style.split"><span v-for="x in splitParts" :key="x.id" :class="$style[x.id]" :style="{ flexGrow: x.ms }" :title="`${x.label}: ${span(x.ms)}`" /></div>
-            <div :class="$style.legend"><span v-for="x in splitParts" :key="x.id"><i :class="$style[x.id]" />{{ x.short }} {{ span(x.ms) }}</span></div>
+            <!-- The labels sit inside the colours when they fit (split-fit.ts), as in PoE 1. -->
+            <div ref="splitEl" :class="$style.split" data-time-split><span v-for="x in splitParts" :key="x.id" :class="$style[x.id]" :style="{ flexGrow: x.ms }" :title="`${x.label}: ${span(x.ms)}`" :data-split-part="x.id"><span v-if="splitText[x.id]" :class="$style.segText" class="w-num">{{ splitText[x.id] }}</span></span></div>
           </template>
           <div v-else class="w-dim text-xs">Per hour needs two syncs with play between them.</div>
         </div>
@@ -114,16 +115,14 @@
       </div>
     </template>
 
-    <!-- What wasn't counted, as cues (pick A). -->
-    <div class="w-dim text-xs" :class="$style.cues" data-poe2-stash-note>
-      <span title="Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings."><i class="fas fa-globe" :class="$style.pub" />{{ nw.ledger.value.tabs.length }} public {{ nw.ledger.value.tabs.length === 1 ? 'tab' : 'tabs' }}</span>
-      <span v-if="nw.ledger.value.unpriced" title="No poe.ninja price. Show lists them, to set your own" data-poe2-unpriced><i class="fas fa-question-circle" />{{ nw.ledger.value.unpriced }} no price
-        <button type="button" :class="$style.link" :aria-pressed="showUnpriced" @click="showUnpriced = !showUnpriced">{{ showUnpriced ? 'hide' : 'show' }}</button></span>
-      <span v-if="nw.ledger.value.ignored" title="Left out of the total by you"><i class="fas fa-ban" />{{ nw.ledger.value.ignored }} left out
-        <button type="button" :class="$style.link" :aria-pressed="showIgnored" @click="showIgnored = !showIgnored">{{ showIgnored ? 'hide' : 'show' }}</button></span>
-      <span v-if="unseen" :title="rest" data-poe2-unseen><i class="fas fa-eye-slash" />{{ unseen }} not seen</span>
-      <span v-else-if="rest" :title="rest"><i class="fas fa-hourglass-half" />{{ rest }}</span>
-      <span v-if="excludedNote" :title="excludedNote" data-poe2-stash-excluded><i class="fas fa-filter" />{{ excludedNote }}</span>
+    <!-- What wasn't counted, as cues (pick A); the same cues as PoE 1's footer. -->
+    <div :class="$style.cues" data-poe2-stash-note>
+      <FootCue icon="fas fa-globe" :text="`${nw.ledger.value.tabs.length} public ${nw.ledger.value.tabs.length === 1 ? 'tab' : 'tabs'}`" tip="Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings." />
+      <FootCue v-if="nw.ledger.value.unpriced" icon="fas fa-question-circle" :text="`${nw.ledger.value.unpriced} no price`" :tip="`No poe.ninja price. Click to ${showUnpriced ? 'hide them' : 'list them, to set your own'}`" clickable :on="showUnpriced" data-poe2-unpriced @click="showUnpriced = !showUnpriced" />
+      <FootCue v-if="nw.ledger.value.ignored" icon="fas fa-ban" :text="`${nw.ledger.value.ignored} left out`" :tip="`Left out of the total by you. Click to ${showIgnored ? 'hide them' : 'list them'}`" clickable :on="showIgnored" @click="showIgnored = !showIgnored" />
+      <FootCue v-if="unseen" icon="fas fa-eye-slash" :text="`${unseen} not seen`" :tip="rest" data-poe2-unseen />
+      <FootCue v-else-if="rest" icon="fas fa-hourglass-half" :text="rest" :tip="rest" />
+      <FootCue v-if="excludedNote" icon="fas fa-filter" :text="excludedNote" :tip="excludedNote" data-poe2-stash-excluded />
     </div>
   </div>
 </template>
@@ -134,7 +133,9 @@
 // is, Price moves, tab labels and PoE 1's item table, from your public tabs
 // as the trade site lists them and the per-sync history (poe2-ledger.ts).
 import { computed, onMounted, shallowRef, watch } from 'vue'
-import { WChip, WEmpty, vItemTip } from '../ui'
+import { WButton, WChip, WEmpty, vItemTip } from '../ui'
+import ReadProgress from './ReadProgress.vue'
+import FootCue from './FootCue.vue'
 import WSegmented from '../ui/WSegmented.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import { formatAmount, formatSigned, nowMinute } from '../ui/format'
@@ -149,6 +150,7 @@ import { saleTip } from './sale-tip'
 import { rates as saleRates, sales, saleUnit } from './sales-store'
 import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
 import { RATE_WINDOWS, rateTip, span } from './play-time'
+import { splitLabels, useWidth } from './split-fit'
 import type { RateWindow } from './play-time'
 import { excludedLine, restLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
@@ -160,8 +162,8 @@ import type { ValuedLine } from './valuation'
 import { hideBelowChaosOf, hideBelowOf, valueFloor } from './widget'
 import type { NetWorthWidget } from './widget'
 
-const props = defineProps<{ divine: number | null, config: NetWorthWidget, nw: ReturnType<typeof usePoe2Ledger> }>()
-const emit = defineEmits<{ (e: 'view', v: 'sales' | 'listed'): void }>()
+const props = defineProps<{ divine: number | null, config: NetWorthWidget, nw: ReturnType<typeof usePoe2Ledger>, canSync?: boolean }>()
+const emit = defineEmits<{ (e: 'view', v: 'sales' | 'listed'): void, (e: 'sync'): void }>()
 const SELL_RULE = 'held 1 div or more, down today and over the week on poe.ninja'
 
 const items = computed(() => poe2Stash.value?.items ?? [])
@@ -246,6 +248,9 @@ const splitParts = computed(() => {
   ].filter(x => x.ms >= 60_000)
 })
 const splitTotal = computed(() => splitParts.value.reduce((s, x) => s + x.ms, 0))
+const splitEl = shallowRef<HTMLElement | null>(null)
+const splitWidth = useWidth(splitEl)
+const splitText = computed(() => splitLabels(splitParts.value, splitWidth.value, span))
 
 // ---------- sold, moves, where ----------
 const recentSales = computed(() => [...sales.value].sort((a, b) => b.at - a.at).slice(0, 4))
@@ -299,7 +304,6 @@ function clearFilters () {
 .total { font-size: calc(20px * var(--w-text-scale, 1)); color: var(--w-fg); line-height: 1.1; }
 .gold { color: var(--w-gold); cursor: pointer; white-space: nowrap; }
 .pub { color: var(--w-up); margin-right: 4px; font-size: 0.85em; }
-.progress { padding: 4px var(--w-pad); color: var(--w-accent); }
 .halves { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--w-s2); padding: var(--w-s2) var(--w-pad); border-bottom: 1px solid var(--w-line); align-items: stretch; }
 .box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--w-s2); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .boxHead { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); flex-wrap: wrap; }
@@ -309,14 +313,14 @@ function clearFilters () {
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
 .bigRate { display: block; white-space: nowrap; font-size: calc(18px * var(--w-text-scale, 1)); font-weight: 500; line-height: 1.15; }
-.split { display: flex; height: 8px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
-.split > span { flex-basis: 0; }
-.legend { display: flex; gap: var(--w-s2); flex-wrap: wrap; font-size: var(--w-fs-xs); color: var(--w-dim); }
-.legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
+.split { display: flex; height: 17px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
+.split > span { flex-basis: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.segText { padding: 0 4px; font-size: var(--w-fs-xs); line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
 .map { background: var(--w-up); }
 .other { background: var(--w-info); }
 .hub { background: var(--w-gold); }
 .off { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
+.off .segText { color: var(--w-fg); }
 .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--w-line); }
 .cols > div { padding: var(--w-s2) var(--w-pad); min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cols > div + div { border-left: 1px solid var(--w-line); }
@@ -338,7 +342,5 @@ function clearFilters () {
 .chips { display: flex; gap: var(--w-s1); padding: 6px var(--w-pad); flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--w-line); }
 .search { flex: 1 1 10rem; min-width: 8rem; }
 .scroll { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
-.cues { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px var(--w-pad); border-top: 1px solid var(--w-line); }
-.cues i { margin-right: 4px; }
-.link { color: var(--w-gold); cursor: pointer; text-decoration: underline dotted; }
+.cues { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--w-s3); padding: 6px var(--w-pad); border-top: 1px solid var(--w-line); }
 </style>
