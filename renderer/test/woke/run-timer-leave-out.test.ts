@@ -79,6 +79,14 @@ describe('PoE 1: town, hideout and AFK left out', () => {
     expect(awayNow(w.run!, 24 * 60 * MIN).afkMs).toBe(8 * MIN)
   })
 
+  it('a finished run\'s clock leaves the time out too', () => {
+    const w = play()
+    w.run!.finished = true
+    w.run!.runningSince = null
+    w.run!.elapsedMs = 20 * MIN
+    expect(runElapsed(adjustRun(w.run!, { town: true, afk: false }, 99 * MIN), 99 * MIN)).toBe(15 * MIN)
+  })
+
   it('a run timed before this keeps its whole time, marked approximate', () => {
     const old = newRun(1)
     old.splits = [{ act: 1, totalMs: 41 * MIN, level: 15 }]

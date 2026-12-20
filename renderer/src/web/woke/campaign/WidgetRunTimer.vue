@@ -98,7 +98,7 @@
           </div>
           <div :class="$style.hero">
             <div>
-              <div :class="$style.k">{{ heroLabel }}</div>
+              <div :class="$style.k">{{ heroLabel }}<span v-if="isApprox(run, leave)" :class="$style.tilde" :title="approxTitle">~</span></div>
               <div :class="$style.big" class="w-num" data-testid="run-timer-total">{{ formatClock(shownTotal) }}</div>
             </div>
             <div class="text-right">

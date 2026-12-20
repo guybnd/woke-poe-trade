@@ -19,7 +19,8 @@ const RUN_TIMER = {
   history: [] as unknown[]
 }
 const MIN = 60_000
-const T0 = new Date(2026, 10, 14, 10, 0, 0).getTime()
+// After PoE 2's Early Access (its runs there can't be PB).
+const T0 = new Date(2026, 11, 14, 10, 0, 0).getTime()
 
 // A finished run: `acts` with 30 minutes each, 5 of them in town. Without
 // `stamped` it was timed before town time was kept per split.

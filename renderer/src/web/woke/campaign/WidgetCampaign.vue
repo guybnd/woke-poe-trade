@@ -53,7 +53,8 @@
               <span :class="$style.k">Run</span><span class="w-num">{{ formatClock(timer.total) }}</span>
               <template v-if="timer.act"><span :class="$style.k" style="margin-left: 6px;">Act</span><span class="w-num">{{ formatClock(timer.act) }}</span></template>
             </button>
-            <span v-if="timer.delta != null" class="w-chip w-num ml-auto" :class="timer.delta <= 0 ? 'w-up' : 'w-down'">{{ formatDelta(timer.delta) }}</span>
+            <span v-if="timer.delta != null" class="w-chip w-num ml-auto" :class="timer.delta <= 0 ? 'w-up' : 'w-down'"
+              :title="timer.approx ? 'Timed before town and AFK time were kept, so this still has some of them in' : undefined"><span v-if="timer.approx" class="w-faint">~</span>{{ formatDelta(timer.delta) }}</span>
             <span v-if="timer.paused" class="w-chip" :class="[$style.pausedChip, timer.delta == null && 'ml-auto']" title="Paused"><i class="fas fa-pause" /></span>
             <button type="button" class="w-icon-btn" :class="[$style.textBtn, timer.delta == null && !timer.paused && 'ml-auto']" data-run-open="splits"
               title="Splits: each act against your best run" @click="openRuns('splits')"><i class="fas fa-stopwatch text-xs" /> Splits</button>
@@ -62,9 +63,11 @@
           </div>
           <!-- No run going: your best and past runs stay one click away (pick N1). -->
           <div v-else-if="idle" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-idle">
-            <template v-if="idle.pb != null">
+            <template v-if="idle.runs">
               <span :class="$style.k">No run going</span>
-              <span class="w-faint">Best</span><span class="w-num w-dim" :title="idle.approx ? 'Timed before town and AFK time were kept: this still has them in' : undefined"><span v-if="idle.approx" class="w-faint">~</span>{{ formatClock(idle.pb) }}</span>
+              <template v-if="idle.pb != null">
+                <span class="w-faint">Best</span><span class="w-num w-dim" :title="idle.approx ? 'Timed before town and AFK time were kept: this still has them in' : undefined"><span v-if="idle.approx" class="w-faint">~</span>{{ formatClock(idle.pb) }}</span>
+              </template>
             </template>
             <template v-else>
               <span :class="$style.k">No run yet</span>
@@ -452,7 +455,9 @@ const timer = computed(() => {
     delta: headlineDelta(rows),
     act: rows.find(r => r.state === 'current')?.segmentMs ?? null,
     paused: !raw.finished && raw.runningSince == null,
-    runs: t.raw.history.length
+    runs: t.raw.history.length,
+    // The run or the one it races still has time in that was to be left out.
+    approx: isApprox(raw, leaveOutOf(t.raw)) || isApprox(runRules.value.comparisonRun(t.shown), leaveOutOf(t.raw))
   }
 })
 const idle = computed(() => {

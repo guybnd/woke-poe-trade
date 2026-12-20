@@ -781,13 +781,12 @@ export function adjustRun (run: CampaignRun, o: LeaveOut, now: number): Campaign
   const less = <T extends AwayMs & { totalMs: number }>(x: T): T =>
     x.townMs != null ? { ...x, totalMs: x.totalMs - cutMs(x, o) } : x
   const out: CampaignRun = { ...run, splits: run.splits.map(less), marks: run.marks?.map(less) }
-  if (!run.finished) {
-    const cut = cutMs(awayNow(run, now), o)
-    out.elapsedMs = runElapsed(run, now) - cut
-    out.runningSince = null
-    // Zone time stays the real time in the zone.
-    out.zoneSinceMs = run.zoneSinceMs - cut
-  }
+  // A finished run's clock too: awayNow stops where the run stopped.
+  const cut = cutMs(awayNow(run, now), o)
+  out.elapsedMs = runElapsed(run, now) - cut
+  out.runningSince = null
+  // Zone time stays the real time in the zone.
+  if (!run.finished) out.zoneSinceMs = run.zoneSinceMs - cut
   return out
 }
 
