@@ -182,7 +182,7 @@ export interface PressExtra {
   target?: ItemMod
 }
 
-/** public/data/poe2/forgemarks.json: the Bloodforged suffixes per class page. */
+/** public/data/poe2/forgemarks.json: the Bloodforged suffixes per mod-tiers kind, from the game files (scripts/build-poe2-forgemarks.mjs). */
 export interface ForgeData {
   level: number
   blood: Record<string, Array<{ text: string, vials: string[] }>>

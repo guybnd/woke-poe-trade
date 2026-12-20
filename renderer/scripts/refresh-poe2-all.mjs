@@ -39,6 +39,7 @@
 //   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
 //   item-text   item-text.json (Ctrl+Space gem and currency text, rune lines, trap skills) from the game's tables
 //   modtiers    mod-tiers.json from poe2db
+//   forgemarks  forgemarks.json (Bloodforged suffixes, their Bloodvials) from the game's mod and Conquerors currency tables
 //   waystone    waystone-mods.json from the game's mod tables (poe2db's with --repoe)
 //   maps        maps.json (endgame maps and their bosses) from poe2db
 //   corruption  corruption.json and base-drops.json from RePoE's mods and base items
@@ -219,6 +220,7 @@ const STEPS = [
     files: [`${P2}/mod-tiers.json`],
     run: () => node('scripts/build-poe2-mod-tiers.mjs', flag('--cached') ? [] : ['--fresh'])
   },
+  { id: 'forgemarks', files: [`${P2}/forgemarks.json`], run: () => node('scripts/build-poe2-forgemarks.mjs') },
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
