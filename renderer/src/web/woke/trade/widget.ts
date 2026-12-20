@@ -60,9 +60,13 @@ export interface TradeWidget extends Widget {
   tab: 'offers' | 'log'
   rowStyle?: TradeRowStyle
   // How long after the last trade activity the bubble and icon stay, in seconds.
-  // 0: the bubble stays until no offers are open.
+  // 0: the bubble stays until no offers are open. Left out: DEFAULT_BUBBLE_SECONDS.
   bubbleSeconds?: number
 }
+
+// A minute: a bubble that stayed until every offer was closed had to be
+// dismissed by hand. Unseen offers keep a "!" on the icon instead.
+export const DEFAULT_BUBBLE_SECONDS = 60
 
 export function hotkeyTarget (wmId: number, what: 'step' | 'busy' | 'skip'): string {
   return `woke-trade:${wmId}:${what}`

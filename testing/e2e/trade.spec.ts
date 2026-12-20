@@ -179,6 +179,45 @@ test('with a short bubble time the bubble ends, and the icon stays while offers 
   await expect(icon).toBeVisible()
 })
 
+test('by default the bubble ends after a minute, and the icon stays', async ({ overlay, fakeApp }) => {
+  clearHistory(fakeApp.opts.userData)
+  await overlay.page.clock.install()
+  await overlay.boot({ widgets: [TRADE] })
+  await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
+  const icon = overlay.dockIcon('trade')
+  const bubble = icon.locator('[class*="peekText"]')
+  await expect(bubble).toContainText('Kaltenhalt: Headhunter')
+  await overlay.page.clock.fastForward(50_000)
+  await expect(bubble).toContainText('Kaltenhalt: Headhunter')
+  await overlay.page.clock.fastForward(15_000)
+  await expect(bubble).toHaveCount(0)
+  await expect(icon).toBeVisible()
+})
+
+// Guy, 20 Dec: the bubble times out, and an offer you never looked at leaves a
+// "!" on the icon until you open its card.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: an offer you haven't looked at leaves a ! on the icon once the bubble ends`, async ({ overlay, fakeApp }) => {
+    clearHistory(fakeApp.opts.userData)
+    const whisper = game === 'poe2'
+      ? logFixture('client-logs/poe2-lines.txt').filter(l => l.includes('Buyer_one: Hi, I would like to buy'))
+      : upTo('Kaltenhalt: Hi, I would like to buy your Headhunter')
+    await overlay.boot({ game, widgets: [{ ...TRADE, bubbleSeconds: 4 }] })
+    await overlay.log(whisper)
+    const icon = overlay.dockIcon('trade')
+    const badge = icon.locator('[data-layout-ok^="the badge"]')
+    // While the bubble is out it names the offer, with the count.
+    await expect(icon.locator('[class*="peekText"]')).toBeVisible()
+    await expect(badge).toHaveText('1')
+    await expect(icon.locator('[class*="peekText"]')).toHaveCount(0, { timeout: 10_000 })
+    await expect(badge).toHaveText('!')
+    await overlay.snap(`${game} trade icon unseen mark`)
+    // Opening the card counts as seen: back to the count.
+    await overlay.hoverDockIcon('trade')
+    await expect(badge).toHaveText('1')
+  })
+}
+
 test('an offer open since before a restart shows the bubble', async ({ overlay, fakeApp }) => {
   clearHistory(fakeApp.opts.userData)
   const d = new Date()
