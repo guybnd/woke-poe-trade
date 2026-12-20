@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1118
 title: 'Tag icons: real in-theme art instead of web glyphs (PoE 1 and PoE 2)'
-status: Grooming
+status: Done
 priority: Medium
 effort: M
 assignee: unassigned
@@ -32,8 +32,45 @@ history:
       Pick the tag icon look and how far it reaches:
       https://claude.ai/artifact/EB99tXUWANLPzsK85S1xJP (A recommended: the
       passive tree's mastery emblems, one per tag, in both games).
-swimlane: require-input
+  - type: activity
+    user: Agent
+    date: '2026-12-20T03:56:49.011Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t03-56-49-011z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1759 (picks: set B, reach A). Tag icons now use each game's
+      own passive node art, drawn round with the game's rim. They show on the
+      Jewel searcher chips, Megalomaniac and Pale group heads and rows, the Rare
+      jewels rail and mod column (including the new Meta tag), and Loot's build
+      type chip. Armour, Evasion, Energy Shield and Resistance each have their
+      own art, as do Curse and Aura. Energy Shield no longer shows Attack's
+      icon. Megalomaniac skill kinds that have their own passive show it. Proof:
+      tag-icons.test.ts plus fake-game art checks in PoE 1 and PoE 2. All of
+      these fail on master's code and pass on the branch.
+    date: '2026-12-20T03:56:52.582Z'
+    completionComment: true
+    id: c-2026-12-20t03-56-52-582z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-20T03:56:52.582Z'
+  - type: status_change
+    from: Grooming
+    to: Ready
+    user: Agent
+    date: '2026-12-20T03:56:52.582Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T03:56:56.642Z'
+swimlane: null
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1759'
+reviewState: null
 ---
 > **TL;DR:** The Jewel searcher's tag chips use Font Awesome glyphs that look cheap, and seven tags share two icons. Pick page with four looks is up; Guy picks, then we build one shared tag icon set.
 
