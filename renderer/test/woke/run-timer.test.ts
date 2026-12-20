@@ -141,7 +141,7 @@ describe('boss sub-splits', () => {
     expect(w.run!.marks).toEqual([])
     expect(applyBossSpeech(w, say('Brutus, the Warden'), 7 * MIN)).toBe(true)
     expect(applyBossSpeech(w, say('Brutus, the Warden'), 8 * MIN)).toBe(false)
-    expect(w.run!.marks).toEqual([{ id: 'brutus', totalMs: expect.any(Number) }])
+    expect(w.run!.marks).toMatchObject([{ id: 'brutus', totalMs: expect.any(Number) }])
     expect(w.run!.marks![0].totalMs).toBe(w.run!.elapsedMs + 7 * MIN - w.run!.runningSince!)
   })
 

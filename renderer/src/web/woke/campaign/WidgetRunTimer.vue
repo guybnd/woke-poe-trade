@@ -7,7 +7,7 @@
       <template #card>
         <div v-if="run" class="flex flex-col gap-1" style="padding: 6px var(--w-pad) 8px;">
           <div class="w-head-font w-accent w-trunc">{{ R.label(run.act) }}<template v-if="run.zone"> · {{ run.zone }}</template></div>
-          <div class="flex justify-between w-num"><span class="w-dim">Run</span><span>{{ formatClock(total) }}</span></div>
+          <div class="flex justify-between w-num"><span class="w-dim">Run</span><span>{{ formatClock(shownTotal) }}</span></div>
           <template v-if="town > 0">
             <div class="flex justify-between w-num"><span class="w-dim">Out of town</span><span>{{ formatClock(total - town) }}</span></div>
             <div class="flex justify-between w-num"><span class="w-dim">Town &amp; hideout</span><span>{{ formatClock(town) }}</span></div>
@@ -30,7 +30,7 @@
             {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
           </span>
           <span :class="$style.sep" />
-          <span><span :class="$style.k">Run</span> <span :class="$style.time" class="w-num">{{ formatClock(total) }}</span><i v-if="paused" class="fas fa-pause" :class="$style.pauseMark" title="Paused" /></span>
+          <span><span :class="$style.k">Run</span> <span :class="$style.time" class="w-num">{{ formatClock(shownTotal) }}</span><i v-if="paused" class="fas fa-pause" :class="$style.pauseMark" title="Paused" /></span>
           <span v-if="town > 0" title="Run time in towns and hideouts; the rest is out of town"><span :class="$style.k">Town</span> <span class="w-num">{{ formatClock(town) }}</span></span>
           <span v-if="current">
             <span :class="$style.k">Act</span> <span class="w-num">{{ formatClock(current.segmentMs ?? 0) }}</span>
@@ -86,13 +86,23 @@
         </template>
 
         <template v-if="tab === 'splits'">
+          <!-- Leave town and hideout, or AFK, time out of every time here (pick T1). -->
+          <div :class="$style.leave" data-testid="run-timer-leave" data-goto-spot="leave-out">
+            <span class="w-faint">Count</span>
+            <WChip clickable :active="!leave.town" data-leave="town"
+              :title="leave.town ? 'Town and hideout time is left out. Click to count it' : 'Click to leave town and hideout time out of these times'"
+              @click="toggleLeave('skipTown')">Town &amp; hideout</WChip>
+            <WChip clickable :active="!leave.afk" data-leave="afk"
+              :title="leave.afk ? 'AFK time is left out. Click to count it' : 'Click to leave AFK time out of these times'"
+              @click="toggleLeave('skipAfk')">AFK</WChip>
+          </div>
           <div :class="$style.hero">
             <div>
-              <div :class="$style.k">Run time</div>
-              <div :class="$style.big" class="w-num">{{ formatClock(total) }}</div>
+              <div :class="$style.k">{{ heroLabel }}<span v-if="isApprox(run, leave)" :class="$style.tilde" :title="approxTitle">~</span></div>
+              <div :class="$style.big" class="w-num" data-testid="run-timer-total">{{ formatClock(shownTotal) }}</div>
             </div>
             <div class="text-right">
-              <div :class="$style.k">vs {{ cmpLabel }}</div>
+              <div :class="$style.k">vs {{ cmpLabel }}<span v-if="cmpApprox" :class="$style.tilde" :title="approxTitle">~</span></div>
               <div v-if="delta != null" class="w-num" :class="delta <= 0 ? 'w-up' : 'w-down'" style="font-size: var(--w-fs-xl);">{{ formatDelta(delta) }}</div>
               <div v-else class="w-num w-faint" style="font-size: var(--w-fs-xl);">—</div>
             </div>
@@ -159,7 +169,7 @@
                     <span v-if="runRowMark(r.id, pb?.id, cmp?.id) === 'pb'" :class="$style.pbSeal" title="Personal best">PB</span>
                     <i v-else-if="runRowMark(r.id, pb?.id, cmp?.id) === 'racing'" :class="$style.raceFlag" class="fas fa-flag-checkered" title="Racing this run" />
                   </span>
-                  <span class="text-right w-num" :class="!R.isComplete(r) ? 'w-faint' : pb?.id === r.id && $style.gold">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
+                  <span class="text-right w-num" :class="!R.isComplete(r) ? 'w-faint' : pb?.id === r.id && $style.gold" :title="isApprox(r, leave) ? approxTitle : undefined"><span v-if="isApprox(r, leave)" :class="$style.tilde">~</span>{{ formatClock(R.runTotal(shownOf(r)) ?? lastSplit(shownOf(r))) }}</span>
                   <span class="text-right w-num w-dim">{{ formatDate(r.startedAt) }}</span>
                   <button type="button" class="w-icon-btn" :class="$style.rowMore" title="More" :aria-label="`More for ${r.charName || 'this run'}`" aria-haspopup="menu"
                     data-run-more @click.stop="openRowMenu(r, $event)"><i class="fas fa-ellipsis-h text-xs" /></button>
@@ -177,7 +187,7 @@
           <button v-else-if="R.isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
         </template>
         <template v-else #footer>
-          <span v-if="pbTotal != null"><i class="fas fa-crown" :class="$style.crown" />PB <span class="w-num">{{ formatClock(pbTotal) }}</span></span>
+          <span v-if="pbTotal != null"><i class="fas fa-crown" :class="$style.crown" />PB <span class="w-num" :title="isApprox(pb, leave) ? approxTitle : undefined"><span v-if="isApprox(pb, leave)" :class="$style.tilde">~</span>{{ formatClock(pbTotal) }}</span></span>
           <span v-if="sob != null">Sum of best <span class="w-num">{{ formatClock(sob) }}</span></span>
           <span v-if="S.compareTo != null && cmp && cmp.id !== pb?.id" class="ml-auto">
             <button class="w-accent hover:underline" @click="S.compareTo = null">Race PB instead</button>
@@ -223,6 +233,7 @@ import { onStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { deleteTimelines, timelineRecorder } from './run-timeline-store'
 import {
+  adjustedStore, afkLine, applyAfk, isApprox, leaveOutOf,
   gameRestarted, LOG_OPENING, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
   runRules, timerStore, townElapsed
 } from './run-timer'
@@ -291,6 +302,11 @@ const reviewRun = computed(() => tab.value === 'history' && reviewId.value != nu
   : null)
 // What's new's Show me: the Timeline of the run you're on, else Past runs.
 useGoto(props.config, 'woke-run-timer', {
+  // The Campaign card's Splits and Runs buttons (pick B).
+  splits: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'splits' },
+  history: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'history' },
+  // The Town and AFK switches sit at the top of Splits, which the line opens.
+  spots: { 'leave-out': () => {} },
   timeline: () => {
     props.config.expanded = true
     reviewId.value = null
@@ -367,11 +383,26 @@ onUnmounted(tickWhile(() => cardShown.value, () => { now.value = Date.now() }, 1
 const run = computed(() => S.value.run)
 const total = computed(() => run.value ? runElapsed(run.value, now.value) : 0)
 const town = computed(() => run.value ? townElapsed(run.value, now.value) : 0)
-const cmp = computed(() => R.value.comparisonRun(S.value))
-const pb = computed(() => R.value.personalBest(S.value.history))
+// The runs as the Splits tab shows them: town or AFK time left out if asked.
+const leave = computed(() => leaveOutOf(S.value))
+const shown = computed(() => adjustedStore(S.value, now.value))
+const shownTotal = computed(() => shown.value.run ? runElapsed(shown.value.run, now.value) : 0)
+const shownOf = (r: CampaignRun) => shown.value.history.find(x => x.id === r.id) ?? r
+const cmp = computed(() => R.value.comparisonRun(shown.value))
+const pb = computed(() => R.value.personalBest(shown.value.history))
 const pbTotal = computed(() => pb.value ? R.value.runTotal(pb.value) : null)
-const sob = computed(() => R.value.sumOfBest(S.value.history))
-const rows = computed(() => R.value.splitRows(run.value, cmp.value, S.value.history, now.value))
+const sob = computed(() => R.value.sumOfBest(shown.value.history))
+const rows = computed(() => R.value.splitRows(shown.value.run, cmp.value, shown.value.history, now.value))
+const cmpApprox = computed(() => isApprox(cmp.value, leave.value))
+const approxTitle = 'Timed before town and AFK time were kept: this still has them in'
+const heroLabel = computed(() => {
+  const { town, afk } = leave.value
+  return town && afk ? 'Run time, no town or AFK' : town ? 'Run time out of town' : afk ? 'Run time, not AFK' : 'Run time'
+})
+function toggleLeave (key: 'skipTown' | 'skipAfk') {
+  S.value[key] = !S.value[key]
+  saveConfig()
+}
 const current = computed(() => rows.value.find(r => r.state === 'current'))
 const delta = computed(() => headlineDelta(rows.value))
 const paused = computed(() => !!run.value && !run.value.finished && run.value.runningSince == null)
@@ -496,6 +527,9 @@ function applyLines (lines: LogLine[]) {
     const prevAt = lastAt
     lastAt = at
     if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) { changed = true; continue }
+    // AFK on and off: kept so the Splits tab can leave it out.
+    const afk = ev ? null : afkLine(line)
+    if (afk != null) { if (applyAfk(st, afk, at)) changed = true; continue }
     const before = st.run
     const prevId = before?.id
     const prevLevel = before?.level ?? null
@@ -595,6 +629,8 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 [data-run-row]:hover .rowMore, [data-run-row]:focus-within .rowMore, .rowMore[aria-expanded="true"] { visibility: visible; }
 /* A best-ever split (pick R2). */
 .crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
+.leave { display: flex; align-items: center; gap: 5px; padding: 6px var(--w-pad) 0; font-size: var(--w-fs-sm); }
+.tilde { margin-right: 2px; color: var(--w-faint); cursor: help; }
 .quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
 /* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }

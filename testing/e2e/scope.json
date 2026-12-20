@@ -49,6 +49,10 @@
    "renderer/src/web/woke/boss-runs/",
    "renderer/src/web/woke/trade/"
   ],
+  "campaign-run-access.spec.ts": [
+   "renderer/src/web/woke/campaign/",
+   "renderer/src/web/woke/poe2/run-timer.ts"
+  ],
   "campaign.spec.ts": [
    "renderer/src/web/woke/campaign/"
   ],

@@ -250,7 +250,7 @@ describe('PoE 2 run timer', () => {
     const w = widget()
     enter(w, 'G1_1', 0)
     enter(w, 'G1_15', 8 * MIN)
-    expect(w.run!.marks).toEqual([{ id: 'geonor', totalMs: 8 * MIN }])
+    expect(w.run!.marks).toMatchObject([{ id: 'geonor', totalMs: 8 * MIN }])
   })
 
   // Hunt 13 Dec: 1.0's acts 5 and 6 had no boss split. Area lines as PoE 2
@@ -266,7 +266,7 @@ describe('PoE 2 run timer', () => {
     enter(w, 'G6_6_1', 68 * MIN)
     enter(w, 'G6_6_2', 70 * MIN) // Nexus of Nightmare
     enter(w, 'G6_6_2', 72 * MIN) // back in after a death: the first entry stays
-    expect(w.run!.marks).toEqual([{ id: 'lumerius', totalMs: 58 * MIN }, { id: 'beast', totalMs: 70 * MIN }])
+    expect(w.run!.marks).toMatchObject([{ id: 'lumerius', totalMs: 58 * MIN }, { id: 'beast', totalMs: 70 * MIN }])
     const rows = splitRows(w.run, null, [], 72 * MIN)
     expect(rows.find(r => r.act === 5)!.marks.map(m => m.label)).toEqual(['Lumerius'])
     expect(rows.find(r => r.act === 6)!.marks.map(m => m.label)).toEqual(['The Beast'])
