@@ -213,8 +213,9 @@ export const KINDS = {
   Rings: { cls: 'Ring' },
   Sceptres: { cls: 'Sceptre' },
   // 1.0 split Shield into the TowerShield, Targe and CrestShield classes (str, str/dex, str/int);
-  // the app still files them all as Shield, by their tags.
-  ...Object.fromEntries(['str', 'str_dex', 'str_int'].map(a => [`Shields_${a}`, { cls: 'Shield', classIds: SHIELD_CLASSES, tag: `${a}_armour,${a}_shield` }])),
+  // the app still files them all as Shield, by their tags. poe2db's pages took
+  // the new class names in December 2026 (page: the slug when it isn't the kind's).
+  ...Object.fromEntries([['str', 'Tower_Shields'], ['str_dex', 'Targes'], ['str_int', 'Crest_Shields']].map(([a, page]) => [`Shields_${a}`, { cls: 'Shield', classIds: SHIELD_CLASSES, tag: `${a}_armour,${a}_shield`, page }])),
   Spears: { cls: 'Spear' },
   Staves: { cls: 'Staff' },
   Talismans: { cls: 'Talisman' },
@@ -399,6 +400,24 @@ export function pageWeights (html) {
   return out
 }
 
+// poe2db's weights for one kind, falling back on the previous file's own
+// (not borrowed) weight of the same mod (name, level and family) where the
+// page now has none: poe2db sometimes swaps a page's weights for its
+// placeholders (December 2026: Shields, every sword, axe, flail and trap
+// page, some weapons' Critical Hit Chance), and a rebuild shouldn't lose
+// weights it had. A weight the page does give always wins.
+export function keepWeights (pageMap, previous, kind) {
+  const old = new Map()
+  for (const r of previous?.classes?.[kind]?.mods ?? []) {
+    if (!(r[5] > 0) || r[8]) continue
+    const alt = `${previous.words[r[4]]}|${r[2]}`
+    old.set(`${alt}|${previous.words[r[1]]}`, r[5])
+    if (!old.has(alt)) old.set(alt, r[5])
+  }
+  if (!old.size) return pageMap
+  return { get: key => pageMap?.get(key) > 0 ? pageMap.get(key) : old.get(key) }
+}
+
 // What changed between two files, per kind, by tier (gen, family, level and
 // name): rows gone, rows new, and rows whose wording, tier or weight moved.
 export function compare (before, after) {
@@ -443,9 +462,11 @@ async function main () {
   for (const [kind, def] of Object.entries(KINDS)) {
     if (def.weightsFrom) continue
     // A failed fetch stops the build: a kind without its page would ship with every weight unknown.
-    pages.set(kind, pageWeights(await page(kind)))
+    pages.set(kind, pageWeights(await page(def.page ?? kind)))
   }
-  const built = buildPoe2ModTiers(raw, kind => pages.get(kind))
+  const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
+  const pageOf = kind => pages.get(kind) ?? (KINDS[kind]?.weightsFrom ? pages.get(KINDS[kind].weightsFrom) : null)
+  const built = buildPoe2ModTiers(raw, kind => keepWeights(pageOf(kind), previous, kind))
   if (built.missing.length) throw new Error(`no bases for ${built.missing.join(', ')}: has an item class or tag changed?`)
   const file = {
     v: 1,
@@ -456,7 +477,6 @@ async function main () {
     classes: built.classes
   }
 
-  const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
   if (previous) {
     const report = compare(previous, file)
     if (process.argv.includes('--report')) writeFileSync(process.argv[process.argv.indexOf('--report') + 1], JSON.stringify(report, null, 1))
