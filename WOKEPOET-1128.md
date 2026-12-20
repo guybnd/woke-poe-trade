@@ -63,6 +63,15 @@ history:
       https://github.com/guybnd/woke-poe-trade/pull/1772 (tooltip mod tiers +
       price-varies list per game).
     id: a-2026-12-20t08-08-44-882z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T14:41:07.087Z'
+    comment: >-
+      Follow-up from Guy ("isn't this a suffix", Perfect Essence of Command):
+      essence tooltips now tag each slot row Prefix/Suffix in both games, from
+      game mod data. PR https://github.com/guybnd/woke-poe-trade/pull/1780
+      merged.
+    id: a-2026-12-20t14-41-07-087z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1767'
 needsAction: null
 reviewState: null
