@@ -68,12 +68,16 @@ async function dragKeeps (overlay: Overlay, game: 'poe1' | 'poe2', query: string
   const moved = (await kept.boundingBox())!
   expect(Math.abs(moved.x - after.x + 50)).toBeLessThan(6)
 
-  // Hovering another row still opens the live tooltip, over the kept one.
-  await panel.locator('button:not([data-selected])').first().hover()
-  await expect(live(overlay)).toHaveCount(1)
+  // Hovering another row still opens the live tooltip, and the kept one stays.
+  await hoverTip(overlay, panel, box, 'divine orb', 'Divine Orb')
   await expect(kept).toHaveCount(1)
-  // Esc closes the kept one.
+  // Esc away from it is the app's: the kept one stays.
   await overlay.page.mouse.move(4, 4)
+  await overlay.page.keyboard.press('Escape')
+  await expect(kept).toHaveCount(1)
+  // Esc while pointing at it closes it.
+  const kb = (await kept.boundingBox())!
+  await overlay.page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height - 8)
   await overlay.page.keyboard.press('Escape')
   await expect(kept).toHaveCount(0)
   expect(overlay.errors).toEqual([])

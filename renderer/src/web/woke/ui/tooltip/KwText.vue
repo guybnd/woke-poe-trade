@@ -20,7 +20,7 @@
 // words and rolled numbers coloured (WordText.vue; Guy's picks 2026-12-19). While the
 // tooltip is pinned (Alt), or drawn in a panel (live), hovering one opens its
 // keyword tooltip.
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { BUFFS, keywords } from './keywords'
 import WordText from './WordText.vue'
 import { holdKeyword, keywordHeld, openKeyword } from './keyword-stack'
@@ -38,6 +38,8 @@ const props = defineProps<{
   plain?: boolean
 }>()
 
+// Inside a kept tooltip (GameTooltip.vue's parked copies): as good as pinned.
+const kept = inject('tipKept', false)
 const pieces = computed(() => keywords.value.split(props.text))
 
 function enter (e: MouseEvent, id: string) {
@@ -45,7 +47,7 @@ function enter (e: MouseEvent, id: string) {
   // Only while Alt is held, as the game's inspect.
   if (!altHeld.value) return
   // Unpinned, the hover tooltip takes no mouse.
-  if (!tipPinned.value && !props.live && level < 0) return
+  if (!tipPinned.value && !kept && !props.live && level < 0) return
   // A keyword tooltip's own words open the next only once Alt has kept it.
   if (level >= 0 && !keywordHeld(level)) return
   openKeyword(level + 1, id, e.currentTarget as HTMLElement)
@@ -56,7 +58,7 @@ function press (e: MouseEvent, id: string) {
   if (!e.altKey) return
   const level = props.level ?? -1
   if (level >= 0 && !keywordHeld(level)) return
-  if (!tipPinned.value && !props.live && level < 0) return
+  if (!tipPinned.value && !kept && !props.live && level < 0) return
   e.preventDefault()
   openKeyword(level + 1, id, e.currentTarget as HTMLElement)
   holdKeyword(level + 1)
