@@ -113,7 +113,7 @@ describe('PoE 1 jewel tiers', () => {
 
   it("price check: a real Cobalt Jewel copy's crit multiplier row has its tiers (All tiers menu)", () => {
     const item = parseItem(fixture('items/rare-jewel-cobalt.txt'))
-    const all = rows(initUiModFilters(item, { searchStatRange: 10 }))
+    const all = rows(initUiModFilters(item, { searchStatRange: 10 }) as StatFilter[])
     const multi = all.find(f => f.statRef.includes('Global Critical Strike Multiplier'))!
     const ladder = rowLadder(tiers, item, multi)!
     expect(ladder).not.toBeNull()
@@ -123,7 +123,7 @@ describe('PoE 1 jewel tiers', () => {
 
   it("price check: a real Murderous Eye Jewel copy's life row has its tiers", () => {
     const item = parseItem(fixture('items/rare-murderous-eye-jewel.txt'))
-    const all = rows(initUiModFilters(item, { searchStatRange: 10 }))
+    const all = rows(initUiModFilters(item, { searchStatRange: 10 }) as StatFilter[])
     const life = all.find(f => f.statRef.includes('maximum Life'))!
     const ladder = rowLadder(tiers, item, life)
     expect(ladder?.mine).toBe(1)

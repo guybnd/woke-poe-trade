@@ -956,6 +956,51 @@
    }
   ]
  },
+ "items/fragment-sacrifice-at-dawn.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Sacrifice at Dawn",
+   "refName": "Sacrifice at Dawn",
+   "tradeTag": "dawn"
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Sacrifice at Dawn"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/gem-enlighten.txt": {
   "item": {
    "namespace": "GEM",
@@ -10606,6 +10651,51 @@
        }
       }
      }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/scarab-ambush-containment-329.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Ambush Scarab of Containment",
+   "refName": "Ambush Scarab of Containment",
+   "tradeTag": "ambush-scarab-of-containment"
+  },
+  "category": null,
+  "rarity": "Normal",
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "trade_filters": {
+       "filters": {
+        "price": {
+         "option": "chaos_divine"
+        },
+        "collapse": {
+         "option": "true"
+        }
+       }
+      }
+     },
+     "type": "Ambush Scarab of Containment"
     },
     "sort": {
      "price": "asc"
