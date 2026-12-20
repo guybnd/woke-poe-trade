@@ -112,6 +112,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await chips.locator('[data-leave="town"]').click()
     // Town (5 min an act) comes off the stamped run; the old one keeps it, marked ~.
     await expect(timer).toContainText(`PB ${clock(full - acts.length * 5)}`)
+    await overlay.snap(`${game} splits tab town switch off`)
     await timer.getByRole('tab', { name: /Past runs/ }).click()
     await expect(timer).toContainText(`~${clock(full)}`)
     await overlay.snap(`${game} splits without town`)
