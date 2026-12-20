@@ -3,7 +3,7 @@ id: WOKEPOET-1110
 title: >-
   Levelling tools polish: Campaign, Run timer, Lab, Challenges, Quest items,
   Hideout travel (round 2 picks)
-status: In Progress
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -36,8 +36,37 @@ history:
       fails only because of it. The PR is held unmerged until Guy decides on the
       budget in WOKEPOET-1113.
     id: a-2026-12-19t18-22-57-828z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:50:29.159Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-50-29-159z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR #1743 (squash 514e05b38): all 25 levelling tools polish
+      picks for Campaign, Run timer, Lab, Challenges, Quest items and Hideout
+      travel (all A, H1 B), in PoE 1 and PoE 2. The PR also has the cluster
+      picker footer size fix. Still open: CH1's reward counts (WOKEPOET-1112)
+      and the flaky resize spec (WOKEPOET-1121).
+    date: '2026-12-20T01:50:36.111Z'
+    completionComment: true
+    id: c-2026-12-20t01-50-36-111z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-20T01:50:36.111Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T01:50:37.678Z'
 subtasks:
   - WOKEPOET-1112
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1743'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Build Guy's 25 picks from the levelling and progress tools polish page (all A, except H1 = B) as one PR, working in PoE 1 and PoE 2.
 
