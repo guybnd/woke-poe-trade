@@ -284,7 +284,7 @@ export const essenceRank = (name: string) => name.slice(0, name.length - essence
 
 export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceMod | null> }
 
-/** The essence grid under the card (Guy, 17 Dec): one row per type, one
+/** The essence grid under the card (Guy, 17 Dec): one row per type (per side, when its ranks differ), one
  *  column per rank, low to high; a rank the type lacks is a gap. Only the
  *  ranks some essence here has get a column. Alloys have no ranks: they come
  *  back apart, one each, for a row of their own. */

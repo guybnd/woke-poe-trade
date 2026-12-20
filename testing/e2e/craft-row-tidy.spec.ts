@@ -122,7 +122,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 test('Craft essences, poe2: Perfect Essence of Command sits under Suffixes on a sceptre', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/MagicOmenSceptre.txt', 'poe2')
   const grid = win.locator('[data-craft-essence-grid]')
-  if (!await grid.locator('[data-craft-essence-heads]').count()) await win.locator('[data-craft-essences]').click()
+  // Open by default: no click (one before the lists load would fold it).
   await expect(grid.locator('[data-craft-essence-for="suffix"] [data-craft-essence="Perfect Essence of Command"]')).toBeVisible(SLOW)
   await expect(grid.locator('[data-craft-essence-for="prefix"] [data-craft-essence="Greater Essence of Command"]')).toBeVisible()
   await expect(grid.locator('[data-craft-essence-for="prefix"] [data-craft-essence="Perfect Essence of Command"]')).toHaveCount(0)

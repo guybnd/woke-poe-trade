@@ -8,7 +8,7 @@
       <WFoldCaret :open="open" />
       <WIcon :item="icon" size="sm" fallback="fas fa-flask" title="" />
       <b>Essences</b>
-      <span :class="$style.count">{{ grid.rows.length + grid.single.length + grid.alloys.length }}</span>
+      <span :class="$style.count">{{ new Set(grid.rows.map(r => r.type)).size + grid.single.length + grid.alloys.length }}</span>
       <span class="grow" />
       <span v-if="open" class="w-dim" :class="$style.note">click one to hold it</span>
     </div>
