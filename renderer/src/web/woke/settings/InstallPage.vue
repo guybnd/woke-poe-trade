@@ -17,7 +17,7 @@
         <w-toggle :model-value="!!prefs?.autoUpdate" :disabled="!prefs?.canAutoUpdate" @update:model-value="set({ autoUpdate: $event })" />
       </w-setting-row>
       <w-setting-row v-if="prefs?.canAutoUpdate" label="Restart to update while playing" :disabled="!prefs?.autoUpdate" data-setting="Restart to update while playing"
-        hint="When an update is ready, the overlay restarts to install it once you haven't used it for 3 minutes. Path of Exile keeps running; nothing restarts while a price check or panel is open, but timers and pinned panels start again.">
+        hint="Installs a ready update after 3 minutes without using the overlay. The game keeps running; timers and pinned panels start again.">
         <w-toggle :model-value="!!prefs?.updateWhilePlaying" :disabled="!prefs?.autoUpdate" @update:model-value="set({ updateWhilePlaying: $event })" />
       </w-setting-row>
     </w-setting-section>
