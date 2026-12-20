@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1096
 title: 'Craft on uniques: merge Rolls and Socketed views, hide crafting-only runes'
-status: Grooming
+status: Todo
 priority: Low
 effort: M
 assignee: unassigned
@@ -58,9 +58,52 @@ history:
 
 
       The build starts once both are picked.
-swimlane: require-input
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy picked on the mock (20 Dec, 01:07): merge = A (one stacked view for a
+      unique: Rolls, then Socketed), craftonly = B (crafting-only runes in a
+      folded group at the bottom, closed). He also asked to add Vaal outcomes to
+      the view, including the special ones (Architect's Orb, cultivation).
+    date: '2026-12-20T01:08:16.423Z'
+    id: c-2026-12-20t01-08-16-423z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-20T01:08:16.423Z'
+    comment: >-
+      Guy picked on the mock (20 Dec, 01:07): merge = A (one stacked view for a
+      unique: Rolls, then Socketed), craftonly = B (crafting-only runes in a
+      folded group at the bottom, closed). He also asked to add Vaal outcomes to
+      the view, including the special ones (Architect's Orb, cultivation).
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:08:26.913Z'
+    comment: Updated description.
+    id: a-2026-12-20t01-08-26-913z
+  - type: status_change
+    from: Grooming
+    to: Todo
+    user: Agent
+    date: '2026-12-20T01:08:28.710Z'
+swimlane: null
 needsAction: null
 ---
-> **TL;DR:** Guy's idea (19 Dec): on a unique in Craft, show its rolls and its sockets in one view, and leave out runes that only matter for crafting. Mock first.
+> **TL;DR:** On a unique in Craft, show its Rolls, Socketed runes and Vaal outcomes in one stacked view; runes that only matter for crafting fold away at the bottom. Picked by Guy 20 Dec (merge A, craftonly B).
 
-From the Craft polish pass page comments. A unique opens Craft on the Rolls tab (Divine table + each number in its range); PoE 2 sockets sit in the Modifiers tab's Socketed section with every rune, including ones whose effect only helps crafting (e.g. runes that unlock rune pools). Needs a pick page mock before building.
+Mock: https://claude.ai/artifact/3prjEiqB11GZ858chnpodm
+
+## Plan
+- A unique opens Craft on one view, no tab row: Implicits, Rolls (bars + Divine numbers), Socketed (PoE 2 only), Vaal Orb outcomes.
+- Crafting-only runes (`N Prefix/Suffix Modifier allowed`, `Can roll X modifiers`, `additional Crafted Modifiers`) move to a closed group at the end, "Only matter when crafting".
+- Vaal block lists what corrupting this unique can do, special outcomes included (Architect's Orb, cultivation), with odds where the data has them.
+- Rares keep their tabs.
+
+## Acceptance criteria
+- [ ] A PoE 2 unique with sockets (Briskwrap) shows Rolls, Socketed and Vaal outcomes in one view with no tabs.
+- [ ] A PoE 1 unique shows the same view without Socketed.
+- [ ] Crafting-only runes sit in a folded group, closed by default.
+- [ ] Fake-game spec in PoE 1 and PoE 2; release note; PR with Proof.
+
+Open: whether Astrid's Creativity (crafted modifiers) matters on a unique is unchecked; it goes in the folded group, so nothing is lost.
