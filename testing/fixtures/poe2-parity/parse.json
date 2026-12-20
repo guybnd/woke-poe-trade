@@ -7652,6 +7652,213 @@
    }
   ]
  },
+ "RareRubyInstilled.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Ruby",
+   "refName": "Ruby",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Rare",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "#% increased Melee Damage",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1002362373"
+     ],
+     "fractured": [
+      "fractured.stat_1002362373"
+     ],
+     "desecrated": [
+      "desecrated.stat_1002362373"
+     ]
+    },
+    "values": [
+     9
+    ]
+   },
+   {
+    "ref": "#% increased Effect of Suffixes",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2475221757"
+     ],
+     "fractured": [
+      "fractured.stat_2475221757"
+     ],
+     "crafted": [
+      "crafted.stat_2475221757"
+     ]
+    },
+    "values": [
+     51
+    ]
+   },
+   {
+    "ref": "#% increased Critical Damage Bonus",
+    "type": "fractured",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3556824919"
+     ],
+     "fractured": [
+      "fractured.stat_3556824919"
+     ],
+     "enchant": [
+      "enchant.stat_3556824919"
+     ],
+     "desecrated": [
+      "desecrated.stat_3556824919"
+     ],
+     "crafted": [
+      "crafted.stat_3556824919"
+     ]
+    },
+    "values": [
+     25
+    ]
+   },
+   {
+    "ref": "#% increased Strength",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_734614379"
+     ],
+     "fractured": [
+      "fractured.stat_734614379"
+     ],
+     "desecrated": [
+      "desecrated.stat_734614379"
+     ],
+     "crafted": [
+      "crafted.stat_734614379"
+     ]
+    },
+    "values": [
+     3
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_3556824919",
+         "value": {
+          "min": 22
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1002362373",
+         "value": {
+          "min": 8
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2475221757",
+         "value": {
+          "min": 45
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_734614379",
+         "value": {
+          "min": 2
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Ruby"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   },
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "fractured.stat_3556824919",
+         "value": {
+          "min": 24
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Ruby"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareRubyJewel.txt": {
   "item": {
    "namespace": "ITEM",
