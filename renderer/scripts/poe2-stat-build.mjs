@@ -326,9 +326,19 @@ export function buildStats (tradeStats, descs, opts = {}) {
   stats = dedupeMatchers(stats)
 
   // Timeless jewel lines ("Small Passive Skills in Radius also grant ...") read
-  // by their trade wording only.
+  // by their trade wording, and by the base stat's other wordings with the
+  // radius words in front: its "reduced" twin ("also grant 2% reduced Slowing
+  // Potency of Debuffs on You" on a mod that only rolls negative) and its
+  // plural ("also grant Charms gain 0.1 charges per Second"). The trade
+  // wording stays the one matcher for its own text.
+  const statByRef = new Map(stats.map(s => [s.ref, s]))
   for (const s of stats) {
-    if (/^(Small|Notable)/.test(s.ref) && localLookup.has(s.ref)) s.matchers = [{ string: localLookup.get(s.ref) }]
+    if (!(/^(Small|Notable)/.test(s.ref) && localLookup.has(s.ref))) continue
+    const own = { string: localLookup.get(s.ref) }
+    const radius = /^((?:Small|Notable) Passive Skills in Radius also grant )(.+)$/s.exec(s.ref)
+    const base = radius && statByRef.get(radius[2])
+    const more = base ? base.matchers.map(m => ({ ...m, string: radius[1] + m.string })).filter(m => m.string !== own.string) : []
+    s.matchers = uniqMatchers([own, ...more])
   }
 
   stats.push(...optionStats(rows, opts), ...indexOptionStats(rows, byDesc))

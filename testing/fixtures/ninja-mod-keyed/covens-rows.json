@@ -1,0 +1,429 @@
+{
+ "league": "Covens",
+ "read": "2026-12-20",
+ "source": "poe.ninja poe1 dense overview",
+ "blocks": [
+  {
+   "group": "itemOverviews",
+   "type": "UniqueJewel",
+   "lines": [
+    {
+     "name": "Grand Spectrum",
+     "variant": "Endurance, Crimson Jewel",
+     "chaos": 35160,
+     "graph": [
+      0,
+      -3.59,
+      -16.69,
+      -20.18,
+      -19.7,
+      28.73,
+      20.2
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Minion Critical Strike Multiplier, Cobalt Jewel",
+     "chaos": 18752,
+     "graph": [
+      0,
+      -1,
+      -9.38,
+      -11.3,
+      3.52,
+      7.52,
+      5.14
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Power, Cobalt Jewel",
+     "chaos": 13994,
+     "graph": [
+      0,
+      10.96,
+      19.87,
+      8.06,
+      -2.09,
+      7.45,
+      14.31
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Life, Crimson Jewel",
+     "chaos": 13830,
+     "graph": [
+      0,
+      6.29,
+      1.42,
+      -4.98,
+      -17.12,
+      -22.69,
+      -39.29
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Frenzy, Viridian Jewel",
+     "chaos": 4079,
+     "graph": [
+      0,
+      15.59,
+      15.11,
+      20.52,
+      -1.23,
+      -4.18,
+      -7.09
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Critical Strike Chance, Cobalt Jewel",
+     "chaos": 136,
+     "graph": [
+      0,
+      -10.57,
+      -14.29,
+      -31.43,
+      -31.43,
+      -31.43,
+      -22.29
+     ]
+    },
+    {
+     "name": "Forbidden Flame",
+     "variant": "Crimson Jewel",
+     "chaos": 97.5,
+     "graph": [
+      0,
+      11.07,
+      10.67,
+      26.48,
+      0.4,
+      26.48,
+      54.15
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Elemental Resistances, Crimson Jewel",
+     "chaos": 88,
+     "graph": [
+      0,
+      -5.94,
+      -6.25,
+      -6.25,
+      -21.88,
+      -28.12,
+      -31.25
+     ]
+    },
+    {
+     "name": "Forbidden Flesh",
+     "variant": "Cobalt Jewel",
+     "chaos": 75,
+     "graph": [
+      0,
+      -25.13,
+      -15.4,
+      5.88,
+      2.67,
+      -19.04,
+      -19.79
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Elemental Damage, Viridian Jewel",
+     "chaos": 50,
+     "graph": [
+      0,
+      -13.29,
+      -28.57,
+      -28.57,
+      -28.57,
+      -28.57,
+      -28.57
+     ]
+    },
+    {
+     "name": "Grand Spectrum",
+     "variant": "Avoid Elemental Ailments, Viridian Jewel",
+     "chaos": 10,
+     "graph": [
+      0,
+      -25,
+      -38.6,
+      -32.8,
+      -46,
+      -50,
+      -50
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "UniqueAccessory",
+   "lines": [
+    {
+     "name": "Foulborn Mageblood",
+     "variant": "5 Flasks, Heavy Belt",
+     "chaos": 647699,
+     "graph": []
+    },
+    {
+     "name": "Mageblood",
+     "variant": "5 Flasks, Heavy Belt",
+     "chaos": 553770,
+     "graph": [
+      0,
+      5.15,
+      4.03,
+      -6.69,
+      -10.75,
+      -15.88,
+      -11.96
+     ]
+    },
+    {
+     "name": "Foulborn Mageblood",
+     "variant": "4 Flasks, Heavy Belt",
+     "chaos": 67976,
+     "graph": [
+      0,
+      -2.37,
+      -12.24,
+      -20.09,
+      -23.12,
+      -21.19,
+      -9.98
+     ]
+    },
+    {
+     "name": "Mageblood",
+     "variant": "4 Flasks, Heavy Belt",
+     "chaos": 62116,
+     "graph": [
+      0,
+      -5.48,
+      -13.87,
+      -18.37,
+      -23.13,
+      -20.49,
+      -21.98
+     ]
+    },
+    {
+     "name": "Foulborn Mageblood",
+     "variant": "3 Flasks, Heavy Belt",
+     "chaos": 56256,
+     "graph": [
+      null,
+      0,
+      -8.46,
+      11.52,
+      3.03,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Mageblood",
+     "variant": "3 Flasks, Heavy Belt",
+     "chaos": 37504,
+     "graph": [
+      0,
+      -8.09,
+      -14.37,
+      -10.02,
+      -10.67,
+      -14.95,
+      -20.77
+     ]
+    },
+    {
+     "name": "Headhunter",
+     "variant": "Leather Belt",
+     "chaos": 15002,
+     "graph": [
+      0,
+      -0.5,
+      -5.01,
+      -9.92,
+      -13.34,
+      -17.05,
+      -19.9
+     ]
+    },
+    {
+     "name": "Foulborn Mageblood",
+     "variant": "2 Flasks, Heavy Belt",
+     "chaos": 13080,
+     "graph": [
+      0,
+      2.29,
+      -1.36,
+      3.5,
+      1.82,
+      3.78,
+      1.91
+     ]
+    },
+    {
+     "name": "Mageblood",
+     "variant": "2 Flasks, Heavy Belt",
+     "chaos": 11720,
+     "graph": [
+      0,
+      -3.23,
+      -6.34,
+      -9.05,
+      -13.07,
+      -16.82,
+      -9.92
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "ForbiddenJewel",
+   "lines": [
+    {
+     "name": "Unnatural Strength",
+     "variant": "Forbidden Flame, Unnatural Strength",
+     "chaos": 128920,
+     "graph": [
+      0,
+      89.12,
+      92.22,
+      null,
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Vile Bastion",
+     "variant": "Forbidden Flesh, Vile Bastion",
+     "chaos": 109887,
+     "graph": [
+      0,
+      -45.15,
+      -58.01,
+      -33.26,
+      null,
+      null,
+      -40.68
+     ]
+    },
+    {
+     "name": "Vile Bastion",
+     "variant": "Forbidden Flame, Vile Bastion",
+     "chaos": 9306,
+     "graph": [
+      0,
+      -35.31,
+      -39.84,
+      -49.36,
+      -51.26,
+      -54.86,
+      -79.42
+     ]
+    },
+    {
+     "name": "Unnatural Strength",
+     "variant": "Forbidden Flesh, Unnatural Strength",
+     "chaos": 5274,
+     "graph": [
+      null,
+      null,
+      null,
+      0,
+      null,
+      -18.64,
+      -10.79
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "Viscera",
+   "lines": [
+    {
+     "name": "Coven Queen's Crown",
+     "variant": "+# to maximum number of Spectres",
+     "chaos": 175800,
+     "graph": [
+      0,
+      -24.91,
+      -9.54,
+      -18.63,
+      -11.19,
+      -10.6,
+      2.57
+     ]
+    },
+    {
+     "name": "Coven Queen's Crown",
+     "variant": "#% more Maximum Lightning Damage",
+     "chaos": 7032,
+     "graph": [
+      0,
+      2.1,
+      -2.64,
+      -3.52,
+      -5.76,
+      -4.2,
+      -6.16
+     ]
+    },
+    {
+     "name": "Coven Queen's Crown",
+     "variant": "#% more Maximum Life",
+     "chaos": 5860,
+     "graph": [
+      0,
+      -3.02,
+      -2.33,
+      -2.98,
+      -5.23,
+      -3.66,
+      -5.64
+     ]
+    },
+    {
+     "name": "Coven Queen's Crown",
+     "variant": "#% more Maximum Physical Attack Damage",
+     "chaos": 234.4,
+     "graph": [
+      0,
+      0.84,
+      -2.6,
+      -3.48,
+      -5.73,
+      -4.16,
+      -6.13
+     ]
+    },
+    {
+     "name": "Coven Queen's Crown",
+     "variant": "#% more Damage against Undead Monsters",
+     "chaos": 34.8,
+     "graph": [
+      0,
+      -17.5,
+      -17.5,
+      -24.25,
+      -21.25,
+      -25,
+      -13
+     ]
+    }
+   ]
+  }
+ ]
+}

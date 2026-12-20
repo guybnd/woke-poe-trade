@@ -43,7 +43,8 @@ export const SLOTS: Slot[] = [
   { id: 'spear', label: 'Spear', words: ['spear'], classes: ['Spear'] },
   { id: 'claw', label: 'Claw', words: ['claw'], classes: ['Claw'] },
   { id: 'talisman', label: 'Talisman', words: ['talisman'], classes: ['Talisman'] },
-  { id: 'trap', label: 'Trap', words: ['trap'], classes: ['TrapTool'] }
+  { id: 'trap', label: 'Trap', words: ['trap'], classes: ['TrapTool'] },
+  { id: 'jewel', label: 'Jewel', words: ['jewel', 'jewels'], classes: ['Jewel'] }
 ]
 
 // The bases a tag picks out within a class.

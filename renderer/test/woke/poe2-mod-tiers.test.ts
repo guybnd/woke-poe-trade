@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Poe2ModTiers, template, itemLineWording, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
-import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate, buildPoe2ModTiers, pageWeights, weighted, compare } from '../../scripts/build-poe2-mod-tiers.mjs'
+import { modsView, plain, addTiers, ladderOf, weightOf, template as buildTemplate, buildPoe2ModTiers, pageWeights, weighted, compare, keepWeights, KINDS } from '../../scripts/build-poe2-mod-tiers.mjs'
 
 const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
 const data = new Poe2ModTiers(file)
@@ -72,8 +72,8 @@ describe('PoE 2 mod tiers', () => {
     expect(data.chance('Life_Flasks', data.mods('Life_Flasks')[0], 82)).toBeNull()
     expect(data.mods('Claws').every(m => m.weight === 0)).toBe(true)
     // A top tier without a weight borrows its ladder's, flagged.
-    // (1.0: Galvanising, the belt's tier 2 mana flask recovery, borrows its ladder's 800.)
-    expect(data.find('Belts', 'Galvanising')).toMatchObject({ weight: 800, guessed: true })
+    // (1.0.0.5: Occultist's, the focus's top Spell Damage, borrows its ladder's 1000.)
+    expect(data.find('Foci', "Occultist's")).toMatchObject({ weight: 1000, guessed: true })
   })
 
   it('names the essences for a mod, once each', () => {
@@ -268,5 +268,39 @@ describe('buildPoe2ModTiers', () => {
     expect(compare(before, before).gone).toEqual([])
     const after = { ...before, classes: { ...built.classes, Rings: { ...built.classes.Rings, mods: built.classes.Rings.mods.slice(1) } } }
     expect(compare(before, after).gone).toEqual(['Rings P|IncreasedLife|1|Hale "+(10-19) to maximum Life"'])
+  })
+
+  // December 2026: poe2db swapped its shield pages' and some weapons' Critical
+  // Hit Chance weights for placeholders; a rebuild keeps the old weights.
+  it("keeps the previous file's own weight where poe2db's page now has none", () => {
+    const previous = {
+      words: ['Strength', 'of the Brute', 'Life', 'Hale'],
+      classes: { Shields_str: { mods: [[2, 0, 1, 0, 1, 1000, 1, 8], [1, 2, 1, 0, 3, 500, 1, 8, 1]] } }
+    }
+    const page = new Map<string, number | null>([['of the Brute|1|Strength', null], ['Other|1', 250]])
+    const w = keepWeights(page, previous, 'Shields_str')!
+    expect(w.get('of the Brute|1|Strength')).toBe(1000)
+    expect(w.get('of the Brute|1')).toBe(1000)
+    // A borrowed weight (flag at 8) isn't kept; the page's own weight wins.
+    expect(w.get('Hale|1|Life')).toBeUndefined()
+    expect(w.get('Other|1')).toBe(250)
+    page.set('of the Brute|1|Strength', 800)
+    expect(w.get('of the Brute|1|Strength')).toBe(800)
+    // Nothing to keep: the page as it is.
+    expect(keepWeights(page, null, 'Shields_str')).toBe(page)
+  })
+
+  it("reads 1.0's shield pages by poe2db's new names", () => {
+    expect(['Shields_str', 'Shields_str_dex', 'Shields_str_int'].map(k => (KINDS as Record<string, { page?: string }>)[k].page)).toEqual(['Tower_Shields', 'Targes', 'Crest_Shields'])
+  })
+
+  it('ships weights for Daggers and keeps them for shields (data rebuilt 2026-12-20 from 1.0.0.5.3)', () => {
+    const file = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8')) as Poe2ModTierFile
+    const share = (kind: string) => { const m = file.classes[kind].mods; return m.filter(r => r[5] > 0).length / m.length }
+    expect(share('Daggers')).toBe(1)
+    for (const k of ['Shields_str', 'Shields_str_dex', 'Shields_str_int']) expect(share(k)).toBeGreaterThan(0.9)
+    // Traps take the Battle, Haste and Seeking essences; of Ulaman's penalty is "reduced".
+    expect(file.classes.Traps.essence.map(r => file.words[r[4]])).toEqual(expect.arrayContaining(['Essence of Battle', 'Perfect Essence of Haste', 'Essence of Seeking']))
+    expect(file.classes.One_Hand_Swords.desecrated.map(r => file.texts[r[3]])).toContain('(14-22)% reduced Movement Speed Penalty while Readied')
   })
 })

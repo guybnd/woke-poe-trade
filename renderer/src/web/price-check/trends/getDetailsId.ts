@@ -2,6 +2,7 @@ import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { SPECIAL_SUPPORT_GEM, floorToBracket } from '../filters/create-item-filters'
 import { JEWELLERY, ARMOUR, WEAPON } from '@/parser/meta'
 import { isPoe2Data } from '@/assets/data'
+import { GRAND_SPECTRUM, MAGEBLOOD, flasksVariant, forbiddenQuery, grandSpectrumKind } from '@/web/woke/shared/unique-mod-variant'
 
 export function isValuableBasetype (item: ParsedItem): boolean {
   if (
@@ -56,6 +57,12 @@ export function getDetailsId (item: ParsedItem) {
     return { ns: item.info.namespace, name: item.info.refName, variant: undefined }
   }
   if (item.rarity === ItemRarity.Unique) {
+    // woke: an identified Forbidden Flame or Flesh is priced by its notable
+    // (poe.ninja's ForbiddenJewel list), not as the plain jewel. PoE 1 only.
+    if (!isPoe2Data()) {
+      const forbidden = forbiddenQuery(item.info.refName, item.statsByType.map(m => m.stat.ref))
+      if (forbidden) return forbidden
+    }
     return forUniqueItem(item)
   }
   if (isValuableBasetype(item)) {
@@ -284,6 +291,16 @@ function getUniqueVariant (item: ParsedItem) {
     } else if (roll === 3) {
       return '3 passives'
     }
+  } else if (uniqueName === MAGEBLOOD && !isPoe2Data()) {
+    // woke: PoE 1 poe.ninja lists Mageblood only by flask count ("5 Flasks").
+    // An unidentified one (count unknown) finds no row: no price, never the
+    // cheapest count's. PoE 2's Mageblood has one plain row.
+    const flasks = item.statsByType.find(m => m.stat.ref === 'Leftmost # Magic Utility Flask constantly applies its Flask Effect to you')
+    const roll = flasks?.sources[0]?.contributes?.value
+    if (roll != null) return flasksVariant(roll)
+  } else if (uniqueName === GRAND_SPECTRUM && !isPoe2Data()) {
+    // woke: PoE 1 poe.ninja lists Grand Spectrum only by its mod ("Endurance").
+    return grandSpectrumKind(item.statsByType.map(m => m.stat.ref))
   } else if (uniqueName === 'The First Crest') {
     if (hasStat(item, 'Aureus Coins are converted to Experience upon defeating the Herald of the Scourge')) {
       return 'Experience'

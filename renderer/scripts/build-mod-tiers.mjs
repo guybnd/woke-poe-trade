@@ -48,7 +48,11 @@ export const CLASSES = {
   Two_Hand_Maces: ['Two Hand Mace'],
   Staves: ['Staff'],
   Warstaves: ['Warstaff'],
-  Bows: ['Bow']
+  Bows: ['Bow'],
+  // Ward bases (Runic Helm, Gages, Sollerets...): their own ward_armour tag,
+  // so they roll Ward mods and none of the str/dex/int ones. Last, so the
+  // other classes' text numbers stay as they were.
+  ...Object.fromEntries([['Helmets', 'Helmet'], ['Gloves', 'Gloves'], ['Boots', 'Boots']].map(([k, c]) => [`${k}_ward`, [c, 'ward_armour']]))
 }
 // RePoE's influence tag suffix -> the file's section name.
 const INFLUENCES = { shaper: 'shaper', elder: 'elder', crusader: 'crusader', eyrie: 'redeemer', basilisk: 'hunter', adjudicator: 'warlord' }

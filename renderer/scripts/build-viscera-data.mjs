@@ -44,10 +44,15 @@ async function siteScript () {
  * @param {string} src
  */
 export function readViscera (src) {
-  const start = src.indexOf('function(){const i=(s,x,g)=>')
-  const end = src.indexOf('window.VISCERA=k', start)
-  if (start < 0 || end < 0) throw new Error("The site's script has changed shape")
-  let p = src.indexOf('const h=', start)
+  // The minifier renames the block's helpers between builds ("i" one week, "n"
+  // the next): their names are read off the block's head.
+  const head = /function\(\)\{const ([A-Za-z_$][\w$]*)=\([\w$]+,[\w$]+,[\w$]+\)=>/.exec(src)
+  const start = head ? head.index : -1
+  const end = head ? src.indexOf('window.VISCERA=', start) : -1
+  if (!head || end < 0) throw new Error("The site's script has changed shape")
+  const tierFn = head[1]
+  const addFn = /function ([A-Za-z_$][\w$]*)\(/.exec(src.slice(start + head[0].length, end))?.[1] ?? 't'
+  let p = src.indexOf('const ', start + head[0].length)
   /** @type {Record<string, unknown>} */
   const env = {}
   /** @type {any[]} */
@@ -101,8 +106,8 @@ export function readViscera (src) {
     if (id[0] === 'null') return null
     if (src[p] === '(') {
       const args = list(')')
-      if (id[0] === 'i') return [['Low', args[0]], ['Med', args[1]], ['High', args[2]]]
-      if (id[0] === 't') { out.push(args); return undefined }
+      if (id[0] === tierFn) return [['Low', args[0]], ['Med', args[1]], ['High', args[2]]]
+      if (id[0] === addFn) { out.push(args); return undefined }
       return fail(`Unknown call ${id[0]}`)
     }
     if (!(id[0] in env)) return fail(`Unknown name ${id[0]}`)

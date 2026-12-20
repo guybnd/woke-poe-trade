@@ -895,7 +895,7 @@ onUnmounted(() => {
 .overGame { opacity: 0.9; }
 .altChip { color: var(--w-gold, #d9c08a); }
 /* Its pin button, left of the X; lit while it stays over the game. */
-.close.keep { right: 28px; font-size: calc(10px * var(--w-text-scale, 1)); }
+.close.keep { right: 28px; font-size: var(--w-fs-xs); }
 .close.keepOn { color: #0b0b0b; background: var(--w-gold, #d9c08a); border-color: var(--w-gold, #d9c08a); }
 .close.keepOn:hover { color: #0b0b0b; background: #f0d9a4; }
 /* Two kept ones compared: the lines the other lacks are lit blue. */

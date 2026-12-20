@@ -12065,6 +12065,142 @@
    }
   ]
  },
+ "items/unique-forbidden-flame-unnatural-strength.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Forbidden Flame",
+   "refName": "Forbidden Flame",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 85,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Allocates Unnatural Strength if you have the matching modifier on Forbidden Flesh",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1190333629|65153"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_1190333629|65153",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Forbidden Flame",
+     "type": "Crimson Jewel"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-forbidden-flesh-vile-bastion.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Forbidden Flesh",
+   "refName": "Forbidden Flesh",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Allocates Vile Bastion if you have the matching modifier on Forbidden Flame",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2460506030|37492"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_2460506030|37492",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Forbidden Flesh",
+     "type": "Cobalt Jewel"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "items/unique-glorious-vanity-historic.txt": {
   "item": {
    "namespace": "UNIQUE",
@@ -12171,6 +12307,146 @@
      },
      "name": "Glorious Vanity",
      "type": "Timeless Jewel"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-grand-spectrum-endurance.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Grand Spectrum",
+   "refName": "Grand Spectrum",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 84,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+# to Minimum Endurance Charges per Grand Spectrum",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2276643899"
+     ]
+    },
+    "values": [
+     1
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_2276643899",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Grand Spectrum",
+     "type": "Crimson Jewel"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-grand-spectrum-minion-crit.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Grand Spectrum",
+   "refName": "Grand Spectrum",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 83,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Minions have +#% to Critical Strike Multiplier per Grand Spectrum",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_482240997"
+     ]
+    },
+    "values": [
+     10
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_482240997",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Grand Spectrum",
+     "type": "Cobalt Jewel"
     },
     "sort": {
      "price": "asc"
@@ -12920,6 +13196,512 @@
      },
      "name": "Kaom's Heart",
      "type": "Glorious Plate"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-mageblood-4-flasks.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Mageblood",
+   "refName": "Mageblood",
+   "tradeTag": null
+  },
+  "category": "Belt",
+  "rarity": "Unique",
+  "itemLevel": 86,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+# to Strength",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4080418644"
+     ],
+     "implicit": [
+      "implicit.stat_4080418644"
+     ],
+     "fractured": [
+      "fractured.stat_4080418644"
+     ],
+     "crafted": [
+      "crafted.stat_4080418644"
+     ]
+    },
+    "values": [
+     35
+    ]
+   },
+   {
+    "ref": "+# to Dexterity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3261801346"
+     ],
+     "implicit": [
+      "implicit.stat_3261801346"
+     ],
+     "fractured": [
+      "fractured.stat_3261801346"
+     ],
+     "crafted": [
+      "crafted.stat_3261801346"
+     ]
+    },
+    "values": [
+     48
+    ]
+   },
+   {
+    "ref": "+#% to Fire Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3372524247"
+     ],
+     "implicit": [
+      "implicit.stat_3372524247"
+     ],
+     "fractured": [
+      "fractured.stat_3372524247"
+     ],
+     "crafted": [
+      "crafted.stat_3372524247"
+     ]
+    },
+    "values": [
+     22
+    ]
+   },
+   {
+    "ref": "+#% to Cold Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4220027924"
+     ],
+     "implicit": [
+      "implicit.stat_4220027924"
+     ],
+     "fractured": [
+      "fractured.stat_4220027924"
+     ],
+     "crafted": [
+      "crafted.stat_4220027924"
+     ]
+    },
+    "values": [
+     19
+    ]
+   },
+   {
+    "ref": "Magic Utility Flasks cannot be Used",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3986704288"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Leftmost # Magic Utility Flask constantly applies its Flask Effect to you",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2388347909"
+     ]
+    },
+    "values": [
+     4
+    ]
+   },
+   {
+    "ref": "Magic Utility Flask Effects cannot be removed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_344389721"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 38
+         },
+         "disabled": false
+        },
+        {
+         "id": "implicit.stat_4080418644",
+         "value": {
+          "min": 35
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3261801346",
+         "value": {
+          "min": 45
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3986704288",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2388347909",
+         "value": {
+          "min": 4
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_344389721",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Mageblood",
+     "type": "Heavy Belt"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-mageblood-5-flasks.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Mageblood",
+   "refName": "Mageblood",
+   "tradeTag": null
+  },
+  "category": "Belt",
+  "rarity": "Unique",
+  "itemLevel": 86,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+# to Strength",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4080418644"
+     ],
+     "implicit": [
+      "implicit.stat_4080418644"
+     ],
+     "fractured": [
+      "fractured.stat_4080418644"
+     ],
+     "crafted": [
+      "crafted.stat_4080418644"
+     ]
+    },
+    "values": [
+     33
+    ]
+   },
+   {
+    "ref": "+# to Dexterity",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3261801346"
+     ],
+     "implicit": [
+      "implicit.stat_3261801346"
+     ],
+     "fractured": [
+      "fractured.stat_3261801346"
+     ],
+     "crafted": [
+      "crafted.stat_3261801346"
+     ]
+    },
+    "values": [
+     51
+    ]
+   },
+   {
+    "ref": "+#% to Fire Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3372524247"
+     ],
+     "implicit": [
+      "implicit.stat_3372524247"
+     ],
+     "fractured": [
+      "fractured.stat_3372524247"
+     ],
+     "crafted": [
+      "crafted.stat_3372524247"
+     ]
+    },
+    "values": [
+     27
+    ]
+   },
+   {
+    "ref": "+#% to Cold Resistance",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4220027924"
+     ],
+     "implicit": [
+      "implicit.stat_4220027924"
+     ],
+     "fractured": [
+      "fractured.stat_4220027924"
+     ],
+     "crafted": [
+      "crafted.stat_4220027924"
+     ]
+    },
+    "values": [
+     24
+    ]
+   },
+   {
+    "ref": "Magic Utility Flasks cannot be Used",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3986704288"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "Leftmost # Magic Utility Flask constantly applies its Flask Effect to you",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2388347909"
+     ]
+    },
+    "values": [
+     5
+    ]
+   },
+   {
+    "ref": "Magic Utility Flask Effects cannot be removed",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_344389721"
+     ]
+    },
+    "values": [
+     null
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "pseudo.pseudo_total_elemental_resistance",
+         "value": {
+          "min": 48
+         },
+         "disabled": false
+        },
+        {
+         "id": "implicit.stat_4080418644",
+         "value": {
+          "min": 32
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3261801346",
+         "value": {
+          "min": 48
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3986704288",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2388347909",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_344389721",
+         "value": {},
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Mageblood",
+     "type": "Heavy Belt"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "items/unique-mageblood-unid.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Heavy Belt",
+   "refName": "Heavy Belt",
+   "tradeTag": null
+  },
+  "category": "Belt",
+  "rarity": "Unique",
+  "itemLevel": 86,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "+# to Strength",
+    "type": "implicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4080418644"
+     ],
+     "implicit": [
+      "implicit.stat_4080418644"
+     ],
+     "fractured": [
+      "fractured.stat_4080418644"
+     ],
+     "crafted": [
+      "crafted.stat_4080418644"
+     ]
+    },
+    "values": [
+     33
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_4080418644",
+         "value": {
+          "min": 32
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "split": {
+         "option": "false"
+        },
+        "foulborn_item": {
+         "option": "false"
+        },
+        "vestigial": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        },
+        "identified": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Heavy Belt"
     },
     "sort": {
      "price": "asc"

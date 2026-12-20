@@ -46,6 +46,7 @@ export function loadModTiers (): Promise<TierData | null> {
 // The app's item category (items.ndjson's craftable.category) and the base's
 // defences -> the data's class key.
 const ARMOUR: Record<string, string> = { 'Helmet': 'Helmets', 'Gloves': 'Gloves', 'Boots': 'Boots', 'Body Armour': 'Body_Armours', 'Shield': 'Shields' }
+const WARD = new Set(['Helmets', 'Gloves', 'Boots'])
 const OTHER: Record<string, string> = {
   'Ring': 'Rings',
   'Amulet': 'Amulets',
@@ -71,8 +72,9 @@ const OTHER: Record<string, string> = {
 export function tierClassKey (category: string | undefined, base: TipBase | undefined): string | null {
   if (!category) return null
   const armour = ARMOUR[category]
-  // Ward bases roll their own mods, which the data doesn't list.
-  if (armour && base?.wd) return null
+  // Ward bases (Runic Helm, Gages, Sollerets) roll their own mods: their own
+  // class in the data (PoE 1 only: PoE 2 has no Ward and keys its own table).
+  if (armour && base?.wd) return WARD.has(armour) ? `${armour}_ward` : null
   if (armour) {
     const attrs = [base?.ar ? 'str' : '', base?.ev ? 'dex' : '', base?.es ? 'int' : ''].filter(Boolean)
     // A shield or body with no defence listed (rare): call it strength.

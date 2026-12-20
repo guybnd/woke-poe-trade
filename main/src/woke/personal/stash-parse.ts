@@ -73,7 +73,8 @@ function clean (s: string) {
   return s.replace(/<<[^>]*>>/g, '').trim()
 }
 
-const GEAR_FRAMES = new Set([1, 2, 3])
+// 9 relic, 10 foil: uniques too (Net worth keys Mageblood and Grand Spectrum by their mods).
+const GEAR_FRAMES = new Set([1, 2, 3, 9, 10])
 
 export function parseItem (raw: unknown): StashItem | null {
   if (!raw || typeof raw !== 'object') return null

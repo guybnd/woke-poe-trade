@@ -1,0 +1,13 @@
+Item Class: Jewels
+Rarity: Unique
+Grand Spectrum
+Crimson Jewel
+--------
+Item Level: 84
+--------
+{ Unique Modifier — Charge }
++1 to Minimum Endurance Charges per Grand Spectrum
+--------
+Thoughts that shimmer like light across the rain.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

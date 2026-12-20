@@ -40,11 +40,12 @@ export const AUGMENT_CLASSES = {
 }
 
 // Uniques the trade site lists under an older name than the game's.
+// (The Road Warrior, Byrnabas and Splinter of Lorrata were here as The
+// Immortan, Brynabas and Splinter of Loratta, the game's internal names: since
+// 1.0 the trade site lists them by their shown names, and a search by the old
+// one found nothing.)
 export const UNIQUE_RENAMES = {
-  "Sekhema's Resolve": "Sekhema's Resolve Fire",
-  'The Road Warrior': 'The Immortan',
-  Byrnabas: 'Brynabas',
-  'Splinter of Lorrata': 'Splinter of Loratta'
+  "Sekhema's Resolve": "Sekhema's Resolve Fire"
 }
 
 // Exchange entries whose tag the price check must not use for the item (one

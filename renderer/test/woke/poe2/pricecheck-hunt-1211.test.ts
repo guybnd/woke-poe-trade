@@ -42,8 +42,8 @@ describe('PoE 2', () => {
     expect(gameIcon('The Wayfarer', 'UNIQUE')).toBe(base)
     expect(itemArt({ rarity: 'UNIQUE', name: 'The Wayfarer', base: 'Leather Vest' } as PobItem)).toBe(base)
     expect(ITEM_BY_REF('UNIQUE', 'The Wayfarer')![0]).toMatchObject({ icon: base, artFromBase: true })
-    // Agnar had none in the CDN data either: the game's files give it its own now.
-    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].icon).toBe('/images/poe2-art/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Agnar.png')
+    // Agnar had none in the CDN data either: the game's files gave it its own, and listings its CDN url since.
+    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].icon).toMatch(/^https:\/\/web\.poecdn\.com\/.*Agnar\.png$/)
     expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].artFromBase).toBeUndefined()
     // A unique with art of its own keeps it.
     const own = ITEM_BY_REF('UNIQUE', 'Briarpatch')![0]

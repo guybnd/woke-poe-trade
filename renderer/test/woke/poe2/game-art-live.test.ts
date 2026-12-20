@@ -10,12 +10,12 @@ const LEARNED = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2
 
 describe('PoE 2 local art the app does not ship', () => {
   beforeAll(async () => {
-    // This app's manifest lacks Shroud's and Abyssus' pictures (a newer data download names them).
+    // This app's manifest lacks Shroud's picture (a newer data download names it).
     const fetch0 = globalThis.fetch
     vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
       const res = await fetch0(input, init)
       if (!String(input).endsWith('images/poe2-art/files.json')) return res
-      const list = (await res.json() as string[]).filter(f => !/ShadowSmokeBombSkillGem|Abyssus/.test(f))
+      const list = (await res.json() as string[]).filter(f => !/ShadowSmokeBombSkillGem/.test(f))
       return new Response(JSON.stringify(list), { status: 200 })
     })
     Data.useArtFallback((ns, name) => ns === 'GEM' && name === 'Shroud' ? LEARNED : undefined)
@@ -27,12 +27,11 @@ describe('PoE 2 local art the app does not ship', () => {
     vi.unstubAllGlobals()
   })
 
-  it('falls through to learned art, then the base\'s, instead of a missing file', () => {
+  // (Abyssus and Agnar were the uniques here: since the 20 Dec art refresh every
+  // unique with a game picture has its CDN url, and no unique ships local art.)
+  it('falls through to learned art instead of a missing file', () => {
     expect(ITEM_BY_REF('GEM', 'Shroud')![0].icon).toBe(LEARNED)
-    const abyssus = ITEM_BY_REF('UNIQUE', 'Abyssus')![0]
-    const base = ITEM_BY_REF('ITEM', abyssus.unique!.base)![0].icon
-    expect(abyssus).toMatchObject({ icon: base, artFromBase: true })
     // Pictures the app does ship still show.
-    expect(ITEM_BY_REF('UNIQUE', 'Agnar')![0].icon).toMatch(/^\/images\/poe2-art\//)
+    expect(ITEM_BY_REF('ITEM', 'Runic Fork')![0].icon).toMatch(/^\/images\/poe2-art\//)
   })
 })

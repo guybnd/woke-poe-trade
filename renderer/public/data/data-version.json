@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": 102,
+  "version": 103,
   "files": {
     "en": {
-      "items": "4cb2d22ac9922d0906ed453b0a7e051819a4f1f2ca41daea95ebbc8099922a91",
-      "stats": "8a85a1f3a361ce54e12ee8db23917a851085a4b697b05238743b99955c0acea3"
+      "items": "85587c0479a4cffe19c2b0e0f3c1548f6aaa1d79e52cd5553f4c3aa2eb217ddc",
+      "stats": "7980b101a6e6c63420337ccd9598d2b1caa679b35bb7946b0aba05fb1f56d0a7"
     },
     "ru": {
       "items": "eeb0576b97e4a25ce9888b55ff773569d140edfe02ba252c0588bf68d5a504ee",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "42d95393fca568c4157d23c786af2661e9a5824e938d691c2518b92db458a990",
-      "stats": "91c799d11a7348c0b1b8d1b2ad0085abd377f930a0b2ca63efa40a43e3dca789"
+      "items": "c51cb1ac79cceb1e31bf79831dc550e262fbdd11a9a42bda7de14da4a2bfcabc",
+      "stats": "4b6bb246d1b00e0fe5dbd1948142f1155d72489741a8d7f9fc27b0d8ff05292d"
     }
   },
   "shared": {
@@ -28,7 +28,7 @@
     "tips/base-extras.json": "73fc7248811b7f6a78d1db740b0637977a95ca67366e09cb5207828f14ae12d4",
     "tips/drops.json": "0f60c2975d96b24534e8df48b74be6441e1fa06bbf418de6570553ae2251da38",
     "tips/gems.json": "55f179fc8cb59e44620691fbe95735cb4e7c9b049b9330c724114bd4d2f7fac7",
-    "tips/items.json": "d70a577ff9a962e5e363c1ecfc1f3f94e1089984982632a1337d643039c16438",
+    "tips/items.json": "6fadea2eec2fae6759976e1a764e5831f23db04b2376ee2b3342e39b16abbf5d",
     "tips/uniques.json": "992c54c70bceda87aa5d23d7044c54fd9588fb31bb8a7d912fe7279f03c63094",
     "tips/unique-extras.json": "b2748ed4c21161312db0eb78faa1ec7a60aad002a3562ade15ef03028bf897dd",
     "tips/vestigial.json": "e84241941322b28a20e56a44224b2a76e7e5aa0dbd244dbaa7d34a7309a1005c",
@@ -36,9 +36,9 @@
     "tips/corpses.json": "f617aec015b4dfbf70f85699f4c27b8a8a4e70a2d562cd851d3cf453e726ea70",
     "tips/unique-drop-tiers.json": "898cca35914bd04320d3c738d04b3ca8807894c9033e5ada10dec24b41b6eee3",
     "tree/passive-tree.json": "88f7115e41513016ab1a364f2b2aa0050debed6a2b72f59806fc0284181ad21e",
-    "league/viscera.json": "19a5a302f48ebac4d3437da7967665fe046dde9e0375ba04390b7c551b4738e3",
-    "mod-tiers.json": "4ccca802925f0d5cbff81dbd5e9e7b369cc3524d9ef7abbbd648bdf1831cb5ba",
-    "craft-mods.json": "e5f6868e15bce96db553a59091bdadb218dccd9cb16a23378b4b60206627c546",
+    "league/viscera.json": "ad28e535eff2eaac4ad1d8b573a965780d83a0d4e667f0690f938bbd0f48d44e",
+    "mod-tiers.json": "b7df7b1b0ac43ffa00eb9c7772bd968f56893659d3d9a296599105b83e9b7dfe",
+    "craft-mods.json": "664d8a28b5545dae16c8bf33bc89c8a49d2dc197f6ec7012e2c5751393df554e",
     "league/ninja-icons.json": "556bf6fb65d7a17b6f54af14cbd2adeb8b7c375440a1331c1669bd24917d7976",
     "league/vaults.json": "7caa59205b0d7eb0a4d5712acffb2879819679156376b4c28ffe4d2b6e17b665",
     "map-bonuses.json": "cdca0481b18fa5b7189b4d31eb22f90183144e3ea67f7446a9f082ba5be520aa",
@@ -49,7 +49,7 @@
     "poe2/base-drops.json": "d5f7f74159e584a6da0c051866d88a5eff227cf1d7ca0e511ef8b056638b8bfd",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
-    "poe2/corruption.json": "ed94f309809aaedcc95387f15f4eb035f78acad7884e7f5183d3e3df1b88a967",
+    "poe2/corruption.json": "2829fb6b7f278398047c5a90c6556fdfb0938b9c11d1a585a9613d4ebcc0289d",
     "poe2/forgemarks.json": "155e7b3894defc01c53834d3c235739f3b1c87a5ef34d62d2ad5c7f542b78205",
     "poe2/emotions.json": "dd4a7f2d55d39c4deadc8b2aef51b2d11f929e5a0140ecb52411ba31bf6703a1",
     "poe2/corruption-special.json": "2bc1750b54c5374831a13f6333eda5d0d692b89fac4853ca442ba393a6fe30bf",
@@ -58,10 +58,10 @@
     "poe2/gem-levels.json": "8b7ea1996595c153b495b14d67f89a2a2cdc923fc18425541a98ede11b6d683e",
     "poe2/item-text.json": "7c917dda9d90241dab57155433d52b17122908f66835d7ac9cfa43ef39e720f2",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
-    "poe2/mod-tiers.json": "f877ca64484abc6d182cf20155e8e24da10ec67e8913e835c68748b37dc68130",
+    "poe2/mod-tiers.json": "89863c22f31026750d15ab45459f55ac8b1197fd2f46a6a4a8e043220c09856d",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",
     "poe2/trials.json": "5a00c77016775a6923392b2e7a199dac01bb49f3a39df9f744f90fa5edeeae89",
-    "poe2/uniques.json": "af20210f3989059a9deeae45a91482fd9f2f47b48c5a64b794bc6bd9c2f63061",
+    "poe2/uniques.json": "0765f051dda27bfa0e76b2af2671c6e724ae5ee60a7291c6ec8963fdbbef150f",
     "poe2/waystone-mods.json": "723ab5d180b208aefcb890ded9ea8e06a1ab0fef2819ee2ee0b720024578b050",
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "5adf961c0a9c5695bac2944e6f5644f6cf568b6ab3303368603a9fc243d7731f",
