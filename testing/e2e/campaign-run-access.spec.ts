@@ -56,6 +56,8 @@ test('PoE 1: the card\'s Runs button opens Past runs, Splits opens Splits', asyn
   const line = icon.getByTestId('campaign-run-line')
   await expect(line.locator('[data-run-open="splits"]')).toBeVisible()
   await expect(line.locator('[data-run-open="history"]')).toContainText('Runs1')
+  // Icon and label sit side by side on one line, not stacked and cut off.
+  for (const b of ['splits', 'history']) expect((await line.locator(`[data-run-open="${b}"]`).boundingBox())!.height).toBeLessThan(30)
   await overlay.snap('poe1 campaign card run line')
   await line.locator('[data-run-open="history"]').click()
   const timer = overlay.widget('woke-run-timer')
@@ -110,6 +112,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await chips.locator('[data-leave="town"]').click()
     // Town (5 min an act) comes off the stamped run; the old one keeps it, marked ~.
     await expect(timer).toContainText(`PB ${clock(full - acts.length * 5)}`)
+    await overlay.snap(`${game} splits tab town switch off`)
     await timer.getByRole('tab', { name: /Past runs/ }).click()
     await expect(timer).toContainText(`~${clock(full)}`)
     await overlay.snap(`${game} splits without town`)

@@ -796,7 +796,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   overflow: hidden;
 }
 .prog i { display: block; height: 100%; background: var(--w-accent); }
-.textBtn { width: auto; padding: 0 6px; gap: 4px; font-size: var(--w-fs-sm); }
+.textBtn { display: inline-flex; align-items: center; width: auto; padding: 0 6px; gap: 4px; white-space: nowrap; font-size: var(--w-fs-sm); }
 .body {
   display: flex;
   flex-direction: column;
