@@ -93,7 +93,7 @@ function onTab (line: TipLine): TipLine {
 .slotTags .tag { margin: 0; }
 .slotText { text-align: left; }
 /* The forced mod's prefix or suffix, small after its text. */
-.affix { margin-left: 6px; padding: 0 4px; border: 1px solid var(--tt-faint, var(--w-faint)); border-radius: 2px; color: var(--tt-label, var(--w-faint)); font-size: calc(0.72em * var(--w-text-scale, 1)); vertical-align: 1px; white-space: nowrap; }
+.affix { margin-left: 6px; padding: 0 4px; border: 1px solid var(--tt-faint, var(--w-faint)); border-radius: 2px; color: var(--tt-label, var(--w-faint)); font-size: var(--w-fs-sm); line-height: 1.2; white-space: nowrap; }
 .t-label { color: var(--tt-label, var(--w-faint)); }
 .t-faint { color: var(--tt-faint, var(--w-faint)); }
 .t-value { color: var(--tt-value, #fff); }
