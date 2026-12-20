@@ -52,8 +52,23 @@ export const POOL_FILES: Record<RareGame, string> = { poe1: 'jewel-mods.json', p
 export interface JewelModFile {
   texts: string[]
   words: string[]
-  classes: Record<string, { mods: Array<[number, number, number, number, number, ...unknown[]]> }>
+  // desecrated: [gen, family, level, text, name, tier, tiers], PoE 2's Abyss
+  // mods a jewel reveals (empty in PoE 1's file).
+  classes: Record<string, { mods: Array<[number, number, number, number, number, ...unknown[]]>, desecrated?: Array<[number, number, number, number, number, ...unknown[]]> }>
 }
+
+// PoE 2's Liquid Emotions (public/data/poe2/emotions.json, the fields read
+// here; craft/poe2/emotions.ts has the whole shape): each adds one crafted
+// mod, by jewel colour. Basic emotions go on basic jewels, Ancient ones on
+// Time-Lost jewels.
+export interface JewelEmotionFile {
+  emotions: Array<{ name: string, timeLost: boolean, adds: Partial<Record<string, Array<[number, string, string, string?]>>> }>
+}
+
+// Where a row's mod comes from: a normal roll, a revealed desecrated (Abyss)
+// mod, or a crafted mod a Liquid Emotion instils. Each is its own trade stat
+// (explicit, desecrated, crafted), so each is its own row.
+export type RareSource = 'roll' | 'desecrated' | 'instilled'
 
 export interface RareMod {
   // Side and wording without numbers: stays the same across patches, so a
@@ -68,6 +83,9 @@ export interface RareMod {
   tags: string[]
   // The columns (kinds) that roll it.
   kinds: string[]
+  source: RareSource
+  // Instilled: the emotions that add it ("Potent Liquid Ferocity").
+  emotions?: string[]
 }
 
 const NUM = /\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g
@@ -97,19 +115,34 @@ export function mergeTiers (texts: readonly string[]): string {
   })
 }
 
-/** The pool's rows, prefixes first, in the file's order. */
-export function rareMods (file: JewelModFile, pool: RarePool): RareMod[] {
-  const rows = new Map<string, { gen: Gen, texts: string[], kinds: Set<string> }>()
+/** The pool's rows, prefixes first, in the file's order: normal rolls, then
+ *  desecrated mods, then the mods Liquid Emotions instil (PoE 2; pass the
+ *  emotion file to list those). */
+export function rareMods (file: JewelModFile, pool: RarePool, emotions?: JewelEmotionFile | null): RareMod[] {
+  const rows = new Map<string, { gen: Gen, source: RareSource, texts: string[], kinds: Set<string>, emotions: Set<string> }>()
+  const add = (gen: Gen, source: RareSource, text: string | undefined, kind: string, emotion?: string) => {
+    if (!text) return
+    const key = `${gen}|${wording(text)}${source === 'roll' ? '' : `|${source}`}`
+    let row = rows.get(key)
+    if (!row) { row = { gen, source, texts: [], kinds: new Set(), emotions: new Set() }; rows.set(key, row) }
+    row.texts.push(text)
+    row.kinds.add(kind)
+    if (emotion) row.emotions.add(emotion)
+  }
+  const genOf = (g: number): Gen => g === 1 ? 'prefix' : 'suffix'
   for (const c of pool.cols) {
-    for (const m of file.classes[c.kind]?.mods ?? []) {
-      const gen: Gen = m[0] === 1 ? 'prefix' : 'suffix'
-      const text = file.texts[m[3]]
-      if (!text) continue
-      const key = `${gen}|${wording(text)}`
-      let row = rows.get(key)
-      if (!row) { row = { gen, texts: [], kinds: new Set() }; rows.set(key, row) }
-      row.texts.push(text)
-      row.kinds.add(c.kind)
+    for (const m of file.classes[c.kind]?.mods ?? []) add(genOf(m[0]), 'roll', file.texts[m[3]], c.kind)
+  }
+  for (const c of pool.cols) {
+    for (const m of file.classes[c.kind]?.desecrated ?? []) add(genOf(m[0]), 'desecrated', file.texts[m[3]], c.kind)
+  }
+  for (const c of pool.cols) {
+    // "Time-Lost_Ruby" takes the Ancient emotions' Ruby mods.
+    const timeLost = c.kind.startsWith('Time-Lost_')
+    const colour = c.kind.replace(/^Time-Lost_/, '')
+    for (const e of emotions?.emotions ?? []) {
+      if (e.timeLost !== timeLost) continue
+      for (const a of e.adds[colour] ?? []) add(genOf(a[0]), 'instilled', a[2], c.kind, e.name)
     }
   }
   const out: RareMod[] = []
@@ -125,7 +158,9 @@ export function rareMods (file: JewelModFile, pool: RarePool): RareMod[] {
       lo: first ? Math.min(...first) : null,
       hi: first ? Math.max(...first) : null,
       tags: tagsOf(text),
-      kinds: pool.cols.map(c => c.kind).filter(k => r.kinds.has(k))
+      kinds: pool.cols.map(c => c.kind).filter(k => r.kinds.has(k)),
+      source: r.source,
+      ...(r.emotions.size ? { emotions: [...r.emotions] } : {})
     })
   }
   return out.sort((a, b) => (a.gen === b.gen ? 0 : a.gen === 'prefix' ? -1 : 1))

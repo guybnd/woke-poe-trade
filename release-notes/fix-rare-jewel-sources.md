@@ -1,0 +1,1 @@
+- Jewel searcher, Rare jewels (PoE 2): desecrated mods and the crafted mods Liquid Emotions instil (such as "increased Effect of Suffixes") are now in the mod list, coloured as in game and searched as desecrated or crafted mods.
