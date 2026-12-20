@@ -80,10 +80,17 @@ export interface BaseType {
   // icon is '%NOT_FOUND%'. Its own field so an older app that downloads the data
   // keeps showing no art instead of a picture it doesn't have.
   localArt?: string
+  // woke: the game and the trade site have both dropped it (PoE 2: a removed gem,
+  // a pre-1.0 name, a placeholder unique). Found by name, left out of lists.
+  gone?: true
   w?: number
   h?: number
   tradeTag?: string
   exchangeable?: true
+  // woke: PoE 1 only: an exchange item the trade site no longer lists (3.30's
+  // old scarabs and fragments, scripts/trade-retired.mjs). The price check says
+  // it's retired instead of searching; everything else reads it as before.
+  tradeRetired?: true
   tradeDisc?: string
   disc?: {
     propAR?: true

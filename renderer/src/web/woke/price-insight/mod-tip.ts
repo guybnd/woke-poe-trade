@@ -133,6 +133,7 @@ const SOURCE: Record<string, string> = {
   warlord: 'Warlord',
   delve: 'Delve',
   incursion: 'Temple',
+  essence: 'Essence',
   desecrated: 'Desecrated'
 }
 

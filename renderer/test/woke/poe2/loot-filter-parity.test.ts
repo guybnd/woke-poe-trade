@@ -259,10 +259,13 @@ describe('the Preview page in PoE 2', () => {
     }
   })
   // #1579 added "Rune of Acrobatics" from the trade site; the game renamed it
-  // "Rune of Liberation", so no pile drops it under its old name.
+  // "Rune of Liberation", so no pile drops it under its old name. Since the old
+  // name is marked `gone` (the game and the trade site dropped it), the Loot
+  // tab's item list doesn't have it at all.
   it('no pile drops an item under a name the game renamed', () => {
     const c = poe2Composed('3-STRICT')
-    expect(c.currencyItems.some(i => i.name === 'Rune of Acrobatics')).toBe(true)
+    expect(c.currencyItems.some(i => i.name === 'Rune of Acrobatics')).toBe(false)
+    expect(c.currencyItems.some(i => i.name === 'Rune of Liberation')).toBe(true)
     const labels = [15, 70].flatMap(a => [1, 2, 3, 4, 5, 6, 7].flatMap(s => stepPile(c.doc, a, s, c.currencyItems).map(d => d.facts.baseType)))
     expect(labels).not.toContain('Rune of Acrobatics')
     expect(realPile2(70, 3, 200, c.currencyItems).map(d => d.facts.baseType)).not.toContain('Rune of Acrobatics')

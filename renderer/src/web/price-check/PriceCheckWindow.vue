@@ -137,6 +137,7 @@ import { instantCardShown } from '@/web/woke/price-insight/view'
 import { countPriceCheck, hintsOff, isHintDone } from '@/web/woke/shared/hints'
 import { PRICE_CHECK_TOUR, TOUR_AT_CHECK, TOUR_SHOWS } from '@/web/woke/price-insight/tour-steps'
 import { instantCardKind, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
+import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { useHoverZone } from '@/web/woke/shared/hover'
 import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
 
@@ -306,6 +307,9 @@ export default defineComponent({
     function instantCheck (it: ParsedItem): boolean {
       const cfg = props.config
       if (cfg.wokeNinjaFirst === false || cfg.wokeNinjaInstant === false) return false
+      // An item the trade site dropped (PoE 1's old scarabs): the window, which says it's
+      // retired, not a card promising live offers on a key.
+      if (isRetiredItem(it, leagues.selectedId.value)) return false
       const q = exactDetailsId(it)
       if (!instantCardKind(it, q?.variant) || !leagues.selectedId.value) return false
       if (chaosOrbRow(it, poeninja.xchgRate.value) ?? (q && (poeninja.findPriceByQuery(q)?.chaos ?? 0) > 0)) return true

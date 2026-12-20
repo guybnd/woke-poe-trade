@@ -1,6 +1,8 @@
-// Scrying Orb prices from official trade, one map at a time. poe.ninja doesn't
-// price them (they aren't on the currency exchange), so the Scrying window
-// looks them up only on a click, spaced like Boss runs' lookups.
+// Scrying Orb prices from official trade, one map at a time, for the maps
+// poe.ninja has no price for. poe.ninja prices them now (its ScryingOrb list,
+// one row per map area, since 3.30): the Scrying window shows that at once
+// (scry.ts orbQuote) and looks an area up on trade only on a click, spaced
+// like Boss runs' lookups.
 import { createGlobalState } from '@vueuse/core'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
@@ -11,6 +13,12 @@ import { orbTradeQuery } from './scry'
 
 const STORAGE_KEY = 'woke-scry-orb-prices'
 const SAMPLE = 10
+
+// poe.ninja's ScryingOrb row for a map is named by its area ("Necropolis Map"
+// -> "Necropolis"): the key the price index knows it by.
+export function ninjaOrbKey (map: string): { type: string, name: string, variant: string } {
+  return { type: 'ScryingOrb', name: mapLabel(map), variant: '' }
+}
 
 // The map area's trade id: "Necropolis Map" -> Necropolis's.
 export function areaDisc (map: string): string | null {

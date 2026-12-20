@@ -46,6 +46,11 @@ export interface FixedItem {
   itemLevel?: number
 }
 
+/** A PoE 1 Scrying Orb with its map area read: poe.ninja prices it by that area. PoE 2 has none. */
+export function isScryingOrbByArea (item: Pick<FixedItem, 'info' | 'mapArea'>): boolean {
+  return item.info.refName === 'Scrying Orb' && item.mapArea != null && !isPoe2Data()
+}
+
 // Their price is in their text, not their name, so poe.ninja's price isn't theirs.
 const PRICED_BY_TEXT = new Set(['Chronicle of Atzoatl', 'Expedition Logbook', 'Mercenary Warrant', 'Filled Coffin', 'Inscribed Ultimatum'])
 
@@ -53,8 +58,11 @@ const PRICED_BY_TEXT = new Set(['Chronicle of Atzoatl', 'Expedition Logbook', 'M
  * Not sold on the exchange, but one fixed thing poe.ninja prices by name
  * (Guy's picks, WOKEPOET-480): divination cards, captured beasts, and items
  * such as reliquary keys, Wombgifts, Ducats and corpses. Not one whose price
- * follows an area level (Forbidden Tome), stored experience (Facetor's Lens)
- * or map area (Scrying Orb): poe.ninja's row by name isn't its price.
+ * follows an area level (Forbidden Tome) or stored experience (Facetor's Lens):
+ * poe.ninja's row by name isn't its price. A PoE 1 Scrying Orb is, by its map
+ * area: poe.ninja lists one row per area ("Desert Spring"), and getDetailsId
+ * asks for that one (Scrying Orbs pick A, 2026-12-20). An area with no row
+ * has no price, so it searches trade as before.
  * A corpse has no mods to roll and its item level doesn't change its price
  * (Guy, 2026-11-26), so it gets the quick card too.
  */
@@ -64,6 +72,7 @@ export function fixedPriceItem (item: FixedItem): boolean {
   // A beast's copy can show a level the search never uses.
   if (info.namespace === 'DIVINATION_CARD' || info.namespace === 'CAPTURED_BEAST') return true
   if (info.namespace !== 'ITEM' || info.craftable) return false
+  if (isScryingOrbByArea(item)) return true
   if (item.areaLevel != null || (item.storedExperience ?? 0) > 0 || item.mapArea != null) return false
   // A Wombgift's level band is part of its poe.ninja row (getDetailsId).
   return item.itemLevel == null || info.refName.endsWith('Wombgift') || isCorpse(info.refName)
@@ -74,9 +83,13 @@ export function fixedPriceItem (item: FixedItem): boolean {
  * row: exchange items, the fixed items above, and gems (with their corruption
  * targets, WOKEPOET-916; PoE 2's are its lineage supports, its uncut gems being currency).
  */
-export function instantCardKind (item: FixedItem & { category?: string, gemLevel?: number }, ninjaVariant?: string): boolean {
+export function instantCardKind (item: FixedItem & { category?: string, gemLevel?: number, imbuedGem?: boolean }, ninjaVariant?: string): boolean {
   if (item.info.tradeTag || fixedPriceItem(item)) return true
   if (item.category !== 'Gem') return false
+  // A PoE 1 imbued gem: poe.ninja's row is the gem and its support, whatever
+  // the level (getDetailsId: variant "Cast On Critical Strike"), so it's the
+  // gem's own (imbued gems pick A, 2026-12-20).
+  if (item.imbuedGem) return !isPoe2Data() && ninjaVariant != null
   // PoE 2's gem rows on poe.ninja are its lineage supports, one row each by name
   // (1.0's copies show no level): the row is the gem's.
   if (isPoe2Data() && ninjaVariant == null) return true

@@ -22,6 +22,7 @@
     "craft-mods": "node scripts/build-craft-mods.mjs",
     "jewel-mods": "node scripts/build-jewel-mods.mjs",
     "poe2-mod-tiers": "node scripts/build-poe2-mod-tiers.mjs",
+    "poe2-forgemarks": "node scripts/build-poe2-forgemarks.mjs",
     "map-bonuses": "node scripts/build-map-bonuses.mjs",
     "drop-data": "node scripts/build-drop-data.mjs",
     "card-drops": "node scripts/build-card-drops.mjs",

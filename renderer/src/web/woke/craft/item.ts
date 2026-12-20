@@ -4,7 +4,7 @@
 // heads each mod with { Prefix Modifier "Name" (Tier: 3) — Tags }.
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
-import { tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
+import { POE1_JEWEL_KIND, tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { CraftGame, CraftMod, CraftModFile, Gen, ModPool } from './pool'
 
 export type Rarity = 'normal' | 'magic' | 'rare' | 'unique'
@@ -118,17 +118,8 @@ export function enchantLines (text: string): string[] {
  *  is poe2/kind.ts, loaded on demand. */
 export type KindOf = (item: ParsedItem, file: CraftModFile) => string | null
 
-// PoE 1's jewels: one mod list per base (build-craft-mods.mjs JEWEL_KINDS).
-export const POE1_JEWEL_KIND: Record<string, string> = {
-  'Crimson Jewel': 'Jewels_Crimson',
-  'Viridian Jewel': 'Jewels_Viridian',
-  'Cobalt Jewel': 'Jewels_Cobalt',
-  'Prismatic Jewel': 'Jewels_Prismatic',
-  'Murderous Eye Jewel': 'Abyss_Jewels_Murderous',
-  'Searching Eye Jewel': 'Abyss_Jewels_Searching',
-  'Hypnotic Eye Jewel': 'Abyss_Jewels_Hypnotic',
-  'Ghastly Eye Jewel': 'Abyss_Jewels_Ghastly'
-}
+// PoE 1's jewels: one mod list per base (mod-tiers.ts, build-mod-tiers.mjs JEWEL_KINDS).
+export { POE1_JEWEL_KIND }
 
 /** PoE 1: the item's class and defences (the price check's tier tables do the same); a jewel by its base. */
 export const poe1KindOf: KindOf = (item, file) => {

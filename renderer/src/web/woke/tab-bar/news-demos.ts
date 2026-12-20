@@ -257,7 +257,49 @@ Item Level: 52
 { Suffix Modifier "of Expertise" (Tier: 3) — Caster, Speed }
 16(15-16)% increased Cast Speed`
 
+// An imbued gem (PoE 1): poe.ninja's price on the quick price card. Written
+// from the trade site's wording (no real copy seen).
+const IMBUED_GEM = `Item Class: Skill Gems
+Rarity: Gem
+Cyclone
+--------
+Attack, AoE, Movement, Melee, Channelling, Physical
+Level: 20 (Max)
+Cost & Reservation Multiplier: 30%
+Attack Speed: 400% of base
+Attack Damage: 87.5% of base
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Str: 98
+Dex: 68
+--------
+Channel this skill to move towards a targeted location while spinning constantly, attacking nearby enemies.
+--------
+Supported by Level 1 Fortify
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.
+--------
+Corrupted`
+
+// A Scrying Orb (PoE 1): poe.ninja's price for its map area on the quick price card.
+const SCRYING_ORB = `Item Class: Stackable Currency
+Rarity: Currency
+Scrying Orb
+--------
+Stack Size: 1/10
+--------
+Map Area: Desert Spring
+--------
+Right click this item then left click a non-unique Map with a bonus objective to change the area it leads to.`
+
 export const NEWS_DEMOS: Record<string, NewsDemo> = {
+  // PoE 1: an imbued gem's and a Scrying Orb's poe.ninja price on the quick price card.
+  'price-check-imbued-price': { check: { name: 'Cyclone', text: IMBUED_GEM }, spot: 'ninja-price' },
+  'price-check-scrying-orb': { check: { name: 'Scrying Orb', text: SCRYING_ORB }, spot: 'ninja-price' },
   'price-check-magic-base': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'magic-base' },
   'price-check-magic-base-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'magic-base' },
   // A gear base: the uniques it can become, priced, in the side list.
@@ -382,7 +424,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse; a NeverSink update needs a new release.
-const NOTHING_TO_SHOW = new Set(['search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log', 'craft-row-remove-mod', 'craft-jewels', 'craft-liquid-emotions', 'craft-anoint', 'craft-alloys', 'craft-genesis'])
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log', 'craft-row-remove-mod', 'craft-jewels', 'craft-liquid-emotions', 'craft-anoint', 'craft-alloys', 'craft-genesis'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'soul-cores-tool', 'craft-tool', 'runeshape-scan-tool'])

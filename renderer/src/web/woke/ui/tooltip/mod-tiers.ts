@@ -70,8 +70,24 @@ const OTHER: Record<string, string> = {
   'Bow': 'Bows'
 }
 
-export function tierClassKey (category: string | undefined, base: TipBase | undefined): string | null {
+// PoE 1's rare jewels: one class per base, each spawning its own mods
+// (build-mod-tiers.mjs JEWEL_KINDS; the Craft tool keys craft-mods.json the same).
+export const POE1_JEWEL_KIND: Record<string, string> = {
+  'Crimson Jewel': 'Jewels_Crimson',
+  'Viridian Jewel': 'Jewels_Viridian',
+  'Cobalt Jewel': 'Jewels_Cobalt',
+  'Prismatic Jewel': 'Jewels_Prismatic',
+  'Murderous Eye Jewel': 'Abyss_Jewels_Murderous',
+  'Searching Eye Jewel': 'Abyss_Jewels_Searching',
+  'Hypnotic Eye Jewel': 'Abyss_Jewels_Hypnotic',
+  'Ghastly Eye Jewel': 'Abyss_Jewels_Ghastly'
+}
+
+/** baseName: the item's base, which picks a jewel's class (each jewel base
+ *  rolls its own mods). Without it a jewel has none. */
+export function tierClassKey (category: string | undefined, base: TipBase | undefined, baseName?: string): string | null {
   if (!category) return null
+  if (category === 'Jewel' || category === 'Abyss Jewel') return (baseName && POE1_JEWEL_KIND[baseName]) || null
   const armour = ARMOUR[category]
   // Ward bases (Runic Helm, Gages, Sollerets) roll their own mods: their own
   // class in the data (PoE 1 only: PoE 2 has no Ward and keys its own table).
@@ -197,6 +213,24 @@ export function tiersOfMods (data: TierData, key: string, mods: string[]): Array
     out[i] = { tier: best.tier, roll: same ? best.roll : null, ranges: same ? best.ranges : [], gen: undefined }
   })
   return out
+}
+
+/** The tag a line only an Essence adds shows in place of its tier. */
+export const ESSENCE_TAG = 'Essence'
+
+/** Per mod line: true when only an Essence adds that wording on this class
+ *  (mod-tiers.json's "essence:" rows: no plain, Jun's, influence, Delve or
+ *  Temple mod of the class has it), so the tooltip tags it "Essence" in
+ *  place of a tier. PoE 1 only: PoE 2's table has no such rows. */
+export function essenceOnlyLines (data: TierData, key: string, mods: string[]): boolean[] {
+  const rows = data.more?.[key]
+  if (!rows) return mods.map(() => false)
+  const wordings = new Set<string>()
+  for (const [t, family] of rows) {
+    if (!family.startsWith('essence:')) continue
+    for (const line of data.texts[t].split('\n')) wordings.add(rangesOf(line).template)
+  }
+  return mods.map(m => wordings.size > 0 && wordings.has(valuesOf(m).template))
 }
 
 // whole: the line is the mod's only line (not one half of a hybrid).

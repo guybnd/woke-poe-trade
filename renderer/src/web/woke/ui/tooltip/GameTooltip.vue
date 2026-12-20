@@ -276,7 +276,7 @@ import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'
 import { BREAKDOWN_LABELS, breakdown } from './number-breakdown'
-import { tiersOfMods } from './mod-tiers'
+import { ESSENCE_TAG, essenceOnlyLines, tiersOfMods } from './mod-tiers'
 import { loadTipTiers, tipTierKey } from './tip-tiers'
 import { onSharedDataChange } from '../../app/live-data'
 import type { TierData } from './mod-tiers'
@@ -376,9 +376,12 @@ const tieredMods = computed<ModLine[] | null>(() => {
   // Catalyst quality raises jewellery's rolls past their tiers: none then.
   if (i.catalystQuality) return null
   const found = tiersOfMods(data, key, i.mods)
+  // A line only an Essence adds: an "Essence" tag in place of a tier (pick A, 2026-12-20).
+  const essence = essenceOnlyLines(data, key, i.mods)
   const lines = i.mods.map((text, n): ModLine => {
     const kind = (i.modKinds?.[n] ?? '') as ModLine['kind']
     const t = kind === 'crafted' ? null : found[n]
+    const tags = t ? [`${t.gen === 'prefix' ? 'P' : t.gen === 'suffix' ? 'S' : 'T'}${t.tier}`] : kind !== 'crafted' && essence[n] ? [ESSENCE_TAG] : []
     const parts: ModLine['parts'] = []
     let last = 0
     let r = 0
@@ -389,7 +392,7 @@ const tieredMods = computed<ModLine[] | null>(() => {
       last = (m.index ?? 0) + m[0].length
     }
     parts.push({ text: text.slice(last) })
-    return { parts: parts.filter(p => p.text), tags: t ? [`${t.gen === 'prefix' ? 'P' : t.gen === 'suffix' ? 'S' : 'T'}${t.tier}`] : [], kind, quality: t?.roll ?? null }
+    return { parts: parts.filter(p => p.text), tags, kind, quality: t?.roll ?? null }
   })
   // Nothing matched: the plain lines say as much.
   return lines.some(l => l.tags.length) ? lines : null

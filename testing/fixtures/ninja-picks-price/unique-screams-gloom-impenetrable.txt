@@ -1,0 +1,21 @@
+Item Class: Belts
+Rarity: Unique
+Screams of the Desiccated
+Leather Belt
+--------
+Requirements:
+Level: 69
+--------
+Item Level: 86
+--------
+{ Implicit Modifier — Life }
++25(25-40) to maximum Life
+--------
+{ Unique Modifier }
+Players have Gloom Shrine Buff while affected by no Flasks
+{ Unique Modifier }
+Players have Impenetrable Shrine Buff while affected by no Flasks
+{ Unique Modifier — Attribute }
++36(20-40) to Intelligence
+{ Unique Modifier — Chaos, Resistance }
++24(20-40)% to Chaos Resistance

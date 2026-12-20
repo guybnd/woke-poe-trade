@@ -18,7 +18,7 @@
         <div v-if="corpse.m" :class="$style.line">Mirage areas only</div>
       </section>
       <!-- The item against a chaos and a divine, as the game's Currency Exchange shows it. -->
-      <section :class="[$style.block, $style.rates]">
+      <section :class="[$style.block, $style.rates]" data-goto-spot="ninja-price">
         <div v-for="(r, i) in rates" :key="i" :class="$style.rate" :data-testid="i === 0 ? 'instant-ninja-price' : 'instant-ninja-rate'">
           <span :class="$style.side"><span>{{ r.left.n }}</span><TierArt v-if="sideIcon(r.left.of)" :src="sideIcon(r.left.of)" :name="sideName(r.left.of)" :alt="sideName(r.left.of)" :img-class="$style.coin" /></span>
           <span :class="$style.arr">⇄</span>

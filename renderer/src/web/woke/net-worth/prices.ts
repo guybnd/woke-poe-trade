@@ -12,7 +12,7 @@ import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
 import { isRunicBase, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
-import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant } from '../shared/unique-mod-variant'
+import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant, shrineBeltQuery } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
 import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
@@ -35,12 +35,13 @@ const BASE_TYPE_VARIANT = /^(\d+|(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|
 const VALDO_VARIANT = 'T0'
 
 // PoE 1 uniques poe.ninja prices only by a mod (Mageblood's flask count,
-// Grand Spectrum's kind, a Forbidden jewel's notable): that mod, for the
+// Grand Spectrum's kind, a Forbidden jewel's notable, Screams of the
+// Desiccated's shrine buffs): that mod, for the
 // cache key. Empty for every other item.
 function modKey (item: StashItemLike): string {
   if (!isUniqueFrame(item.frame) || !item.mods?.length || isPoe2Data()) return ''
   const name = (item.name || item.typeLine).replace(/^Foulborn /, '')
-  return modKeyedVariant(name, item.mods) ?? forbiddenQuery(name, item.mods)?.name ?? ''
+  return modKeyedVariant(name, item.mods) ?? forbiddenQuery(name, item.mods)?.name ?? shrineBeltQuery(name, item.mods)?.variant ?? ''
 }
 
 function cheapest (rows: Row[]): Row | undefined {
@@ -110,6 +111,12 @@ export function ninjaPriceOf (): PriceOf {
         const forbidden = forbiddenQuery(name, item.mods ?? [])
         const fRow = forbidden && ninja.findPriceByQuery(forbidden)
         if (forbidden && fRow) return { chaos: fRow.chaos, category: 'gear', graph: fRow.graph, history: priceHistory('ITEM', forbidden.name, forbidden.variant) }
+        // Screams of the Desiccated: its shrine buffs' row (ShrineBelt list).
+        // Buffs unread, unknown or not listed, or a Foulborn one (poe.ninja has
+        // no Foulborn buff rows): the plain belt's row below.
+        const shrine = shrineBeltQuery(name, item.mods ?? [])
+        const sRow = shrine && ninja.findPriceByQuery(shrine)
+        if (shrine && sRow) return { chaos: sRow.chaos, category: 'gear', graph: sRow.graph, history: priceHistory('ITEM', shrine.name, shrine.variant) }
         // Mageblood, Grand Spectrum: every row names the mod ("5 Flasks, Heavy
         // Belt"). Unread (no mod lines, unidentified): unpriced, never the
         // cheapest kind's (a 5-flask Mageblood counted as a 2-flask one).

@@ -1,0 +1,9 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Scrying Orb
+--------
+Stack Size: 1/10
+--------
+Map Area: Desert Spring
+--------
+Right click this item then left click a non-unique Map with a bonus objective to change the area it leads to.

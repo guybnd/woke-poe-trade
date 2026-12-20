@@ -130,7 +130,7 @@ export const POE2_ACTIONS: CraftAction[] = [
   ...forgemarks()
 ]
 
-// Conquerors of Wraeclast's metals, hides and gold, and the Bloodvials (poe2db, 1.0).
+// Conquerors of Wraeclast's metals, hides and gold (poe2db, 1.0), and the Bloodvials (their gear: the game's ConquerorsCurrencyTypes).
 // Greater marks reveal mods of level 35 or more, Perfect 50; the Sanguar ones
 // (Upgrading) take items up to item level 35; a Bloodvial marks a suffix, one per item.
 function forgemarks (): CraftAction[] {

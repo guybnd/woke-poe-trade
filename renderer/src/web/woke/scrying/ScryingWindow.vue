@@ -5,7 +5,7 @@
       <WDropChip :model-value="String(config.cardsPerMap)" :options="cardOptions" title="Cards per map" data-qa="scry-cards"
         @update:model-value="config.cardsPerMap = Number($event)" />
       <WChip clickable :active="orbBusy" data-qa="scry-price-orbs"
-        title="Look up the Scrying Orb of the top maps on trade. One search every 10 seconds, kept for an hour."
+        title="Look up the Scrying Orb of the top maps poe.ninja has no price for on trade. One search every 10 seconds, kept for an hour."
         @click="priceOrbs"><i :class="orbBusy ? 'fas fa-spinner fa-spin' : 'fas fa-search'" /> Price orbs</WChip>
     </template>
     <template v-if="!prices.snapshot.value" #banner>
@@ -76,7 +76,10 @@
             <span v-else-if="sel.orb == null && orbNone(sel.map)" class="w-faint text-sm">none listed</span>
             <WButton v-else-if="sel.orb == null" size="sm" variant="ghost" icon="fas fa-search" data-qa="scry-orb-price"
               title="Look up this map's Scrying Orb on trade" @click="priceOne(sel.map)">Price</WButton>
-            <WPrice v-else :chaos="sel.orb" :divine="divine" />
+            <span v-else class="flex items-center gap-1" :title="sel.orbNinja ? 'poe.ninja\'s price for this map\'s Scrying Orb' : 'From trade listings'">
+              <WPrice :chaos="sel.orb" :divine="divine" />
+              <span v-if="sel.orbNinja" class="w-faint text-xs" data-qa="scry-orb-ninja">poe.ninja</span>
+            </span>
           </div></div>
           <div><div :class="$style.k">Pays back</div><div :class="$style.big" data-qa="scry-pays">
             <template v-if="sel.payback != null">{{ sel.payback }} {{ sel.payback === 1 ? 'map' : 'maps' }}</template>
@@ -102,16 +105,16 @@
 
 <script setup lang="ts">
 // The Scrying window: which map's Scrying Orb adds the most per map you run,
-// against what the orb costs on trade. Laid out like Boss runs.
+// against what the orb costs: poe.ninja's price, else trade's. Laid out like Boss runs.
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { poeWebApi } from '@/web/Config'
 import { WBanner, WButton, WChip, WDropChip, WIcon, WInfo, WListItem, WPanel, WPrice, WSegmented, WSelect, WSkeleton, itemArt, toast, vItemTip } from '../ui'
 import { usePriceIndex } from '../market/price-index'
 import { loadCardDrops, mapLabel } from '../card-drops/card-drops'
 import type { CardDropData } from '../card-drops/card-drops'
-import { baselinePerMap, cardSteps, cardsLabel, fromValue, orbTradeUrl, paybackShort, rankScry, scryRows, scryableMaps } from './scry'
+import { baselinePerMap, cardSteps, cardsLabel, fromValue, orbQuote, orbTradeUrl, paybackShort, rankScry, scryRows, scryableMaps } from './scry'
 import type { ScryRow } from './scry'
-import { areaDisc, useOrbPrices } from './orb-prices'
+import { areaDisc, ninjaOrbKey, useOrbPrices } from './orb-prices'
 import type { ScryingWidget } from './widget'
 import { usePoeninja } from '@/web/background/Prices'
 import { divineRate } from '../shared/price-row'
@@ -156,6 +159,8 @@ const cardPrice = computed(() => {
 })
 
 const canScry = (map: string) => areaDisc(map) != null
+// poe.ninja's price for the map's Scrying Orb, or null where it has no row.
+const ninjaOrb = (map: string) => prices.price(ninjaOrbKey(map))
 // A map saved before the list was limited to scryable maps counts as not set.
 const fromMap = computed(() => config.fromMap && canScry(config.fromMap) ? config.fromMap : null)
 
@@ -166,7 +171,8 @@ const rows = computed<ScryRow[]>(() => {
     cardsPerMap: config.cardsPerMap,
     fromMap: fromMap.value,
     canScry,
-    orbPrice: map => orbs.get(forLeague, map)
+    // poe.ninja's price first (through the fake-price guard), trade only where it has none.
+    orbPrice: map => orbQuote(ninjaOrb(map), orbs.get(forLeague, map))
   })
 })
 
@@ -216,10 +222,12 @@ function canSearch (): boolean {
 
 function priceOrbs () {
   if (!canSearch()) return
-  const top = [...ranked.value.good].sort((a, b) => b.gain! - a.gain!).slice(0, PRICE_TOP).map(r => r.map)
-  const first = sel.value && ranked.value.good.includes(sel.value) ? [sel.value.map] : []
+  // Only maps poe.ninja has no price for: the rest are priced already.
+  const unpriced = ranked.value.good.filter(r => !r.orbNinja)
+  const top = [...unpriced].sort((a, b) => b.gain! - a.gain!).slice(0, PRICE_TOP).map(r => r.map)
+  const first = sel.value && unpriced.includes(sel.value) ? [sel.value.map] : []
   const names = [...new Set([...first, ...top])]
-  if (!names.length) { toast('No map to price'); return }
+  if (!names.length) { toast(ranked.value.good.length ? 'poe.ninja prices them all' : 'No map to price'); return }
   if (names.every(m => orbs.get(league.value, m) || orbs.noneListed(league.value, m))) { toast('Looked up within the hour'); return }
   orbs.request(league.value, divine.value!, names)
 }
