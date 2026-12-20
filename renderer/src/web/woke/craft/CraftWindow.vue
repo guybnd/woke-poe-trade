@@ -108,8 +108,9 @@
             <div :class="$style.wellTop">
               <b :class="$style.wellName">Well of Souls</b>
               <span class="w-dim grow" :class="$style.small">{{ well ? 'Keep one' : '' }} <i :class="$style.help" :title="wellText">?</i></span>
-              <button v-if="!well" class="w-btn w-btn--primary" :disabled="!wellPool.length" data-craft-reveal @click="drawWell(false)">Reveal: show three</button>
-              <button v-else-if="!well.echoed" v-item-tip="{ name: 'Omen of Abyssal Echoes' }" class="w-btn" data-craft-echo @click="drawWell(true)">Reroll the three (Abyssal Echoes)</button>
+              <button v-if="!well" class="w-btn w-btn--primary" :disabled="!wellPool.length" data-craft-reveal @click="drawWell()">Reveal: show three</button>
+              <button v-else-if="well.rolls === 1" v-item-tip="{ name: 'Omen of Abyssal Echoes' }" class="w-btn" data-craft-echo @click="drawWell()">Reroll the three (Abyssal Echoes)</button>
+              <button v-else class="w-btn" title="Just for fun: the game allows one reroll" data-craft-reroll @click="drawWell()">Reroll again <span class="w-dim">({{ well.rolls - 1 }})</span></button>
             </div>
             <div v-if="well" :class="$style.wellOpts">
               <button v-for="m in well.opts" :key="m.name + m.text" :class="$style.wellOpt" data-craft-reveal-opt @click="pickReveal(m)">
@@ -358,7 +359,7 @@
                 <template v-if="filter === 'all'">
                   <!-- PoE 2: the desecrated mods a bone can add -->
                   <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[$style.group, isShut(`b|${side}`) && $style.shut, isLit(`b|${side}`) && $style.lit]" :data-craft-bones="side">
-                    <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="A bone adds one unrevealed mod; the Well of Souls shows three and you keep one. Their odds aren't published, so each counts as equally likely." @click.stop>?</i></span></div>
+                    <div :class="$style.groupHead" style="--tone: var(--w-mod-desecrated)" data-craft-fold @click="flip(`b|${side}`)"><span :class="$style.fold"><WFoldCaret :open="!isShut(`b|${side}`)" /></span><b>Desecrated</b><span :class="$style.count">{{ bones[side].length }}</span><span :class="$style.headNote">chance to be shown <i :class="$style.help" title="The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely." @click.stop>?</i></span></div>
                     <div
                       v-for="r in bones[side]" :key="r.key"
                       :class="[$style.row, { [$style.dimRow]: r.state === 'blocked', [$style.pickRow]: addable(r) }]"
@@ -366,7 +367,7 @@
                       data-craft-bone
                       @click="addable(r) && addMod(r.mod!, { desecrated: true })">
                       <span />
-                      <span :class="[$style.badge, $style.chip]" :style="{ '--tone': lordColourOf(r.lord) }">{{ r.badge }}</span>
+                      <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.badge === 'Normal' ? NORMAL_TONE : lordColourOf(r.lord) }">{{ r.badge }}</span>
                       <span :class="$style.rowText"><span v-for="(t, j) in r.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span><span v-if="r.why" class="block w-dim" :class="$style.small">{{ r.why }}</span></span>
                       <span class="w-num" :class="[$style.chance, r.chance && $style.pill]">{{ r.chance ? pct(r.chance) : '' }}</span>
                     </div>
@@ -563,7 +564,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type K
 import { upgradeOf, type SpecialData } from './special'
 import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
-import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
+import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
@@ -622,7 +623,8 @@ const isShut = (k: string) => shut[k] ?? foldedFirst(k)
 function flip (k: string) { shut[k] = !isShut(k) }
 const hover = shallowRef<ModRow | null>(null)
 const hoverRune = shallowRef<Rune | null>(null)
-const well = shallowRef<{ at: number, opts: CraftMod[], echoed: boolean } | null>(null)
+// The Well's three; rolls: how many times they were drawn (2 = the game's one Abyssal Echoes reroll; more is just for fun).
+const well = shallowRef<{ at: number, opts: CraftMod[], rolls: number } | null>(null)
 const runes = shallowRef<Rune[]>([])
 const enchants = shallowRef<string[]>([])
 // PoE 2's special corruption data (special.ts), loaded once.
@@ -1309,15 +1311,19 @@ function reforgeNow () {
 
 // The Well of Souls
 const veiled = computed(() => item.value?.mods.find(m => m.unrevealed) ?? null)
-const wellPool = computed(() => item.value && pool.value && veiled.value ? revealPool(item.value, pool.value, veiled.value) : [])
+// One choice per desecrated mod, and per normal mod line (any tier) unless an omen named a lord.
+const wellPool = computed(() => item.value && pool.value && veiled.value ? wellChoices(item.value, pool.value, veiled.value) : [])
 const wellText = computed(() => {
   const n = wellPool.value.length
   if (!n) return 'Nothing in the data fits this unrevealed modifier.'
-  if (well.value) return well.value.echoed ? 'Rerolled once. Keep one.' : `Keep one. ${n} could have shown; the data has no weights for these, so each is as likely.`
-  return `This ${veiled.value!.gen} comes from ${n} possible desecrated modifiers${veiled.value!.veil?.lord ? ` (${veiled.value!.veil.lord} only)` : ''}.`
+  const normal = pool.value ? wellPool.value.filter(c => isNormalChoice(pool.value!, c)).length : 0
+  const from = `${n - normal} desecrated${normal ? ` and ${normal} own` : ''} mods${veiled.value!.veil?.lord ? ` (${veiled.value!.veil.lord} only)` : ''}`
+  // Short: a hover title (help-format's limit).
+  if (well.value) return `Keep one. From ${from}, each as likely (odds unpublished).${well.value.rolls > 1 ? ` Rerolled ${well.value.rolls - 1}×; the game allows one.` : ''}`
+  return `This ${veiled.value!.gen} comes from ${from}.`
 })
-function drawWell (echoed: boolean) {
-  well.value = { at: pos.value, opts: drawReveal(wellPool.value, Math.random), echoed }
+function drawWell () {
+  well.value = { at: pos.value, opts: drawReveal(wellPool.value, Math.random), rolls: (well.value?.rolls ?? 0) + 1 }
   tick.value++
 }
 function pickReveal (m: CraftMod) {
@@ -1325,10 +1331,14 @@ function pickReveal (m: CraftMod) {
   if (!i || !veiled.value) return
   const next = reveal(i, veiled.value, m, Math.random)
   const got = next.mods.find(x => x.mod === m)!
-  push({ item: next, label: 'Reveal', note: `Revealed ${got.lines.join(' / ')}`, odds: `Kept 1 of ${well.value?.opts.length ?? 3} shown, from ${wellPool.value.length} possible (each as likely)` })
+  const extra = (well.value?.rolls ?? 1) - 1
+  push({ item: next, label: 'Reveal', note: `Revealed ${got.lines.join(' / ')}`, odds: `Kept 1 of ${well.value?.opts.length ?? 3} shown, from ${wellPool.value.length} possible (each as likely)${extra ? `, after ${extra} reroll${extra === 1 ? '' : 's'}` : ''}` })
 }
-const lordName = (m: CraftMod) => lordOf(m) ?? 'Abyss'
-const lordColour = (m: CraftMod) => LORDS[lordOf(m) ?? ''] ?? 'var(--w-mod-desecrated)'
+const normalMod = (m: CraftMod) => !!pool.value && !pool.value.desecrated.includes(m)
+const lordName = (m: CraftMod) => normalMod(m) ? 'Normal' : lordOf(m) ?? 'Abyss'
+const lordColour = (m: CraftMod) => normalMod(m) ? NORMAL_TONE : LORDS[lordOf(m) ?? ''] ?? 'var(--w-mod-desecrated)'
+// The Well's own-mod choices: a plain chip, not a lord's colour.
+const NORMAL_TONE = 'var(--w-text-dim, #a89f8c)'
 const lordColourOf = (l: string | null | undefined) => LORDS[l ?? ''] ?? 'var(--w-mod-desecrated)'
 
 // Runes

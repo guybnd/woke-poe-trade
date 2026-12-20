@@ -11,7 +11,7 @@ import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
 import { readCraftItem, matchMods, poe1KindOf, gameClassOf } from '@/web/woke/craft/item'
 import { poe2KindOf } from '@/web/woke/craft/poe2/kind'
 import { POE1_ACTIONS, POE2_ACTIONS, POE2_OMENS, type CraftAction } from '@/web/woke/craft/actions'
-import { press, pressEssence, freeOf, revealPool, drawReveal, reveal, socket, simItemOf, lordOf, rollText, corruptOutcomes, transformLine, type SimItem } from '@/web/woke/craft/sim'
+import { press, pressEssence, freeOf, revealPool, wellChoices, isNormalChoice, drawReveal, reveal, socket, simItemOf, lordOf, rollText, corruptOutcomes, transformLine, type SimItem } from '@/web/woke/craft/sim'
 import { modRows, boneRows, rangeText, essencesForRow } from '@/web/woke/craft/rows'
 import { weaponBaseOf, weaponWith, cleanLine } from '@/web/woke/craft/weapon'
 import { runesFor } from '@/web/woke/craft/poe2/runes'
@@ -239,6 +239,67 @@ describe('PoE 2 bones and the Well of Souls', () => {
     expect(can.length).toBeGreaterThan(0)
     expect(can[0].chance).toBeCloseTo(Math.min(1, 3 / can.length))
     expect(rows.every(x => x.badge)).toBe(true)
+  })
+
+  it('the Well also offers the item\'s own mods of that side, one choice per mod line', () => {
+    const { item, pool } = p2.ring
+    const r = press(item, pool, bone(), [], seeded(9), { game: 'poe2' })!
+    const veiled = r.item.mods.find(m => m.unrevealed)!
+    const can = revealPool(r.item, pool, veiled)
+    // The game's Well shows normal mods too, not only the Abyss and lord ones.
+    expect(can.some(m => pool.mods.includes(m))).toBe(true)
+    expect(can.some(m => pool.desecrated.includes(m))).toBe(true)
+    const choices = wellChoices(r.item, pool, veiled)
+    const normal = choices.filter(c => isNormalChoice(pool, c))
+    expect(normal.length).toBeGreaterThan(0)
+    for (const c of normal) {
+      expect(c.every(m => m.gen === veiled.gen && m.level <= r.item.itemLevel)).toBe(true)
+      // One line: every tier of it shares the family and the wording.
+      expect(new Set(c.map(m => m.family)).size).toBe(1)
+    }
+    // Nothing already on the item (its mod group) is offered again.
+    const taken = new Set(r.item.mods.filter(m => m.mod).map(m => m.mod!.family))
+    expect(normal.every(c => !taken.has(c[0].family))).toBe(true)
+    // Over many draws, normal ones show up; every pick is one of the choices.
+    const all = new Set(can)
+    const seen = Array.from({ length: 40 }, (_, k) => drawReveal(choices, seeded(100 + k))).flat()
+    expect(seen.every(m => all.has(m))).toBe(true)
+    expect(seen.some(m => pool.mods.includes(m))).toBe(true)
+    expect(seen.some(m => pool.desecrated.includes(m))).toBe(true)
+    // Revealed as a desecrated mod of the item.
+    const pick = seen.find(m => pool.mods.includes(m))!
+    const done = reveal(r.item, veiled, pick, seeded(11))
+    expect(done.mods.find(m => m.mod === pick)!.desecrated).toBe(true)
+  })
+
+  it('a lord\'s omen keeps the item\'s own mods out of the Well', () => {
+    const { item, pool } = p2.ring
+    const r = press(item, pool, bone(), [omen('Omen of the Sovereign')], seeded(12), { game: 'poe2' })!
+    const veiled = r.item.mods.find(m => m.unrevealed)!
+    const choices = wellChoices(r.item, pool, veiled)
+    expect(choices.length).toBeGreaterThan(0)
+    expect(choices.some(c => isNormalChoice(pool, c))).toBe(false)
+  })
+
+  it('the Desecrated list shows the Well\'s normal choices with the same chance', () => {
+    const { item, pool } = p2.ring
+    const r = press(item, pool, bone(), [], seeded(13), { game: 'poe2' })!
+    const veiled = r.item.mods.find(m => m.unrevealed)!
+    const rows = boneRows(r.item, pool, veiled.gen)
+    const normal = rows.filter(x => x.badge === 'Normal')
+    expect(normal.length).toBe(wellChoices(r.item, pool, veiled).filter(c => isNormalChoice(pool, c)).length)
+    const odds = rows.filter(x => x.chance != null)
+    expect(odds.length).toBe(wellChoices(r.item, pool, veiled).length)
+    expect(new Set(odds.map(x => x.chance)).size).toBe(1)
+    // Shown after the desecrated ones.
+    expect(rows.findIndex(x => x.badge === 'Normal')).toBe(rows.length - normal.length)
+  })
+
+  it('PoE 1 has no Well: no desecrated rows, nothing veiled', () => {
+    const { item, pool } = p1.body
+    expect(pool.desecrated.length).toBe(0)
+    expect(boneRows(item, pool, 'suffix')).toEqual([])
+    expect(boneRows(item, pool, 'prefix')).toEqual([])
   })
 
   it('each kind of rare takes its own bone (Jawbone weapons, Rib armour); a full one has a mod replaced', () => {

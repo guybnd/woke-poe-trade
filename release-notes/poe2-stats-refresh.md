@@ -1,0 +1,1 @@
+- Price check (PoE 2): mods that name a skill added since 1.0 (Shadow Extraction, Blade Vortex, Cyclone, traps and more, e.g. on Prism of Belief) are read and searched again, from the game's and trade site's Dec 20 stat lists.

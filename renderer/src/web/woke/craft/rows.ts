@@ -6,7 +6,7 @@ import type { CraftAction } from './actions'
 import { linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
-import { lordOf, revealPool, freeOf } from './sim'
+import { lordOf, wellChoices, isNormalChoice, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
 
@@ -197,8 +197,24 @@ export function rangeText (mods: CraftMod[]): string {
 /** PoE 2's desecrated pool, by side: on the item, blocked, and the chance to be among the Well's three. */
 export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
   const veiled = item.mods.find(m => m.unrevealed && m.gen === side)
-  const can = veiled ? revealPool({ ...item, runes: [], runeLines: [], sockets: 0, enchant: null }, pool, veiled) : []
-  return pool.desecrated.filter(d => d.gen === side).map(d => {
+  const choices = veiled ? wellChoices({ ...item, runes: [], runeLines: [], sockets: 0, enchant: null }, pool, veiled) : []
+  const can = choices.flat()
+  // Each choice's chance to be among the Well's three: all as likely.
+  const share = choices.length ? Math.min(1, 3 / choices.length) : null
+  // The item's own mods the Well can also show (Guy, 20 Dec): after the desecrated ones.
+  const normal: ModRow[] = choices.filter(c => isNormalChoice(pool, c)).map(tiers => ({
+    key: `${side}|well|${tiers[0].family}|${template(tiers[0].text)}`,
+    gen: side,
+    lord: null,
+    state: 'can',
+    text: rangeText(tiers),
+    badge: 'Normal',
+    why: tiers.length > 1 ? `Any of T${tiers[0].tier}–T${tiers[tiers.length - 1].tier}${tiers.some(m => m.weight > 0) ? ', by weight' : ''}` : '',
+    chance: share,
+    // No mod: a click would add one tier of a range, so these rows only show (the list above adds it).
+    tiers: []
+  }))
+  return [...pool.desecrated.filter(d => d.gen === side).map(d => {
     const on = item.mods.find(m => m.mod === d)
     const by = !on && item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(d.family).includes(f)))
     const inWell = can.includes(d)
@@ -211,13 +227,13 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
       text: on ? shown(on) : d.text,
       badge: lord ?? 'Abyss',
       why: on ? 'On the item' : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : veiled && !inWell ? 'Not allowed by this bone or omen' : '',
-      chance: inWell ? Math.min(1, 3 / can.length) : null,
+      chance: inWell ? share : null,
       tiers: [],
       mod: d,
       onMod: on
     }
     return row
-  }).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || String(a.lord).localeCompare(String(b.lord)))
+  }).sort((a, b) => (b.chance ?? 0) - (a.chance ?? 0) || String(a.lord).localeCompare(String(b.lord))), ...normal]
 }
 
 export interface PoolSection {

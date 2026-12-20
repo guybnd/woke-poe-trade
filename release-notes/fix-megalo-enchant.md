@@ -1,0 +1,1 @@
+- Jewel searcher (PoE 2): the Megalomaniac search now asks trade for the notables as enchants, the way the trade site lists them, so it finds jewels again.

@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
 import { POOLS, rareMods, wording } from '@/web/woke/megalo/rare/pool'
-import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
+import type { JewelEmotionFile, JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
 import { rareStatId } from '@/web/woke/megalo/rare/trade'
 
@@ -23,7 +23,7 @@ describe('Rare jewels tab, PoE 2', () => {
   it('reads Ruby, Emerald and Sapphire; Diamond rolls the three pools together', () => {
     for (const c of [...POOLS.poe2.jewels.cols, ...POOLS.poe2.alt.cols]) expect(file.classes[c.kind]?.mods.length, c.kind).toBeGreaterThan(40)
     const diamond = new Set(file.classes.Diamond.mods.map(m => `${m[0]}|${wording(file.texts[m[3]])}`))
-    expect(jewels.every(m => diamond.has(m.key.replace(/^prefix/, '1').replace(/^suffix/, '2')))).toBe(true)
+    expect(jewels.filter(m => m.source === 'roll').every(m => diamond.has(m.key.replace(/^prefix/, '1').replace(/^suffix/, '2')))).toBe(true)
     expect(jewels.length).toBeGreaterThan(80)
   })
 
@@ -57,5 +57,55 @@ describe('Rare jewels tab, PoE 2', () => {
     expect(q.type).toBeUndefined()
     expect(q.filters.type_filters.filters.category.option).toBe('jewel')
     expect(q.stats[0].filters[0]).toEqual({ id: rareStatId(attack.text), value: { min: 10 }, disabled: false })
+  })
+})
+
+// A player's Ruby (20 Dec): a Liquid Emotion's crafted "Delirious" prefix and a
+// desecrated "of the Abyss" suffix, neither of which the tab listed.
+describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
+  const emotions = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/poe2/emotions.json'), 'utf8')) as JewelEmotionFile
+  const all = rareMods(file, POOLS.poe2.jewels, emotions)
+  const allTimeLost = rareMods(file, POOLS.poe2.alt, emotions)
+  const row = (list: typeof all, source: string, w: string) => list.find(m => m.source === source && wording(m.text) === w)
+
+  it("a real Ruby's crafted and desecrated lines are rows, searched by their own trade ids", () => {
+    const item = parseItem(fixture('poe2/RareRubyInstilled.txt'))
+    expect(item.statsByType.map(s => s.stat.ref)).toEqual(expect.arrayContaining(['#% increased Effect of Suffixes', '#% increased Strength']))
+    const delirious = row(all, 'instilled', '#% increased Effect of Suffixes')!
+    expect(delirious.gen).toBe('prefix')
+    expect(delirious.text).toBe('(40-60)% increased Effect of Suffixes')
+    expect(delirious.kinds).toEqual(['Ruby', 'Emerald', 'Sapphire'])
+    expect(delirious.emotions).toContain('Potent Liquid Ferocity')
+    expect(rareStatId(delirious.text, delirious.source)).toBe('crafted.stat_2475221757')
+    const str = row(all, 'desecrated', '#% increased Strength')!
+    expect(str.gen).toBe('suffix')
+    expect(str.kinds).toContain('Ruby')
+    expect(rareStatId(str.text, str.source)).toBe('desecrated.stat_734614379')
+    // The two normal rolls still search as explicit.
+    expect(rareStatId(byWords(all, '#% increased Melee Damage')!.text)).toMatch(/^explicit\./)
+  })
+
+  it('keeps normal rolls apart from the same wording instilled, and keys normal rows as before', () => {
+    for (const m of all.filter(m => m.source === 'roll')) expect(m.key).toBe(`${m.gen}|${wording(m.text)}`)
+    expect(all.filter(m => m.source === 'roll').length).toBeGreaterThan(80)
+    const armour = all.filter(m => wording(m.text) === '#% increased Armour')
+    expect(new Set(armour.map(m => m.key)).size).toBe(armour.length)
+    expect(all.find(m => m.source === 'instilled' && /Armour/.test(m.text))!.key).toMatch(/\|instilled$/)
+  })
+
+  it('Time-Lost jewels take the Ancient emotions and their own desecrated radius mods', () => {
+    const tl = allTimeLost.filter(m => m.source === 'instilled')
+    expect(tl.length).toBeGreaterThan(5)
+    expect(tl.filter(m => /in Radius/.test(m.text)).length).toBeGreaterThan(tl.length - 3)
+    expect(tl.every(m => m.emotions!.every(e => e.startsWith('Ancient')))).toBe(true)
+    expect(allTimeLost.some(m => m.source === 'desecrated' && /in Radius/.test(m.text))).toBe(true)
+    expect(all.filter(m => m.source !== 'roll').some(m => /in Radius/.test(m.text))).toBe(false)
+  })
+
+  it('every instilled row, and every plain jewel desecrated row, finds a trade stat', () => {
+    // Two wrapped "transformed to apply to" stats match on their whole text.
+    expect(allTimeLost.filter(m => m.source === 'instilled' && m.text.includes('\n') && /transformed/.test(m.text)).every(m => rareStatId(m.text, m.source))).toBe(true)
+    const missing = [...all, ...allTimeLost.filter(m => m.source === 'instilled')].filter(m => m.source !== 'roll' && !rareStatId(m.text, m.source)).map(m => m.text)
+    expect(missing).toEqual([])
   })
 })

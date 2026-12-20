@@ -1,5 +1,5 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : tab === 'pale' ? '37rem' : '34rem'" max-height="80vh">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : '37rem'" max-height="80vh">
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>
@@ -50,10 +50,14 @@
 
         <!-- Notables, grouped by the build tag they fit best: two columns of rows -->
         <section :class="$style.sec">
-          <div :class="$style.head">
+          <div :class="$style.head" data-goto-spot="group-tick">
+            <button v-if="fitRows.length" type="button" role="checkbox" :class="[$style.box, $style.gbox, { [$style.boxOn]: fitState !== 'none', [$style.boxSome]: fitState === 'some' }]"
+              :aria-checked="ariaOf(fitState)" :title="fitState === 'all' ? 'Untick every notable that fits your tags' : 'Tick every notable that fits your tags'"
+              data-qa="megalo-tick-fits" @click="setRows(fitRows, fitState !== 'all')"><i v-if="fitState === 'some'" class="fas fa-minus" :class="$style.lock" /></button>
             <span>Notables</span>
             <WInfo text="Which notables count, and how much.
 - [[Click]] a notable to step it through **Want** (it counts), **Must** (up to 3: every result has it) and off.
+- The **box** on a tag's head ticks all of it; the one by **Notables** ticks every fit. Unticking keeps must-haves.
 - The **number** is its weight; the best fit is 100. Click it to change it, **↺** goes back to the suggestion.
 - Hover a notable to see what it does." />
             <WSearchField v-model="filter" :class="$style.end" :style="{ width: '11rem' }" things="notables or tags" data-qa="megalo-filter" />
@@ -63,6 +67,9 @@
           </JewelLoad>
           <div v-for="g in shownGroups" :key="g.tag" :class="$style.ngroup" data-qa="megalo-group">
             <div :class="$style.ghead">
+              <button v-if="g.fits" type="button" role="checkbox" :class="[$style.box, $style.gbox, { [$style.boxOn]: groupState(g.rows) !== 'none', [$style.boxSome]: groupState(g.rows) === 'some' }]"
+                :aria-checked="ariaOf(groupState(g.rows))" :aria-label="`Tick every ${g.tag} notable`" :title="groupState(g.rows) === 'all' ? `Untick every ${g.tag} notable` : `Tick every ${g.tag} notable`"
+                data-qa="megalo-group-tick" @click="setRows(g.rows, groupState(g.rows) !== 'all')"><i v-if="groupState(g.rows) === 'some'" class="fas fa-minus" :class="$style.lock" /></button>
               <i class="fas" :class="[tagLook(g.tag).icon]" :style="{ color: tagLook(g.tag).colour }" aria-hidden="true" />
               <span>{{ g.tag }}</span><span :class="$style.gn">{{ g.rows.length }}</span>
             </div>
@@ -71,7 +78,7 @@
                 role="checkbox" :aria-checked="isMust(r.name) ? 'true' : isOn(r.name) ? 'mixed' : 'false'" :data-state="isMust(r.name) ? 'must' : isOn(r.name) ? 'want' : 'off'" tabindex="0"
                 @click="cycle(r.name)" @keydown.enter.space.prevent="cycle(r.name)">
                 <span :class="[$style.box, { [$style.boxOn]: isOn(r.name) }]" aria-hidden="true"><i v-if="isMust(r.name)" class="fas fa-lock" :class="$style.lock" /></span>
-                <span v-mod-tip="notableTip(r)" :class="$style.nname">{{ r.name }}</span>
+                <span v-mod-tip="notableTip(r)" :class="$style.nname" data-no-item-tip="a passive notable, not an item: its mod card shows on hover">{{ r.name }}</span>
                 <span :class="$style.ntags" aria-hidden="true"><i v-for="t in r.matched.slice(0, 2)" :key="t" class="fas" :class="[tagLook(t).icon]" :style="{ color: tagLook(t).colour }" /></span>
                 <input :class="[$style.wt, { [$style.edited]: edited(r.name) }]" type="number" min="0" max="100" step="5"
                   :value="weightOf(r)" :aria-label="`Weight for ${r.name}`" data-qa="megalo-weight"
@@ -190,7 +197,8 @@ useGoto(config, 'woke-megalo', {
   megalo: () => { config.tab = 'megalo' },
   forbidden: () => { config.tab = 'forbidden' },
   pale: () => { config.tab = 'pale' },
-  rare: () => { config.tab = 'rare' }
+  rare: () => { config.tab = 'rare' },
+  spots: { 'group-tick': () => { config.tab = 'megalo' } }
 })
 const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
 // PoE 2 notable name -> its node hash (the trade option).
@@ -398,6 +406,23 @@ function cycle (name: string) {
   else if (next === 'want') setPick(name, { on: true })
   else setPick(name, { must: true, on: true })
 }
+// A whole group (or every notable that fits a tag) in one click: ticks them
+// all, or unticks them all but the must-haves. Weights stay as they are.
+type GroupState = 'none' | 'some' | 'all'
+function groupState (rows: readonly Scored[]): GroupState {
+  const on = rows.filter(r => isOn(r.name)).length
+  return on === 0 ? 'none' : on === rows.length ? 'all' : 'some'
+}
+function ariaOf (s: GroupState): 'true' | 'false' | 'mixed' { return s === 'all' ? 'true' : s === 'some' ? 'mixed' : 'false' }
+function setRows (rows: readonly Scored[], on: boolean) {
+  if (waiting.value || !rows.length) return
+  const mine = { ...picks.value }
+  for (const r of rows) {
+    if (!on && isMust(r.name)) continue
+    mine[r.name] = { ...mine[r.name], on }
+  }
+  config.picks = { ...config.picks, [source.value.key]: mine }
+}
 function edited (name: string): boolean { return picks.value[name]?.weight != null }
 function weightOf (r: Scored): number { return picks.value[r.name]?.weight ?? r.weight }
 function setWeight (r: Scored, raw: string) {
@@ -427,10 +452,14 @@ const shownGroups = computed(() => {
     if (home) groups.get(home)!.push(r)
     else if (showOther.value || q) other.push(r)
   }
-  const out = [...groups].filter(([, rows]) => rows.length).map(([tag, rows]) => ({ tag, rows }))
-  if (other.length) out.push({ tag: q ? 'Other matches (outside your tags)' : 'Fits none of your tags', rows: other })
+  const out = [...groups].filter(([, rows]) => rows.length).map(([tag, rows]) => ({ tag, rows, fits: true }))
+  if (other.length) out.push({ tag: q ? 'Other matches (outside your tags)' : 'Fits none of your tags', rows: other, fits: false })
   return out
 })
+
+// Every row shown under one of your tags (not the "fits none" list), as filtered.
+const fitRows = computed(() => shownGroups.value.filter(g => g.fits).flatMap(g => g.rows))
+const fitState = computed(() => groupState(fitRows.value))
 
 // ---- tooltip: the game-style mod card, as every mod row (v-mod-tip) ----
 function notableTip (r: Scored): ModLine {
@@ -557,7 +586,7 @@ function saveName (): string {
 .ngroup { display: grid; gap: 2px; }
 .ghead { display: flex; align-items: center; gap: 6px; color: var(--w-label); font-family: var(--w-label); padding-top: 4px; }
 .ghead i { width: 1.1em; text-align: center; font-size: 0.85em; }
-.gn { color: var(--w-dim); font-size: 0.9em; }
+.gn { color: var(--w-dim); font-size: var(--w-fs-xs); }
 .ncols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
 .nrow {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto 3.1em 1.1em; align-items: center; gap: 5px;
@@ -570,6 +599,10 @@ function saveName (): string {
   border: 1px solid var(--w-chip-line, var(--w-line)); background: var(--w-chip-ground, transparent); border-radius: 2px;
 }
 .boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); }
+/* A group's tick box: the row boxes' column (nrow pads 4px), all / some / none. */
+.gbox { padding: 0; margin: 0 1px 0 4px; cursor: pointer; flex: none; }
+.gbox:focus-visible { outline: 1px solid var(--w-gold-hi); outline-offset: 1px; }
+.boxSome { background: color-mix(in srgb, var(--w-gold-hi) 55%, transparent); }
 .lock { font-size: 0.6em; color: var(--w-panel-solid-base, #0a0806); }
 .nname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ntags { display: inline-flex; gap: 3px; font-size: 0.8em; }

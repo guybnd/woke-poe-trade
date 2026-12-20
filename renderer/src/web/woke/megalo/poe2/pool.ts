@@ -1,7 +1,8 @@
 // PoE 2's Megalomaniac (a Diamond): "Allocates <2-3 random notable passive
 // skills>" from the whole passive tree. The notables come from PoE 2's tree
 // (data/poe2/passive-tree.json). Each is searched on trade2 as the option stat
-// "explicit.stat_2954116742" with value.option = its node hash, as the price
+// "enchant.stat_2954116742" (the trade site lists a Megalomaniac's notables
+// as enchants, not explicits) with value.option = its node hash, like the price
 // check does (poe2-trade.ts): a hash the site has dropped then matches
 // nothing, where a piped "|<hash>" id it doesn't know fails the whole search.
 //
@@ -13,7 +14,7 @@ import type { Notable, SearchMode, SearchPick } from '../score'
 
 export const POE2_MEGALO_BASE = 'Diamond'
 // The trade stat "Allocates #": value.option is the notable's node hash.
-export const ALLOCATES_STAT = 'explicit.stat_2954116742'
+export const ALLOCATES_STAT = 'enchant.stat_2954116742'
 export const ALLOCATES_REF = 'Allocates #'
 
 export interface TreeNodeLike { id: number, kind: string, name: string, stats: string[], asc?: string, anointOnly?: true }

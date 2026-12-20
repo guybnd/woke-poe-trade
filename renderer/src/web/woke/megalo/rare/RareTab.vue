@@ -59,7 +59,7 @@
                 </button>
               </td>
               <td :class="$style.icos"><i v-for="t in m.tags" :key="t" class="fas" :class="[TAG_BY_ID.get(t)?.icon]" :style="{ color: TAG_BY_ID.get(t)?.colour }" :title="t" /></td>
-              <td :class="$style.fx" v-mod-tip="tipFor(m)">{{ m.text }}</td>
+              <td :class="[$style.fx, $style[m.source]]" v-mod-tip="tipFor(m)">{{ m.text }}<i v-if="m.source !== 'roll'" class="fas" :class="[SOURCE_ICON[m.source], $style.src]" :data-qa="`rare-${m.source}`" aria-hidden="true" /></td>
               <td v-for="c in pool.cols" :key="c.kind" :class="$style.gemCell">
                 <i v-if="m.kinds.includes(c.kind)" :class="$style.gem" :style="{ background: c.colour }" :title="`Rolls on ${c.base}`" />
               </td>
@@ -108,7 +108,7 @@ import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import { activeGame } from '../../game'
 import { tradeUrl } from '../../search/search'
 import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
-import type { JewelModFile, RareGame, RareMod, RarePoolId } from './pool'
+import type { JewelEmotionFile, JewelModFile, RareGame, RareMod, RarePoolId, RareSource } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
@@ -137,27 +137,33 @@ const game = computed<RareGame>(() => activeGame.value === 'poe2' ? 'poe2' : 'po
 const rare = props.config.rare
 const state = computed<RareState>(() => (rare[game.value] ??= initRareState()))
 const pool = computed(() => POOLS[game.value][state.value.pool] ?? POOLS[game.value].jewels)
+// PoE 2's other mod kinds, coloured as the game's item text colours them.
+const SOURCE_ICON: Record<RareSource, string> = { roll: '', desecrated: 'fa-skull', instilled: 'fa-flask' }
+const SOURCE_WORD: Record<RareSource, string> = { roll: '', desecrated: 'Desecrated ', instilled: 'Instilled ' }
 const poolOptions = computed(() => (['jewels', 'alt'] as const).map(id => ({ value: id, label: POOLS[game.value][id].label })))
 
 // ---- the mod list ----
 const files = reactive<Partial<Record<RareGame, JewelModFile>>>({})
+// PoE 2's Liquid Emotions: the crafted mods they instil are rows too. Not
+// read (offline, old data): the tab still lists the rest.
+const emotions = shallowRef<JewelEmotionFile | null>(null)
 const failed = shallowRef(false)
 let loading: Promise<void> | null = null
 function loadFile () {
   const g = game.value
   if (files[g] || loading) return
   failed.value = false
-  loading = fetch(dataFileUrl(POOL_FILES[g]))
-    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<JewelModFile> })
-    .then(f => { files[g] = f })
+  const read = <T>(file: string) => fetch(dataFileUrl(file)).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> })
+  loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null])
+    .then(([f, e]) => { if (e) emotions.value = e; files[g] = f })
     .catch(() => { failed.value = true })
     // A game switch while reading reads the other game's list; a failure waits for Try again.
     .finally(() => { loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
 }
 watch([() => props.shown, game], ([open]) => { if (open) loadFile() }, { immediate: true })
-onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2; if (props.shown) loadFile() }))
+onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2; emotions.value = null; if (props.shown) loadFile() }))
 
-const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value) : [] })
+const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value, game.value === 'poe2' ? emotions.value : null) : [] })
 // Picks are kept per pool: the PoE 1 pools share some wordings (resistances,
 // attributes), and a tick on one must not carry over to the other.
 function pk (m: RareMod): string { return `${state.value.pool}|${m.key}` }
@@ -278,9 +284,11 @@ function deleteFilter (name: string) {
 function tipFor (m: RareMod): ModLine {
   const on = pool.value.cols.filter(c => m.kinds.includes(c.kind)).map(c => c.base)
   return {
-    head: `${m.gen === 'prefix' ? 'Prefix' : 'Suffix'} · ${m.tags.join(', ')}`,
+    head: `${SOURCE_WORD[m.source]}${m.gen === 'prefix' ? 'Prefix' : 'Suffix'} · ${m.tags.join(', ')}`,
     text: m.text,
-    notes: [`Rolls on ${on.join(', ')}${game.value === 'poe2' && state.value.pool === 'jewels' ? ', and Diamond (it rolls all three)' : ''}`]
+    notes: m.source === 'instilled'
+      ? [`Instilled by ${m.emotions?.join(', ')} on ${on.join(', ')}`, 'Searched as a crafted mod']
+      : [`${m.source === 'desecrated' ? 'Revealed' : 'Rolls'} on ${on.join(', ')}${game.value === 'poe2' && state.value.pool === 'jewels' ? ', and Diamond (it rolls all three)' : ''}`, ...(m.source === 'desecrated' ? ['Searched as a desecrated mod'] : [])]
   }
 }
 
@@ -313,7 +321,7 @@ function searchLink (quiet = false): string {
   const league = leagues.selectedId.value
   if (!league) { say('Pick a league in the settings first'); return '' }
   const picks: RareSearchPick[] = ticked.value.flatMap(m => {
-    const stat = rareStat(m.text)
+    const stat = rareStat(m.text, m.source)
     const p = pickOf(m)!
     return stat ? [{ statId: stat.id, flip: stat.flip, min: p.min ?? null, weight: weightOf(m), must: Boolean(p.must) }] : []
   })
@@ -403,6 +411,9 @@ function saveName (): string {
 .icos i { font-size: 0.85em; margin-right: 3px; }
 .fx { color: var(--w-r-magic, #8888ff); white-space: pre-line; }
 .row:not(.on) .fx { opacity: 0.78; }
+.fx.desecrated { color: var(--w-mod-desecrated); }
+.fx.instilled { color: var(--w-mod-crafted); }
+.src { font-size: var(--w-fs-xs); margin-left: 0.4em; opacity: 0.8; }
 .gemCell { text-align: center; width: 1.6rem; }
 .gem { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); }
 .minw { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: var(--w-ctl-h); background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-dim); }

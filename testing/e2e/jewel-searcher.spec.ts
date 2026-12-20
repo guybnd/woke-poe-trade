@@ -236,3 +236,63 @@ test('PoE 1: Rare jewels has Crimson, Viridian and Cobalt, and an Abyss pool tha
   expect(q.query.filters.type_filters.filters.category.option).toBe('jewel.abyss')
   expect(q.query.stats[0].type).toBe('weight')
 })
+
+// ---- Megalomaniac: tick a whole group (Guy's pick, 20 Dec: a player asked to
+// "select all applicable" and search for 3) ----
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: Megalomaniac's group box ticks every notable in a tag, and the Notables box every fit`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+    await overlay.boot({ ...(game === 'poe2' ? { game: 'poe2', patch: poe2League } : {}), overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
+    const win = overlay.page.locator('[data-qa="megalo"]')
+    await expect(win).toBeVisible(SLOW)
+    // PoE 1 starts on PoB build, and there's none here: pick your tags yourself.
+    if (game === 'poe1') {
+      const panel = overlay.page.locator('[data-w-panel]').filter({ has: win })
+      await panel.locator('[data-qa="jewel-build-source"]').click()
+      await overlay.page.getByRole('menuitemcheckbox', { name: /Tags only/ }).click()
+      await expect(panel.locator('[data-qa="jewel-build-source"]')).toHaveText('Tags only')
+    }
+    // No build: add one tag from the browser so a group shows.
+    await win.locator('[data-qa="megalo-add-tags"]').click()
+    await win.locator('[data-qa="megalo-browser"] [data-qa="jewel-tag-chip"][aria-pressed="false"]').first().click()
+    await win.locator('[data-qa="megalo-add-tags"]').click()
+    const group = win.locator('[data-qa="megalo-group"]').first()
+    await expect(group).toBeVisible(SLOW)
+    const rows = group.locator('[data-qa="megalo-notable"]')
+    const box = group.locator('[data-qa="megalo-group-tick"]')
+    const n = await rows.count()
+    expect(n).toBeGreaterThan(1)
+
+    // A fresh window may already tick the best fits: untick the group first.
+    if (await box.getAttribute('aria-checked') !== 'false') {
+      if (await box.getAttribute('aria-checked') === 'mixed') await box.click()
+      await box.click()
+    }
+    await expect(box).toHaveAttribute('aria-checked', 'false')
+    await expect(rows.and(overlay.page.locator('[data-state="off"]'))).toHaveCount(n)
+
+    // One row ticked: the box is half-filled; one click ticks the rest.
+    await rows.first().click()
+    await expect(box).toHaveAttribute('aria-checked', 'mixed')
+    await box.click()
+    await expect(box).toHaveAttribute('aria-checked', 'true')
+    await expect(rows.and(overlay.page.locator('[data-state="want"]'))).toHaveCount(n)
+    await overlay.snap(`megalo group tick ${game}`)
+
+    // A must-have stays when the group is unticked.
+    await rows.first().click()
+    await expect(rows.first()).toHaveAttribute('data-state', 'must')
+    await box.click()
+    await expect(rows.first()).toHaveAttribute('data-state', 'must')
+    await expect(rows.and(overlay.page.locator('[data-state="off"]'))).toHaveCount(n - 1)
+    await expect(box).toHaveAttribute('aria-checked', 'mixed')
+
+    // The Notables box ticks every notable under your tags.
+    const fits = win.locator('[data-qa="megalo-tick-fits"]')
+    await fits.click()
+    await expect(fits).toHaveAttribute('aria-checked', 'true')
+    await expect(box).toHaveAttribute('aria-checked', 'true')
+    await expect(win.locator('[data-qa="megalo-rule"]')).toBeVisible()
+  })
+}

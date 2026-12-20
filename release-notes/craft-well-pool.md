@@ -1,0 +1,1 @@
+- Craft (PoE 2): the Well of Souls now also offers the item's own modifiers of that side, as the game does, not only the Abyss and lord ones (a lord's omen still keeps it to that lord). The Desecrated list shows them with their chance, and you can reroll the three as often as you like (the game allows one, with an Omen of Abyssal Echoes).

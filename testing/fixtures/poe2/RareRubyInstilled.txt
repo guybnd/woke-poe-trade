@@ -1,0 +1,19 @@
+Item Class: Jewels
+Rarity: Rare
+Ghoul Flame
+Ruby
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Clashing" (Tier: 1) — Damage, Attack }
+9(8-12)% increased Melee Damage
+{ Crafted Prefix Modifier "Delirious" (Tier: 1) }
+51(40-60)% increased Effect of Suffixes — Unscalable Value
+{ Fractured Suffix Modifier "of Potency" (Tier: 1) — Damage, Critical — 51% Increased }
+17(12-18)% increased Critical Damage Bonus
+{ Desecrated Suffix Modifier "of the Abyss" (Tier: 1) — Attribute — 51% Increased }
+2(1-2)% increased Strength
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
+--------
+Fractured Item
