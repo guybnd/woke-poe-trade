@@ -6,7 +6,8 @@ import type { SimItem, Random } from './sim'
 import { divinable, rerolled } from './sim'
 
 export interface RollValue { now: number, lo: number, hi: number }
-export interface RollRow { key: string, gen: string, tier?: number, text: string, values: RollValue[] }
+// unique: a unique's own mod, no side (the Rolls tab shows no P/S badge).
+export interface RollRow { key: string, gen: string, tier?: number, unique?: boolean, text: string, values: RollValue[] }
 
 const RANGE = /\((-?[\d.]+)-(-?[\d.]+)\)/g
 
@@ -33,7 +34,7 @@ export function rollRows (item: SimItem): RollRow[] {
         const [a, b] = ranges[r++]
         values.push({ now: nums[k] ?? a, lo: Math.min(a, b), hi: Math.max(a, b) })
       })
-      out.push({ key: `${i}|${j}`, gen: m.gen, tier: m.tier, text: tpl, values })
+      out.push({ key: `${i}|${j}`, gen: m.gen, tier: m.tier, ...(m.unique ? { unique: true } : {}), text: tpl, values })
     })
   })
   return out

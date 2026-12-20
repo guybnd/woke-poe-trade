@@ -1403,7 +1403,10 @@ function parseStatsFromMod (lines: string[], item: ParsedItem, modifier: ParsedM
   item.newMods.push(modifier)
 
   if (modifier.info.type === ModifierType.Veiled) {
-    const found = STAT_BY_MATCH_STR(modifier.info.name!)
+    // An unrevealed mod with no name in its header has nothing to look up: it
+    // still takes its side's slot, with no stats.
+    if (!modifier.info.name) return
+    const found = STAT_BY_MATCH_STR(modifier.info.name)
     if (found) {
       modifier.stats.push({
         stat: found.stat,

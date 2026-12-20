@@ -358,8 +358,12 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
       const seen = new Set()
       return raw.essences
         .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && named.test(e.essence))
-        .map(e => row(raw.mods[e.mod], e.essence, e.text ?? lines(raw.mods[e.mod], raw.mods[e.display] ?? raw.mods[e.mod])))
-        .filter(r => r && !seen.has(`${r[4]}|${r[3]}`) && seen.add(`${r[4]}|${r[3]}`))
+        // An essence whose outcomes sit on both sides (Essence of the Abyss:
+        // a prefix or a suffix) gets a row for each side.
+        .flatMap(e => [e.mod, ...(e.outcomes ?? [])].filter(id => raw.mods[id])
+          .filter((id, i, ids) => ids.findIndex(x => raw.mods[x].gen === raw.mods[id].gen) === i)
+          .map(id => row(raw.mods[id], e.essence, e.text ?? lines(raw.mods[id], raw.mods[e.display] ?? raw.mods[id]))))
+        .filter(r => r && !seen.has(`${r[0]}|${r[4]}|${r[3]}`) && seen.add(`${r[0]}|${r[4]}|${r[3]}`))
     }
     const essence = fromTable(ESSENCE)
     const alloy = fromTable(ALLOY)

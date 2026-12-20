@@ -9,7 +9,7 @@
 //
 // From the Craft tool's data (gear-data.ts). Plain functions, so they test
 // without the palette.
-import { ModPool, template } from '../../craft/pool'
+import { ModPool, sidesOf, template } from '../../craft/pool'
 import type { CraftGame, CraftMod, CraftModFile, Gen } from '../../craft/pool'
 import { craftBases, itemClassOf } from '../../craft/setup'
 import type { CraftBase, StatsOf } from '../../craft/setup'
@@ -176,7 +176,7 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
       sections = [{ table: { head: [source === 'runes' ? 'Rune pool' : 'Genesis pool', 'Mod', 'At ilvl'], rows: families(list).map(f => ({ cells: [(list.find(r => r.text === f.text)?.pool ?? '').replace(/^Genesis /, ''), line(f.text), String(f.level)] })) } }]
     } else {
       const list = source === 'alloys' ? alloys : essence
-      const byGen = (gen: Gen) => list.filter(e => e.gen === gen).sort((a, b) => a.essence.localeCompare(b.essence))
+      const byGen = (gen: Gen) => list.filter(e => sidesOf(e).includes(gen)).sort((a, b) => a.essence.localeCompare(b.essence))
       sections = (['prefix', 'suffix'] as Gen[]).map(gen => ({
         label: GEN_LABEL[gen],
         table: { head: [source === 'alloys' ? 'Alloy' : 'Essence', 'Mod'], rows: byGen(gen).map(e => ({ cells: [{ text: '', items: [{ name: e.essence, label: e.essence }] }, line(e.text)] })) }

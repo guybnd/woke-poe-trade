@@ -354,7 +354,9 @@ const AFFIX_ORDER: Record<Affix, number> = { 'Prefix': 0, 'Suffix': 1, 'Crafted'
 /** An unrevealed veiled mod as the game shows it: "Veiled Prefix". */
 function veiledText (mod: ListingMod): ListingMod {
   if (typeof mod === 'string') return mod
-  const affix = mod.mods?.[0]?.tier?.startsWith('S') ? 'Suffix' : 'Prefix'
+  // The tier's letter, else the description ("Suffix01") where no tier came.
+  const tier = mod.mods?.[0]?.tier
+  const affix = (tier ? tier.startsWith('S') : /^Suffix/.test(mod.description ?? '')) ? 'Suffix' : 'Prefix'
   return { ...mod, description: `Veiled ${affix}`, mods: [{ name: 'Veiled' }] }
 }
 

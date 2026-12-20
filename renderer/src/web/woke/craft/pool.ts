@@ -62,6 +62,30 @@ export interface EssenceMod {
   emotion?: { name: string, fractured: boolean, slots?: Partial<Record<Gen, number>>, alts?: EssenceMod[] }
   // A PoE 2 alloy's mod: it swaps a random modifier on a Rare item for its own.
   alloy?: true
+  // Every side it can add its mod to, when more than one: PoE 2's Essence of the
+  // Abyss adds "Mark of the Abyssal Lord" as a prefix or a suffix (the game's
+  // EssenceMods row has both outcome mods, 50/50). `gen` is the first.
+  sides?: Gen[]
+}
+
+/** The sides an essence can add its mod to. */
+export const sidesOf = (e: Pick<EssenceMod, 'gen' | 'sides'>): Gen[] => e.sides ?? [e.gen]
+
+/** Essence rows of one essence and text on different sides, as one essence with `sides`. */
+function mergeSides (list: EssenceMod[]): EssenceMod[] {
+  const out: EssenceMod[] = []
+  const by = new Map<string, EssenceMod>()
+  for (const e of list) {
+    const k = `${e.essence}|${e.text}|${e.alloy ? 1 : 0}`
+    const had = by.get(k)
+    if (!had) { by.set(k, e); out.push(e); continue }
+    const sides = sidesOf(had)
+    if (sides.includes(e.gen)) { out.push(e); continue }
+    const merged = { ...had, sides: [...sides, e.gen] }
+    out[out.indexOf(had)] = merged
+    by.set(k, merged)
+  }
+  return out
 }
 
 const genOf = (g: number): Gen => g === 1 ? 'prefix' : 'suffix'
@@ -90,7 +114,7 @@ export class ModPool {
     }))
     const essence = (e: EssenceRow) => ({ essence: words[e[4]], gen: genOf(e[0]), family: words[e[1]], level: e[2], text: texts[e[3]] })
     // Alloys ride with the essences (held, applied and listed the same way), flagged.
-    this.essences = [...(c?.essence ?? []).map(essence), ...(c?.alloy ?? []).map(e => ({ ...essence(e), alloy: true as const }))]
+    this.essences = mergeSides([...(c?.essence ?? []).map(essence), ...(c?.alloy ?? []).map(e => ({ ...essence(e), alloy: true as const }))])
     this.desecrated = (c?.desecrated ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 0, tier: d[5], tiers: d[6] }))
     this.unlocked = (c?.pools ?? []).map(d => ({ name: words[d[4]], gen: genOf(d[0]), family: words[d[1]], level: d[2], text: texts[d[3]], weight: 1, tier: d[5], tiers: d[6], pool: words[d[7]] }))
   }

@@ -4,7 +4,7 @@
 // read like any other (its defences pick PoE 1's mod list). Pure, both games.
 import type { BaseType } from '@/assets/data/interfaces'
 import type { CraftGame, CraftModFile, ModPool } from './pool'
-import { template } from './pool'
+import { sidesOf, template } from './pool'
 import type { ItemMod, Rarity, CraftItem } from './item'
 import { limitsFor } from './engine'
 import { POE1_JEWEL_KIND } from './item'
@@ -182,7 +182,7 @@ export function carryMods (mods: ItemMod[], pool: ModPool): { keep: ItemMod[], g
     const all = [...pool.mods, ...pool.desecrated, ...pool.unlocked]
     // An essence's own mod: kept where an essence gives it on this base too.
     const next = all.find(x => same(x) && x.tier === m.mod!.tier) ?? all.find(same) ??
-      (pool.essences.some(same) ? m.mod : undefined)
+      (pool.essences.some(e => sidesOf(e).some(gen => same({ gen, text: e.text }))) ? m.mod : undefined)
     if (next) keep.push({ ...m, mod: next }); else gone.push(m)
   }
   return { keep, gone }

@@ -2,10 +2,10 @@
 // this kind of gear has, grouped as on the item, can roll, special (an
 // essence's or a bone's only) and blocked, with why it's blocked and each
 // tier's chance for the picked currency. Pure, both games.
-import type { CraftAction } from './actions'
-import { linesOf, outcomeOf, type Outcome } from './engine'
+import { essenceActionFor, type CraftAction } from './actions'
+import { essenceOutcome, linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
-import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import { lordOf, wellChoices, isNormalChoice, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
@@ -132,24 +132,46 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   // Essence-only mods: what no orb rolls here.
   const normal = new Set(pool.mods.filter(m => m.gen === side).map(m => template(m.text)))
   const essences = new Map<string, { text: string, names: string[], alloy: boolean }>()
+  // Every rank of each type on this kind of item.
+  const ranks = new Map<string, Set<string>>()
   for (const e of pool.essences) {
-    if (e.gen !== side || normal.has(template(e.text))) continue
+    const t = essenceType(e.essence)
+    const had = ranks.get(t)
+    if (had) had.add(e.essence); else ranks.set(t, new Set([e.essence]))
+  }
+  for (const e of pool.essences) {
+    // The Abyss's mark goes on either side: listed under both.
+    if (!sidesOf(e).includes(side) || normal.has(template(e.text))) continue
     const k = template(e.text)
     const had = essences.get(k)
-    // "Screaming Essence of Greed" and its other tiers are one essence here.
-    const name = essenceType(e.essence)
-    if (had) { if (!had.names.includes(name)) had.names.push(name); had.alloy &&= !!e.alloy } else essences.set(k, { text: e.text, names: [name], alloy: !!e.alloy })
+    if (had) { if (!had.names.includes(e.essence)) had.names.push(e.essence); had.alloy &&= !!e.alloy } else essences.set(k, { text: e.text, names: [e.essence], alloy: !!e.alloy })
   }
   for (const [k, e] of essences) {
     const on = item.mods.find(m => m.mod && template(m.mod.text) === k)
-    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : e.alloy ? 'Alloy' : 'Essence', why: `Only from ${e.names.join(', ')}`, chance: null, tiers: [], onMod: on })
+    // "Screaming Essence of Greed" and its other ranks are one essence here when
+    // every rank gives the mod; else the ranks that do ("Perfect Essence of Ruin").
+    const names: string[] = []
+    for (const name of e.names) {
+      const t = essenceType(name)
+      const all = [...(ranks.get(t) ?? [])]
+      const each = all.every(n => e.names.includes(n))
+      const say = each ? t : name
+      if (!names.includes(say)) names.push(say)
+    }
+    rows.push({ key: `${side}|essence|${k}`, gen: side, state: on ? 'on' : 'special', text: e.text, badge: on ? 'On item' : e.alloy ? 'Alloy' : 'Essence', why: `Only from ${names.join(', ')}`, chance: null, tiers: [], onMod: on })
   }
   return rows
 }
 
 /** The essences that give an essence-only row's mod, best first. */
 export function essencesForRow (key: string, pool: ModPool): EssenceMod[] {
-  return pool.essences.filter(e => `${e.gen}|essence|${template(e.text)}` === key).sort((a, b) => b.level - a.level)
+  return pool.essences.filter(e => sidesOf(e).some(g => `${g}|essence|${template(e.text)}` === key)).sort((a, b) => b.level - a.level)
+}
+
+/** Whether an essence-only row's mod can go on the item now: some essence that
+ *  gives it passes (a Perfect one on a full side removes a mod itself). */
+export function essenceRowOpen (item: CraftItem, pool: ModPool, key: string): boolean {
+  return essencesForRow(key, pool).some(e => essenceOutcome(item, pool, e, essenceActionFor(e, item.game)).ok)
 }
 
 /** An essence's type, its rank left off: "Screaming Essence of Greed" is "Essence of Greed". */

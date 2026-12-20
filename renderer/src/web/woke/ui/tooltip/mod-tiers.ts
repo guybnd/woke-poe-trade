@@ -26,7 +26,8 @@ export interface ModTier {
   roll: number | null
   // Each number's range, in the line's order: "(25-39)".
   ranges: Array<[number, number]>
-  gen: 'prefix' | 'suffix'
+  // Undefined where a prefix and a suffix both roll the line and the item doesn't say which.
+  gen?: 'prefix' | 'suffix'
 }
 
 let job: Promise<TierData | null> | null = null
@@ -180,6 +181,8 @@ export function tiersOfMods (data: TierData, key: string, mods: string[]): Array
   const items = mods.map(m => valuesOf(m))
   const taken = new Set<number>()
   const hybrids = rows.filter(r => r.lines.length > 1).sort((a, b) => plainFirst(a, b) || b.level - a.level)
+  const single = (v: { template: string, values: number[] }) =>
+    rows.filter(r => r.lines.length === 1 && fitsLine(r.lines[0], v)).sort((a, b) => plainFirst(a, b) || b.level - a.level)
   for (const row of hybrids) {
     const picked: number[] = []
     for (const l of row.lines) {
@@ -188,12 +191,26 @@ export function tiersOfMods (data: TierData, key: string, mods: string[]): Array
       picked.push(at)
     }
     if (picked.length !== row.lines.length) continue
+    // A half a lone mod of the other side also rolls (Stun Recovery beside the
+    // armour hybrid): the item could hold the hybrid or two lone mods, and
+    // only its advanced copy says which. No tag on those lines, rather than a
+    // confident wrong side or tier.
+    if (picked.some(at => single(items[at]).some(r => r.gen !== row.gen))) { picked.forEach(at => taken.add(at)); continue }
     picked.forEach((at, li) => { taken.add(at); out[at] = tierFrom(rows, row, li, items[at].values) })
   }
   items.forEach((v, i) => {
     if (taken.has(i)) return
-    const fits = rows.filter(r => r.lines.length === 1 && fitsLine(r.lines[0], v)).sort((a, b) => plainFirst(a, b) || b.level - a.level)
-    if (fits.length) out[i] = tierFrom(rows, fits[0], 0, v.values)
+    const fits = single(v)
+    if (!fits.length) return
+    const best = tierFrom(rows, fits[0], 0, v.values)
+    const other = fits.find(r => r.gen !== fits[0].gen)
+    if (!other) { out[i] = best; return }
+    // A prefix and a suffix both roll it (Item Rarity): no side. The tier only
+    // where both read the same; the range and roll only where those agree too.
+    const alt = tierFrom(rows, other, 0, v.values)
+    if (alt.tier !== best.tier) return
+    const same = JSON.stringify(alt.ranges) === JSON.stringify(best.ranges)
+    out[i] = { tier: best.tier, roll: same ? best.roll : null, ranges: same ? best.ranges : [], gen: undefined }
   })
   return out
 }

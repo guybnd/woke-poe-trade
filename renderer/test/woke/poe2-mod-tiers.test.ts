@@ -81,7 +81,8 @@ describe('PoE 2 mod tiers', () => {
     const ess = data.essences('Body_Armours_str', life.gen, life.family)
     expect(ess.some(e => /Essence of the Body/.test(e.essence))).toBe(true)
     const all = file.classes.Body_Armours_str.essence
-    expect(new Set(all.map(e => `${e[4]}|${e[3]}`)).size).toBe(all.length)
+    // Once per side: Essence of the Abyss adds a prefix or a suffix, one row each.
+    expect(new Set(all.map(e => `${e[0]}|${e[4]}|${e[3]}`)).size).toBe(all.length)
     expect(all.every(e => /\bEssence\b/.test(file.words[e[4]]))).toBe(true)
   })
 

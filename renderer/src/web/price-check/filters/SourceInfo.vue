@@ -15,6 +15,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { applyIncr } from '@/parser/advanced-mod-desc'
 import { roundRoll } from './util'
+import { sourceModText } from './source-mod-text'
 import type { StatCalculated } from '@/parser/modifiers'
 import type { StatFilter } from './interfaces'
 
@@ -27,21 +28,8 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const modText = computed(() => {
-  const { info } = props.source.modifier
-
-  let text = t(`item.mod_${info.type}`)
-  if (info.name != null) {
-    text += ` "${info.name}"`
-  }
-  if (info.tier != null) {
-    text += ` (${t('item.mod_tier', [info.tier])})`
-  }
-  if (info.rank != null) {
-    text += ` (${t('item.mod_rank', [info.rank])})`
-  }
-  return text
-})
+// woke: the mod's side, not only its kind ("Prefix "Rotund" (Tier: 3)"), as the toggle says.
+const modText = computed(() => sourceModText(props.source.modifier.info, t))
 
 const stats = computed(() => {
   const { stats } = props.source.modifier

@@ -4,7 +4,7 @@
 //
 // Minimum modifier levels of PoE 2's Greater and Perfect orbs are the game's
 // (poe2db's item pages, 1.0, December 2026).
-import type { CraftGame, Gen } from './pool'
+import type { CraftGame, EssenceMod, Gen } from './pool'
 import type { Rarity } from './item'
 
 export type Op =
@@ -226,6 +226,13 @@ export const POE1_ACTIONS: CraftAction[] = [
 
 export const actionsFor = (game: CraftGame) => game === 'poe2' ? POE2_ACTIONS : POE1_ACTIONS
 export const omensFor = (game: CraftGame) => game === 'poe2' ? POE2_OMENS : []
+
+/** What holding an essence, alloy or Liquid Emotion does, as an action. */
+export const essenceActionFor = (e: EssenceMod, game: CraftGame): CraftAction => e.emotion
+  ? { id: 'emotion', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare jewel and adds its own, crafted' }
+  : e.alloy
+    ? { id: 'essence', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare item and adds this one' }
+    : { id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' }
 
 /** "exalt:greater" -> "exalt", "bone:ancient-rib" -> "bone": what omens key on. */
 export const actionFamily = (a: CraftAction) => a.op === 'desecrate' ? 'bone' : a.id.split(':')[0]

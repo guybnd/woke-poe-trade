@@ -18,12 +18,12 @@
         </div>
         <button
           v-for="x in g.rows" :key="x.row.name"
-          :class="[$style.row, { [$style.on]: held === x.row.name, [$style.dim]: !takes(x.row) }]"
+          :class="[$style.row, { [$style.on]: held === x.row.name && (!g.side || heldSide === g.side), [$style.dim]: !takes(x.row, g.side) }]"
           :data-craft-emotion="x.row.name"
-          :data-craft-emotion-dim="takes(x.row) ? undefined : ''"
-          :aria-pressed="held === x.row.name"
+          :data-craft-emotion-dim="takes(x.row, g.side) ? undefined : ''"
+          :aria-pressed="held === x.row.name && (!g.side || heldSide === g.side)"
           :aria-disabled="!x.row.adds.length || undefined"
-          @click="x.row.adds.length && emit('pick', x.row)">
+          @click="x.row.adds.length && emit('pick', x.row, g.side)">
           <WIcon :item="x.row.name" size="sm" fallback="fas fa-droplet" title="" />
           <span :class="$style.who"><span v-item-tip="{ name: x.row.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(x.row.name) }}</span><span :class="$style.grade" data-craft-emotion-grade>{{ x.row.grade }}</span></span>
           <span :class="$style.adds">
@@ -45,12 +45,15 @@ import { emotionSides, type EmotionRow } from './emotions'
 
 const props = defineProps<{
   rows: EmotionRow[]
-  takes: (r: EmotionRow) => boolean
+  // side: the group the row is in (its mods judged alone); null for "Nothing on this jewel".
+  takes: (r: EmotionRow, side: 'prefix' | 'suffix' | null) => boolean
   held: string | null
+  // The side of the held emotion's mod: which of its two rows is lit.
+  heldSide?: 'prefix' | 'suffix' | null
   open: boolean
   lit: boolean
 }>()
-const emit = defineEmits<{ pick: [EmotionRow], fold: [] }>()
+const emit = defineEmits<{ pick: [EmotionRow, 'prefix' | 'suffix' | null], fold: [] }>()
 
 const groups = computed(() => emotionSides(props.rows))
 // "Ancient Concentrated Liquid Fear" reads "Fear"; its grade is the tag.

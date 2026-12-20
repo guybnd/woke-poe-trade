@@ -62,10 +62,18 @@ export function emotionRows (file: EmotionFile, kind: string | null, pool: ModPo
   return rows.sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade))
 }
 
-/** What holding the emotion holds: its first mod, the others as alternatives. */
-export function emotionHold (row: EmotionRow): EssenceMod | null {
-  const [first, ...rest] = row.adds
+/** What holding the emotion holds: its first mod (with `side`, its mod of that
+ *  side: the row clicked under Suffixes holds the suffix), the others as alternatives. */
+export function emotionHold (row: EmotionRow, side?: Gen | null): EssenceMod | null {
+  const adds = side ? [...row.adds.filter(a => a.gen === side), ...row.adds.filter(a => a.gen !== side)] : row.adds
+  const [first, ...rest] = adds
   return first ? { ...first, emotion: { ...first.emotion!, alts: rest } } : null
+}
+
+/** The emotion with only its mods of one side: whether its row in that side's
+ *  group can go on the item is judged by these alone. */
+export function emotionSide (row: EmotionRow, side: Gen): EssenceMod | null {
+  return emotionHold({ ...row, adds: row.adds.filter(a => a.gen === side) })
 }
 
 /** The list grouped by the side each emotion adds to (Guy, 20 Dec, pick C):

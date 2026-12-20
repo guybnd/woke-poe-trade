@@ -3,7 +3,7 @@
 // spawn weights. Pure: the item, the data and the action in, the outcome out.
 // Same rules in both games; the differences live in actions.ts.
 import type { CraftAction, CraftOmen } from './actions'
-import { familyParts, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import type { CraftItem, ItemMod, Rarity } from './item'
 
 export interface Limits { prefix: number, suffix: number }
@@ -11,8 +11,14 @@ export interface Limits { prefix: number, suffix: number }
 // Rare jewels take two of each (PoE 2's jewel kinds are named after their base).
 const JEWEL = /^(?:Time-Lost_)?(?:Ruby|Emerald|Sapphire|Diamond)$|Jewel/
 
+// PoE 2's flasks and charms are Normal, Magic or Unique only: never Rare.
+// (PoE 1's flasks have no mod list in Craft.)
+const MAGIC_ONLY = /^(?:Life_Flasks|Mana_Flasks|Charms)$/
+export const magicOnly = (kind: string | null) => !!kind && MAGIC_ONLY.test(kind)
+const NO_RARE = "Flasks and charms can't be Rare: they are Normal, Magic or Unique only."
+
 export function limitsOf (rarity: Rarity, kind: string | null): Limits {
-  if (rarity === 'magic') return { prefix: 1, suffix: 1 }
+  if (rarity === 'magic' || (rarity === 'rare' && magicOnly(kind))) return { prefix: 1, suffix: 1 }
   if (rarity === 'rare') return kind && JEWEL.test(kind) ? { prefix: 2, suffix: 2 } : { prefix: 3, suffix: 3 }
   return { prefix: 0, suffix: 0 }
 }
@@ -35,7 +41,8 @@ export function limitsFor (item: CraftItem, rarity: Rarity = item.rarity): Limit
 export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
   const limits = limitsFor(item, rarity)
   const used = { prefix: 0, suffix: 0 }
-  for (const m of item.mods) used[m.gen]++
+  // A unique's own mods are no prefix or suffix: they take no slot.
+  for (const m of item.mods) if (!m.unique) used[m.gen]++
   return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
 }
 
@@ -84,7 +91,7 @@ function stateOf (mods: readonly ItemMod[], limits: Limits): State {
   const free = { prefix: limits.prefix, suffix: limits.suffix }
   const families = new Set<string>()
   for (const m of mods) {
-    free[m.gen]--
+    if (!m.unique) free[m.gen]--
     if (m.mod) familyParts(m.mod.family).forEach(f => families.add(f))
   }
   return { free: { prefix: Math.max(0, free.prefix), suffix: Math.max(0, free.suffix) }, families }
@@ -228,6 +235,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)
+  if (o.rarity === 'rare' && item.rarity !== 'rare' && magicOnly(item.kind)) return refuse(o, NO_RARE)
   if (action.minMods && item.mods.length < action.minMods) return refuse(o, `Needs at least ${action.minMods} modifiers; this item has ${item.mods.length}.`)
   if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
   if (action.maxItemLevel && item.itemLevel > action.maxItemLevel) return refuse(o, `Takes items of level ${action.maxItemLevel} or lower; this one is ${item.itemLevel}.`)
@@ -362,7 +370,20 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       const [lo, hi] = rollsOf(action, item.kind)
       o.notes.push(`Rolls ${lo === hi ? lo : `${lo} to ${hi}`} modifiers. A chance is the mod's share of its side's weight, for each one rolled there.`)
       const most = omens.find(x => x.most)?.most
-      if (most) o.notes.push(`Most ${most}es (${omens.find(x => x.most)!.name}).`)
+      if (most) {
+        // The omen fills its side first (sim.ts), so the split is known; each
+        // mod's share within its side is unchanged.
+        const other: Gen = most === 'prefix' ? 'suffix' : 'prefix'
+        const split = (n: number) => {
+          const fresh = Math.max(0, n - kept.length)
+          const a = Math.min(s.free[most], fresh)
+          const b = Math.min(s.free[other], fresh - a)
+          const say = (k: number, g: Gen) => `${k} ${g}${k === 1 ? '' : 'es'}`
+          return most === 'prefix' ? `${say(a, most)} and ${say(b, other)}` : `${say(b, other)} and ${say(a, most)}`
+        }
+        const sp = lo === hi ? split(lo) : `${split(lo)} to ${split(hi)}`
+        o.notes.push(`Most ${most}es (${omens.find(x => x.most)!.name}): ${sp}${kept.length ? ' new' : ''}.`)
+      }
       if (kept.length) o.notes.push('Fractured modifiers stay.')
       return o
     }
@@ -412,6 +433,13 @@ export function emotionPairs (item: CraftItem, emotion: EssenceMod): Array<{ gon
   return out
 }
 
+/** The mods a Liquid Emotion can add to the item now (one, or each of its two
+ *  that fits), in its own order. */
+export function emotionAdds (item: CraftItem, emotion: EssenceMod): EssenceMod[] {
+  const fit = new Set(emotionPairs(item, emotion).map(p => p.add))
+  return [emotion, ...(emotion.emotion?.alts ?? [])].filter(a => fit.has(a))
+}
+
 /** A Liquid Emotion on a rare jewel: a random modifier goes, its crafted one comes. */
 function emotionOutcome (o: Outcome, item: CraftItem, emotion: EssenceMod): Outcome {
   if (item.rarity !== 'rare') return refuse(o, 'Liquid Emotions take a Rare jewel.')
@@ -436,6 +464,18 @@ export function hasEssenceMod (item: CraftItem, pool: ModPool): boolean {
   return item.mods.some(m => !!m.mod && (pool.essences.some(e => e.essence === m.mod!.name) || only.has(template(m.mod.text))))
 }
 
+/** The sides an essence's mod can go on with these mods on the item: a free
+ *  slot there and no mod of its family. One side for most; both for PoE 2's
+ *  Essence of the Abyss when both have room. */
+export function essenceSides (mods: readonly ItemMod[], limits: Limits, essence: EssenceMod): Gen[] {
+  const s = stateOf(mods, limits)
+  if (familyParts(essence.family).some(x => s.families.has(x))) return []
+  return sidesOf(essence).filter(g => s.free[g] > 0)
+}
+
+/** "prefix", or "prefix or suffix" for an essence that can add either. */
+const sideWords = (e: EssenceMod) => sidesOf(e).join(' or ')
+
 export function essenceOutcome (item: CraftItem, pool: ModPool, essence: EssenceMod, action: CraftAction, omens: CraftOmen[] = []): Outcome {
   const o = blank(action, omens, item)
   o.forced = essence
@@ -443,6 +483,8 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   if (item.corrupted) return refuse(o, 'The item is corrupted: no currency changes it.')
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (essence.emotion) return emotionOutcome(o, item, essence)
+  if (sidesOf(essence).length > 1) o.notes.push(`Adds ${sidesOf(essence).map(g => `a ${g}`).join(' or ')} (${essence.text.replace(/\n/g, ' / ')}).`)
+  if (magicOnly(item.kind)) return refuse(o, NO_RARE)
   if (item.game === 'poe2') {
     // One essence modifier per item (Guy, 17 Dec).
     // Alloys share the essences' table, so Craft counts them in this rule (open: the game's own rule isn't published).
@@ -456,19 +498,18 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
       o.destructive = true
       const out = removable(item, omens)
       if (!out.length) return refuse(o, 'No modifier it can remove.')
-      o.removes = out.map(m => ({ mod: m, chance: 1 / out.length }))
-      // The guaranteed mod must fit once one is gone: its side needs a slot after the removal.
-      const fits = out.some(r => {
-        const s = stateOf(item.mods.filter(m => m !== r), limits)
-        return s.free[essence.gen] > 0 && !familyParts(essence.family).some(x => s.families.has(x))
-      })
-      if (!fits) return refuse(o, `No room for its ${essence.gen}.`)
+      // The guaranteed mod must fit once one is gone: its side (either side, for
+      // the Abyss) needs a slot after the removal. Craft takes only such a
+      // removal (as sim.ts does), so those are the mods that can go, each as likely.
+      const fits = out.filter(r => essenceSides(item.mods.filter(m => m !== r), limits, essence).length > 0)
+      if (!fits.length) return refuse(o, `No room for its ${sideWords(essence)}.`)
+      o.removes = fits.map(m => ({ mod: m, chance: 1 / fits.length }))
       o.notes.push('Removes a random modifier, then adds the guaranteed one.')
       return o
     }
     const s = stateOf(item.mods, limits)
-    if (s.free[essence.gen] <= 0) return refuse(o, `No free ${essence.gen} slot.`)
     if (familyParts(essence.family).some(x => s.families.has(x))) return refuse(o, 'The item already has a modifier of that family.')
+    if (!essenceSides(item.mods, limits, essence).length) return refuse(o, `No free ${sideWords(essence)} slot.`)
     o.notes.push('Upgrades to Rare, adding the guaranteed modifier.')
     return o
   }
@@ -478,8 +519,9 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   o.destructive = item.mods.some(m => !m.fractured)
   const kept = item.mods.filter(m => m.fractured)
   const s = stateOf(kept, limitsFor(item, 'rare'))
-  if (s.free[essence.gen] <= 0) return refuse(o, `No free ${essence.gen} slot (fractured modifiers stay).`)
-  const after = { free: { ...s.free, [essence.gen]: s.free[essence.gen] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
+  const side = sidesOf(essence).find(g => s.free[g] > 0)
+  if (!side) return refuse(o, `No free ${sideWords(essence)} slot (fractured modifiers stay).`)
+  const after = { free: { ...s.free, [side]: s.free[side] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
   const f: Filter = { itemLevel: item.itemLevel, minLevel: 0 }
   const all = candidates(pool.mods, after, f)
   const chances = shares(pool.mods, after, f)

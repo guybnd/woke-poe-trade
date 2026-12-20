@@ -95,6 +95,8 @@
     "mod_implicit": "고정 속성",
     "mod_fractured": "분열된",
     "mod_explicit": "부여된 속성",
+    "mod_prefix": "접두어",
+    "mod_suffix": "접미어",
     "mod_crafted": "제작된 속성",
     "mod_scourge": "스컬지",
     "unidentified": "미확인",

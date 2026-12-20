@@ -95,6 +95,13 @@ describe('listing tooltip parity', () => {
     expect(line.source?.label).toBe('Veiled modifier')
   })
 
+  it('a veiled suffix the listing sends no tier for still reads "Veiled Suffix" (affix audit)', () => {
+    const amulet: ListingItem = { veiled: true, veiledMods: [{ description: 'Suffix01', domain: 'veiled', hash: 'stat.veiled.mod_65001', mods: [{ name: 'Veiled' }] }] } as ListingItem
+    expect(text(find(amulet, 'Veiled'))).toBe('Veiled Suffix')
+    const prefix: ListingItem = { veiled: true, veiledMods: [{ description: 'Prefix01', domain: 'veiled', hash: 'stat.veiled.mod_65002', mods: [{ name: 'Veiled' }] }] } as ListingItem
+    expect(text(find(prefix, 'Veiled'))).toBe('Veiled Prefix')
+  })
+
   it('draws scourge mods in their colour', () => {
     expect(find(HELMET, 'maximum Life').kind).toBe('scourge')
   })

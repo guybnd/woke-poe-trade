@@ -376,10 +376,15 @@ export function carryOver (built, previous) {
     // Damage taken" are both Delve's level 1), so rows are told apart by
     // their text as well: every one RePoE didn't make is kept.
     const have = new Set((built.more[cls] ?? []).map(r => `${key(r)}|${built.texts[r[0]]}`))
+    // A tier the game now has on the other side (Delve's "of Damage is taken
+    // from Mana before Life" on body armours moved from suffix to prefix) is
+    // the old side's leftover, never carried.
+    const sideless = r => `${r[1]}|${r[3]}`
+    const moved = new Set((built.more[cls] ?? []).map(r => `${sideless(r)}|${built.texts[r[0]]}`))
     for (const r of rows) {
       const text = previous.texts[r[0]]
       const k = `${key(r)}|${text}`
-      if (!CARRIED.includes(r[1].split(':')[0]) || have.has(k)) continue
+      if (!CARRIED.includes(r[1].split(':')[0]) || have.has(k) || moved.has(`${sideless(r)}|${text}`)) continue
       ;(built.more[cls] ??= []).push([textId(text), r[1], r[2], r[3]])
       have.add(k)
       n++

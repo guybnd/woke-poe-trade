@@ -381,7 +381,7 @@ const tieredMods = computed<ModLine[] | null>(() => {
   const lines = i.mods.map((text, n): ModLine => {
     const kind = (i.modKinds?.[n] ?? '') as ModLine['kind']
     const t = kind === 'crafted' ? null : found[n]
-    const tags = t ? [`${t.gen === 'prefix' ? 'P' : 'S'}${t.tier}`] : kind !== 'crafted' && essence[n] ? [ESSENCE_TAG] : []
+    const tags = t ? [`${t.gen === 'prefix' ? 'P' : t.gen === 'suffix' ? 'S' : 'T'}${t.tier}`] : kind !== 'crafted' && essence[n] ? [ESSENCE_TAG] : []
     const parts: ModLine['parts'] = []
     let last = 0
     let r = 0

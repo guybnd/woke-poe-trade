@@ -107,6 +107,8 @@
     "mod_implicit": "Implicit",
     "mod_fractured": "Fractured",
     "mod_explicit": "Explicit",
+    "mod_prefix": "Prefix",
+    "mod_suffix": "Suffix",
     "mod_crafted": "Crafted",
     "mod_scourge": "Scourge",
     "unidentified": "Unidentified",
