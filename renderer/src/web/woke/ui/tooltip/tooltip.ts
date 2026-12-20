@@ -204,24 +204,62 @@ export interface ParkedTip {
   fit: number
   // The pointer that dragged it off, so the new copy goes on following it.
   drag?: { x: number, y: number }
+  // Stays up over the game when the overlay closes: click-through, Alt to
+  // move or close it (Guy's pick, 20 Dec).
+  overGame?: boolean
+  // Snapped beside another kept one to compare: that one's id.
+  pair?: number
 }
 const MOST_PARKED = 6
 let parkedId = 0
 export const parkedTips = shallowRef<ParkedTip[]>([])
 
 export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag']) {
-  parkedTips.value = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+  const list = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+  // One pushed out by the limit frees its pair.
+  const ids = new Set(list.map(p => p.id))
+  parkedTips.value = list.map(p => p.pair != null && !ids.has(p.pair) ? { ...p, pair: undefined } : p)
 }
 
 export function unparkTip (id?: number) {
   const list = parkedTips.value
   // No id: the newest goes (Esc).
   const gone = id ?? list.at(-1)?.id
-  parkedTips.value = list.filter(p => p.id !== gone)
+  parkedTips.value = list.filter(p => p.id !== gone).map(p => p.pair === gone ? { ...p, pair: undefined } : p)
 }
 
+// Moved on its own: it leaves its pair.
 export function moveParked (id: number, at: ParkedTip['at']) {
-  parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, at, drag: undefined } : p)
+  const was = parkedTips.value.find(p => p.id === id)?.pair
+  parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, at, drag: undefined, pair: undefined } : p.id === was ? { ...p, pair: undefined } : p)
+}
+
+// Bumped when a paired kept tooltip changes size, so both mark their differences again.
+export const keptResized = shallowRef(0)
+
+export function setParkedOverGame (id: number, on: boolean) {
+  parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, overGame: on } : p)
+}
+
+// Dropped on another kept one: snapped beside it, the two compare.
+export function pairParked (id: number, with_: number, at: ParkedTip['at']) {
+  parkedTips.value = parkedTips.value.map(p => {
+    if (p.id === id) return { ...p, at, drag: undefined, pair: with_ }
+    if (p.id === with_) return { ...p, pair: id }
+    // Whatever either was paired with before goes back to standing alone.
+    if (p.pair === id || p.pair === with_) return { ...p, pair: undefined }
+    return p
+  })
+}
+
+/** A tooltip's lines that its pair lacks, by their text: what lights up when two
+ *  kept tooltips compare. Numbers count, so "+40 to Life" and "+52 to Life" differ. */
+export function linesNotIn (mine: string[], theirs: string[]): Set<number> {
+  const norm = (t: string) => t.replace(/\s+/g, ' ').trim()
+  const have = new Set(theirs.map(norm))
+  const out = new Set<number>()
+  mine.forEach((t, i) => { if (norm(t) && !have.has(norm(t))) out.add(i) })
+  return out
 }
 
 // Brought to the front when pressed.

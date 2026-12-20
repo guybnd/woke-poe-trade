@@ -62,7 +62,8 @@ describe('quality', () => {
     expect(at0.damage.physical).toEqual([40, 150])
     expect(at20.pdps).toBeGreaterThan(at0.pdps)
     // (1 + (160 + 20) / 100) / (1 + 160 / 100): the same base, 20 more increased.
-    expect(at20.pdps / at0.pdps).toBeCloseTo(2.8 / 2.6, 1)
+    // Quality is its own multiplier (live listings, 20 Dec): x1.2 at 20%.
+    expect(at20.pdps / at0.pdps).toBeCloseTo(1.2, 2)
   })
 
   it('raises a PoE 1 body armour\'s energy shield at 20%', () => {
@@ -74,7 +75,7 @@ describe('quality', () => {
     const at20 = defenceWith({ ...base, quality: 20 }, lines)
     expect(at0.es).toBe(1050)
     expect(at20.es).toBeGreaterThan(1050)
-    expect(at20.es / at0.es).toBeCloseTo(2.16 / 1.96, 1)
+    expect(at20.es / at0.es).toBeCloseTo(1.2, 2)
   })
 })
 

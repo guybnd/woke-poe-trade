@@ -1,8 +1,9 @@
 // An armour piece's Armour, Evasion and Energy Shield in the Craft tool, before
 // and after a press. Like weapon.ts: the copy shows them with the item's local
 // mods already in, so the base is worked back out
-// (base = shown / (1 + (increased + quality) / 100) - added) and any set of
-// mod lines is put back on it. Same wording in both games.
+// (base = shown / (1 + increased / 100) / (1 + quality / 100) - added) and any
+// set of mod lines is put back on it. Same wording in both games. Quality is its
+// own multiplier in both games (live listings, 20 Dec: number-breakdown.ts).
 
 const NUM = '(\\d[\\d,]*)'
 const num = (s: string) => Number(s.replace(/,/g, ''))
@@ -66,7 +67,7 @@ export function defenceBaseOf (text: string, lines: string[], fixed: string[]): 
   const base: Defences = { ar: 0, ev: 0, es: 0 }
   for (const k of has) {
     const shown = num(PROPS[k].exec(text)![1])
-    base[k] = Math.max(0, shown / (1 + (inc[k] + quality) / 100) - flat[k])
+    base[k] = Math.max(0, shown / ((1 + inc[k] / 100) * (1 + quality / 100)) - flat[k])
   }
   return { base, quality, has, fixed }
 }
@@ -75,6 +76,6 @@ export function defenceBaseOf (text: string, lines: string[], fixed: string[]): 
 export function defenceWith (d: DefenceBase, lines: string[]): Defences {
   const { flat, inc } = sums([...d.fixed, ...lines])
   const out: Defences = { ar: 0, ev: 0, es: 0 }
-  for (const k of d.has) out[k] = Math.round((d.base[k] + flat[k]) * (1 + (inc[k] + d.quality) / 100))
+  for (const k of d.has) out[k] = Math.round((d.base[k] + flat[k]) * (1 + inc[k] / 100) * (1 + d.quality / 100))
   return out
 }

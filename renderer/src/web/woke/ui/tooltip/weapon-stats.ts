@@ -68,8 +68,9 @@ export function weaponStats (base: TipBase | undefined, mods: string[], quality 
     if (mod === 'No Physical Damage') noPhys = true
   }
 
-  // Quality adds to increased physical damage, as in the game.
-  const physMore = 1 + (incPhys + quality) / 100
+  // Quality is its own multiplier, not added to the increased: a live Q20
+  // Starforge (62-129 base, 482%) shows 433-901 = base x 5.82 x 1.2.
+  const physMore = (1 + incPhys / 100) * (1 + quality / 100)
   const physAdded = added.physical ?? [0, 0]
   const damage: Partial<Record<DamageType, Hit>> = {}
   if (!noPhys) {

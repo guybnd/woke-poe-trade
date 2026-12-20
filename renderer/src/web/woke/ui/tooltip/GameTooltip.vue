@@ -1,7 +1,11 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging }]" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
+      <!-- A kept one can stay up over the game: click-through, Alt to move it (Guy's pick). -->
+      <button v-if="parked" type="button" :class="[$style.close, $style.keep, { [$style.keepOn]: parked.overGame }]" data-tip-over-game-btn
+        :title="parked.overGame ? 'Stays over the game. Click to let it close with the overlay' : 'Keep it over the game while you play (Alt to move or close it there)'"
+        :aria-pressed="!!parked.overGame" @click="setParkedOverGame(parked.id, !parked.overGame)"><i class="fas fa-thumbtack" /></button>
       <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="parked ? unparkTip(parked.id) : closeTip()">×</button>
       <!-- Pinned, its header drags it: it then stays where it's dropped (parkTip). -->
       <header :title="tipPinned && !parked ? 'Drag to keep it on screen' : undefined" @mousedown="onHeadDown" :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
@@ -40,7 +44,12 @@
       </template>
       <template v-else-if="item && listing">
         <section v-if="listing.props.length" :class="$style.block">
-          <div v-for="(line, l) in listing.props" :key="l"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]"><KwText v-if="p.tone === 'label'" :text="p.text" /><template v-else>{{ p.text }}</template></span></div>
+          <div v-for="(line, l) in listing.props" :key="l" :class="{ [$style.canBreak]: tipPinned && !!breakdownOf(line) }" @mouseenter="hoverProp = l" @mouseleave="hoverProp = -1"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]"><KwText v-if="p.tone === 'label'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
+            <!-- With Alt held, how the number is made (Guy's pick, 20 Dec). -->
+            <div v-if="tipPinned && hoverProp === l && breakdownOf(line)" :class="$style.breakdown" data-tip-breakdown>
+              <div v-for="s in breakdownOf(line)" :key="s.label" :class="{ [$style.bdTotal]: s.total }"><span>{{ s.label }}</span><span>{{ s.value }}</span></div>
+            </div>
+          </div>
         </section>
         <section v-if="listing.requires.length" :class="$style.block">
           <div><span v-for="(p, i) in listing.requires" :key="i" :class="$style[`p-${p.tone}`]">{{ p.text }}</span></div>
@@ -206,8 +215,11 @@
         </footer>
       </template>
       <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open and its tabs click. -->
-      <footer v-if="parked" :class="$style.keyLine" data-tip="pin-hint">
-        <span>Drag the name to move · point at it and</span><WKbd keys="Esc" /><span>to close</span>
+      <footer v-if="parked && overGameNow" :class="[$style.keyLine, $style.altChip]" data-tip="pin-hint">
+        <WKbd keys="Alt" /><span>Hold to move or close · clicks go to the game</span>
+      </footer>
+      <footer v-else-if="parked" :class="$style.keyLine" data-tip="pin-hint">
+        <span>{{ parked.pair ? 'Lines the other lacks are lit · drag apart to split' : 'Drag the name to move, or onto another kept one to compare' }}</span>
       </footer>
       <footer v-else-if="hasKeywords || tipPinned || lookup?.model.tabs" :class="$style.keyLine" data-tip="pin-hint">
         <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go to close · drag the name to keep it' : 'Hold to Inspect' }}</span>
@@ -241,7 +253,7 @@ import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
 import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
-import { altHeld, closeTip, hideTip, hideTipOnScroll, moveParked, parkTip, parkedTips, pinTip, raiseParked, tip as liveTip, tipPinned as livePinned, unparkTip } from './tooltip'
+import { altHeld, closeTip, hideTip, hideTipOnScroll, moveParked, parkTip, parkedTips, pinTip, raiseParked, keptResized, setParkedOverGame, pairParked, linesNotIn, tip as liveTip, tipPinned as livePinned, unparkTip } from './tooltip'
 import type { ParkedTip } from './tooltip'
 import KwText from './KwText.vue'
 import KeywordTips from './KeywordTips.vue'
@@ -253,6 +265,8 @@ import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
 import './skill-tip.css'
 import { useHint } from '../../shared/hints'
+import { hoverZonesMoved, useHoverZone } from '../../shared/hover'
+import { Host } from '@/web/background/IPC'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
 import TipLevelBar from './TipLevelBar.vue'
@@ -261,6 +275,7 @@ import { hasBadge } from './tip-content'
 import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'
+import { BREAKDOWN_LABELS, breakdown } from './number-breakdown'
 import { loadModTiers, tierClassKey, tiersOfMods } from './mod-tiers'
 import { onSharedDataChange } from '../../app/live-data'
 import type { TierData } from './mod-tiers'
@@ -306,6 +321,29 @@ const weapon = computed(() => {
   const key = tipBases.value?.[baseName] ? baseName : weaponBaseIn(i.name, tipBases.value)
   return key ? weaponStats(tipBases.value?.[key], [...i.implicits, ...i.mods], i.quality ?? 0) : null
 })
+// ---- number breakdown: Armour, Evasion, Energy Shield, Ward, Physical Damage ----
+const hoverProp = ref(-1)
+watch(tip, () => { hoverProp.value = -1 })
+// The listing's mod lines as the game words them, rolls without their ranges.
+const listingMods = computed(() => {
+  const l = listing.value
+  if (!l) return []
+  const text = (m: ModLine) => m.parts.filter(p => !p.range && !p.raw).map(p => p.text).join('').trim()
+  return [...l.implicits.map(text), ...l.groups.flatMap(g => g.lines.map(text))]
+})
+function breakdownOf (line: Array<{ text: string, tone: string }>) {
+  const label = line[0]?.tone === 'label' ? line[0].text.replace(/:\s*$/, '') : ''
+  const key = BREAKDOWN_LABELS[label]
+  const i = item.value
+  if (!key || !i) return null
+  const shown = line.slice(1).map(p => p.text).join('')
+  const base = (i.base || i.name).replace(/\s+\([^()]*\)\s*$/, '')
+  const range = key === 'ph'
+    ? tipBases.value?.[base]?.ph
+    : (ITEM_BY_REF('ITEM', base)?.[0] as { armour?: Partial<Record<string, [number, number]>> } | undefined)?.armour?.[key === 'wd' ? 'ward' : key]
+  return breakdown(key, shown, listingMods.value, i.quality ?? 0, range)
+}
+
 const elemental = computed(() => (['fire', 'cold', 'lightning'] as const)
   .filter(t => weapon.value?.damage[t]).map(t => ({ type: t, hit: weapon.value!.damage[t]! })))
 const hit = (h: [number, number]) => `${h[0]}-${h[1]}`
@@ -554,7 +592,11 @@ watch(tip, async (t) => {
 // Its content can grow after the first measure (async parts such as the
 // listing's mod groups load on first use): place it again whenever its size
 // changes, or a tall tooltip placed while short runs off the screen's bottom.
-const sized = new ResizeObserver(() => { if (tip.value && !tipPinned.value) reposition() })
+const sized = new ResizeObserver(() => {
+  if (tip.value && !tipPinned.value) reposition()
+  // A paired kept one that grew (mod groups loading late) has new lines to compare.
+  if (props.parked?.pair != null) keptResized.value++
+})
 watch(el, (now, was) => {
   if (was) sized.unobserve(was)
   if (now) sized.observe(now)
@@ -575,7 +617,62 @@ const pos = computed(() => {
 const wm = inject<WidgetManager | undefined>('wm', undefined)
 watch(() => wm?.active.value, () => { if (!props.parked) closeTip() })
 // A kept one hides with the overlay and is back when it opens again.
-const shown = computed(() => !props.parked || wm?.active.value !== false)
+const shown = computed(() => !props.parked || wm?.active.value !== false || !!props.parked.overGame)
+// Over the game right now: the overlay is closed and it stays anyway.
+const overGameNow = computed(() => !!props.parked?.overGame && wm?.active.value === false)
+// Over the game it takes the mouse only while Alt is held (main watches Alt),
+// so play clicks go through it.
+if (props.parked) {
+  useHoverZone(el, { enabled: () => overGameNow.value, activate: () => true, altOnly: true })
+}
+
+// ---- comparing two kept ones ----
+
+// A kept one's lines, for comparing: its innermost blocks below the name.
+function lineEls (root: Element | null): HTMLElement[] {
+  if (!root) return []
+  return [...root.querySelectorAll<HTMLElement>('section div, section > span')]
+    .filter(d => !d.querySelector('div') && !d.closest('header, footer') && (d.textContent ?? '').trim())
+}
+function markDiff () {
+  const own = el.value
+  if (!own) return
+  for (const d of own.querySelectorAll('[data-tip-diff]')) d.removeAttribute('data-tip-diff')
+  const pair = props.parked?.pair
+  if (pair == null) return
+  const other = document.querySelector(`[data-tip-parked="${pair}"]`)
+  const mine = lineEls(own)
+  const theirs = lineEls(other).map(d => d.textContent ?? '')
+  if (!theirs.length) return
+  for (const i of linesNotIn(mine.map(d => d.textContent ?? ''), theirs)) mine[i].setAttribute('data-tip-diff', '')
+}
+// Either of a pair changing size marks both again.
+watch(keptResized, () => { if (props.parked?.pair != null) nextTick(markDiff).catch(() => {}) })
+let diffTimer: ReturnType<typeof setTimeout> | null = null
+watch(() => props.parked?.pair, () => {
+  nextTick(markDiff).catch(() => {})
+  // Parts that load late (a listing's mod groups) get another look.
+  if (diffTimer) clearTimeout(diffTimer)
+  diffTimer = setTimeout(markDiff, 400)
+}, { immediate: true })
+
+// Dropped with the pointer over another kept one: snap beside it and pair.
+function dropOn (x: number, y: number, id: number): boolean {
+  const target = document.elementsFromPoint(x, y)
+    .map(n => n.closest?.('[data-tip-parked]'))
+    .find(n => n && n.getAttribute('data-tip-parked') !== String(id))
+  if (!target || !el.value) return false
+  const other = Number(target.getAttribute('data-tip-parked'))
+  const t = target.getBoundingClientRect()
+  const mine = el.value.getBoundingClientRect()
+  const s = scale()
+  // Beside it on the right, else on the left; tops lined up.
+  const left = t.right + mine.width <= window.innerWidth - EDGE ? t.right : Math.max(EDGE, t.left - mine.width)
+  const at = { left: left / s, top: t.top / s }
+  placed.value = at
+  pairParked(id, other, at)
+  return true
+}
 
 // ---- dragging a pinned one ----
 
@@ -604,7 +701,17 @@ function follow (x0: number, y0: number, from: { left: number, top: number }) {
     if (!(e.buttons & 1)) { up(); return }
     placed.value = clampAt({ left: from.left + (e.clientX - x0) / s, top: from.top + (e.clientY - y0) / s })
   }
-  const up = () => { stopDrag?.(); if (id != null && placed.value) moveParked(id, placed.value) }
+  const up = (e?: MouseEvent) => {
+    stopDrag?.()
+    if (id == null || !placed.value) return
+    if (e && dropOn(e.clientX, e.clientY, id)) { hoverZonesMoved(); return }
+    // A click on the name (to bring it to the front) isn't a move: a pair stays.
+    const was = props.parked?.at
+    if (was && Math.abs(was.left - placed.value.left) < 3 && Math.abs(was.top - placed.value.top) < 3) return
+    moveParked(id, placed.value)
+    // Over the game the zone must follow at once, or the old spot takes the mouse.
+    hoverZonesMoved()
+  }
   window.addEventListener('mousemove', move, true)
   window.addEventListener('mouseup', up, true)
   stopDrag = () => {
@@ -717,6 +824,13 @@ onMounted(() => {
     window.addEventListener('blur', onKeptBlur)
     return
   }
+  // The game has the keyboard while a tooltip is kept over it: main says when Alt moves.
+  // With the overlay open the page sees the keys itself.
+  altFromMain = Host.onEvent('MAIN->OVERLAY::woke-alt', (e) => {
+    if (wm?.active.value !== false) return
+    altHeld.value = e.down
+    if (!e.down && !tipPinned.value) closeUnheld()
+  })
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('mousedown', onPress, true)
@@ -727,12 +841,14 @@ onMounted(() => {
   window.addEventListener('blur', onBlurAll)
   window.addEventListener('scroll', hideTipOnScroll, true)
 })
+let altFromMain: { abort: () => void } | null = null
 function onKeptBlur () { stopDrag?.() }
 onUnmounted(() => {
   window.removeEventListener('blur', onKeptBlur)
   stopDrag?.()
   sized.disconnect()
   if (props.parked) return
+  altFromMain?.abort()
   window.removeEventListener('keydown', onKey, true)
   window.removeEventListener('keyup', onKeyUp, true)
   window.removeEventListener('mousedown', onPress, true)
@@ -771,8 +887,20 @@ onUnmounted(() => {
 .pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
 /* Its name drags it (onHeadDown). */
 .pinned .head { cursor: grab; }
+/* Kept: the pin and the X sit top right; long names stay clear of both. */
+.parked .head { padding-left: 52px; padding-right: 52px; }
 .dragging, .dragging .head { cursor: grabbing; user-select: none; }
 /* Kept on screen: under the live tooltip, which opens over it. */
+/* Over the game: a little see-through, and the Alt chip says how to reach it. */
+.overGame { opacity: 0.9; }
+.altChip { color: var(--w-gold, #d9c08a); }
+/* Its pin button, left of the X; lit while it stays over the game. */
+.close.keep { right: 28px; font-size: calc(10px * var(--w-text-scale, 1)); }
+.close.keepOn { color: #0b0b0b; background: var(--w-gold, #d9c08a); border-color: var(--w-gold, #d9c08a); }
+.close.keepOn:hover { color: #0b0b0b; background: #f0d9a4; }
+/* Two kept ones compared: the lines the other lacks are lit blue. */
+.parked :global([data-tip-diff]) { background: rgba(111, 168, 255, 0.18); box-shadow: inset 2px 0 0 rgba(111, 168, 255, 0.8); }
+.parked[data-tip-pair] { border-color: rgba(111, 168, 255, 0.85); }
 .parked { z-index: 999; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(var(--tip-rgb), 0.25); }
 /* Closes a kept tooltip: a small round button in its top right corner. */
 .close {
@@ -900,6 +1028,17 @@ onUnmounted(() => {
 .wide { max-width: 736px; --tip-range: #d9c48f; }
 .modGap { height: 8px; }
 .p-label { color: var(--tt-label, var(--w-faint)); }
+/* A number that breaks down with Alt held: dotted, like a link. */
+.canBreak > .p-aug, .canBreak > .p-value { text-decoration: underline dotted rgba(255, 255, 255, 0.35); text-underline-offset: 2px; cursor: help; }
+.breakdown {
+  margin: 3px auto 4px; padding: 4px 8px; max-width: 260px;
+  background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(136, 136, 255, 0.35); border-radius: 3px;
+  font-size: 0.86em; text-align: left;
+}
+.breakdown > div { display: flex; justify-content: space-between; gap: 12px; color: var(--tt-label, var(--w-faint)); }
+.breakdown > div > span:last-child { color: var(--tt-value, #fff); font-variant-numeric: tabular-nums; }
+.breakdown > .bdTotal { border-top: 1px solid rgba(255, 255, 255, 0.15); margin-top: 2px; padding-top: 2px; }
+.breakdown > .bdTotal > span:last-child { color: #8888ff; }
 .p-value { color: var(--tt-value, #fff); }
 .p-aug { color: var(--tt-mod, var(--w-r-magic)); }
 /* The game's damage colours, cold and fire lifted to read on the dark tooltip. */

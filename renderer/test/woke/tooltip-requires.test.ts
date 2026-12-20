@@ -36,6 +36,16 @@ describe('PoE 2', () => {
     const u = uniques.get('Abyssus')!
     expect(requires(poe2UniqueTip('Abyssus', u, needs(u.base!)))).toMatch(/^Requires: Level 58, \d+ Str$/)
   })
+  // Live trade listings, 20 Dec (Conquerors of Wraeclast): Morior Invictus asks
+  // Level 65, 41 Str, 41 Dex, 41 Int; Abyssus 82 Str. testing/fixtures/poe2/
+  // MoriorInvictus.txt (48/48/48) is a copy from before 1.0.
+  it('matches the live game: Morior Invictus 41/41/41, Abyssus 82 Str', () => {
+    const m = uniques.get('Morior Invictus')!
+    expect(requires(poe2UniqueTip('Morior Invictus', m, needs(m.base!)))).toBe('Requires: Level 65, 41 Str, 41 Dex, 41 Int')
+    const a = uniques.get('Abyssus')!
+    expect(requires(poe2UniqueTip('Abyssus', a, needs(a.base!)))).toBe('Requires: Level 58, 82 Str')
+  })
+
   it('a unique on a base with no attributes says only its level', () => {
     const u = uniques.get("Hinekora's Sight")!
     expect(requires(poe2UniqueTip("Hinekora's Sight", u, needs(u.base!)))).toBe(`Requires: Level ${u.level}`)
