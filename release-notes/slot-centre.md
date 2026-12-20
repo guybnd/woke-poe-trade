@@ -1,0 +1,1 @@
+- Icon row and toolbar (PoE 2): icons sit centred in their slots, and a readout strip meets the slot's frame.

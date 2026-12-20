@@ -25,32 +25,38 @@
     <div v-if="view === 'listed'" :class="$style.body">
       <WEmpty v-if="!salesLeague" icon="fas fa-store">Pick a league under Settings › Game & league.</WEmpty>
       <ListedView v-else :wm-id="config.wmId" :league="salesLeague" :divine="divine" :stale-days="config.staleDays" :auto="config.listedAuto !== false"
-        @stale-days="config.staleDays = $event" @auto="config.listedAuto = $event" />
-      <div class="w-dim text-xs" :class="$style.foot">
-        <span>Listings show as of your last read · sold items drop off by themselves</span>
-        <span><template v-if="listedReadLine">Listings {{ listedReadLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+        @stale-days="config.staleDays = $event" @auto="config.listedAuto = $event" @refresh="refreshListed" />
+      <div :class="$style.foot">
+        <FootCue icon="fas fa-info-circle" text="As of your last read" tip="Listings show as of your last read; sold items drop off by themselves" />
+        <ReadAge what="Listings" :at="listedReadAt" :reading="pendingReading" :ninja-at="ninja.updatedAt.value" />
       </div>
     </div>
     <div v-else-if="view === 'sales'" :class="$style.body">
       <WEmpty v-if="!status?.account && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
-      <SalesView v-else :divine="divine" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event" />
-      <div class="w-dim text-xs" :class="$style.foot">
-        <span>pathofexile.com sends your last 100 sales; older ones stay here once read</span>
-        <span><template v-if="salesReadLine">Sales {{ salesReadLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+      <SalesView v-else :divine="divine" @refresh="refreshSales" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event" />
+      <div :class="$style.foot">
+        <FootCue icon="fas fa-info-circle" text="Last 100 sales" tip="pathofexile.com sends your last 100 sales; older ones stay here once read" />
+        <ReadAge what="Sales" :at="salesReply?.readAt" :reading="salesReading" :ninja-at="ninja.updatedAt.value" />
       </div>
     </div>
     <div v-else-if="view === 'runs' && v && runLeague" :class="$style.body">
       <RunsView :league="runLeague" :divine="divine" :points="ledger.points" :diffs="ledger.diffs" :lines="v.lines" :tips="tips" :from="runFrom" @clear-from="runFrom = null" />
     </div>
     <TabPicker v-else-if="showPicker" :key="status?.league ?? ''" :can-cancel="!needsPick" :remove-only="status?.skipped ?? 0" :running="status?.running === true" @done="onPicked" />
+    <!-- The first read: tab by tab (polish pick A). -->
+    <ReadProgress v-else-if="!v && status?.running" label="Reading your tabs" :done="status.progress?.done" :total="status.progress?.total" />
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
-      {{ status?.running ? `Stash ${readLine}` : status?.account ? 'Not read yet. Press Refresh.' : 'Sign in under Settings › Game & league, then press Refresh.' }}
+      {{ status?.account ? 'Not read yet' : 'Sign in under Settings › Game & league, then press Refresh.' }}
+      <template v-if="status?.account" #actions>
+        <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Read now</WButton>
+        <WButton size="sm" variant="ghost" icon="fas fa-layer-group" @click="picking = true">Choose tabs</WButton>
+      </template>
     </WEmpty>
     <WEmpty v-else-if="!v" icon="fas fa-hourglass-half">Waiting for poe.ninja prices…</WEmpty>
     <div v-else v-table-keys :class="$style.body">
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
-        <span :class="$style.total" class="w-num" :title="totalTitle" data-net-total>{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
+        <span :class="$style.total" class="w-num" :aria-description="plainHelp(totalTitle)" data-net-total @mouseenter="help($event, () => totalTitle)" @mouseleave="unhelp" @pointerdown="unhelp">{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
         <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" data-nw-today :aria-description="plainHelp(todayTip)" @mouseenter="help($event, () => todayTip)" @mouseleave="unhelp" @pointerdown="unhelp">
           <template v-if="sum?.sinceYesterdayDiv != null">{{ signed(sum.sinceYesterdayDiv) }}<Coin /> {{ since.label }}</template><template v-else>— today</template>
         </span>
@@ -63,7 +69,7 @@
           <input type="checkbox" :checked="countListed"
             :title="countListed ? 'Counted in your total. Click to leave it out' : 'Left out of your total. Click to count it'"
             aria-label="Count Faustus listings in your total" data-count-listed @change="config.countListed = !countListed">
-          <button type="button" class="w-num" :class="$style.soldToday" :title="listedTitle" @click="view = 'listed'"><span :class="{ [$style.leftOut]: !countListed }">At Faustus {{ div(listed.worthChaos) }}<Coin :chaos="!divine" /></span><template v-if="listed.stale"> · <span class="w-warn">{{ listed.stale }} stale</span></template></button>
+          <button type="button" class="w-num" :class="$style.soldToday" :aria-description="plainHelp(listedTitle)" data-nw-at-faustus @mouseenter="help($event, () => listedTitle)" @mouseleave="unhelp" @pointerdown="unhelp" @click="unhelp(); view = 'listed'"><span :class="{ [$style.leftOut]: !countListed }">At Faustus {{ div(listed.worthChaos) }}<Coin :chaos="!divine" /></span><template v-if="listed.stale"> · <span class="w-warn">{{ listed.stale }} stale</span></template></button>
         </span>
         <button v-if="runChip" type="button" class="w-num" :class="[$style.soldToday, tone(runChip.profitChaos)]" :title="`Run ${runChip.name}: ${countLabel(runChip.maps, runChip.fights)}. Click for the Runs view`" data-run-chip @click="view = 'runs'">Run {{ signed(toDiv(runChip.profitChaos)) }}<Coin :chaos="!divine" /></button>
         <WSpark v-if="spark.length > 1 && !(detailsOpen && shown.chart)" :values="spark" :width="90" :height="18" :class="$style.spark" />
@@ -74,6 +80,8 @@
         </span>
         <WFoldHead v-if="anyDetails" :model-value="detailsOpen" :class="[$style.toggle, $style.foldHead]" @update:model-value="config.detailsOpen = !detailsOpen">Details</WFoldHead>
       </section>
+      <!-- Reading again: the numbers stay, a thin bar says it's under way. -->
+      <ReadProgress v-if="status?.running" thin :label="status.progress ? `Reading ${status.progress.done}/${status.progress.total}` : 'Reading'" :done="status.progress?.done" :total="status.progress?.total" />
 
       <template v-if="detailsOpen && anyDetails">
         <!-- Two halves: the chart | per hour of play (H), with what each colour
@@ -117,8 +125,7 @@
             <div v-else :class="$style.boxHead">
               <WFoldHead :model-value="true" :class="$style.fold" title="Fold Per hour" aria-label="Fold Per hour" @update:model-value="flipFold('perHour')" />
               <WSegmented :model-value="rateWindow" :options="WINDOW_OPTIONS" title="The time Per hour counts" @update:model-value="rateWindow = $event as RateWindow" />
-              <RateTimePick :class="$style.rateTime" />
-              <InflationPick data-goto-spot="inflation" />
+              <CountsChip :class="$style.rateTime" data-goto-spot="inflation" />
             </div>
             <div v-if="!fold.perHour" :class="$style.tiles">
               <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big :aria-description="plainHelp(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
@@ -134,19 +141,19 @@
               <div :title="hubRow.netTip" data-net><span :class="$style.caps">Net</span><b class="w-num" :class="tone(hubRow.netChaos)">{{ signed(toDiv(hubRow.netChaos)) }}<Coin :chaos="!divine" /></b><span v-if="hubRow.inflationChaos != null && Math.abs(toDiv(hubRow.inflationChaos)) >= 0.05" :class="$style.netPart" class="w-num" data-net-inflation>incl. {{ signed(toDiv(hubRow.inflationChaos)) }}<Coin :chaos="!divine" /> inflation</span></div>
             </div>
             <template v-if="splitTotal > 0 && !fold.perHour">
-              <div :class="[$style.split, { [$style.splitPick]: splitLabel }]" @mouseleave="pickSplit(null)">
-                <span v-for="(x, i) in splitParts" :key="x.id" :class="[$style[x.id], { [$style.segOn]: splitPick === x.id, [$style.segFirst]: i === 0, [$style.segLast]: i === splitParts.length - 1 }]" :style="{ flexGrow: x.ms }" @mouseenter="pickSplit(x.id)" />
+              <!-- The labels sit inside the colours when they fit (split-fit.ts): no legend row. -->
+              <div ref="splitEl" :class="[$style.split, { [$style.splitPick]: splitLabel }]" data-time-split @mouseleave="pickSplit(null)">
+                <span v-for="(x, i) in splitParts" :key="x.id" :class="[$style[x.id], { [$style.segOn]: splitPick === x.id, [$style.segFirst]: i === 0, [$style.segLast]: i === splitParts.length - 1 }]" :style="{ flexGrow: x.ms }" :aria-label="`${x.label}: ${span(x.ms)}, ${pct(x.ms)}`" :data-split-part="x.id" @mouseenter="pickSplit(x.id)"><span v-if="splitText[x.id]" :class="$style.segText" class="w-num">{{ splitText[x.id] }}</span></span>
                 <span v-if="splitLabel" :class="$style.splitLabel" class="w-num" :style="splitLabel.style">{{ splitLabel.text }}</span>
               </div>
-              <div :class="[$style.legend, $style.timeLegend]" @mouseleave="pickSplit(null)">
-                <span v-for="x in splitParts" :key="x.id" :title="`${x.label}: ${pct(x.ms)}`" @mouseenter="pickSplit(x.id)"><i :class="$style[x.id]" />{{ x.short }} {{ span(x.ms) }}</span>
-              </div>
             </template>
-            <!-- Which side moved, the divine or chaos (basket.ts; mock option A). -->
-            <div v-if="!fold.perHour && basket" :class="$style.basket" :title="basketLine(basket, basket.span)" data-nw-basket>
-              <div><span>Divine</span><b class="w-num" :class="$style[moveTone(basket.divine)]">{{ movePct(basket.divine) }} in {{ basket.span }}</b></div>
-              <div><span>Basket in chaos</span><b class="w-num" :class="$style[moveTone(basket.chaos)]">{{ movePct(basket.chaos) }}</b></div>
-              <div :class="$style.basketSay">{{ basketSentence(basket) }}</div>
+            <!-- Which side moved, the divine or chaos (basket.ts): one line, the sentence on hover. -->
+            <div v-if="!fold.perHour && basket" :class="$style.basket" class="w-num" :aria-description="basketLine(basket, basket.span)" data-nw-basket @mouseenter="help($event, () => basketHelp)" @mouseleave="unhelp" @pointerdown="unhelp">
+              <span>Divine <b :class="$style[moveTone(basket.divine)]"><i :class="moveCaret(basket.divine)" />{{ moveSize(basket.divine) }}</b></span>
+              <span :class="$style.basketDot">·</span>
+              <span>Basket <b :class="$style[moveTone(basket.chaos)]"><i :class="moveCaret(basket.chaos)" />{{ moveSize(basket.chaos) }}</b></span>
+              <span :class="$style.basketDot">·</span>
+              <span class="w-dim">{{ basket.span }}</span>
             </div>
           </div>
           <SplitHandle v-if="shown.chart && shown.perHour" dir="x" :style="{ left: topEdge }" title="Drag to resize · double-click to reset" @start="startDrag" @move="dragTopEdge" @end="saveLayout" @reset="resetLayout('half')" />
@@ -285,18 +292,17 @@
       <WTableKeys v-if="tableLines.length" data-goto-spot="table-keys" :time="detailsOpen && anyDetails && shown.chart && !fold.chart" />
 
       <AllowanceMeter variant="meter" data-goto-spot="trade-allowance" />
-      <div class="w-dim text-xs" :class="$style.foot">
-        <span>
-          {{ status?.listed ? `${status.chosen} of ${status.listed}` : sum?.tabs }} tabs
-          <template v-if="status?.skipped"> · {{ status.skipped }} remove-only skipped</template>
-          <template v-if="v.unpriced"> · {{ v.unpriced }} {{ v.unpriced === 1 ? 'item' : 'items' }} unpriced (rares aren't searched)
-            <button type="button" :class="$style.clear" :aria-pressed="showUnpriced" title="List them, to set your own price" @click="showUnpriced = !showUnpriced">{{ showUnpriced ? 'hide' : 'show' }}</button></template>
-          <template v-if="hiddenByValue"> · {{ hiddenByValue }} hidden by value
-            <button type="button" :class="$style.clear" title="Switch the Hide &lt; limits off" @click="showHidden">show</button></template>
-          <template v-if="ignoredCount"> · {{ ignoredCount }} left out
-            <button type="button" :class="$style.clear" :aria-pressed="showIgnored" title="List them, to count one again" @click="showIgnored = !showIgnored">{{ showIgnored ? 'hide' : 'show' }}</button></template>
+      <!-- Icon cues, as PoE 2's (polish pick A): the counts click to list
+           those rows, their explanation is in the hover. -->
+      <div :class="$style.foot" data-nw-foot>
+        <span :class="$style.cues">
+          <FootCue icon="fas fa-layer-group" :text="`${status?.listed ? `${status.chosen}/${status.listed}` : sum?.tabs} tabs`" :tip="status?.listed ? `${status.chosen} of your ${status.listed} tabs are read. The layers button picks them` : 'Tabs read'" />
+          <FootCue v-if="status?.skipped" icon="fas fa-lock" :text="`${status.skipped} skipped`" tip="Remove-only tabs: pathofexile.com doesn't let them be read, so they're always left out" />
+          <FootCue v-if="v.unpriced" icon="fas fa-question-circle" :text="`${v.unpriced} no price`" :tip="`${v.unpriced} ${v.unpriced === 1 ? 'item has' : 'items have'} no poe.ninja price (rares aren't searched). Click to ${showUnpriced ? 'hide them' : 'list them, to set your own price'}`" clickable :on="showUnpriced" data-nw-unpriced @click="showUnpriced = !showUnpriced" />
+          <FootCue v-if="hiddenByValue" icon="fas fa-filter" :text="`${hiddenByValue} hidden`" tip="Hidden by the Hide &lt; limits. Click to switch them off" clickable data-nw-hidden @click="showHidden" />
+          <FootCue v-if="ignoredCount" icon="fas fa-ban" :text="`${ignoredCount} left out`" :tip="`Left out of your total by you. Click to ${showIgnored ? 'hide them' : 'list them, to count one again'}`" clickable :on="showIgnored" data-nw-left-out @click="showIgnored = !showIgnored" />
         </span>
-        <span><template v-if="readLine">Stash {{ readLine }} · </template>poe.ninja · {{ ninjaAge }}</span>
+        <ReadAge what="Stash" :at="status?.lastReadAt" :reading="status?.running" :ninja-at="ninja.updatedAt.value" />
       </div>
     </div>
   </WPanel>
@@ -341,11 +347,11 @@ import WSegmented from '../ui/WSegmented.vue'
 import WFoldHead from '../ui/WFoldHead.vue'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import WSearchField from '../ui/WSearchField.vue'
-import RateTimePick from '../shared/RateTimePick.vue'
-import InflationPick from './InflationPick.vue'
+import CountsChip from './CountsChip.vue'
+import { splitLabels, useWidth } from './split-fit'
 import { inflationNow } from './inflation-now'
 import { INFLATION_TIP } from './inflation'
-import { basketLine, basketSentence, movePct } from './basket'
+import { basketLine, basketSentence, moveCaret, movePct, moveSize } from './basket'
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
 import { activeGame } from '../game'
@@ -362,6 +368,9 @@ import WTipLine from '../ui/WTipLine.vue'
 import { hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
+import ReadProgress from './ReadProgress.vue'
+import FootCue from './FootCue.vue'
+import ReadAge from './ReadAge.vue'
 import SalesView from './SalesView.vue'
 import HoldLine from './HoldLine.vue'
 import { useSaleLines } from './sale-lines'
@@ -484,6 +493,9 @@ const splitParts = computed(() => {
   ].filter(x => x.ms >= 60_000)
 })
 const splitTotal = computed(() => splitParts.value.reduce((s, x) => s + x.ms, 0))
+const splitEl = shallowRef<HTMLElement | null>(null)
+const splitWidth = useWidth(splitEl)
+const splitText = computed(() => splitLabels(splitParts.value, splitWidth.value, span))
 // Hovering a colour (or its legend entry) outlines it and puts its share above it.
 const splitPick = shallowRef<string | null>(null)
 const pickSplit = (id: string | null) => { splitPick.value = id }
@@ -505,7 +517,7 @@ const splitLabel = computed(() => {
 const since = computed(() => sinceLabel(sum.value?.sinceDay, rates.value.at))
 // Loot / + Inflation (inflation.ts): what today and per hour count.
 const inflationLines = computed(() => [
-  `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. **Loot / + Inflation** under Per hour changes it`,
+  `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. The **Loot / + Inflation** switch in Per hour's chip changes it`,
   ...(basket.value ? [basketLine(basket.value, basket.value.span)] : [])
 ])
 // A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line,
@@ -542,6 +554,15 @@ onUnmounted(unhelp)
 const basket = shallowRef<(BasketMove & { span: string }) | null>(null)
 // Up orange, down blue, as on the mock (the price colours, not gain/loss).
 const moveTone = (x: number) => Math.round(x * 100) === 0 ? 'flat' : x > 0 ? 'higher' : 'lower'
+// The one-line basket's hover: the sentence, then the numbers behind it.
+const basketHelp = computed(() => {
+  const b = basket.value
+  if (!b) return ''
+  return helpText(`**${basketSentence(b)}**`, [
+    `Divine ${movePct(b.divine)} in chaos over the last ${b.span}`,
+    `Basket of ${b.items} staple currencies ${movePct(b.chaos)} in chaos, ${movePct(b.divines)} in divines`
+  ])
+})
 let basketSeq = 0
 // A game switch reads again (PoE 2 clears it: basket-now.ts).
 watch([leagueNow, () => ledger.value.points[ledger.value.points.length - 1]?.at, activeGame], async () => {
@@ -1017,30 +1038,28 @@ watch(listedRows, (rows) => {
 })
 const countListed = computed(() => props.config.countListed !== false)
 const listedWorth = computed(() => countListed.value ? listed.value.worthChaos : 0)
+// The two summary hovers, in the help card: a lead line, then bullets (Guy's pick A, 2026-12-19).
 const totalTitle = computed(() => {
   const stash = v.value?.chaos ?? 0
-  const lines = [`${inChaos(stash + listedWorth.value)}`, `Stash ${div(stash)} ${unit.value} · liquid ${div(liquid.value)} ${unit.value}`]
-  if (listedWorth.value) {
-    lines.push(`At Faustus ${div(listedWorth.value)} ${unit.value} (${listed.value.count} unsold)`)
+  return helpText(`**${div(stash + listedWorth.value)} ${unit.value}** · ${inChaos(stash + listedWorth.value)}`, [
+    `**Stash** ${div(stash)} ${unit.value}`,
+    `**Liquid** ${div(liquid.value)} ${unit.value}`,
+    listedWorth.value ? `**At Faustus** ${div(listedWorth.value)} ${unit.value} (${listed.value.count} unsold)` : '',
     // A sale shows in your trade history only at the next sales read.
     // Sold, not collected yet: Faustus holds it, not the stash (or the list).
-    lines.push('A sold listing drops out at the next sales read; its currency counts once you collect it (twice if you collect before that read)')
-  }
-  return lines.join('\n')
+    listedWorth.value ? 'A sold listing drops out at the next sales read; its currency counts once you collect it (twice if you collect before that read)' : ''
+  ])
 })
 const listedTitle = computed(() => {
   const t = listed.value
-  const lines = [`${t.count} ${t.count === 1 ? 'listing' : 'listings'} not sold yet, worth about ${div(t.worthChaos)} ${unit.value} (asking ${div(t.askChaos)} ${unit.value})`]
-  lines.push(countListed.value ? 'Counted in your total; the chart shows it as a band on top of your stash' : 'Left out of your total (tick the box to count it)')
-  if (t.stale) lines.push(`${t.stale} unsold ${props.config.staleDays ?? DEFAULT_STALE_DAYS} days or more`)
-  lines.push('Click for the Listed view')
-  return lines.join('\n')
+  return helpText(`**${t.count} ${t.count === 1 ? 'listing' : 'listings'} not sold yet**, worth about ${div(t.worthChaos)} ${unit.value}`, [
+    `Asking ${div(t.askChaos)} ${unit.value}`,
+    countListed.value ? 'Counted in your total; the chart shows it as a band on top of your stash' : 'Left out of your total (tick the box to count it)',
+    t.stale ? `${t.stale} unsold ${props.config.staleDays ?? DEFAULT_STALE_DAYS} days or more` : '',
+    'Click for the Listed view'
+  ])
 })
-const listedReadLine = computed(() => {
-  if (pendingReading.value) return 'reading…'
-  const d = pendingDoc.value
-  return d && d.league === salesLeague.value ? `read ${agoPhrase(d.readAt)}` : ''
-})
+const listedReadAt = computed(() => { const d = pendingDoc.value; return d && d.league === salesLeague.value ? d.readAt : null })
 // A row shows what it sold for (2 div reads 2 div); totals use each sale's day rate.
 const saleChaosOf = (s: Sale) => saleChaos({ price: s.price }, saleRates.value)
 // In divines (chaos without a rate); a currency poe.ninja can't price as sold.
@@ -1153,7 +1172,6 @@ const readLine = computed(() => {
   if (s?.running) return s.progress ? `reading ${s.progress.done}/${s.progress.total}` : 'reading…'
   return s?.lastReadAt ? `read ${agoPhrase(s.lastReadAt)}` : ''
 })
-const ninjaAge = computed(() => ninja.updatedAt.value ? agoPhrase(ninja.updatedAt.value) : 'loading')
 
 const errorLine = computed(() => {
   const e = props.status?.error
@@ -1186,15 +1204,13 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
 .hubTiles { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); }
-.basket { margin-top: var(--w-s2); padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); display: flex; flex-direction: column; gap: 1px; }
-.basket > div:not(.basketSay) { display: flex; justify-content: space-between; gap: var(--w-s3); }
+.basket { margin-top: 2px; padding-top: var(--w-s2); border-top: 1px dashed var(--w-line); display: flex; align-items: baseline; gap: var(--w-s2); white-space: nowrap; overflow: hidden; font-size: var(--w-fs-xs); color: var(--w-dim); cursor: help; }
 .basket b { font-weight: 500; }
-.basketSay { font-size: var(--w-fs-xs); color: var(--w-dim); }
+.basket b i { margin-right: 2px; font-size: .8em; }
+.basketDot { opacity: .6; }
 .higher { color: var(--w-higher); }
 .lower { color: var(--w-lower); }
 .netPart { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.timeLegend { flex-wrap: nowrap; gap: var(--w-s2); white-space: nowrap; overflow: hidden; }
-.timeLegend i { opacity: 1; }
 .halves > .chartBlock { display: flex; flex-direction: column; }
 .chartFill { flex: 1 1 auto; height: auto !important; min-height: 80px; }
 .spark + .holdings { margin-left: 0; }
@@ -1205,8 +1221,9 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .sideCol { display: flex; flex-direction: column; gap: var(--w-s3); }
 .movesCol { display: flex; flex-direction: column; gap: 2px; }
 .more { font-size: var(--w-fs-xs); color: var(--w-dim); }
-.split { position: relative; display: flex; height: 8px; border: 1px solid var(--w-line); border-radius: 2px; }
-.split > span:not(.splitLabel) { flex-basis: 0; position: relative; transition: opacity 0.1s; }
+.split { position: relative; display: flex; height: 17px; border: 1px solid var(--w-line); border-radius: 2px; }
+.split > span:not(.splitLabel) { flex-basis: 0; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; transition: opacity 0.1s; }
+.segText { padding: 0 4px; font-size: var(--w-fs-xs); line-height: 1; font-weight: 600; color: rgba(0, 0, 0, .82); white-space: nowrap; pointer-events: none; }
 .split > .segFirst { border-top-left-radius: 1px; border-bottom-left-radius: 1px; }
 .split > .segLast { border-top-right-radius: 1px; border-bottom-right-radius: 1px; }
 .splitPick > span:not(.segOn, .splitLabel) { opacity: 0.45; }
@@ -1217,6 +1234,7 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .other { background: var(--w-info); }
 .hub { background: var(--w-gold); }
 .off { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
+.off .segText { color: var(--w-fg); }
 .total { font-size: calc(20px * var(--w-text-scale, 1)); color: var(--w-fg); line-height: 1.1; }
 .spark { margin-left: auto; }
 .toggle { display: inline-flex; align-items: center; gap: 5px; color: var(--w-dim); font-size: var(--w-fs-sm); cursor: pointer; padding: 1px 4px; border-radius: var(--w-r-sm); white-space: nowrap; }
@@ -1311,5 +1329,6 @@ watch(() => splitParts.value.map(x => x.id).join(), () => { splitPick.value = nu
 .tabCount { font-family: var(--w-num); color: var(--w-faint); }
 .chips { display: flex; gap: var(--w-s1); padding: 6px var(--w-pad); flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--w-line); }
 .search { min-width: 150px; flex: 0 1 220px; }
-.foot { display: flex; justify-content: space-between; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: var(--w-s2); padding: 5px var(--w-pad); flex-wrap: wrap; }
+.cues { display: flex; gap: var(--w-s3); flex-wrap: wrap; align-items: center; }
 </style>

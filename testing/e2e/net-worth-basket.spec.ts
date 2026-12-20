@@ -125,16 +125,52 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await page.mouse.up()
   await page.mouse.move(0, 0)
 
-  // In Per hour, under Details: the divine's move, the basket's in chaos, and one sentence.
+  // In Per hour, under Details: one line, the divine's move and the basket's in
+  // chaos with an arrow each, then the span (Guy's pick A, 2026-12-19).
   const details = panel.getByRole('button', { name: /^Details/ })
   if (await details.getAttribute('aria-expanded') !== 'true') await details.click()
   const rows = panel.locator('[data-nw-basket]')
-  await expect(rows).toContainText('Divine+20% in 25h')
-  await expect(rows).toContainText('Basket in chaos+17%')
-  await expect(rows).toContainText('Mostly chaos fell; your items held in divines.')
+  await expect(rows).toHaveText(/Divine\s*20%\s*·\s*Basket\s*17%\s*·\s*25h/)
+  await expect(rows.locator('.fa-caret-up')).toHaveCount(2)
+  // One line: every part on the same line, the sentence moved to the hover.
+  const tops = await rows.locator(':scope > span').evaluateAll(ss => ss.map(x => Math.round(x.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
   await rows.scrollIntoViewIfNeeded()
   await rows.hover()
   await expect(tip).toContainText('Mostly chaos fell; your items held in divines.')
+  await expect(tip).toContainText('Basket of 12 staple currencies +17% in chaos')
   await overlay.snap('net worth per hour basket rows')
   await page.mouse.move(0, 0)
+
+  // Per hour's two switches sit behind one chip (WOKEPOET-1095, pick A): a click
+  // opens both, a pick keeps the menu open and the chip follows it.
+  const counts = panel.locator('[data-counts-chip]')
+  await expect(counts).toHaveText(/Play · Loot/)
+  await expect(panel.locator('[data-rate-time-pick], [data-inflation-pick]')).toHaveCount(0)
+  await counts.click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toContainText('Time counted')
+  await expect(menu).toContainText('Counts')
+  await menu.getByRole('menuitemradio', { name: '+ Inflation' }).click()
+  await expect(counts).toHaveText(/Play · \+ Inflation/)
+  await menu.getByRole('menuitemradio', { name: 'Loot' }).click()
+  await expect(counts).toHaveText(/Play · Loot/)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // Share is a hairline under Total, inside the row's height (pick A): no Share
+  // column, and every row stays one line high.
+  await expect(panel.getByRole('columnheader', { name: /Share/ })).toHaveCount(0)
+  const nwRows = panel.locator('[data-nw-row]')
+  const heights = await nwRows.evaluateAll(rs => rs.map(r => r.getBoundingClientRect().height))
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(2)
+  const hh = nwRows.filter({ hasText: 'Headhunter' }).first()
+  await expect(hh.locator('[data-nw-share]')).toHaveCount(1)
+  await expect(hh.locator('[data-nw-total]')).toHaveAttribute('title', /of your net worth/)
+  // The footer: icon cues and the read's age with its dot.
+  const foot = panel.locator('[data-nw-foot]')
+  await expect(foot.locator('[data-foot-cue] i.fa-layer-group')).toHaveCount(1)
+  await expect(foot.locator('[data-read-age]')).toContainText('just now')
+  await expect(foot.locator('[data-read-dot]')).toHaveAttribute('data-tone', 'fresh')
+  await overlay.snap('net worth polish table and footer')
 })

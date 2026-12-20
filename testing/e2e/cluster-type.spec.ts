@@ -1,6 +1,7 @@
 // A cluster jewel's title picks another size and type to search (WOKEPOET-366).
 // Picking never searches; Search does, once.
 import { test, expect, fixtureText } from './harness'
+import { poe2League, poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -27,7 +28,23 @@ test(`a cluster jewel title picks a size and type, typed or clicked, and only Se
   const drop = panel.locator('.w-ctp-drop')
   await expect(drop.getByRole('tab', { name: 'Large', selected: true })).toBeVisible()
   await expect(drop.getByRole('option')).toHaveCount(17)
-  await expect(drop.getByRole('option', { name: /Fire Damage/ })).toContainText('yours')
+  // The copied type is marked by a gold dot, not a word (Guy's pick A, jewel polish).
+  const own = drop.getByRole('option', { name: /Fire Damage/ }).locator('[data-cluster-own]')
+  await expect(own).toHaveText('•')
+  await expect(own).toHaveAttribute('title', "Your jewel's type")
+  await expect(drop.locator('[data-cluster-own]')).toHaveCount(1)
+  await expect(drop.getByRole('listbox')).not.toContainText('yours')
+  // Each size tab carries its jewel's art, with the item tooltip.
+  const art = drop.getByRole('tab').locator('img[data-cluster-art]')
+  await expect(art).toHaveCount(3)
+  for (const img of await art.all()) {
+    await expect(img).toHaveAttribute('src', /.+/)
+    await expect(img).toHaveAttribute('data-item-tip', /.*/)
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0)
+  }
+  // The key help is key caps, then a short word each.
+  await expect(drop.locator('[data-cluster-keys] kbd')).toHaveText(['Tab', '↑', '↓', 'Enter'])
+  await expect(drop.locator('[data-cluster-keys]')).toHaveText(/Tab\s*size\s*↑\s*↓\s*pick\s*Enter\s*choose/)
   await overlay.snap(`cluster-type-open-${style}`)
 
   // Typing filters; a word only another size has moves to that size.
@@ -102,8 +119,33 @@ for (const style of ['rows', 'poe'] as const) {
     await overlay.copyItem(DUAL)
     const panel = overlay.widget('price-check')
     const tags = panel.locator('[data-cluster-spot]')
-    await expect(tags).toHaveText(['front · 2 pts', 'front · 2 pts', 'back · 5 pts'])
+    // A ring of the jewel's places stands for the side; the colour and the points stay.
+    await expect(tags).toHaveText(['2 pts', '2 pts', '5 pts'])
+    expect(await tags.evaluateAll(els => els.map(e => e.getAttribute('data-side')))).toEqual(['front', 'front', 'back'])
+    const rings = tags.locator('svg[data-cluster-ring]')
+    await expect(rings).toHaveCount(3)
+    await expect(rings.first().locator('circle')).toHaveCount(12)
+    // Sockets at 4 and 8, the notables at 2, 10 and 6 (front first); 0 is the jewel's entry.
+    expect(await rings.evaluateAll(els => els.map(e => e.getAttribute('data-lit')))).toEqual(['2', '10', '6'])
+    await expect(rings.first().locator('circle.lit')).toHaveCount(1)
+    await expect(rings.first().locator('circle.entry')).toHaveCount(1)
+    await expect(tags.last()).toHaveAttribute('title', /^Back: the farthest notable\. 5 passives/)
     await expect(panel.getByText('Insatiable Killer').last()).toBeVisible()
     await overlay.snap(`cluster-spots-${style}`)
   })
 }
+
+// Cluster jewels are PoE 1 only: a PoE 2 jewel's title stays plain, with no picker or spot ring.
+test('PoE 2: a jewel gets no cluster type picker or spot tags', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  const panel = overlay.widget('price-check')
+  await expect(async () => {
+    await overlay.copyItem(poe2Item('RareRubyJewel'))
+    await expect(panel).toContainText('Ruby', { timeout: 1500 })
+  }).toPass({ timeout: 30_000 })
+  await overlay.page.waitForTimeout(500)
+  await expect(panel.locator('[data-cluster-type]')).toHaveCount(0)
+  await expect(panel.locator('[data-cluster-spot]')).toHaveCount(0)
+  await expect(panel.locator('[data-cluster-art], [data-cluster-keys]')).toHaveCount(0)
+})

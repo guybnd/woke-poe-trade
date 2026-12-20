@@ -1,40 +1,49 @@
 <template>
       <div :class="$style.wrap" data-qa="forbidden">
-        <!-- Where the class comes from -->
-        <div :class="$style.row">
-          <WBackLink v-if="shownClass" :to="config.source === 'class' ? config.pickClass : 'Yours'" @back="shownClass = null" />
-          <WSegmented v-model="config.source" :options="SOURCES" />
-          <WSelect v-if="config.source === 'class' && !shownClass" :model-value="config.pickClass" @update:model-value="config.pickClass = $event as ClassName" :options="CLASS_OPTIONS" data-qa="forbidden-class" />
-          <span v-else-if="shownClass" :class="$style.dim" data-qa="forbidden-class">{{ shownClass }}</span>
-          <span v-else-if="cls" :class="$style.dim" class="w-trunc" data-qa="forbidden-source" :title="who.label">{{ who.label }}</span>
-          <WButton v-if="otherPath" size="sm" variant="ghost" title="Use the PoB build other windows use" @click="config.pobPath = null">Use the build in use</WButton>
-          <WInfo :class="$style.end" text="Both jewels must name the same notable, from your class: any of its three ascendancies, or the one notable only these jewels give.
+        <!-- Where the class comes from: the window's one build strip, plus Pick a class -->
+        <Teleport defer to="#jewel-strip-host">
+          <BuildStrip :options="SOURCES" :model-value="config.source" :name="stripName" :sub="stripSub" :problem="stripProblem"
+            :fix="stripProblem && config.source !== 'class' ? 'Pick a class' : undefined" @update:model-value="setSource($event as ForbiddenSource)" @fix="setSource('class')">
+            <WBackLink v-if="shownClass" :to="config.source === 'class' ? config.pickClass : 'Yours'" @back="shownClass = null" />
+            <WSelect v-if="config.source === 'class' && !shownClass" :model-value="config.pickClass" @update:model-value="config.pickClass = $event as ClassName" :options="CLASS_OPTIONS" data-qa="forbidden-class" />
+            <span v-else-if="shownClass" :class="$style.cls" data-qa="forbidden-class">{{ shownClass }}</span>
+            <span class="sr-only" data-qa="forbidden-source">{{ who.label }}</span>
+            <WButton v-if="otherPath" size="sm" variant="ghost" title="Use the PoB build other windows use" @click="useActive ? useActive() : (config.pobPath = null)">Use the build in use</WButton>
+            <WInfo text="Both jewels must name the same notable, from your class: any of its three ascendancies, or the one notable only these jewels give.
 - Each is **Limited to 1**, so a build has one pair.
-- The **estimate** is poe.ninja's price of both jewels.
-- **Price** runs two trade searches for the real cheapest pair.
-- **Flame** and **Flesh** open the price check on that jewel." />
-        </div>
+- The **estimate** (~, dim) is poe.ninja's price of both jewels.
+- The magnifier runs two trade searches for the real cheapest pair: Flame, Flesh and the total in gold.
+- The **Flame** and **Flesh** buttons open the price check on that jewel." />
+          </BuildStrip>
+        </Teleport>
 
-        <div v-if="!all.length" :class="$style.dim">{{ loadNote }}</div>
-        <div v-else-if="!cls" :class="$style.dim">{{ who.label }}</div>
+        <JewelLoad v-if="!all.length" qa="forbidden-list" :failed="loadFailed" :rows="8" @retry="retry">
+          <WButton size="sm" variant="ghost" data-qa="forbidden-open-pob" @click="openPob">Open PoB builds</WButton>
+        </JewelLoad>
 
         <section v-for="g in groups" :key="g.group" :class="$style.sec" data-qa="forbidden-group">
-          <div :class="$style.head"><span>{{ g.group }}</span><span v-if="g.mine" :class="$style.mine">yours</span></div>
+          <div :class="$style.head"><span>{{ g.group }}</span><span v-if="g.mine" :class="$style.mine" title="Your class">•</span></div>
           <div v-for="n in g.rows" :key="n.node" :ref="el => rowRef(n.name, el)" :class="[$style.nrow, { [$style.have]: has(n), [$style.focus]: marked === n.name }]"
             data-qa="forbidden-row" data-no-item-tip="an ascendancy notable, not an item: its own tooltip says what it does">
-            <span v-mod-tip="notableTip(n)" :class="$style.name">{{ n.name }}<span v-if="has(n)" :class="$style.dim"> · you have it</span></span>
-            <span v-if="answer(n)?.state === 'done'" :class="$style.pair" data-qa="forbidden-pair">
-              <span v-item-tip="{ name: FLAME }" data-item-tip>Flame</span> {{ fmtOr(answer(n)!.flame) }} +
-              <span v-item-tip="{ name: FLESH }" data-item-tip>Flesh</span> {{ fmtOr(answer(n)!.flesh) }}
-              <b v-if="answer(n)!.total != null">= {{ fmt(answer(n)!.total!) }}</b>
+            <span v-mod-tip="notableTip(n)" :class="$style.name"><i v-if="has(n)" class="fas fa-check" :class="$style.ok" title="Your tree already has it" data-qa="forbidden-have" />{{ n.name }}</span>
+            <!-- One price cell, the same width whatever it shows (pick 5) -->
+            <span :class="$style.price" data-qa="forbidden-price-cell">
+              <span v-if="answer(n)?.state === 'done'" :class="$style.pair" data-qa="forbidden-pair">
+                <img v-item-tip="{ name: FLAME }" data-item-tip :src="flameArt" alt="Flame" :class="$style.art"><span :class="$style.dim" :title="partTip(answer(n)!.flame)"><WPriceText :text="partText(answer(n)!.flame)" /></span>
+                <img v-item-tip="{ name: FLESH }" data-item-tip :src="fleshArt" alt="Flesh" :class="$style.art"><span :class="$style.dim" :title="partTip(answer(n)!.flesh)"><WPriceText :text="partText(answer(n)!.flesh)" /></span>
+                <b v-if="answer(n)!.total != null"><WPriceText :text="fmt(answer(n)!.total!)" /></b>
+              </span>
+              <WSkeleton v-else-if="answer(n)?.state === 'busy'" :rows="1" :value="false" :class="$style.sk" data-qa="forbidden-busy" />
+              <span v-else-if="answer(n)?.state === 'error'" :class="$style.err" :title="answer(n)!.error" data-qa="forbidden-failed">
+                <i class="fas fa-exclamation-circle" aria-hidden="true" /> failed
+                <WButton size="sm" variant="ghost" icon="fas fa-rotate-right" title="Try again" aria-label="Try again" data-qa="forbidden-retry" @click="price(n)" />
+              </span>
+              <span v-else-if="estimate(n) != null" :class="$style.est" data-qa="forbidden-estimate" title="poe.ninja's price of both jewels">~<WPriceText :text="fmt(estimate(n)!)" /></span>
             </span>
-            <span v-else-if="answer(n)?.state === 'busy'" :class="$style.dim">Searching…</span>
-            <span v-else-if="answer(n)?.state === 'error'" :class="$style.err" :title="answer(n)!.error">Search failed</span>
-            <span v-else-if="estimate(n) != null" :class="$style.est" data-qa="forbidden-estimate" title="poe.ninja's price of both jewels">~{{ fmt(estimate(n)!) }}</span>
             <span :class="$style.btns">
-              <WButton size="sm" variant="ghost" data-qa="forbidden-price" :disabled="answer(n)?.state === 'busy'" title="Two trade searches: the cheapest Forbidden Flame and Forbidden Flesh with this notable" @click="price(n)">Price</WButton>
-              <WButton v-item-tip="{ name: FLAME }" data-item-tip size="sm" variant="ghost" data-qa="forbidden-check-flame" @click="check(n, 'flame', $event)">Flame</WButton>
-              <WButton v-item-tip="{ name: FLESH }" data-item-tip size="sm" variant="ghost" data-qa="forbidden-check-flesh" @click="check(n, 'flesh', $event)">Flesh</WButton>
+              <WButton size="sm" variant="ghost" icon="fas fa-magnifying-glass-dollar" aria-label="Price" data-qa="forbidden-price" :disabled="answer(n)?.state === 'busy'" title="Price: two trade searches for the cheapest Forbidden Flame and Forbidden Flesh with this notable" @click="price(n)" />
+              <button v-item-tip="{ name: FLAME }" data-item-tip type="button" class="w-btn-soft" :class="$style.jbtn" aria-label="Flame" data-qa="forbidden-check-flame" @click="check(n, 'flame', $event)"><img :src="flameArt" alt=""></button>
+              <button v-item-tip="{ name: FLESH }" data-item-tip type="button" class="w-btn-soft" :class="$style.jbtn" aria-label="Flesh" data-qa="forbidden-check-flesh" @click="check(n, 'flesh', $event)"><img :src="fleshArt" alt=""></button>
             </span>
           </div>
         </section>
@@ -46,14 +55,19 @@
 // pair finder window): the notables a Forbidden Flame and Flesh pair
 // can give your class, poe.ninja's price of each pair, and on a click the
 // real cheapest pair from trade.
-import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
+import type { WidgetManager } from '@/web/overlay/interfaces'
 import { ITEM_BY_REF, STATS_ITERATOR } from '@/assets/data'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { WButton, WInfo, WSegmented, WSelect, formatChaos, vItemTip } from '../ui'
+import { WButton, WInfo, WPriceText, WSelect, WSkeleton, formatChaos, itemArt, vItemTip } from '../ui'
+import { showWithOverlay } from '../dock/dock'
+import BuildStrip from '../megalo/BuildStrip.vue'
+import type { SourceOption } from '../megalo/BuildStrip.vue'
+import JewelLoad from '../megalo/JewelLoad.vue'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WBackLink from '../ui/WBackLink.vue'
 import type { ModLine } from '../ui/tooltip/mod-line-tip'
@@ -70,13 +84,27 @@ import { POB_BUILDS_TYPE, pobApi } from '../pob-builds/widget'
 import type { PobBuildsWidget, PobDetails } from '../pob-builds/widget'
 import { CLASSES, FLAME, FLESH, FLAME_BASE, FLESH_BASE, ascendancyShown, cheapest, classOf, forbiddenNotables, groupsFor, jewelQuery, jewelText, pairEstimate, ONLY_HERE } from './notables'
 import type { CheapestOf, ClassName, ForbiddenNotable } from './notables'
-import type { ForbiddenWidget } from './widget'
+import type { ForbiddenSource, ForbiddenWidget } from './widget'
 
 // shown: the Jewel searcher is open on this tab. anchor: its window, for the back button.
-const props = defineProps<{ config: ForbiddenWidget, shown: boolean, anchor: () => Element | undefined }>()
+// setSharedSource: PoB build and Character are the whole window's (the Jewel searcher's one build strip).
+const props = defineProps<{ config: ForbiddenWidget, shown: boolean, anchor: () => Element | undefined, setSharedSource?: (v: ForbiddenSource) => void, useActive?: () => void }>()
 const config = props.config
 
-const SOURCES = [{ value: 'pob', label: 'PoB build' }, { value: 'character', label: 'Character' }, { value: 'class', label: 'Pick a class' }]
+const SOURCES: SourceOption[] = [{ value: 'pob', label: 'PoB build', icon: 'fa-file-lines' }, { value: 'character', label: 'Character', icon: 'fa-user' }, { value: 'class', label: 'Pick a class', icon: 'fa-users' }]
+function setSource (v: ForbiddenSource) {
+  if (props.setSharedSource) props.setSharedSource(v)
+  else config.source = v
+}
+const flameArt = computed(() => itemArt({ name: FLAME }) ?? '')
+const fleshArt = computed(() => itemArt({ name: FLESH }) ?? '')
+const wm = inject<WidgetManager | undefined>('wm', undefined)
+function openPob () {
+  const pob = AppConfig().widgets.find(w => w.wmType === POB_BUILDS_TYPE)
+  if (!wm || !pob) return
+  showWithOverlay(wm, pob.wmId)
+  wm.bringToTop(pob.wmId)
+}
 const CLASS_OPTIONS = CLASSES.map(c => ({ value: c, label: c }))
 
 // The mouse's back button: back from a class you looked at to yours, as "Back to yours".
@@ -88,7 +116,9 @@ const index = usePriceIndex()
 
 // ---- the notable list ----
 const all = shallowRef<ForbiddenNotable[]>([])
-const loadNote = shallowRef('Reading the notable list…')
+// Why the list didn't read (shown with Try again), or null while reading.
+const loadFailed = shallowRef<string | null>(null)
+function retry () { loaded = false; loadFailed.value = null; load().catch(() => {}) }
 let loaded = false
 let loads = 0
 async function load () {
@@ -103,7 +133,7 @@ async function load () {
   } catch { /* No tree data: said below. */ }
   if (mine === loads && !all.value.length) {
     loaded = false
-    loadNote.value = "Couldn't read the notable list. Open the PoB builds window once to download the tree data."
+    loadFailed.value = "Couldn't read the notable list: the passive tree isn't downloaded yet. Open PoB builds once to get it."
   }
 }
 watch(() => props.shown, (open) => { if (open) load().catch(() => {}) }, { immediate: true })
@@ -168,6 +198,10 @@ const who = computed<{ label: string, cls: ClassName | null, asc: string | null,
   return { label: `${name} · ${asc || d.className}`, cls, asc: ascendancyShown(asc), nodes: activeNodes(d, !otherPath.value) }
 })
 const cls = computed(() => who.value.cls)
+// The strip: the build or character's name in gold, its class dim; or what's wrong.
+const stripName = computed(() => config.source === 'class' || shownClass.value || !cls.value ? undefined : who.value.label.split(' · ')[0])
+const stripSub = computed(() => config.source === 'class' || shownClass.value ? undefined : !cls.value ? (who.value.label.startsWith('Reading') ? who.value.label : undefined) : who.value.label.split(' · ').slice(1).join(' · '))
+const stripProblem = computed(() => !cls.value && !shownClass.value && config.source !== 'class' && !who.value.label.startsWith('Reading') ? who.value.label : null)
 const groups = computed(() => cls.value ? groupsFor(all.value, cls.value, who.value.asc) : [])
 function has (n: ForbiddenNotable): boolean { return who.value.nodes.has(n.node) }
 
@@ -192,7 +226,9 @@ watch([() => config.focus, all, () => who.value.label], async ([focus]) => {
 // ---- prices ----
 const divine = computed(() => ninja.xchgRate.value ?? null)
 function fmt (chaos: number): string { return formatChaos(chaos, divine.value) }
-function fmtOr (c: CheapestOf): string { return c.chaos == null ? (c.listings ? `${c.listings} listed, no price` : 'none listed') : fmt(c.chaos) }
+// One jewel's price; "?" when listed with no price, "-" when none listed (the hover says which).
+function partText (c: CheapestOf): string { return c.chaos == null ? (c.listings ? '?' : '-') : fmt(c.chaos) }
+function partTip (c: CheapestOf): string { return c.chaos == null ? (c.listings ? `${c.listings} listed, no price` : 'none listed') : fmt(c.chaos) }
 
 // poe.ninja's two Forbidden jewel rows for this notable, from the Market's saved prices.
 const ninjaRows = computed(() => {
@@ -265,20 +301,26 @@ function notableTip (n: ForbiddenNotable): ModLine {
 
 <style module>
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: var(--w-fs-sm); }
-.row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.end { margin-left: auto; }
 .sec { display: grid; gap: 2px; }
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
-.mine { color: var(--w-gold-hi); font-size: 0.85em; }
+.mine { color: var(--w-gold-hi); }
 .dim { color: var(--w-dim); }
-.err { color: var(--w-err, var(--w-r-unique)); }
-.nrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 26px; padding: 0 4px; border-bottom: 1px solid var(--w-line-soft); }
+.cls { color: var(--w-gold-hi); }
+.err { display: inline-flex; align-items: center; gap: 4px; color: var(--w-err, var(--w-r-unique)); }
+/* One line per notable: name, a fixed price cell, three icon buttons (pick 5). */
+.nrow { display: grid; grid-template-columns: minmax(0, 1fr) 13.5rem auto; align-items: center; gap: 8px; min-height: 26px; padding: 0 4px; border-bottom: 1px solid var(--w-line-soft); }
 .nrow:hover { background: var(--w-well); }
 .nrow.have .name { opacity: 0.6; }
 .nrow.focus { box-shadow: inset 2px 0 0 var(--w-gold-hi); }
-.name { flex: 1 1 8rem; min-width: 8rem; color: var(--w-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.est { color: var(--w-gold-hi); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pair { color: var(--w-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pair b { color: var(--w-gold-hi); font-weight: normal; }
+.name { min-width: 0; color: var(--w-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok { color: var(--w-up, #6cc77a); margin-right: 5px; font-size: 0.85em; }
+.price { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.est { color: var(--w-dim); }
+.pair { display: inline-flex; align-items: center; gap: 3px; }
+.pair b { color: var(--w-gold-hi); font-weight: normal; margin-left: 4px; }
+.art { width: calc(16px * var(--w-text-scale, 1)); height: calc(16px * var(--w-text-scale, 1)); object-fit: contain; }
+.sk { width: 60%; }
 .btns { display: inline-flex; gap: 2px; }
+.jbtn { display: inline-grid; place-items: center; width: var(--w-ctl-h); height: var(--w-ctl-h); padding: 0; border-radius: 2px; }
+.jbtn img { width: calc(18px * var(--w-text-scale, 1)); height: calc(18px * var(--w-text-scale, 1)); object-fit: contain; }
 </style>

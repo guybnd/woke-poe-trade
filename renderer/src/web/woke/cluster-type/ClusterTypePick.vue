@@ -15,16 +15,18 @@
       <div class="w-ctp-tabs" role="tablist">
         <button v-for="s in CLUSTER_SIZES" :key="s" type="button" role="tab" tabindex="-1"
           :aria-selected="s === tab" :class="{ on: s === tab, none: !counts[s] }" :data-cluster-size="s"
-          @click="tab = s">{{ s }}<span v-if="query.trim()" class="w-ctp-n">{{ counts[s] }}</span></button>
+          @click="tab = s"><img v-if="ART[s]" v-item-tip="{ name: `${s} Cluster Jewel` }" :src="ART[s]!" alt=""
+            class="w-ctp-art" data-cluster-art>{{ s }}<span v-if="query.trim()" class="w-ctp-n">{{ counts[s] }}</span></button>
       </div>
       <div class="w-ctp-list" role="listbox">
         <div v-for="(t, i) in results" :key="t.ref" role="option" :aria-selected="i === sel"
           class="w-ctp-opt" :class="{ sel: i === sel, now: isNow(t) }" :data-cluster-opt="t.name"
           @mouseenter="sel = i" @click="pick(t)"><span class="w-ctp-opt-name">{{ t.name }}</span><span
-            v-if="isOwn(t)" class="w-ctp-own">yours</span></div>
+            v-if="isOwn(t)" class="w-ctp-own" title="Your jewel's type" data-cluster-own>•</span></div>
         <div v-if="!results.length" class="w-ctp-none">No {{ tab }} type matches</div>
       </div>
-      <div class="w-ctp-foot"><span>Tab size</span><span>↑↓ pick</span><span>Enter choose</span></div>
+      <div class="w-ctp-foot" data-cluster-keys><span><WKbd keys="Tab" /> size</span><span><WKbd keys="Up" /> <WKbd
+        keys="Down" /> pick</span><span><WKbd keys="Enter" /> choose</span></div>
     </div>
   </div>
 </template>
@@ -33,9 +35,15 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/interfaces'
+import WKbd from '../ui/WKbd.vue'
+import { itemArt } from '../ui/game-icons'
+import { vItemTip } from '../ui/tooltip/item-tip'
 import { CLUSTER_SIZES, applyClusterType, clusterTypes, currentType, enchantRow, matchTypes, ownType, pickedSize, type ClusterPick, type ClusterSize } from './apply'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[], ownSize: ClusterSize }>()
+
+// Each size tab carries its jewel's art (Guy's pick A, jewel polish).
+const ART = Object.fromEntries(CLUSTER_SIZES.map(s => [s, itemArt({ name: `${s} Cluster Jewel` })])) as Record<ClusterSize, string | null>
 
 // The copied jewel's type, and the size searched now. Both are kept with the
 // search (apply.ts), so the picker reads them back if it is drawn again.
@@ -150,20 +158,22 @@ function onKey (e: KeyboardEvent) {
 .w-ctp-tabs { display: flex; border-bottom: 1px solid var(--w-line); }
 .w-ctp-tabs button {
   flex: 1; padding: 3px 0 4px; color: var(--w-dim);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   border-bottom: 1px solid transparent; margin-bottom: -1px;
 }
 .w-ctp-tabs button.on { color: var(--w-gold-hi, var(--w-fg)); border-bottom-color: var(--w-gold); }
 .w-ctp-tabs button.none { opacity: .4; }
+.w-ctp-art { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .w-ctp-n { margin-left: 5px; font-size: .8em; color: var(--w-faint); }
 .w-ctp-list { max-height: 320px; overflow-y: auto; padding: 2px 0; }
 .w-ctp-opt { display: flex; align-items: baseline; gap: 8px; padding: 2px 8px; cursor: pointer; color: var(--w-fg); }
 .w-ctp-opt-name { flex: 1; min-width: 0; }
 .w-ctp-opt.now { color: var(--w-gold-hi, var(--w-fg)); }
 .w-ctp-opt.sel { background: linear-gradient(90deg, rgba(175, 140, 80, .28), rgba(175, 140, 80, .06)); }
-.w-ctp-own { flex: none; font-size: max(var(--w-fs-xs), .8em); color: var(--w-dim); }
+.w-ctp-own { flex: none; color: var(--w-gold-hi, var(--w-gold)); }
 .w-ctp-none { padding: 3px 8px; color: var(--w-dim); font-style: italic; }
 .w-ctp-foot {
-  display: flex; gap: 12px; padding: 3px 8px;
+  display: flex; align-items: center; gap: 12px; padding: 3px 8px;
   border-top: 1px solid var(--w-line);
   font-size: .8em; color: var(--w-dim);
 }
