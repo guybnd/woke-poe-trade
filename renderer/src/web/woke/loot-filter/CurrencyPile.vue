@@ -158,16 +158,24 @@ const placed = computed(() => {
 })
 
 // The label as drawn can come out a few pixels wider than its measured box
-// (font hinting, the label frame): keep each one inside the ground's right edge.
-watch(placed, () => nextTick(() => {
+// (font hinting, the label frame, the font loading late): keep each one inside
+// the ground's right edge, again whenever a label's drawn size changes.
+function keepInside (): void {
   const el = groundEl.value
   if (!el) return
-  const right = el.clientWidth
+  const right = el.getBoundingClientRect().right - 1
   for (const d of el.querySelectorAll<HTMLElement>(':scope > [role="button"]')) {
-    const over = d.offsetLeft + d.offsetWidth - right
-    if (over > 0) d.style.left = `${Math.max(0, d.offsetLeft - over)}px`
+    const over = d.getBoundingClientRect().right - right
+    if (over > 0) d.style.left = `${Math.max(0, d.offsetLeft - Math.ceil(over))}px`
   }
-}), { flush: 'post' })
+}
+const labelRo = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(keepInside)
+watch(placed, () => nextTick(() => {
+  labelRo?.disconnect()
+  for (const d of groundEl.value?.querySelectorAll<HTMLElement>(':scope > [role="button"]') ?? []) labelRo?.observe(d)
+  keepInside()
+}), { flush: 'post', immediate: true })
+onBeforeUnmount(() => labelRo?.disconnect())
 </script>
 
 <style module>
