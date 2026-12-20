@@ -1,0 +1,1 @@
+- Price check: the price check key on empty space (Ctrl+D or Alt+D) now brings your last check back to use, like Alt+D: it stays open when you move the mouse, until you close it or click the game. It used to close on the first mouse move. PoE 1 and PoE 2.
