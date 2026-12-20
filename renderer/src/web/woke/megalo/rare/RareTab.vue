@@ -109,7 +109,7 @@ import { activeGame } from '../../game'
 import { tradeUrl } from '../../search/search'
 import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
 import type { JewelEmotionFile, JewelModFile, RareGame, RareMod, RarePoolId, RareSource } from './pool'
-import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
+import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, META_TAG, tagsFromBuild } from './tags'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
 import { rareStat } from './trade'
@@ -212,8 +212,9 @@ watch([words, litTags, () => state.value.pool, mods], refreshPins, { immediate: 
 const sides = computed(() => (['prefix', 'suffix'] as const).map(gen => {
   const all = visible.value.filter(m => m.gen === gen)
   // While searching, the hits lead; marked mods kept in view sit after them.
+  // Ticked mods lead each side, then the Meta lines, then the rest.
   const hit = new Set(words.value.length ? searchHits.value : [])
-  const rank = (m: RareMod) => (words.value.length && !hit.has(m) ? 10 : 0) + (pinRank.value.get(pk(m)) ?? 2)
+  const rank = (m: RareMod) => (words.value.length && !hit.has(m) ? 10 : 0) + (pinRank.value.get(pk(m)) ?? (m.tags.includes(META_TAG) ? 1.5 : 2))
   const rows = all.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map(x => x.m)
   return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[pk(m)]?.on).length }
 }).filter(s => s.rows.length))

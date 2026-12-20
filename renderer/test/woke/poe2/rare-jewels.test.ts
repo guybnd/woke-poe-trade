@@ -38,7 +38,7 @@ describe('Rare jewels tab, PoE 2', () => {
     expect(effects.length).toBe(2)
     const shown = shownMods(timeLost, ['Physical'])
     for (const m of effects) {
-      expect(m.tags, m.text).not.toContain('Area')
+      expect(m.tags, m.text).toEqual(['Meta'])
       expect(shown, m.text).toContain(m)
       expect(rareStatId(m.text, m.source), m.text).toMatch(/^explicit\.stat_(1060572482|4234573345)$/)
     }
@@ -98,6 +98,17 @@ describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
     expect(rareStatId(str.text, str.source)).toBe('desecrated.stat_734614379')
     // The two normal rolls still search as explicit.
     expect(rareStatId(byWords(all, '#% increased Melee Damage')!.text)).toMatch(/^explicit\./)
+  })
+
+  it('Liquid Emotion lines that change the jewel itself are Meta and always show', () => {
+    for (const w of ['increased Effect of Suffixes', 'increased Effect of Prefixes', '+1 Suffix Modifier allowed', '+1 Prefix Modifier allowed']) {
+      const m = all.find(x => x.source === 'instilled' && x.text.endsWith(w))
+      expect(m, w).toBeTruthy()
+      expect(m!.tags, w).toEqual(['Meta'])
+      expect(shownMods(all, ['Caster']), w).toContain(m)
+    }
+    // Nothing a build wants by its words is Meta.
+    expect(all.filter(m => m.tags.includes('Meta')).every(m => /Effect of|allowed/.test(m.text))).toBe(true)
   })
 
   it('keeps normal rolls apart from the same wording instilled, and keys normal rows as before', () => {
