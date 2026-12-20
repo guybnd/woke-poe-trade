@@ -1023,8 +1023,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 :global([data-woke-art]) .toolsOn { background: rgba(24, 17, 10, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); color: #fff3d6; }
 :global([data-woke-art]) .ic.open::after { display: none; }
 :global([data-woke-art]) .tools { color: #e3c48d; }
-:global([data-woke-art]) .top .ic, :global([data-woke-art]) .cfg { background: none box-shadow: none; }
+:global([data-woke-art]) .top .ic, :global([data-woke-art]) .cfg { background: none; box-shadow: none; }
 :global([data-woke-art]) .top .ic::before, :global([data-woke-art]) .cfg::before { display: none; }
+/* The slot's own edge is a box-shadow, so drag markers and the ghost restate theirs on top. */
+:global([data-woke-art]) .dropBefore { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 0 -3px 0 var(--w-accent); }
+:global([data-woke-art]) .dropAfter { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 0 3px 0 var(--w-accent); }
+:global([data-woke-art]) .flat .dropBefore { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), -3px 0 0 var(--w-accent); }
+:global([data-woke-art]) .flat .dropAfter { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6), 3px 0 0 var(--w-accent); }
+:global([data-woke-art]) .ghost { box-shadow: var(--w-shadow); }
 :global([data-woke-art]) .sep { width: 26px; height: 2px; background: #3d3121; box-shadow: 0 1px 0 #000; }
 :global([data-woke-art]) .flat .sep { width: 2px; height: 26px; }
 .flat .sep { width: 1px; height: 22px; margin: 0 4px; }

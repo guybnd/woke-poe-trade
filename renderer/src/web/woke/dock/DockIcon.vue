@@ -416,10 +416,11 @@ const styles = useCssModule()
   box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);
 }
 :global([data-woke-art]) .withRead .glyph, :global([data-woke-art]) .peek .glyph { background: none; box-shadow: inset -1px 0 0 var(--slot-line); }
-:global([data-woke-art]) .hot.withRead .glyph, :global([data-woke-art]) .hot.peek .glyph { box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); }
+:global([data-woke-art]) .hot.withRead .glyph, :global([data-woke-art]) .hot.peek .glyph,
+:global([data-woke-art]) .glow.withRead .glyph, :global([data-woke-art]) .glow.peek .glyph { box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); }
 :global([data-woke-art]) .twoLine { height: auto; min-height: 32px; }
 :global([data-woke-art]) .twoLine .glyph, :global([data-woke-art]) .readRow { height: 32px; }
-:global([data-woke-art]) .ring { left: -2px; top: -2px; }
+:global([data-woke-art]) .ring { left: -2px; top: -2px; z-index: 1; }
 .led {
   position: absolute;
   bottom: -1px;
