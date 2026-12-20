@@ -5,8 +5,8 @@
       :led="message ? 'error' : paused ? 'warn' : running && !readOnce ? 'on' : null"
       :wm-id="config.wmId" card-width="20rem">
       <template #card>
-        <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
-        <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while another scan runs. It resumes when that stops.</div>
+        <div v-if="message" class="w-warn" :class="$style.cardMsg">{{ message }}</div>
+        <div v-else-if="paused" class="w-dim" :class="$style.cardMsg">Paused while another scan runs. It resumes when that stops.</div>
         <!-- Guy's pick B: a Passive / Always on switch, three steps with the marks legend under step 2. -->
         <div :class="$style.watchRow" data-testid="runeshape-card">
           <div :class="$style.mode" role="group" aria-label="Mode">
@@ -54,7 +54,7 @@
           <WButton size="sm" variant="ghost" data-testid="runeshape-clear" title="Forget these runes. You can undo." @click="resetRun('icon')"><i class="fas fa-redo" /> Clear list</WButton>
           <WKbd v-if="config.resetHotkey" :keys="config.resetHotkey" />
         </div>
-        <div v-else class="w-faint text-xs px-3 pb-2">Empty.</div>
+        <div v-else :class="$style.empty" data-runeshape-empty>Empty.</div>
       </template>
     </DockItem>
     <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="21rem">
@@ -585,21 +585,24 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .modeBtn:hover { color: var(--w-gold-hi); }
 .modeBtn.picked { background: var(--w-head-ground); color: var(--w-gold-hi); box-shadow: inset 0 -2px 0 var(--w-frame-hi); }
 .modeBtn.live { color: var(--w-up); box-shadow: inset 0 -2px 0 var(--w-up); }
-.hint { flex-basis: 100%; min-width: 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
+.hint { flex-basis: 100%; min-width: 0; font-size: var(--w-fs-xs); line-height: 1.35; color: var(--w-dim); }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--w-up); margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 5px var(--w-up); }
-.steps { list-style: none; margin: 6px 0 0; padding: 0 var(--w-pad); display: grid; gap: 6px; font-size: var(--w-fs-sm); }
-.steps li { display: grid; grid-template-columns: 18px minmax(0, 1fr); overflow-wrap: anywhere; gap: 6px; align-items: baseline; }
+.steps { list-style: none; margin: 6px 0 0; padding: 0 var(--w-pad); display: grid; gap: 6px; font-size: var(--w-fs-sm); line-height: 1.35; --n: calc(18px * var(--w-text-scale, 1)); }
+/* The circle sits on the middle of its step's first line. */
+.steps li { display: grid; grid-template-columns: var(--n) minmax(0, 1fr); overflow-wrap: anywhere; gap: 6px; align-items: start; }
 .steps b { color: var(--w-gold-hi); font-weight: 400; }
-.n { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font-size: var(--w-fs-xs); display: grid; place-items: center; }
-.legend { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
+.n { box-sizing: border-box; width: var(--n); height: var(--n); margin-top: calc((1.35 * var(--w-fs-sm) - var(--n)) / 2); border-radius: 50%; border: 1px solid var(--w-frame-hi); color: var(--w-gold); font: 600 var(--w-fs-xs)/1 var(--w-num); display: grid; place-items: center; }
+.legend { display: grid; grid-template-columns: calc(38px * var(--w-text-scale, 1)) minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 5px; padding: 5px 7px; background: var(--w-well); border: 1px solid var(--w-line-soft); font-size: var(--w-fs-xs); color: var(--w-dim); line-height: 1.25; }
 .sw { position: relative; justify-self: center; width: 18px; height: 18px; border-radius: 2px; background: var(--w-panel-2); display: grid; place-items: center; }
 .sw.gold { outline: 2px solid #ffe2a0; box-shadow: 0 0 6px 1px rgba(255, 226, 160, 0.55); }
 .sw.under::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: 2px; height: 2px; background: #6fd36f; border-radius: 1px; }
 .sw.slash { background: rgba(5, 4, 4, 0.62) linear-gradient(to top right, transparent 46%, #ff8a7a 47% 53%, transparent 54%); outline: 1px solid #8a3a30; }
-.lstar { position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17); border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); display: grid; place-items: center; }
+.lstar { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a8743a, #5c3a17); border: 1px solid #c99a5b; color: #ffd76a; font-size: var(--w-fs-xs); display: grid; place-items: center; }
 .lq { font-weight: 700; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .lprice { justify-self: center; white-space: nowrap; overflow-wrap: normal; font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600; color: var(--w-up); border: 1.5px solid var(--w-up); border-radius: 2px; padding: 0 2px; }
-.note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
+.note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); line-height: 1.35; color: var(--w-dim); }
+.cardMsg { padding: 8px var(--w-pad) 0; font-size: var(--w-fs-xs); line-height: 1.35; }
+.empty { padding: 2px var(--w-pad) 8px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .note b { color: var(--w-gold-hi); font-weight: 400; }
 .clearRow { display: flex; align-items: center; gap: 6px; padding: 0 var(--w-pad) 8px; }
 
