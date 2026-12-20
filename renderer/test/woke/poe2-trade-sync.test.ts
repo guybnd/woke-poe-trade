@@ -63,6 +63,18 @@ describe('compare', () => {
     expect(describeReport(r)).toContain('+ fractured.stat_1  # to maximum Life')
   })
 
+  // The Road Warrior's line searched as "The Immortan" (its old internal name)
+  // after trade2 listed it by its shown name; the check said nothing.
+  it('finds uniques searched by a name the site does not list', () => {
+    const items = [...itemLines(), { name: 'Two Bases', refName: 'Old Name', namespace: 'UNIQUE', unique: { base: 'Vest' } }]
+    const r = compare(trade, statLines(), items, ['stat_5'])
+    expect(r.staleNames).toEqual([{ name: 'Two Bases', refName: 'Old Name', base: 'Vest' }])
+    expect(problemCount(r)).toBe(8)
+    expect(describeReport(r)).toContain('- Old Name (Vest): the site lists it as Two Bases')
+    // A unique the site lists by neither name is a retired one, not a stale name.
+    expect(compare(trade, statLines(), [{ name: 'Gone', refName: 'Older', namespace: 'UNIQUE', unique: { base: 'Vest' } }]).staleNames).toEqual([])
+  })
+
   it('apply adds the ids, stats and items', () => {
     const stats = statLines()
     const items = itemLines()

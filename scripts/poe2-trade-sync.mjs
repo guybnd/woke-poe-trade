@@ -110,7 +110,7 @@ export function compare (trade, statLines, itemLines, optionById = []) {
   const optionBases = new Set(trade.stats.filter(([id]) => id.includes('|')).map(([id]) => baseOf(id)))
   const stats = statsOf(statLines)
   const ours = new Set(stats.flatMap(idsOf))
-  const report = { deadIds: [], deadOptions: [], missingIds: [], newStats: [], missingItems: [], unlistedOptionIds: [] }
+  const report = { deadIds: [], deadOptions: [], missingIds: [], newStats: [], missingItems: [], staleNames: [], unlistedOptionIds: [] }
 
   for (const s of stats) {
     for (const id of idsOf(s)) {
@@ -169,6 +169,20 @@ export function compare (trade, statLines, itemLines, optionById = []) {
     report.missingItems.push({ group, name: name ?? type, base: name ? type : null })
   }
 
+  // A unique whose refName (the name an English search sends) isn't the name
+  // it shows, where the site lists it by the shown name and not the refName:
+  // the search finds nothing (The Road Warrior searched as "The Immortan" after
+  // 1.0). The fix is in poe2-item-build.mjs UNIQUE_RENAMES.
+  const listed = new Set(trade.items.filter(([, name]) => name).map(([, name, type]) => `${name}|${type}`))
+  const stale = new Set()
+  for (const i of itemLines) {
+    if (i.namespace !== 'UNIQUE' || i.refName === i.name) continue
+    const key = `${i.refName}|${i.unique?.base}`
+    if (listed.has(key) || !listed.has(`${i.name}|${i.unique?.base}`) || stale.has(key)) continue
+    stale.add(key)
+    report.staleNames.push({ name: i.name, refName: i.refName, base: i.unique?.base })
+  }
+
   // Warnings only: per-option ids a search could send for a kind the site
   // lists no such option of. poe2-trade.ts names these stats' options by id,
   // and the site fails a search on an id it doesn't list. Most are mods no one
@@ -186,7 +200,7 @@ export function compare (trade, statLines, itemLines, optionById = []) {
 }
 
 export const problemCount = r =>
-  r.deadIds.length + r.deadOptions.length + r.missingIds.length + r.newStats.length + r.missingItems.length + (r.missingTags?.length ?? 0)
+  r.deadIds.length + r.deadOptions.length + r.missingIds.length + r.newStats.length + r.missingItems.length + (r.staleNames?.length ?? 0) + (r.missingTags?.length ?? 0)
 
 // Wordings the game's own item copy uses that neither EE2 nor trade2 lists,
 // added to the stat by ref on every apply (a data refresh would drop a hand
@@ -297,6 +311,7 @@ export function describe (r) {
   list('Trade ids missing from a stat we read', r.missingIds.map(m => `+ ${m.id}  ${flat(m.ref)}`))
   list('Trade stats we do not read', r.newStats.map(n => `+ ${n.id}  ${flat(n.text)}`))
   list('Trade items we do not know', r.missingItems.map(i => `+ ${i.group}: ${i.name}${i.base ? ` (${i.base})` : '  (not a unique: add by hand or refresh the data)'}`))
+  if (r.staleNames) list('Uniques we search by a name the site does not list', r.staleNames.map(n => `- ${n.refName} (${n.base}): the site lists it as ${n.name}`))
   if (r.missingTags) list('Exchange entries for an item of ours with no trade tag', r.missingTags.map(t => `+ ${t.group}: ${t.name}  ${t.tag}`))
   if (r.unknownStatic?.length) list('Note, exchange entries we have no item for (not a problem: add with the data refresh)', r.unknownStatic.map(t => `? ${t.group}: ${t.name}  ${t.tag}`))
   if (r.unlistedOptionIds?.length) list('Warning, option ids a search could send that the site does not list', r.unlistedOptionIds.map(u => `? ${u.id}  ${flat(u.text)}`))
