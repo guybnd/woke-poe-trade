@@ -18,7 +18,7 @@
     <div v-if="item" :class="$style.page" @contextmenu.prevent="letGo">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
       <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :opens="opensAt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
-      <div :class="$style.layout">
+      <div :class="$style.layout" :style="config.leftW ? { '--left-w': `max(${LEFT_MIN}px, min(${config.leftW}px, 100% - ${MAIN_MIN}px - 6rem))` } : undefined">
         <!-- The currencies this item takes -->
         <div :class="$style.rail" data-craft-rail>
           <!-- Grades as the game counts them, I / II / III, in the orb's corner;
@@ -231,6 +231,9 @@
             :held="essence?.emotion ? essence.essence : null" :open="!isShut('emo')" :lit="!!essence?.emotion"
             @pick="pickEmotion" @fold="flip('emo')" />
         </div>
+
+        <!-- Drag to give the left side or the lists more room; double-click goes back to the default (Guy, 20 Dec). -->
+        <div :class="[$style.split, dragging && $style.dragging]" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click to reset." data-craft-split @pointerdown="splitDown" @dblclick="config.leftW = null" />
 
         <!-- Every mod there is -->
         <div :class="$style.main">
@@ -1136,6 +1139,38 @@ watch(leftEl, (el) => {
   fit()
 })
 onBeforeUnmount(() => leftFit?.disconnect())
+// The bar between the left side and the lists. The window may be zoomed (UI
+// size), so screen px are turned into the column's own px first.
+const LEFT_MIN = 240
+const MAIN_MIN = 380
+const dragging = ref(false)
+function splitDown (e: PointerEvent) {
+  const el = leftEl.value
+  const layout = el?.parentElement
+  if (!el || !layout || e.button !== 0) return
+  e.preventDefault()
+  const bar = e.currentTarget as HTMLElement
+  bar.setPointerCapture(e.pointerId)
+  dragging.value = true
+  const rect = el.getBoundingClientRect()
+  const scale = rect.width ? el.offsetWidth / rect.width : 1
+  const from = el.offsetWidth
+  const max = Math.max(LEFT_MIN, layout.clientWidth - (el.offsetLeft - layout.offsetLeft) - MAIN_MIN)
+  // By how far the pointer moved, so the bar doesn't jump on the first move.
+  const move = (m: PointerEvent) => {
+    if (!(m.buttons & 1)) return up()
+    props.config.leftW = Math.round(Math.min(max, Math.max(LEFT_MIN, from + (m.clientX - e.clientX) * scale)))
+  }
+  // Lost capture covers the game taking focus mid-drag: pointerup never comes then.
+  const ends = ['pointerup', 'pointercancel', 'lostpointercapture'] as const
+  function up () {
+    dragging.value = false
+    bar.removeEventListener('pointermove', move)
+    for (const t of ends) bar.removeEventListener(t, up)
+  }
+  bar.addEventListener('pointermove', move)
+  for (const t of ends) bar.addEventListener(t, up)
+}
 onBeforeUnmount(() => {
   window.removeEventListener('mousemove', track)
   window.removeEventListener('keydown', escape)
@@ -1822,7 +1857,12 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .stepOn { border-color: var(--w-frame-lit, var(--w-accent)); background: var(--w-chip-on, transparent); box-shadow: 0 0 0 1px var(--w-frame-lit, var(--w-accent)), 0 0 8px rgba(227, 183, 95, 0.35); }
 .stepAfter { opacity: 0.5; }
 /* The left column a little narrower (Guy, 17 Dec): the mod rows get the room. */
-.layout { display: grid; grid-template-columns: auto minmax(18rem, 22rem) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
+.layout { display: grid; grid-template-columns: auto var(--left-w, minmax(18rem, 22rem)) minmax(0, 1fr); gap: var(--w-s3); align-items: start; }
+/* The resize bar sits in the gap left of the lists, the full height of the layout. */
+.layout > .main { grid-row: 1; grid-column: 3; }
+.split { grid-row: 1; grid-column: 3; align-self: stretch; justify-self: start; width: var(--w-s3); margin-left: calc(-1 * var(--w-s3)); cursor: col-resize; touch-action: none; position: relative; z-index: 1; }
+.split::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); border-radius: 1px; background: transparent; transition: background 0.12s; }
+.split:hover::after, .split.dragging::after { background: var(--w-gold, #d9b25a); opacity: 0.6; }
 /* The left column stays put while the mod lists scroll (Guy, 17 Dec, pick A). */
 .left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; position: sticky; top: 0; max-height: var(--left-max, calc(92vh - 9rem)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .log { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }

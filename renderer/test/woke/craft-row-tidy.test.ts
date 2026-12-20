@@ -49,7 +49,7 @@ describe('PoE 2', () => {
     for (const side of ['prefix', 'suffix'] as const) {
       const r = rows(side)
       expect(r.length).toBeGreaterThan(10)
-      expect(listLayout(r)).toEqual({ caret: false, tier: false, tierCh: 2, odds: false })
+      expect(listLayout(r)).toMatchObject({ caret: false, tier: false, odds: false })
       expect(layoutCols(listLayout(r))).toBe('minmax(0, 1fr) auto')
     }
     const pre = rows('prefix')
@@ -69,10 +69,10 @@ describe('PoE 2', () => {
     const l = listLayout(rows('suffix'))
     expect(l.caret).toBe(true)
     expect(l.tier).toBe(true)
-    expect(l.tierCh).toBeGreaterThanOrEqual(5)
-    expect(l.tierCh).toBeLessThanOrEqual(8)
     expect(l.odds).toBe(true)
-    expect(layoutCols(l)).toBe(`1em calc(${l.tierCh}ch + 14px) minmax(0, 1fr) minmax(2.6rem, auto)`)
+    // "T1–T8" in small text (0.85 of the row's ch), the item's own "T2" in its chip, or an essence's icon: no wider than that (Guy, 20 Dec: no gap before the mod).
+    expect(l.tierW).toBe('max(calc(4.25ch + 2px), calc(1.7ch + 14px), 20px)')
+    expect(layoutCols(l)).toBe(`1em ${l.tierW} minmax(0, 1fr) minmax(2.6rem, auto)`)
   })
 
   it('Delirium on a Time-Lost Sapphire: Prefixes, then Suffixes, each weakest first', () => {

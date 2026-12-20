@@ -25,12 +25,11 @@
           :aria-disabled="!x.row.adds.length || undefined"
           @click="x.row.adds.length && emit('pick', x.row)">
           <WIcon :item="x.row.name" size="sm" fallback="fas fa-droplet" title="" />
-          <span v-item-tip="{ name: x.row.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(x.row.name) }}</span>
+          <span :class="$style.who"><span v-item-tip="{ name: x.row.name, delay: 300 }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ short(x.row.name) }}</span><span :class="$style.grade" data-craft-emotion-grade>{{ x.row.grade }}</span></span>
           <span :class="$style.adds">
-            <span v-for="(a, k) in x.adds" :key="k" class="block"><CraftModLine :text="a.text" /><span v-if="k < x.adds.length - 1" :class="$style.or"> or</span></span>
+            <span v-for="(a, k) in x.adds" :key="k" class="block"><CraftModLine :text="a.text" compact /><span v-if="k < x.adds.length - 1" :class="$style.or"> or</span></span>
             <span v-if="!x.adds.length" class="w-dim">nothing</span>
           </span>
-          <span :class="$style.grade" data-craft-emotion-grade>{{ x.row.grade }}</span>
         </button>
       </template>
     </div>
@@ -56,8 +55,9 @@ const emit = defineEmits<{ pick: [EmotionRow], fold: [] }>()
 const groups = computed(() => emotionSides(props.rows))
 // "Ancient Concentrated Liquid Fear" reads "Fear"; its grade is the tag.
 const short = (name: string) => name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '')
-// The name column is as wide as the longest name, so the mod starts right after it.
-const nameCh = computed(() => Math.max(4, ...props.rows.map(r => short(r.name).length)) + 1)
+// The name column is as wide as the longest name or grade (set smaller, under it),
+// so the mod starts right after it.
+const nameCh = computed(() => Math.ceil(Math.max(4, ...props.rows.map(r => Math.max(short(r.name).length, r.grade.length * 0.85)))) + 1)
 </script>
 
 <style module>
@@ -74,12 +74,13 @@ const nameCh = computed(() => Math.max(4, ...props.rows.map(r => short(r.name).l
 .chip { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); font-weight: 700; width: 18px; line-height: 1.4; text-align: center; border-radius: 3px; }
 .chip.prefix { color: #c9a45a; background: rgba(201, 164, 90, 0.14); border: 1px solid rgba(201, 164, 90, 0.55); }
 .chip.suffix { color: #7fb0c9; background: rgba(127, 176, 201, 0.14); border: 1px solid rgba(127, 176, 201, 0.55); }
-.row { display: grid; grid-template-columns: 20px var(--name-w, 6ch) minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
+.row { display: grid; grid-template-columns: 20px var(--name-w, 6ch) minmax(0, 1fr); gap: var(--w-s2); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
 .row img { width: 20px; height: 20px; object-fit: contain; }
 .row:hover:not([aria-disabled]) { background: rgba(255, 255, 255, 0.04); }
 .row[aria-disabled] { cursor: default; }
 .on { background: rgba(80, 140, 70, 0.25); box-shadow: inset 3px 0 0 #6fb060; }
 .dim { opacity: 0.45; }
+.who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .name { color: var(--w-gold-hi, #ffe2a0); min-width: 0; }
 .adds { min-width: 0; }
 .or { font-size: var(--w-fs-xs); color: var(--w-text-faint, #6a6256); }
