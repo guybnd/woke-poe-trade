@@ -48,6 +48,21 @@ describe('PoE 2 1.0 stats', () => {
     expect([lose.value, lose.isNegated, lose.tradeInvert]).toEqual([10, true, true])
   })
 
+  // Guy's Prism of Belief: its one line names a skill, and the skills added
+  // after 1.0 (Shadow Extraction, Blade Vortex, the traps...) were missing
+  // from "# to Level of all # Skills" until the Dec 20 stats rebuild.
+  it('reads and searches a Prism of Belief on a post-1.0 skill (Shadow Extraction)', () => {
+    const item = parseItem(fixture('poe2/PrismOfBelief.txt'))
+    expect(item.info.name).toBe('Prism of Belief')
+    expect(item.unknownModifiers.map(u => u.text)).toEqual([])
+    const { presets, active } = createPresets(item, OPTS)
+    const stats = presets.find(p => p.id === active)!.stats as StatFilter[]
+    const row = stats.find(s => s.text.includes('Level of all'))!
+    expect(row.tradeId?.[0]).toMatch(/^explicit\.stat_/)
+    expect(row.option?.value).toBeDefined()
+    expect(row.roll?.value).toBe(3)
+  })
+
   // Guy's Hinekora's Sight: a line with no number the trade site added after
   // launch. The trade-sync drift test (poe2-trade-sync.test.ts) checks every
   // other trade stat against the saved lists.

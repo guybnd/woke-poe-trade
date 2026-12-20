@@ -571,16 +571,42 @@ function pressEmotion (item: SimItem, emotion: EssenceMod, rnd: Random): PressRe
 }
 
 /** The desecrated mods a veiled mod can be revealed as. */
+/** Every mod the Well can show, flat (each tier of a normal line on its own):
+ *  for "can it show this". Draw from `wellChoices`, not this. */
 export function revealPool (item: SimItem, pool: ModPool, veiled: ItemMod): CraftMod[] {
+  return wellChoices(item, pool, veiled).flat()
+}
+
+/** What the Well of Souls draws its three from, one choice each: every
+ *  desecrated mod of the veiled side and, unless an omen named a lord, the
+ *  item's own mods of that side too (the game offers both). A normal mod is
+ *  one choice whatever its tier: its tiers that fit the item level and the
+ *  bone's level, the one shown drawn by weight. No odds are published between
+ *  the two kinds, so each choice counts as equally likely. */
+export function wellChoices (item: SimItem, pool: ModPool, veiled: ItemMod): CraftMod[][] {
   const veil = veiled.veil
+  const min = veil?.minLevel ?? 0
   const taken = new Set(item.mods.filter(m => m !== veiled && m.mod).flatMap(m => familyParts(m.mod!.family)))
-  return pool.desecrated.filter(d =>
+  const free = (m: CraftMod) => m.gen === veiled.gen && m.level >= min && !familyParts(m.family).some(f => taken.has(f))
+  const out: CraftMod[][] = pool.desecrated
     // No item level check: every armour/weapon desecrated mod is level 65 in the
     // data, yet Gnawed bones are made for items up to 64 (poe2db).
-    d.gen === veiled.gen && d.level >= (veil?.minLevel ?? 0) &&
-    (!veil?.lord || lordOf(d) === veil.lord) &&
-    !familyParts(d.family).some(f => taken.has(f)))
+    .filter(d => free(d) && (!veil?.lord || lordOf(d) === veil.lord))
+    .map(d => [d])
+  if (veil?.lord) return out
+  const lines = new Map<string, CraftMod[]>()
+  for (const m of pool.mods) {
+    if (!free(m) || m.level > item.itemLevel) continue
+    const k = `${m.family}|${template(m.text)}`
+    const had = lines.get(k)
+    if (had) had.push(m); else lines.set(k, [m])
+  }
+  for (const tiers of lines.values()) out.push(tiers.sort((a, b) => a.tier - b.tier))
+  return out
 }
+
+/** Whether a Well choice is one of the item's normal mods (not a desecrated one). */
+export const isNormalChoice = (pool: ModPool, choice: readonly CraftMod[]) => !pool.desecrated.includes(choice[0])
 
 /** The lord a desecrated mod's name says ("Kurgal's", "of Ulaman"); null for the Abyss's own. */
 export function lordOf (mod: CraftMod): Lord | null {
@@ -588,12 +614,23 @@ export function lordOf (mod: CraftMod): Lord | null {
   return m ? m[1] as Lord : null
 }
 
-/** The Well of Souls: three to pick from (fewer if the pool is smaller). Equal odds: the data has no weights. */
-export function drawReveal (choices: CraftMod[], rnd: Random, count = 3): CraftMod[] {
-  const left = [...choices]
+/** The Well of Souls: three to pick from (fewer if the pool is smaller), each
+ *  choice as likely (the data has no weights for them); a normal mod's tier by
+ *  its spawn weight. Takes `wellChoices`, or a flat list (each mod one choice). */
+export function drawReveal (choices: ReadonlyArray<CraftMod | readonly CraftMod[]>, rnd: Random, count = 3): CraftMod[] {
+  const left = choices.map(c => Array.isArray(c) ? c as readonly CraftMod[] : [c as CraftMod]).filter(c => c.length)
   const out: CraftMod[] = []
-  while (out.length < count && left.length) out.push(left.splice(Math.floor(rnd() * left.length), 1)[0])
+  while (out.length < count && left.length) out.push(tierOf(left.splice(Math.floor(rnd() * left.length), 1)[0], rnd))
   return out
+}
+
+function tierOf (tiers: readonly CraftMod[], rnd: Random): CraftMod {
+  if (tiers.length === 1) return tiers[0]
+  const total = tiers.reduce((n, m) => n + (m.weight || 0), 0)
+  if (!total) return tiers[Math.floor(rnd() * tiers.length)]
+  let r = rnd() * total
+  for (const m of tiers) { r -= m.weight || 0; if (r < 0) return m }
+  return tiers[tiers.length - 1]
 }
 
 /** The veiled mod replaced by the one picked at the Well. */

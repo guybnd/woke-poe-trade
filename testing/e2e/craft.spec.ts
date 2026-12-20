@@ -30,6 +30,9 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await expect(win.locator('[data-craft-card]')).toContainText('Doom Shell')
   await expect(win.locator('[data-craft-slots]')).toHaveAttribute('data-craft-slots-text', 'Prefixes 2/3 · Suffixes 1/3')
   await roomy(overlay, win)
+  // PoE 1 has no bones and no Well of Souls.
+  await expect(win.locator('[data-craft-well]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-bones]')).toHaveCount(0)
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
@@ -190,9 +193,39 @@ test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone reveal
   await win.locator('[data-craft-reveal]').click()
   const opts = win.locator('[data-craft-reveal-opt]')
   await expect(opts.first()).toContainText('Kurgal')
+  // One reroll as the game's Abyssal Echoes, then as many more as you like.
+  await win.locator('[data-craft-echo]').click()
+  await win.locator('[data-craft-reroll]').click()
+  await win.locator('[data-craft-reroll]').click()
+  await expect(win.locator('[data-craft-reroll]')).toContainText('(3)')
+  // Kurgal has only two prefixes for a ring, so two show.
+  await expect(opts.first()).toBeVisible()
+  await expect(opts.first()).toContainText('Kurgal')
   await overlay.snap('craft-poe2-well')
   await opts.first().click()
   await expect(win.locator('[data-craft-step]')).toHaveCount(3)
+  await expect(win.locator('[data-craft-card]')).not.toContainText('Unrevealed')
+  await expect(win.locator('[data-craft-last]')).toContainText('Revealed ')
+})
+
+test('Craft, PoE 2: with no lord omen, the Well also offers the item\'s own mods, listed with their chance', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await win.locator('[data-craft-action="bone"]').click()
+  await win.locator('[data-craft-use]').click()
+  await expect(win.locator('[data-craft-card]')).toContainText('Unrevealed Desecrated')
+  // The Desecrated list of that side: the lords' mods, then the item's own (Normal), each with the same chance.
+  const normal = win.locator('[data-craft-bone]', { hasText: 'Normal' })
+  await expect(normal.first()).toBeVisible()
+  await expect(normal.first()).toContainText('%')
+  await win.locator('[data-craft-reveal]').click()
+  const opts = win.locator('[data-craft-reveal-opt]')
+  await expect(opts).toHaveCount(3)
+  // Reroll until a normal mod shows (most of the pool is normal mods, so this is quick).
+  await win.locator('[data-craft-echo]').click()
+  for (let k = 0; k < 30 && !(await opts.filter({ hasText: 'Normal' }).count()); k++) await win.locator('[data-craft-reroll]').click()
+  await expect(opts.filter({ hasText: 'Normal' }).first()).toBeVisible()
+  await overlay.snap('craft-poe2-well-normal')
+  await opts.filter({ hasText: 'Normal' }).first().click()
   await expect(win.locator('[data-craft-card]')).not.toContainText('Unrevealed')
   await expect(win.locator('[data-craft-last]')).toContainText('Revealed ')
 })
