@@ -39,6 +39,16 @@ describe('Net worth: uniques poe.ninja prices by a mod (PoE 1)', () => {
     expect(priceOf(unique('Foulborn Mageblood', 'Heavy Belt', MB_MODS(4)))?.chaos).toBe(67976)
   })
 
+  it('a relic or foil Mageblood keeps its mod lines from the stash and is priced by its count', async () => {
+    const { parseItem } = await import('../../../main/src/woke/personal/stash-parse')
+    const priceOf = ninjaPriceOf()
+    for (const frameType of [9, 10]) {
+      const item = parseItem({ frameType, name: 'Mageblood', typeLine: 'Heavy Belt', implicitMods: ['+30 to Strength'], explicitMods: MB_MODS(5).slice(1) })
+      expect(item?.mods?.length, `frame ${frameType}`).toBe(7)
+      expect(priceOf(item!)?.chaos, `frame ${frameType}`).toBe(553770)
+    }
+  })
+
   it('a Mageblood whose count is unknown is unpriced, not the cheapest count', () => {
     const priceOf = ninjaPriceOf()
     expect(priceOf(unique('Mageblood', 'Heavy Belt'))).toBeNull()
