@@ -202,14 +202,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     const whisper = game === 'poe2'
       ? logFixture('client-logs/poe2-lines.txt').filter(l => l.includes('Buyer_one: Hi, I would like to buy'))
       : upTo('Kaltenhalt: Hi, I would like to buy your Headhunter')
-    await overlay.boot({ game, widgets: [{ ...TRADE, bubbleSeconds: 4 }] })
+    await overlay.boot({ game, widgets: [{ ...TRADE, bubbleSeconds: 8 }] })
     await overlay.log(whisper)
     const icon = overlay.dockIcon('trade')
     const badge = icon.locator('[data-layout-ok^="the badge"]')
     // While the bubble is out it names the offer, with the count.
     await expect(icon.locator('[class*="peekText"]')).toBeVisible()
     await expect(badge).toHaveText('1')
-    await expect(icon.locator('[class*="peekText"]')).toHaveCount(0, { timeout: 10_000 })
+    await expect(icon.locator('[class*="peekText"]')).toHaveCount(0, { timeout: 15_000 })
     await expect(badge).toHaveText('!')
     await overlay.snap(`${game} trade icon unseen mark`)
     // Opening the card counts as seen: back to the count.

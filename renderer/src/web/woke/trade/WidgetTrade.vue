@@ -307,7 +307,8 @@ function handle (line: string, live: boolean) {
 
 function announce (o: Offer) {
   if (o.dir !== 'sell') return
-  unseen.value = [...unseen.value, o.id]
+  // Arriving in the open card or Trades panel, you see it come in.
+  if (!cardOpen.value && !panelOnOffers.value) unseen.value = [...unseen.value, o.id]
   if (props.config.ping !== false) ping()
   touched()
   showBubble(o)
@@ -354,6 +355,11 @@ function touched () {
 }
 // The offer it names is closed: the next one takes over, or it ends.
 watch(() => shown.value.filter(o => !o.closed && o.dir === 'sell').map(o => o.id).join(), () => {
+  // Closed offers are dealt with: a reopened one doesn't bring its "!" back.
+  if (unseen.value.length) {
+    const openIds = new Set(shown.value.filter(o => !o.closed).map(o => o.id))
+    if (unseen.value.some(u => !openIds.has(u))) unseen.value = unseen.value.filter(u => openIds.has(u))
+  }
   const id = bubbleId.value
   if (!id) return
   const open = shown.value.filter(o => !o.closed && o.dir === 'sell')
@@ -392,8 +398,9 @@ function restoreFromTail (tail: LogTail) {
   }
   prune(book, Date.now())
   // Offers open since before a restart: no ping, but the bubble shows for them
-  // too (until none are open, or for the bubble time).
-  if (!bubbleId.value) {
+  // too (until none are open, or for the bubble time). A later read (Client.txt
+  // found later, another install) doesn't bring back a bubble that timed out.
+  if (!bubbleId.value && (!replayed || bubbleSeconds.value <= 0)) {
     const open = shown.value.find(o => !o.closed && o.dir === 'sell')
     if (open) {
       showBubble(open)
@@ -604,7 +611,8 @@ function onCard (open: boolean) {
   }
 }
 // The Trades panel open on its offers shows them too.
-watch(() => wm.active.value && props.config.wmWants === 'show' && props.config.tab === 'offers' && unseen.value.length > 0, (on) => { if (on) markSeen() })
+const panelOnOffers = computed(() => wm.active.value && props.config.wmWants === 'show' && props.config.tab === 'offers')
+watch(() => panelOnOffers.value && unseen.value.length > 0, (on) => { if (on) markSeen() })
 
 onUnmounted(() => {
   unmounted = true
