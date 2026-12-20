@@ -1,1 +1,0 @@
-- PoE 2 look: framed buttons show their whole frame again; the left end no longer looks cut off.

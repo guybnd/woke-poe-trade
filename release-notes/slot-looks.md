@@ -1,1 +1,0 @@
-- Icon row and toolbar: slots are smoked so the game shows through, with a bronze outline, and a readout like Reload shares one plate with its icon.

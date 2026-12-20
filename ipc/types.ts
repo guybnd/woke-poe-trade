@@ -84,6 +84,7 @@ export type IpcEvent =
   IpcFocusGame |
   IpcHideExclusiveWidget |
   IpcTrackArea |
+  IpcStopTrackArea |
   // events used by any type of Client:
   IpcSaveConfig |
   IpcUpdaterState |
@@ -129,6 +130,10 @@ type IpcFocusGame =
 
 type IpcHideExclusiveWidget =
   Event<'MAIN->OVERLAY::hide-exclusive-widget'>
+
+// woke: the window no longer follows the mouse (a reopened check, PriceCheckWindow.vue).
+type IpcStopTrackArea =
+  Event<'OVERLAY->MAIN::stop-track-area'>
 
 type IpcTrackArea =
   Event<'OVERLAY->MAIN::track-area', {

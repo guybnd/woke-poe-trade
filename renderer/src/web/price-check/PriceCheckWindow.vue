@@ -514,9 +514,15 @@ export default defineComponent({
       // The small card's spot is gone with the mouse: it comes back as the window.
       instant.value = null
       wm.show(props.config.wmId)
-      // Tracked from where the key was pressed, not the old item: the window
-      // goes once the mouse leaves it, as after any check.
-      if (Host.isElectron && !pinned.value) trackWindowArea(e.position ?? checkPosition.value)
+      // It comes back to be used, as the locked key's check (Alt+D): the overlay
+      // takes the mouse and the window stays until closed or the game is clicked.
+      // Tracked like a quick check, any mouse move closed it (Guy, 20 Dec).
+      advancedCheck.value = true
+      // The last check's tracking is stopped first, or it closes this one on the next move.
+      if (Host.isElectron && !pinned.value) {
+        Host.sendEvent({ name: 'OVERLAY->MAIN::stop-track-area', payload: undefined })
+        Host.sendEvent({ name: 'OVERLAY->MAIN::woke-open-overlay', payload: undefined })
+      }
     })
     // The optional pin key: pins or unpins the window, and brings the last check back pinned.
     MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {

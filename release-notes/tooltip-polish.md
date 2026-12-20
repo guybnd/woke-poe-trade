@@ -1,1 +1,0 @@
-- Tooltips: drag a pinned (Alt) tooltip by its name to keep it on screen beside others (Esc or its X closes it); PoE 2 unique tooltips now show their attribute requirements; essence and rune lines line up in a table, gear tags centred and text left-aligned.

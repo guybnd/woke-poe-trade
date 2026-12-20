@@ -1,1 +1,0 @@
-- Trades: the offer bubble on the toolbar now goes after a minute instead of staying until you dismiss it; an offer you haven't looked at leaves a ! on the trade icon until you open it. The old behaviour is still in Settings > Trades.

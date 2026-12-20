@@ -1,1 +1,0 @@
-- Loot filter: Gold's Small step can be turned on again at Very strict and up (its switch on the Gold ruler did nothing there).
