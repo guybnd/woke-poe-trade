@@ -20,9 +20,9 @@ describe('compare kept tooltips', () => {
   })
 
   it('pairs on drop, splits when either moves away, and a closed one frees its pair', () => {
-    parkTip(entry('A'), { left: 0, top: 0 }, false)
-    parkTip(entry('B'), { left: 300, top: 0 }, false)
-    parkTip(entry('C'), { left: 600, top: 0 }, false)
+    parkTip(entry('A'), { left: 0, top: 0 }, 1)
+    parkTip(entry('B'), { left: 300, top: 0 }, 1)
+    parkTip(entry('C'), { left: 600, top: 0 }, 1)
     const [a, b, c] = ids()
     pairParked(b, a, { left: 200, top: 0 })
     expect(parkedTips.value.find(p => p.id === a)?.pair).toBe(b)
@@ -39,16 +39,16 @@ describe('compare kept tooltips', () => {
   })
 
   it('a kept one pushed out by the limit of 6 frees its pair', () => {
-    for (let i = 0; i < 6; i++) parkTip(entry(`T${i}`), { left: i * 10, top: 0 }, false)
+    for (let i = 0; i < 6; i++) parkTip(entry(`T${i}`), { left: i * 10, top: 0 }, 1)
     const [first, second] = ids()
     pairParked(second, first, { left: 0, top: 0 })
-    parkTip(entry('T6'), { left: 0, top: 0 }, false)
+    parkTip(entry('T6'), { left: 0, top: 0 }, 1)
     expect(ids()).not.toContain(first)
     expect(parkedTips.value.find(p => p.id === second)?.pair).toBeUndefined()
   })
 
   it('marks one to stay over the game', () => {
-    parkTip(entry('A'), { left: 0, top: 0 }, false)
+    parkTip(entry('A'), { left: 0, top: 0 }, 1)
     const [a] = ids()
     setParkedOverGame(a, true)
     expect(parkedTips.value[0].overGame).toBe(true)
