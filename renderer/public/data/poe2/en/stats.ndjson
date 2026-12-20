@@ -3218,7 +3218,7 @@
 {"ref":"Grants Moderate Bastion Affinity","better":1,"matchers":[{"string":"Grants Moderate Bastion Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|42"]}}}
 {"ref":"Grants Moderate Order Affinity","better":1,"matchers":[{"string":"Grants Moderate Order Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|54"]}}}
 {"ref":"Grants Moderate Vigour Affinity","better":1,"matchers":[{"string":"Grants Moderate Vigour Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|39"]}}}
-{"ref":"Forgemark (Armour)","better":1,"matchers":[{"string":"Forgemark (Armour)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|4"]}}}
+{"ref":"Forgemark (Armour)","better":1,"matchers":[{"string":"Forgemark (Armour)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|4"],"fractured":["fractured.forgemarked|4"]}}}
 {"ref":"Bloodmarked by Eldra","better":1,"matchers":[{"string":"Bloodmarked by Eldra"}],"trade":{"ids":{"explicit":["explicit.forgemarked|12"],"fractured":["fractured.forgemarked|12"]}}}
 {"ref":"Grants Moderate Bewitchment Affinity","better":1,"matchers":[{"string":"Grants Moderate Bewitchment Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|57"]}}}
 {"ref":"Grants Greater Influence Affinity","better":1,"matchers":[{"string":"Grants Greater Influence Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|14"]}}}
