@@ -3,16 +3,20 @@
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>
-      <ForbiddenWindow v-if="tab === 'forbidden' && forbidden" :config="forbidden" :shown="shown" :anchor="panelEl" />
+      <!-- One build strip for every tab; the Forbidden tab teleports its own in (it has Pick a class). -->
+      <template #toolbar>
+        <div id="jewel-strip-host" :class="$style.host">
+          <BuildStrip v-if="tab !== 'forbidden'" :options="sourceOptions" :model-value="poe2 ? 'none' : config.source" :name="source.name" :sub="source.sub" :problem="source.problem"
+            :fix="source.problem ? 'Open PoB builds' : undefined" @update:model-value="setSource($event as BuildSourceId)" @fix="openPob">
+            <WButton v-if="otherPath" size="sm" variant="ghost" title="Score against the PoB build other windows use" @click="useActive">Use the build in use</WButton>
+          </BuildStrip>
+        </div>
+      </template>
+      <ForbiddenWindow v-if="tab === 'forbidden' && forbidden" :config="forbidden" :shown="shown" :anchor="panelEl" :set-shared-source="setSharedSource" :use-active="useActive" />
       <PaleTab v-else-if="tab === 'pale'" :config="config" :shown="shown" :anchor="panelEl" />
       <RareTab v-else-if="tab === 'rare'" :config="config" :shown="shown" :anchor="panelEl" :build-tags="found.found" :build-key="source.key" :build-label="source.label" />
       <div v-else :class="$style.wrap" data-qa="megalo">
-        <!-- Where the build comes from -->
-        <div :class="$style.row">
-          <WSegmented v-if="!poe2" v-model="config.source" :options="SOURCES" />
-          <span :class="$style.dim" class="w-trunc" data-qa="megalo-source" :title="sourceLine">{{ sourceLine }}</span>
-          <WButton v-if="otherPath" size="sm" variant="ghost" title="Score against the PoB build other windows use" @click="useActive">Use the build in use</WButton>
-        </div>
+        <span class="sr-only" data-qa="megalo-source">{{ source.label }}</span>
 
         <!-- The build's tags -->
         <section :class="$style.sec">
@@ -21,14 +25,14 @@
             <WInfo v-if="poe2" text="Pick the tags your build uses: each notable is scored by the ones it fits.
 - Click a tag to drop it, or add any tag below.
 - With **Minions** picked, minion lines count in full and your own damage lines count less." />
-            <WInfo v-else text="Tags found in your build by itself are marked **•**. Main skill tags count most.
+            <WInfo v-else text="Tags found in your build by itself have the gold **•**; the crown marks your main skill's tags, which count most.
 - Click a tag to drop it, or add any tag below.
 - Your changes stay with this build." />
-            <WButton size="sm" variant="ghost" :class="$style.end" data-qa="megalo-add-tags" @click="browse = !browse">{{ browse ? 'Done' : '+ Add tags' }}</WButton>
+            <WButton size="sm" variant="ghost" :icon="browse ? 'fas fa-check' : 'fas fa-plus'" :class="$style.end" data-qa="megalo-add-tags" @click="browse = !browse">{{ browse ? 'Done' : 'Tags' }}</WButton>
           </div>
           <div :class="$style.chips">
-            <WChip v-for="t in activeTags" :key="t.id" clickable active :title="t.found ? 'Found in your build. Click to drop it.' : 'Added by you. Click to remove it.'"
-              data-qa="megalo-tag" @click="toggleTag(t.id)">{{ t.id }}<span v-if="t.found" :class="$style.dot">•</span><span v-if="t.main" :class="$style.main">main</span></WChip>
+            <JewelTagChip v-for="t in activeTags" :id="t.id" :key="t.id" on :found="t.found" :main="t.main"
+              :title="t.found ? 'Found in your build. Click to drop it.' : 'Added by you. Click to remove it.'" data-qa="megalo-tag" @click="toggleTag(t.id)" />
             <span v-if="!activeTags.length" :class="$style.dim">No tags yet. Add the ones your build uses.</span>
           </div>
           <div v-if="browse" :class="$style.browse" data-qa="megalo-browser">
@@ -36,9 +40,7 @@
             <div v-for="g in tagGroups" :key="g.group" :class="$style.tgroup">
               <span :class="$style.glabel">{{ g.group }}</span>
               <div :class="$style.chips">
-                <WChip v-for="t in g.tags" :key="t.id" clickable :active="weights.has(t.id)" @click="toggleTag(t.id)">
-                  {{ t.id }}<span :class="$style.n">{{ t.count }}</span>
-                </WChip>
+                <JewelTagChip v-for="t in g.tags" :id="t.id" :key="t.id" :on="weights.has(t.id)" :count="t.count" @click="toggleTag(t.id)" />
               </div>
             </div>
             <WNoMatch v-if="!tagGroups.length && String(tagQuery).trim()" :query="String(tagQuery)" @clear="tagQuery = ''" />
@@ -46,7 +48,7 @@
           </div>
         </section>
 
-        <!-- Notables, grouped by the build tag they fit best -->
+        <!-- Notables, grouped by the build tag they fit best: two columns of rows -->
         <section :class="$style.sec">
           <div :class="$style.head">
             <span>Notables</span>
@@ -56,21 +58,26 @@
 - Hover a notable to see what it does." />
             <WSearchField v-model="filter" :class="$style.end" :style="{ width: '11rem' }" things="notables or tags" data-qa="megalo-filter" />
           </div>
-          <div v-if="!pool.length" :class="$style.dim">The notable list loads when the window opens…</div>
-          <div v-for="g in shownGroups" :key="g.tag" :class="$style.ngroup">
-            <span :class="$style.glabel">{{ g.tag }}</span>
-            <div :class="$style.chips">
-              <!-- The WChip look (.w-chip); a click steps Want → Must → off. -->
-              <span v-for="r in g.rows" :key="r.name" class="w-chip" :class="[$style.nchip, { on: isOn(r.name), [$style.must]: isMust(r.name) }]" data-qa="megalo-notable"
+          <JewelLoad v-if="!pool.length" qa="megalo-list" :failed="loadFailed" :rows="8" @retry="retryPool">
+            <WButton v-if="!poe2" size="sm" variant="ghost" data-qa="megalo-open-pob" @click="openPob">Open PoB builds</WButton>
+          </JewelLoad>
+          <div v-for="g in shownGroups" :key="g.tag" :class="$style.ngroup" data-qa="megalo-group">
+            <div :class="$style.ghead">
+              <i class="fas" :class="[tagLook(g.tag).icon]" :style="{ color: tagLook(g.tag).colour }" aria-hidden="true" />
+              <span>{{ g.tag }}</span><span :class="$style.gn">{{ g.rows.length }}</span>
+            </div>
+            <div :class="$style.ncols">
+              <div v-for="r in g.rows" :key="r.name" :class="[$style.nrow, { [$style.on]: isOn(r.name) }]" data-qa="megalo-notable"
                 role="checkbox" :aria-checked="isMust(r.name) ? 'true' : isOn(r.name) ? 'mixed' : 'false'" :data-state="isMust(r.name) ? 'must' : isOn(r.name) ? 'want' : 'off'" tabindex="0"
-                v-mod-tip="notableTip(r)" @click="cycle(r.name)" @keydown.enter.space.prevent="cycle(r.name)">
-                <i v-if="isMust(r.name)" class="fas fa-lock" :class="$style.lock" title="Must have: every result has it" />
-                <span>{{ r.name }}</span>
+                @click="cycle(r.name)" @keydown.enter.space.prevent="cycle(r.name)">
+                <span :class="[$style.box, { [$style.boxOn]: isOn(r.name) }]" aria-hidden="true"><i v-if="isMust(r.name)" class="fas fa-lock" :class="$style.lock" /></span>
+                <span v-mod-tip="notableTip(r)" :class="$style.nname">{{ r.name }}</span>
+                <span :class="$style.ntags" aria-hidden="true"><i v-for="t in r.matched.slice(0, 2)" :key="t" class="fas" :class="[tagLook(t).icon]" :style="{ color: tagLook(t).colour }" /></span>
                 <input :class="[$style.wt, { [$style.edited]: edited(r.name) }]" type="number" min="0" max="100" step="5"
                   :value="weightOf(r)" :aria-label="`Weight for ${r.name}`" data-qa="megalo-weight"
                   @click.stop @keydown.stop @change="setWeight(r, ($event.target as HTMLInputElement).value)">
-                <button v-if="edited(r.name)" :class="$style.reset" :title="`Back to the suggested ${r.weight}`" @click.stop="resetWeight(r.name)">↺</button>
-              </span>
+                <span :class="$style.rslot"><button v-if="edited(r.name)" type="button" :class="$style.reset" :title="`Back to the suggested ${r.weight}`" @click.stop="resetWeight(r.name)"><i class="fas fa-rotate-left" aria-hidden="true" /></button></span>
+              </div>
             </div>
           </div>
           <WButton v-if="otherRows.length" size="sm" variant="ghost" :class="$style.more" @click="showOther = !showOther">
@@ -82,26 +89,16 @@
         </section>
 
         <!-- The search -->
-        <div :class="$style.foot">
-          <WSegmented v-model="config.mode" :options="MODES" />
-          <template v-if="config.mode === 'count'">
-            <span :class="$style.dim">Need</span>
-            <WSegmented :model-value="String(config.need)" :options="NEEDS" @update:model-value="config.need = Number($event)" />
-            <span :class="$style.dim">of {{ ticked.length }}</span>
-          </template>
-          <template v-else>
-            <span :class="$style.dim">Min total</span>
+        <JewelFoot qa="megalo" :rule="rule" :tip="summary" :warn="ticked.length > MAX_TRADE_FILTERS ? `Only the top ${MAX_TRADE_FILTERS} go in: the trade site takes no more.` : null" :max-div="config.maxDiv" :clearable="ticked.length > 0" :can-search="ticked.length > 0"
+          :get-link="searchLink" :suggest-name="saveName" @update:max-div="config.maxDiv = $event" @clear="clearPicks" @search="search">
+          <WSegmented v-model="config.mode" :options="MODES" data-qa="megalo-mode" />
+          <WSegmented v-if="config.mode === 'count'" :model-value="String(config.need)" :options="NEEDS" title="How many of the ticked notables a jewel needs" data-qa="megalo-need" @update:model-value="config.need = Number($event)" />
+          <label v-else :class="$style.minw" title="The lowest total weight of the ticked notables a jewel has">
+            <i class="fas fa-weight-hanging" aria-hidden="true" />
             <input :class="$style.num" type="number" min="0" step="10" :placeholder="String(minSuggested)" :value="config.minWeight ?? ''"
               aria-label="Minimum total weight" data-qa="megalo-min" @keydown.stop @change="setMin(($event.target as HTMLInputElement).value)">
-          </template>
-          <span :class="$style.dim">max</span>
-          <input :class="$style.num" type="number" min="0" step="0.5" placeholder="any" :value="config.maxDiv ?? ''"
-            aria-label="Highest price in divines" data-qa="megalo-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
-          <span :class="$style.dim">div</span>
-          <span v-if="!poe2" :class="$style.end" data-qa="megalo-save"><SaveSearchButton :get-link="searchLink" :suggest-name="saveName" /></span>
-          <WButton size="sm" variant="primary" :class="{ [$style.end]: poe2 }" data-qa="megalo-search" :disabled="!ticked.length" @click="search">Search</WButton>
-        </div>
-        <div :class="$style.dim" data-qa="megalo-summary">{{ summary }}</div>
+          </label>
+        </JewelFoot>
       </div>
     </WPanel>
 </template>
@@ -112,19 +109,26 @@ import { nextNotableState } from './cycle'
 // forbidden/ForbiddenWindow.vue, Pale Sovereign pale/PaleTab.vue). This file is
 // the Megalomaniac tab: reads your build's tags, scores every notable
 // Megalomaniac can roll, and searches trade for jewels with the ones you tick.
-import { computed, defineAsyncComponent, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, shallowRef, watch } from 'vue'
+import type { WidgetManager } from '@/web/overlay/interfaces'
 import { STAT_BY_REF_V2, ITEM_BY_REF } from '@/assets/data'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WChip, WField, WInfo, WPanel, WSegmented, WTabs, itemArt, toast } from '../ui'
+import { WButton, WField, WInfo, WPanel, WSegmented, WTabs, itemArt, toast } from '../ui'
+import { showWithOverlay } from '../dock/dock'
+import BuildStrip from './BuildStrip.vue'
+import type { SourceOption } from './BuildStrip.vue'
+import JewelFoot from './JewelFoot.vue'
+import JewelLoad from './JewelLoad.vue'
+import JewelTagChip from './JewelTagChip.vue'
+import { tagLook } from './rare/tags'
 import { vModTip } from '../ui/tooltip/mod-line-tip'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import type { ModLine } from '../ui/tooltip/mod-line-tip'
 import { tradeUrl } from '../search/search'
 import { priceCheckTradeStatus } from '../shared/trade-status'
-import SaveSearchButton from '../trade-searches/SaveSearchButton.vue'
 import { useActiveBuild } from '../pob-builds/active'
 import { character } from '../pob-builds/character'
 import { mainGroupOf } from '../pob-builds/build-model'
@@ -137,7 +141,8 @@ import { MAX_TRADE_FILTERS, MEGALO_BASE, MEGALO_NAME, POE1_TAG_SET, buildTags, d
 import type { BuildSource, FoundTags, Notable, Scored, TagEdits, TagSet } from './score'
 import { activeGame } from '../game'
 import { buildKey, jewelTabs } from './widget'
-import type { JewelTab, MegaloWidget, NotablePick } from './widget'
+import type { JewelTab, MegaloSource, MegaloWidget, NotablePick } from './widget'
+import type { ForbiddenSource } from '../forbidden/widget'
 import { forbiddenConfig } from '../forbidden/open'
 import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
@@ -152,8 +157,9 @@ const RareTab = defineAsyncComponent(() => import('./rare/RareTab.vue'))
 const props = defineProps<{ config: MegaloWidget }>()
 const config = props.config
 
-const SOURCES = [{ value: 'pob', label: 'PoB build' }, { value: 'character', label: 'Character' }, { value: 'none', label: 'Tags only' }]
-const MODES = [{ value: 'count', label: 'Count' }, { value: 'weight', label: 'Weighted sum' }]
+type BuildSourceId = MegaloSource
+const SOURCES: SourceOption[] = [{ value: 'pob', label: 'PoB build', icon: 'fa-file-lines' }, { value: 'character', label: 'Character', icon: 'fa-user' }, { value: 'none', label: 'Tags only', icon: 'fa-tags' }]
+const MODES = [{ value: 'count', label: 'Count' }, { value: 'weight', label: 'Weight' }]
 const NEEDS = [{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]
 
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
@@ -194,12 +200,16 @@ let poe2Mod: typeof import('./poe2/pool') | null = null
 // ---- the notable list ----
 const pool = shallowRef<Notable[]>([])
 const unknown = shallowRef(0)
+// Why the list didn't read (the tab shows it with Try again), or null.
+const loadFailed = shallowRef<string | null>(null)
+function retryPool () { loaded = false; loadFailed.value = null; loadPool().catch(() => {}) }
 let loaded = false
 let loadedFor: 'poe1' | 'poe2' | null = null
 async function loadPool () {
   if (loaded && loadedFor === activeGame.value) return
   loaded = true
   loadedFor = activeGame.value
+  loadFailed.value = null
   if (loadedFor === 'poe2') { await loadPoe2(); return }
   tagSet.value = POE1_TAG_SET
   try {
@@ -210,9 +220,9 @@ async function loadPool () {
     unknown.value = all.length - pool.value.length
   } catch { /* No tree data yet: the list says it's loading. */ }
   if (!pool.value.length) {
-    // Tried again the next time the window opens (the toast says how to fix it).
+    // Tried again the next time the window opens, or from Try again.
     loaded = false
-    toast("Couldn't read the notable list. Open the PoB builds window once to download the tree data.", { anchor: panel.value?.el })
+    loadFailed.value = "Couldn't read the notable list: the passive tree isn't downloaded yet. Open PoB builds once to get it."
   }
 }
 async function loadPoe2 () {
@@ -228,7 +238,7 @@ async function loadPoe2 () {
   } catch (e) { console.warn('[megalo] PoE 2 notables did not load', e) }
   if (!pool.value.length && loadedFor === 'poe2') {
     loaded = false
-    toast("Couldn't read PoE 2's passive tree. Close the window and open it again to retry.", { anchor: panel.value?.el })
+    loadFailed.value = "Couldn't read PoE 2's passive tree."
   }
 }
 watch([() => config.wmWants, activeGame, tab], ([w, , t]) => { if (w === 'show' && t === 'megalo') loadPool().catch(() => {}) }, { immediate: true })
@@ -262,32 +272,65 @@ watch([otherPath, shown], async ([path, open], old) => {
     if (read === otherRead) { other.value = null; otherFailed.value = true }
   }
 }, { immediate: true })
-function useActive () { config.pobPath = null }
+function useActive () { config.pobPath = null; forbiddenConfig().pobPath = null }
 
-const source = computed<{ key: string, label: string, build: BuildSource | null }>(() => {
+// ---- the build strip ----
+const sourceOptions = computed<SourceOption[]>(() => poe2.value ? [SOURCES[2]] : SOURCES)
+// PoB build and Character are the window's (Guy's pick: one build for every
+// tab): the Forbidden tab follows them, unless it's on Pick a class.
+function setSource (v: BuildSourceId) {
+  if (poe2.value) return
+  config.source = v
+  const f = forbiddenConfig()
+  if (v !== 'none' && f.source !== 'class') f.source = v
+}
+// The Forbidden tab's own strip: Pick a class stays its own.
+function setSharedSource (v: ForbiddenSource) {
+  const f = forbiddenConfig()
+  f.source = v
+  if (v !== 'class') config.source = v
+}
+const wm = inject<WidgetManager | undefined>('wm', undefined)
+function openPob () {
+  const pob = AppConfig().widgets.find(w => w.wmType === POB_BUILDS_TYPE)
+  if (!wm || !pob) return
+  showWithOverlay(wm, pob.wmId)
+  wm.bringToTop(pob.wmId)
+}
+
+interface Source { key: string, label: string, build: BuildSource | null, name?: string, sub?: string, problem?: string }
+const source = computed<Source>(() => {
   if (poe2.value) return { key: 'poe2:none', label: 'Pick the tags your PoE 2 build uses.', build: null }
   if (config.source === 'pob') {
     const path = otherPath.value ?? active.relPath.value
     const d = otherPath.value ? other.value : active.details.value
     const name = path?.replace(/\.xml$/i, '')
-    if (!path) return { key: WAITING, label: 'No PoB build in use. Pick one in PoB builds.', build: null }
-    if (!d) return { key: WAITING, label: otherPath.value && otherFailed.value ? `Couldn't read ${name}. It may have moved.` : `Reading ${name}…`, build: null }
+    if (!path) return { key: WAITING, label: 'No PoB build in use. Pick one in PoB builds.', problem: 'No PoB build in use', build: null }
+    if (!d) {
+      return otherPath.value && otherFailed.value
+        ? { key: WAITING, label: `Couldn't read ${name}. It may have moved.`, problem: `Couldn't read ${name}. It may have moved.`, build: null }
+        : { key: WAITING, label: `Reading ${name}…`, name, sub: 'reading…', build: null }
+    }
     const main = mainGroupOf(d.skills)
     const gems = d.skills.filter(g => g.enabled).flatMap(g => g.gems.filter(x => x.enabled).map(x => x.name))
     return {
       key: buildKey('pob', path),
       label: `${path.replace(/\.xml$/i, '')}${d.mainSkill ? ` · ${d.mainSkill}` : ''}`,
+      name,
+      sub: d.mainSkill || undefined,
       build: { mainGems: main?.gems.filter(x => x.enabled).map(x => x.name) ?? [], gems, stats: d.stats }
     }
   }
   if (config.source === 'character') {
     const c = character.value
-    if (!c) return { key: WAITING, label: 'No character read yet. Read it in PoB builds › Character.', build: null }
+    if (!c) return { key: WAITING, label: 'No character read yet. Read it in PoB builds › Character.', problem: 'No character read yet', build: null }
     const groups = c.gems.filter(g => g.gems.length)
     const main = [...groups].sort((a, b) => b.gems.length - a.gems.length)[0]
     return {
       key: buildKey('character', c.character.name),
       label: `${c.character.name} · level ${c.character.level ?? '?'} ${c.character.class}`,
+      name: c.character.name,
+      sub: `level ${c.character.level ?? '?'} ${c.character.class}`,
       build: { mainGems: main?.gems.map(g => g.name) ?? [], gems: groups.flatMap(g => g.gems.map(x => x.name)) }
     }
   }
@@ -411,8 +454,28 @@ const minSuggested = computed(() => suggestedMinWeight(ticked.value.map(weightOf
 const minWeight = computed(() => config.minWeight ?? minSuggested.value)
 
 function setMin (raw: string) { config.minWeight = raw.trim() === '' ? null : Math.max(0, Math.round(Number(raw) || 0)) }
-function setMax (raw: string) { const v = Number(raw); config.maxDiv = raw.trim() === '' || !(v > 0) ? null : v }
 
+// The rule as one chip: must-haves, then "1 of 6" (Count) or "180+" (Weighted sum).
+const rule = computed(() => {
+  const n = ticked.value.length
+  if (!n) return null
+  const must = mustCount.value
+  if (config.mode === 'count') {
+    const need = Math.min(config.need, n)
+    const left = Math.min(Math.max(0, need - must), n - must)
+    if (must === n) return { must, text: 'all' }
+    // Only the must-haves are needed: the lock alone.
+    return { must, text: must && !left ? '' : `${must ? left : need} of ${n - must}` }
+  }
+  return { must, text: `${minWeight.value}+ weight` }
+})
+// Every ticked notable off, the suggested ones too; weights you set stay.
+function clearPicks () {
+  if (waiting.value) return
+  const mine = { ...picks.value }
+  for (const r of ticked.value) mine[r.name] = { ...mine[r.name], on: false, must: undefined }
+  config.picks = { ...config.picks, [source.value.key]: mine }
+}
 const summary = computed(() => {
   const n = ticked.value.length
   if (!n) return 'Tick at least one notable to search.'
@@ -477,40 +540,54 @@ function saveName (): string {
   return `Megalomaniac: ${head} (${rule})`
 }
 
-const sourceLine = computed(() => source.value.label)
 </script>
 
 <style module>
+.host { display: grid; flex: 1 1 auto; min-width: 0; }
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: var(--w-fs-sm); }
-.row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sec { display: grid; gap: 5px; }
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.dot { color: var(--w-gold-hi); margin-left: 2px; }
-.main { color: var(--w-gold-hi); font-size: 0.85em; margin-left: 4px; }
-.n { color: var(--w-gold); margin-left: 4px; font-size: 0.9em; }
 .browse { display: grid; gap: 6px; padding: 6px; background: var(--w-well); border: 1px solid var(--w-well-line); }
-.tgroup, .ngroup { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
+.tgroup { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
 .glabel { color: var(--w-dim); font-size: 0.9em; padding-top: 2px; }
-.nchip { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; cursor: pointer; }
-.nchip:hover, .nchip:focus-visible { color: var(--w-fg); outline: none; }
-.must { box-shadow: inset 0 0 0 1px var(--w-gold-hi); }
-.lock { color: var(--w-gold-hi); font-size: 0.8em; }
+/* Notables: a head per tag, then two columns of rows with a fixed weight column (pick 3). */
+.ngroup { display: grid; gap: 2px; }
+.ghead { display: flex; align-items: center; gap: 6px; color: var(--w-label); font-family: var(--w-label); padding-top: 4px; }
+.ghead i { width: 1.1em; text-align: center; font-size: 0.85em; }
+.gn { color: var(--w-dim); font-size: 0.9em; }
+.ncols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+.nrow {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto 3.1em 1.1em; align-items: center; gap: 5px;
+  min-height: calc(22px * var(--w-text-scale, 1)); padding: 0 4px; border-bottom: 1px solid var(--w-line-soft); cursor: pointer; color: var(--w-dim);
+}
+.nrow:hover, .nrow:focus-visible { background: var(--w-well); color: var(--w-fg); outline: none; }
+.nrow.on { color: var(--w-fg); }
+.box {
+  width: calc(13px * var(--w-text-scale, 1)); height: calc(13px * var(--w-text-scale, 1)); display: grid; place-items: center;
+  border: 1px solid var(--w-chip-line, var(--w-line)); background: var(--w-chip-ground, transparent); border-radius: 2px;
+}
+.boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); }
+.lock { font-size: 0.6em; color: var(--w-panel-solid-base, #0a0806); }
+.nname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntags { display: inline-flex; gap: 3px; font-size: 0.8em; }
 .wt {
-  width: 3.1em; background: transparent; border: 1px solid transparent; color: var(--w-gold-hi);
+  width: 100%; background: transparent; border: 1px solid transparent; color: var(--w-gold-hi);
   font: inherit; font-variant-numeric: tabular-nums; text-align: right; padding: 0 2px;
   -moz-appearance: textfield;
 }
+.nrow:not(.on) .wt { color: var(--w-dim); }
 .wt::-webkit-inner-spin-button, .wt::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .wt:hover, .wt:focus { border-color: var(--w-line-strong); background: var(--w-well); outline: none; }
-.wt.edited { color: var(--w-r-magic); }
-.reset { background: none; border: 0; padding: 0 2px; color: var(--w-r-magic); cursor: pointer; }
+.nrow .wt.edited { color: var(--w-r-magic); }
+.rslot { display: inline-flex; justify-content: center; }
+.reset { background: none; border: 0; padding: 0; color: var(--w-r-magic); cursor: pointer; font-size: 0.85em; }
 .more { justify-self: start; }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--w-line); padding-top: 6px; }
+.minw { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: var(--w-ctl-h); background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-dim); }
 .num {
-  width: 4.5em; background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-fg);
-  font: inherit; font-variant-numeric: tabular-nums; padding: 1px 4px;
+  width: 3.6em; background: transparent; border: 0; color: var(--w-fg); outline: none;
+  font: inherit; font-variant-numeric: tabular-nums; padding: 0;
 }
 </style>

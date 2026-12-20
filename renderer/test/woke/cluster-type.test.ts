@@ -6,7 +6,7 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { applyClusterType, clusterTypes, currentType, matchTypes, ownType, pickedSize } from '@/web/woke/cluster-type/apply'
-import { clusterSpots, markClusterSpots } from '@/web/woke/cluster-type/spots'
+import { clusterSpots, clusterSpotsFromText, markClusterSpots } from '@/web/woke/cluster-type/spots'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 
 // vi.mock is hoisted above the imports.
@@ -137,9 +137,19 @@ describe('cluster notable spots', () => {
 
   it('lays a Large jewel out as PoB does: two notables in front, one at the back', () => {
     const spots = clusterSpots('Large', 8, 2, ['Insatiable Killer', 'Combat Rhythm', 'Heavy Hitter'])
-    expect(spots.get('Combat Rhythm')).toEqual({ points: 2, side: 'front' })
-    expect(spots.get('Heavy Hitter')).toEqual({ points: 2, side: 'front' })
-    expect(spots.get('Insatiable Killer')).toEqual({ points: 5, side: 'back' })
+    // Sockets take places 4 and 8; the notables fill 2, 6 and 10 in the game's order.
+    expect(spots.get('Combat Rhythm')).toEqual({ points: 2, side: 'front', index: 2, slots: 12 })
+    expect(spots.get('Heavy Hitter')).toEqual({ points: 2, side: 'front', index: 10, slots: 12 })
+    expect(spots.get('Insatiable Killer')).toEqual({ points: 5, side: 'back', index: 6, slots: 12 })
+  })
+
+  it('a Small jewel\'s ring has 6 places (the tag draws one dot each)', () => {
+    const spots = clusterSpots('Small', 3, 0, ['Enduring Composure'])
+    expect(spots.get('Enduring Composure')).toEqual(expect.objectContaining({ index: 4, slots: 6, side: null }))
+  })
+
+  it('finds no spots on a PoE 2 jewel (cluster jewels are PoE 1 only)', () => {
+    expect(clusterSpotsFromText('Time-Lost Diamond', ['1 Added Passive Skill is Blowback']).size).toBe(0)
   })
 
   it('a single notable gets its points and no side; unknown names are skipped', () => {

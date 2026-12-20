@@ -97,6 +97,9 @@ export function mover (chaos: number, divines: number, divine: number): Mover {
 
 // A change as "−35%" / "+8%" / "0%".
 export const movePct = (x: number) => Math.round(x * 100) === 0 ? '0%' : `${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`
+// The arrow and size of a move, for the one-line basket ("Divine ▲20%").
+export const moveCaret = (x: number) => Math.round(x * 100) === 0 ? 'fas fa-minus' : x > 0 ? 'fas fa-caret-up' : 'fas fa-caret-down'
+export const moveSize = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
 
 // The one plain sentence under the two numbers (mock option A).
 export function basketSentence (m: BasketMove): string {

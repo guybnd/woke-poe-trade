@@ -1,6 +1,8 @@
 <template>
-  <WEmpty v-if="!all.length" icon="fas fa-coins">
-    {{ reading ? 'Reading your sales…' : 'No sales read yet. Press Refresh.' }}
+  <ReadProgress v-if="!all.length && reading" label="Reading your sales" />
+  <WEmpty v-else-if="!all.length" icon="fas fa-coins">
+    No sales read yet
+    <template #actions><WButton size="sm" icon="fas fa-sync-alt" data-sales-empty-refresh @click="emit('refresh')">Read now</WButton></template>
   </WEmpty>
   <div v-else v-table-keys :class="$style.body">
     <section :class="$style.head">
@@ -65,6 +67,7 @@
 // filters the table under it, and every sale kept.
 import { computed, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WLineActs, vItemTip } from '../ui'
+import ReadProgress from './ReadProgress.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
 import { saleTip } from './sale-tip'
@@ -81,7 +84,7 @@ import type { Sale, SaleRange, SaleSort, SaleSortKey, SaleType, TypeRow } from '
 import { marketOf, rates, saleUnit, sales, salesReading } from './sales-store'
 
 const props = defineProps<{ divine: number | null, range?: SaleRange, sort?: SaleSort }>()
-const emit = defineEmits<{ range: [r: SaleRange], sort: [s: SaleSort] }>()
+const emit = defineEmits<{ range: [r: SaleRange], sort: [s: SaleSort], refresh: [] }>()
 
 const RANGES = [{ value: 'today', label: 'Today' }, { value: '7d', label: '7d' }, { value: '30d', label: '30d' }, { value: 'league', label: 'League' }]
 const range = computed<SaleRange>({

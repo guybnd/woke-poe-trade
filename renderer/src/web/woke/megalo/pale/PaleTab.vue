@@ -12,19 +12,19 @@
         <WButton v-if="config.pale.tags.length" size="sm" variant="ghost" :class="$style.end" data-qa="pale-clear-tags" @click="config.pale.tags = []">Clear tags</WButton>
       </div>
       <div :class="$style.chips" data-qa="pale-tags">
-        <WChip v-for="t in tagList" :key="t.tag" clickable :active="config.pale.tags.includes(t.tag)" :data-qa="`pale-tag-${t.tag}`"
-          @click="toggleTag(t.tag)">{{ t.tag }}<span :class="$style.n">{{ t.count }}</span></WChip>
+        <JewelTagChip v-for="t in tagList" :id="t.tag" :key="t.tag" :on="config.pale.tags.includes(t.tag)" :count="t.count" :data-qa="`pale-tag-${t.tag}`"
+          @click="toggleTag(t.tag)" />
       </div>
     </section>
 
     <WSearchField v-if="list.length" v-model="query" things="Affinities" placeholder="Search Affinities: name or line, e.g. ambush, crit" data-qa="pale-search-box" @keydown.stop />
-    <div v-if="!list.length" :class="$style.dim">{{ loadNote }}</div>
+    <JewelLoad v-if="!list.length" qa="pale-list" :failed="loadFailed" :rows="8" @retry="load" />
     <div v-else-if="query.trim() && !groups.length" :class="$style.dim">No Affinity has those words.</div>
     <div v-else-if="!groups.length" :class="$style.dim">Pick a tag or search to see Affinities.</div>
 
     <!-- One row per name, with its tiers -->
     <section v-for="g in groups" :key="g.tag" :class="$style.sec" data-qa="pale-group">
-      <div :class="$style.head"><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
+      <div :class="$style.head"><i class="fas" :class="[tagLook(g.tag).icon, $style.gico]" :style="{ color: tagLook(g.tag).colour }" aria-hidden="true" /><span>{{ g.tag }}</span><span :class="$style.n">{{ g.rows.length }}</span></div>
       <template v-for="r in g.rows" :key="r.name">
       <div :class="[$style.row, { [$style.on]: rowOn(r) }]" data-qa="pale-row">
         <button type="button" :class="$style.name" :aria-expanded="isOpen(r.name)" :aria-controls="`pale-drill-${r.name}`" :title="isOpen(r.name) ? 'Close' : 'Show every line and the items it needs'"
@@ -51,23 +51,12 @@
       </template>
     </section>
 
-    <!-- The search: pinned to the window's bottom -->
-    <div :class="$style.pinBottom">
-    <div :class="$style.foot" data-qa="pale-foot">
+    <!-- The search: the jewel tools' one bar, pinned to the window's bottom -->
+    <JewelFoot qa="pale" :rule="rule" :tip="summary" :max-div="config.pale.maxDiv" :clearable="picked.length > 0" :can-search="picked.length > 0"
+      :get-link="searchLink" :suggest-name="saveName" @update:max-div="config.pale.maxDiv = $event" @clear="config.pale.picks = []" @search="search">
       <WSegmented v-model="config.pale.mode" :options="MODES" data-qa="pale-mode" />
-      <template v-if="config.pale.mode === 'any'">
-        <span :class="$style.dim">Need</span>
-        <WSegmented :model-value="String(config.pale.need)" :options="NEEDS" data-qa="pale-need" @update:model-value="config.pale.need = Number($event)" />
-      </template>
-      <span :class="$style.dim">max</span>
-      <input :class="$style.num" type="number" min="0" step="0.5" placeholder="any" :value="config.pale.maxDiv ?? ''"
-        aria-label="Highest price in divines" data-qa="pale-max" @keydown.stop @change="setMax(($event.target as HTMLInputElement).value)">
-      <span :class="$style.dim">div</span>
-      <WButton size="sm" variant="ghost" :class="$style.end" :disabled="!picked.length" data-qa="pale-clear" @click="config.pale.picks = []">Clear</WButton>
-      <WButton size="sm" variant="primary" data-qa="pale-search" :disabled="!picked.length" @click="search">Search</WButton>
-    </div>
-    <div :class="$style.dim" data-qa="pale-summary">{{ summary }}</div>
-    </div>
+      <WSegmented v-if="config.pale.mode === 'any'" :model-value="String(config.pale.need)" :options="NEEDS" title="How many of the ticked Affinities a jewel needs" data-qa="pale-need" @update:model-value="config.pale.need = Number($event)" />
+    </JewelFoot>
   </div>
 </template>
 
@@ -78,7 +67,11 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { STAT_BY_REF_V2 } from '@/assets/data'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WChip, WInfo, WSegmented, toast } from '../../ui'
+import { WButton, WInfo, WSegmented, toast } from '../../ui'
+import JewelFoot from '../JewelFoot.vue'
+import JewelLoad from '../JewelLoad.vue'
+import JewelTagChip from '../JewelTagChip.vue'
+import { tagLook } from '../rare/tags'
 import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
@@ -98,14 +91,16 @@ const leagues = useLeagues()
 
 // ---- the list ----
 const list = shallowRef<Affinity[]>([])
-const loadNote = shallowRef('Reading the Affinity list…')
+// Why the list didn't read (shown with Try again), or null.
+const loadFailed = shallowRef<string | null>(null)
 let loading: Promise<void> | null = null
 function load () {
   if (list.value.length || loading) return
+  loadFailed.value = null
   loading = fetch(dataFileUrl('poe2/affinities.json'))
     .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<AffinityFile> })
     .then(file => { list.value = file.list })
-    .catch(() => { loadNote.value = "Couldn't read the Affinity list. Close the window and open it again to retry." })
+    .catch(() => { loadFailed.value = "Couldn't read the Affinity list." })
     .finally(() => { loading = null })
 }
 watch(() => props.shown, (open) => { if (open) load() }, { immediate: true })
@@ -160,7 +155,7 @@ function tipFor (a: Affinity): ModLine {
 }
 
 // ---- search ----
-function setMax (raw: string) { const v = Number(raw); config.pale.maxDiv = raw.trim() === '' || !(v > 0) ? null : v }
+const rule = computed(() => config.pale.mode === 'any' && picked.value.length ? { text: `${Math.min(config.pale.need, picked.value.length)} of ${picked.value.length}` } : null)
 const summary = computed(() => paleSummary(picked.value, config.pale.mode, config.pale.need))
 
 function statId (tier: Tier, name: string): string | null {
@@ -169,16 +164,31 @@ function statId (tier: Tier, name: string): string | null {
   return s.trade.ids.explicit?.[0] ?? null
 }
 
-async function search () {
-  const say = (text: string) => toast(text, { anchor: props.anchor() })
+// PoE 2 code loads on demand (lint rule); ready before Search or Save is clicked.
+let poe2Pool: typeof import('../poe2/pool') | null = null
+import('../poe2/pool').then(m => { poe2Pool = m }).catch(() => {})
+// The trade link for what's ticked, or '' (and a note why).
+function searchLink (quiet = false): string {
+  const say = (text: string) => { if (!quiet) toast(text, { anchor: props.anchor() }) }
   const league = leagues.selectedId.value
-  if (!league) { say('Pick a league in the settings first'); return }
+  if (!league) { say('Pick a league in the settings first'); return '' }
   const picks: PalePick[] = picked.value.flatMap(p => { const id = statId(p.tier, p.name); return id ? [{ tier: p.tier, statId: id }] : [] })
-  if (!picks.length) { say('Tick at least one Affinity first'); return }
+  if (!picks.length) { say('Tick at least one Affinity first'); return '' }
+  if (!poe2Pool) {
+    import('../poe2/pool').then(m => { poe2Pool = m }).catch(() => {})
+    say('Still loading, try again in a moment'); return ''
+  }
   const q = paleQuery(picks, { mode: config.pale.mode, need: config.pale.need, maxDiv: config.pale.maxDiv })
-  // PoE 2 code loads on demand (lint rule).
-  const { poe2TradeUrl } = await import('../poe2/pool')
-  window.open(poe2TradeUrl(league, { ...q, status: priceCheckTradeStatus() }, getTradeEndpoint()))
+  return poe2Pool.poe2TradeUrl(league, { ...q, status: priceCheckTradeStatus() }, getTradeEndpoint())
+}
+function search () {
+  const link = searchLink()
+  if (link) window.open(link)
+}
+// "Pale Sovereign: Lesser Molten, Moderate Vitae +1" for the save box.
+function saveName (): string {
+  const names = picked.value.map(p => `${p.tier} ${p.name}`)
+  return `${PALE_NAME}: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`
 }
 </script>
 
@@ -220,10 +230,5 @@ async function search () {
 .box:hover, .box:focus-visible { color: var(--w-fg); border-color: var(--w-frame-hi, var(--w-accent)); outline: none; }
 .box.boxOn { background: var(--w-gold-hi); border-color: var(--w-gold-hi); color: var(--w-panel-solid-base, #0a0806); }
 .line { flex: 1 1 auto; min-width: 0; color: var(--w-r-magic, #8888ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pinBottom { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 4px; background: var(--w-panel-solid-base, #13110f); }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--w-line); padding-top: 6px; }
-.num {
-  width: 4.5em; background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-fg);
-  font: inherit; font-variant-numeric: tabular-nums; padding: 1px 4px;
-}
+.gico { width: 1.1em; text-align: center; font-size: 0.85em; }
 </style>
