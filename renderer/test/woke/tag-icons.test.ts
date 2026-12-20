@@ -42,14 +42,26 @@ describe('tag icons', () => {
   })
 
   it('every icon a tag names ships for PoE 1 and PoE 2', () => {
-    const names = [...TAG_ORDER, ...RARE_TAGS.map(t => t.id), ...LOOT_BUILD, ...TAGS.map(t => t.id), ...POE2_TAGS.map(t => t.id)]
+    const shared = [...RARE_TAGS.map(t => t.id), ...LOOT_BUILD]
+    const names = { poe1: [...shared, ...TAGS.map(t => t.id)], poe2: [...shared, ...TAG_ORDER, ...POE2_TAGS.map(t => t.id)] }
     for (const game of GAMES) {
-      for (const n of names) {
+      for (const n of names[game]) {
         const url = tagArtUrl(n, game)
         if (url) expect(fs.existsSync(path.join(PUBLIC, url)), `${game} ${n} ${url}`).toBe(true)
       }
     }
     expect(tagArtUrl('Fire', 'poe1')).toBe('/images/tag-icons/poe1/fire.webp')
     expect(tagArtUrl('Fire', 'poe2')).toBe('/images/tag-icons/poe2/fire.webp')
+    // A tag only one game's tree has art for draws a plain node in the other.
+    expect(tagArtUrl('Grenades', 'poe2')).toBe('/images/tag-icons/poe2/grenade.webp')
+    expect(tagArtUrl('Grenades', 'poe1')).toBeNull()
+    expect(tagArtUrl('Traps', 'poe1')).toBe('/images/tag-icons/poe1/trap.webp')
+  })
+
+  it('Megalomaniac skill kinds with a passive of their own show it (PoE 1 and PoE 2)', () => {
+    for (const [tag, art] of [['Totems', 'totem'], ['Warcries', 'warcry'], ['Channelling', 'channelling'], ['Corpses', 'corpse'], ['Rage', 'rage'], ['Skill duration', 'duration']]) {
+      expect(tagLook(tag).art).toBe(art)
+      for (const game of GAMES) expect(tagArtUrl(tag, game)).toBe(`/images/tag-icons/${game}/${art}.webp`)
+    }
   })
 })

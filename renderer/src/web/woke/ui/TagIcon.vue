@@ -2,7 +2,7 @@
   <!-- A tag's icon (Guy's pick B, tag icons, 2026-12-20): the matching passive
        skill's art from the loaded game's own tree, round in a bronze node rim,
        like a point on the passive tree. Drawing only: the tag's name is beside it. -->
-  <span :class="['w-tag-icon', $style.ico, { [$style.blank]: !look.art, [$style.p2]: g === 'poe2' }]" :style="style" :data-tag-icon="look.id" aria-hidden="true" />
+  <span :class="['w-tag-icon', $style.ico, { [$style.blank]: !url, [$style.p2]: g === 'poe2' }]" :style="style" :data-tag-icon="look.id" aria-hidden="true" />
 </template>
 
 <script setup lang="ts">
@@ -13,8 +13,9 @@ import { activeGame, type Game } from '../game'
 const props = defineProps<{ tag: string, game?: Game, size?: number }>()
 const look = computed(() => tagLook(props.tag))
 const g = computed(() => props.game ?? activeGame.value)
+const url = computed(() => tagArtUrl(props.tag, g.value))
 const style = computed(() => ({
-  ...(look.value.art ? { backgroundImage: `url(${tagArtUrl(props.tag, g.value)})` } : {}),
+  ...(url.value ? { backgroundImage: `url(${url.value})` } : {}),
   ...(props.size ? { width: `${props.size}px`, height: `${props.size}px` } : {})
 }))
 </script>

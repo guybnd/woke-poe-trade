@@ -66,10 +66,12 @@ export function tagsFromBuild (buildTags: readonly string[]): string[] {
   return RARE_TAGS.filter(x => x.from.some(f => have.has(f))).map(x => x.id)
 }
 
-export interface TagLook { id: string, art: string | null, colour: string }
+// only: the art exists in that game's tree alone (PoE 2's Grenades, PoE 1's Traps).
+export interface TagLook { id: string, art: string | null, colour: string, only?: 'poe1' | 'poe2' }
 
 // Names that get their own icon though no Rare jewels tag is theirs: Pale
-// Sovereign's defence and curse/aura tags, and the Loot build type's Bow.
+// Sovereign's defence and curse/aura tags, the Loot build type's Bow, and the
+// Megalomaniac skill kinds that have a passive of their own.
 // Before, Armour, Evasion and Resistance all drew Defence's icon and Curse and
 // Aura one icon; each now has its own (Guy's pick, tag icons).
 const OWN_LOOKS: ReadonlyArray<TagLook & { names: readonly string[] }> = [
@@ -79,7 +81,19 @@ const OWN_LOOKS: ReadonlyArray<TagLook & { names: readonly string[] }> = [
   { id: 'Resistance', art: 'resistance', colour: '#d9a35f', names: ['resistance', 'resistances', 'max resistances'] },
   { id: 'Curse', art: 'curse', colour: '#a58ad8', names: ['curse', 'curses', 'hex', 'hexes'] },
   { id: 'Aura', art: 'aura', colour: '#e3b8ff', names: ['aura', 'auras'] },
-  { id: 'Bow', art: 'bow', colour: '#c9c4ba', names: ['bow', 'bows'] }
+  { id: 'Bow', art: 'bow', colour: '#c9c4ba', names: ['bow', 'bows'] },
+  { id: 'Channelling', art: 'channelling', colour: '#b48cff', names: ['channelling'] },
+  { id: 'Totems', art: 'totem', colour: '#d9a35f', names: ['totems'] },
+  { id: 'Warcries', art: 'warcry', colour: '#e0613f', names: ['warcries'] },
+  { id: 'Skill duration', art: 'duration', colour: '#7fb0e8', names: ['skill duration'] },
+  { id: 'Corpses', art: 'corpse', colour: '#9fd36a', names: ['corpses'] },
+  { id: 'Rage', art: 'rage', colour: '#e0613f', names: ['rage'] },
+  { id: 'Staves', art: 'staff', colour: '#c9c4ba', names: ['staves', 'quarterstaves'] },
+  { id: 'Traps', art: 'trap', colour: '#d9a35f', names: ['traps'], only: 'poe1' },
+  { id: 'Grenades', art: 'grenade', colour: '#e0a85a', names: ['grenades'], only: 'poe2' },
+  { id: 'Remnants', art: 'remnant', colour: '#b48cff', names: ['remnants'], only: 'poe2' },
+  { id: 'Shapeshift', art: 'shapeshift', colour: '#9fd36a', names: ['shapeshift'], only: 'poe2' },
+  { id: 'Thorns', art: 'thorns', colour: '#d8cfc0', names: ['thorns'], only: 'poe2' }
 ]
 const OWN_BY_NAME = new Map(OWN_LOOKS.flatMap(l => l.names.map(n => [n, l] as const)))
 
@@ -91,7 +105,7 @@ const OWN_BY_NAME = new Map(OWN_LOOKS.flatMap(l => l.names.map(n => [n, l] as co
 export function tagLook (name: string): TagLook {
   const low = name.toLowerCase()
   const own = OWN_BY_NAME.get(low)
-  if (own) return { id: own.id, art: own.art, colour: own.colour }
+  if (own) return { id: own.id, art: own.art, colour: own.colour, ...(own.only ? { only: own.only } : {}) }
   // Energy shield is read before the words test: Attack's "shield" (a shield
   // you hold) used to catch it, so it drew Attack's icon.
   const words = name.replace(/energy shield/gi, 'ENERGYSHIELD')
@@ -104,6 +118,6 @@ export function tagLook (name: string): TagLook {
 
 /** The tag's art file, for screens that need a plain image URL (a menu line). */
 export function tagArtUrl (name: string, game: 'poe1' | 'poe2'): string | null {
-  const art = tagLook(name).art
-  return art ? `/images/tag-icons/${game}/${art}.webp` : null
+  const { art, only } = tagLook(name)
+  return art && (!only || only === game) ? `/images/tag-icons/${game}/${art}.webp` : null
 }
