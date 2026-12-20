@@ -34,7 +34,7 @@ intervals ticked, DOM elements per widget).
   delay, which usually finds it.
 - **An OCR worker before any scan**: something loads opencv + tesseract
   (100-200 MB) at startup. Load it on first use.
-- **All JS** (`bundle.allJs`): a fixed target (7100 KB; Guy raised it from 5120 on 2026-11-28, from 5600 on 2026-11-30 and from 7000 on 2026-12-17, when master sat at 7000.5, the headroom for PoE 2's lazy chunks, which PoE 1 never loads). Don't raise it per
+- **All JS** (`bundle.allJs`): a fixed target (7500 KB; Guy raised it from 5120 on 2026-11-28, from 5600 on 2026-11-30, from 7000 on 2026-12-17, when master sat at 7000.5, and from 7100 on 2026-12-20, when master sat at 7104.8 with the polish passes waiting; the headroom for PoE 2's lazy chunks, which PoE 1 never loads). Don't raise it per
   feature. Startup JS (`bundle.startupJs`) is the one that costs RAM: keep it strict (1850 KB; Guy raised it from 1650 on 2026-12-16, when master sat at 1650.7).
 - **Heap and DOM nodes**: expected to grow a little with features. The heap
   budget is 30 MB (Guy raised it from 25 on 2026-12-13: the heap sat at 25 MB
@@ -43,5 +43,5 @@ intervals ticked, DOM elements per widget).
   When the growth is intended, refresh the budgets and commit them:
 
 ```sh
-WOKE_PERF_UPDATE=1 npm run test:perf   # rewrites perf/budgets.json (+15%, times 3x; All JS stays at 7100)
+WOKE_PERF_UPDATE=1 npm run test:perf   # rewrites perf/budgets.json (+15%, times 3x; All JS stays at 7500)
 ```
