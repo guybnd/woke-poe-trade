@@ -50,10 +50,10 @@
 
         <!-- Notables, grouped by the build tag they fit best: two columns of rows -->
         <section :class="$style.sec">
-          <div :class="$style.head">
+          <div :class="$style.head" data-goto-spot="group-tick">
             <button v-if="fitRows.length" type="button" role="checkbox" :class="[$style.box, $style.gbox, { [$style.boxOn]: fitState !== 'none', [$style.boxSome]: fitState === 'some' }]"
               :aria-checked="ariaOf(fitState)" :title="fitState === 'all' ? 'Untick every notable that fits your tags' : 'Tick every notable that fits your tags'"
-              data-qa="megalo-tick-fits" data-goto-spot="group-tick" @click="setRows(fitRows, fitState !== 'all')"><i v-if="fitState === 'some'" class="fas fa-minus" :class="$style.lock" /></button>
+              data-qa="megalo-tick-fits" @click="setRows(fitRows, fitState !== 'all')"><i v-if="fitState === 'some'" class="fas fa-minus" :class="$style.lock" /></button>
             <span>Notables</span>
             <WInfo text="Which notables count, and how much.
 - [[Click]] a notable to step it through **Want** (it counts), **Must** (up to 3: every result has it) and off.
