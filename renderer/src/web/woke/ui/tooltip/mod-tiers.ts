@@ -176,8 +176,10 @@ export function tiersOfMods (data: TierData, key: string, mods: string[]): Array
     }
     if (picked.length !== row.lines.length) continue
     // A half a lone mod of the other side also rolls (Stun Recovery beside the
-    // armour hybrid): read the lines one at a time instead.
-    if (picked.some(at => single(items[at]).some(r => r.gen !== row.gen))) continue
+    // armour hybrid): the item could hold the hybrid or two lone mods, and
+    // only its advanced copy says which. No tag on those lines, rather than a
+    // confident wrong side or tier.
+    if (picked.some(at => single(items[at]).some(r => r.gen !== row.gen))) { picked.forEach(at => taken.add(at)); continue }
     picked.forEach((at, li) => { taken.add(at); out[at] = tierFrom(rows, row, li, items[at].values) })
   }
   items.forEach((v, i) => {

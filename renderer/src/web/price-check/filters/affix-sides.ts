@@ -30,7 +30,7 @@ export function sideOf (s: StatFilter): Side | null {
   }
   // A property (Armour: #, Attacks per Second) and other item-level rows aren't
   // a mod, though explicit mods add to them: they keep their place.
-  if (s.tag === FilterTag.Property || s.tradeId[0].startsWith('item.')) return null
+  if (s.tag === FilterTag.Property || s.tradeId[0]?.startsWith('item.')) return null
   let prefix = false
   let suffix = false
   for (const src of s.sources) {

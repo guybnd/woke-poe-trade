@@ -55,10 +55,12 @@ describe('tiersOfMods: lines both sides roll', () => {
     expect(tiersOfMods(data, 'Helmets_str', ['+25% to Item Rarity'])[0]).toMatchObject({ tier: 1, gen: 'suffix' })
   })
 
-  it('PoE 1 Stun Recovery: the suffix that rolls it alone wins over the armour hybrid on the other side', () => {
-    const [armour, stun] = tiersOfMods(data, 'Body_Armours_str', ['30% increased Armour', '12% increased Stun and Block Recovery'])
-    expect(stun?.gen).toBe('suffix')
-    expect(armour?.gen).toBe('prefix')
+  it('PoE 1 Stun Recovery: hybrid or two lone mods can\'t be told apart without the copy, so no tag', () => {
+    // Master read 40% / 16% as the hybrid P1; a lone-first rule read it as P7 + S5. Either can be wrong.
+    expect(tiersOfMods(data, 'Body_Armours_str', ['40% increased Armour', '16% increased Stun and Block Recovery'])).toEqual([null, null])
+    expect(tiersOfMods(data, 'Body_Armours_str', ['30% increased Armour', '12% increased Stun and Block Recovery'])).toEqual([null, null])
+    // Stun Recovery alone is a suffix.
+    expect(tiersOfMods(data, 'Body_Armours_str', ['20% increased Stun and Block Recovery'])[0]?.gen).toBe('suffix')
     // A hybrid whose halves no lone mod of the other side rolls stays one prefix.
     const boots = tiersOfMods(data, 'Boots_str_dex', ['+40 to Evasion Rating', '+24 to maximum Life'])
     expect(boots[0]?.tier).toBe(boots[1]?.tier)
@@ -72,8 +74,8 @@ describe('tiersOfMods: lines both sides roll', () => {
     expect(tiersOfMods(poe2, 'Amulets', ['7% increased Rarity of Items found'])[0]).toMatchObject({ gen: 'suffix' })
   })
 
-  it('PoE 2 boots Stun Threshold: the lone suffix wins over the armour hybrid prefix', () => {
-    const [, stun] = tiersOfMods(poe2, 'Boots_str', ['30% increased Armour', '+50 to Stun Threshold'])
-    expect(stun?.gen).toBe('suffix')
+  it('PoE 2 boots Stun Threshold: hybrid prefix or lone suffix, so no tag; alone it is a suffix', () => {
+    expect(tiersOfMods(poe2, 'Boots_str', ['30% increased Armour', '+50 to Stun Threshold'])).toEqual([null, null])
+    expect(tiersOfMods(poe2, 'Boots_str', ['+50 to Stun Threshold'])[0]?.gen).toBe('suffix')
   })
 })
