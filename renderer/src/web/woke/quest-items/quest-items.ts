@@ -69,6 +69,19 @@ export function findQuestItem (table: QuestTable | null, name: string): QuestIte
   return table?.byName.get(name.trim().toLowerCase()) ?? null
 }
 
+/**
+ * What the price check shows for a quest item: grey lines while the file
+ * loads, an error with Try again when the read failed, its card, or the card
+ * head with "No notes yet" when the file (read fine) doesn't have it. A failed
+ * read is never shown as "no notes".
+ */
+export type QuestView = 'loading' | 'failed' | 'card' | 'no-notes'
+
+export function questView (table: QuestTable | null, failed: boolean, name: string): QuestView {
+  if (table) return findQuestItem(table, name) ? 'card' : 'no-notes'
+  return failed ? 'failed' : 'loading'
+}
+
 // The copied item's name: quest-name.ts.
 export { questItemName } from './quest-name'
 

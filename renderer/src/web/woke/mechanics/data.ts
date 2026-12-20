@@ -45,6 +45,10 @@ export interface Mechanic {
   // 3-letter label for compact layouts.
   short: string
   icon: string
+  // An item whose game art stands for the mechanic on the rail and the dock
+  // icon, ahead of ui/game-icons.ts MECHANIC_ICONS (PoE 2's own items: PoE 1's
+  // stand-ins, Ritual Splinter and the rest, aren't in its data).
+  art?: string
   groups: PriceGroup[]
   // Scarab family words (matched against Scarab names).
   scarabs?: RegExp

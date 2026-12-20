@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fromValue, mapCards, orbTradeQuery, orbTradeUrl, rankScry, scryRows, scryableMaps } from '@/web/woke/scrying/scry'
+import { baselinePerMap, cardSteps, cardsLabel, fromValue, mapCards, paybackShort, orbTradeQuery, orbTradeUrl, rankScry, scryRows, scryableMaps } from '@/web/woke/scrying/scry'
 import type { CardDropData } from '@/web/woke/card-drops/card-drops'
 import { initScryingWidget, SCRYING_TYPE } from '@/web/woke/scrying/widget'
 
@@ -83,6 +83,33 @@ describe('fromValue', () => {
     expect(fromValue(small, null, price)).toBe(0)
     expect(fromValue(small, 'Home Map', price)).toBeCloseTo(1, 5)
     expect(fromValue(small, 'Poor Map', () => null)).toBeNull()
+  })
+})
+
+describe('baselinePerMap', () => {
+  it('is what your map\'s own cards make per run: 0 unset, null when none priced', () => {
+    expect(baselinePerMap(small, null, price, 3)).toBe(0)
+    // Home Map's own card value is 1c (Filler only), 3 cards a map.
+    expect(baselinePerMap(small, 'Home Map', price, 3)).toBeCloseTo(3, 5)
+    expect(baselinePerMap(small, 'Home Map', () => null, 3)).toBeNull()
+  })
+})
+
+describe('list chips and the cards chip', () => {
+  it('shows payback only once the orb is priced', () => {
+    expect(paybackShort({ orb: null, payback: null })).toBeNull()
+    expect(paybackShort({ orb: 50, payback: null })).toBe('never')
+    expect(paybackShort({ orb: 50, payback: 1 })).toBe('1 map')
+    expect(paybackShort({ orb: 50, payback: 4 })).toBe('4 maps')
+  })
+
+  it('offers card steps and keeps a saved number off the list', () => {
+    expect(cardSteps(3)).toContain(3)
+    expect(cardSteps(3.7)).toContain(3.7)
+    const steps = cardSteps(3.7)
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps)
+    expect(cardsLabel(1)).toBe('1 card')
+    expect(cardsLabel(2.5)).toBe('2.5 cards')
   })
 })
 

@@ -1,10 +1,17 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
-    <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="44rem" resizable>
+    <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="50rem" resizable>
       <template #toolbar>
         <div :class="$style.bar">
-        <WSegmented :model-value="core" :options="coreOptions" @update:model-value="pickCore" />
-        <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="width: 9rem;" />
+        <!-- Guy's pick soul-cores A: each core with its art and price. -->
+        <span class="w-seg" :class="$style.cores">
+          <button v-for="c in coreOptions" :key="c.id" v-item-tip="{ name: c.name }" type="button" :aria-pressed="c.id === core" :data-soul-core="c.id"
+            @click="pickCore(c.id)">
+            <WIcon :item="c.name" title="" fallback="fas fa-gem" />{{ c.label }}
+            <WPrice :chaos="c.price" :divine="divine" none="No poe.ninja price for this core" :class="$style.corePrice" />
+          </button>
+        </span>
+        <WField v-model="text" type="search" placeholder="Skill gem" icon="fas fa-search" style="flex: 0 1 8rem; min-width: 5rem;" />
         <WChip clickable :active="config.paysOnly" title="Only skills whose average result sells for more than the core and the clean gem" data-soul-pays-only @click="config.paysOnly = !config.paysOnly">
           <i class="fas fa-coins" /> Pays only
         </WChip>
@@ -21,7 +28,7 @@
           <span>Skill gem</span>
           <span class="text-right" title="A clean level 20/20 copy on poe.ninja: what you give up by imbuing it">Clean</span>
           <span class="text-right" title="Chance of one of the bad supports">Bad roll</span>
-          <span class="text-right" title="Chance the result sells for more than the core and the clean gem">Profit chance</span>
+          <span class="text-right" title="Profit chance: how often the result sells for more than the core and the clean gem">Profit %</span>
           <span class="text-right" title="Average price of the imbued gem">Average</span>
           <span class="text-right w-accent" title="Average minus the core and the clean gem">vs cost</span>
         </div>
@@ -34,17 +41,24 @@
             <span class="text-right w-num w-dim">{{ pct(r.result.badChance) }}</span>
             <span class="text-right w-num">{{ r.result.profitChance == null ? '' : pct(r.result.profitChance) }}</span>
             <WPrice :chaos="r.result.average" :divine="divine" class="text-right" />
-            <span class="text-right w-num" :class="tone(r.result.profit)">{{ r.result.profit == null ? 'no price' : signed(r.result.profit) }}</span>
+            <!-- Guy's pick soul-table A: the shared price text, in the player's unit. -->
+            <WPrice v-if="r.result.profit == null" :chaos="null" class="text-right" />
+            <span v-else class="text-right w-num" :class="[tone(r.result.profit), $style.signed]" data-soul-vs><WPriceText :text="signed(r.result.profit)" /></span>
           </div>
           <div v-if="opened === r.skill" :class="$style.rolls" data-soul-rolls>
-            <div v-for="o in openRolls.filter(x => !x.bad).slice(0, ROLLS)" :key="o.support" :class="$style.roll" :data-soul-roll="o.support">
+            <div v-for="o in rolls.good" :key="o.support" :class="$style.roll" :data-soul-roll="o.support">
               <span v-item-tip="{ name: `${o.support} Support` }" class="w-trunc" :class="$style[`c_${o.colour}`]">{{ o.support }}</span>
               <span class="text-right w-num w-dim">{{ chance(o.chance) }}</span>
               <WPrice v-if="o.chaos != null" :chaos="o.chaos" :divine="divine" class="text-right" />
-              <span v-else class="text-right w-faint" :title="`Under ${MIN_LISTINGS} poe.ninja listings: counted as 0`">few listed</span>
+              <span v-else class="text-right w-faint" :title="`Under ${MIN_LISTINGS} poe.ninja listings: counted as 0`" data-soul-thin>·</span>
             </div>
-            <div class="w-faint text-xs">
-              <template v-if="r.result.good > ROLLS">{{ r.result.good - ROLLS }} more supports, then </template>{{ r.result.bad }} bad rolls: {{ openRolls.filter(x => x.bad).map(x => x.support).join(', ') }}
+            <!-- Guy's pick soul-rolls A: the rest in a fold, bad supports as red chips. -->
+            <WFoldHead v-if="rolls.more" v-model="moreOpen" :class="$style.more" data-soul-more>
+              +{{ rolls.more }} more
+            </WFoldHead>
+            <div v-if="rolls.bad.length" :class="$style.bads" data-soul-bad>
+              <span class="w-dim" :title="`${pct(r.result.badChance)} chance of one of these`">{{ rolls.bad.length }} bad</span>
+              <span v-for="o in rolls.bad" :key="o.support" v-item-tip="{ name: `${o.support} Support` }" :class="$style.badChip">{{ o.support }}</span>
             </div>
           </div>
         </template>
@@ -53,8 +67,10 @@
         </div>
       </template>
 
-      <template #footer>
-        <span class="w-faint text-xs">{{ footer }}</span>
+      <!-- Shown / found and the pays count; the price age is WPanel's `updated`. -->
+      <template v-if="ranked.length" #footer>
+        <WChip title="Skill gems shown / found" data-soul-count>{{ filtered.length }} / {{ ranked.length }}</WChip>
+        <span class="w-dim text-xs" :title="`Skill gems whose average result pays more than the ${SHORT[core]} core and the clean gem`"><span class="w-up w-num">{{ pays }}</span> pay</span>
       </template>
     </WPanel>
   </Widget>
@@ -70,13 +86,14 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
-import { WButton, WChip, WEmpty, WField, WInfo, WPanel, WPrice, WSegmented, WSkeleton, vItemTip } from '../ui'
+import { WButton, WChip, WEmpty, WField, WIcon, WInfo, WPanel, WPrice, WPriceText, WSkeleton, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
+import WFoldHead from '../ui/WFoldHead.vue'
 import { formatChaos, formatSigned } from '../ui/format'
 import { popupAnchor } from '../ui/window-anchor'
 import { divineRate } from '../shared/price-row'
 import { listVersions, type NinjaGemRow } from '../gem-versions/versions'
-import { CORES, MIN_LISTINGS, coreResult, rankSkills, type CoreId } from './imbue'
+import { CORES, MIN_LISTINGS, coreResult, rankSkills, rollGroups, type CoreId } from './imbue'
 import { imbuedError, imbuedPrices, loadImbuedPrices, loadSoulCoreData, pricesFor, soulCoreData, useCorePrices } from './useImbue'
 import { cleanLevel20 } from './clean-price'
 import { initSoulCores } from './widget'
@@ -102,7 +119,7 @@ const INFO = 'Skill gems ranked by what imbuing a clean level 20/20 copy with a 
   '- Which supports each core can roll comes from the game\'s own files, the 12 bad ones included.\n' +
   '- Odds are a community estimate: every outcome equally likely. GGG hasn\'t published them.\n' +
   `- Prices are poe.ninja's. Imbued gems with under ${MIN_LISTINGS} listings count as 0.\n` +
-  '- Profit chance: how often the result sells for more than the core and the clean gem.'
+  '- Profit %: how often the result sells for more than the core and the clean gem.'
 
 const ninja = usePoeninja()
 const leagues = useLeagues()
@@ -133,10 +150,7 @@ const pricesTs = computed(() => {
 const core = computed<CoreId>(() => props.config.core ?? 'instability')
 function pickCore (v: string) { props.config.core = v as CoreId; opened.value = null }
 const SHORT: Record<CoreId, string> = { instability: 'Instability', might: 'Might', finesse: 'Finesse', intellect: 'Intellect' }
-const coreOptions = computed(() => CORES.map(c => {
-  const p = corePrices.value[c.id]
-  return { value: c.id, label: SHORT[c.id], title: `${c.name}${p != null ? `: ${formatChaos(p, divine.value)}` : ', no poe.ninja price'}`, attrs: { 'data-soul-core': c.id } }
-}))
+const coreOptions = computed(() => CORES.map(c => ({ id: c.id, name: c.name, label: SHORT[c.id], price: corePrices.value[c.id] ?? null })))
 
 // Clean 20/20 gem prices from the app's poe.ninja download, read once per
 // download (each lookup scans the gem list), not on each core switch.
@@ -173,6 +187,9 @@ const filtered = computed(() => {
 const shown = computed(() => filtered.value.slice(0, limit.value))
 watch([text, core, () => props.config.paysOnly, league], () => { limit.value = PAGE })
 function toggle (skill: string) { opened.value = opened.value === skill ? null : skill }
+// The opened row's "+N more" fold: shut again for each row opened.
+const moreOpen = shallowRef(false)
+watch(opened, () => { moreOpen.value = false })
 // The opened gem's rolls, worked out for that one gem.
 const openRolls = computed(() => {
   const d = data.value
@@ -183,13 +200,8 @@ const openRolls = computed(() => {
   return coreResult({ skill, data: d, prices: p, corePrices: corePrices.value, cleanGem: cleanPrices.value.get(skill) ?? 0 }, core0)?.outcomes ?? []
 })
 
-const footer = computed(() => {
-  if (!ranked.value.length) return 'Waiting for poe.ninja prices.'
-  const pays = ranked.value.filter(r => r.result.profit != null && r.result.profit > 0).length
-  const cost = corePrices.value[core.value]
-  return `${filtered.value.length} of ${ranked.value.length} skill gems · ${pays} pay with ${SHORT[core.value]}` +
-    (cost != null ? ` (${formatChaos(cost, divine.value)} a core)` : ' · no core price')
-})
+const rolls = computed(() => rollGroups(openRolls.value, ROLLS, moreOpen.value))
+const pays = computed(() => ranked.value.filter(r => r.result.profit != null && r.result.profit > 0).length)
 
 function signed (n: number): string {
   return formatSigned(n, x => formatChaos(x, divine.value))
@@ -209,7 +221,21 @@ const tone = (d: number | null) => d == null ? 'w-faint' : d > 0 ? 'w-up' : d < 
 .c_g { color: var(--w-gem-g); }
 .c_b { color: var(--w-gem-b); }
 .c_w { color: var(--w-gem-w); }
-/* One line: the panel is wide enough, and a centred row never reads as wrapped. */
-.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+/* The core buttons carry art and price now: the search box gives way first,
+   so the row stays one line at the default width. */
+.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; flex: 1; min-width: 0; }
+.bar > * { flex-shrink: 0; }
 .note { padding: 6px var(--w-pad); }
+.cores > button { display: inline-flex; align-items: center; gap: 4px; }
+.corePrice { color: var(--w-dim); font-size: var(--w-fs-sm); }
+.signed { display: inline-flex; justify-content: flex-end; }
+.more.more { width: auto; justify-self: start; color: var(--w-dim); font-size: var(--w-fs-sm); }
+.more:hover { color: var(--w-fg); }
+.bads { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 2px; }
+.badChip {
+  display: inline-flex; align-items: center; height: calc(18px * var(--w-text-scale, 1)); padding: 0 5px;
+  font-size: var(--w-fs-sm); color: color-mix(in srgb, var(--w-down) 70%, var(--w-fg));
+  border: 1px solid color-mix(in srgb, var(--w-down) 45%, transparent); background: color-mix(in srgb, var(--w-down) 8%, transparent);
+  border-radius: var(--w-r-sm); cursor: default;
+}
 </style>

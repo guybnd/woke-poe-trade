@@ -7,11 +7,12 @@ import { lineTime } from '@/web/woke/campaign/log-tail'
 import { newRun, POE1_TIMELINE } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun } from '@/web/woke/campaign/run-timer'
 import {
-  deathCount, levelSteps, newTimeline, rebuildTimeline, recordStep, stepRows, recordRouteStep, visitsByAct, zoneVisits, zonesByAct
+  deathCount, idleSummary, levelSteps, newTimeline, rebuildTimeline, recordStep, stepRows, recordRouteStep, visitsByAct, zoneVisits, zonesByAct
 } from '@/web/woke/campaign/run-timeline'
 import type { RunTimeline } from '@/web/woke/campaign/run-timeline'
 import { poe2LogEvent } from '@/web/woke/poe2/client-log'
 import { POE2_RUN_RULES, POE2_TIMELINE } from '@/web/woke/poe2/run-timer'
+import { formatClock } from '@/web/woke/ui/format'
 
 const S = 1000
 const MIN = 60
@@ -158,5 +159,17 @@ describe('rebuilding a PoE 2 run from Client.txt', () => {
       [1, ['G1_1']], [2, ['G2_1']], [3, ['G3_1']], [4, ['G4_1_1']], [22, ['P2_1']], [21, ['P1_1']], [23, ['P3_1']]
     ])
     expect(acts[1].zones[0].sec).toBe(5 * MIN)
+  })
+})
+
+describe("PoE 2: the Timeline's idle line (pick R3)", () => {
+  it('counts zones, town time and deaths of a real Act 1', () => {
+    const tl = newTimeline(1)
+    feed(tl, [
+      [0, area('G1_1')], [1, zone('The Riverbank')],
+      [180, area('G1_town')], [181, zone('Clearfell Encampment')],
+      [240, area('G1_2')], [241, zone('Clearfell')]
+    ])
+    expect(idleSummary(zoneVisits(tl, 300, POE2_TIMELINE), 2)).toBe(`2 zones · ${formatClock(60 * S)} in town · ☠ 2`)
   })
 })

@@ -145,7 +145,7 @@ test('Lab layout: the plaza guesses the lab you ran last, and its card lets you 
   await expect(overlay.dockIcon('lab')).toContainText('U', SLOW)
   await expect(async () => {
     await overlay.hoverDockIcon('lab')
-    await expect(overlay.page.locator('[data-dock="lab"]').getByText('your last lab')).toBeVisible({ timeout: 2000 })
+    await expect(overlay.page.locator('[data-dock="lab"] [data-lab-last-run]')).toBeVisible({ timeout: 2000 })
   }).toPass(SLOW)
   await overlay.page.locator('[data-dock="lab"]').getByText('Merciless', { exact: true }).click()
   await expect(overlay.dockIcon('lab')).toContainText('M')

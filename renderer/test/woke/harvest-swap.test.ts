@@ -247,3 +247,16 @@ describe('3.30 swap costs', () => {
     expect(swapChaos(dmg, name => name === 'Crystallised Rancour' ? null : 1)).toBeNull()
   })
 })
+
+describe('swap names', () => {
+  it('names each craft once: no "Genteel\'s Ducat: Attributes (Genteel\'s Ducat)"', async () => {
+    const { SWAP_FAMILIES, swapCraftName, swapPanelName, swapWhat } = await import('@/web/woke/harvest-swap/families')
+    const ducat = SWAP_FAMILIES.find(f => f.random)!
+    const harvest = SWAP_FAMILIES.find(f => !f.random)!
+    expect(`${swapCraftName(ducat)}: ${swapWhat(ducat)}`).toBe("Genteel's Ducat: Attributes")
+    expect(swapWhat(harvest)).toBe(harvest.label)
+    expect(swapPanelName([harvest])).toBe('Harvest swap')
+    expect(swapPanelName([ducat])).toBe("Genteel's Ducat")
+    expect(swapPanelName([harvest, ducat, harvest])).toBe("Harvest swap · Genteel's Ducat")
+  })
+})

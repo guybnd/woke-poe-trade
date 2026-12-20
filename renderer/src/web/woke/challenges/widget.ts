@@ -9,7 +9,8 @@ export const DEFAULT_GUIDE_URL = 'https://craniumviolence.github.io/'
 export interface ChallengeSummary {
   done: number
   total: number
-  next: Array<{ n: number, name: string }>
+  // have/need: the profile's part count, when the challenge has one.
+  next: Array<{ n: number, name: string, have?: number, need?: number }>
 }
 
 export interface ChallengesWidget extends Widget {
@@ -174,13 +175,38 @@ export function mergeProgress (guide: GuideRow[], profile: ProfileRow[] | null):
   return { rows, toTick, matched }
 }
 
-export function summarize (rows: GuideRow[]): ChallengeSummary {
+export function summarize (rows: Array<GuideRow & { have?: number | null, need?: number | null }>): ChallengeSummary {
   const open = rows.filter(r => !r.done)
   return {
     done: rows.length - open.length,
     total: rows.length,
-    next: open.slice(0, 3).map(r => ({ n: r.n, name: r.name }))
+    next: open.slice(0, 3).map(r => r.have != null && r.need != null
+      ? { n: r.n, name: r.name, have: r.have, need: r.need }
+      : { n: r.n, name: r.name })
   }
+}
+
+// A challenge with parts some of which are done: its bar's fill (0..1), else
+// null (untouched, finished, or one with no parts).
+export function partDone (row: { done?: boolean, have?: number | null, need?: number | null }): number | null {
+  if (row.done || row.have == null || !row.need || row.have <= 0) return null
+  return Math.min(1, row.have / row.need)
+}
+
+// League reward tiers unlock at set challenge counts. Open: the guide doesn't
+// list them and there is no other source yet, so these are the usual counts of
+// a 40-challenge league, scaled for leagues with another total.
+export const REWARD_AT = [12, 24, 36]
+const REWARD_OF = 40
+
+export function rewardNotches (total: number): number[] {
+  if (!(total > 0)) return []
+  const at = REWARD_AT.map(n => Math.round(n * total / REWARD_OF)).filter(n => n > 0 && n <= total)
+  return [...new Set(at)]
+}
+
+export function rewardTip (at: number, done: number): string {
+  return done >= at ? `Reward at ${at}: reached` : `Reward at ${at}: ${at - done} to go`
 }
 
 export function matchesFilter (row: GuideRow, filter: string): boolean {

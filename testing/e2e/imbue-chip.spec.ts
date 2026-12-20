@@ -128,10 +128,11 @@ test('Soul cores: skill gems ranked by what each core pays, rolls on a click', a
   // Only Cyclone has imbued prices here: it pays with Instability and heads the list.
   await expect(rows.first()).toHaveAttribute('data-soul-row', 'Cyclone', { timeout: 15000 })
   await expect(rows.first()).toContainText('13%')
-  await expect(panel).toContainText('1 pay with Instability')
+  await expect(panel.locator('[data-soul-count]')).toBeVisible()
+  await expect(panel).toContainText('1 pay')
   await rows.first().click()
   await expect(panel.locator('[data-soul-roll]').first()).toContainText('Fortify')
-  await expect(panel.locator('[data-soul-rolls]')).toContainText('12 bad rolls')
+  await expect(panel.locator('[data-soul-bad]')).toContainText('12 bad')
   await overlay.snap('soul-cores-instability')
   // Might: Cyclone rolls only red supports and 12 bad ones; it loses there.
   await panel.locator('[data-soul-core="might"]').click()

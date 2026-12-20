@@ -5,7 +5,7 @@ export interface StatMatcher {
   advanced?: string
   negate?: true
   value?: number
-  /** woke: an "Allocates #" option the trade site lists only as an anoint, never explicit (Megalomaniac can't search it). */
+  /** woke: an "Allocates #" option the trade site lists only as an anoint, never explicit: an anoint-only notable a Megalomaniac can't roll. */
   noExplicit?: true
 }
 

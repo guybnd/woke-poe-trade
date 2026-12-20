@@ -6,40 +6,43 @@
       :wm-id="config.wmId" card-width="18rem" @open-change="onCard">
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
-        <div v-else-if="paused" class="w-dim text-xs px-3 pt-2">Paused while the map scan runs. It resumes when that stops.</div>
-        <div v-else-if="!running" class="w-dim text-xs px-3 pt-2">
-          Off. <template v-if="config.autoInMaps">Starts by itself in your next map, or</template><template v-else>Start it with</template>
-          <template v-if="config.hotkey"> <WKbd :keys="config.hotkey" /> or</template> a click on the icon.
+        <!-- One state line (Guy's pick ess-off A): light, state, the
+             "Auto in maps" chip, then the key and the click. -->
+        <div v-else :class="$style.state" data-ess-state>
+          <span :class="[$style.led, $style[state.led]]" />
+          <b :title="paused ? 'Paused while the map scan runs. It resumes when that stops.' : undefined">{{ state.word }}</b>
+          <WChip v-if="!running && config.autoInMaps" title="Starts by itself when you enter a map">Auto in maps</WChip>
+          <span :class="$style.how">
+            <template v-if="running"><WKbd v-if="config.hotkey" :keys="config.hotkey" title="Stops the scan" /></template>
+            <template v-else><WKbd v-if="config.hotkey" :keys="config.hotkey" /><template v-if="config.hotkey"> or </template>left-click icon</template>
+          </span>
         </div>
-        <div v-for="e in recent.slice(0, 5)" :key="e.id" :class="[$style.entry, $style[e.rated.verdict]]">
-          <span :class="$style.tag">{{ VERDICT_LABEL[e.rated.verdict] }}</span>
+        <div v-for="e in recent.slice(0, 5)" :key="e.id" :class="$style.entry">
+          <VerdictTag :verdict="e.rated.verdict" />
           <span class="flex-1 w-trunc">{{ entryLabel(e) }}</span>
           <WPrice :chaos="e.rated.totalChaos || null" :divine="divine" />
         </div>
-        <div v-if="running && !entries.length" class="w-dim text-xs px-3 py-2">Hover an essence monolith.</div>
-        <div v-if="running && config.hotkey" class="w-faint text-xs px-3 py-1"><WKbd :keys="config.hotkey" /> to stop</div>
+        <div v-if="running && !entries.length" class="w-dim text-xs px-3 py-2">Hover a monolith</div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Essence scan'" icon="essence" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" width="19rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Essence scan'" icon="essence" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" width="24rem">
       <template #actions>
-        <button type="button" class="w-icon-btn" title="Read every essence on screen once" @click="readOnce"><i class="fas fa-expand" /></button>
-        <span :class="[$style.led, { [$style.on]: running }]" />
-        <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle">{{ running ? 'Stop' : 'Start' }}</WButton>
+        <!-- Guy's pick ess-head A: "Read once" as a word; the light inside
+             Start / Stop, which shows the scan hotkey. -->
+        <WButton size="sm" :class="$style.keyBtn" title="Read every essence on screen once" data-ess-read-once @click="readOnce">Read once<WKbd v-if="config.onceHotkey" :keys="config.onceHotkey" /></WButton>
+        <WButton size="sm" :variant="running ? 'default' : 'primary'" :class="$style.keyBtn" data-ess-toggle @click="toggle">
+          <span :class="[$style.led, $style[state.led]]" />{{ running ? 'Stop' : 'Start' }}<WKbd v-if="config.hotkey" :keys="config.hotkey" />
+        </WButton>
       </template>
       <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
       <div v-else-if="setupProblem" class="w-warn text-xs px-3 pt-2"><i class="fas fa-exclamation-triangle" /> {{ setupProblem }}</div>
       <div v-if="onceStatus" class="w-dim text-xs px-3 pt-2">{{ onceStatus }}</div>
-      <div v-for="e in recent" :key="e.id" :class="[$style.entry, $style[e.rated.verdict]]">
-        <span :class="$style.tag">{{ VERDICT_LABEL[e.rated.verdict] }}</span>
+      <div v-for="e in recent" :key="e.id" :class="$style.entry">
+        <VerdictTag :verdict="e.rated.verdict" />
         <span class="flex-1 w-trunc">{{ entryLabel(e) }}</span>
         <WPrice :chaos="e.rated.totalChaos || null" :divine="divine" />
       </div>
-      <WEmpty v-if="!entries.length" :art="{ mechanic: 'essence' }">
-        <template v-if="running">Hover a monolith to price it. A Corrupt tag marks one with {{ flagText }}.</template>
-        <template v-else-if="config.autoInMaps">Starts by itself when you enter a map<template v-if="config.hotkey">, or press <WKbd :keys="config.hotkey" /></template>.</template>
-        <template v-else-if="config.hotkey">Press <WKbd :keys="config.hotkey" /> in game to start scanning.</template>
-        <template v-else>Start scanning, then hover essence monoliths.</template>
-      </WEmpty>
+      <WEmpty v-if="!entries.length" :art="{ mechanic: 'essence' }">Hover a monolith</WEmpty>
       <template #footer>
         <span class="flex-1 w-trunc">{{ entries.length }} read · flag {{ flagText }}</span>
         <button v-if="entries.length" type="button" class="w-icon-btn" title="Clear. You can undo." @click="clear"><i class="fas fa-eraser" /></button>
@@ -49,25 +52,29 @@
       <div v-if="running && current" :class="$style.layer">
         <div :class="[$style.card, $style[current.rated.verdict], { [$style.big]: current.bigValue }]" :style="cardStyle">
           <div class="flex items-center gap-2">
-            <span :class="$style.tag">{{ VERDICT_LABEL[current.rated.verdict] }}</span>
-            <span class="flex-1 w-dim text-xs w-trunc">{{ headline(current) }}</span>
+            <VerdictTag :verdict="current.rated.verdict" />
+            <span class="flex-1 w-dim text-xs w-trunc">{{ current.bigValue && current.rated.verdict === 'open' ? 'worth opening' : '' }}</span>
             <WPrice :chaos="current.rated.totalChaos || null" :divine="divine" class="w-accent font-semibold" />
           </div>
           <div v-for="(r, i) in current.rated.rows" :key="i" :class="$style.erow">
             <span v-item-tip="{ name: r.essence.name, type: 'Essence' }" :class="{ [$style.flagged]: r.flagged }">{{ shortEssenceName(r.essence) }}</span>
             <WPrice :chaos="r.chaos" :divine="divine" :class="{ 'w-dim': !r.flagged }" />
           </div>
-          <div v-if="current.rated.estimate" class="text-xs w-dim" :title="estimateTitle(current.rated)">
-            Best case {{ fmt(current.rated.estimate.best) }} vs {{ fmt(current.rated.estimate.now) }} now
-            ({{ current.rated.estimate.bestGain >= 0 ? '+' : '' }}{{ fmt(current.rated.estimate.bestGain) }} after Vaal)
+          <!-- Guy's pick ess-card A: now → Vaal Orb → best, with the gain. -->
+          <div v-if="current.rated.estimate" :class="$style.strip" :title="estimateTitle(current.rated)" data-ess-strip>
+            <span class="w-faint">now</span>
+            <WPrice :chaos="current.rated.estimate.now" :divine="divine" />
+            <span class="w-faint">→</span>
+            <WIcon currency="Vaal Orb" title="" />
+            <span class="w-faint">best</span>
+            <WPrice :chaos="current.rated.estimate.best" :divine="divine" />
+            <span :class="[$style.gain, current.rated.estimate.bestGain >= 0 ? 'w-up' : 'w-down']"><WPriceText :text="signed(current.rated.estimate.bestGain)" /></span>
           </div>
-          <template v-if="current.rated.specials.length">
-            <div class="w-faint" style="font-size: var(--w-fs-xs); margin-top: 3px;">Corrupting can turn {{ current.rated.flagged.join(', ') }} into:</div>
-            <div v-for="sp in current.rated.specials" :key="sp.name" :class="$style.erow" style="font-size: var(--w-fs-sm);">
-              <span v-item-tip="{ name: sp.name, type: 'Essence' }" :class="$style.flagged">{{ sp.name.replace('Essence of ', '') }}</span>
-              <WPrice :chaos="sp.chaos" :divine="divine" />
-            </div>
-          </template>
+          <div v-for="sp in current.rated.specials" :key="sp.name" :class="$style.erow" style="font-size: var(--w-fs-sm);">
+            <!-- A Vaal outcome, not an essence it holds: Vaal Orb → its art and name. -->
+            <span :class="$style.art" title="What a Vaal Orb can turn a flagged essence into" data-ess-vaal-outcome><WIcon currency="Vaal Orb" title="" /><span class="w-faint">→</span><span v-item-tip="{ name: sp.name, type: 'Essence' }" :class="[$style.flagged, $style.art]"><WIcon :item="sp.name" title="" fallback="fas fa-flask" />{{ sp.name.replace('Essence of ', '') }}</span></span>
+            <WPrice :chaos="sp.chaos" :divine="divine" />
+          </div>
           <div v-if="!hasPrices" class="w-faint" style="font-size: var(--w-fs-xs);">Waiting for poe.ninja prices.</div>
         </div>
       </div>
@@ -76,10 +83,10 @@
       <div v-if="onceLabels.length" :class="$style.layer">
         <div v-for="(l, i) in onceLabels" :key="i" :class="[$style.pin, $style[l.rated.verdict]]"
           :style="{ left: `${l.at.x * 100}%`, top: `${l.at.y * 100}%` }">
-          <span :class="$style.tag">{{ VERDICT_LABEL[l.rated.verdict] }}</span>
+          <VerdictTag :verdict="l.rated.verdict" />
           <WPrice :chaos="l.rated.totalChaos || null" :divine="divine" />
-          <span v-if="l.rated.estimate && l.rated.estimate.bestGain > 0" class="text-xs w-dim" title="Best case after corrupting; the odds aren't published">
-            up to +{{ fmt(l.rated.estimate.bestGain) }}
+          <span v-if="l.rated.estimate && l.rated.estimate.bestGain > 0" :class="$style.gain" title="Best case after a Vaal Orb; the odds aren't published">
+            <WIcon currency="Vaal Orb" title="" /><span class="w-up"><WPriceText :text="signed(l.rated.estimate.bestGain)" /></span>
           </span>
         </div>
       </div>
@@ -100,7 +107,10 @@ import { MainProcess } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { usePriceText } from '../shared/price'
-import { WPanel, WButton, WEmpty, WKbd, WPrice, toast, vItemTip } from '../ui'
+import { WPanel, WButton, WChip, WEmpty, WIcon, WKbd, WPrice, WPriceText, toast, vItemTip } from '../ui'
+import { formatSigned } from '../ui/format'
+import VerdictTag from './VerdictTag.vue'
+import { scanState } from './scan-state'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -108,7 +118,7 @@ import { dockIconEl, hideWhilePlaying } from '../dock/dock'
 import { usePriceIndex } from '../market/price-index'
 import { useZone } from '../shared/zone'
 import { parseMonolith, rateMonolith, shortEssenceName } from './essences'
-import type { EssenceVerdict, PricedMonolith } from './essences'
+import type { PricedMonolith } from './essences'
 import { autoScan, initEssenceScanWidget, normalizeEssenceScanWidget, parseEssenceHotkeyTarget } from './widget'
 
 const props = defineProps<{ config: EssenceScanWidget }>()
@@ -120,9 +130,6 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 }
 normalizeEssenceScanWidget(props.config)
 hideWhilePlaying(props.config)
-
-// Normal case: the tag's caps come from the --w-caps-* tokens.
-const VERDICT_LABEL: Record<EssenceVerdict, string> = { corrupt: 'Corrupt', open: 'Open', done: 'Done' }
 
 interface Entry {
   id: number
@@ -137,6 +144,7 @@ const message = shallowRef<string | null>(null)
 const paused = shallowRef(false)
 const entries = shallowRef<Entry[]>([])
 const current = shallowRef<Entry | null>(null)
+const state = computed(() => scanState(running.value, paused.value))
 let nextId = 1
 
 // Badge: monoliths worth corrupting since the dock card was last opened.
@@ -212,11 +220,9 @@ function entryLabel (e: Entry) {
   return e.rated.rows.map(r => r.essence.type).join(' · ')
 }
 
-function headline (e: Entry) {
-  if (e.rated.verdict === 'done') return 'already corrupted'
-  if (e.rated.flagged.length) return `has ${e.rated.flagged.join(', ')}`
-  if (e.bigValue) return 'worth opening'
-  return `${e.rated.rows.length} essence${e.rated.rows.length === 1 ? '' : 's'}`
+// "+216c", "−3c": the gain in the player's unit.
+function signed (n: number) {
+  return formatSigned(n, fmt)
 }
 
 const cardStyle = computed(() => {
@@ -357,29 +363,21 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-.led { width: 8px; height: 8px; border-radius: var(--w-r-sm); background: var(--w-faint); align-self: center; margin-right: 4px; }
-.led.on { background: var(--w-up); }
+.led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--w-faint); align-self: center; }
+.led.on { background: var(--w-up); box-shadow: 0 0 6px var(--w-up); }
+.led.warn { background: var(--w-warn); }
+/* A key cap inside a button takes the button's colour (dark on Start). */
+.keyBtn :global(.w-kbd) { color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
+/* The dock card's one state line. */
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px var(--w-pad); font-size: var(--w-fs-sm); white-space: nowrap; }
+.state b { font-weight: 600; }
+.how { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--w-dim); }
 .entry { display: flex; align-items: center; gap: 8px; padding: 3px var(--w-pad); font-size: var(--w-fs-md); border-bottom: 1px solid var(--w-line-soft); }
-.tag {
-  flex: none;
-  min-width: 52px;
-  text-align: center;
-  font-family: var(--w-caps-face);
-  text-transform: var(--w-caps-case);
-  font-size: var(--w-fs-caps);
-  font-weight: 600;
-  border-radius: var(--w-r-sm);
-  color: var(--w-accent-fg);
-  padding: 0 4px;
-}
-.corrupt .tag { background: var(--ess-flag, var(--w-corrupt)); }
-.open .tag { background: var(--w-up); }
-.done .tag { background: var(--w-panel-3); color: var(--w-dim); }
 
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
 .card {
   position: absolute;
-  width: 13rem;
+  width: 15rem;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -410,6 +408,9 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   color: var(--w-fg);
 }
 .pin.corrupt { border-color: color-mix(in srgb, var(--ess-flag, var(--w-corrupt)) 70%, transparent); }
+.strip { display: flex; align-items: center; gap: 5px; padding: 3px 0; margin-top: 2px; border-top: 1px solid var(--w-line-soft); font-size: var(--w-fs-sm); }
+.gain { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-family: var(--w-num); font-size: var(--w-fs-sm); }
+.art { display: inline-flex; align-items: center; gap: 4px; }
 .erow { display: flex; justify-content: space-between; gap: 8px; font-size: var(--w-fs-md); }
 .flagged { color: var(--ess-flag, var(--w-corrupt)); font-weight: 600; }
 </style>

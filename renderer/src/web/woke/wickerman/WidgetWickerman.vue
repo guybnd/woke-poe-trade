@@ -3,16 +3,14 @@
     <WPanel :title="config.wmTitle || 'Wickerman'" :icon="ninjaArt('Viscera', ICON_VISCERA)" :updated="pricesUpdated" :fresh-min="40" :stale-min="180" width="38rem" max-height="70vh" resizable>
       <div :class="$style.bar">
         <WDropChip v-model="config.slot" :options="SLOTS" title="Slot" />
+        <WChip active>
+          <span data-woke-wickerman-tier>{{ TIER_NAME[levelTierLabel(level)] }}<template v-if="level != null"> · AL {{ level }}</template></span>
+          <WInfo :text="TIER_HELP" />
+        </WChip>
         <span class="ml-auto w-dim w-num text-xs">{{ rows.length }}</span>
       </div>
       <div :class="$style.bar">
         <WSearchField v-model="query" things="Viscera" placeholder="Filter by Viscera, boss, map or effect" class="grow" />
-      </div>
-      <div class="w-faint text-xs" :class="$style.note">
-        <template v-if="level != null">Mods of the {{ TIER_NAME[levelTierLabel(level)] }} versions, for area level {{ level }}.</template>
-        <template v-else>Mods of the plain versions, until you enter a zone.</template>
-        Hover a row for every version.
-        <WInfo text="Which version drops where isn't published. This guesses Lesser in the acts, plain in maps up to area level 77, Greater from 78." />
       </div>
       <WEmpty v-if="!table" icon="fas fa-bone">Reading the Viscera list.</WEmpty>
       <WNoMatch v-else-if="!rows.length && query.trim()" :query="query" @clear="query = ''" />
@@ -25,6 +23,7 @@
             <span v-item-tip="{ name: v.name, type: 'Viscera' }" class="min-w-0 w-trunc">{{ v.name }}</span>
             <span class="w-dim whitespace-nowrap">{{ v.slot }}</span>
             <span class="min-w-0 w-dim w-trunc text-xs">{{ sources(v) }}</span>
+            <WPrice class="whitespace-nowrap" :chaos="price(v, levelTier(v, level))" :divine="divine" />
             <span :class="$style.mod">{{ v.tiers[levelTier(v, level)]?.text }}</span>
           </button>
           <div v-if="open === v.name" :class="$style.detail">
@@ -60,7 +59,7 @@ import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { computed, inject, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WDropChip, WEmpty, WInfo, WPanel, WPrice } from '../ui'
+import { WChip, WDropChip, WEmpty, WInfo, WPanel, WPrice } from '../ui'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { popupAnchor } from '../ui/window-anchor'
@@ -123,7 +122,13 @@ watch(() => [zone.kind, zone.areaLevel] as const, ([kind, lvl]) => {
   if (lvl != null && kind !== 'town' && kind !== 'hideout') lastLevel.value = lvl
 }, { immediate: true })
 const level = computed(() => lastLevel.value)
-const TIER_NAME = { Low: 'Lesser', Med: 'plain', High: 'Greater' } as const
+const TIER_NAME = { Low: 'Lesser', Med: 'Plain', High: 'Greater' } as const
+// The tier chip's (i): how the version shown (and priced) on each row is picked.
+const TIER_HELP = `Rows show the version for the area level of your last zone; which version drops where isn't published.
+- **Lesser** in the acts
+- **Plain** in maps up to area level 77
+- **Greater** from area level 78
+- Hover a row for every version; left-click it for prices and sources`
 
 // Every version on hover, with its price where poe.ninja has one.
 function versionsTitle (v: Viscera): string {
@@ -145,7 +150,7 @@ function sources (v: Viscera): string {
 .list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 13rem) 6rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 13rem) 6rem minmax(0, 1fr) auto;
   gap: 1px 10px;
   align-items: baseline;
   padding: 4px var(--w-pad);
@@ -154,7 +159,6 @@ function sources (v: Viscera): string {
 }
 .row:hover, .on { background: var(--w-accent-soft); }
 .mod { grid-column: 1 / -1; min-width: 0; white-space: pre-line; font-size: var(--w-fs-sm); color: var(--w-r-magic); line-height: 1.25; }
-.note { display: flex; align-items: center; gap: 6px; padding: 0 var(--w-pad) 4px; }
 .here { box-shadow: inset 2px 0 0 var(--w-accent); }
 .detail { display: flex; flex-direction: column; gap: 1px; padding: 4px var(--w-pad) 6px calc(var(--w-pad) + 10px); font-size: var(--w-fs-sm); border-bottom: 1px solid var(--w-line); }
 .tier { display: flex; align-items: baseline; gap: 8px; }

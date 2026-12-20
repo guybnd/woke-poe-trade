@@ -7,6 +7,7 @@
 import type { CampaignRun } from './run-timer'
 import { POE1_TIMELINE } from './run-timer'
 import { isTownLike, parseLogLine, slainName } from './log-parse'
+import { formatClock } from '../ui/format'
 
 export const TIMELINE_COLLECTION = 'run-timeline'
 // A campaign is about 400 steps (10-12 KB). A run left open into maps keeps
@@ -385,4 +386,16 @@ export function runEndSec (run: CampaignRun): number | null {
 
 export function townSec (visits: ZoneVisit[]): number {
   return visits.reduce((s, v) => s + (v.town ? v.dur ?? 0 : 0), 0)
+}
+
+// The line under the Timeline's bars when no block is pointed at (pick R3):
+// the run's own totals, "22 zones · 3:10 in town · ☠ 2".
+export function idleSummary (visits: ZoneVisit[] | null, deaths: number | null): string {
+  if (!visits) return ''
+  const zones = new Set(visits.filter(v => !v.town).map(v => v.areaId)).size
+  const parts = [`${zones} ${zones === 1 ? 'zone' : 'zones'}`]
+  const town = townSec(visits)
+  if (town > 0) parts.push(`${formatClock(town * 1000)} in town`)
+  if (deaths) parts.push(`☠ ${deaths}`)
+  return parts.join(' · ')
 }

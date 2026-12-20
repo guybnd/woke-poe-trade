@@ -175,3 +175,15 @@ export function rankSkills (
     b.result.average - a.result.average ||
     a.skill.localeCompare(b.skill))
 }
+
+// An opened row's rolls (Guy's pick soul-rolls A, 2026-12-20): the first
+// `shown` good supports, how many more sit in the fold (all of them shown
+// when `open`), and the bad supports, which show as red chips.
+export function rollGroups (outcomes: ImbueOutcome[], shown: number, open: boolean): { good: ImbueOutcome[], more: number, bad: ImbueOutcome[] } {
+  const good = outcomes.filter(o => !o.bad)
+  return {
+    good: open ? good : good.slice(0, shown),
+    more: Math.max(0, good.length - shown),
+    bad: outcomes.filter(o => o.bad)
+  }
+}

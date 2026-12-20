@@ -119,8 +119,8 @@ export function poe2LevelPill (charLevel: number, areaLevel: number, areaId: str
   const where = nextZone ? `the next zone${name ? `, ${name},` : ''}` : (name ?? 'this area')
   const title = `Area level ${areaLevel}: you are ${diff > 0 ? `${diff} over` : diff < 0 ? `${-diff} under` : 'level with'} ${where}.` +
     (rec ? ` Suggested character level there: ${rec[0]}–${rec[1]} (Exile-UI's guide).` : '')
-  if (!rec) return { band: 'safe', diff, label: gap, title }
-  return { band: charLevel < rec[0] ? 'edge' : 'safe', diff, label: `${gap} · ${rec[0]}–${rec[1]}`, title }
+  if (!rec) return { band: 'safe', diff, label: gap, chip: gap, title }
+  return { band: charLevel < rec[0] ? 'edge' : 'safe', diff, label: `${gap} · ${rec[0]}–${rec[1]}`, chip: `${rec[0]}–${rec[1]}`, title }
 }
 
 const cache = new Map<string, Route>()

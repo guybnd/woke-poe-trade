@@ -6,7 +6,7 @@ vi.mock('@/web/price-check/trade/common', () => ({ getTradeEndpoint: () => 'www.
 const hostRequest = vi.fn()
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (...a: unknown[]) => hostRequest(...a) }))
 
-const { tokenExpiry, tokenExpired, readReply, travelToHideout, travelStates, travelState, travelNeedsSignIn, travelSignIn, signInForTravel } = await import('@/web/woke/hideout-travel/travel')
+const { tokenExpiry, tokenExpired, readReply, travelToHideout, travelStates, travelState, travelNeedsSignIn, travelSignIn, signInForTravel, travelDoor, nextDoorChange, TICK_MS } = await import('@/web/woke/hideout-travel/travel')
 
 // A same-shape stand-in for the site's JWT: only the payload is read.
 function fakeToken (payload: object): string {
@@ -43,11 +43,12 @@ describe('token expiry', () => {
 
 describe('readReply', () => {
   it('maps the site answers', () => {
-    expect(readReply(200, { success: true }, null)).toEqual({ kind: 'travelling' })
+    expect(readReply(200, { success: true }, null, 1000)).toEqual({ kind: 'travelling', at: 1000 })
     expect(readReply(200, { success: false }, null)).toEqual({ kind: 'in-demand' })
     expect(readReply(200, { error: { code: 2, message: 'Resource not found' } }, null)).toEqual({ kind: 'failed', reason: 'Resource not found' })
     expect(readReply(400, { error: { code: 2 } }, null)).toEqual({ kind: 'failed', reason: 'Trade site error 2' })
-    expect(readReply(429, null, 30)).toEqual({ kind: 'failed', reason: 'Too many requests: wait 30s' })
+    expect(readReply(429, null, 30, 1000)).toEqual({ kind: 'limited', until: 31_000 })
+    expect(readReply(429, null, null)).toEqual({ kind: 'limited', until: null })
     expect(readReply(503, null, null)).toEqual({ kind: 'failed', reason: 'Trade site answered 503' })
     expect(readReply(200, {}, null).kind).toBe('failed')
   })
@@ -64,7 +65,7 @@ describe('travelToHideout', () => {
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body as string)).toEqual({ token })
     expect((init.headers as Record<string, string>)['X-Requested-With']).toBe('XMLHttpRequest')
-    expect(travelStates.get(token)).toEqual({ kind: 'travelling' })
+    expect(travelStates.get(token)).toMatchObject({ kind: 'travelling' })
   })
 
   it('sends continue on the click after in demand', async () => {
@@ -74,15 +75,42 @@ describe('travelToHideout', () => {
     expect(travelStates.get(token)).toEqual({ kind: 'in-demand' })
     await travelToHideout(token)
     expect(JSON.parse((proxy.mock.calls[1][1] as RequestInit).body as string)).toEqual({ token, continue: true })
-    expect(travelStates.get(token)).toEqual({ kind: 'travelling' })
+    expect(travelStates.get(token)).toMatchObject({ kind: 'travelling' })
   })
 
-  it('sends nothing more once travelling', async () => {
+  it('sends nothing more while the door shows its tick, then travels again', async () => {
     const token = fresh()
-    proxy.mockResolvedValueOnce(json({ success: true }))
+    proxy.mockResolvedValue(json({ success: true }))
     await travelToHideout(token)
     await travelToHideout(token)
     expect(proxy).toHaveBeenCalledTimes(1)
+    // The tick is over: the door is a door again and a click goes again (no continue).
+    travelStates.set(token, { kind: 'travelling', at: Date.now() - TICK_MS - 1 })
+    await travelToHideout(token)
+    expect(proxy).toHaveBeenCalledTimes(2)
+    expect(JSON.parse((proxy.mock.calls[1][1] as RequestInit).body as string)).toEqual({ token })
+  })
+
+  it('records a rate limit with the Retry-After seconds', async () => {
+    const token = fresh()
+    proxy.mockResolvedValueOnce(json({}, 429, { 'retry-after': '60' }))
+    const t0 = Date.now()
+    await travelToHideout(token)
+    const s = travelStates.get(token)
+    expect(s?.kind).toBe('limited')
+    const until = (s as { until: number }).until
+    expect(until).toBeGreaterThanOrEqual(t0 + 60_000)
+    expect(until).toBeLessThanOrEqual(Date.now() + 60_000)
+  })
+
+  it('sends nothing while the rate limit counts down', async () => {
+    const token = fresh()
+    proxy.mockResolvedValueOnce(json({}, 429, { 'retry-after': '60' }))
+    await travelToHideout(token)
+    // A second click during the wait would only lengthen it.
+    await travelToHideout(token)
+    expect(proxy).toHaveBeenCalledTimes(1)
+    expect(travelStates.get(token)?.kind).toBe('limited')
   })
 
   it('starts clean for the same listing after a new search', async () => {
@@ -111,7 +139,7 @@ describe('travelToHideout', () => {
     expect(proxy).toHaveBeenCalledTimes(1)
     answer(json({ success: true }))
     await first
-    expect(travelStates.get(token)).toEqual({ kind: 'travelling' })
+    expect(travelStates.get(token)).toMatchObject({ kind: 'travelling' })
   })
 
   it('shows a network failure and a non-JSON answer', async () => {
@@ -173,5 +201,75 @@ describe('sign-in door', () => {
     hostRequest.mockRejectedValueOnce(new Error('No handler'))
     expect(await signInForTravel()).toBe('no')
     expect(travelSignIn.value).toBe('idle')
+  })
+})
+
+// The door carries the trip (picks H1 B, H2 A, H3 A); the Listed time never
+// changes. The same trade site answers in PoE 1 (trade) and PoE 2 (trade2).
+describe('the door', () => {
+  const now = 1_700_000_000_000
+  const pass = fakeToken({ exp: now / 1000 + 240 })
+  const old = fakeToken({ exp: now / 1000 - 1 })
+
+  it('is a plain door with a good pass and nothing sent', () => {
+    expect(travelDoor(undefined, pass, now)).toMatchObject({ look: 'idle', icon: 'fas fa-door-open', label: 'Travel', title: "Travel to the seller's hideout" })
+  })
+  it('dims once the pass is too old, before any click (H1 B)', () => {
+    const d = travelDoor(undefined, old, now)
+    expect(d.look).toBe('dim')
+    expect(d.title).toMatch(/^Search again to travel/)
+    // Inside the 10 s margin counts as too old too.
+    expect(travelDoor(undefined, fakeToken({ exp: now / 1000 + 5 }), now).look).toBe('dim')
+    // A click that found it too old reads the same.
+    expect(travelDoor({ kind: 'expired' }, pass, now).look).toBe('dim')
+    // An unreadable pass: the site decides, the door stays a door.
+    expect(travelDoor(undefined, 'nope', now).look).toBe('idle')
+  })
+  it('spins while sending, ticks green for 5 s, then is a door again (H2 A)', () => {
+    expect(travelDoor({ kind: 'sending' }, pass, now)).toMatchObject({ look: 'busy', icon: expect.stringContaining('fa-spin') })
+    const yes = { kind: 'travelling', at: now } as const
+    expect(travelDoor(yes, pass, now + 1000)).toMatchObject({ look: 'ok', icon: 'fas fa-check' })
+    expect(travelDoor(yes, pass, now + TICK_MS)).toMatchObject({ look: 'idle', icon: 'fas fa-door-open' })
+    // The spinner and the tick show even if the pass ran out meanwhile.
+    expect(travelDoor({ kind: 'sending' }, old, now).look).toBe('busy')
+  })
+  it('in demand: an amber door with "!" that says click again (H3 A)', () => {
+    const d = travelDoor({ kind: 'in-demand' }, pass, now)
+    expect(d).toMatchObject({ look: 'warn', mark: '!', label: 'Again' })
+    expect(d.title).toMatch(/others are buying/i)
+    expect(d.title).toMatch(/click again/i)
+  })
+  it('rate limited: the seconds left, counting down, back to a door at 0 (H3 A)', () => {
+    const s = { kind: 'limited', until: now + 60_000 } as const
+    expect(travelDoor(s, pass, now)).toMatchObject({ look: 'wait', count: 60 })
+    expect(travelDoor(s, pass, now)?.icon).toBeUndefined()
+    expect(travelDoor(s, pass, now).title).toMatch(/Rate limited.*60s/)
+    expect(travelDoor(s, pass, now + 1500).count).toBe(59)
+    expect(travelDoor(s, pass, now + 59_999).count).toBe(1)
+    expect(travelDoor(s, pass, now + 60_000).look).toBe('idle')
+    // No Retry-After: an hourglass, no number.
+    expect(travelDoor({ kind: 'limited', until: null }, pass, now)).toMatchObject({ look: 'wait', icon: 'fas fa-hourglass-half' })
+  })
+  it('an error is a red "!" door whose title is the reason', () => {
+    const d = travelDoor({ kind: 'failed', reason: 'Resource not found' }, pass, now)
+    expect(d).toMatchObject({ look: 'bad', mark: '!' })
+    expect(d.title).toContain('Resource not found')
+  })
+})
+
+describe('the door clock', () => {
+  const now = 1_700_000_000_000
+  it('waits for nothing when nothing changes', () => {
+    expect(nextDoorChange([], [], now)).toBeNull()
+    expect(nextDoorChange([{ kind: 'in-demand' }, { kind: 'failed', reason: 'x' }], ['nope'], now)).toBeNull()
+  })
+  it('wakes at the next second of a countdown, the end of a tick, or a pass running out', () => {
+    expect(nextDoorChange([{ kind: 'limited', until: now + 2500 }], [], now)).toBe(now + 500)
+    expect(nextDoorChange([{ kind: 'limited', until: now + 3000 }], [], now)).toBe(now + 1000)
+    expect(nextDoorChange([{ kind: 'travelling', at: now - 1000 }], [], now)).toBe(now - 1000 + TICK_MS)
+    const pass = fakeToken({ exp: now / 1000 + 240 })
+    // The pass dims 10 s before its exp (the margin).
+    expect(nextDoorChange([], [pass], now)).toBe(now + 230_000 + 1)
+    expect(nextDoorChange([], [fakeToken({ exp: now / 1000 - 1 })], now)).toBeNull()
   })
 })

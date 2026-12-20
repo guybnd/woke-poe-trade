@@ -12,6 +12,8 @@ export interface LevelPill {
   band: 'safe' | 'edge' | 'penalty'
   diff: number
   label: string
+  // The square chip's words (pick C4): PoE 2's suggested range, or the gap.
+  chip: string
   title: string
 }
 

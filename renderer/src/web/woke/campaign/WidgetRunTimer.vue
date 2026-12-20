@@ -17,20 +17,20 @@
           <div class="flex justify-between w-num"><span class="w-dim">Zone</span><span>{{ formatClock(total - run.zoneSinceMs) }}</span></div>
           <div v-if="delta != null" class="flex justify-between w-num"><span class="w-dim">vs {{ cmpLabel }}</span>
             <span :class="delta <= 0 ? 'w-up' : 'w-down'">{{ formatDelta(delta) }}</span></div>
-          <div v-if="run.runningSince == null" class="w-num" style="color: var(--w-warn);">paused</div>
+          <div v-if="run.runningSince == null"><span class="w-chip" :class="$style.pausedChip"><i class="fas fa-pause" /> Paused</span></div>
         </div>
       </template>
     </DockItem>
     <!-- Docked with the panel shut there is nothing to show: no empty framed box. -->
     <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1" data-w-panel>
       <!-- HUD strip: with the campaign tracker placed, its card has the run time. -->
-      <div v-if="!docked" data-widget-drag :class="$style.strip">
+      <div v-if="!docked" data-widget-drag :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
         <template v-if="run">
           <span :class="$style.where" class="w-head-font w-accent w-trunc">
             {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
           </span>
           <span :class="$style.sep" />
-          <span><span :class="$style.k">Run</span> <span :class="$style.time" class="w-num">{{ formatClock(total) }}</span></span>
+          <span><span :class="$style.k">Run</span> <span :class="$style.time" class="w-num">{{ formatClock(total) }}</span><i v-if="paused" class="fas fa-pause" :class="$style.pauseMark" title="Paused" /></span>
           <span v-if="town > 0" title="Run time in towns and hideouts; the rest is out of town"><span :class="$style.k">Town</span> <span class="w-num">{{ formatClock(town) }}</span></span>
           <span v-if="current">
             <span :class="$style.k">Act</span> <span class="w-num">{{ formatClock(current.segmentMs ?? 0) }}</span>
@@ -41,9 +41,13 @@
             <span :class="$style.sep" />
             <span class="w-dim">Zone <span class="w-num" style="color: var(--w-fg);">{{ formatClock(total - run.zoneSinceMs) }}</span></span>
           </template>
-          <span v-if="!run.finished && run.runningSince == null" class="w-num" style="color: var(--w-warn);">paused</span>
         </template>
-        <span v-else class="w-dim">Campaign timer · starts on {{ R.startZone }}</span>
+        <!-- Not started: a stopwatch and the zone it starts in (pick R5). -->
+        <span v-else class="flex items-center gap-2" :title="`Campaign timer: starts on ${R.startZone}`" data-testid="run-timer-idle">
+          <i class="fas fa-stopwatch w-faint" />
+          <span :class="$style.where" class="w-head-font w-dim w-trunc">{{ cap(R.startZone) }}</span>
+          <span v-if="!wm.active.value" class="w-chip" :class="$style.playChip"><i class="fas fa-play" /></span>
+        </span>
 
         <span v-if="wm.active.value" class="flex items-center gap-0.5">
           <span :class="$style.sep" />
@@ -94,7 +98,7 @@
             </div>
           </div>
           <div class="w-row w-row--head" :class="$style.grid">
-            <span>Act</span><span class="text-right">Act</span><span class="text-right">Total</span><span class="text-right">±</span>
+            <span>Act</span><span class="text-right" title="Time spent in this act">Split</span><span class="text-right">Total</span><span class="text-right">±</span>
           </div>
           <template v-for="r in rows" :key="r.act">
             <div class="w-row" :class="[$style.grid, r.state === 'current' && $style.now, r.state === 'todo' && 'w-faint']">
@@ -103,22 +107,22 @@
                 <span v-if="r.state === 'current'" class="w-faint">now</span>
                 <span v-else-if="r.level != null && r.state === 'done'" class="w-faint">lv {{ r.level }}</span>
               </span>
-              <span class="text-right w-num" :class="r.gold ? $style.gold : (r.state === 'done' ? 'w-dim' : '')">
-                {{ r.segmentMs != null ? formatClock(r.segmentMs) : '—' }}
+              <span class="text-right w-num" :class="r.gold ? $style.gold : (r.state === 'done' ? 'w-dim' : '')" :title="r.gold ? `Your best ${R.label(r.act)}` : undefined">
+                <i v-if="r.gold" class="fas fa-crown" :class="$style.crown" />{{ r.segmentMs != null ? formatClock(r.segmentMs) : '' }}
               </span>
               <span class="text-right w-num" :class="r.state !== 'done' && 'w-faint'">
-                {{ r.totalMs != null ? formatClock(r.totalMs) : (r.cmpTotalMs != null ? formatClock(r.cmpTotalMs) : '—') }}
+                {{ r.totalMs != null ? formatClock(r.totalMs) : (r.cmpTotalMs != null ? formatClock(r.cmpTotalMs) : '') }}
               </span>
               <span class="text-right w-num" :class="r.deltaMs == null ? 'w-faint' : (r.deltaMs <= 0 ? 'w-up' : 'w-down')">
-                {{ r.deltaMs != null ? formatDelta(r.deltaMs) : '—' }}
+                {{ r.deltaMs != null ? formatDelta(r.deltaMs) : '' }}
               </span>
             </div>
             <div v-for="m in (config.subSplits ? r.marks : [])" :key="m.id" class="w-row" :class="[$style.grid, $style.mark, m.totalMs == null && 'w-faint']">
               <span class="w-trunc">{{ m.label }}</span>
               <span />
-              <span class="text-right w-num">{{ m.totalMs != null ? formatClock(m.totalMs) : (m.cmpTotalMs != null ? formatClock(m.cmpTotalMs) : '—') }}</span>
+              <span class="text-right w-num">{{ m.totalMs != null ? formatClock(m.totalMs) : (m.cmpTotalMs != null ? formatClock(m.cmpTotalMs) : '') }}</span>
               <span class="text-right w-num" :class="m.deltaMs == null ? 'w-faint' : (m.deltaMs <= 0 ? 'w-up' : 'w-down')">
-                {{ m.deltaMs != null ? formatDelta(m.deltaMs) : '—' }}
+                {{ m.deltaMs != null ? formatDelta(m.deltaMs) : '' }}
               </span>
             </div>
           </template>
@@ -139,34 +143,41 @@
             <div class="w-row w-row--head" :class="$style.histGrid">
               <span>Character</span><span class="text-right">Time</span><span class="text-right">Date</span><span />
             </div>
+            <!-- Finished runs read as a list of times; quit runs fold below (pick R4). -->
             <!-- Past runs (pick t5 A): gold PB seal and time, a race flag on the
                  run you race, the act a run was quit in as a chip. Remove is in
                  the hover ⋯ and the row's right-click menu. -->
-            <div v-for="r in S.history" :key="r.id" class="w-row cursor-pointer" :class="[$style.histGrid, cmp?.id === r.id && $style.now]"
-              data-run-row :title="rowTitle(r)" :data-tip-acts="runRowActs(rowState(r))" @click="openRun(r)" @contextmenu.prevent="openRowMenu(r, $event)">
-              <span class="w-trunc">
-                <template v-if="R.isComplete(r)">{{ r.charName || 'Unknown' }}</template>
-                <template v-else><span class="w-faint">{{ r.charName || 'Unknown' }}</span> <WChip :title="`Quit in ${R.label(r.act)}`">{{ R.label(r.act) }}</WChip></template>
-                <span v-if="r.className && R.isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
-                <span v-if="runRowMark(r.id, pb?.id, cmp?.id) === 'pb'" :class="$style.pbSeal" title="Personal best">PB</span>
-                <i v-else-if="runRowMark(r.id, pb?.id, cmp?.id) === 'racing'" :class="$style.raceFlag" class="fas fa-flag-checkered" title="Racing this run" />
-              </span>
-              <span class="text-right w-num" :class="!R.isComplete(r) ? 'w-faint' : pb?.id === r.id && $style.gold">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
-              <span class="text-right w-num w-dim">{{ formatDate(r.startedAt) }}</span>
-              <button type="button" class="w-icon-btn" :class="$style.rowMore" title="More" :aria-label="`More for ${r.charName || 'this run'}`" aria-haspopup="menu"
-                data-run-more @click.stop="openRowMenu(r, $event)"><i class="fas fa-ellipsis-h text-xs" /></button>
-            </div>
+            <template v-for="part in historyParts" :key="part.key">
+              <WFoldHead v-if="part.key === 'quit'" fold="run-timer-quits" :class="$style.quitHead" data-testid="run-timer-quits">Quit early ({{ part.runs.length }})</WFoldHead>
+              <template v-if="part.key !== 'quit' || quitsOpen">
+                <div v-for="r in part.runs" :key="r.id" class="w-row cursor-pointer" :class="[$style.histGrid, cmp?.id === r.id && $style.now]"
+                  data-run-row :title="rowTitle(r)" :data-tip-acts="runRowActs(rowState(r))" @click="openRun(r)" @contextmenu.prevent="openRowMenu(r, $event)">
+                  <span class="w-trunc">
+                    <template v-if="R.isComplete(r)">{{ r.charName || 'Unknown' }}</template>
+                    <template v-else><span class="w-faint">{{ r.charName || 'Unknown' }}</span> <WChip :title="`Quit in ${R.label(r.act)}`">{{ R.label(r.act) }}</WChip></template>
+                    <span v-if="r.className && R.isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
+                    <span v-if="runRowMark(r.id, pb?.id, cmp?.id) === 'pb'" :class="$style.pbSeal" title="Personal best">PB</span>
+                    <i v-else-if="runRowMark(r.id, pb?.id, cmp?.id) === 'racing'" :class="$style.raceFlag" class="fas fa-flag-checkered" title="Racing this run" />
+                  </span>
+                  <span class="text-right w-num" :class="!R.isComplete(r) ? 'w-faint' : pb?.id === r.id && $style.gold">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
+                  <span class="text-right w-num w-dim">{{ formatDate(r.startedAt) }}</span>
+                  <button type="button" class="w-icon-btn" :class="$style.rowMore" title="More" :aria-label="`More for ${r.charName || 'this run'}`" aria-haspopup="menu"
+                    data-run-more @click.stop="openRowMenu(r, $event)"><i class="fas fa-ellipsis-h text-xs" /></button>
+                </div>
+              </template>
+            </template>
           </template>
         </template>
 
         <template v-if="reviewRun" #footer>
           <WBackLink to="Runs" @back="reviewId = null" />
-          <span v-if="pb?.id === reviewRun.id" class="ml-auto" :class="$style.pbChip">PB</span>
-          <span v-else-if="cmp?.id === reviewRun.id" class="ml-auto w-dim">Racing this run</span>
+          <!-- The same marks as the Past runs rows (one look for PB and racing, pick R2). -->
+          <span v-if="pb?.id === reviewRun.id" class="ml-auto" :class="$style.pbSeal" title="Personal best">PB</span>
+          <span v-else-if="cmp?.id === reviewRun.id" class="ml-auto w-dim" title="Racing this run"><i :class="$style.raceFlag" class="fas fa-flag-checkered" /> Racing</span>
           <button v-else-if="R.isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
         </template>
         <template v-else #footer>
-          <span v-if="pbTotal != null">PB <span class="w-num">{{ formatClock(pbTotal) }}</span></span>
+          <span v-if="pbTotal != null"><i class="fas fa-crown" :class="$style.crown" />PB <span class="w-num">{{ formatClock(pbTotal) }}</span></span>
           <span v-if="sob != null">Sum of best <span class="w-num">{{ formatClock(sob) }}</span></span>
           <span v-if="S.compareTo != null && cmp && cmp.id !== pb?.id" class="ml-auto">
             <button class="w-accent hover:underline" @click="S.compareTo = null">Race PB instead</button>
@@ -194,6 +205,9 @@ import { formatClock } from '../ui/format'
 import { useVisibleClock } from '../shared/visible-clock'
 import { WPanel, WTabs, WChip, WEmpty, toast } from '../ui'
 import WBackLink from '../ui/WBackLink.vue'
+import WFoldHead from '../ui/WFoldHead.vue'
+import { useFold } from '../ui/fold'
+import { historyGroups } from './run-history'
 import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -360,6 +374,11 @@ const sob = computed(() => R.value.sumOfBest(S.value.history))
 const rows = computed(() => R.value.splitRows(run.value, cmp.value, S.value.history, now.value))
 const current = computed(() => rows.value.find(r => r.state === 'current'))
 const delta = computed(() => headlineDelta(rows.value))
+const paused = computed(() => !!run.value && !run.value.finished && run.value.runningSince == null)
+// Past runs: finished first as they are, quit runs in their own fold.
+const historyParts = computed(() => historyGroups(S.value.history, r => R.value.isComplete(r)))
+const quitsOpen = useFold('run-timer-quits', false)
+const cap = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t
 const cmpLabel = computed(() => !cmp.value ? 'PB' : cmp.value.id === pb.value?.id ? 'PB' : formatDate(cmp.value.startedAt))
 
 function start () {
@@ -574,4 +593,14 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 /* The ⋯ keeps its column: hidden until the row is hovered, so nothing moves. */
 .rowMore { visibility: hidden; }
 [data-run-row]:hover .rowMore, [data-run-row]:focus-within .rowMore, .rowMore[aria-expanded="true"] { visibility: visible; }
+/* A best-ever split (pick R2). */
+.crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
+.quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
+/* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
+.paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }
+.paused .time { opacity: 0.5; }
+.pauseMark { margin-left: 6px; font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-warn); }
+.pausedChip { color: var(--w-warn); gap: 4px; }
+.pausedChip i { font-size: calc(9px * var(--w-text-scale, 1)); }
+.playChip i { font-size: calc(8px * var(--w-text-scale, 1)); }
 </style>

@@ -68,9 +68,9 @@ test('league mechanics: the Settlers tab lists Tattoos by tribe and Runegrafts',
   const widget = overlay.widget('woke-mechanics')
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
   await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
-  await widget.getByRole('tablist').getByRole('tab', { name: 'Settlers' }).click()
+  await widget.locator('[data-mech-rail]').getByRole('tab', { name: 'Settlers' }).click()
 
-  // The Best line names it in full; its row drops "Tattoo of the".
+  // Its row drops "Tattoo of the".
   await expect(widget.locator('.w-row').getByText('Kitava Blood Drinker', { exact: true })).toBeVisible()
   await expect(widget.getByText('Runegraft of the Jeweller', { exact: true })).toBeVisible()
   await expect(widget.locator('.w-row').getByText('Journey Tattoo of the Body', { exact: true })).toBeVisible()

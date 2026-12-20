@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   CHALLENGES_TYPE, DEFAULT_GUIDE_URL, challengesShortcuts, guideSkinCss, guideUrl, hotkeyTarget, matchesFilter, mergeProgress,
-  parseHotkeyTarget, profileUrl, readProfile, scrollToJs, summarize, tickJs, toggleTickJs
+  parseHotkeyTarget, partDone, profileUrl, readProfile, rewardNotches, rewardTip, scrollToJs, summarize, tickJs, toggleTickJs
 } from '@/web/woke/challenges/widget'
 import type { ChallengesWidget, GuideRow, ProfileRow } from '@/web/woke/challenges/widget'
 import { MODULES } from '@/web/woke/modules'
@@ -95,6 +95,34 @@ describe('merging progress', () => {
     expect(s.done).toBe(1)
     expect(s.total).toBe(6)
     expect(s.next.map(c => c.n)).toEqual([1, 3, 15])
+  })
+
+  it('keeps the part counts of the next ones for the icon card', () => {
+    const { rows } = mergeProgress(guide, profile)
+    const s = summarize(rows)
+    expect(s.next[0]).toEqual({ n: 1, name: "Beginner's Basics", have: 3, need: 3 })
+    expect(s.next[1]).toEqual({ n: 3, name: "Peddler's Produce I", have: 3, need: 4 })
+    expect(s.next[2]).toEqual({ n: 15, name: 'Vanquished Villains' })
+  })
+})
+
+describe('progress marks', () => {
+  it('fills a bar only for a started challenge with parts', () => {
+    expect(partDone({ done: false, have: 3, need: 4 })).toBe(0.75)
+    expect(partDone({ done: false, have: 0, need: 3 })).toBeNull()
+    expect(partDone({ done: true, have: 3, need: 3 })).toBeNull()
+    expect(partDone({ done: false, have: null, need: null })).toBeNull()
+  })
+
+  it('puts reward notches at 12, 24 and 36 of 40, scaled for other totals', () => {
+    expect(rewardNotches(40)).toEqual([12, 24, 36])
+    expect(rewardNotches(30)).toEqual([9, 18, 27])
+    expect(rewardNotches(0)).toEqual([])
+  })
+
+  it('says how many to go to each reward', () => {
+    expect(rewardTip(24, 12)).toBe('Reward at 24: 12 to go')
+    expect(rewardTip(12, 12)).toBe('Reward at 12: reached')
   })
 })
 
