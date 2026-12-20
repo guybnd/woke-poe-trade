@@ -98,7 +98,9 @@ export function buildCraftMods (src, essences = []) {
   const kinds = [
     ...Object.entries(CLASSES).map(([key, [cls, armour]]) => ({ key, cls, armour, base: null, domain: 'item' })),
     ...Object.entries(JEWEL_KINDS).map(([key, [cls, base, domain]]) => ({ key, cls, armour: null, base, domain }))
-  ]
+  // Ward bases last (they came after the jewels), so the others' text and
+  // word numbers stay as they were.
+  ].sort((a, b) => Number(a.armour === 'ward_armour') - Number(b.armour === 'ward_armour'))
   for (const { key, cls, armour, base, domain } of kinds) {
     const tagSets = []
     for (const b of Object.values(src.base_items)) {
