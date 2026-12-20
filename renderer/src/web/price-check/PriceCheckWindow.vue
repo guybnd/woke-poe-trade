@@ -395,7 +395,6 @@ export default defineComponent({
       wm.hide(props.config.wmId)
     })
 
-
     watch(() => props.config.wmWants, (state) => {
       if (state === 'hide') {
         closeBrowser()
