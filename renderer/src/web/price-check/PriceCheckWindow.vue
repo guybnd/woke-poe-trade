@@ -1,7 +1,8 @@
 <template>
   <div
     style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
-    :style="floating ? { paddingTop: `${floating.top}px` } : undefined"
+    :style="[floating ? { paddingTop: `${floating.top}px` } : {}, pinFaded ? { opacity: PINNED_OPACITY } : {}]"
+    :data-price-pinned="pinned ? '' : undefined"
     class="flex grow h-full pointer-events-none" :class="{
     'flex-row': clickPosition === 'stash',
     'flex-row-reverse': clickPosition === 'inventory'
@@ -25,6 +26,10 @@
       :class="{ [$style.movable]: !isBrowserShown, 'w-poe': poeOn }" :style="windowStyle" @mousedown="startMove"
       v-on="poeOn ? { keydown: onEsc } : {}">
       <AppTitleBar :class="$style.zoomed" @close="closePriceCheck" @click="openLeagueSelection" :title="title" :hint="titleHint">
+        <!-- woke: pinned, the window stays open while you go and buy (WOKEPOET-1092, pick A). -->
+        <button v-if="!isBrowserShown" data-testid="price-window-pin" :class="$style.pin" :data-on="pinned ? '' : undefined"
+          :title="pinTitle" :aria-label="pinned ? 'Unpin the price check' : 'Pin the price check open'" :aria-pressed="pinned"
+          @click="togglePin($event)"><i class="fas fa-thumbtack" /></button>
         <button v-if="floating" data-testid="price-window-dock" title="Back to the side of the screen" @click="dock">
           <i class="fas fa-columns" />
         </button>
@@ -132,6 +137,8 @@ import { instantCardShown } from '@/web/woke/price-insight/view'
 import { countPriceCheck, hintsOff, isHintDone } from '@/web/woke/shared/hints'
 import { PRICE_CHECK_TOUR, TOUR_AT_CHECK, TOUR_SHOWS } from '@/web/woke/price-insight/tour-steps'
 import { instantCardKind, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
+import { useHoverZone } from '@/web/woke/shared/hover'
+import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
@@ -217,6 +224,9 @@ export default defineComponent({
     nextTick(() => {
       props.config.wmWants = 'hide'
       props.config.wmFlags = ['hide-on-blur', 'menu::skip']
+      // A pin doesn't outlive the app: it starts as the usual exclusive window.
+      props.config.wmZorder = 'exclusive'
+      pricePinned.value = false
     })
 
     const item = shallowRef<null | Result<ParsedItem, ParseError>>(null)
@@ -245,7 +255,8 @@ export default defineComponent({
       // Only while the card is up: once it closed (the mouse moved away), the hotkey shows it again.
       const again = instant.value != null && props.config.wmWants === 'show' &&
         e.clipboard === instantText && Date.now() - instantAt < AGAIN_MS
-      const quick = !again && !e.live && parsed.isOk() && instantCheck(parsed.value)
+      // woke: pinned, a check stays in the window (the card has no pin and goes on the mouse leaving).
+      const quick = !again && !e.live && !pricePinned.value && parsed.isOk() && instantCheck(parsed.value)
       instantText = quick ? e.clipboard : ''
       instantAt = Date.now()
       instantKey.value += 1
@@ -379,12 +390,16 @@ export default defineComponent({
     provide('price-check-shown', computed(() => props.config.wmWants === 'show'))
 
     MainProcess.onEvent('MAIN->OVERLAY::hide-exclusive-widget', () => {
+      // The mouse left the tracked window: a pinned one stays.
+      if (pricePinned.value) return
       wm.hide(props.config.wmId)
     })
 
     watch(() => props.config.wmWants, (state) => {
       if (state === 'hide') {
         closeBrowser()
+        // woke: hidden by any way, it's no longer pinned.
+        setPinned(false)
       }
     })
 
@@ -439,6 +454,83 @@ export default defineComponent({
     })
 
     const windowEl = shallowRef<HTMLElement | null>(null)
+
+    // woke: pinned (WOKEPOET-1092, pick A). It stops hiding when the game takes
+    // focus, and stops being the exclusive window, so your other panels and pins
+    // stay up beside it while you play. See-through with the mouse off it, solid
+    // on hover; resting the mouse on it takes the mouse, so its buttons work.
+    const pinned = pricePinned
+    // `at`: where the mouse is when unpinned by a click (screen px).
+    function setPinned (on: boolean, at?: { x: number, y: number }) {
+      if (pinned.value === on) return
+      pinned.value = on
+      props.config.wmFlags = pinFlags(props.config.wmFlags, on, isBrowserShown.value)
+      if (on) {
+        props.config.wmZorder = null
+        // On top among the panels (show brings it to the top z-order).
+        wm.show(props.config.wmId)
+        return
+      }
+      props.config.wmZorder = 'exclusive'
+      if (props.config.wmWants !== 'show') return
+      const id = props.config.wmId
+      // Another window took the screen meanwhile (Settings): only one exclusive window shows.
+      const other = wm.widgets.value.some(w => w.wmId !== id && w.wmZorder === 'exclusive' && w.wmWants === 'show')
+      if (other) {
+        wm.hide(id)
+      } else if (!wm.active.value) {
+        // Unpinned with the game in front: by a click on the window, it goes once
+        // the mouse leaves it, as a fresh check does; by the key, at once.
+        if (at && Host.isElectron) trackWindowArea(at)
+        else wm.hide(id)
+      }
+    }
+    function togglePin (e?: MouseEvent) { setPinned(!pinned.value, e ? { x: e.screenX, y: e.screenY } : undefined) }
+    const pinTitle = computed(() => {
+      const key = props.config.wokePinKey
+      return pinned.value
+        ? 'Pinned: stays open while you play. Click to unpin'
+        : `Pin: keep this check open while you go and buy${key ? ` (${key})` : ''}`
+    })
+    const rested = shallowRef(false)
+    const pinHovered = useHoverZone(windowEl, {
+      enabled: () => pinned.value && props.config.wmWants === 'show',
+      activate: () => rested.value
+    })
+    let restTimer: ReturnType<typeof setTimeout> | null = null
+    watch(pinHovered, (on) => {
+      if (restTimer) { clearTimeout(restTimer); restTimer = null }
+      if (!on) { rested.value = false; return }
+      restTimer = setTimeout(() => { rested.value = true }, 250)
+    })
+    const pinFaded = computed(() => pinned.value && !wm.active.value && !pinHovered.value)
+
+    // woke: the last check, to show again (pick C).
+    watch(item, (it) => { hasLastCheck.value = it?.isOk() === true }, { immediate: true })
+    // The price check key with no item under the mouse: the last check comes back
+    // as you left it (its listings, travel marks and ticks), not a toast.
+    MainProcess.onEvent('MAIN->CLIENT::item-text-failed', (e) => {
+      if (!reopensOnMiss(e.target, hasLastCheck.value) || props.config.wmWants === 'show') return
+      // The small card's spot is gone with the mouse: it comes back as the window.
+      instant.value = null
+      wm.show(props.config.wmId)
+      // Tracked from where the key was pressed, not the old item: the window
+      // goes once the mouse leaves it, as after any check.
+      if (Host.isElectron && !pinned.value) trackWindowArea(e.position ?? checkPosition.value)
+    })
+    // The optional pin key: pins or unpins the window, and brings the last check back pinned.
+    MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
+      if (e.target !== PRICE_PIN_TARGET) return
+      if (props.config.wmWants !== 'show') {
+        if (!hasLastCheck.value) return
+        instant.value = null
+        setPinned(true)
+        wm.show(props.config.wmId)
+        return
+      }
+      if (instant.value != null) openWindow(false)
+      togglePin()
+    })
 
     function trackMouse (onMove: (ev: MouseEvent) => void, onEnd?: () => void) {
       const restoreWebviews = releaseWebviewsForDrag()
@@ -522,7 +614,8 @@ export default defineComponent({
         wm.setFlag(props.config.wmId, 'invisible-on-blur', true)
       } else {
         wm.setFlag(props.config.wmId, 'invisible-on-blur', false)
-        wm.setFlag(props.config.wmId, 'hide-on-blur', true)
+        // woke: a pinned window keeps staying open.
+        wm.setFlag(props.config.wmId, 'hide-on-blur', !pricePinned.value)
       }
     })
 
@@ -544,6 +637,13 @@ export default defineComponent({
     }
 
     function closePriceCheck () {
+      // woke: closing a pinned window unpins it, and it goes.
+      if (pricePinned.value) {
+        setPinned(false)
+        wm.hide(props.config.wmId)
+        if (Host.isElectron) Host.sendEvent({ name: 'OVERLAY->MAIN::focus-game', payload: undefined })
+        return
+      }
       if (isBrowserShown.value || !Host.isElectron) {
         wm.hide(props.config.wmId)
       } else {
@@ -609,6 +709,11 @@ export default defineComponent({
       startResize,
       dock,
       closePriceCheck,
+      pinned,
+      pinFaded,
+      pinTitle,
+      togglePin,
+      PINNED_OPACITY,
       title,
       titleHint,
       showCheckPos,
@@ -639,6 +744,9 @@ export default defineComponent({
 .movable :global([data-price-title-text]) { cursor: move; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
+.pin { opacity: .6; }
+.pin:hover { opacity: 1; }
+.pin[data-on] { opacity: 1; color: var(--w-accent, #e3b75f); }
 /* Under the instant card, close to it. */
 .zoomed.instantSide { margin-top: 0; display: flex; flex-direction: column; zoom: calc(var(--w-ui-size, 1) * var(--w-instant-scale, 1)); }
 .zoomed.instantSide > * { flex-shrink: 0; }

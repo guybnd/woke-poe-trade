@@ -38,6 +38,7 @@ import type { ItemCheckWidget } from './item-check/widget'
 import { BOOKMARKS_TARGET } from './woke/item-lookup/lookup'
 import { registry as widgetRegistry } from './overlay/widget-registry.js'
 import { keepZorderUnderCap } from './overlay/zorder'
+import { PRICE_PIN_TARGET } from './price-check/pin'
 
 const _config = shallowRef<Config | null>(null)
 // The last saved settings as JSON: comparing text is far cheaper than a deep
@@ -707,6 +708,13 @@ export function getConfigForHost (): HostConfig {
     actions.push({
       shortcut: priceCheck.hotkeyLocked,
       action: { type: 'copy-item', target: 'price-check', focusOverlay: true }
+    })
+  }
+  // woke: pin the price check open (price-check/pin.ts).
+  if (priceCheck.wokePinKey) {
+    actions.push({
+      shortcut: priceCheck.wokePinKey,
+      action: { type: 'trigger-event', target: PRICE_PIN_TARGET }
     })
   }
   actions.push({

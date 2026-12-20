@@ -41,6 +41,7 @@ import { isModuleOn, isWidgetTypeOn } from './modules'
 import type { WokeModulesConfig } from './modules'
 import { toast } from './ui'
 import { LOOT_FILTER_SAMPLE_TARGET } from './loot-filter/widget'
+import { hasLastCheck, reopensOnMiss } from '@/web/price-check/pin'
 import { newsIsOff, unseenNews } from './tab-bar/news'
 import { dayOf, refreshWorth, worthLine } from './tab-bar/worth-knowing'
 import { hintPlaceOk, overlayOpen } from './shared/hints'
@@ -80,6 +81,8 @@ const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 // A hotkey that copies an item found nothing to copy. The loot filter's sample
 // key has its own message.
 const itemFailed = MainProcess.onEvent('MAIN->CLIENT::item-text-failed', ({ target }) => {
+  // The price check key brings the last check back instead (price-check/pin.ts).
+  if (reopensOnMiss(target, hasLastCheck.value)) return
   if (target !== LOOT_FILTER_SAMPLE_TARGET) toast('No item under the mouse. Hover over an item and try again.')
 })
 onUnmounted(() => { itemFailed.abort() })

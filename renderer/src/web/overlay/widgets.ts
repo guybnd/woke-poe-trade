@@ -43,6 +43,8 @@ export interface PriceCheckWidget extends Widget {
   hotkey: string | null
   hotkeyHold: string
   hotkeyLocked: string | null
+  // woke: pins the window open / unpins it (price-check/pin.ts). Unset by default.
+  wokePinKey?: string | null
   showSeller: false | 'account' | 'ign'
   searchStatRange: number
   showRateLimitState: boolean

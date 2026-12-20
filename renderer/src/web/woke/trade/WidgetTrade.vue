@@ -3,7 +3,7 @@
     <!-- While you play: an icon with a badge for open offers that peeks when
          one arrives (A1); resting on it opens the offers with buttons (B1). -->
     <DockItem :menu="dockMenu" :wake="sellCount" ref="dockRef" id="trade" title="Trades" :show="shown.length > 0 || lingering"
-      :badge="sellCount || null" :tone="anyInArea ? 'up' : 'accent'" :led="book.afk ? 'warn' : null" :wm-id="config.wmId"
+      :badge="unseenMark ? '!' : (sellCount || null)" :tone="unseenMark ? 'warn' : anyInArea ? 'up' : 'accent'" :led="book.afk ? 'warn' : null" :wm-id="config.wmId"
       card-width="23rem" @open-change="onCard">
       <template #card>
         <div v-if="book.afk" class="text-xs" style="padding: 2px var(--w-pad); color: var(--w-warn);">You're AFK: buyers get your autoreply.</div>
@@ -127,7 +127,7 @@ import OfferRow from './OfferRow.vue'
 import OfferHistory from './OfferHistory.vue'
 import { LOG_REPLAY_MS, OPEN_FOR_MS, alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markSent, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, skip } from './book'
 import type { Offer, TradeBook, TradeRecord } from './book'
-import { DEFAULT_REPLIES, REPLY_LABELS, parseHotkeyTarget, replyText } from './widget'
+import { DEFAULT_BUBBLE_SECONDS, DEFAULT_REPLIES, REPLY_LABELS, parseHotkeyTarget, replyText } from './widget'
 import type { ReplyId } from './widget'
 import { offerLabel, parseTradeLine, priceLabel } from './whispers'
 import { bulkDelta, priceChaos } from './value'
@@ -250,6 +250,7 @@ const expandedId = computed(() => {
 })
 function expand (o: Offer) {
   if (o.closed) return
+  markSeen(o.id)
   picked.value = expandedId.value === o.id ? ALL_CLOSED : o.id
 }
 // The next offer after an empty queue opens by itself again.
@@ -306,15 +307,29 @@ function handle (line: string, live: boolean) {
 
 function announce (o: Offer) {
   if (o.dir !== 'sell') return
+  // Arriving in the open card or Trades panel, you see it come in.
+  if (!cardOpen.value && !panelOnOffers.value) unseen.value = [...unseen.value, o.id]
   if (props.config.ping !== false) ping()
   touched()
   showBubble(o)
 }
 
-// --- The bubble: the icon grown into one line naming an offer. It stays until
-// no offers are open, or with a time in the settings, until that long after the
-// last whisper or reply (the icon stays that long too, for what you just closed). ---
+// --- The bubble: the icon grown into one line naming an offer. It stays a
+// minute (the setting) after the last whisper or reply, and the icon stays that
+// long too, for what you just closed. Set to 0, it stays until no offers are open. ---
 const BUBBLE_HOLD_MS = 24 * 3_600_000
+const bubbleSeconds = computed(() => props.config.bubbleSeconds ?? DEFAULT_BUBBLE_SECONDS)
+
+// Offers that came in live and you haven't looked at yet: once the bubble has
+// gone, the icon's badge turns to a "!" until you open the card or the Trades
+// panel, or answer the offer.
+const unseen = shallowRef<string[]>([])
+const unseenMark = computed(() => !bubbleId.value &&
+  shown.value.some(o => !o.closed && o.dir === 'sell' && unseen.value.includes(o.id)))
+function markSeen (id?: string) {
+  if (!unseen.value.length) return
+  unseen.value = id == null ? [] : unseen.value.filter(u => u !== id)
+}
 const lingering = shallowRef(false)
 const bubbleId = shallowRef<string | null>(null)
 let lingerTimer: ReturnType<typeof setTimeout> | undefined
@@ -330,7 +345,7 @@ function endBubble () {
 }
 function touched () {
   clearTimeout(lingerTimer)
-  const seconds = props.config.bubbleSeconds ?? 0
+  const seconds = bubbleSeconds.value
   lingering.value = seconds > 0
   if (seconds <= 0) return
   lingerTimer = setTimeout(() => {
@@ -340,6 +355,11 @@ function touched () {
 }
 // The offer it names is closed: the next one takes over, or it ends.
 watch(() => shown.value.filter(o => !o.closed && o.dir === 'sell').map(o => o.id).join(), () => {
+  // Closed offers are dealt with: a reopened one doesn't bring its "!" back.
+  if (unseen.value.length) {
+    const openIds = new Set(shown.value.filter(o => !o.closed).map(o => o.id))
+    if (unseen.value.some(u => !openIds.has(u))) unseen.value = unseen.value.filter(u => openIds.has(u))
+  }
   const id = bubbleId.value
   if (!id) return
   const open = shown.value.filter(o => !o.closed && o.dir === 'sell')
@@ -377,11 +397,16 @@ function restoreFromTail (tail: LogTail) {
     handle(line, false)
   }
   prune(book, Date.now())
-  // Offers open since before a restart: no ping, but the bubble stays until
-  // none are open, so it shows for them too.
-  if ((props.config.bubbleSeconds ?? 0) <= 0 && !bubbleId.value) {
+  // Offers open since before a restart: no ping, but the bubble shows for them
+  // too (until none are open, or for the bubble time). A later read (Client.txt
+  // found later, another install) doesn't bring back a bubble that timed out.
+  if (!bubbleId.value && (!replayed || bubbleSeconds.value <= 0)) {
     const open = shown.value.find(o => !o.closed && o.dir === 'sell')
-    if (open) showBubble(open)
+    if (open) {
+      showBubble(open)
+      // With a bubble time, it ends that long after the restart.
+      if (bubbleSeconds.value > 0) touched()
+    }
   }
   if (tail.path) {
     replayed = true
@@ -461,6 +486,7 @@ function reply (o: Offer, id: ReplyId) {
     return
   }
   lastSentAt = Date.now()
+  markSeen(o.id)
   touched()
   send(text)
   markSent(book, o, id, Date.now())
@@ -496,8 +522,8 @@ function reopenOffer (o: Offer) {
   else history.markReopened(o.id, Date.now()).catch(() => {})
   picked.value = open.id
   now.value = Date.now()
-  // An offer is open again, so the bubble that ended with the last one is back.
-  if ((props.config.bubbleSeconds ?? 0) <= 0 && !bubbleId.value && open.dir === 'sell') showBubble(open)
+  // An offer is open again, so the bubble that ended is back (for the bubble time).
+  if (!bubbleId.value && open.dir === 'sell') showBubble(open)
 }
 
 // Takes a closed offer off the list for good. It leaves the book too: one that
@@ -579,8 +605,14 @@ const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
 
 function onCard (open: boolean) {
   cardOpen.value = open
-  if (open) now.value = Date.now()
+  if (open) {
+    now.value = Date.now()
+    markSeen()
+  }
 }
+// The Trades panel open on its offers shows them too.
+const panelOnOffers = computed(() => wm.active.value && props.config.wmWants === 'show' && props.config.tab === 'offers')
+watch(() => panelOnOffers.value && unseen.value.length > 0, (on) => { if (on) markSeen() })
 
 onUnmounted(() => {
   unmounted = true
