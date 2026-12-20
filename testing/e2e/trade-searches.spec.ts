@@ -20,7 +20,13 @@ test('the save box offers the item as the name and saves into a folder', async (
   const proposed = await name.inputValue()
   expect(proposed).not.toBe('Saved search')
   expect(proposed.length).toBeGreaterThan(3)
-  await box.locator('input').nth(1).fill('Rings to flip')
+  // ts-save: folders are chips; New types a new one. No system dropdowns.
+  await expect(box.locator('select, datalist')).toHaveCount(0)
+  await expect(box.locator('[data-folder="Saved from price check"]')).toHaveAttribute('aria-pressed', 'true')
+  await box.locator('[data-qa="save-folder-new"]').click()
+  await expect(box.locator('[data-qa="save-search-folder"]')).toBeFocused()
+  await box.locator('[data-qa="save-search-folder"]').fill('Rings to flip')
+  await expect(box.getByRole('button', { name: /^Save\b/ }).locator('kbd')).toHaveText('Enter')
   await overlay.snap('save box')
   await name.press('Enter')
   await expect(box).toHaveCount(0)
@@ -29,10 +35,56 @@ test('the save box offers the item as the name and saves into a folder', async (
   // Saved already: the box says so and keeps the name.
   await expect(save.locator('i')).toHaveClass(/fa-bookmark/, { timeout: 3000 })
   await save.click()
-  await expect(box.getByText('Already saved')).toBeVisible()
+  // What saving will do is a chip; its sentence is the hover.
+  const state = box.locator('[data-qa="save-state"]')
+  await expect(state).toContainText('renames the saved one')
+  await expect(state).toHaveAttribute('title', 'Already saved. Saving renames it.')
   await expect(name).toHaveValue(proposed)
-  await expect(box.locator('input').nth(1)).toHaveValue('Rings to flip')
+  await expect(box.locator('[data-folder="Rings to flip"]')).toHaveAttribute('aria-pressed', 'true')
+
+  // The game-look Replace list works from the keyboard: arrows open and move, Enter picks, Esc closes only the list.
+  const replace = box.locator('[data-qa="save-search-replace"]')
+  const list = box.getByRole('listbox')
+  await replace.focus()
+  await overlay.page.keyboard.press('ArrowDown')
+  await expect(list).toBeVisible()
+  await expect(list.getByRole('option')).toHaveCount(2)
+  await overlay.snap('save box replace list')
+  await overlay.page.keyboard.press('ArrowDown')
+  await overlay.page.keyboard.press('Enter')
+  await expect(list).toHaveCount(0)
+  await expect(replace).toContainText(proposed)
+  await expect(state).toHaveAttribute('title', 'Saving replaces its search.')
+  await overlay.page.keyboard.press('ArrowDown')
+  await expect(list).toBeVisible()
+  await overlay.page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+  await expect(box).toBeVisible()
+  // A click picks too.
+  await replace.click()
+  await list.getByRole('option', { name: 'New search' }).click()
+  await expect(replace).toContainText('New search')
+  await overlay.page.keyboard.press('Escape')
+  await expect(box).toHaveCount(0)
 })
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: no saved searches shows art, a short line and a button to paste a trade link`, async ({ overlay }) => {
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', wmFlags: [], wmTitle: 'Trade searches', enableHotkeys: false, anchor: { pos: 'tl', x: 20, y: 12 }, entries: [] }]
+    })
+    const w = overlay.widget('woke-trade-searches')
+    const empty = w.locator('[data-empty="searches"]')
+    await expect(empty).toContainText('No saved searches', { timeout: 15_000 })
+    await expect(empty).toHaveAttribute('title', /bookmark next to Trade in price check/)
+    await expect(empty.locator('i.fa-bookmark')).toBeVisible()
+    await overlay.snap(`${game} trade searches empty`)
+    await empty.getByRole('button', { name: /Paste a trade link/ }).click()
+    await expect(overlay.page.getByText('Paste a pathofexile.com/trade search link')).toBeVisible()
+  })
+}
 
 test('the rail picks a view; folders with icons are in the list, and a drag moves a search into one', async ({ overlay }) => {
   const now = Date.now()
@@ -51,7 +103,8 @@ test('the rail picks a view; folders with icons are in the list, and a drag move
         { id: 2, name: 'Two-Toned Boots: Cold Resistance, Movement Speed', url: url('b'), category: 'Boots to flip', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, lastOpened: now - 3 * DAY, openCount: 4 },
         { id: 3, name: 'Mageblood live snipe', url: url('c', true), category: 'Uniques', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, pinned: true, lastOpened: now - 2 * 3600_000, openCount: 12 },
         { id: 4, name: 'Spark 21/20', url: url('d'), category: 'Gems', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, lastOpened: now - DAY, openCount: 1 },
-        { id: 5, name: 'Awakened Multistrike Support 5/20', url: url('e'), category: 'Saved from price check', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }
+        { id: 5, name: 'Awakened Multistrike Support 5/20', url: url('e'), category: 'Saved from price check', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null },
+        { id: 6, name: 'Rare ring: life, two resistances', url: url('f'), category: 'Boots to flip', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }
       ]
     }]
   })
@@ -63,6 +116,14 @@ test('the rail picks a view; folders with icons are in the list, and a drag move
   const row = (key: string) => w.locator(`[data-row="${key}"]`)
   for (const f of ['Boots to flip', 'Gems', 'Saved from price check', 'Uniques']) await expect(row(`f:${f}`)).toBeVisible()
   await expect(row('f:Boots to flip').locator('img.w-game-icon')).toBeVisible()
+  // ts-art: a search shows its item's art; one for no single item shows its folder's icon, faint.
+  for (const id of [1, 3, 4, 5]) await expect(row(`s:${id}`).locator('[data-search-art]')).toBeVisible()
+  await expect(row('s:1').locator('[data-search-art]')).toHaveCSS('opacity', '1')
+  await expect(row('s:6').locator('[data-search-art]')).toHaveCSS('opacity', '0.45')
+  // ts-league: saved in another league is a league chip; the clock icon only means Recently opened.
+  await expect(row('s:1').locator('[data-league-chip]')).toHaveText('Standard')
+  await expect(row('s:1').locator('[data-league-chip]')).toHaveAttribute('title', /^Saved in Standard\. Opens in /)
+  await expect(w.locator('[data-row^="s:"] .fa-history')).toHaveCount(0)
   await overlay.snap('all')
 
   // Pinned: only the pinned search, with its folder.

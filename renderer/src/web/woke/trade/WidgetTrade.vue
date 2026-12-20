@@ -8,13 +8,14 @@
       <template #card>
         <div v-if="book.afk" class="text-xs" style="padding: 2px var(--w-pad); color: var(--w-warn);">You're AFK: buyers get your autoreply.</div>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
-        <div v-if="!tipClosed('trade-step-key')" class="w-faint text-xs" :class="$style.hint" data-tip="trade-step-key">
-          <span v-if="config.stepHotkey"><WKbd :keys="config.stepHotkey" /> next step for the top offer</span>
-          <span v-else>A "next step" key answers without the mouse. <button type="button" :class="$style.hintLink" data-open-settings @click="openSettingsPage(wm, 'Trades')">Set it in Settings</button></span>
+        <!-- tr-hints: with a key set, the top offer's lit button carries it; with
+             none, a keyboard chip opens Settings (its sentence is the hover). -->
+        <div v-if="!config.stepHotkey && !tipClosed('trade-step-key')" :class="$style.hint" data-tip="trade-step-key">
+          <button type="button" class="w-chip" data-open-settings :title="SET_KEY_TIP" @click="openSettingsPage(wm, 'Trades')"><i class="far fa-keyboard" /> set key</button>
           <button type="button" :class="$style.hintClose" title="Don't show this again" aria-label="Don't show this again" @click="closeTip('trade-step-key')"><i class="fas fa-times" /></button>
         </div>
       </template>
@@ -31,40 +32,61 @@
       </template>
 
       <template v-if="config.tab === 'offers'">
-        <WEmpty v-if="!shown.length" :art="{ currency: 'divine' }">
-          No open offers. Trade whispers you get (and send) show up here and in the trade icon while you play.
+        <WEmpty v-if="!shown.length" :art="{ currency: 'divine' }" data-empty="offers" title="Trade whispers you get (and send) show up here and in the trade icon while you play.">
+          No open offers
+          <template v-if="!config.stepHotkey" #actions>
+            <WButton size="sm" data-open-settings @click="openSettingsPage(wm, 'Trades')"><i class="far fa-keyboard" /> Set next-step key</WButton>
+          </template>
         </WEmpty>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
       </template>
 
       <template v-else>
+        <!-- tr-log: the totals as labelled cells, a head per day with its net, art on rows. -->
         <div :class="$style.totals">
-          <div><span class="w-dim">Today</span> <b class="w-num" :class="net(today) >= 0 ? 'w-up' : 'w-down'">{{ signed(net(today)) }}</b></div>
-          <div class="w-dim text-xs">
-            League: sold <span class="w-num">{{ money(league.sold) }}</span> ({{ league.sales }}) · spent <span class="w-num">{{ money(league.spent) }}</span> ({{ league.buys }})
-            <span v-if="league.unpriced" :title="'No poe.ninja price when they happened, so they are left out of the sums'"> · {{ league.unpriced }} unpriced</span>
-          </div>
+          <WStatStrip :cells="statCells">
+            <template #sold><span class="w-num">{{ money(league.sold) }}</span><span class="w-faint w-num" :class="$style.count">{{ league.sales }}</span></template>
+            <template #spent><span class="w-num">{{ money(league.spent) }}</span><span class="w-faint w-num" :class="$style.count">{{ league.buys }}</span></template>
+          </WStatStrip>
         </div>
         <WSkeleton v-if="!log.loaded.value && !log.error.value" :rows="4" />
-        <WEmpty v-else-if="!leagueTrades.length" :art="{ currency: 'chaos' }">
-          Nothing traded this league yet. A trade is logged when the trade window completes with a buyer from your offers.
+        <WEmpty v-else-if="!leagueTrades.length" :art="{ currency: 'chaos' }" data-empty="log" title="A trade is logged when the trade window completes with a buyer from your offers.">
+          Nothing traded this league yet
         </WEmpty>
         <div v-else :class="$style.log">
-          <div v-for="t in leagueTrades.slice(0, 200)" :key="t.id" class="w-row" :class="$style.logRow" @contextmenu="logMenu($event, t)">
-            <span class="w-faint w-num">{{ timeOf(t.at) }}</span>
-            <span v-item-tip="tradeTip(t.item, t.qty !== 1)" class="w-trunc">{{ offerLabel({ item: t.item, qty: t.qty, bulk: t.qty !== 1 }) }}</span>
-            <span class="w-dim w-trunc text-xs" data-no-item-tip="a player's name">{{ t.dir === 'sell' ? t.who : `from ${t.who}` }}</span>
-            <span class="w-num text-right whitespace-nowrap" :class="t.dir === 'sell' ? 'w-up' : 'w-down'">{{ t.dir === 'sell' ? '+' : '−' }}{{ priceLabel(t.price) }}</span>
-          </div>
+          <template v-for="d in logDays" :key="d.key">
+            <div :class="$style.dayHead" data-day-head>
+              <span>{{ d.label }}</span>
+              <span class="w-num" :class="d.net >= 0 ? 'w-up' : 'w-down'" :title="d.partial ? 'Net of the trades shown; older trades this day are not listed' : undefined">{{ signed(d.net) }}</span>
+            </div>
+            <div v-for="t in d.trades" :key="t.id" class="w-row" :class="$style.logRow" data-log-row @contextmenu="logMenu($event, t)">
+              <span class="w-faint w-num">{{ timeOf(t.at) }}</span>
+              <span v-item-tip="tradeTip(t.item, t.qty !== 1)" :class="$style.logItem">
+                <WIcon :src="tradeArt(t.item, t.qty !== 1) ?? undefined" title="" />
+                <span class="w-trunc">{{ offerLabel({ item: t.item, qty: t.qty, bulk: t.qty !== 1 }) }}</span>
+              </span>
+              <span class="w-dim w-trunc text-xs" data-no-item-tip="a player's name">{{ t.dir === 'sell' ? t.who : `from ${t.who}` }}</span>
+              <span class="w-num text-right whitespace-nowrap" :class="t.dir === 'sell' ? 'w-up' : 'w-down'">{{ t.dir === 'sell' ? '+' : '−' }}{{ priceLabel(t.price) }}</span>
+            </div>
+          </template>
         </div>
       </template>
 
+      <!-- tr-hints: key and mouse cues; each sentence is its hover. -->
       <template #footer>
-        <span>{{ config.tab === 'offers' ? 'Replies send one chat line per click' : 'Right-click a trade to remove it' }}</span>
+        <span :class="$style.cues" data-foot-cues>
+          <template v-if="config.tab === 'offers'">
+            <GlyphCue v-if="config.stepHotkey" :keys="config.stepHotkey" title="Next step for the top offer">next step</GlyphCue>
+            <GlyphCue act="click" title="Replies send one chat line per click">reply</GlyphCue>
+          </template>
+          <GlyphCue v-else act="right" title="Right-click a trade to remove it">remove</GlyphCue>
+        </span>
+        <button v-if="config.tab === 'offers' && !config.stepHotkey" type="button" class="w-chip" data-open-settings :title="SET_KEY_TIP" @click="openSettingsPage(wm, 'Trades')"><i class="far fa-keyboard" /> set key</button>
+        <WAgeDot :at="pricesAt" source="poe.ninja" />
       </template>
     </WPanel>
   </Widget>
@@ -84,9 +106,15 @@ import { MainProcess } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WPanel, WTabs, WEmpty, WButton, WBanner, WSkeleton, WKbd, openMenu, toast, vItemTip, itemRefFromText } from '../ui'
+import { WPanel, WTabs, WEmpty, WButton, WBanner, WSkeleton, WIcon, openMenu, toast, vItemTip, itemRefFromText } from '../ui'
+import WStatStrip from '../ui/WStatStrip.vue'
+import type { StatCell } from '../ui/WStatStrip.vue'
+import WAgeDot from '../ui/WAgeDot.vue'
+import GlyphCue from './GlyphCue.vue'
+import { tradeArt } from './art'
+import { usePoeninja } from '@/web/background/Prices'
 import type { ItemTipRef } from '../ui'
-import { gameIcon, moduleIcon } from '../ui/game-icons'
+import { moduleIcon } from '../ui/game-icons'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { closeTip, dockIconEl, hideWhilePlaying, openSettingsPage, saveDock, tipClosed } from '../dock/dock'
@@ -101,11 +129,11 @@ import { LOG_REPLAY_MS, OPEN_FOR_MS, alreadyClosed, alreadyLogged, applyEvent, b
 import type { Offer, TradeBook, TradeRecord } from './book'
 import { DEFAULT_REPLIES, REPLY_LABELS, parseHotkeyTarget, replyText } from './widget'
 import type { ReplyId } from './widget'
-import { artNames, offerLabel, parseTradeLine, priceLabel } from './whispers'
+import { offerLabel, parseTradeLine, priceLabel } from './whispers'
 import { bulkDelta, priceChaos } from './value'
 import type { PriceLookup } from './value'
 import { isPoe2Data } from '@/assets/data'
-import { formatChaos, formatSigned, formatTimeOfDay } from '../ui/format'
+import { formatChaos, formatSigned, formatTimeOfDay, nowMinute } from '../ui/format'
 import { usePriceText } from '../shared/price'
 import { tradeTotals, tradesInRange, useOfferHistory, useTradeLog } from './log-store'
 // The header shows the module's own art, the same as the dock and tab bar.
@@ -180,13 +208,12 @@ function deltaOf (o: Offer): number | null {
 }
 // Item art: bulk currency by name; uniques by their name without the base.
 function artFor (o: Offer): string | null {
-  if (o.bulk) return gameIcon(o.item)
-  for (const name of artNames(o.item)) {
-    const art = gameIcon(name, 'UNIQUE') ?? gameIcon(name, 'GEM')
-    if (art) return art
-  }
-  return null
+  return tradeArt(o.item, o.bulk)
 }
+// When the prices behind the values were read: PoE 2's poe.ninja, or PoE 1's market snapshot.
+const ninja = usePoeninja()
+const pricesAt = computed(() => isPoe2Data() ? ninja.updatedAt.value : prices.snapshot.value?.ts ?? null)
+const SET_KEY_TIP = 'A "next step" key answers without the mouse. Set it in Settings › Trades.'
 
 // --- Offers ---
 const shown = computed(() => {
@@ -595,13 +622,45 @@ function money (chaos: number): string {
 function signed (chaos: number): string {
   return formatSigned(chaos, money)
 }
+// The day heads carry the date, so rows show the time.
 function timeOf (ts: number): string {
-  const d = new Date(ts)
-  const sameDay = new Date().toDateString() === d.toDateString()
-  return sameDay
-    ? formatTimeOfDay(d)
-    : d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  return formatTimeOfDay(new Date(ts))
 }
+const UNPRICED_TIP = 'No poe.ninja price when they happened, so they are left out of the sums'
+const statCells = computed<StatCell[]>(() => {
+  const cells: StatCell[] = [
+    { label: 'Today', value: signed(net(today.value)), big: true, tone: net(today.value) >= 0 ? 'up' : 'down' },
+    { label: 'League net', value: signed(net(league.value)), tone: net(league.value) >= 0 ? 'up' : 'down' },
+    { label: 'Sold', slot: 'sold', title: `Sold ${money(league.value.sold)} in ${league.value.sales} trades this league` },
+    { label: 'Spent', slot: 'spent', title: `Spent ${money(league.value.spent)} in ${league.value.buys} trades this league` }
+  ]
+  if (league.value.unpriced) cells.push({ label: 'Unpriced', value: String(league.value.unpriced), tone: 'dim', title: UNPRICED_TIP })
+  return cells
+})
+// The log's first 200 trades, by day (newest first), each day with its net.
+// Changes once a day (the 30 s app clock), so the Log isn't regrouped every tick.
+const todayKey = computed(() => new Date(nowMinute.value).toDateString())
+const logDays = computed(() => {
+  const days: Array<{ key: string, label: string, net: number, trades: TradeRecord[], partial?: boolean }> = []
+  const today = new Date(todayKey.value)
+  const yesterdayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).toDateString()
+  const listed = leagueTrades.value.slice(0, 200)
+  for (const t of listed) {
+    const d = new Date(t.at)
+    const key = d.toDateString()
+    let day = days[days.length - 1]
+    if (!day || day.key !== key) {
+      const label = key === todayKey.value ? 'Today' : key === yesterdayKey ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+      day = { key, label, net: 0, trades: [] }
+      days.push(day)
+    }
+    day.trades.push(t)
+    day.net += (t.dir === 'sell' ? 1 : -1) * (t.chaos ?? 0)
+  }
+  const last = days[days.length - 1]
+  if (last && leagueTrades.value.length > listed.length && leagueTrades.value[listed.length].at && new Date(leagueTrades.value[listed.length].at).toDateString() === last.key) last.partial = true
+  return days
+})
 
 const tabOptions = computed(() => [
   { value: 'offers', label: 'Offers', count: shown.value.filter(o => !o.closed).length },
@@ -642,12 +701,15 @@ const dockMenu = computed<DockMenuAction[]>(() => {
 </script>
 
 <style module>
-.hint { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px var(--w-pad) 6px; }
-.hintLink { background: none; border: 0; padding: 0; color: var(--w-accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px var(--w-pad) 6px; font-size: var(--w-fs-xs); }
 .hintClose { flex: none; background: none; border: 0; padding: 0 2px; color: var(--w-faint); font: inherit; cursor: pointer; }
-.hintLink:focus-visible, .hintClose:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
+.hintClose:focus-visible { outline: 2px solid var(--w-accent); outline-offset: 1px; }
 .hintClose:hover { color: var(--w-fg); }
-.totals { display: flex; flex-direction: column; gap: 2px; padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line); }
+.totals { padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line); }
+.count { margin-left: 4px; font-size: var(--w-fs-xs); }
 .log { display: flex; flex-direction: column; }
+.dayHead { display: flex; justify-content: space-between; gap: 8px; padding: 4px var(--w-pad) 2px; font-family: var(--w-label); font-size: var(--w-fs-xs); color: var(--w-dim); border-bottom: 1px solid var(--w-line-soft, var(--w-line)); }
 .logRow { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 7rem) auto; gap: 6px; align-items: center; padding: 0 var(--w-pad); }
+.logItem { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cues { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; }
 </style>

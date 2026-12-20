@@ -9,11 +9,12 @@
         </div>
         <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or {{ unitWord(sellSmall) }}, per currency</div>
         <div v-else class="w-dim" style="padding: 2px var(--w-pad) 6px;">Nothing worth flipping right now</div>
-        <div v-if="clickHint" class="w-dim" style="padding: 0 var(--w-pad) 6px;">Click to outline flips in the open stash tab</div>
+        <div v-if="clickHint" class="w-dim flex items-center gap-1" style="padding: 0 var(--w-pad) 6px;"><span aria-hidden="true" v-html="CLICK_GLYPH" />Outline the open stash tab</div>
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Flips'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="34rem">
-      <template #tabs>
+      <!-- PoE 2 has one tab only (Sell for): no lone tab strip there (fl-poe2). -->
+      <template v-if="!poe2" #tabs>
         <WTabs :model-value="tab" :options="tabOptions"
           @update:model-value="config.family = $event" />
       </template>
@@ -24,47 +25,76 @@
         <WSegmented v-if="views.length > 1" :model-value="view" :options="views"
           @update:model-value="pickView($event)" />
       </template>
-      <template v-if="!snapshot && tab !== SELL_FOR" #meta>
-        <span>Waiting for poe.ninja prices.</span>
-      </template>
 
       <SellForList v-if="tab === SELL_FOR" :game="game" :league="league" :small="sellSmall" :sort="config.sellSort"
         :active="onScreen" :league-start="leagues.startedAt.value"
-        @update:sort="config.sellSort = $event" @menu="rowMenu" />
+        @update:sort="config.sellSort = $event" @menu="rowMenu" @pick-league="openSettingsPage(wm, 'Game & league')" />
       <template v-else>
-      <div v-if="flip?.kind === 'pool' || flip?.kind === 'upgrade'" :class="$style.verdict" class="w-num w-verdict">
-        <b>{{ verdict }}</b>
-        <span class="w-dim">{{ verdictSub }}</span>
+      <!-- The verdict as a recipe strip (fl-verdict): what goes in -> what comes
+           out, and how many are worth it; the sentence is the strip's hover.
+           The notes fold into chips at its end (fl-notes). -->
+      <div v-if="recipe" :class="$style.recipe" class="w-num w-verdict" :title="verdictLine" data-flip-recipe>
+        <span :class="$style.side" data-recipe-in>
+          <span :class="$style.stack">
+            <img v-item-tip="{ name: recipe.inItem, type: family.ninjaType }" :src="art(recipe.inItem)" alt="" :class="$style.art" draggable="false">
+            <img v-for="i in Math.min(recipe.inCount, 3) - 1" :key="i" :src="art(recipe.inItem)" alt="" :class="[$style.art, $style.stacked]" draggable="false" aria-hidden="true">
+          </span>
+          <span class="w-faint">×{{ recipe.inCount }}</span>
+          <template v-if="method.lifeforce && flip?.kind === 'pool'">
+            <span class="w-faint">+</span>
+            <img v-item-tip="{ name: lifeforceItem, type: 'Currency' }" :src="art(lifeforceItem)" alt="" :class="$style.art" draggable="false">
+            <WPriceText :text="fmt(flip.cost)" data-recipe-cost />
+          </template>
+        </span>
+        <i class="fas fa-long-arrow-alt-right" :class="$style.arrow" aria-hidden="true" />
+        <span :class="$style.side" data-recipe-out>
+          <img v-if="recipe.outItem" v-item-tip="{ name: recipe.outItem, type: family.ninjaType }" :src="art(recipe.outItem)" alt="" :class="$style.art" draggable="false">
+          <i v-if="!recipe.outItem && recipe.avg != null" class="fas fa-dice" :class="$style.die" title="A random item from the pool" aria-label="random item" />
+          <template v-if="recipe.avg != null"><span class="w-dim">avg</span> <b><WPriceText :text="fmt(recipe.avg)" /></b></template>
+          <span v-else class="w-faint">×1</span>
+        </span>
+        <span :class="$style.grow" />
+        <NoteChips :notes="notes" />
+        <span class="w-chip" :class="{ on: buy.length > 0 }" :title="verdict" data-flip-worth><span :class="[$style.count, buy.length ? 'w-up' : 'w-faint']">{{ buy.length }}</span> worth it</span>
       </div>
       <div v-if="flip?.kind === 'range' && rangeSpan" :class="$style.verdict" class="w-num w-verdict" data-flip-range>
         <b>No odds measured</b>
         <span class="w-dim">{{ method.inputs }} {{ family.noun }}s give back 1 other: from <span v-item-tip="{ name: rangeSpan.low.name, type: family.ninjaType }">{{ shortName(rangeSpan.low.name) }}</span> at {{ fmt(rangeSpan.low.chaos) }} to <span v-item-tip="{ name: rangeSpan.high.name, type: family.ninjaType }">{{ shortName(rangeSpan.high.name) }}</span> at {{ fmt(rangeSpan.high.chaos) }}</span>
+        <NoteChips :notes="notes" />
       </div>
       <div v-if="flip?.kind === 'tribes' && bestTribe" :class="$style.verdict" class="w-num w-verdict" data-flip-tribes>
         <b>Best 3 for 1: {{ bestTribe.tribe }}</b>
         <span class="w-dim"><WPriceText :text="`+${amount(bestTribe.profitEach!)}`" /> each, putting in <span v-item-tip="{ name: bestTribe.cheapest!.name, type: family.ninjaType }">{{ shortName(bestTribe.cheapest!.name) }}</span> at <WPriceText :text="fmt(bestTribe.cheapest!.chaos)" /></span>
+        <NoteChips :notes="notes" />
       </div>
       <div v-if="flip?.kind === 'tribes' && flip.rows.length && !bestTribe" :class="$style.verdict" class="w-num w-verdict" data-flip-tribes>
         <b>No tribe is worth 3 for 1 right now</b>
         <span class="w-dim">3 Tattoos of one tribe give 1 random Tattoo of that tribe</span>
+        <NoteChips :notes="notes" />
       </div>
-      <div v-if="flip?.kind === 'range'" :class="[$style.note, $style.warning]">{{ RANGE_NOTE }}</div>
-      <div v-if="flip?.kind === 'tribes' && !countOwnWeights" :class="[$style.note, $style.warning]">{{ family.lowConfidence }}</div>
-      <div v-if="warning" :class="[$style.note, $style.warning]">{{ warning }}</div>
-      <div v-if="openerSpan" :class="$style.note" class="w-num">
-        <span v-item-tip="{ name: family.opener!, type: family.ninjaType }">{{ family.opener }}</span> opens to any {{ family.noun }}, worth {{ fmt(openerSpan.low) }} to {{ fmt(openerSpan.high) }}. It has no price to buy at.
-      </div>
-      <div v-if="openerValue != null" :class="$style.note" class="w-num">
-        <span v-item-tip="{ name: family.opener!, type: family.ninjaType }">{{ family.opener }}</span> opens to {{ fmt(openerValue) }} on average<template v-if="family.lowConfidence && !countOf('yours')">, with every result counted as equally likely</template>. It has no price to buy at.
+      <div v-if="notes.length && !recipe && !(flip?.kind === 'range' && rangeSpan) && !(flip?.kind === 'tribes' && flip.rows.length)" :class="$style.noteLine">
+        <NoteChips :notes="notes" />
       </div>
 
-      <WSkeleton v-if="!snapshot" :rows="8" />
-      <WEmpty v-else-if="!flip" icon="fas fa-recycle">poe.ninja has no {{ family.noun }} prices yet.</WEmpty>
-      <WEmpty v-else-if="flip.kind === 'no-pool'" icon="fas fa-recycle">poe.ninja has {{ family.noun }} prices, but none this method can use yet.</WEmpty>
-      <WEmpty v-else-if="flip.kind === 'no-cost'" icon="fas fa-recycle">No {{ method.lifeforce }} Crystallised Lifeforce price yet, so the cost of a reroll is unknown.</WEmpty>
+      <!-- x-states: art, a short line (the old sentence in its hover) and the fix. -->
+      <WEmpty v-if="!league" :art="{ src: panelIcon }" icon="fas fa-recycle" data-flip-empty="league">
+        No league picked
+        <template #actions><WButton size="sm" icon="fas fa-cog" @click="openSettingsPage(wm, 'Game & league')">Pick a league</WButton></template>
+      </WEmpty>
+      <WSkeleton v-else-if="!snapshot" :rows="8" />
+      <WEmpty v-else-if="!flip" :art="familyArt" icon="fas fa-recycle" data-flip-empty="prices" :title="`poe.ninja has no ${family.noun} prices yet.`">
+        No {{ family.noun }} prices yet
+      </WEmpty>
+      <WEmpty v-else-if="flip.kind === 'no-pool'" :art="familyArt" icon="fas fa-recycle" data-flip-empty="no-pool" :title="`poe.ninja has ${family.noun} prices, but none this method can use yet.`">
+        No usable {{ family.noun }} prices yet
+      </WEmpty>
+      <WEmpty v-else-if="flip.kind === 'no-cost'" :art="{ item: lifeforceItem }" icon="fas fa-recycle" data-flip-empty="no-cost" :title="`No ${method.lifeforce} Crystallised Lifeforce price yet, so the cost of a reroll is unknown.`">
+        No {{ method.lifeforce }} lifeforce price yet
+        <template #actions><WButton size="sm" icon="fas fa-cog" @click="openSettingsPage(wm, 'market')">Lifeforce per item</WButton></template>
+      </WEmpty>
 
       <template v-else-if="flip.kind === 'range'">
-        <WEmpty v-if="!flip.rows.length" icon="fas fa-recycle">Too few priced {{ family.noun }}s to show a range.</WEmpty>
+        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle" :title="`Too few priced ${family.noun}s to show a range.`">Too few prices for a range</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.rangeGrid">
             <span>{{ capitalize(family.noun) }}</span><span class="text-right">Price</span>
@@ -82,7 +112,7 @@
       </template>
 
       <template v-else-if="flip.kind === 'tribes'">
-        <WEmpty v-if="!flip.rows.length" icon="fas fa-recycle">poe.ninja has no tribe Tattoo prices yet.</WEmpty>
+        <WEmpty v-if="!flip.rows.length" :art="familyArt" icon="fas fa-recycle" title="poe.ninja has no tribe Tattoo prices yet.">No Tattoo prices yet</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.tribeGrid">
             <span>Tribe</span>
@@ -92,7 +122,7 @@
           </div>
           <template v-for="r in flip.rows" :key="r.tribe">
             <div role="button" tabindex="0" class="w-row" :class="[$style.tribeGrid, $style.tribeRow]" :aria-expanded="openTribe === r.tribe" :data-tribe="r.tribe"
-              :title="openTribe === r.tribe ? 'Hide its Tattoos' : 'Show its Tattoos'" @click="toggleTribe(r.tribe)" @keydown.enter.prevent="toggleTribe(r.tribe)" @keydown.space.prevent="toggleTribe(r.tribe)">
+              :data-tip-acts="openTribe === r.tribe ? 'click:Hide its Tattoos' : 'click:Show its Tattoos'" :title="r.tribe" @click="toggleTribe(r.tribe)" @keydown.enter.prevent="toggleTribe(r.tribe)" @keydown.space.prevent="toggleTribe(r.tribe)">
               <span class="flex items-center gap-1 min-w-0">
                 <img v-if="tribeIcon(r.tribe)" :src="tribeIcon(r.tribe)!" alt="" :class="$style.tribeIcon" draggable="false" @error="($event.target as HTMLImageElement).style.visibility = 'hidden'">
                 <span class="w-trunc">{{ r.tribe }}</span>
@@ -119,7 +149,9 @@
       </template>
 
       <template v-else-if="view === 'buy'">
-        <WEmpty v-if="!buy.length" icon="fas fa-recycle">No {{ family.noun }} is worth flipping this way right now.</WEmpty>
+        <WEmpty v-if="!buy.length" :art="familyArt" icon="fas fa-recycle" data-flip-empty="none-worth" :title="`No ${family.noun} is worth flipping this way right now.`">
+          Nothing worth flipping
+        </WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.buyGrid">
             <span v-for="c in buyColumns" :key="c.key" :class="c.key === 'item' ? '' : 'text-right'">
@@ -130,15 +162,20 @@
             <FlipName :name="r.name" :item="itemName(r)" :type="family.ninjaType" :rare-cheap="'rareCheap' in r && r.rareCheap" :source="'weightSource' in r ? r.weightSource : undefined" />
             <WPrice :chaos="r.chaos" :divine="divine" class="text-right" />
             <WPriceText :text="`+${amount(r.profitEach)}`" class="text-right w-up w-num" />
-            <span v-if="hasVolume" class="text-right">{{ supplyLevel(r.supplyPerDay) ?? '' }}</span>
+            <span v-if="hasVolume" class="text-right"><SupplyBars :level="supplyLevel(r.supplyPerDay)" :per-day="r.supplyPerDay" /></span>
           </div>
         </template>
       </template>
 
       <template v-else-if="view === 'odds' && odds">
-        <div :class="$style.note" class="w-num">
-          <template v-if="odds.medianResult != null">Half return {{ fmt(odds.medianResult) }} or less. </template>
-          Average sale before rerolls: {{ fmt(odds.saleValue) }}.
+        <!-- fl-odds: the numbers as a stat strip, the safe buy line in gold;
+             each sentence is its cell's hover. -->
+        <div :class="$style.oddsStrip" data-flip-odds>
+          <WStatStrip :cells="oddsCells">
+            <template #avg><WPriceText :text="fmt(odds.saleValue)" /></template>
+            <template #half><WPriceText :text="fmt(odds.medianResult ?? 0)" /></template>
+            <template #safe><WPriceText :text="fmt(safeLine ?? 0)" /></template>
+          </WStatStrip>
         </div>
         <div :class="$style.legend">
           <span><i :class="[$style.key, $style.chance]" />Chance of this result</span>
@@ -159,9 +196,6 @@
           <WPrice :chaos="s.chaos" :divine="divine" class="text-right" />
           <span class="text-right w-num w-dim">{{ pct(s.valueShare) }}</span>
         </div>
-        <div v-if="odds.jackpotOneIn && pool" :class="$style.note" class="w-num">
-          A {{ JACKPOT_CHAOS }}c+ result comes about 1 in {{ Math.round(odds.jackpotOneIn) }} {{ flipWord }}s. Without those, a {{ flipWord }} sells for {{ fmt(odds.withoutJackpot) }}, so {{ fmt((odds.withoutJackpot - pool.recipe.cost) / pool.recipe.inputs) }} each is the safer buy line.
-        </div>
       </template>
 
       <template v-else-if="pool">
@@ -169,7 +203,7 @@
           Rare but cheap, so they may rise later. Hold them rather than flipping them.
           <WInfo :text="`These drop under ${pct(family.rareShare ?? 0)} of the time but cost less than a third of a typical rare ${family.noun}${pool.typicalRare != null ? ` (${fmt(pool.typicalRare)})` : ''}.`" />
         </div>
-        <WEmpty v-if="!rareCheap.length" icon="fas fa-star">No exceptionally rare {{ family.noun }} is cheap right now.</WEmpty>
+        <WEmpty v-if="!rareCheap.length" :art="familyArt" icon="fas fa-star" :title="`No exceptionally rare ${family.noun} is cheap right now.`">None rare and cheap now</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.rareGrid">
             <span>{{ capitalize(family.noun) }}</span><span class="text-right">Price</span><span class="text-right" title="Chance per flip or drop, from the weights">Drops</span>
@@ -179,17 +213,22 @@
             <FlipName :name="r.name" :item="r.name" :type="family.ninjaType" :rare-cheap="r.rareCheap" :source="r.weightSource" />
             <WPrice :chaos="r.chaos" :divine="divine" class="text-right" />
             <span class="text-right w-dim w-num">1 in {{ Math.round(1 / r.share).toLocaleString('en-US') }}</span>
-            <span v-if="hasVolume" class="text-right">{{ supplyLevel(r.supplyPerDay) ?? '' }}</span>
+            <span v-if="hasVolume" class="text-right"><SupplyBars :level="supplyLevel(r.supplyPerDay)" :per-day="r.supplyPerDay" /></span>
           </div>
         </template>
       </template>
       </template>
 
+      <!-- fl-foot: a source chip (the sentence in its hover), Weights as a
+           button and the freshness dot. -->
       <template v-if="tab === SELL_FOR" #footer>
-        <span>{{ SELL_FOR_SOURCE }}</span>
+        <span class="w-chip" :class="$style.source" :title="SELL_FOR_SOURCE" data-flip-source><i class="fas fa-exchange-alt" aria-hidden="true" /> Currency Exchange</span>
+        <WAgeDot :at="sellAt" :loading="sellLoading" source="poe.ninja" :class="$style.age" />
       </template>
       <template v-else #footer>
-        <span>{{ footerText }}</span> <button v-if="pool || flip?.kind === 'range' || flip?.kind === 'tribes'" type="button" :class="$style.weightsLink" @click="openWeights">Weights</button> <WInfo :text="footerTitle" />
+        <span class="w-chip w-num" :class="$style.source" :title="footerTitle" data-flip-source><i class="fas fa-balance-scale" aria-hidden="true" /> <span class="w-trunc">{{ sourceChip }}</span></span>
+        <WButton v-if="pool || flip?.kind === 'range' || flip?.kind === 'tribes'" size="sm" icon="fas fa-sliders-h" @click="openWeights">Weights</WButton>
+        <WAgeDot :at="snapshot?.ts ?? null" :loading="!snapshot && !!league" :fresh-min="40" :stale-min="180" source="poe.ninja" :class="$style.age" />
       </template>
     </WPanel>
   </Widget>
@@ -209,7 +248,15 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { Host, MainProcess } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
-import { WInfo, WPanel, WTabs, WSegmented, WPrice, WPriceText, WEmpty, WSkeleton, toast, vItemTip } from '../ui'
+import { WButton, WInfo, WPanel, WTabs, WSegmented, WPrice, WPriceText, WEmpty, WSkeleton, toast, vItemTip } from '../ui'
+import WStatStrip from '../ui/WStatStrip.vue'
+import type { StatCell } from '../ui/WStatStrip.vue'
+import WAgeDot from '../ui/WAgeDot.vue'
+import NoteChips from './NoteChips.vue'
+import type { FlipNote } from './NoteChips.vue'
+import SupplyBars from './SupplyBars.vue'
+import { sellGapKey, sellGapState } from './sell-for-read'
+import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import WSortHead from '../ui/WSortHead.vue'
 import { copyText } from '../ui/copy'
@@ -353,6 +400,13 @@ const sellSmall = computed<SmallId>(() => poe2 && !(exaltRateRaw.value && !exalt
 const shown = useWidgetVisible(() => props.config)
 const onScreen = computed(() => shown.value && !(props.config as { wokeMinimized?: unknown }).wokeMinimized)
 const SELL_FOR_SOURCE = 'Rates: poe.ninja, from the in-game Currency Exchange.'
+// Sell for's own read, for the footer's freshness dot.
+const sellMine = computed(() => {
+  const s = sellGapState.value
+  return league.value && s?.key === sellGapKey(game, league.value, sellSmall.value) ? s : null
+})
+const sellAt = computed(() => sellMine.value && !sellMine.value.loading ? sellMine.value.at : null)
+const sellLoading = computed(() => !!league.value && (!sellMine.value || sellMine.value.loading))
 
 const method = computed(() => {
   const picked = props.config.methods?.[family.value.id]
@@ -460,6 +514,47 @@ const openerSpan = computed(() => {
 const oddsScale = computed(() => Math.max(...(odds.value?.buckets ?? []).flatMap(b => [b.chance, b.valueShare]), 0.0001))
 
 const flipWord = computed(() => method.value.id === 'harvest' ? 'reroll' : 'recipe')
+// The family's art for its empty states: the first item poe.ninja prices, or the tool's icon.
+const familyArt = computed(() => {
+  const name = snapshot.value?.items.find(i => family.value.match(i.name))?.name
+  return name && gameIcon(name) ? { item: name } : panelIcon ? { src: panelIcon } : undefined
+})
+// An item's art, or the tool's icon when there is none.
+function art (name: string) { return gameIcon(name) ?? panelIcon }
+const lifeforceItem = computed(() => `${method.value.lifeforce ?? 'Primal'} Crystallised Lifeforce`)
+// What the recipe strip draws: the item to put in (the top of the buy list, or
+// the cheapest when nothing pays), how many, and what comes out.
+const recipe = computed(() => {
+  const f = flip.value
+  if (f?.kind === 'pool') {
+    const top = buy.value[0] as FlipRow | undefined
+    const input = top ?? [...f.model.rows].sort((a, b) => a.chaos - b.chaos)[0]
+    if (!input) return null
+    return { inItem: input.name, inCount: method.value.inputs, outItem: null, avg: f.model.recipeValue as number | null }
+  }
+  if (f?.kind === 'upgrade') {
+    const top = (buy.value[0] ?? [...f.rows].sort((a, b) => b.profitEach - a.profitEach)[0]) as UpgradeRow | undefined
+    if (!top) return null
+    return { inItem: top.from, inCount: method.value.inputs, outItem: top.into, avg: null }
+  }
+  return null
+})
+// The sentence the strip replaced, for its hover.
+const verdictLine = computed(() => verdictSub.value ? `${verdict.value}. ${verdictSub.value}.` : `${verdict.value}.`)
+// The safe buy line: each input's worth with the jackpots left out.
+const safeLine = computed(() => odds.value?.jackpotOneIn && pool.value ? (odds.value.withoutJackpot - pool.value.recipe.cost) / pool.value.recipe.inputs : null)
+const oddsCells = computed<StatCell[]>(() => {
+  const o = odds.value
+  if (!o) return []
+  const cells: StatCell[] = [{ label: 'Average', slot: 'avg', big: true, title: `Average sale before ${flipWord.value}s: ${fmt(o.saleValue)}.` }]
+  if (o.medianResult != null) cells.push({ label: 'Half under', slot: 'half', title: `Half return ${fmt(o.medianResult)} or less.` })
+  if (o.jackpotOneIn && safeLine.value != null) {
+    const oneIn = Math.round(o.jackpotOneIn)
+    cells.push({ label: `Jackpot ${JACKPOT_CHAOS}c+`, value: `1 in ${oneIn.toLocaleString('en-US')}`, title: `A ${JACKPOT_CHAOS}c+ result comes about 1 in ${oneIn} ${flipWord.value}s.` })
+    cells.push({ label: 'Safe buy line', slot: 'safe', tone: 'gold', title: `Without those, a ${flipWord.value} sells for ${fmt(o.withoutJackpot)}, so ${fmt(safeLine.value)} each is the safer buy line.` })
+  }
+  return cells
+})
 const verdict = computed(() => {
   // Each row's break-even leaves its own type out of the pool, so one
   // pool-wide "buy under" price would disagree with the list below.
@@ -490,6 +585,29 @@ const warning = computed(() => {
     : ''
 })
 
+// The notes above the table, as chips (fl-notes): a few words each, the full
+// sentence in the hover.
+const notes = computed<FlipNote[]>(() => {
+  const list: FlipNote[] = []
+  const f = flip.value
+  if (f?.kind === 'range') list.push({ key: 'range', label: 'no odds', title: RANGE_NOTE, warn: true })
+  if (f?.kind === 'tribes' && !countOwnWeights.value && family.value.lowConfidence) list.push({ key: 'guess', label: 'guessed odds', title: family.value.lowConfidence, warn: true })
+  if (warning.value) {
+    list.push(family.value.lowConfidence
+      ? { key: 'low-confidence', label: 'low confidence', title: warning.value, warn: true }
+      : { key: 'unpriced', label: `${pct(unpriced.value)} unpriced`, title: warning.value, warn: true })
+  }
+  const opener = family.value.opener
+  if (opener && openerSpan.value) {
+    list.push({ key: 'opener', item: opener, type: family.value.ninjaType, label: `opens ${spanText(openerSpan.value.low, openerSpan.value.high)}`, title: `${opener} opens to any ${family.value.noun}, worth ${fmt(openerSpan.value.low)} to ${fmt(openerSpan.value.high)}. It has no price to buy at.` })
+  }
+  if (opener && openerValue.value != null) {
+    const equal = family.value.lowConfidence && !countOf('yours') ? ', with every result counted as equally likely' : ''
+    list.push({ key: 'opener', item: opener, type: family.value.ninjaType, label: `opens avg ${amount(openerValue.value)}`, title: `${opener} opens to ${fmt(openerValue.value)} on average${equal}. It has no price to buy at.` })
+  }
+  return list
+})
+
 const feedNote = computed(() => {
   const feed = exchanges.value.get(family.value.ninjaType)
   if (feed) return 'Prices and volume: poe.ninja exchange.'
@@ -498,15 +616,16 @@ const feedNote = computed(() => {
 
 const countOf = (source: WeightSource) => pool.value?.rows.filter(r => r.weightSource === source).length ?? 0
 
-const footerText = computed(() => {
+// The footer's source chip: the weights' source in a few words, and the marks.
+const sourceChip = computed(() => {
   const left = pool.value?.unrated.length
-  const short = family.value.source.split('. ')[0].replace(/\.$/, '') + '.'
+  const short = family.value.sourceShort ?? family.value.source.split('. ')[0].replace(/^Weights: /, '').replace(/\.$/, '')
   const marks = [
     countOf('estimate') ? `${countOf('estimate')} estimated` : '',
     countOf('yours') ? `${countOf('yours')} yours` : '',
-    left ? `${left} with no weight left out` : ''
+    left ? `${left} left out` : ''
   ].filter(Boolean)
-  return marks.length ? `${short} ${marks.join(', ')}.` : short
+  return marks.length ? `${short} · ${marks.join(', ')}` : short
 })
 
 // The page opens at its top, with Market and Investments above these.
@@ -563,6 +682,7 @@ const FlipName = defineComponent({
   }
 })
 
+const CLICK_GLYPH = MOUSE_GLYPHS.click
 // The shortcut and the icon click: outlines on the open stash tab, or clears them.
 const clickHint = computed(() => !poe2 && Host.isElectron && !wm.active.value && dockConfig().hoverOpens !== false)
 
@@ -676,8 +796,19 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 .verdict { display: flex; flex-direction: column; gap: 2px; padding: 8px var(--w-pad); background: var(--w-accent-soft); border-bottom: 1px solid var(--w-line); }
 .verdict b { font-size: var(--w-fs-lg); font-weight: 600; }
 .buyGrid { grid-template-columns: minmax(0, 1fr) 62px calc(96px * var(--w-text-scale, 1)) calc(64px * var(--w-text-scale, 1)); }
-.weightsLink { all: unset; cursor: pointer; color: var(--w-accent); }
-.weightsLink:hover, .weightsLink:focus-visible { text-decoration: underline; }
+.recipe { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px var(--w-pad); background: var(--w-accent-soft); border-bottom: 1px solid var(--w-line); }
+.side { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.stack { display: inline-flex; align-items: center; }
+.art { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.stacked { margin-left: -12px; }
+.die { color: var(--w-gold); font-size: var(--w-fs-lg); }
+.arrow { color: var(--w-gold); }
+.grow { flex: 1 1 0; }
+.count { font-weight: 600; }
+.noteLine { padding: 6px var(--w-pad); border-bottom: 1px solid var(--w-line); }
+.oddsStrip { padding: 8px var(--w-pad) 6px; }
+.source { min-width: 0; max-width: 60%; display: inline-flex; align-items: center; gap: 4px; }
+.age { margin-left: auto; }
 .rangeGrid { grid-template-columns: minmax(0, 1fr) 62px calc(72px * var(--w-text-scale, 1)) calc(96px * var(--w-text-scale, 1)); }
 .tribeGrid { grid-template-columns: minmax(0, 1fr) 62px calc(96px * var(--w-text-scale, 1)) calc(64px * var(--w-text-scale, 1)); }
 .tribeRow { cursor: pointer; }
@@ -688,7 +819,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [{
 .rareGrid { grid-template-columns: minmax(0, 1fr) 62px 76px calc(64px * var(--w-text-scale, 1)); }
 .sourceGrid { grid-template-columns: minmax(0, 1fr) 76px 44px; }
 .note { padding: 8px var(--w-pad); color: var(--w-dim); font-size: var(--w-fs-sm); white-space: normal; overflow-wrap: anywhere; }
-.warning { color: var(--w-warn); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0 var(--w-pad) 6px; color: var(--w-dim); font-size: var(--w-fs-sm); }
 .key { display: inline-block; width: 10px; height: 7px; border-radius: var(--w-r-sm); margin-right: 4px; }
 .bucket { display: grid; grid-template-columns: 58px minmax(0, 1fr) 40px 40px; gap: 8px; align-items: center; padding: 3px var(--w-pad); }

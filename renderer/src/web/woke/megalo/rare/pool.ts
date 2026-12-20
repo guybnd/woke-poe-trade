@@ -4,7 +4,7 @@
 // (craft/pool.ts CraftModFile): PoE 1's public/data/jewel-mods.json
 // (scripts/build-jewel-mods.mjs), PoE 2's jewels in poe2/mod-tiers.json.
 // No app imports: the tests load it alone.
-import { tagsOf } from './tags'
+import { META_TAG, tagsOf } from './tags'
 
 export type RareGame = 'poe1' | 'poe2'
 // Each game has two pools: its plain jewels and its other kind
@@ -187,5 +187,5 @@ export function textMatches (text: string, words: readonly string[]): boolean {
 export function shownMods (mods: readonly RareMod[], tags: readonly string[]): RareMod[] {
   if (!tags.length) return [...mods]
   const want = new Set(tags)
-  return mods.filter(m => m.tags.some(t => want.has(t)))
+  return mods.filter(m => m.tags.includes(META_TAG) || m.tags.some(t => want.has(t)))
 }

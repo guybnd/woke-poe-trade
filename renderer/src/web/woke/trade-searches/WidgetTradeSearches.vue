@@ -5,12 +5,26 @@
       :badge="unseen || null" :tone="unseen ? 'down' : 'accent'" :led="liveOpen ? 'on' : null" :wm-id="config.wmId"
       card-width="20rem" @open-change="onCard">
       <template #card>
-        <div style="padding: 4px var(--w-pad) 6px;">
-          <div class="w-dim text-xs">{{ unseen ? `${unseen} new since you last looked` : 'No new results since you last looked' }}<template v-if="total >= 0"> · {{ total }} on the page</template></div>
-          <div v-for="(r, i) in latest" :key="i" class="flex justify-between gap-2">
-            <span v-item-tip="itemRefFromText(r.name)" class="w-trunc">{{ r.name || 'Item' }}</span><span class="w-num w-accent whitespace-nowrap">{{ r.price }}</span>
+        <!-- ts-live: counts as a gold badge and a chip, new rows marked, a glyph foot. -->
+        <div :class="$style.card" data-live-card>
+          <div :class="$style.cardHead">
+            <span v-if="unseen" :class="$style.badge" :title="`${unseen} new since you last looked`" data-live-new>{{ unseen }}</span>
+            <span v-else class="w-chip" title="No new results since you last looked" data-live-new="0"><i class="fas fa-check" /> seen</span>
+            <span v-if="total >= 0" class="w-chip" :title="`${total} on the page`" data-live-total><span class="w-num">{{ total }}</span> listed</span>
           </div>
-          <div class="w-faint text-xs mt-1">Ping {{ config.liveAlert ? 'on' : 'off' }} · click the icon to whisper</div>
+          <div v-for="(r, i) in latest" :key="i" :class="$style.cardRow">
+            <WIcon :src="tradeArt(r.name, false) ?? undefined" title="" />
+            <span v-item-tip="itemRefFromText(r.name)" class="w-trunc">{{ r.name || 'Item' }}</span>
+            <span v-if="i < unseen" :class="$style.newMark" data-live-new-row>new</span>
+            <span class="w-num w-accent whitespace-nowrap ml-auto">{{ r.price }}</span>
+          </div>
+          <div :class="$style.cardFoot">
+            <GlyphCue act="click" title="Click the icon to whisper">whisper</GlyphCue>
+            <button type="button" class="w-chip" :class="{ on: config.liveAlert }" :aria-pressed="!!config.liveAlert" data-live-ping
+              :title="config.liveAlert ? 'Ping on: beeps when a new result appears' : 'Ping off'" data-tip-acts="click:Switch" @click="toggleAlert">
+              <i :class="config.liveAlert ? 'fas fa-bell' : 'fas fa-bell-slash'" /> ping
+            </button>
+          </div>
         </div>
       </template>
     </DockItem>
@@ -40,10 +54,14 @@
             <SavedTree :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
               :folder-icon="path => iconSrc(folderIcon(searchList, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
               <template #item="{ item: entry }">
+                <!-- ts-art: the searched item's art, else the folder's icon, faint. -->
+                <img v-if="rowArt(entry)" :src="rowArt(entry)!.src" alt="" class="w-game-icon" :class="[$style.rowArt, { [$style.ghost]: rowArt(entry)!.ghost }]" data-search-art>
+                <span v-else :class="$style.rowArt" />
                 <i v-if="entry.pinned" class="fas fa-thumbtack w-accent text-xs" title="Pinned" />
                 <i v-if="isLiveSearch(entry.url)" class="fas fa-bolt w-accent" title="Live search" />
                 <span class="w-trunc grow">{{ entry.name || entry.url }}</span>
-                <i v-if="otherLeague(entry)" class="fas fa-history w-faint text-xs" :title="`Saved in ${otherLeague(entry)}. Opens in ${league}.`" />
+                <!-- ts-league: the league it was saved in (the clock icon means Recently opened). -->
+                <span v-if="otherLeague(entry)" class="w-chip" :class="$style.lchip" :title="`Saved in ${otherLeague(entry)}. Opens in ${league}.`" data-league-chip>{{ otherLeague(entry) }}</span>
                 <WKbd v-if="config.enableHotkeys && entry.hotkeyOverlay" :keys="entry.hotkeyOverlay" />
                 <span :class="$style.num">{{ ago(entry.lastOpened) || '–' }}</span>
                 <span :class="$style.num">{{ entry.openCount || '' }}</span>
@@ -52,9 +70,9 @@
                 <!-- Open always on; the rest on hover (WRowActs, the same in every saved list). -->
                 <WRowActs>
                   <template #hover>
-                    <button type="button" class="w-icon-btn" :class="{ 'w-icon-btn--on': entry.pinned }" :title="entry.pinned ? 'Unpin (P)' : 'Pin to the top (P)'" data-row-act="pin"><i class="fas fa-thumbtack" /></button>
-                    <button type="button" class="w-icon-btn" title="Rename (F2)" data-row-act="rename"><i class="fas fa-pen" /></button>
-                    <button type="button" class="w-icon-btn" title="Remove (Del)" data-row-act="remove"><i class="fas fa-trash" /></button>
+                    <button type="button" class="w-icon-btn" :class="{ 'w-icon-btn--on': entry.pinned }" :title="entry.pinned ? 'Unpin' : 'Pin to the top'" data-tip-keys="P" data-row-act="pin"><i class="fas fa-thumbtack" /></button>
+                    <button type="button" class="w-icon-btn" title="Rename" data-tip-keys="F2" data-row-act="rename"><i class="fas fa-pen" /></button>
+                    <button type="button" class="w-icon-btn" title="Remove" data-tip-keys="Del" data-row-act="remove"><i class="fas fa-trash" /></button>
                   </template>
                   <button type="button" data-row-act="open" class="w-icon-btn" title="Open in your browser">
                     <i class="fas fa-external-link-alt" />
@@ -72,11 +90,20 @@
               </template>
             </SavedTree>
             <WNoMatch v-if="!tree.rows.value.length && filter" :query="filter" @clear="filter = ''" />
-            <WEmpty v-else-if="!tree.rows.value.length && searchList.entries.length" icon="far fa-folder-open">
-              Nothing here yet.
+            <WEmpty v-else-if="!tree.rows.value.length && searchList.entries.length" icon="far fa-folder-open" data-empty="view">
+              Nothing here yet
+              <template v-if="view !== 'all'" #actions>
+                <WButton size="sm" @click="pickView('all')"><i class="fas fa-list" /> Show all</WButton>
+              </template>
             </WEmpty>
-            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }">
-              No saved searches. Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.
+            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }" data-empty="searches" title="Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.">
+              No saved searches
+              <span :class="$style.how" title="The bookmark next to Trade in price check saves its search into a folder here">
+                <i class="far fa-bookmark" /> in price check <i class="fas fa-long-arrow-alt-right" /> a folder here
+              </span>
+              <template #actions>
+                <WButton size="sm" title="Paste a pathofexile.com/trade search link in Settings › Trade searches" @click="openSettingsPage(wm, 'Trade searches')"><i class="fas fa-paste" /> Paste a trade link</WButton>
+              </template>
             </WEmpty>
           </div>
         </div>
@@ -86,7 +113,8 @@
         :class="{ [$style.flash]: flashing }">
         <template #actions>
           <WChip v-if="isLiveSearch(openEntry.url)" clickable :active="!!config.liveAlert" class="mr-1"
-            :title="config.liveAlert ? 'Beeps when a new result appears. Click to turn off.' : 'Beep and flash when a new result appears on this page'"
+            :title="config.liveAlert ? 'Beeps when a new result appears' : 'Beep and flash when a new result appears on this page'"
+            :data-tip-acts="config.liveAlert ? 'click:Turn off' : 'click:Turn on'"
             @click="config.liveAlert = !config.liveAlert"><i class="fas fa-bell" /> Ping</WChip>
           <button @click="open(openEntry, 'external')" class="w-icon-btn" title="Open in your browser">
             <i class="fas fa-external-link-alt" />
@@ -127,11 +155,14 @@ import WSortButton from '../ui/WSortButton.vue'
 import WRowActs from '../ui/WRowActs.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
-import { WPanel, WChip, WKbd, WEmpty, ago, gameIcon, mechanicIcon, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
+import { WPanel, WChip, WKbd, WEmpty, WButton, WIcon, ago, gameIcon, mechanicIcon, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
+import GlyphCue from '../trade/GlyphCue.vue'
+import { tradeArt } from '../trade/art'
+import { searchArt } from './search-art'
 import { copyText } from '../ui/copy'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { hideWhilePlaying, saveDock } from '../dock/dock'
+import { hideWhilePlaying, openSettingsPage, saveDock } from '../dock/dock'
 import { useLeagues } from '@/web/background/Leagues'
 import { FOLDER_ICONS, TRADE_SEARCHES_TYPE, ensureFolder, folderIcon, inView, isLiveSearch, isValidUrl, matchesFilter, parseHotkeyTarget, pinnedFirst, sortEntries } from './widget'
 import { gameLeagueOf, gameList, gameWithLeague } from './game-list'
@@ -336,6 +367,19 @@ const pickedFrom = shallowRef<number | null>(null)
 
 // Only icons the item data has art for.
 const iconChoices = computed(() => FOLDER_ICONS.filter(key => iconSrc(key)))
+
+// ts-art: the item's art, else its folder's icon at half strength.
+function rowArt (entry: TradeSearchEntry): { src: string, ghost: boolean } | null {
+  const art = searchArt(entry)
+  if (art) return { src: art, ghost: false }
+  const folderArt = iconSrc(folderIcon(searchList.value, cleanPath(entry.category)))
+  return folderArt ? { src: folderArt, ghost: true } : null
+}
+
+function toggleAlert () {
+  props.config.liveAlert = !props.config.liveAlert
+  saveDock()
+}
 
 function iconSrc (key: string | undefined): string | null {
   if (!key) return null
@@ -560,5 +604,20 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .head span:first-child { margin-right: auto; }
 .head span:not(:first-child), .num { width: 3rem; flex: none; text-align: right; }
 .num { font-family: var(--w-num); font-size: var(--w-fs-xs); color: var(--w-faint); }
+.rowArt { width: var(--w-icon-sm); height: var(--w-icon-sm); flex: none; object-fit: contain; }
+.ghost { opacity: .45; }
+.lchip { flex: none; padding: 0 5px; font-size: var(--w-fs-xs); color: var(--w-faint); }
+.how { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 4px; font-size: var(--w-fs-xs); color: var(--w-faint); }
+.card { display: flex; flex-direction: column; gap: 3px; padding: 4px var(--w-pad) 6px; }
+.cardHead { display: flex; align-items: center; gap: 6px; }
+.badge {
+  display: inline-grid; place-items: center; min-width: calc(18px * var(--w-text-scale, 1)); height: calc(18px * var(--w-text-scale, 1)); padding: 0 4px;
+  border-radius: 999px; border: 1px solid var(--w-gold); box-shadow: 0 0 4px color-mix(in srgb, var(--w-gold) 50%, transparent);
+  background: color-mix(in srgb, var(--w-gold) 18%, var(--w-panel-solid, transparent)); color: var(--w-gold);
+  font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600;
+}
+.cardRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.newMark { flex: none; padding: 0 4px; border-radius: var(--w-r-sm); font-size: var(--w-fs-xs); color: var(--w-gold); border: 1px solid color-mix(in srgb, var(--w-gold) 45%, transparent); }
+.cardFoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
 .flash { box-shadow: 0 0 0 2px var(--w-accent); transition: box-shadow 0.2s; }
 </style>

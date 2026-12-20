@@ -515,6 +515,14 @@ export function luckText (p: number): string {
   return `Unluckier than ${Math.min(99, 100 - pct)}% of sessions like it`
 }
 
+// The luck gauge's short tag beside the bar (round-2 polish sd-luck): "top 5%"
+// for a lucky session, "bottom 20%" for an unlucky one; the sentence is its hover.
+export function luckRank (p: number): { text: string, lucky: boolean } {
+  const pct = Math.round(p * 100)
+  if (pct >= 50) return { text: `top ${Math.max(1, 100 - pct)}%`, lucky: true }
+  return { text: `bottom ${Math.max(1, pct)}%`, lucky: false }
+}
+
 // --- Big hits ---
 
 export function isBigHit (chaos: number | null, divine: number | null, hitDiv: number): boolean {

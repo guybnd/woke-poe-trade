@@ -36,6 +36,14 @@ export function waitLabel (ms: number): string {
   return m % 60 ? `${h} h ${m % 60} min` : `${h} h`
 }
 
+// "3m", "40s", "2h": the card head's clock beside the ring.
+export function shortWait (ms: number): string {
+  const s = Math.max(1, Math.ceil(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.ceil(s / 60)
+  return m < 60 ? `${m}m` : `${Math.ceil(m / 60)}h`
+}
+
 const count = (c: WokeTradeCalls | undefined, kind: AllowanceKind) => c ? (kind === 'search' ? c.searches : c.fetches) : 0
 export const unit = (kind: AllowanceKind, n: number) => UNIT[kind][n === 1 ? 0 : 1]
 
@@ -80,7 +88,17 @@ export interface Card {
   tools: ToolRow[]
   types: TypeRow[]
   advice: string[]
+  // The same advice for the card's chips (round-2 polish ta-card): a short
+  // text, the sentence for the hover, and the sync's top type to Exclude.
+  tips: AdviceTip[]
   syncShare: number
+}
+export interface AdviceTip {
+  kind: 'sync' | 'top' | 'clears'
+  line: string
+  short: string
+  // sync: the stash sync type most used, when it can still be left out.
+  exclude: { key: string, label: string } | null
 }
 
 // The stash sync's trade category keys and their names (main's options).
@@ -112,21 +130,32 @@ export function cardFor (a: WokeTradeAllowance, kind: AllowanceKind, labels: Lab
   const blockedFor = k.blockedUntil ? Math.max(0, k.blockedUntil - now) : 0
   const sync = tools.find(t => t.tool === 'stash-sync')?.n ?? 0
   const ours = tools.reduce((s, t) => s + t.n, 0)
-  const advice: string[] = []
+  const tips: AdviceTip[] = []
   if (level !== 'ok') {
     const top = types[0]
     const syncTop = types.find(t => t.tool === 'stash-sync')
     if (sync > 0 && sync * 3 >= ours) {
-      advice.push(`Stash sync used ${sync} of these ${w.hits}${syncTop ? `, most on ${syncTop.label.toLowerCase()} (${syncTop.n})` : ''}. Exclude a type below, or pause the sync.`)
+      tips.push({
+        kind: 'sync',
+        line: `Stash sync used ${sync} of these ${w.hits}${syncTop ? `, most on ${syncTop.label.toLowerCase()} (${syncTop.n})` : ''}. Exclude a type below, or pause the sync.`,
+        short: `sync ${sync}${syncTop ? ` · ${syncTop.label.toLowerCase()} ${syncTop.n}` : ''}`,
+        exclude: syncTop?.canExclude ? { key: syncTop.key, label: syncTop.label } : null
+      })
     }
     if (top && top.tool === 'price-check') {
-      advice.push(kind === 'fetch'
-        ? `${top.label}: ${top.n} ${unit(kind, top.n)} from ${top.searches} price ${top.searches === 1 ? 'check' : 'checks'}.`
-        : `${top.label}: ${top.n} ${unit(kind, top.n)}.`)
+      tips.push({
+        kind: 'top',
+        line: kind === 'fetch'
+          ? `${top.label}: ${top.n} ${unit(kind, top.n)} from ${top.searches} price ${top.searches === 1 ? 'check' : 'checks'}.`
+          : `${top.label}: ${top.n} ${unit(kind, top.n)}.`,
+        short: `${top.label} ${top.n}`,
+        exclude: null
+      })
     }
-    if (!blockedFor && clearsIn > 0) advice.push(`The ${periodLabel(w.period)} window clears within ${waitLabel(clearsIn)}.`)
+    if (!blockedFor && clearsIn > 0) tips.push({ kind: 'clears', line: `The ${periodLabel(w.period)} window clears within ${waitLabel(clearsIn)}.`, short: shortWait(clearsIn), exclude: null })
   }
-  return { kind, label: KIND_LABEL[kind], window: w, level, clearsIn, blockedFor, tools, types, advice, syncShare: ours ? sync / ours : 0 }
+  const advice = tips.map(t => t.line)
+  return { kind, label: KIND_LABEL[kind], window: w, level, clearsIn, blockedFor, tools, types, advice, tips, syncShare: ours ? sync / ours : 0 }
 }
 
 // The lockout's why (pick L2): "16 searches in 60 s (limit 15): 11 price

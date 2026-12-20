@@ -64,11 +64,16 @@ describe('the card, PoE 1', () => {
     expect(c.types[2].item).toBe('Auxium')
     expect(c.types.some(t => t.canExclude)).toBe(false)
     expect(c.advice).toEqual(['Rare gloves: 30 reads from 6 price checks.', 'The 5 min window clears within 4 min 40 s.'])
+
+    // The card's chips (round-2 polish ta-card): short text, the sentence for the hover.
+    expect(c.tips.map(t => [t.kind, t.short, t.exclude])).toEqual([['top', 'Rare gloves 30', null], ['clears', '5m', null]])
+    expect(c.tips.map(t => t.line)).toEqual(c.advice)
   })
   it('gives no advice under half', () => {
     const a = poe1Allowance()
     a.fetch!.fullest = { ...a.fetch!.fullest!, hits: 30, share: 0.3 }
     expect(cardFor(a, 'fetch', {}, NOW, false)!.advice).toEqual([])
+    expect(cardFor(a, 'fetch', {}, NOW, false)!.tips).toEqual([])
   })
   it('says why a lockout came', () => {
     const a = poe1Allowance()

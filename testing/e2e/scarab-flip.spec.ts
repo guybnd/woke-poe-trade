@@ -91,8 +91,9 @@ test('flips: the Threads tab shows each recipe as a range, not an average', asyn
   const verdict = panel.locator('[data-flip-range]')
   await expect(verdict).toContainText('No odds measured')
   await expect(verdict).toContainText(/from Expedition at 0\.2 ?c to Legion at 4 ?c/)
-  await expect(panel.getByText(/worst and best result, not an average/)).toBeVisible()
-  await expect(panel.getByText(/worth vendoring/)).toHaveCount(0)
+  // The range note is an amber chip in the verdict; its sentence is the hover.
+  await expect(verdict.locator('[data-flip-note="range"] > span[title]')).toHaveAttribute('title', /worst and best result, not an average/)
+  await expect(panel.locator('[data-flip-recipe]')).toHaveCount(0)
   await expect(panel.getByText('Cost of 3')).toBeVisible()
   await expect(panel.getByText('Gives back')).toBeVisible()
   // A Thread can't give itself back: Expedition's worst is the next cheapest.
@@ -100,10 +101,19 @@ test('flips: the Threads tab shows each recipe as a range, not an average', asyn
   await expect(expedition.locator('> :nth-child(3)')).toHaveText('0.6')
   await expect(expedition.locator('> :nth-child(3) img[alt="c"]')).toHaveCount(1)
   await expect(expedition.getByText(/^0\.3–4 ?c$/)).toBeVisible()
-  // Frayed Thread has no price: it opens to any Thread, so its range.
-  await expect(panel.getByText(/opens to any thread, worth 0\.2 ?c to 4 ?c/)).toBeVisible()
+  // Frayed Thread has no price: it opens to any Thread, so its range, as a chip
+  // with its art (the item tooltip) and the sentence in the hover.
+  const opener = verdict.locator('[data-flip-note="opener"]')
+  await expect(opener).toContainText(/opens 0\.2–4 ?c/)
+  await expect(opener.locator('> span[title]')).toHaveAttribute('title', /^Frayed Thread opens to any thread, worth 0\.2 ?c to 4 ?c\./)
+  await expect(opener.locator('img[data-item-tip]')).toHaveCount(1)
   await expect(panel.getByText(/on average/)).toHaveCount(0)
-  await expect(panel.locator('[data-item-tip]').filter({ hasText: /^Frayed Thread$/ })).toHaveCount(1)
+  // Footer: the weights' source as a chip, a Weights button and the freshness dot.
+  const foot = panel.locator('[data-flip-source]')
+  await expect(foot).toContainText('None measured')
+  await expect(foot).toHaveAttribute('title', /every Thread counts as equally likely/)
+  await expect(panel.getByRole('button', { name: 'Weights', exact: true })).toBeVisible()
+  await expect(panel.locator('[data-age-dot]')).toBeVisible()
   // No odds to show.
   await expect(panel.getByRole('button', { name: 'Odds', exact: true })).toHaveCount(0)
   await overlay.snap('flips-threads-range')
@@ -116,8 +126,29 @@ test('flips: a Harvest reroll tab and a known-result tab', async ({ overlay }) =
   const panel = overlay.widget('woke-scarab-flip')
 
   await panel.getByRole('tab', { name: 'Delirium', exact: true }).click()
-  await expect(panel.getByText(/\d+ orbs? worth rerolling/)).toBeVisible()
-  await expect(panel.getByText(/of Primal lifeforce/)).toBeVisible()
+  // The verdict is a recipe strip: an orb plus Primal lifeforce in, the average
+  // out, and the count worth it as a chip; the sentence is its hover.
+  const recipe = panel.locator('[data-flip-recipe]')
+  await expect(recipe).toHaveAttribute('title', /\d+ orbs? worth rerolling\. A reroll returns .* on average, for 1 ?c of Primal lifeforce\./)
+  await expect(recipe.locator('[data-recipe-in] img[data-item-tip]')).toHaveCount(2)
+  await expect(recipe.locator('[data-recipe-in]')).toContainText('×1')
+  await expect(recipe.locator('[data-recipe-out]')).toContainText('avg')
+  // A pool gives a random item: a die, not one item's art.
+  await expect(recipe.locator('[data-recipe-out] .fa-dice')).toHaveAttribute('title', 'A random item from the pool')
+  await expect(recipe.locator('[data-recipe-out] img[data-item-tip]')).toHaveCount(0)
+  await expect(recipe.locator('[data-flip-worth]')).toContainText(/^\d+ worth it$/)
+  // Supply is three signal bars, the word in the hover and the label.
+  const bars = panel.locator('.w-row:not(.w-row--head) [data-supply]')
+  expect(await bars.count()).toBeGreaterThan(1)
+  await expect(bars.first()).toHaveAttribute('aria-label', /^Supply: (High|Medium|Low|None)$/)
+  await expect(bars.first()).toHaveAttribute('title', /^Supply: (High|Medium|Low|None)/)
+  // The Odds view opens with a stat strip: the average first, half under it.
+  await panel.getByRole('button', { name: 'Odds', exact: true }).click()
+  const strip = panel.locator('[data-flip-odds] [data-stat-strip]')
+  await expect(strip.locator('[data-stat="Average"]')).toHaveAttribute('title', /^Average sale before rerolls: /)
+  await expect(strip.locator('[data-stat="Half under"]')).toBeVisible()
+  await expect(panel.getByText(/Half return/)).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Buy list', exact: true }).click()
   // The cost lives in settings, not on the panel.
   await expect(panel.getByText('Primal / item')).toHaveCount(0)
   await expect(panel.getByText("Armoursmith's", { exact: true })).toBeVisible()
@@ -125,7 +156,10 @@ test('flips: a Harvest reroll tab and a known-result tab', async ({ overlay }) =
 
   // A known result has no odds to show.
   await panel.getByRole('tab', { name: 'Oils', exact: true }).click()
-  await expect(panel.getByText(/\d+ oils? worth upgrading/)).toBeVisible()
+  await expect(panel.locator('[data-flip-recipe]')).toHaveAttribute('title', /\d+ oils? worth upgrading\./)
+  // 3 of a tier in, 1 of the next out.
+  await expect(panel.locator('[data-flip-recipe] [data-recipe-in]')).toContainText('×3')
+  await expect(panel.locator('[data-flip-recipe] [data-recipe-out] img[data-item-tip]')).toHaveCount(1)
   await expect(panel.getByText('Black to Opalescent Oil', { exact: true })).toBeVisible()
   // (43.82 - 3 x 13.38) / 3, per oil put in.
   await expect(panel.locator('.w-row').filter({ hasText: 'Black to Opalescent Oil' }).getByText(/^\+1\.2 ?c$/)).toBeVisible()
@@ -138,7 +172,7 @@ test('flips: headers sort the buy list, profit each first', async ({ overlay }) 
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show' }] })
   const panel = overlay.widget('woke-scarab-flip')
   await panel.getByRole('tab', { name: 'Delirium', exact: true }).click()
-  await expect(panel.getByText(/\d+ orbs? worth rerolling/)).toBeVisible()
+  await expect(panel.locator('[data-flip-worth]')).toBeVisible()
 
   const body = panel.locator('.w-row:not(.w-row--head)')
   const column = async (n: number) => await body.locator(`> :nth-child(${n})`).allInnerTexts()
@@ -159,8 +193,8 @@ test('flips: headers sort the buy list, profit each first', async ({ overlay }) 
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')))
 
   await panel.getByRole('button', { name: 'Sort by Supply' }).click()
-  const rank = { High: 3, Medium: 2, Low: 1 }
-  const supply = (await column(4)).map(c => rank[c.trim() as keyof typeof rank])
+  const rank = { High: 4, Medium: 3, Low: 2, None: 1 }
+  const supply = (await body.locator('> :nth-child(4) [data-supply]').evaluateAll(els => els.map(e => e.getAttribute('data-supply') ?? ''))).map(c => rank[c as keyof typeof rank])
   expect(supply.every(Boolean)).toBe(true)
   expect(descending(supply)).toBe(true)
   await overlay.snap('flips-sorted-supply')
@@ -172,8 +206,10 @@ test('flips: the lifeforce cost set in settings changes the panel, and blank goe
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show' }] })
   const panel = overlay.widget('woke-scarab-flip')
   await panel.getByRole('tab', { name: 'Delirium', exact: true }).click()
-  // 30 Primal at 0.033c.
-  await expect(panel.getByText(/for 1 c of Primal lifeforce/)).toBeVisible()
+  // 30 Primal at 0.033c: in the recipe strip and its hover.
+  const recipe = panel.locator('[data-flip-recipe]')
+  await expect(recipe).toHaveAttribute('title', /for 1 ?c of Primal lifeforce/)
+  await expect(recipe.locator('[data-recipe-cost]')).toHaveText(/^1 ?c$/)
 
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
@@ -182,10 +218,10 @@ test('flips: the lifeforce cost set in settings changes the panel, and blank goe
   // The panel stays mounted but hidden while settings are open.
   await input.fill('100')
   await overlay.snap('flips-settings-lifeforce')
-  await expect(panel.getByText(/for 3\.3 c of Primal lifeforce/)).toBeAttached()
+  await expect(recipe).toHaveAttribute('title', /for 3\.3 ?c of Primal lifeforce/)
 
   await input.fill('')
-  await expect(panel.getByText(/for 1 c of Primal lifeforce/)).toBeAttached()
+  await expect(recipe).toHaveAttribute('title', /for 1 ?c of Primal lifeforce/)
   await expect(input).toHaveValue('')
 })
 
@@ -349,7 +385,7 @@ test('flips: Settings sets your own Thread weight', async ({ overlay }) => {
   await legion.blur()
   await expect(legion).toHaveValue('25')
   await expect(line.getByText('Yours')).toBeVisible()
-  await expect(panel.getByText(/9 estimated, 1 yours/)).toBeAttached()
+  await expect(panel.locator('[data-flip-source]')).toContainText(/9 estimated, 1 yours/)
   await overlay.snap('flips-weights')
 
   await line.getByRole('button', { name: 'Reset' }).click()

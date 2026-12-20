@@ -64,6 +64,11 @@ test('cards from the log add up on the dock card, and a big hit pops up', async 
   // 901.5c of cards for 9c: +892.5c, about 5 div; without the Doctor, -7.5c.
   await expect(stats.locator('[data-stat="result"]')).toHaveText('+5 div')
   await expect(stats.locator('[data-stat="without-top"]')).toHaveText('−7.5 c')
+  // Round-2 polish (sd-strip): a stat strip, Result first and big; "without top
+  // card" is a small line with the card's art (its item tooltip on the art).
+  await expect(stats.locator('[data-stat-strip] > *').first()).toHaveAttribute('data-stat', 'Result')
+  await expect(stats.locator('[data-deck="without-top"] [data-item-tip]')).toHaveCount(1)
+  await expect(stats.locator('[data-stat="without-top"]')).toHaveAttribute('title', 'The result without one The Doctor')
   await expect(icon.locator('[data-deck="card"]').first()).toContainText('The Doctor')
   // Each card is the shared line item: leave The Doctor out (it stays,
   // struck) and Result drops it; count it again.
@@ -105,7 +110,10 @@ test('cheap cards can be left out of Got and Result', async ({ overlay, page }) 
   await expect(stats.locator('[data-stat="got"]')).toHaveText('0 c')
   await expect(stats.locator('[data-stat="result"]')).toHaveText('−9 c')
   await expect(icon.locator('[data-deck="card"]')).toHaveCount(0)
-  await expect(icon).toContainText("1 card isn't on poe.ninja")
+  // Round-2 polish (sd-notes): the note is a chip, its sentence in the hover.
+  const unlisted = icon.locator('[data-deck="unlisted-note"]')
+  await expect(unlisted).toContainText('1 unlisted = 0')
+  await expect(unlisted).toHaveAttribute('title', /^1 card isn't on poe\.ninja \(too few trades\) and count as 0\./)
   const fold = icon.locator('[data-deck="cheap"]')
   await expect(fold).toContainText('3 cards under 2 c')
   await expect(fold).toContainText('not counted')
@@ -131,7 +139,9 @@ test("a card poe.ninja priced on one day only doesn't count, or pop up as a big 
   await expect(stats.locator('[data-stat="spent"]')).toHaveText('6 c')
   await expect(page.locator('[data-deck="big-hit"]')).toHaveCount(0)
   await expect(stats.locator('[data-stat="got"]')).toHaveText('0.5 c')
-  await expect(icon.locator('[data-deck="held-note"]')).toContainText('1 card has a poe.ninja price that looks fake')
+  const heldNote = icon.locator('[data-deck="held-note"]')
+  await expect(heldNote).toContainText('1 held')
+  await expect(heldNote).toHaveAttribute('title', /^1 card has a poe\.ninja price that looks fake/)
   const row = icon.locator('[data-deck="card"]').filter({ hasText: 'Thirst for Knowledge' })
   await expect(row).toContainText('—')
   await expect(row.locator('[data-held]')).toHaveAttribute('title', /poe\.ninja: .* on the one day it had a price/)
@@ -167,10 +177,18 @@ test('a quiet session is saved and shows in Session analytics', async ({ overlay
   // 1801c for 9c: +1792c, about 10 div.
   await expect(row).toContainText('+10 div', { timeout: 15_000 })
   await expect(row).toContainText('3')
+  // Round-2 polish (sd-past): the best card's art in its item tooltip, a green bar behind a win.
+  await expect(row.locator('[data-item-tip] img, [data-item-tip] i').first()).toBeVisible()
+  await expect(row.locator('[data-deck="result-bar"]')).toHaveCSS('right', '0px')
   await overlay.snap('stacked decks history')
   await row.click()
   await expect(history.locator('[data-stat="opened"]')).toHaveText('3')
   await expect(history.locator('[data-deck="luck"]')).toContainText('a deck')
+  // Round-2 polish (sd-luck): a gauge with the got mark, a top/bottom tag, the sentence in its hover.
+  const gauge = history.locator('[data-deck="luck-gauge"]')
+  await expect(gauge.locator('[data-deck="luck-got"]')).toHaveCount(1)
+  await expect(gauge.locator('[data-deck="luck-rank"]')).toHaveText(/^(top|bottom) \d+%$/)
+  await expect(gauge).toHaveAttribute('title', /(Luckier|Unluckier) than \d+% of sessions like it/)
   await overlay.snap('stacked decks history session')
 })
 

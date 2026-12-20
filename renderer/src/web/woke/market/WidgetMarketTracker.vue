@@ -15,8 +15,9 @@
         </div>
       </template>
     </DockItem>
+    <!-- One width on every tab (pick mkt-search A): the window doesn't jump as you switch. -->
     <WPanel ref="panel" :title="config.wmTitle || 'Market'" icon="divine" :updated="latest?.ts ?? null" :fresh-min="40" :stale-min="180"
-      :width="wide ? '46rem' : '30rem'" :size-key="wide ? 'prices' : 'main'" :max-height="wide ? '80vh' : undefined" :scroll="!wide" :fill="wide">
+      width="46rem" size-key="prices" :max-height="filled ? '80vh' : undefined" :scroll="!filled" :fill="filled">
       <template v-if="collector.lastError.value" #banner>
         <WBanner>Could not save the latest prices ({{ collector.lastError.value }}). This shows the last saved prices and tries again at the next refresh.</WBanner>
       </template>
@@ -29,8 +30,9 @@
         ]" />
       </template>
 
-      <template v-if="!wide" #toolbar>
-        <div :class="$style.searchRow"><WField v-model="query" icon="fas fa-search" placeholder="Search every price" class="w-full" /></div>
+      <!-- Prices has its own box in the same spot (MarketPrices: it filters the category). -->
+      <template v-if="!prices" #toolbar>
+        <div :class="$style.searchRow"><WField v-model="query" type="search" icon="fas fa-search" placeholder="Search every price" class="w-full" /></div>
         <template v-if="config.view === 'movers' || searching">
           <WSegmented v-model="config.period" :options="[
             { value: '6h', label: '6h' }, { value: '24h', label: '24h' }, { value: '7d', label: '7d' }
@@ -42,23 +44,26 @@
         </template>
       </template>
 
-      <template v-if="!wide && ((searching && latest) || !latest || (config.view === 'movers' && !searching && divMove != null))" #meta>
-        <template v-if="searching && latest">
+      <template v-if="!prices && latest && (searching || (config.view === 'movers' && divMove != null))" #meta>
+        <template v-if="searching">
           <span>{{ searchCount }} {{ searchCount === 1 ? 'price' : 'prices' }} for "{{ query.trim() }}"<template v-if="searchGroups.length >= PRICE_GROUP_LIMIT">, first {{ PRICE_GROUP_LIMIT }} items only</template></span>
           <WInfo text="Category and the Settings filters don't apply to a search." />
         </template>
-        <span v-else-if="!latest && league">Waiting for poe.ninja prices.</span>
-        <span v-else-if="!latest">Select a league in Settings.</span>
-        <template v-if="config.view === 'movers' && !searching && divMove != null">
+        <template v-else>
           <span :title="unit === 'chaos' ? 'Moves below include this divine swing. Show prices in Divines (right-click a price) to remove it.' : 'Moves below are measured in divines.'">
-            divine {{ divMove >= 0 ? '+' : '' }}{{ (divMove * 100).toFixed(1) }}% over {{ config.period }}</span>
+            divine {{ divMove! >= 0 ? '+' : '' }}{{ (divMove! * 100).toFixed(1) }}% over {{ config.period }}</span>
         </template>
       </template>
 
       <MarketPrices v-if="prices" :config="config" :open="config.wmWants === 'show'" />
-      <MarketMap v-else-if="config.view === 'map'" :config="config" :open="config.wmWants === 'show'" />
+      <MarketMap v-else-if="config.view === 'map' && !searching" :config="config" :open="config.wmWants === 'show'" />
+      <!-- Movers, Watchlist and a search with no league picked: the button that picks one. -->
+      <WEmpty v-else-if="!league" :art="{ currency: 'divine' }" data-market-state="no-league">
+        No league picked
+        <template #actions><button type="button" class="w-btn" @click="openSettingsPage(wm, 'Game & league')"><i class="fas fa-cog" /> Pick a league</button></template>
+      </WEmpty>
       <template v-else-if="searching">
-        <WSkeleton v-if="!latest && league" :rows="8" />
+        <WSkeleton v-if="!latest" :rows="8" />
         <WNoMatch v-else-if="!searchGroups.length" :query="query" @clear="query = ''"><template v-if="corrupted !== 'any'">The corrupted filter is on. </template>Rares, bases, flasks and cluster jewels have no saved price.</WNoMatch>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.grid"><span /><span>Item</span><span>Then</span><span class="text-right">Now</span><span class="text-right">%</span></div>
@@ -70,7 +75,7 @@
             </div>
             <div v-for="v in g.variants" :key="key(v)" v-item-tip="v" class="w-row" :class="$style.grid" tabindex="0"
               @contextmenu="rowMenu($event, v)" @keydown.w.prevent="toggleWatch(v)" @keydown.c.ctrl.prevent="copyName(v)">
-              <button @click="toggleWatch(v)" :title="isWatched(v) ? 'Remove from watchlist' : 'Add to watchlist'"
+              <button @click="toggleWatch(v)" :title="isWatched(v) ? 'Remove from watchlist' : 'Add to watchlist'" data-tip-keys="W"
                 class="w-icon-btn" :class="{ 'w-icon-btn--on': isWatched(v) }">
                 <i :class="isWatched(v) ? 'fas fa-star' : 'far fa-star'" />
               </button>
@@ -86,13 +91,25 @@
       </template>
 
       <template v-else-if="config.view === 'movers'">
-        <WSkeleton v-if="!latest && league" :rows="8" />
-        <WEmpty v-else-if="moversNote" :art="{ currency: 'divine' }">{{ moversNote }}</WEmpty>
+        <WSkeleton v-if="!latest" :rows="8" />
+        <WEmpty v-else-if="moversNote === 'history'" :art="{ currency: 'divine' }" data-market-state="no-history" :title="`Not enough history yet for ${config.period}. Keep the app running and check back later.`">
+          Not enough history for {{ config.period }}
+          <template v-if="config.period !== '7d'" #actions>
+            <button type="button" class="w-btn" @click="config.period = '7d'"><i class="fas fa-chart-line" /> Show 7d</button>
+          </template>
+        </WEmpty>
+        <WEmpty v-else-if="moversNote === 'filters'" icon="fas fa-filter" data-market-state="no-movers">
+          No items match these filters
+          <template v-if="moverFiltersOn || minPriceOn" #actions>
+            <button v-if="moverFiltersOn" type="button" class="w-btn" @click="clearMoverFilters"><i class="fas fa-times" /> Clear filters</button>
+            <button v-if="minPriceOn" type="button" class="w-btn" title="The lowest price Movers shows is set in Settings" @click="openSettingsPage(wm, 'market')"><i class="fas fa-cog" /> Min price</button>
+          </template>
+        </WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.grid"><span /><span>Item</span><span>Then</span><span class="text-right">Now</span><span class="text-right">%</span></div>
           <div v-for="m in movers" :key="key(m)" v-item-tip="m" class="w-row" :class="$style.grid" tabindex="0"
             @contextmenu="rowMenu($event, m)" @keydown.w.prevent="toggleWatch(m)" @keydown.c.ctrl.prevent="copyName(m)">
-            <button @click="toggleWatch(m)" :title="isWatched(m) ? 'Remove from watchlist' : 'Add to watchlist'"
+            <button @click="toggleWatch(m)" :title="isWatched(m) ? 'Remove from watchlist' : 'Add to watchlist'" data-tip-keys="W"
               class="w-icon-btn" :class="{ 'w-icon-btn--on': isWatched(m) }">
               <i :class="isWatched(m) ? 'fas fa-star' : 'far fa-star'" />
             </button>
@@ -106,27 +123,42 @@
       </template>
 
       <template v-else>
-        <WEmpty v-if="!state.watchlist.length" icon="far fa-star">Star items in Movers, press <WKbd keys="W" /> on a row, or search above to watch them.</WEmpty>
-        <div v-for="w in watchRows" :key="key(w.item)" v-item-tip="w.item" class="w-row" :class="$style.grid" tabindex="0"
-          @contextmenu="rowMenu($event, w.item)" @keydown.delete.prevent="toggleWatch(w.item)" @keydown.c.ctrl.prevent="copyName(w.item)">
-          <button @click="toggleWatch(w.item)" title="Remove from watchlist (Del)" class="w-icon-btn w-icon-btn--on">
+        <WEmpty v-if="!state.watchlist.length" icon="far fa-star" data-market-state="no-watch" title="Star items in Movers, press W on a row, or search above to watch them.">
+          Nothing watched yet
+          <span :class="$style.steps"><i class="far fa-star" /> or <WKbd keys="W" /> on a row</span>
+          <template #actions>
+            <button type="button" class="w-btn" @click="config.view = 'movers'"><i class="fas fa-chart-line" /> Open Movers</button>
+          </template>
+        </WEmpty>
+        <WSkeleton v-else-if="!latest" :rows="Math.min(8, state.watchlist.length)" />
+        <div v-for="w in watchRows" :key="key(w.item)" v-item-tip="w.item" class="w-row" :class="$style.watchGrid" tabindex="0"
+          @contextmenu="rowMenu($event, w.item)" @keydown.delete.self.prevent="toggleWatch(w.item)" @keydown.c.ctrl.self.prevent="copyName(w.item)">
+          <button @click="toggleWatch(w.item)" title="Remove from watchlist" data-tip-keys="Del" class="w-icon-btn w-icon-btn--on">
             <i class="fas fa-star" />
           </button>
           <span class="w-trunc inline-flex items-center gap-1.5" :class="rarityClass(w.item.type)">
             <WIcon :src="ninjaIcon(w.item.type, w.item.name) ?? undefined" />{{ w.item.name }}<span v-if="w.item.variant" class="w-dim ml-1">{{ w.item.variant }}</span>
-            <button class="w-icon-btn ml-1" :class="{ 'w-icon-btn--on': hasAlert(w.item) }" :title="alertTitle(w.item)"
-              @click="alertKey = alertKey === key(w.item) ? null : key(w.item)"><i class="fas fa-bell text-xs" /></button>
           </span>
-          <WSpark :values="w.history" :times="w.times" :marks="watchMarks" />
+          <!-- The alert column (pick mkt-alerts A): each set line as a chip, a dim bell when none. -->
+          <button type="button" :class="$style.alerts" :title="alertTitle(w.item)" data-alert-chips
+            :aria-expanded="alertKey === key(w.item)" @click="alertKey = alertKey === key(w.item) ? null : key(w.item)">
+            <template v-if="hasAlert(w.item)">
+              <span v-for="side in alertSides(w.item)" :key="side.side" class="w-chip" :class="[$style.achip, side.hit ? (side.side === 'aboveDiv' ? $style.hitUp : $style.hitDown) : '']"
+                :data-alert-side="side.side === 'aboveDiv' ? 'above' : 'below'">
+                {{ side.side === 'aboveDiv' ? '≥' : '≤' }} <span class="w-num">{{ side.value }}</span><WIcon :currency="alertCoin(w.item)" /></span>
+            </template>
+            <i v-else class="fas fa-bell" :class="$style.bellOff" />
+          </button>
+          <WSpark :values="w.history" :times="w.times" :marks="watchMarks" :levels="alertLevels(w)" />
           <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="thinTip(w.live)" />
           <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
-          <div v-if="alertKey === key(w.item)" class="flex flex-wrap gap-2 items-center py-1" style="grid-column: 2 / -1;">
-            <span class="w-dim text-xs">Alert when</span>
-            <WField :model-value="alertShown(w.item, 'aboveDiv') ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or more`" style="width: 8rem;"
-              @update:model-value="setAlert(w.item, 'aboveDiv', $event)" />
-            <WField :model-value="alertShown(w.item, 'belowDiv') ?? 0" type="number" :suffix="`${alertUnitOf(w.item).trim()} or less`" style="width: 8rem;"
-              @update:model-value="setAlert(w.item, 'belowDiv', $event)" />
-            <span class="w-faint text-xs">0 = off</span>
+          <div v-if="alertKey === key(w.item)" :class="$style.editor" data-alert-editor>
+            <span class="w-gold" title="Alert when the price is at or above">≥</span>
+            <WField :model-value="alertShown(w.item, 'aboveDiv') ?? ''" type="number" placeholder="off" :suffix="alertUnitOf(w.item).trim()" style="width: 7rem;"
+              label="Alert at or above" @update:model-value="setAlert(w.item, 'aboveDiv', $event)" />
+            <span class="w-gold" title="Alert when the price is at or below">≤</span>
+            <WField :model-value="alertShown(w.item, 'belowDiv') ?? ''" type="number" placeholder="off" :suffix="alertUnitOf(w.item).trim()" style="width: 7rem;"
+              label="Alert at or below" @update:model-value="setAlert(w.item, 'belowDiv', $event)" />
           </div>
         </div>
       </template>
@@ -160,7 +192,7 @@ import type { Mover } from './analysis'
 import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
-import { PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
+import { MIN_DIV, PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
 import { priceUnit, typedNumber, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
@@ -171,6 +203,7 @@ import { usePatchMarks } from '../shared/use-patch-marks'
 import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import type { DockMenuAction } from '../dock/dock'
+import { openSettingsPage } from '../dock/dock'
 import { useZone } from '../shared/zone'
 
 // The Map tab, loaded when it is first opened: kept out of startup.
@@ -201,14 +234,16 @@ const state = computed(() => marketState(props.config))
 const collector = useMarketCollector({ poll: true })
 // The Prices tab: poe.ninja's categories. Its rows come from MarketPrices.
 const prices = computed(() => props.config.view === 'prices')
-// Prices and Map take the wide window, with no search row.
-const wide = computed(() => prices.value || props.config.view === 'map')
+// Prices and the map hand their height to the tab (no window scroll); a
+// search on the Map tab lists its hits like Movers.
+const filled = computed(() => prices.value || (props.config.view === 'map' && !searching.value))
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 
 const latest = shallowRef<Snapshot | null>(null)
 const movers = shallowRef<Mover[]>([])
-const moversNote = shallowRef('')
+// Why Movers is empty: too little history, or the filters hide everything.
+const moversNote = shallowRef<'' | 'history' | 'filters'>('')
 const watchRows = shallowRef<Array<{ item: WatchedItem, now: number | null, change: number | null, history: number[], times: number[], live?: { gaps?: number, vol?: number } }>>([])
 // Game patches inside the watch lines' days get a thin mark on each line.
 const watchMarks = usePatchMarks(() => {
@@ -257,7 +292,8 @@ function searchChange (item: PriceItem) {
 }
 watch(marketSearchRequest, (text) => {
   if (text == null) return
-  if (wide.value) props.config.view = 'movers'
+  // Prices' box filters one category: a search of every price is Movers'.
+  if (prices.value) props.config.view = 'movers'
   query.value = text
   // You asked for this item: an old filter mustn't hide it.
   props.config.corrupted = 'any'
@@ -352,7 +388,7 @@ async function loadMovers () {
   exThenPrice.value = exThen
   if (!then.length) {
     movers.value = []
-    moversNote.value = `Not enough history yet for ${props.config.period}. Keep the app running and check back later.`
+    moversNote.value = 'history'
     return
   }
   moversNote.value = ''
@@ -371,7 +407,7 @@ async function loadMovers () {
     hideThin: !props.config.showThin,
     corrupted: corrupted.value
   })
-  if (!movers.value.length) moversNote.value = 'No items match these filters.'
+  if (!movers.value.length) moversNote.value = 'filters'
 }
 
 async function loadWatchlist () {
@@ -455,6 +491,42 @@ function alertTitle (w: WatchedItem) {
   return `Alert at ${parts.join(' or ')}`
 }
 
+// The set alert lines for the chips, in the typed unit; `hit` when crossed.
+function alertSides (w: WatchedItem) {
+  return (['aboveDiv', 'belowDiv'] as const).flatMap(side => {
+    const value = alertShown(w, side)
+    return value == null ? [] : [{ side, value, hit: w.alertState === (side === 'aboveDiv' ? 'above' : 'below') }]
+  })
+}
+// The chip's orb: the unit the alert is typed in.
+function alertCoin (w: { name: string }) {
+  const u = alertUnitOf(w).trim()
+  return u === 'c' ? 'chaos' : u === 'ex' ? 'exalted' : 'divine'
+}
+// Dashed lines on the row's price line at each alert, in the line's own unit
+// (chaos, or exalts in PoE 2 but for the Exalted Orb).
+function alertLevels (row: { item: WatchedItem }) {
+  const w = row.item
+  const d = latest.value?.divine
+  if (!d || !hasAlert(w)) return []
+  const ex = exalt.value && w.name !== 'Exalted Orb' ? exalt.value : 1
+  return alertSides(w).map(a => ({
+    value: (w[a.side] as number) * alertScale(w.name, d) / ex,
+    title: `Alert ${a.side === 'aboveDiv' ? '≥' : '≤'} ${a.value}${alertUnitOf(w)}`
+  }))
+}
+
+// Movers' filters that Clear filters resets, and the Settings minimum price.
+const moverFiltersOn = computed(() => !!state.value.typeFilter || corrupted.value !== 'any' || !props.config.showThin)
+const minPriceOn = computed(() => minDivOf(state.value) > MIN_DIV)
+
+// Movers' filters back to all: every category, corrupted or not, low confidence shown.
+function clearMoverFilters () {
+  state.value.typeFilter = ''
+  corrupted.value = 'any'
+  props.config.showThin = true
+}
+
 function setAlert (w: WatchedItem, side: 'aboveDiv' | 'belowDiv', value: string | number) {
   const n = Number(value)
   // Typed in the unit shown; with no snapshot yet that's divines.
@@ -532,4 +604,19 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .grid {
   grid-template-columns: 22px minmax(0, 1fr) 64px 72px 52px;
 }
+/* The watchlist: star, name, alerts, price line, price, change. */
+.watchGrid {
+  grid-template-columns: 22px minmax(0, 1fr) 6.5rem 64px 72px 52px;
+}
+.alerts {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px;
+  min-width: 0; padding: 1px 0; background: none; border: 0; cursor: pointer; text-align: left;
+}
+.achip { gap: 2px; padding: 0 5px; color: var(--w-gold); border-color: color-mix(in srgb, var(--w-gold) 40%, transparent); }
+.hitUp { color: var(--w-up); border-color: color-mix(in srgb, var(--w-up) 55%, transparent); }
+.hitDown { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 55%, transparent); }
+.bellOff { font-size: var(--w-fs-xs); color: var(--w-faint); padding: 0 4px; }
+.alerts:hover .bellOff { color: var(--w-fg); }
+.editor { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--w-s2); padding: var(--w-s1) 0; }
+.steps { display: block; margin-top: var(--w-s1); font-size: var(--w-fs-xs); color: var(--w-faint); }
 </style>

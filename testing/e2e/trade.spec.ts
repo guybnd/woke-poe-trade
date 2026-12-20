@@ -12,7 +12,10 @@ test.describe.configure({ mode: 'parallel' })
 const LINES = logFixture('client-logs/trade-hideout.txt')
 const upTo = (text: string) => LINES.slice(0, LINES.findIndex(l => l.includes(text)) + 1)
 // A worker's tests share one user data folder, and a reopened offer comes back.
-const clearHistory = (userData: string) => fs.rmSync(path.join(userData, 'woke-offer-history'), { recursive: true, force: true })
+const clearHistory = (userData: string) => {
+  // PoE 2 keeps its own (main/src/woke/data-files.ts gameStoreName).
+  for (const dir of ['woke-offer-history', 'woke-offer-history-poe2']) fs.rmSync(path.join(userData, dir), { recursive: true, force: true })
+}
 const TRADE = { wmType: 'woke-trade', stepHotkey: 'F3', busyHotkey: 'F4', ping: false }
 
 test('a buyer whispers: the trade icon peeks, and one key invites, trades, thanks and kicks', async ({ overlay, fakeApp }) => {
@@ -65,9 +68,21 @@ test('the trade card lists offers with the stash spot, and its buttons send repl
   await expect(icon).toContainText('left 3, top 5')
   await overlay.snap('trade card with two offers')
 
+  // tr-steps: the steps as a path, the next one lit with the key; replies are chips.
+  const top = icon.locator('[data-offer="Kaltenhalt"]')
+  await expect(top.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'now')
+  await expect(top.locator('[data-step-state="now"] kbd')).toHaveText('F3')
+  await expect(top.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'todo')
+  for (const r of ['busy', 'still', 'sold']) await expect(top.locator(`[data-reply="${r}"]`)).toHaveClass(/w-chip/)
+
   // The card's buttons (clickable once the mouse rests on it).
   await icon.locator('[data-reply="invite"]').first().click()
   await expect.poll(() => fakeApp.game.chat).toEqual(['/invite Kaltenhalt'])
+  // Invite is done: ticked, and Trade is the lit step now. Invite can still be sent again.
+  await expect(top.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'done')
+  await expect(top.locator('[data-reply="invite"] i.fa-check')).toBeVisible()
+  await expect(top.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'now')
+  await overlay.snap('trade card, steps as a path')
   // Open the bulk buyer's row and tell them it's sold.
   await icon.locator('[data-offer="xXLeagueStartXx"] button').first().click()
   await overlay.page.waitForTimeout(600)
@@ -219,7 +234,11 @@ test('the card hints link to Settings and close for good', async ({ overlay, fak
   await overlay.hoverDockIcon('trade')
   const icon = overlay.dockIcon('trade')
   const stepTip = icon.locator('[data-tip="trade-step-key"]')
-  await expect(stepTip).toContainText('Set it in Settings', { timeout: 5000 })
+  // tr-hints: a keyboard chip, its sentence in the hover.
+  const setKey = stepTip.locator('[data-open-settings]')
+  await expect(setKey).toContainText('set key', { timeout: 5000 })
+  await expect(setKey).toHaveAttribute('title', /Set it in Settings/)
+  await expect(setKey.locator('i.fa-keyboard')).toBeVisible()
   await overlay.snap('card hints with Settings link')
 
   await stepTip.getByRole('button', { name: "Don't show this again" }).click()
@@ -323,14 +342,111 @@ test('whispers you send show under the offers; the sales log shows the sale', as
   const trade = overlay.widget('woke-trade')
   await expect(trade).toContainText('Headhunter Leather Belt')
   await expect(trade).toContainText('+120 div')
+  // tr-log: the totals as a stat strip, a head per day, item art on rows.
+  const strip = trade.locator('[data-stat-strip]')
+  for (const cell of ['Today', 'League net', 'Sold', 'Spent']) await expect(strip.locator(`[data-stat="${cell}"]`)).toBeVisible()
+  await expect(trade).not.toContainText('League: sold')
+  await expect(trade.locator('[data-day-head]').first()).toBeVisible()
+  const sale = trade.locator('[data-log-row]').filter({ hasText: 'Headhunter Leather Belt' })
+  await expect(sale.locator('img.w-game-icon')).toBeVisible()
+  // tr-hints: the foot is a glyph, its sentence the hover.
+  await expect(trade.locator('[data-foot-cues] [data-cue="right"]')).toHaveAttribute('title', 'Right-click a trade to remove it')
+  await overlay.snap('trades log with strip and day heads')
   // The analytics window sits over the tabs in this test layout.
   await trade.getByRole('tab', { name: /Offers/ }).dispatchEvent('click')
   // Our own whisper to a seller, and the bulk buyer still waiting.
   await expect(trade).toContainText('Ozzy_Seller')
   await expect(trade).toContainText('Mageblood Heavy Belt')
+  // tr-hints: key and mouse cues in the foot, sentences in their hovers; the prices' age.
+  await expect(trade.locator('[data-foot-cues] [data-cue="key"]')).toContainText('F3')
+  await expect(trade.locator('[data-foot-cues] [data-cue="click"]')).toHaveAttribute('title', 'Replies send one chat line per click')
+  await expect(trade.locator('[data-age-dot]')).toBeVisible()
+  await expect(trade).not.toContainText('Replies send one chat line per click')
   await overlay.snap('trades window')
   // Session analytics' Strategies tab (and its Trading line) is retired: no tab.
   const analytics = overlay.widget('woke-session-analytics')
   await expect(analytics.getByRole('tab', { name: 'Map history' })).toBeVisible()
   await expect(analytics.getByRole('tab', { name: 'Strategies' })).toHaveCount(0)
+})
+
+test('tr-status: in the hideout is one icon chip, with its word on the open row and in the hover on a folded one', async ({ overlay, fakeApp }) => {
+  clearHistory(fakeApp.opts.userData)
+  await overlay.boot({ widgets: [TRADE] })
+  await overlay.log(upTo('Kaltenhalt has joined the area.'))
+  await overlay.hoverDockIcon('trade')
+  const icon = overlay.dockIcon('trade')
+  const row = icon.locator('[data-offer="Kaltenhalt"]')
+  const chip = row.locator('[data-status="here"]')
+  await expect(chip).toContainText('in your hideout', { timeout: 5000 })
+  await expect(chip.locator('i.fa-home')).toBeVisible()
+  // Joined: Invite is done, Trade is next.
+  await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'done')
+  await expect(row.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'now')
+  await overlay.snap('open offer, buyer in the hideout')
+  // Folded: the same chip, icon only, the word as its hover. No colour-only dot.
+  await row.locator('button').first().click()
+  await expect(chip).toHaveAttribute('title', 'in your hideout')
+  await expect(chip).not.toContainText('hideout')
+  await expect(chip.locator('i.fa-home')).toBeVisible()
+  // The other row keeps the same empty slot, so names line up.
+  const other = icon.locator('[data-offer="xXLeagueStartXx"]')
+  await expect(other.locator('[data-status]')).toHaveCount(0)
+  await overlay.snap('folded offers with status chips')
+})
+
+test('PoE 2: an offer shows its steps as a path and the buyer in your hideout as an icon chip', async ({ overlay, fakeApp }) => {
+  clearHistory(fakeApp.opts.userData)
+  const POE2 = logFixture('client-logs/poe2-lines.txt')
+  await overlay.boot({ game: 'poe2', widgets: [TRADE] })
+  await overlay.log(POE2.filter(l => l.includes('Buyer_one: Hi, I would like to buy')))
+  await overlay.hoverDockIcon('trade')
+  const icon = overlay.dockIcon('trade')
+  const row = icon.locator('[data-offer="Buyer_one"]')
+  await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'now', { timeout: 10_000 })
+  await expect(row.locator('[data-step-state="now"] kbd')).toHaveText('F3')
+  await expect(row.locator('[data-reply="busy"]')).toHaveClass(/w-chip/)
+  await overlay.log(POE2.filter(l => l.includes('Buyer_one has joined the area.')))
+  await expect(row.locator('[data-reply="invite"]')).toHaveAttribute('data-step-state', 'done')
+  await expect(row.locator('[data-reply="trade"]')).toHaveAttribute('data-step-state', 'now')
+  await expect(row.locator('[data-status="here"]')).toContainText('in your hideout')
+  await overlay.snap('poe2 offer steps and status')
+})
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the empty Offers tab has art, a short line, and Set next-step key when none is set`, async ({ overlay, fakeApp }) => {
+    clearHistory(fakeApp.opts.userData)
+    await overlay.boot({ game, widgets: [{ wmType: 'woke-trade', ping: false, wmWants: 'show' as const, tab: 'offers' }], overlayActive: true })
+    const trade = overlay.widget('woke-trade')
+    const empty = trade.locator('[data-empty="offers"]')
+    await expect(empty).toContainText('No open offers', { timeout: 10_000 })
+    await expect(empty).toHaveAttribute('title', /Trade whispers you get/)
+    await expect(empty.locator('[data-open-settings]')).toContainText('Set next-step key')
+    await expect(trade.locator('[data-foot-cues] [data-cue="click"]')).toBeVisible()
+    await overlay.snap(`${game} trades empty offers`)
+    await empty.locator('[data-open-settings]').click()
+    await expect(overlay.page.getByText('Track whispers I send')).toBeVisible()
+  })
+}
+
+test('PoE 2: the Log tab has the stat strip, a head per day and item art on rows', async ({ overlay, fakeApp }) => {
+  const dir = path.join(fakeApp.opts.userData, 'woke-trades-poe2')
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const now = Date.now()
+  fs.writeFileSync(path.join(dir, 'Standard.json'), JSON.stringify([
+    { id: 'p2-1', dir: 'sell', who: 'Buyer_one', item: 'Exalted Orb', qty: 49, price: { amount: 1, currency: 'Chaos Orb' }, chaos: 1, divine: null, league: 'Standard', at: now - 3_600_000 },
+    { id: 'p2-2', dir: 'buy', who: 'Seller_one', item: 'Tabula Rasa Simple Robe', qty: 1, price: { amount: 5, currency: 'Exalted Orb' }, chaos: null, divine: null, league: 'Standard', at: now - 3 * 86_400_000 }
+  ]))
+  await overlay.boot({ game: 'poe2', widgets: [{ ...TRADE, wmWants: 'show' as const, tab: 'log' }], overlayActive: true })
+  const trade = overlay.widget('woke-trade')
+  await expect(trade.locator('[data-log-row]')).toHaveCount(2, { timeout: 10_000 })
+  const strip = trade.locator('[data-stat-strip]')
+  for (const cell of ['Today', 'League net', 'Sold', 'Spent']) await expect(strip.locator(`[data-stat="${cell}"]`)).toBeVisible()
+  // The trade with no price is counted in its own cell, its reason in the hover.
+  await expect(strip.locator('[data-stat="Unpriced"]')).toContainText('1')
+  await expect(strip.locator('[data-stat="Unpriced"]')).toHaveAttribute('title', /left out of the sums/)
+  await expect(trade.locator('[data-day-head]')).toHaveCount(2)
+  await expect(trade.locator('[data-log-row]').filter({ hasText: '49 × Exalted Orb' }).locator('img.w-game-icon')).toBeVisible()
+  await expect(trade.locator('[data-foot-cues] [data-cue="right"]')).toBeVisible()
+  await overlay.snap('poe2 trades log')
 })

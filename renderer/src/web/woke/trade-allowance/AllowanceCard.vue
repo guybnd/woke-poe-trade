@@ -1,11 +1,19 @@
 <template>
   <div :class="$style.card" data-allowance-card>
+    <!-- Round-2 polish ta-card: the used share as a ring, the time to clear beside it. -->
     <div :class="$style.head">
-      <i class="fas fa-exchange-alt" :class="$style.hi" />
+      <svg :class="[$style.ring, ringTone]" viewBox="0 0 20 20" width="18" height="18" role="img" :aria-label="ringTitle" data-allowance-ring>
+        <title>{{ ringTitle }}</title>
+        <circle cx="10" cy="10" :r="R" :class="$style.ringBack" />
+        <circle cx="10" cy="10" :r="R" :class="$style.ringUsed" :stroke-dasharray="`${used} ${CIRC}`" transform="rotate(-90 10 10)" />
+      </svg>
       <span :class="$style.title">{{ card.label }}</span>
       <b class="w-num" :class="lvl">{{ card.window.hits }}/{{ card.window.max }}</b>
       <span class="w-dim">in {{ period }}</span>
       <span class="grow" />
+      <span v-if="!card.blockedFor && card.clearsIn" class="w-dim w-num" :class="$style.clock" :title="`The ${period} window clears within ${wait(card.clearsIn)}.`" data-allowance-clears>
+        <i class="far fa-clock" /> {{ shortWait(card.clearsIn) }}
+      </span>
       <span class="w-dim" :class="$style.game">{{ game }}</span>
     </div>
 
@@ -28,15 +36,24 @@
       </div>
     </template>
 
-    <div v-if="card.blockedFor" :class="$style.warn" data-allowance-locked>
-      <i class="fas fa-lock" /> <span>Locked by the trade site for {{ wait(card.blockedFor) }}.</span>
+    <div v-if="card.blockedFor" :class="$style.tip">
+      <span :class="[$style.chip, $style.bad]" :title="`Locked by the trade site for ${wait(card.blockedFor)}.`" data-allowance-locked>
+        <i class="fas fa-lock" /> locked <span class="w-num">{{ shortWait(card.blockedFor) }}</span>
+      </span>
     </div>
-    <template v-if="card.advice.length">
-      <div v-for="(a, i) in card.advice" :key="i" :class="$style.warn" data-allowance-advice>
-        <i class="fas fa-exclamation-triangle" /> <span>{{ a }}</span>
-      </div>
-    </template>
-    <div v-if="syncOn && (card.syncShare > 0 || pausedFor)" :class="$style.acts">
+    <!-- Each piece of advice as one amber chip (the sentence in its hover),
+         with its own buttons on the stash sync's. -->
+    <div v-for="a in tips" :key="a.kind" :class="$style.tip">
+      <span :class="$style.chip" :title="a.line" data-allowance-advice>
+        <i :class="a.kind === 'sync' ? 'fas fa-sync-alt' : 'fas fa-exclamation-triangle'" /> <span class="w-trunc">{{ a.short }}</span>
+      </span>
+      <template v-if="a.kind === 'sync' && syncOn">
+        <span class="grow" />
+        <button v-if="a.exclude" type="button" class="w-btn" :title="`Leave ${a.exclude.label.toLowerCase()} out of the stash sync from its next read. Undo in Settings.`" data-allowance-advice-exclude @click="exclude(a.exclude.key).catch(() => {})">Exclude {{ a.exclude.label.toLowerCase() }}</button>
+        <button v-if="!pausedFor" type="button" class="w-btn" title="Pause the stash sync for an hour" data-allowance-pause @click="pause(60).catch(() => {})">Pause 1 h</button>
+      </template>
+    </div>
+    <div v-if="syncOn && (card.syncShare > 0 || pausedFor) && !pauseInTip" :class="$style.acts">
       <button v-if="!pausedFor" type="button" class="w-btn" data-allowance-pause @click="pause(60).catch(() => {})">Pause sync 1 h</button>
       <template v-else>
         <span class="w-dim">Stash sync paused for {{ wait(pausedFor) }}</span>
@@ -44,9 +61,6 @@
       </template>
     </div>
     <AllowanceRules />
-    <div v-if="!card.advice.length && !card.blockedFor && card.clearsIn" class="w-dim" :class="$style.foot">
-      <i class="far fa-clock" /> The {{ period }} window clears within {{ wait(card.clearsIn) }}.
-    </div>
   </div>
 </template>
 
@@ -58,7 +72,7 @@ import { vItemTip } from '../ui'
 import { toast } from '../ui/layer'
 import { hostRequest } from '../shared/host'
 import { loadPoe2Exclusions, loadPoe2Stash } from '../net-worth/poe2-stash-store'
-import { periodLabel, waitLabel, type Card, type Tool, type TypeRow } from './allowance'
+import { periodLabel, shortWait, waitLabel, type Card, type Tool, type TypeRow } from './allowance'
 import { pauseSync } from './store'
 
 // The trade site's own limits (the old Rate limiting tab), loaded with the card.
@@ -74,6 +88,18 @@ const toolMax = computed(() => Math.max(1, ...props.card.tools.map(t => t.n)))
 const typeMax = computed(() => Math.max(1, ...props.card.types.map(t => t.n)))
 const pct = (n: number, max: number) => `${Math.round(n / max * 100)}%`
 const wait = waitLabel
+// The window clearing is the head's clock; the rest are chips.
+const tips = computed(() => props.card.tips.filter(t => t.kind !== 'clears'))
+// Pause sits on the sync's chip when there is one; else on its own row.
+const pauseInTip = computed(() => props.syncOn && !props.pausedFor && tips.value.some(t => t.kind === 'sync'))
+
+// The ring: the fullest window's share used (all of it while locked).
+const R = 7.5
+const CIRC = 2 * Math.PI * R
+const share = computed(() => props.card.blockedFor ? 1 : Math.min(1, props.card.window.hits / Math.max(1, props.card.window.max)))
+const used = computed(() => (share.value * CIRC).toFixed(2))
+const ringTone = computed(() => props.card.level === 'bad' ? 'w-down' : props.card.level === 'warn' ? 'w-warn' : 'w-dim')
+const ringTitle = computed(() => `${props.card.window.hits} of ${props.card.window.max} used in ${period.value}`)
 
 // Game colours for the kinds that have one.
 function colourOf (t: TypeRow): string {
@@ -106,8 +132,20 @@ async function pause (minutes: number) {
 
 <style module>
 .card { display: grid; gap: 4px; min-width: 19rem; max-width: 24rem; font-size: var(--w-fs-sm); }
-.head { display: flex; align-items: baseline; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--w-line); margin-bottom: 2px; }
-.hi { color: var(--w-dim); font-size: var(--w-fs-xs); }
+.head { display: flex; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid var(--w-line); margin-bottom: 2px; }
+.ring { flex: none; align-self: center; }
+.ringBack { fill: none; stroke: var(--w-line); stroke-width: 3; }
+.ringUsed { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: butt; }
+.clock { display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); }
+.tip { display: flex; align-items: center; gap: 6px; margin-top: 2px; min-width: 0; }
+.tip :global(.w-btn) { padding: 0 8px; font-size: var(--w-fs-xs); line-height: 1.8; white-space: nowrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0 7px;
+  font-size: var(--w-fs-xs); line-height: calc(18px * var(--w-text-scale, 1)); white-space: nowrap;
+  color: var(--w-warn); border: 1px solid color-mix(in srgb, var(--w-warn) 45%, transparent);
+  background: color-mix(in srgb, var(--w-warn) 10%, transparent); border-radius: var(--w-r-sm);
+}
+.chip.bad { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 45%, transparent); background: color-mix(in srgb, var(--w-down) 10%, transparent); }
 .title { font-family: var(--w-label); }
 .game { font-size: var(--w-fs-xs); }
 .row { display: grid; grid-template-columns: 1rem 7rem minmax(3rem, 1fr) 2rem; gap: 6px; align-items: center; }
@@ -122,8 +160,6 @@ async function pause (minutes: number) {
 .sub { margin-top: 4px; color: var(--w-dim); font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); }
 .ex { justify-self: end; padding: 0 6px; font-size: var(--w-fs-xs); line-height: 1.6; }
 .why { justify-self: end; font-size: var(--w-fs-xs); }
-.warn { display: flex; gap: 6px; align-items: baseline; color: var(--w-warn); margin-top: 2px; }
 .acts { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
 .acts :global(.w-btn) { padding: 0 8px; font-size: var(--w-fs-xs); line-height: 1.8; }
-.foot { font-size: var(--w-fs-xs); margin-top: 2px; }
 </style>

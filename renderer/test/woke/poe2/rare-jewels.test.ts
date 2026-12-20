@@ -7,7 +7,7 @@ import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
-import { POOLS, rareMods, wording } from '@/web/woke/megalo/rare/pool'
+import { POOLS, rareMods, shownMods, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelEmotionFile, JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
 import { rareStatId } from '@/web/woke/megalo/rare/trade'
@@ -31,6 +31,21 @@ describe('Rare jewels tab, PoE 2', () => {
     expect(timeLost.length).toBeGreaterThan(40)
     expect(timeLost.some(m => /in Radius/.test(m.text))).toBe(true)
     expect(jewels.some(m => /in Radius/.test(m.text))).toBe(false)
+  })
+
+  it('Time-Lost lines about the radius itself show whatever tags are lit, and search', () => {
+    const effects = timeLost.filter(m => /^\(\d+-\d+\)% increased Effect of (Small|Notable) Passive Skills in Radius$/.test(m.text) && m.source === 'roll')
+    expect(effects.length).toBe(2)
+    const shown = shownMods(timeLost, ['Physical'])
+    for (const m of effects) {
+      expect(m.tags, m.text).toEqual(['Meta'])
+      expect(shown, m.text).toContain(m)
+      expect(rareStatId(m.text, m.source), m.text).toMatch(/^explicit\.stat_(1060572482|4234573345)$/)
+    }
+    // A line that grants Area of Effect is still Area, and still hides with Physical lit.
+    const area = timeLost.find(m => /also grant .*Area of Effect/.test(m.text))!
+    expect(area.tags).toContain('Area')
+    expect(shown).not.toContain(area)
   })
 
   it("a real Ruby's four lines are rows Ruby rolls, with trade2's ids, tagged", () => {
@@ -83,6 +98,17 @@ describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
     expect(rareStatId(str.text, str.source)).toBe('desecrated.stat_734614379')
     // The two normal rolls still search as explicit.
     expect(rareStatId(byWords(all, '#% increased Melee Damage')!.text)).toMatch(/^explicit\./)
+  })
+
+  it('Liquid Emotion lines that change the jewel itself are Meta and always show', () => {
+    for (const w of ['increased Effect of Suffixes', 'increased Effect of Prefixes', '+1 Suffix Modifier allowed', '+1 Prefix Modifier allowed']) {
+      const m = all.find(x => x.source === 'instilled' && x.text.endsWith(w))
+      expect(m, w).toBeTruthy()
+      expect(m!.tags, w).toEqual(['Meta'])
+      expect(shownMods(all, ['Caster']), w).toContain(m)
+    }
+    // Nothing a build wants by its words is Meta.
+    expect(all.filter(m => m.tags.includes('Meta')).every(m => /Effect of|allowed/.test(m.text))).toBe(true)
   })
 
   it('keeps normal rolls apart from the same wording instilled, and keys normal rows as before', () => {

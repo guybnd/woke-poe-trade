@@ -20,7 +20,7 @@
           <i class="fas fa-check" aria-hidden="true" /> {{ ticked.length }} marked<template v-if="mustCount"> · <i class="fas fa-lock" aria-hidden="true" /> {{ mustCount }}</template>
         </div>
         <button v-for="t in tagList" :key="t.id" type="button" :title="t.marked ? `${t.id}: ${t.marked} marked of ${t.count}` : t.id" :class="[$style.tag, { [$style.tagOn]: litTags.includes(t.id) }]" :style="{ '--tc': t.colour }"
-          :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" @click="toggleTag(t.id)">
+          :aria-pressed="litTags.includes(t.id)" :data-qa="`rare-tag-${t.id}`" :data-goto-spot="t.id === META_TAG ? 'meta-tag' : undefined" @click="toggleTag(t.id)">
           <TagIcon :tag="t.id" :class="$style.ico" />
           <span :class="$style.tname">{{ t.id }}</span>
           <span v-if="fromBuild.includes(t.id)" :class="$style.dot" title="Your build uses it">•</span>
@@ -109,7 +109,7 @@ import { activeGame } from '../../game'
 import { tradeUrl } from '../../search/search'
 import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMatches } from './pool'
 import type { JewelEmotionFile, JewelModFile, RareGame, RareMod, RarePoolId, RareSource } from './pool'
-import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, tagsFromBuild } from './tags'
+import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, META_TAG, tagsFromBuild } from './tags'
 import TagIcon from '../../ui/TagIcon.vue'
 import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
@@ -213,8 +213,9 @@ watch([words, litTags, () => state.value.pool, mods], refreshPins, { immediate: 
 const sides = computed(() => (['prefix', 'suffix'] as const).map(gen => {
   const all = visible.value.filter(m => m.gen === gen)
   // While searching, the hits lead; marked mods kept in view sit after them.
+  // Ticked mods lead each side, then the Meta lines, then the rest.
   const hit = new Set(words.value.length ? searchHits.value : [])
-  const rank = (m: RareMod) => (words.value.length && !hit.has(m) ? 10 : 0) + (pinRank.value.get(pk(m)) ?? 2)
+  const rank = (m: RareMod) => (words.value.length && !hit.has(m) ? 10 : 0) + (pinRank.value.get(pk(m)) ?? (m.tags.includes(META_TAG) ? 1.5 : 2))
   const rows = all.map((m, i) => ({ m, i })).sort((a, b) => rank(a.m) - rank(b.m) || a.i - b.i).map(x => x.m)
   return { gen, label: gen === 'prefix' ? 'Prefixes' : 'Suffixes', rows, ticked: rows.filter(m => state.value.picks[pk(m)]?.on).length }
 }).filter(s => s.rows.length))

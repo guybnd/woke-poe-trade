@@ -1,11 +1,18 @@
 <template>
   <div ref="root" class="flex flex-col gap-2" data-deck="history">
-    <WBanner v-if="store.error.value">Couldn't read your deck sessions: {{ store.error.value }}
-      <template #actions><WButton size="sm" @click="store.load(true)">Retry</WButton></template>
-    </WBanner>
+    <!-- x-states: art or an icon, a short line, the fix as a button. -->
+    <WEmpty v-if="store.error.value" icon="fas fa-exclamation-triangle" data-deck="history-error" :title="`Couldn't read your deck sessions: ${store.error.value}`">
+      Couldn't read your sessions
+      <template #actions><WButton size="sm" icon="fas fa-redo" @click="store.load(true)">Try again</WButton></template>
+    </WEmpty>
     <WSkeleton v-else-if="!store.loaded.value" :rows="4" />
     <template v-else-if="!open">
-      <WEmpty v-if="!list.length" :art="{ item: STACKED_DECK }">Stacked Deck sessions show here once one ends.</WEmpty>
+      <WEmpty v-if="!list.length" :art="{ item: STACKED_DECK }" data-deck="history-empty">
+        <div>No saved sessions yet</div>
+        <div class="text-xs w-faint" title="Stacked Deck sessions show here once one ends: 15 minutes after its last card, or with New session.">
+          <i class="far fa-clock" /> saved when a session ends
+        </div>
+      </WEmpty>
       <template v-else>
         <div :class="$style.totals">
           <span class="w-dim">{{ list.length }} {{ list.length === 1 ? 'session' : 'sessions' }} · {{ allDecks.toLocaleString('en-US') }} decks</span>
@@ -15,12 +22,21 @@
           <div class="w-row w-row--head px-0" :class="$style.grid">
             <span>When</span><span class="text-right">Decks</span><span>Best card</span><span class="text-right">{{ unit === 'div' ? 'div' : 'c' }}</span>
           </div>
+          <!-- sd-past: the best card's art, and a faint bar behind each
+               result scaled to the biggest session (green won, red lost). -->
           <button v-for="row in rows" :key="row.r.id" type="button" class="w-row px-0 w-full text-left w-focusable" :class="$style.grid"
+            title="Saved session" data-tip-acts="click:Open" data-tip-keys="Delete" data-deck="past-row"
             @click="openId = row.r.id" @keydown.delete.prevent="remove(row.r)">
             <span class="w-trunc w-dim">{{ formatSessionDate(row.r.startedAt) }}</span>
             <span class="text-right w-num">{{ row.r.decks.toLocaleString('en-US') }}</span>
-            <span v-item-tip="row.t.top ? { name: row.t.top.name } : null" class="w-trunc">{{ row.t.top?.name ?? '—' }}</span>
-            <span class="text-right w-num" :class="tone(row.t.result)">{{ row.t.result != null ? signed(row.t.result, row.r) : '—' }}</span>
+            <span v-if="row.t.top" v-item-tip="{ name: row.t.top.name, type: 'DivinationCard' }" :class="$style.best">
+              <WIcon :src="cardArt(row.t.top.name)" fallback="fas fa-clone" /><span class="w-trunc">{{ row.t.top.name }}</span>
+            </span>
+            <span v-else class="w-dim">—</span>
+            <span class="text-right w-num" :class="[$style.res, tone(row.t.result)]">
+              <i v-if="row.t.result != null" :class="[$style.bar, row.t.result >= 0 ? $style.barUp : $style.barDown]" :style="{ width: barWidth(row.t.result) }" data-deck="result-bar" />
+              <span :class="$style.resNum">{{ row.t.result != null ? signed(row.t.result, row.r) : '—' }}</span>
+            </span>
           </button>
         </div>
         <OwnAverageLine :records="store.records.value" :price="price" :deck-chaos="deckChaos" :divine="divine" />
@@ -33,7 +49,7 @@
           <span class="font-medium">{{ formatSessionDate(open.startedAt) }}</span>
           <span class="w-dim"> · {{ formatDuration(open.endedAt - open.startedAt) }}</span>
         </span>
-        <WButton size="sm" variant="ghost" icon="fas fa-trash" title="You can undo" @click="remove(open)">Remove</WButton>
+        <WButton size="sm" variant="ghost" icon="fas fa-trash" title="Remove this session. You can undo" @click="remove(open)">Remove</WButton>
       </div>
       <DeckSummary :draws="open.draws" :price="savedPrice(open)" :held="savedHeld(open)" :deck-chaos="open.deckChaos" :divine="open.divine" :filter="filter" :luck="openLuck" :edits="open.edits" editable
         @price="(name, chaos) => editCard(open!, name, { each: chaos ?? undefined })" @out="(name, on) => leaveOut(open!, name, on)" />
@@ -45,7 +61,8 @@
 <script setup lang="ts">
 // Session analytics' Stacked decks tab: every saved deck session.
 import { computed, shallowRef } from 'vue'
-import { WBanner, WButton, WEmpty, WSkeleton, lineToast, toast, vItemTip } from '../ui'
+import { WButton, WEmpty, WIcon, WSkeleton, lineToast, toast, vItemTip } from '../ui'
+import { ninjaIcon } from '../ui/game-icons'
 import WBackLink from '../ui/WBackLink.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { formatChaos, formatDuration, formatSigned } from '../ui/format'
@@ -100,6 +117,10 @@ const list = computed(() => store.records.value.filter(r =>
 // The tracker's cheap-card setting, so results match its window.
 const filter = computed(() => cardFilterOf(AppConfig().widgets.find(w => w.wmType === STACKED_DECKS_TYPE) as StackedDecksWidget | undefined))
 const rows = computed(() => list.value.map(r => ({ r, t: totals(r.draws, savedPrice(r), r.deckChaos, filter.value, undefined, r.edits) })))
+const cardArt = (name: string) => ninjaIcon('DivinationCard', name) ?? undefined
+// The result bars: each row against the biggest win or loss in the list, in chaos.
+const biggest = computed(() => Math.max(1, ...rows.value.map(x => Math.abs(x.t.result ?? 0))))
+const barWidth = (chaos: number) => `${Math.max(4, Math.round(Math.abs(chaos) / biggest.value * 100))}%`
 const allDecks = computed(() => list.value.reduce((n, r) => n + r.decks, 0))
 // Each session in divines at its own rate.
 const allResult = computed(() => {
@@ -152,5 +173,12 @@ function remove (r: DeckRecord) {
 
 <style module>
 .grid { grid-template-columns: 8.5rem 3.5rem minmax(0, 1fr) 4.5rem; }
+.best { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.res { position: relative; display: flex; justify-content: flex-end; align-items: center; }
+/* Grows from the right, behind the number. */
+.bar { position: absolute; right: 0; top: 2px; bottom: 2px; border-radius: 2px; opacity: 0.22; pointer-events: none; }
+.barUp { background: var(--w-up); }
+.barDown { background: var(--w-down); }
+.resNum { position: relative; }
 .totals { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 </style>

@@ -25,7 +25,21 @@ test('Flips Sell for (PoE 1): divines or chaos per currency, sorted by gap', asy
   // is doubted for that: Fusing's +3% shows, and none is dimmed.
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Regal Orb', 'Orb of Fusing', 'Exalted Orb'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['divines', 'divines', 'either'])
+  // Each row shows the orb that pays more (both, dimmed, for either), and a
+  // gap bar where the gap is one a seller gets.
+  await expect(rows.nth(0).locator('[data-sell-for-cell]')).toHaveAttribute('data-sell-for', 'divine')
+  await expect(rows.nth(1).locator('[data-sell-for-cell] img')).toHaveAttribute('src', /divine\.png$/)
+  await expect(rows.nth(2).locator('[data-sell-for-cell] img')).toHaveCount(2)
+  await expect(rows.locator('[data-sell-gap-bar]')).toHaveCount(1)
+  await expect(rows.nth(1).locator('[data-sell-gap-bar]')).toBeVisible()
   await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+3%', '<1%'])
+  // No paragraph: it's the Sell for head's hover, with a divine and a chaos orb.
+  await expect(panel.getByText(/^Sell for divines or for chaos\?/)).toHaveCount(0)
+  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /^Sell for divines or for chaos\?/)
+  await expect(panel.locator('[data-sell-for-head] img')).toHaveCount(2)
+  // Footer: the source chip and the freshness dot.
+  await expect(panel.locator('[data-flip-source]')).toHaveAttribute('title', /Currency Exchange/)
+  await expect(panel.locator('[data-age-dot]')).not.toHaveAttribute('data-age-state', 'loading')
   await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(0)
   await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /pays 116% more by these averages\. A gap this big is rarely there for a seller/)
   const fusingGap = rows.nth(1).locator('[data-sell-gap]')
@@ -49,17 +63,25 @@ test('Flips Sell for (PoE 2): divines or exalts, the only tab there', async ({ o
   await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [FLIPS] })
   const panel = overlay.widget('woke-scarab-flip')
-  const tabs = panel.getByRole('tab')
-  await expect(tabs).toHaveText(['Sell for'])
+  // One tab only, so no tab strip.
+  await expect(panel.getByRole('tab')).toHaveCount(0)
   const rows = panel.locator('[data-sell-row]')
   await expect(rows).toHaveCount(2, { timeout: 20_000 })
   await expect(rows.locator('[data-item-tip]')).toHaveText(['Orb of Annulment', 'Orb of Alchemy'])
   await expect(rows.locator('[data-sell-for-cell]')).toHaveText(['exalts', 'exalts'])
+  await expect(rows.locator('[data-sell-for-cell] img').first()).toHaveAttribute('src', /poe2\/exa\.png$/)
   // Annulment's +35% is past 30%; Alchemy is over 100 to a divine, but its +4% shows.
   await expect(rows.locator('[data-sell-gap]')).toHaveText(['check in game', '+4%'])
   await expect(panel.locator('[data-sell-row][data-unsure]')).toHaveCount(0)
   await expect(rows.nth(0).locator('[data-sell-gap]')).toHaveAttribute('title', /Sold for exalts: 20\.8ex each on average/)
-  await expect(panel.getByText(/sell it for divines, or for exalts\?/)).toBeVisible()
+  // The intro paragraph is gone; it's the head's hover, with PoE 2's orbs.
+  await expect(panel.getByText(/^Sell for divines or for exalts\?/)).toHaveCount(0)
+  await expect(panel.locator('[data-sell-for-head]')).toHaveAttribute('title', /^Sell for divines or for exalts\?/)
+  await expect(panel.locator('[data-sell-for-head] img').first()).toHaveAttribute('src', /poe2\/divine\.png$/)
+  // Alchemy's +4% has a gap bar; Annulment's wild gap has none.
+  await expect(rows.nth(1).locator('[data-sell-gap-bar]')).toBeVisible()
+  await expect(rows.nth(0).locator('[data-sell-gap-bar]')).toHaveCount(0)
+  await expect(panel.locator('[data-age-dot]')).toBeVisible()
   await overlay.snap('flips-sell-for-poe2')
 
   // Settings > Market & flips: no PoE 1 controls, just what Flips is here.

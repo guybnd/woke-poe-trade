@@ -589,7 +589,7 @@ test('market: the flips window', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'delirium', anchor: { pos: 'tl', x: 8, y: 8 } } as never] })
   await backdrop(overlay, 'frames/town.jpg')
   const panel = overlay.widget('woke-scarab-flip')
-  await expect(panel.getByText(/ worth (vendoring|rerolling|upgrading)$/)).toBeVisible()
+  await expect(panel.locator('[data-flip-recipe]')).toHaveAttribute('title', / worth (vendoring|rerolling|upgrading)\./)
   await overlay.page.mouse.move(1800, 1000)
   await saveAround(overlay, 'hl-flips', [panel.locator('[data-w-panel]')], 1280)
 })

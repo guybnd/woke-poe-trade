@@ -1,0 +1,1 @@
+- Rare jewels (PoE 2): a new Meta group for lines that change the jewel itself (Time-Lost "Effect of Small/Notable Passive Skills in Radius", radius size, Delirium "Effect of Prefixes/Suffixes" and "Modifier allowed"). They always show, near the top, whatever tags your build lights, so you can tick them.
