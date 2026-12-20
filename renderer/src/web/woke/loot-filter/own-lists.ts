@@ -26,7 +26,7 @@ import type { FilterBlock } from './parse'
 import type { EconomyGroup, PriceLookup } from './economy'
 // Both already in the startup bundle.
 import { uniqueBases } from '../shared/uniques-on-base'
-import { VARIABLE_UNIQUE_NAMES } from '../shared/variable-uniques'
+import { VARIABLE_ITEMS } from '../shared/variable-set'
 import { isPoe2Loot } from './loot-game'
 
 export type ListRow = [name: string, cls: string, art: string]
@@ -69,7 +69,7 @@ export function loadOwnTables (): Promise<void> {
     }
     const guesses = read((g.default as unknown as { items: Row[] }).items, () => true)
     const day1 = read((d.default as unknown as { items: Row[] }).items, type => /^Unique/.test(type))
-    ownTables.value = lists.length ? { lists, guesses, day1, bases: uniqueBases, variable: new Set(VARIABLE_UNIQUE_NAMES), rules: o } : null
+    ownTables.value = lists.length ? { lists, guesses, day1, bases: uniqueBases, variable: new Set(VARIABLE_ITEMS), rules: o } : null
   }).catch(() => { loading = null })
   return loading
 }

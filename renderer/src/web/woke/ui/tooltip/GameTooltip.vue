@@ -276,7 +276,8 @@ import TierLadder from './TierLadder.vue'
 import type { TipPack } from './tip-content'
 import { weaponBaseIn, weaponStats } from './weapon-stats'
 import { BREAKDOWN_LABELS, breakdown } from './number-breakdown'
-import { loadModTiers, tierClassKey, tiersOfMods } from './mod-tiers'
+import { tiersOfMods } from './mod-tiers'
+import { loadTipTiers, tipTierKey } from './tip-tiers'
 import { onSharedDataChange } from '../../app/live-data'
 import type { TierData } from './mod-tiers'
 import type { ModLine } from '../../price-insight/listing-tip-detail'
@@ -352,7 +353,7 @@ const hit = (h: [number, number]) => `${h[0]}-${h[1]}`
 // them (mod-tiers.ts). Uniques' mods have no tiers.
 const tierData = shallowRef<TierData | null>(null)
 onSharedDataChange(() => { tierData.value = null })
-watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadModTiers().then((d) => { tierData.value = d }, () => {}) })
+watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadTipTiers().then((d) => { tierData.value = d }, () => {}) })
 const tierKey = computed(() => {
   const i = item.value
   if (!i || listing.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC' || !i.mods.length) return null
@@ -364,8 +365,7 @@ const tierKey = computed(() => {
     for (const key of Object.keys(bases ?? {})) if (i.name.includes(key) && key.length > best.length) best = key
     base = best || base
   }
-  const category = ITEM_BY_REF('ITEM', base)?.[0]?.craftable?.category
-  return tierClassKey(category, bases?.[base])
+  return tipTierKey(tierData.value, base, bases?.[base], i.name)
 })
 const NUMBER_RE = /\d+(?:\.\d+)?/g
 const tieredMods = computed<ModLine[] | null>(() => {
