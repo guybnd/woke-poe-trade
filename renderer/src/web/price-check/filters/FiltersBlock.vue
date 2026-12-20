@@ -142,7 +142,7 @@ import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-act
 import { usePaintTick } from '@/web/woke/price-insight/paint-tick'
 import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
-import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
+import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
 import { augmentTip } from '@/web/woke/price-insight/augment-runes'
@@ -272,7 +272,7 @@ export default defineComponent({
       const s = affixSlots(props.item)
       if (!s) return s
       for (const side of ['prefix', 'suffix'] as const) {
-        const n = props.stats.filter(f => !f.group && f.removedMod && sideOf(f) === side).length
+        const n = removedModCount(props.stats, side)
         s[side] = { ...s[side], used: s[side].used - n, open: s[side].open + n }
       }
       return s

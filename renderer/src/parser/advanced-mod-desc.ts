@@ -27,6 +27,16 @@ export interface ModifierInfo {
   origin?: 'desecrated' | 'crafted'
 }
 
+// Headers the game never writes: a PoB or pasted item (pob-builds/item-text.ts,
+// search/pasted-item.ts) knows a mod is crafted or fractured but not its side.
+// English only, as those writers are.
+export const SIDELESS_CRAFTED = '{ Master Crafted Modifier }'
+export const SIDELESS_FRACTURED = '{ Fractured Modifier }'
+const sideless = (type: string) =>
+  type === SIDELESS_CRAFTED.slice(2, -2)
+    ? ModifierType.Crafted
+    : type === SIDELESS_FRACTURED.slice(2, -2) ? ModifierType.Fractured : undefined
+
 export function parseModInfoLine (line: string): ModifierInfo {
   const [modText, xText2, xText3] = line
     .slice(1, -1)
@@ -78,6 +88,7 @@ export function parseModInfoLine (line: string): ModifierInfo {
       case _$.RARE_ONLY_SUFFIX:
         mechanic = ModifierMechanic.RareOnly; break
     }
+    type = sideless(match.groups!.type) ?? type
     // PoE 2's advanced copy heads an anointment ("Allocates Touch of the
     // Grave") with "{ Enhancement }": it's the enchantment the plain copy marks
     // " (enchant)". Read as an explicit, the anointment got no filter.

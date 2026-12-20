@@ -7,18 +7,33 @@
 import { toRaw } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
-import { isEmptyRow, sideOf } from '@/web/price-check/filters/affix-sides'
+import { isEmptyRow, removedModCount, sideOf, soleAffixMod } from '@/web/price-check/filters/affix-sides'
+import { ModifierType } from '@/parser/modifiers'
+import { isPoe2Data } from '@/assets/data'
 import { affixSlots, emptyAffixRow } from '@/web/price-check/filters/create-stat-filters'
 
 export type AffixSide = 'prefix' | 'suffix'
 
 const isFilter = (s: FilterOrGroup): s is StatFilter => !('group' in s && s.group)
 
-/** The side a row's mod takes a slot on, if it can be removed: one side only, on a rare with sides. */
+/** The side a row's mod takes a slot on, if it can be removed: a row of one prefix or suffix mod
+ * (a total of several frees no one slot), on a rare with sides that can still change. */
 export function removableSide (f: StatFilter, item: ParsedItem): AffixSide | null {
-  if (!f.sources.length || isEmptyRow(f) || !affixSlots(item)) return null
+  if (isEmptyRow(f) || item.isCorrupted || item.isMirrored || !affixSlots(item)) return null
+  const mod = soleAffixMod(f)
+  if (!mod) return null
+  // PoE 1's crafted mod already counts as an open slot ("Empty or Crafted"): removing it would count it twice.
+  if (mod.info.type === ModifierType.Crafted && !isPoe2Data()) return null
   const side = sideOf(f)
   return side === 'prefix' || side === 'suffix' ? side : null
+}
+
+/** Every row that reads only the row's mod: a hybrid's rows go off and back together. */
+function rowsOfMod (f: StatFilter, stats: FilterOrGroup[]): StatFilter[] {
+  const mod = soleAffixMod(f)
+  if (!mod) return [f]
+  const rows = stats.filter(isFilter).filter(s => soleAffixMod(s) === mod)
+  return rows.includes(f) ? rows : [f, ...rows]
 }
 
 // The open-affix rows this added, and what each one searched before a mod was removed.
@@ -31,7 +46,7 @@ function emptyRowOf (stats: FilterOrGroup[], side: AffixSide) {
 
 /** Sets the side's open-affix row to the slots the removed mods leave, on top of what it searched. */
 function sync (stats: FilterOrGroup[], item: ParsedItem, side: AffixSide) {
-  const removed = stats.filter(isFilter).filter(s => s.removedMod && sideOf(s) === side).length
+  const removed = removedModCount(stats, side)
   let row = emptyRowOf(stats, side)
   if (!row) {
     if (!removed) return
@@ -68,15 +83,20 @@ function sync (stats: FilterOrGroup[], item: ParsedItem, side: AffixSide) {
 export function removeMod (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem) {
   const side = removableSide(f, item)
   if (!side || f.removedMod) return
-  f.removedMod = true
-  f.disabled = true
+  for (const row of rowsOfMod(f, stats)) {
+    row.removedMod = true
+    row.disabled = true
+  }
   sync(stats, item, side)
 }
 
 export function restoreMod (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem) {
   if (!f.removedMod) return
-  f.removedMod = undefined
-  f.disabled = false
+  for (const row of rowsOfMod(f, stats)) {
+    if (!row.removedMod) continue
+    row.removedMod = undefined
+    row.disabled = false
+  }
   const side = sideOf(f)
   if (side === 'prefix' || side === 'suffix') sync(stats, item, side)
 }

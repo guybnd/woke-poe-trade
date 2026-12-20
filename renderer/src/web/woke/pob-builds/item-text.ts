@@ -2,6 +2,7 @@
 // check can read it like any item you copied: its filters, pseudo totals and
 // listings all come from there. PoB's mod lines are always in English.
 import type { PobItem } from './widget'
+import { SIDELESS_CRAFTED, SIDELESS_FRACTURED } from '@/parser/advanced-mod-desc'
 
 const RARITY: Record<PobItem['rarity'], string> = {
   'NORMAL': 'Normal',
@@ -13,11 +14,13 @@ const RARITY: Record<PobItem['rarity'], string> = {
 }
 
 // PoB doesn't say which mods are prefixes, and the price check doesn't need to
-// know, so plain ones go under "Unique Modifier" on every rarity.
+// know, so plain ones go under "Unique Modifier" on every rarity, and crafted
+// and fractured ones under headers with no side (a crafted suffix written as a
+// "Prefix" read as one: its tip, tiers and side all said prefix).
 const MOD_HEADING = {
   '': '{ Unique Modifier }',
-  'crafted': '{ Master Crafted Prefix Modifier }',
-  'fractured': '{ Fractured Prefix Modifier }'
+  'crafted': SIDELESS_CRAFTED,
+  'fractured': SIDELESS_FRACTURED
 } as const
 
 export function pobItemText (item: PobItem): string {

@@ -8,6 +8,7 @@ import { parseItemText } from '@ipc/pob-item'
 import { pobItemText } from '../pob-builds/item-text'
 import { CLIENT_STRINGS as _$ } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
+import { SIDELESS_CRAFTED, SIDELESS_FRACTURED } from '@/parser/advanced-mod-desc'
 import { tryParseTranslation } from '@/parser/stat-translations'
 
 const SEPARATOR = '--------'
@@ -96,7 +97,8 @@ function withModHeadings (lines: string[]): string[] {
         const kind = KIND.exec(line)
         if (!kind) return line
         const bare = line.slice(0, -kind[0].length)
-        kinds.set(bare, kind[1] === 'crafted' ? '{ Master Crafted Prefix Modifier }' : '{ Fractured Prefix Modifier }')
+        // The copy doesn't say the side: a header with none (advanced-mod-desc.ts).
+        kinds.set(bare, kind[1] === 'crafted' ? SIDELESS_CRAFTED : SIDELESS_FRACTURED)
         return bare
       })
       const stats = statGroups(mods, ModifierType.Explicit)

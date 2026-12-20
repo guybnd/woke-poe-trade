@@ -167,7 +167,11 @@
               <span v-for="o in corruptList" :key="o.id" :style="{ flex: architectNow ? 1 : 1, background: OUTCOME_TONE[o.id] ?? '#8a8070' }" :title="`${o.label}: ${pct(architectNow ? 0.5 : 1 / corruptList.length)}`" @mouseenter="hoverOutcome = o.id" @mouseleave="hoverOutcome = null">{{ OUTCOME_WORD[o.id] ?? o.label }}</span>
             </div>
             <div v-else-if="gradeWarn" class="w-down" :class="$style.small" data-craft-grade-warn>{{ gradeWarn }}</div>
-            <div v-if="outcome.forced" :class="$style.small" data-craft-forced>
+            <div v-if="outcome.forced?.emotion?.alts?.length" :class="$style.small" data-craft-forced>
+              <span class="w-dim">Adds one of:</span>
+              <span v-for="a in forcedAdds" :key="a.gen + a.text" class="block" data-craft-forced-alt><span class="w-dim">{{ a.gen }}:</span> <CraftText :text="a.text.replace(/\n/g, ' / ')" /></span>
+            </div>
+            <div v-else-if="outcome.forced" :class="$style.small" data-craft-forced>
               <span class="w-dim">Guaranteed {{ outcome.forced.gen }}:</span> <CraftText :text="outcome.forced.text.replace(/\n/g, ' / ')" />
             </div>
             <!-- The held orb's own list sits under it (Guy, 17 Dec, pick A). -->
@@ -228,7 +232,7 @@
           <CraftEmotions
             v-if="emotionList.length && !item.corrupted && item.rarity !== 'unique'"
             :rows="emotionList" :takes="takesEmotion"
-            :held="essence?.emotion ? essence.essence : null" :open="!isShut('emo')" :lit="!!essence?.emotion"
+            :held="essence?.emotion ? essence.essence : null" :held-side="essence?.emotion ? essence.gen : null" :open="!isShut('emo')" :lit="!!essence?.emotion"
             @pick="pickEmotion" @fold="flip('emo')" />
         </div>
 
@@ -454,7 +458,8 @@
             <section :class="[$style.group, shut.rolls && $style.shut]">
               <div :class="$style.groupHead" style="--tone: var(--w-accent)" data-craft-fold @click="flip('rolls')"><span :class="$style.fold"><WFoldCaret :open="!shut['rolls']" /></span><b>Each number in its range</b><span :class="$style.count">{{ rolls.length }}</span></div>
               <div v-for="r in rolls" :key="r.key" :class="$style.roll" data-craft-roll>
-                <span :class="[$style.badge, $style.chip]" :style="{ '--tone': r.gen === 'prefix' ? '#c9a45a' : '#7fb0c9' }">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
+                <span v-if="r.unique" />
+                <span v-else :class="[$style.badge, $style.chip]" :style="{ '--tone': r.gen === 'prefix' ? '#c9a45a' : '#7fb0c9' }">{{ r.gen === 'prefix' ? 'P' : 'S' }}{{ r.tier ? ` T${r.tier}` : '' }}</span>
                 <span :class="$style.rowText"><CraftText :text="r.text" /></span>
                 <span :class="$style.rollBars">
                   <span v-for="(v, j) in r.values" :key="j" :class="$style.rollBar">
@@ -564,10 +569,10 @@ import type { CraftPress } from './early'
 import { ModPool, loadCraftModFile, template, familyParts, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen } from './pool'
 import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type KindOf } from './item'
 import { upgradeOf, type SpecialData } from './special'
-import { essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
-import { actionsFor, omensFor, omensOf, actionFamily, type CraftAction } from './actions'
+import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
+import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
 import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
-import { modRows, boneRows, poolRows, essencesForRow, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
+import { modRows, boneRows, poolRows, essencesForRow, essenceRowOpen, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
 import { rollRows, rollPlace, divineOutcome, lineTotals } from './divine'
@@ -1018,11 +1023,7 @@ function gradeWheel (a: CraftAction, e: WheelEvent) {
 }
 const shortName = (a: CraftAction) => a.id === 'emotion' ? a.name.replace(/^(?:Ancient )?(?:Diluted |Concentrated |Potent )?Liquid /, '') : a.op === 'essence' ? (/ Alloy$/.test(a.name) ? 'alloy' : 'essence') : a.op === 'desecrate' ? a.name : a.name.replace(/^Orb of /, '').replace(/ Orb$/, '')
 
-const essenceActionOf = (e: EssenceMod): CraftAction => e.emotion
-  ? { id: 'emotion', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare jewel and adds its own, crafted' }
-  : e.alloy
-    ? { id: 'essence', name: e.essence, game, group: 'other', takes: ['rare'], op: 'essence', text: 'Removes a random modifier from a rare item and adds this one' }
-    : ({ id: 'essence', name: e.essence, game, group: 'other', takes: ['normal', 'magic', 'rare'], op: 'essence', text: game === 'poe1' ? 'Rerolls the item as a rare with this mod' : 'Adds this mod: a magic item turns rare; Perfect ones swap a mod on a rare' })
+const essenceActionOf = (e: EssenceMod): CraftAction => essenceActionFor(e, game)
 const essenceAction = computed<CraftAction | null>(() => essence.value ? essenceActionOf(essence.value) : null)
 const action = computed<CraftAction | null>(() => {
   if (essence.value) return essenceAction.value
@@ -1236,15 +1237,17 @@ function essenceFromRow (r: ModRow) {
 }
 // Liquid Emotions (PoE 2 jewels): the jewel's colour picks each one's mod.
 const emotionList = computed<EmotionRow[]>(() => game === 'poe2' && emotionCode.value && emotionFile.value && pool.value ? emotionCode.value.emotionRows(emotionFile.value, pool.value.kind, pool.value) : [])
-const emotionHold = (r: EmotionRow) => emotionCode.value?.emotionHold(r) ?? null
-function takesEmotion (r: EmotionRow) {
+const emotionHold = (r: EmotionRow, side?: Gen | null) => emotionCode.value?.emotionHold(r, side) ?? null
+// A row in the Prefixes or Suffixes group: judged by that side's mod alone.
+function takesEmotion (r: EmotionRow, side: Gen | null = null) {
   const i = item.value
   const p = pool.value
-  const h = emotionHold(r)
+  const h = side ? emotionCode.value?.emotionSide(r, side) ?? null : emotionHold(r)
   return !!i && !!p && !!h && essenceOutcome(i, p, h, essenceActionOf(h)).ok
 }
-function pickEmotion (r: EmotionRow) {
-  const h = emotionHold(r)
+// Clicked in a side's group, it holds that side's mod.
+function pickEmotion (r: EmotionRow, side: Gen | null = null) {
+  const h = emotionHold(r, side)
   if (h) pickEssence(h)
 }
 // A new base (setup strip, undo, redo) changes what a held emotion adds: hold
@@ -1253,12 +1256,13 @@ watch(emotionList, (rows) => {
   const e = essence.value
   if (!e?.emotion) return
   const r = rows.find(x => x.name === e.essence)
-  const h = r && emotionHold(r)
+  const h = r && emotionHold(r, e.gen)
   if (h) essence.value = h
   else { essence.value = null; held.value = false }
 })
 function pickEssence (e: EssenceMod) {
-  if (essence.value?.essence === e.essence) { essence.value = null; held.value = false; return }
+  // The same one again lets it go; an emotion's other side's row holds that side instead.
+  if (essence.value?.essence === e.essence && essence.value.gen === e.gen) { essence.value = null; held.value = false; return }
   if (family(action.value) !== 'essence') props.config.omens = []
   essence.value = e
   shut.ess = false
@@ -1288,6 +1292,15 @@ const outcome = computed<Outcome | null>(() => {
   if (!i || !p || !a) return null
   if (essence.value) return essenceOutcome(i, p, essence.value, a, activeOmens.value)
   return outcomeOf(i, p, a, activeOmens.value)
+})
+// A Liquid Emotion with two mods: the ones it can add now, each with its own
+// side (all of them when none fits, so the card still says what it adds).
+const forcedAdds = computed<EssenceMod[]>(() => {
+  const f = outcome.value?.forced
+  const i = item.value
+  if (!f?.emotion?.alts?.length || !i) return []
+  const fit = emotionAdds(i, f)
+  return fit.length ? fit : [f, ...f.emotion.alts]
 })
 const canUse = computed(() => !!outcome.value?.ok && !item.value?.destroyed && (!item.value?.corrupted || ['architect', 'cultivate', 'sacrifice'].includes(action.value?.op ?? '')))
 
@@ -1592,14 +1605,21 @@ function listFor (rows: ModRow[], side: Gen): ModRow[] {
 }
 // Why a row can't roll now, for its lock: its group is on the item, the side
 // is full, the item level is too low. null: it can.
+// An essence-only row on a full side locks only when no essence that gives it
+// works: a Perfect essence removes a mod itself.
+function specialFull (r: ModRow) {
+  const i = item.value
+  const p = pool.value
+  return r.state === 'special' && free.value[r.gen] <= 0 && !(i && p && essenceRowOpen(i, p, r.key))
+}
 function lockOf (r: ModRow): string | null {
   if (r.state === 'blocked') return r.why ? `${r.badge}: ${r.why}` : r.badge
-  if (r.state === 'special' && free.value[r.gen] <= 0) return `${r.gen === 'prefix' ? 'Prefixes' : 'Suffixes'} full: room opens if one is removed`
+  if (specialFull(r)) return `${r.gen === 'prefix' ? 'Prefixes' : 'Suffixes'} full: room opens if one is removed`
   return null
 }
 // Which mark a row that can't roll shows: a full side shows its faded odds instead of a lock.
 function markOf (r: ModRow): ModRow['lock'] | null {
-  const lock = r.state === 'blocked' ? r.lock ?? 'other' : r.state === 'special' && free.value[r.gen] <= 0 ? 'full' : null
+  const lock = r.state === 'blocked' ? r.lock ?? 'other' : specialFull(r) ? 'full' : null
   // No odds to fade (a currency's chances show, or an essence-only row): the lock stays.
   return lock === 'full' && r.open == null && !r.unknown ? 'other' : lock
 }

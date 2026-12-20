@@ -389,7 +389,7 @@ const tieredMods = computed<ModLine[] | null>(() => {
       last = (m.index ?? 0) + m[0].length
     }
     parts.push({ text: text.slice(last) })
-    return { parts: parts.filter(p => p.text), tags: t ? [`${t.gen === 'prefix' ? 'P' : 'S'}${t.tier}`] : [], kind, quality: t?.roll ?? null }
+    return { parts: parts.filter(p => p.text), tags: t ? [`${t.gen === 'prefix' ? 'P' : t.gen === 'suffix' ? 'S' : 'T'}${t.tier}`] : [], kind, quality: t?.roll ?? null }
   })
   // Nothing matched: the plain lines say as much.
   return lines.some(l => l.tags.length) ? lines : null

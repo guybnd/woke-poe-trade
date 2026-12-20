@@ -98,6 +98,22 @@ describe('PoE 2 price check tiers', () => {
     // TODO(1.0 copies): bring back the pair check with a 1.0 copy once one is saved.
   })
 
+  it("a desecrated mod's table is the desecrated ladder, not the plain one (affix audit)", () => {
+    // Lightless (desecrated) rolls 4-8; Fortuitous, the plain prefix with the same line, 8-12.
+    const text = fixture('poe2/RareRubyJewel.txt').replace(
+      '{ Prefix Modifier "Combat" (Tier: 1) }\n11(8-12)% increased Attack Damage',
+      '{ Desecrated Prefix Modifier "Lightless" (Tier: 1) — Minion }\nMinions have 8(4-8)% increased maximum Life')
+    const { item, stats } = rowsOf(text)
+    const minion = row(stats, 'Minions have #% increased maximum Life')
+    expect(minion.sources[0].modifier.info).toMatchObject({ origin: 'desecrated', generation: 'prefix', tier: 1 })
+    const ladder = rowLadder(data, item, minion)!
+    expect(ladder.source).toBe('desecrated')
+    expect(ladder.steps).toEqual([expect.objectContaining({ tier: 1, min: 4, max: 8 })])
+    // The plain prefix beside it keeps the plain ladder.
+    const armour = rowLadder(data, item, row(stats, '#% increased Armour'))!
+    expect(armour.source).toBeUndefined()
+  })
+
   it('a waystone shows its mod tiers and rolls from the copy, with no gear table', () => {
     const { item, stats } = rows('RareWaystoneT15Corrupted.txt')
     const life = row(stats, '#% more Monster Life')

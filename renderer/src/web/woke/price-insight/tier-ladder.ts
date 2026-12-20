@@ -83,7 +83,10 @@ export function rowLadder (d: TierData, item: ParsedItem, f: StatFilter): RowLad
   if ((text.match(/#/g) ?? []).length !== values.length) return null
   const others = isHybrid(modifier) ? modifier.stats.filter(s => s.stat.ref !== stat.stat.ref).map(s => template(s.translation.string)) : []
   const mech = modifier.info.mechanic
-  const source = mech && SOURCES.has(mech) ? mech.slice('explicit-'.length) : undefined
+  // PoE 2's desecrated mods say so in the header (info.origin), not by mechanic.
+  const source = modifier.info.origin === 'desecrated'
+    ? 'desecrated'
+    : mech && SOURCES.has(mech) ? mech.slice('explicit-'.length) : undefined
   const ladder = lineLadder(d, key, text, values, modifier.info.generation, others, modifier.info.tier, source)
   if (!ladder || ladder.mine !== modifier.info.tier) return null
   return ladder

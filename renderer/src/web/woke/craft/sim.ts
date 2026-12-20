@@ -375,7 +375,7 @@ export function reforge (item: SimItem, pool: ModPool, forge: ForgeData | null, 
 export function freeOf (item: CraftItem): Record<Gen, number> {
   const l = limitsFor(item)
   const used = { prefix: 0, suffix: 0 }
-  for (const m of item.mods) used[m.gen]++
+  for (const m of item.mods) if (!m.unique) used[m.gen]++
   return { prefix: Math.max(0, l.prefix - used.prefix), suffix: Math.max(0, l.suffix - used.suffix) }
 }
 
@@ -530,13 +530,8 @@ export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod,
     let mods = item.mods
     let note = `Added ${modText(forced)}`
     if (out.removes.length) {
-      // The removed one must leave room for the essence's mod.
-      const fits = out.removes.map(r => r.mod).filter(g => {
-        const rest = mods.filter(m => m !== g)
-        const free = freeOf({ ...item, rarity: 'rare', mods: rest })
-        return free[essence.gen] > 0 && !rest.some(m => m.mod && familyParts(m.mod.family).some(f => familyParts(essence.family).includes(f)))
-      })
-      const gone = one(fits.length ? fits : out.removes.map(r => r.mod), rnd)
+      // essenceOutcome lists only removals that leave room for the essence's mod.
+      const gone = one(out.removes.map(r => r.mod), rnd)
       mods = mods.filter(m => m !== gone)
       note = `Removed ${modText(gone)}, added ${modText(forced)}`
     }
@@ -662,6 +657,26 @@ export function anointStep (item: SimItem, recipe: { name: string, oils: string[
   }
 }
 
+// "1 Suffix Modifier allowed" (a PoE 2 rune), "+1 Prefix Modifier allowed" (a
+// crafted Liquid Emotion mod): more room on that side.
+const ROOM = /^([+-]?\d+) (Prefix|Suffix) Modifiers? allowed$/
+
+/** The extra room a copy has from its socketed runes' lines and its own mods'
+ *  lines; undefined when none. (An implicit's room, "-1 Prefix Modifier
+ *  allowed" on some amulets, isn't read: implicits aren't in `mods`.) */
+export function copiedExtraSlots (mods: readonly ItemMod[], runeLines: readonly string[]): Partial<Record<Gen, number>> | undefined {
+  let out: Partial<Record<Gen, number>> | undefined
+  for (const line of [...runeLines, ...mods.flatMap(m => m.lines)]) {
+    const r = ROOM.exec(line.trim())
+    if (!r) continue
+    const side: Gen = r[2] === 'Prefix' ? 'prefix' : 'suffix'
+    out = { ...out, [side]: (out?.[side] ?? 0) + Number(r[1]) }
+  }
+  return out
+}
+
 export function simItemOf (item: CraftItem, sockets: number, runeLines: string[]): SimItem {
-  return { ...item, runes: [], runeLines, sockets, enchant: null }
+  // A copy's room from its runes and a Liquid Emotion's crafted mod.
+  const extraSlots = item.extraSlots ?? copiedExtraSlots(item.mods, runeLines)
+  return { ...item, ...(extraSlots ? { extraSlots } : {}), runes: [], runeLines, sockets, enchant: null }
 }

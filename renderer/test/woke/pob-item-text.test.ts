@@ -1,6 +1,10 @@
 // A build's item, read back by the price check's own parser.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import * as Data from '@/assets/data'
 import { parseClipboard, ItemCategory, ItemRarity, ItemInfluence } from '@/parser'
+import { useGameReader } from '@/parser/Parser'
+import { POE2_READER } from '@/parser/poe2/steps'
+import { pastedItemText } from '@/web/woke/search/pasted-item'
 import { pobItemText } from '@/web/woke/pob-builds/item-text'
 import { parseItemText } from '../../../main/src/woke/pob-parse'
 import { loadGameData } from '../helpers/game-data'
@@ -110,5 +114,75 @@ describe('pobItemText', () => {
     `)
     expect(item.category).toBe(ItemCategory.Flask)
     expect(item.info.refName).toBe('Divine Life Flask')
+  })
+})
+
+// Affix audit (Dec 21): PoB marks a mod crafted or fractured but not its side, so
+// the text mustn't say "Prefix" for every one (a crafted suffix read as a prefix:
+// "Prefix" in its tip, its tiers among prefixes, grouped under Prefixes).
+const sides = (item: ReturnType<typeof read>) =>
+  item.newMods.filter(m => m.info.type === 'crafted' || m.info.type === 'fractured').map(m => [m.stats[0].stat.ref, m.info.type, m.info.generation])
+
+const RING = `
+      Rarity: RARE
+      Dread Shell
+      Two-Stone Ring
+      Item Level: 84
+      Implicits: 1
+      +14% to Fire and Cold Resistances
+      +64 to maximum Life
+      +38% to Fire Resistance
+      {crafted}+20% to Cold Resistance
+      {fractured}+46% to Lightning Resistance
+    `
+
+describe('PoE 1: PoB crafted and fractured mods have no side', () => {
+  it('a crafted Cold Resistance and a fractured Lightning Resistance read as crafted and fractured, side unknown', () => {
+    expect(sides(read(RING))).toEqual([
+      ['+#% to Cold Resistance', 'crafted', undefined],
+      ['+#% to Lightning Resistance', 'fractured', undefined]
+    ])
+  })
+
+  it('a pasted PoB item the same', () => {
+    const text = pastedItemText(RING.split('\n').map(l => l.trim()).filter(Boolean).join('\n'))!
+    const item = parseClipboard(text)._unsafeUnwrap()
+    expect(item.unknownModifiers).toEqual([])
+    expect(sides(item)).toEqual([
+      ['+#% to Cold Resistance', 'crafted', undefined],
+      ['+#% to Lightning Resistance', 'fractured', undefined]
+    ])
+  })
+})
+
+describe('PoE 2: PoB crafted and fractured mods have no side', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    useGameReader(POE2_READER)
+  })
+  afterAll(async () => {
+    useGameReader(null)
+    Data.useGameData('poe1')
+    await Data.init('en')
+  })
+
+  it('a PoE 2 ring\'s crafted and fractured resistances read without a side', () => {
+    const item = read(`
+      Rarity: RARE
+      Dread Loop
+      Sapphire Ring
+      Item Level: 80
+      Implicits: 1
+      +25% to Cold Resistance
+      +64 to maximum Life
+      {crafted}+20% to Fire Resistance
+      {fractured}+30% to Lightning Resistance
+    `)
+    expect(item.unknownModifiers).toEqual([])
+    expect(sides(item)).toEqual([
+      ['#% to Fire Resistance', 'crafted', undefined],
+      ['#% to Lightning Resistance', 'fractured', undefined]
+    ])
   })
 })

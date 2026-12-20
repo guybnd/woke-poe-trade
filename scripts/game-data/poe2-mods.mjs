@@ -110,7 +110,7 @@ export async function poe2Mods (game) {
   }
 
   // Which mod each essence gives on which item classes. mod: the mod it adds
-  // (for one that adds one of several, the first: they share a family).
+  // (for one that adds one of several, the first); outcomes: all of them.
   // display: a mod whose wording the game shows instead ("+# to Strength,
   // Dexterity or Intelligence"); text: a line shown instead of any mod's
   // ("Mark of the Abyssal Lord").
@@ -118,6 +118,8 @@ export async function poe2Mods (game) {
     essence: bases[essences[e.Essence].BaseItemType].Name,
     classes: (essenceTargets[e.TargetItemCategory]?.ItemClasses ?? []).map(k => classes[k].Id),
     mod: mods[e.Mod ?? e.OutcomeMods?.[0]]?.Id,
+    // Every mod it may add (Essence of the Abyss: a prefix or a suffix, 50/50).
+    ...(e.OutcomeMods?.length ? { outcomes: e.OutcomeMods.map(k => mods[k]?.Id).filter(Boolean) } : {}),
     ...(e.DisplayMod != null ? { display: mods[e.DisplayMod].Id } : {}),
     ...(e.Text ? { text: unmark(e.Text) } : {})
   })).filter(e => e.mod)

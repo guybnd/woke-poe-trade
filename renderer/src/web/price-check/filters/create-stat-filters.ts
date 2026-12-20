@@ -994,7 +994,8 @@ export function affixSlots (item: ParsedItem): { prefix: SideSlots, suffix: Side
   const side = (gen: 'prefix' | 'suffix'): SideSlots => {
     const mods = randomMods.filter(mod => mod.info.generation === gen)
     const crafted = isPoe2Data() ? 0 : mods.filter(mod => mod.info.type === ModifierType.Crafted).length
-    return { used: mods.length, max, open: Math.max(0, max - mods.length + crafted) }
+    // A corrupted item can hold more than it rolls with (a Vaal Orb's extra mod on a tablet): 3/3, never 3/2.
+    return { used: mods.length, max: Math.max(max, mods.length), open: Math.max(0, max - mods.length + crafted) }
   }
   return { prefix: side('prefix'), suffix: side('suffix') }
 }

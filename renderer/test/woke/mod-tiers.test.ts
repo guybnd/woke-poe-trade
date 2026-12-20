@@ -4,6 +4,8 @@ import fs from 'fs'
 import path from 'path'
 import { tierClassKey, tierOfLine, tiersOfMods } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
+import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
+import { poe2TierData } from '@/web/woke/price-insight/poe2/tier-data'
 
 const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/mod-tiers.json'), 'utf8')) as TierData
 
@@ -38,5 +40,40 @@ describe('tiersOfMods', () => {
     expect(t[1]?.gen).toBe('prefix')
     expect(t[0]?.tier).toBe(t[1]?.tier)
     expect(t[2]?.gen).toBe('suffix')
+  })
+})
+
+// Affix audit (Dec 21): a line a prefix and a suffix both roll can't say which it is
+// on a headerless item (PoB, Character tab), so it gets no P or S.
+describe('tiersOfMods: lines both sides roll', () => {
+  const poe2 = poe2TierData(new Poe2ModTiers(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8'))))
+
+  it('PoE 1 helmet Item Rarity: prefix 8-12 and suffix 11-14 are both tier 3, so T3 with no side and no range', () => {
+    const [rarity] = tiersOfMods(data, 'Helmets_str', ['+12% to Item Rarity'])
+    expect(rarity).toMatchObject({ tier: 3, gen: undefined, ranges: [], roll: null })
+    // Only the suffix rolls 25%: a suffix.
+    expect(tiersOfMods(data, 'Helmets_str', ['+25% to Item Rarity'])[0]).toMatchObject({ tier: 1, gen: 'suffix' })
+  })
+
+  it('PoE 1 Stun Recovery: the suffix that rolls it alone wins over the armour hybrid on the other side', () => {
+    const [armour, stun] = tiersOfMods(data, 'Body_Armours_str', ['30% increased Armour', '12% increased Stun and Block Recovery'])
+    expect(stun?.gen).toBe('suffix')
+    expect(armour?.gen).toBe('prefix')
+    // A hybrid whose halves no lone mod of the other side rolls stays one prefix.
+    const boots = tiersOfMods(data, 'Boots_str_dex', ['+40 to Evasion Rating', '+24 to maximum Life'])
+    expect(boots[0]?.tier).toBe(boots[1]?.tier)
+  })
+
+  it('PoE 2 ring Item Rarity: suffix T1 and prefix T2 both roll 15%, so no tag; 13% is T2 either way', () => {
+    expect(tiersOfMods(poe2, 'Rings', ['15% increased Rarity of Items found'])[0]).toBeNull()
+    expect(tiersOfMods(poe2, 'Rings', ['13% increased Rarity of Items found'])[0]).toMatchObject({ tier: 2, gen: undefined })
+    // Amulet 18%: suffix 15-18 and prefix 16-19 are both the top tier.
+    expect(tiersOfMods(poe2, 'Amulets', ['18% increased Rarity of Items found'])[0]).toMatchObject({ tier: 1, gen: undefined, ranges: [] })
+    expect(tiersOfMods(poe2, 'Amulets', ['7% increased Rarity of Items found'])[0]).toMatchObject({ gen: 'suffix' })
+  })
+
+  it('PoE 2 boots Stun Threshold: the lone suffix wins over the armour hybrid prefix', () => {
+    const [, stun] = tiersOfMods(poe2, 'Boots_str', ['30% increased Armour', '+50 to Stun Threshold'])
+    expect(stun?.gen).toBe('suffix')
   })
 })
