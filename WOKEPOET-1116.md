@@ -3,14 +3,14 @@ id: WOKEPOET-1116
 title: >-
   Framed buttons look cut off in PoE 2: button art has a see-through stripe in
   its end cap
-status: Todo
+status: Done
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Event Horizon
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -37,7 +37,42 @@ history:
     to: Todo
     user: Event Horizon
     date: '2026-12-20T01:47:21.861Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:54:49.605Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-54-49-605z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1753 (squash 3fd66ce33).
+
+      - Cause: PoE 2's button art (button, hover, pressed) had see-through
+      columns 25–29 inside the 30 px end slice, so every PoE 2 framed button's
+      left cap was drawn with a gap.
+
+      - Fix: the art is rejoined across the gap, 80×44 with no clear column. The
+      CSS and design are unchanged.
+
+      - Proof: button-art.test.ts failed 3/6 on master's art and passes 6/6 now.
+      button-frame.spec.ts passes in PoE 1 and PoE 2 with before/after
+      close-ups.
+    date: '2026-12-20T01:55:16.599Z'
+    completionComment: true
+    id: c-2026-12-20t01-55-16-599z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-20T01:55:16.599Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T01:55:27.172Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1753'
+reviewState: null
 ---
 > **TL;DR:** PoE 2's menu-button art (button, hover, pressed) has a 5 px see-through stripe inside its left end, so every framed button's left cap looks cut off. Fix the art so the frame shows whole; the design doesn't change.
 
