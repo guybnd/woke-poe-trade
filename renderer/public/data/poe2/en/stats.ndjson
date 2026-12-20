@@ -3161,22 +3161,24 @@
 {"ref":"Grants Greater Glacial Affinity","better":1,"matchers":[{"string":"Grants Greater Glacial Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|2"]}}}
 {"ref":"Grants Greater Anima Affinity","better":1,"matchers":[{"string":"Grants Greater Anima Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|8"]}}}
 {"ref":"Upgrading Forgemark","better":1,"matchers":[{"string":"Upgrading Forgemark"}],"trade":{"ids":{"explicit":["explicit.forgemarked|16"]}}}
+{"ref":"Grants Moderate Slinger Affinity","better":1,"matchers":[{"string":"Grants Moderate Slinger Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|48"]}}}
 {"ref":"Grants Greater Leadership Affinity","better":1,"matchers":[{"string":"Grants Greater Leadership Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|6"]}}}
 {"ref":"Grants Greater Entropy Affinity","better":1,"matchers":[{"string":"Grants Greater Entropy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|4"]}}}
 {"ref":"Grants Greater Impact Affinity","better":1,"matchers":[{"string":"Grants Greater Impact Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|5"]}}}
 {"ref":"Grants Moderate Boast Affinity","better":1,"matchers":[{"string":"Grants Moderate Boast Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|45"]}}}
 {"ref":"Grants Greater Fulmination Affinity","better":1,"matchers":[{"string":"Grants Greater Fulmination Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|3"]}}}
-{"ref":"Grants Moderate Slinger Affinity","better":1,"matchers":[{"string":"Grants Moderate Slinger Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|48"]}}}
 {"ref":"Grants Moderate Entropy Affinity","better":1,"matchers":[{"string":"Grants Moderate Entropy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|10"]}}}
 {"ref":"Grants Moderate Hunger Affinity","better":1,"matchers":[{"string":"Grants Moderate Hunger Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|23"]}}}
 {"ref":"Grants Moderate Crushing Affinity","better":1,"matchers":[{"string":"Grants Moderate Crushing Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|14"]}}}
 {"ref":"Grants Moderate Reaper Affinity","better":1,"matchers":[{"string":"Grants Moderate Reaper Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|33"]}}}
+{"ref":"Grants Moderate Static Affinity","better":1,"matchers":[{"string":"Grants Moderate Static Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|8"]}}}
 {"ref":"Grants Moderate Elusion Affinity","better":1,"matchers":[{"string":"Grants Moderate Elusion Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|29"]}}}
 {"ref":"Grants Moderate Glacial Affinity","better":1,"matchers":[{"string":"Grants Moderate Glacial Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|4"]}}}
 {"ref":"Sacrifice up to 20 Glassblower's Baubles to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 20 Glassblower's Baubles to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|136"]}}}
 {"ref":"Grants Greater Vitae Affinity","better":1,"matchers":[{"string":"Grants Greater Vitae Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|7"]}}}
 {"ref":"Upgrading Forgemark (Weapons)","better":1,"matchers":[{"string":"Upgrading Forgemark (Weapons)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|17"]}}}
 {"ref":"Upgrading Forgemark (Armour)","better":1,"matchers":[{"string":"Upgrading Forgemark (Armour)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|18"],"fractured":["fractured.forgemarked|18"]}}}
+{"ref":"Grants Moderate Subdual Affinity","better":1,"matchers":[{"string":"Grants Moderate Subdual Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|13"]}}}
 {"ref":"Grants Greater Arcana Affinity","better":1,"matchers":[{"string":"Grants Greater Arcana Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|16"]}}}
 {"ref":"Bloodmarked by Komaki","better":1,"matchers":[{"string":"Bloodmarked by Komaki"}],"trade":{"ids":{"explicit":["explicit.forgemarked|11"],"fractured":["fractured.forgemarked|11"]}}}
 {"ref":"Grants Moderate Agility Affinity","better":1,"matchers":[{"string":"Grants Moderate Agility Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|35"]}}}
@@ -3185,8 +3187,8 @@
 {"ref":"Grants Moderate Initiative Affinity","better":1,"matchers":[{"string":"Grants Moderate Initiative Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|31"]}}}
 {"ref":"Grants Moderate Satiety Affinity","better":1,"matchers":[{"string":"Grants Moderate Satiety Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|27"]}}}
 {"ref":"Sacrifice up to 10 Gemcutter's Prisms to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 10 Gemcutter's Prisms to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|53954"]}}}
-{"ref":"Grants Moderate Viscera Affinity","better":1,"matchers":[{"string":"Grants Moderate Viscera Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|11"]}}}
 {"ref":"Grants Moderate Influence Affinity","better":1,"matchers":[{"string":"Grants Moderate Influence Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|38"]}}}
+{"ref":"Grants Moderate Viscera Affinity","better":1,"matchers":[{"string":"Grants Moderate Viscera Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|11"]}}}
 {"ref":"Grants Moderate Sanguimancy Affinity","better":1,"matchers":[{"string":"Grants Moderate Sanguimancy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|24"]}}}
 {"ref":"Grants Moderate Fulmination Affinity","better":1,"matchers":[{"string":"Grants Moderate Fulmination Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|7"]}}}
 {"ref":"Grants Moderate Leadership Affinity","better":1,"matchers":[{"string":"Grants Moderate Leadership Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|17"]}}}
@@ -3198,8 +3200,8 @@
 {"ref":"Grants Moderate Arctic Affinity","better":1,"matchers":[{"string":"Grants Moderate Arctic Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|5"]}}}
 {"ref":"Grants Moderate Siege Affinity","better":1,"matchers":[{"string":"Grants Moderate Siege Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|47"]}}}
 {"ref":"Grants Moderate Horde Affinity","better":1,"matchers":[{"string":"Grants Moderate Horde Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|18"]}}}
-{"ref":"Grants Moderate Flow Affinity","better":1,"matchers":[{"string":"Grants Moderate Flow Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|44"]}}}
 {"ref":"Grants Moderate Welling Affinity","better":1,"matchers":[{"string":"Grants Moderate Welling Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|26"]}}}
+{"ref":"Grants Moderate Flow Affinity","better":1,"matchers":[{"string":"Grants Moderate Flow Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|44"]}}}
 {"ref":"Grants Moderate Anemia Affinity","better":1,"matchers":[{"string":"Grants Moderate Anemia Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|56"]}}}
 {"ref":"Forgemark (Weapons)","better":1,"matchers":[{"string":"Forgemark (Weapons)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|1"],"fractured":["fractured.forgemarked|1"]}}}
 {"ref":"Grants Moderate Alacrity Affinity","better":1,"matchers":[{"string":"Grants Moderate Alacrity Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|37"]}}}
@@ -3208,8 +3210,8 @@
 {"ref":"Grants Greater Elusion Affinity","better":1,"matchers":[{"string":"Grants Greater Elusion Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|10"]}}}
 {"ref":"Grants Moderate Idolatry Affinity","better":1,"matchers":[{"string":"Grants Moderate Idolatry Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|49"]}}}
 {"ref":"Greater Forgemark (Jewellery)","better":1,"matchers":[{"string":"Greater Forgemark (Jewellery)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|8"],"fractured":["fractured.forgemarked|8"]}}}
-{"ref":"Grants Moderate Tumble Affinity","better":1,"matchers":[{"string":"Grants Moderate Tumble Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|36"]}}}
 {"ref":"Grants Moderate Marksman Affinity","better":1,"matchers":[{"string":"Grants Moderate Marksman Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|32"]}}}
+{"ref":"Grants Moderate Tumble Affinity","better":1,"matchers":[{"string":"Grants Moderate Tumble Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|36"]}}}
 {"ref":"Grants Moderate Gelid Affinity","better":1,"matchers":[{"string":"Grants Moderate Gelid Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|6"]}}}
 {"ref":"Grants Lesser Leadership Affinity","better":1,"matchers":[{"string":"Grants Lesser Leadership Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_1867001943|6"]}}}
 {"ref":"Grants Moderate Conduction Affinity","better":1,"matchers":[{"string":"Grants Moderate Conduction Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|53"]}}}
@@ -3221,7 +3223,6 @@
 {"ref":"Grants Moderate Bewitchment Affinity","better":1,"matchers":[{"string":"Grants Moderate Bewitchment Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|57"]}}}
 {"ref":"Grants Greater Influence Affinity","better":1,"matchers":[{"string":"Grants Greater Influence Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|14"]}}}
 {"ref":"Grants Moderate Osteomancy Affinity","better":1,"matchers":[{"string":"Grants Moderate Osteomancy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|15"]}}}
-{"ref":"Grants Moderate Subdual Affinity","better":1,"matchers":[{"string":"Grants Moderate Subdual Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|13"]}}}
 {"ref":"Grants Moderate Morale Affinity","better":1,"matchers":[{"string":"Grants Moderate Morale Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|40"]}}}
 {"ref":"Grants Greater Aegis Affinity","better":1,"matchers":[{"string":"Grants Greater Aegis Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|11"]}}}
 {"ref":"Grants Moderate Adjuration Affinity","better":1,"matchers":[{"string":"Grants Moderate Adjuration Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|20"]}}}
@@ -3236,7 +3237,6 @@
 {"ref":"Grants Moderate Lancing Affinity","better":1,"matchers":[{"string":"Grants Moderate Lancing Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|12"]}}}
 {"ref":"Grants Moderate Monument Affinity","better":1,"matchers":[{"string":"Grants Moderate Monument Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|46"]}}}
 {"ref":"Grants Moderate Skulking Affinity","better":1,"matchers":[{"string":"Grants Moderate Skulking Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|34"]}}}
-{"ref":"Grants Moderate Static Affinity","better":1,"matchers":[{"string":"Grants Moderate Static Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|8"]}}}
 {"ref":"Upgrading Forgemark (Jewellery)","better":1,"matchers":[{"string":"Upgrading Forgemark (Jewellery)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|19"]}}}
 {"ref":"Grants Moderate Vitae Affinity","better":1,"matchers":[{"string":"Grants Moderate Vitae Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|21"]}}}
 {"ref":"Forgemark","better":1,"matchers":[{"string":"Forgemark"}],"trade":{"ids":{"explicit":["explicit.forgemarked|10"],"fractured":["fractured.forgemarked|10"]}}}
@@ -3247,14 +3247,14 @@
 {"ref":"Grants Greater Wasting Affinity","better":1,"matchers":[{"string":"Grants Greater Wasting Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_2541588780|18"]}}}
 {"ref":"Grants Moderate Bond Affinity","better":1,"matchers":[{"string":"Grants Moderate Bond Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|19"]}}}
 {"ref":"Perfect Forgemark (Jewellery)","better":1,"matchers":[{"string":"Perfect Forgemark (Jewellery)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|9"],"fractured":["fractured.forgemarked|9"]}}}
-{"ref":"Sacrifice up to 10 Greater Exalted Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 10 Greater Exalted Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|8084"]}}}
 {"ref":"Grants Moderate Infernal Affinity","better":1,"matchers":[{"string":"Grants Moderate Infernal Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|3"]}}}
+{"ref":"Sacrifice up to 10 Greater Exalted Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 10 Greater Exalted Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|8084"]}}}
 {"ref":"Sacrifice up to 10 Greater Regal Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 10 Greater Regal Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|30874"]}}}
 {"ref":"Perfect Forgemark (Armour)","better":1,"matchers":[{"string":"Perfect Forgemark (Armour)"}],"trade":{"ids":{"explicit":["explicit.forgemarked|6"],"fractured":["fractured.forgemarked|6"]}}}
 {"ref":"Sacrifice up to 5 Greater Chaos Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 5 Greater Chaos Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|42106"]}}}
 {"ref":"Sacrifice up to 3 Perfect Regal Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 3 Perfect Regal Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|51981"]}}}
-{"ref":"Grants Moderate Liturgy Affinity","better":1,"matchers":[{"string":"Grants Moderate Liturgy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|59"]}}}
 {"ref":"Grants Moderate Virulence Affinity","better":1,"matchers":[{"string":"Grants Moderate Virulence Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|55"]}}}
 {"ref":"Sacrifice up to 3 Perfect Exalted Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 3 Perfect Exalted Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|6774"]}}}
 {"ref":"Grants Moderate Principle Affinity","better":1,"matchers":[{"string":"Grants Moderate Principle Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|50"]}}}
+{"ref":"Grants Moderate Liturgy Affinity","better":1,"matchers":[{"string":"Grants Moderate Liturgy Affinity"}],"trade":{"ids":{"explicit":["explicit.stat_3850797892|59"]}}}
 {"ref":"Sacrifice up to 3 Perfect Chaos Orbs to receive double on Trial completion","better":1,"matchers":[{"string":"Sacrifice up to 3 Perfect Chaos Orbs to receive double on Trial completion"}],"trade":{"ids":{"explicit":["explicit.stat_3076483222|56025"]}}}
