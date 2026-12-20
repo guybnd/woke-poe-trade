@@ -6,13 +6,13 @@
 
 // The poe.ninja row for the exact item is exactDetailsId (price-check/trends/getDetailsId.ts).
 
-import { VARIABLE_UNIQUE_NAMES } from '../shared/variable-uniques'
+import { VARIABLE_ITEMS } from '../shared/variable-set'
 import { isCorpse } from '../shared/corpses'
 import { isPoe2Data } from '@/assets/data'
 import { worthADivine } from '../ui/format'
 import { inDivines, priceUnit } from '../ui/small-unit'
 
-const VARIABLE = new Set(VARIABLE_UNIQUE_NAMES)
+const VARIABLE = VARIABLE_ITEMS
 
 export interface HoldOptions {
   /** Which trade API the item is searched with. */

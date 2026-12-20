@@ -7,25 +7,25 @@
 // Kept apart from the boss tables so the tooltip can read quotes without
 // loading them.
 import { createGlobalState } from '@vueuse/core'
-import { ITEM_BY_REF } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { createTradePrices, quoteFromListings, SHOW_MS } from './trade-quotes'
-import { VARIABLE_UNIQUE_NAMES, VARIABLE_UNIQUE_BASES } from './variable-uniques'
+import { VARIABLE_UNIQUE_BASES } from './variable-uniques'
+import { VARIABLE_ITEMS } from './variable-set'
 import type { Stored } from './trade-quotes'
 
 // Trade needs a base type with the name: Path of Building's, for the
-// uniques on one base (variable-uniques.ts).
-const UNID_BASES: Readonly<Record<string, string>> = VARIABLE_UNIQUE_BASES
+// uniques on one base (variable-uniques.ts). PoE 1 only: PoE 2 finds the base
+// from its own item data (uniqueBaseOf).
+const UNID_BASES = (): Readonly<Record<string, string>> => isPoe2Data() ? {} : VARIABLE_UNIQUE_BASES
 
 // Bases for other trade lookups of named uniques the item data may not know.
 const OTHER_BASES: Record<string, string> = {
   'The Broken Elegy': 'Foul Staff'
 }
 
-// Every unique whose roll sets its price: Path of Building's list
-// (variable-uniques.ts, generated), for Boss runs, Search, the price check,
-// the item tooltip and Net worth alike.
-export const VARIABLE_ITEMS: ReadonlySet<string> = new Set(VARIABLE_UNIQUE_NAMES)
+// Per game (variable-set.ts).
+export { VARIABLE_ITEMS }
 
 // A unique's one base. Some uniques (Grand Spectrum, Precursor's Emblem) come
 // on several bases: searching the first would hide the others, so none.
@@ -38,7 +38,7 @@ export function uniqueBaseOf (name: string): string | undefined {
 // Instant buyout is the live market now: plain 'online' finds next to nothing
 // and 'any' is full of offline bait.
 export function tradeQuery (name: string, unidentified: boolean) {
-  const uniqueBase = UNID_BASES[name] ?? OTHER_BASES[name] ?? uniqueBaseOf(name)
+  const uniqueBase = UNID_BASES()[name] ?? OTHER_BASES[name] ?? uniqueBaseOf(name)
   // A unique on several bases goes by its name alone.
   const named = VARIABLE_ITEMS.has(name) || ITEM_BY_REF('UNIQUE', name) != null || name in OTHER_BASES
   return {

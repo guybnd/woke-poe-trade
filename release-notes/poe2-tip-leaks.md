@@ -1,0 +1,1 @@
+- PoE 2: item tooltips on the Character tab show PoE 2 mod tiers (they showed PoE 1's), and only PoE 2 uniques with a hidden roll show "price varies" (Spinehail and others with a PoE 1 namesake got no poe.ninja price).
