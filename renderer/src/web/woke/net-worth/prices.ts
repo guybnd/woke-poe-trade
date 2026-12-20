@@ -12,6 +12,8 @@ import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
 import { isRunicBase, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
+import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant } from '../shared/unique-mod-variant'
+import { isPoe2Data } from '@/assets/data'
 import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
 
@@ -31,6 +33,15 @@ const BASE_TYPE_VARIANT = /^(\d+|(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|
 
 // The variant of every poe.ninja Valdo Map row (and of no other item row).
 const VALDO_VARIANT = 'T0'
+
+// PoE 1 uniques poe.ninja prices only by a mod (Mageblood's flask count,
+// Grand Spectrum's kind, a Forbidden jewel's notable): that mod, for the
+// cache key. Empty for every other item.
+function modKey (item: StashItemLike): string {
+  if (!isUniqueFrame(item.frame) || !item.mods?.length || isPoe2Data()) return ''
+  const name = (item.name || item.typeLine).replace(/^Foulborn /, '')
+  return modKeyedVariant(name, item.mods) ?? forbiddenQuery(name, item.mods)?.name ?? ''
+}
 
 function cheapest (rows: Row[]): Row | undefined {
   return rows.reduce<Row | undefined>((m, r) => !m || r.chaos < m.chaos ? r : m, undefined)
@@ -92,6 +103,22 @@ export function ninjaPriceOf (): PriceOf {
     }
     if (isUniqueFrame(item.frame)) {
       const name = item.name || item.typeLine
+      const plainName = name.replace(/^Foulborn /, '')
+      if (!isPoe2Data()) {
+        // An identified Forbidden Flame or Flesh: its notable's row. A notable
+        // poe.ninja doesn't list falls back to the plain jewel's row below.
+        const forbidden = forbiddenQuery(name, item.mods ?? [])
+        const fRow = forbidden && ninja.findPriceByQuery(forbidden)
+        if (forbidden && fRow) return { chaos: fRow.chaos, category: 'gear', graph: fRow.graph, history: priceHistory('ITEM', forbidden.name, forbidden.variant) }
+        // Mageblood, Grand Spectrum: every row names the mod ("5 Flasks, Heavy
+        // Belt"). Unread (no mod lines, unidentified): unpriced, never the
+        // cheapest kind's (a 5-flask Mageblood counted as a 2-flask one).
+        if (MOD_KEYED_UNIQUES.has(plainName)) {
+          const key = modKeyedVariant(plainName, item.mods ?? [])
+          const keyed = key ? (ninja.findPricesByName('UNIQUE', name) as Row[]).find(r => r.variant?.startsWith(`${key}, `)) : undefined
+          return keyed ? { chaos: keyed.chaos, category: 'gear', graph: keyed.graph, history: priceHistory('UNIQUE', name, keyed.variant) } : null
+        }
+      }
       const rows = ninja.findPricesByName('UNIQUE', name) as Row[]
       const exact = ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })
       const links = item.links ?? 0
@@ -139,7 +166,7 @@ export function ninjaPriceOf (): PriceOf {
       }
       if (unid) item = { ...item, name: unid }
     }
-    const key = `${item.frame}|${item.name}|${item.typeLine}|${item.name ? '' : item.icon}|${item.gemLevel}|${item.quality}|${item.corrupted}|${item.links}`
+    const key = `${item.frame}|${item.name}|${item.typeLine}|${item.name ? '' : item.icon}|${item.gemLevel}|${item.quality}|${item.corrupted}|${item.links}|${modKey(item)}`
     if (!cache.has(key)) {
       let p: Priced | null = null
       try { p = lookup(item) } catch { p = null }

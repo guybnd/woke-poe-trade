@@ -6,8 +6,10 @@
 import { Host } from '@/web/background/IPC'
 import { exchangeVolumes, listedValues } from './market-map'
 
-// The stackable kinds poe.ninja reads off the in-game exchange.
-export const EXCHANGE_TYPES = ['Currency', 'Fragment', 'Scarab', 'Essence', 'Fossil', 'Resonator', 'Oil', 'DeliriumOrb', 'Omen', 'DivinationCard', 'Tattoo', 'Runegraft', 'AllflameEmber', 'Artifact']
+// The stackable kinds poe.ninja reads off the in-game exchange. 3.30 replaced
+// Scarabs with Threads: the Scarab page is empty in a 3.30 league, so it is
+// asked only for the permanent leagues, which keep theirs.
+export const EXCHANGE_TYPES = ['Currency', 'Fragment', 'Thread', 'Astrolabe', 'Essence', 'Fossil', 'Resonator', 'Oil', 'DeliriumOrb', 'Omen', 'DivinationCard', 'Tattoo', 'Runegraft', 'AllflameEmber', 'Artifact']
 // poe.ninja's PoE 1 unique pages (relics are other uniques' copies: left out).
 export const UNIQUE_TYPES = ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueMap', 'UniqueTincture']
 
@@ -43,13 +45,17 @@ export const MAX_FAILS = 2
 type Get = (url: string) => Promise<Response>
 export interface Source {
   types: string[]
+  // The categories for one league, when they differ by league.
+  typesFor?: (league: string) => string[]
   url: (q: string, type: string) => string
   // A method, so readers of their own reply shape fit.
   read (reply: object): Map<string, number> | null
 }
 
+const PERMANENT_LEAGUES = new Set(['Standard', 'Hardcore'])
 export const TRADED: Source = {
   types: EXCHANGE_TYPES,
+  typesFor: league => PERMANENT_LEAGUES.has(league) ? [...EXCHANGE_TYPES, 'Scarab'] : EXCHANGE_TYPES,
   url: (q, type) => `poe.ninja/poe1/api/economy/exchange/current/overview?league=${q}&type=${type}`,
   read: exchangeVolumes
 }
@@ -105,7 +111,7 @@ export async function readVolumes (league: string, now: number, get: Get, source
     else failed.push(type)
   }
   let limited = now < backoffUntil
-  for (const type of prev ? prev.failed : source.types) {
+  for (const type of prev ? prev.failed : (source.typesFor?.(league) ?? source.types)) {
     if (limited) { failed.push(type); continue }
     try {
       const res = await get(source.url(q, type))

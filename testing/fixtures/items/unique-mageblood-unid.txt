@@ -1,0 +1,13 @@
+Item Class: Belts
+Rarity: Unique
+Heavy Belt
+--------
+Requirements:
+Level: 44
+--------
+Item Level: 86
+--------
+{ Implicit Modifier — Attribute }
++33(25-35) to Strength
+--------
+Unidentified

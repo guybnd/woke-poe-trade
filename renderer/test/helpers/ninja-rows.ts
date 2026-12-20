@@ -24,6 +24,8 @@ const BY_NAME: Array<[string, (n: string) => boolean]> = [
   ['Corpse', n => corpseBases.has(n.replace(/^(?:Perfect|Imperfect) /, ''))],
   ['Fragment', n => /^(?:Sacrifice at |Fragment of the |Mortal |Zorath's Eye)|Reliquary Key$|^Echo of /.test(n)],
   ['Wombgift', n => / Wombgift$/.test(n)],
+  // 3.30's Threads (Abyss Thread...), which replaced Scarabs.
+  ['Thread', n => / Thread$/.test(n)],
   ['Runegraft', n => /^Runegraft of /.test(n)],
   ['AllflameEmber', n => /^Allflame Ember /.test(n)],
   ['Tattoo', n => /Tattoo/.test(n)],

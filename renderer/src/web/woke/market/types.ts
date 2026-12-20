@@ -43,7 +43,17 @@ export const CATEGORY_TYPES: Record<string, string> = {
   'unique-tinctures': 'UniqueTincture',
   'skill-gems': 'SkillGem',
   // 3.30's league items: 500+ rows, over the cap for unlisted categories.
-  'viscera': 'Viscera'
+  'viscera': 'Viscera',
+  // 3.30 (Covens) categories. Threads replaced Scarabs, which stay for
+  // Standard. Slugs follow poe.ninja's pattern (slugForType); its pages are
+  // behind a bot check, so unchecked against the site. Not Wombgift: its slug
+  // is PoE 2's Wombgifts page too, and a slug here would claim it there.
+  'threads': 'Thread',
+  'scrying-orbs': 'ScryingOrb',
+  'forbidden-jewels': 'ForbiddenJewel',
+  'shrine-belts': 'ShrineBelt',
+  'incursion-temples': 'IncursionTemple',
+  'flasks': 'Flask'
 }
 
 // woke: a category poe.ninja adds for a new league, such as its currency, is

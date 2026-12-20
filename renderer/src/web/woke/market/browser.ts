@@ -10,8 +10,8 @@ import type { ExtraRow } from './poe2/catalogue'
 // later (a league's new currency) lands under General.
 export const CATEGORY_GROUPS: Array<{ label: string, types: string[] }> = [
   { label: 'General', types: ['Currency', 'Fragment', 'Viscera', 'Wombgift', 'Runegraft', 'AllflameEmber', 'Corpse', 'Tattoo', 'Omen', 'DjinnCoin', 'Ducat', 'EnshroudingCrystal', 'DivinationCard', 'Artifact', 'Oil', 'Incubator', 'Coffin', 'ScryingOrb'] },
-  { label: 'Equipment & gems', types: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueTincture', 'UniqueRelic', 'UniqueIdol', 'SkillGem', 'ImbuedGem', 'Flask'] },
-  { label: 'Atlas', types: ['Map', 'UniqueMap', 'BlightedMap', 'BlightRavagedMap', 'ValdoMap', 'Invitation', 'Scarab', 'DeliriumOrb', 'Astrolabe', 'Memory', 'IncursionTemple'] },
+  { label: 'Equipment & gems', types: ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 'UniqueFlask', 'UniqueJewel', 'UniqueTincture', 'UniqueRelic', 'UniqueIdol', 'SkillGem', 'ImbuedGem', 'Flask', 'ForbiddenJewel', 'ShrineBelt'] },
+  { label: 'Atlas', types: ['Map', 'UniqueMap', 'BlightedMap', 'BlightRavagedMap', 'ValdoMap', 'Invitation', 'Thread', 'Scarab', 'DeliriumOrb', 'Astrolabe', 'Memory', 'IncursionTemple'] },
   { label: 'Crafting', types: ['Essence', 'Fossil', 'Resonator', 'Vial', 'Beast'] }
 ]
 
