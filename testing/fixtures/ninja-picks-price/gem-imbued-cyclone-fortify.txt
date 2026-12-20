@@ -1,0 +1,25 @@
+Item Class: Skill Gems
+Rarity: Gem
+Cyclone
+--------
+Attack, AoE, Movement, Melee, Channelling, Physical
+Level: 20 (Max)
+Cost & Reservation Multiplier: 30%
+Attack Speed: 400% of base
+Attack Damage: 87.5% of base
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 70
+Str: 98
+Dex: 68
+--------
+Channel this skill to move towards a targeted location while spinning constantly, attacking nearby enemies.
+--------
+Supported by Level 1 Fortify
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.
+--------
+Corrupted

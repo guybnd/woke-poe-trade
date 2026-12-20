@@ -13,10 +13,18 @@ function signed (n: number): string {
   return formatSigned(n, x => formatPriceSmall(x))
 }
 
+// "Vaal Ice Nova (Ice Nova of Frostbolts)" is the Vaal form of "Ice Nova of Frostbolts".
+export function isVaalTransfiguredOf (row: string, gem: string): boolean {
+  return row.startsWith('Vaal ') && row.endsWith(` (${gem})`)
+}
+
 export function vaalGemCard (name: string, ctx: LookupContext): LookupCard | null {
   const rows = ctx.items.filter(i => i.type === 'SkillGem')
   const base = rows.filter(i => i.name === name)
-  const vaalRows = rows.filter(i => i.name === `Vaal ${name}`)
+  // A transfigured gem's Vaal form is poe.ninja's "Vaal Ice Nova (Ice Nova of
+  // Frostbolts)": read off the rows, so a gem with no Vaal form finds none.
+  // The game's copy of such a gem is unverified (shared/gem-ninja-name.ts).
+  const vaalRows = rows.filter(i => i.name === `Vaal ${name}` || isVaalTransfiguredOf(i.name, name))
   const versions = listVersions(base, vaalRows, { vaal: false, level: 0, quality: 0, corrupted: false })
   const r = vaalEv(versions, ctx.price('Vaal Orb'), vaalRows.length > 0)
   if (!r) return null

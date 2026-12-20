@@ -35,9 +35,12 @@ export interface ScryRow {
   value: number | null
   // Per map run, over the map you scry from. Null: value unknown.
   gain: number | null
-  // The orb's price in chaos, from trade. Null: not looked up yet.
+  // The orb's price in chaos: poe.ninja's, else from trade. Null: no
+  // poe.ninja row and not looked up yet.
   orb: number | null
   orbListings: number | null
+  // The orb's price is poe.ninja's (its ScryingOrb row for the map's area).
+  orbNinja: boolean
   // Maps until the gain pays for the orb. Null: no orb price, or no gain.
   payback: number | null
   // The card adding the most, for the list's sub line.
@@ -50,7 +53,16 @@ export interface ScryOpts {
   // The map you run and scry from; its own cards are what you give up.
   fromMap: string | null
   canScry?: (map: string) => boolean
-  orbPrice: (map: string) => { chaos: number, listings: number } | null
+  orbPrice: (map: string) => OrbQuote | null
+}
+
+export interface OrbQuote { chaos: number, listings: number, ninja?: boolean }
+
+// Scrying Orbs pick A (2026-12-20): poe.ninja first (one row per map area,
+// "Desert Spring"), a trade quote only for an area poe.ninja has no row for.
+export function orbQuote (ninjaChaos: number | null | undefined, trade: { chaos: number, listings: number } | null | undefined): OrbQuote | null {
+  if (ninjaChaos != null && ninjaChaos > 0) return { chaos: ninjaChaos, listings: 0, ninja: true }
+  return trade ?? null
 }
 
 export function mapCards (data: CardDropData, map: string, price: (card: string) => number | null): ScryCard[] {
@@ -114,6 +126,7 @@ export function scryRows (data: CardDropData, price: (card: string) => number | 
         gain,
         orb,
         orbListings: quote?.listings ?? null,
+        orbNinja: quote?.ninja === true,
         payback,
         top: cards[0]?.adds != null ? cards[0] : null,
         cards

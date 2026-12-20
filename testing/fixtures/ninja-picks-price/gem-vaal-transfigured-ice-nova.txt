@@ -1,0 +1,30 @@
+Item Class: Skill Gems
+Rarity: Gem
+Vaal Ice Nova
+--------
+Spell, AoE, Cold, Nova, Vaal
+Level: 21
+Cost: 25 Mana
+Cast Time: 0.70 sec
+Critical Strike Chance: 6.00%
+Effectiveness of Added Damage: 300%
+Quality: +20% (augmented)
+--------
+Requirements:
+Level: 72
+Int: 155
+--------
+A circle of ice expands from your location or a targeted Frostbolt.
+--------
+Ice Nova of Frostbolts
+--------
+Souls Per Use: 25
+Can Store 2 Uses
+Soul Gain Prevention: 6 sec
+Effectiveness of Added Damage: 300%
+--------
+Experience: 1/1
+--------
+Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.
+--------
+Corrupted

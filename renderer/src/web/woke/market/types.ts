@@ -92,8 +92,10 @@ export function isListedType (type: string): boolean {
 const MAX_UNLISTED_ENTRIES = 500
 // Big categories the Market doesn't list, which lookups still need. Normal
 // cluster jewels are priced by enchant, passive count and item level; Valdo
-// Maps (some 1,300 rows, one per map name) by name in Net worth.
-const LOOKUP_ONLY_TYPES = new Set(['ClusterJewel', 'ValdoMap'])
+// Maps (some 1,300 rows, one per map name) by name in Net worth. Imbued gems
+// (some 10,000 rows, PoE 1) by gem and support in the price check: the rows
+// arrive in the download either way, and a kept block is a slice of it.
+const LOOKUP_ONLY_TYPES = new Set(['ClusterJewel', 'ValdoMap', 'ImbuedGem'])
 
 // How a downloaded poe.ninja category is kept (background/Prices.ts): listed
 // (the Market's), lookup only, unlisted (searched after the listed ones, so
