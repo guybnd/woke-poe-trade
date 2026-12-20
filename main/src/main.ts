@@ -150,6 +150,8 @@ app.on('ready', async () => {
       const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
       perfMark('overlay window created')
       new OverlayVisibility(eventPipe, overlay, gameConfig)
+      // woke: an update never restarts the app while the overlay is in use.
+      appUpdater.overlayInUse = () => overlay.isInteractable || overlay.isMouseTaken
       initWokeOverlay(eventPipe, overlay)
       const shortcuts = await Shortcuts.create(logger, overlay, poeWindow, gameConfig, eventPipe)
       perfMark('hotkeys ready')

@@ -122,6 +122,7 @@ export function initSetup (appUpdater: AppUpdater) {
     const { experimental: _e, stashReader: _s, poe2StashSync: _p, poe2StashExclude: _x, poe2StashExcludeChosen: _xc, alwaysAdmin: _a, lastGame: _l, ...rest } = patch ?? {}
     setAppPrefs(rest)
     if (typeof patch.autoUpdate === 'boolean') appUpdater.setAutoDownload(patch.autoUpdate)
+    if (typeof patch.updateWhilePlaying === 'boolean') appUpdater.refreshDownloaded()
     if (typeof patch.openAtLogin === 'boolean' && canStartWithWindows()) {
       app.setLoginItemSettings({ openAtLogin: patch.openAtLogin })
     }

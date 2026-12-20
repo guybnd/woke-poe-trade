@@ -372,7 +372,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'Updates, starting with Windows, crash reports, reporting an issue, the Discord and the setup window.',
     // Loaded when the page opens, not at startup (startup JS budget).
     parts: [defineAsyncComponent(() => import('./InstallPage.vue'))],
-    find: ['Auto update', 'Check for updates', 'Start with Windows', 'Crash reports', 'Report an issue', 'Discord', 'Setup window', 'Version']
+    find: ['Auto update', 'Check for updates', 'Restart to update while playing', 'Start with Windows', 'Crash reports', 'Report an issue', 'Discord', 'Setup window', 'Version']
   },
   {
     id: 'performance',

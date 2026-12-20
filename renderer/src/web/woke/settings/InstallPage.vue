@@ -13,8 +13,12 @@
       </w-setting-row>
       <rollback-rows />
       <w-setting-row label="Update automatically" :disabled="prefs ? !prefs.canAutoUpdate : true"
-        :show-hint="prefs != null && !prefs.canAutoUpdate" :hint="prefs && !prefs.canAutoUpdate ? 'This copy updates by hand (portable or development build).' : 'Downloads in the background and installs when Path of Exile is closed, or when you quit.'">
+        :show-hint="prefs != null && !prefs.canAutoUpdate" :hint="prefs && !prefs.canAutoUpdate ? 'This copy updates by hand (portable or development build).' : 'Downloads in the background. Installs when you open the app, when Path of Exile is closed, or when you quit.'">
         <w-toggle :model-value="!!prefs?.autoUpdate" :disabled="!prefs?.canAutoUpdate" @update:model-value="set({ autoUpdate: $event })" />
+      </w-setting-row>
+      <w-setting-row v-if="prefs?.canAutoUpdate" label="Restart to update while playing" :disabled="!prefs?.autoUpdate" data-setting="Restart to update while playing"
+        hint="Installs a ready update after 3 minutes without using the overlay. The game keeps running; timers and pinned panels start again.">
+        <w-toggle :model-value="!!prefs?.updateWhilePlaying" :disabled="!prefs?.autoUpdate" @update:model-value="set({ updateWhilePlaying: $event })" />
       </w-setting-row>
     </w-setting-section>
     <w-setting-section v-if="experimentalUnlocked" title="Game">
@@ -72,6 +76,7 @@ import { openDiscord, openReportDialog } from '../app/report'
 interface Prefs {
   version: string
   autoUpdate: boolean
+  updateWhilePlaying: boolean
   crashPrompt: boolean
   openAtLogin: boolean
   canOpenAtLogin: boolean

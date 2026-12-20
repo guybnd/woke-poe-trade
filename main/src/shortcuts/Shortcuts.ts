@@ -14,6 +14,7 @@ import type { GameWindow } from '../windowing/GameWindow'
 import type { GameConfig } from '../host-files/GameConfig'
 import type { ServerEvents } from '../server'
 import { perfRecord } from '../woke/perf'
+import { noteOverlayUse } from '../woke/overlay-use'
 import { liftAltForCopy, restoreAltAfterCopy } from './synthetic-keys'
 import { noteItemText } from '../woke/claude-link/last-item'
 import { cursorInScreenPixels, forgetUnidArt, keepUnidArt } from '../woke/unid-art'
@@ -203,6 +204,8 @@ export class Shortcuts {
     for (const entry of this.actions) {
       const isOk = globalShortcut.register(shortcutToElectron(entry.shortcut), () => {
         if (this.isKeyRepeat(entry.shortcut)) return
+        // woke: an update waiting to install won't restart the app now.
+        noteOverlayUse()
 
         if (this.logKeys) {
           this.logger.write(`debug [Shortcuts] Action type: ${entry.action.type}`)

@@ -11,6 +11,11 @@ export interface AppPrefs {
   wizardShown: boolean
   // Download updates in the background and install them on quit.
   autoUpdate: boolean
+  // Install a downloaded update while Path of Exile runs, once the overlay
+  // has sat unused a few minutes (the overlay restarts; the game doesn't).
+  // Off by default: without it, updates install on opening the app, when
+  // the game is closed, or on quit.
+  updateWhilePlaying: boolean
   // After a crash, offer to report it on the next launch.
   crashPrompt: boolean
   // Settings › Modules shows experimental rows (unlocked by clicking the
@@ -54,7 +59,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 

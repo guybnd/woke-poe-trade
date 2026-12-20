@@ -6,7 +6,8 @@ import path from 'path'
 import { describe, it, expect } from 'vitest'
 import {
   GAME_CLOSED_GRACE_MS, NO_AUTO_INSTALL_ARG, afterEvent, describeUpdateError, installVerdict, installerLogFailure,
-  installGate, installerProblem, isSpawnFailure, quitInstallAllowed, relaunchArgs, stillClosed, tasklistHasGame, type InstallInputs
+  installGate, installerProblem, isSpawnFailure, quitInstallAllowed, relaunchArgs, stillClosed, tasklistHasGame, type InstallInputs,
+  IDLE_MS, LAUNCH_WINDOW_MS, restartVerdict, type RestartInputs
 } from '../../main/src/woke/update-install'
 
 const NOW = 1_000_000_000
@@ -239,5 +240,49 @@ describe('installGate', () => {
     expect(gate({ plainRestart: true })).toBe(false)
     expect(gate({ job: 'rollback', rollbackActive: true, restarting: true })).toBe(false)
     expect(gate({ job: 'rollback', rollbackActive: true, plainRestart: true })).toBe(false)
+  })
+})
+
+describe('restarting to install with the game running (restartVerdict)', () => {
+  const r = (patch: Partial<RestartInputs> = {}): RestartInputs => ({
+    autoUpdate: true, whilePlaying: false, canRestart: true, blocked: false,
+    launchAt: NOW - 10_000, lastUseAt: null, inUse: false, now: NOW, ...patch
+  })
+
+  it('installs on opening the app, before the overlay is used', () => {
+    expect(restartVerdict(r())).toBe('launch')
+  })
+
+  it('not once a hotkey or the overlay was used since opening: never mid price check', () => {
+    expect(restartVerdict(r({ lastUseAt: NOW - 1000 }))).toBeNull()
+    expect(restartVerdict(r({ inUse: true }))).toBeNull()
+  })
+
+  it('not after the launch window: the update waits for the game to close', () => {
+    expect(restartVerdict(r({ launchAt: NOW - LAUNCH_WINDOW_MS }))).toBeNull()
+    // Before the startup check (and in a run with no check yet): nothing.
+    expect(restartVerdict(r({ launchAt: null }))).toBeNull()
+  })
+
+  it('never with automatic updates off, a build that can\'t restart, or a blocked run', () => {
+    expect(restartVerdict(r({ autoUpdate: false, whilePlaying: true }))).toBeNull()
+    expect(restartVerdict(r({ canRestart: false, whilePlaying: true }))).toBeNull()
+    expect(restartVerdict(r({ blocked: true, whilePlaying: true }))).toBeNull()
+  })
+
+  it('restart while playing: once the overlay has sat unused long enough', () => {
+    const on = { whilePlaying: true, launchAt: NOW - 60 * 60_000 }
+    expect(restartVerdict(r({ ...on, lastUseAt: NOW - IDLE_MS + 1 }))).toBeNull()
+    expect(restartVerdict(r({ ...on, lastUseAt: NOW - IDLE_MS }))).toBe('idle')
+    // Unused since the startup check, long ago.
+    expect(restartVerdict(r({ ...on, lastUseAt: null }))).toBe('idle')
+    // No startup check yet: nothing to measure from.
+    expect(restartVerdict(r({ ...on, launchAt: null, lastUseAt: null }))).toBeNull()
+    // In use right now: waits however long it has been.
+    expect(restartVerdict(r({ ...on, lastUseAt: NOW - IDLE_MS * 10, inUse: true }))).toBeNull()
+  })
+
+  it('off by default: no idle restart while playing', () => {
+    expect(restartVerdict(r({ launchAt: NOW - 60 * 60_000, lastUseAt: NOW - IDLE_MS * 10 }))).toBeNull()
   })
 })

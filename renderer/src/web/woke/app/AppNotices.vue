@@ -2,7 +2,7 @@
   <div v-if="show" :class="$style.stack">
     <div v-if="updateReady" data-w-popup :class="$style.pill" role="status">
       <i class="fas fa-arrow-circle-up w-accent" />
-      <span>Update {{ updateReady }} ready, installs when {{ whenClosed ? 'Path of Exile is closed' : 'you quit' }}</span>
+      <span>Update {{ updateReady }} ready, installs {{ whenIdle ? 'when you leave the overlay alone a few minutes' : whenClosed ? 'when Path of Exile is closed' : 'when you quit' }}</span>
       <w-button v-if="!rollbackBlocks" size="sm" @click="restartNow">Restart now</w-button>
       <button type="button" class="w-icon-btn" title="Hide" aria-label="Hide" @click="hiddenUpdate = updateReady"><i class="fas fa-times" /></button>
     </div>
@@ -47,6 +47,10 @@ const rollbackBlocks = computed(() => {
 const whenClosed = computed(() => {
   const info = Host.updateInfo.value
   return info.state === 'update-downloaded' && info.whenClosed === true
+})
+const whenIdle = computed(() => {
+  const info = Host.updateInfo.value
+  return info.state === 'update-downloaded' && info.whenIdle === true
 })
 const updateReady = computed(() => {
   const info = Host.updateInfo.value
