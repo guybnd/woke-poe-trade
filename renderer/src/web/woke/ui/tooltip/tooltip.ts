@@ -215,7 +215,10 @@ let parkedId = 0
 export const parkedTips = shallowRef<ParkedTip[]>([])
 
 export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag']) {
-  parkedTips.value = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+  const list = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+  // One pushed out by the limit frees its pair.
+  const ids = new Set(list.map(p => p.id))
+  parkedTips.value = list.map(p => p.pair != null && !ids.has(p.pair) ? { ...p, pair: undefined } : p)
 }
 
 export function unparkTip (id?: number) {
@@ -230,6 +233,9 @@ export function moveParked (id: number, at: ParkedTip['at']) {
   const was = parkedTips.value.find(p => p.id === id)?.pair
   parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, at, drag: undefined, pair: undefined } : p.id === was ? { ...p, pair: undefined } : p)
 }
+
+// Bumped when a paired kept tooltip changes size, so both mark their differences again.
+export const keptResized = shallowRef(0)
 
 export function setParkedOverGame (id: number, on: boolean) {
   parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, overGame: on } : p)

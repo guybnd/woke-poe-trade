@@ -253,7 +253,7 @@ import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
 import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
-import { altHeld, closeTip, hideTip, hideTipOnScroll, moveParked, parkTip, parkedTips, pinTip, raiseParked, setParkedOverGame, pairParked, linesNotIn, tip as liveTip, tipPinned as livePinned, unparkTip } from './tooltip'
+import { altHeld, closeTip, hideTip, hideTipOnScroll, moveParked, parkTip, parkedTips, pinTip, raiseParked, keptResized, setParkedOverGame, pairParked, linesNotIn, tip as liveTip, tipPinned as livePinned, unparkTip } from './tooltip'
 import type { ParkedTip } from './tooltip'
 import KwText from './KwText.vue'
 import KeywordTips from './KeywordTips.vue'
@@ -265,7 +265,7 @@ import { isPoe2Data } from '@/assets/data'
 import './tip-tones.css'
 import './skill-tip.css'
 import { useHint } from '../../shared/hints'
-import { useHoverZone } from '../../shared/hover'
+import { hoverZonesMoved, useHoverZone } from '../../shared/hover'
 import { Host } from '@/web/background/IPC'
 import { ITEM_MENU_HINT, loadTipBases, vItemTip } from './item-tip'
 import WKbd from '../WKbd.vue'
@@ -340,7 +340,7 @@ function breakdownOf (line: Array<{ text: string, tone: string }>) {
   const base = (i.base || i.name).replace(/\s+\([^()]*\)\s*$/, '')
   const range = key === 'ph'
     ? tipBases.value?.[base]?.ph
-    : (ITEM_BY_REF('ITEM', base)?.[0] as { armour?: Partial<Record<string, [number, number]>> } | undefined)?.armour?.[key]
+    : (ITEM_BY_REF('ITEM', base)?.[0] as { armour?: Partial<Record<string, [number, number]>> } | undefined)?.armour?.[key === 'wd' ? 'ward' : key]
   return breakdown(key, shown, listingMods.value, i.quality ?? 0, range)
 }
 
@@ -592,7 +592,11 @@ watch(tip, async (t) => {
 // Its content can grow after the first measure (async parts such as the
 // listing's mod groups load on first use): place it again whenever its size
 // changes, or a tall tooltip placed while short runs off the screen's bottom.
-const sized = new ResizeObserver(() => { if (tip.value && !tipPinned.value) reposition() })
+const sized = new ResizeObserver(() => {
+  if (tip.value && !tipPinned.value) reposition()
+  // A paired kept one that grew (mod groups loading late) has new lines to compare.
+  if (props.parked?.pair != null) keptResized.value++
+})
 watch(el, (now, was) => {
   if (was) sized.unobserve(was)
   if (now) sized.observe(now)
@@ -642,6 +646,8 @@ function markDiff () {
   if (!theirs.length) return
   for (const i of linesNotIn(mine.map(d => d.textContent ?? ''), theirs)) mine[i].setAttribute('data-tip-diff', '')
 }
+// Either of a pair changing size marks both again.
+watch(keptResized, () => { if (props.parked?.pair != null) nextTick(markDiff).catch(() => {}) })
 let diffTimer: ReturnType<typeof setTimeout> | null = null
 watch(() => props.parked?.pair, () => {
   nextTick(markDiff).catch(() => {})
@@ -698,8 +704,13 @@ function follow (x0: number, y0: number, from: { left: number, top: number }) {
   const up = (e?: MouseEvent) => {
     stopDrag?.()
     if (id == null || !placed.value) return
-    if (e && dropOn(e.clientX, e.clientY, id)) return
+    if (e && dropOn(e.clientX, e.clientY, id)) { hoverZonesMoved(); return }
+    // A click on the name (to bring it to the front) isn't a move: a pair stays.
+    const was = props.parked?.at
+    if (was && Math.abs(was.left - placed.value.left) < 3 && Math.abs(was.top - placed.value.top) < 3) return
     moveParked(id, placed.value)
+    // Over the game the zone must follow at once, or the old spot takes the mouse.
+    hoverZonesMoved()
   }
   window.addEventListener('mousemove', move, true)
   window.addEventListener('mouseup', up, true)

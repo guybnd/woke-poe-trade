@@ -28,7 +28,7 @@ describe('number breakdown', () => {
 
   it('PoE 1 Starforge: damage range at Q20', () => {
     const s = breakdown('ph', '433-901', ['482% increased Physical Damage'], 20, [62, 129])
-    expect(base(s)).toBe('62-129 (rolls 62-129)')
+    expect(base(s)).toBe('62-129')
     expect(total(s)).toBe('433-901')
   })
 
@@ -37,6 +37,12 @@ describe('number breakdown', () => {
     expect(ar?.map(x => `${x.label}: ${x.value}`)).toEqual(['Base: 100', 'Flat from mods: +50', 'Increased (1 mod): +100% (×2.00)', 'Shown: 300'])
     const ph = breakdown('ph', '84-160', ['Adds 10 to 20 Physical Damage', '100% increased Physical Damage'], 0)
     expect(base(ph)).toBe('32-60')
+  })
+
+  it('leaves quality out where an enchant says it does not count', () => {
+    const s = breakdown('ar', '400', ['100% increased Armour', 'Quality does not increase Defences'], 20)
+    expect(base(s)).toBe('200')
+    expect(s?.some(x => x.label === 'Quality')).toBe(false)
   })
 
   it('is null when nothing changes the number or it has none', () => {

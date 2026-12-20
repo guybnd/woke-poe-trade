@@ -38,6 +38,15 @@ describe('compare kept tooltips', () => {
     expect(parkedTips.value.find(p => p.id === b)?.pair).toBeUndefined()
   })
 
+  it('a kept one pushed out by the limit of 6 frees its pair', () => {
+    for (let i = 0; i < 6; i++) parkTip(entry(`T${i}`), { left: i * 10, top: 0 }, false)
+    const [first, second] = ids()
+    pairParked(second, first, { left: 0, top: 0 })
+    parkTip(entry('T6'), { left: 0, top: 0 }, false)
+    expect(ids()).not.toContain(first)
+    expect(parkedTips.value.find(p => p.id === second)?.pair).toBeUndefined()
+  })
+
   it('marks one to stay over the game', () => {
     parkTip(entry('A'), { left: 0, top: 0 }, false)
     const [a] = ids()

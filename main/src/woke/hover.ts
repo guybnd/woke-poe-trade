@@ -15,6 +15,9 @@ import type { OverlayWindow } from '../windowing/OverlayWindow'
 const LEFT_BUTTON = 1
 const MAX_HOLD_MS = 30_000
 const RIGHT_BUTTON = 2
+// Windows repeats a held key's keydown about every 30 ms after half a second;
+// no Alt keydown for this long means the keyup was lost.
+const ALT_REPEAT_MS = 1500
 
 interface Zone {
   id: string
@@ -53,6 +56,9 @@ export class WokeHoverTracker {
   // Alt held, seen by the hook: only watched while an Alt-only zone exists.
   private altDown = false
   private watchingAlt = false
+  // A held key repeats its keydown; a lost keyup (Win+L, a UAC prompt, a dropped
+  // hook) would otherwise leave Alt "held" and the kept tooltip taking clicks.
+  private altTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor (
     private server: ServerEvents,
@@ -79,6 +85,7 @@ export class WokeHoverTracker {
     }
     // The rescue hotkey: drop every zone, and have the page send its live ones.
     this.overlay.onRescue = () => {
+      this.setAlt(false)
       this.clear(true)
       this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::woke-hover-resend', payload: undefined })
     }
@@ -120,7 +127,8 @@ export class WokeHoverTracker {
     screen.on('display-removed', convertAgain)
     // A button let go while the hook was down would keep the dock from ever
     // catching the mouse again.
-    powerMonitor.on('resume', () => { this.heldButtons.clear(); this.overlayPress = false })
+    powerMonitor.on('resume', () => { this.heldButtons.clear(); this.overlayPress = false; this.setAlt(false) })
+    powerMonitor.on('lock-screen', () => this.setAlt(false))
     // A button on a card opened something that needs the real overlay (settings).
     this.server.onEventAnyClient('OVERLAY->MAIN::woke-open-overlay', () => {
       this.overlay.assertOverlayActive()
@@ -202,6 +210,8 @@ export class WokeHoverTracker {
   }
 
   private setAlt (down: boolean) {
+    if (this.altTimer) clearTimeout(this.altTimer)
+    this.altTimer = down ? setTimeout(() => this.setAlt(false), ALT_REPEAT_MS) : null
     if (down === this.altDown) return
     this.altDown = down
     // The page's keyword tooltips open with Alt, and the game has the keyboard.

@@ -90,7 +90,9 @@ export function breakdown (key: BreakdownKey, shown: string, mods: readonly stri
     const a = key === 'ph' ? ADDS.exec(mod) : null
     if (a) flat = [flat[0] + Number(a[1]), flat[1] + Number(a[2])]
   }
-  const q = quality > 0 ? quality : 0
+  // An enchant can say quality doesn't count here (PoE 1 calc-q20.ts reads the same lines).
+  const noQuality = mods.some(m => m.trim().startsWith(key === 'ph' ? 'Quality does not increase Physical Damage' : 'Quality does not increase Defences'))
+  const q = quality > 0 && !noQuality ? quality : 0
   const more = (1 + inc / 100) * (1 + q / 100)
   if (!inc && !q && !flat[0] && !flat[1]) return null
   // Worked back from what the game shows, so the steps add up to it.
@@ -98,7 +100,8 @@ export function breakdown (key: BreakdownKey, shown: string, mods: readonly stri
   const low = round(nums[0] / more - flat[0])
   const high = two ? round(nums[1] / more - flat[1]) : low
   const fmt = (a: number, b: number) => a === b ? String(a) : `${a}-${b}`
-  const range = base == null ? '' : typeof base === 'number' ? '' : base[0] === base[1] ? '' : ` (rolls ${base[0]}-${base[1]})`
+  // A defence base rolls in a range; a weapon's damage range is fixed, so it gets none.
+  const range = key === 'ph' || base == null || typeof base === 'number' || base[0] === base[1] ? '' : ` (rolls ${base[0]}-${base[1]})`
   const steps: BreakdownStep[] = [{ label: 'Base', value: `${fmt(low, high)}${range}` }]
   if (flat[0] || flat[1]) steps.push({ label: key === 'ph' ? 'Added by mods' : 'Flat from mods', value: `+${fmt(flat[0], flat[1])}` })
   if (inc) steps.push({ label: `Increased (${incFrom.length} mod${incFrom.length === 1 ? '' : 's'})`, value: `${inc > 0 ? '+' : ''}${inc}% (×${(1 + inc / 100).toFixed(2)})` })

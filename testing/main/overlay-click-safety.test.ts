@@ -235,6 +235,22 @@ describe('overlay click safety', () => {
     expect(overlay.isMouseTaken).toBe(false)
   })
 
+  it('gives the clicks back when an Alt keyup is lost (no repeat keydown for 1.5 s)', () => {
+    const { overlay, zones, move } = setup()
+    zones('woke-hover-2', [{ ...ICON, id: 'woke-hover-2:0', altOnly: true }])
+    move(110, 110)
+    uIOhook.emit('keydown', { keycode: 56 })
+    expect(overlay.isMouseTaken).toBe(true)
+    // Held: Windows repeats the keydown, so it stays.
+    vi.advanceTimersByTime(1000)
+    uIOhook.emit('keydown', { keycode: 56 })
+    vi.advanceTimersByTime(1000)
+    expect(overlay.isMouseTaken).toBe(true)
+    // Then nothing (Win+L ate the keyup).
+    vi.advanceTimersByTime(600)
+    expect(overlay.isMouseTaken).toBe(false)
+  })
+
   it('stops watching Alt once no kept tooltip is over the game', () => {
     const { zones, move } = setup()
     zones('woke-hover-2', [{ ...ICON, id: 'woke-hover-2:0', altOnly: true }])
