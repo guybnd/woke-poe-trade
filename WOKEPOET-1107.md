@@ -3,7 +3,7 @@ id: WOKEPOET-1107
 title: >-
   Jewel tools polish: shared search bar, loading/retry states, notable columns,
   tags, Forbidden prices, Saved menu, Watcher's Eye, cluster picker
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -56,7 +56,38 @@ history:
       failure is fixed (the screen-reader spans now use sr-only). The ## Proof
       section has the master-fail lines and the before/after sheet.
     id: a-2026-12-19t18-16-37-657z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T00:56:51.393Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t00-56-51-393z
+  - type: comment
+    user: Agent
+    comment: >-
+      Merged PR 1744 (27236b679). All 12 jewel-tools polish picks shipped. The
+      Jewel searcher's tabs and Watcher's Eye share a search bar. Loading shows
+      skeleton rows, and a failure shows Try again. Megalomaniac notables are in
+      two columns. Tag chips have icons. There is one build strip. Forbidden has
+      a fixed price column. A Saved menu with a count badge. Watcher's Eye gets
+      # range rows, Search on trade and a + Aura chip. The cluster picker gets
+      art and key caps, and the spot ring is new. Checked in PoE 1 and PoE 2
+      with fake-game e2e and unit tests. All of CI is green.
+    date: '2026-12-20T00:56:55.896Z'
+    completionComment: true
+    id: c-2026-12-20t00-56-55-896z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-20T00:56:55.896Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T00:56:58.235Z'
 needsAction: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1744'
+reviewState: null
 ---
 > **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
 
