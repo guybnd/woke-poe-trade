@@ -1,0 +1,20 @@
+---
+id: WOKEPOET-1130
+title: 'Craft: tidier mod rows and Delirium list spacing'
+status: Require Input
+priority: None
+effort: None
+assignee: unassigned
+tags:
+  - ui
+createdBy: Agent
+updatedBy: Agent
+history:
+  - type: activity
+    user: Agent
+    date: '2026-12-20T06:45:39.142Z'
+    comment: Created ticket.
+---
+> **TL;DR** Craft window on PoE 2 jewels: mod rows waste space (lone T1 column, "–" odds, repeated radius wording) and the Delirium list puts mods far from names with a faint P/S mark. Pick page out: https://claude.ai/artifact/PBB9UmabAsbu9vPR9ErCRq
+
+Files: renderer/src/web/woke/craft/CraftWindow.vue (.row), craft/poe2/CraftEmotions.vue.
