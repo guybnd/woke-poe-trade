@@ -1,0 +1,140 @@
+// Tooltip polish (Guy, 20 Dec): a pinned (Alt) tooltip drags by its name and
+// then stays where it's dropped, while hovering other rows goes on opening
+// the live tooltip; Esc closes the kept one. An essence's gear groups line up
+// as a table: tags centred in one column, the text left-aligned beside them.
+// Both games.
+import { test, expect } from './harness'
+import type { Overlay } from './harness'
+import type { Locator } from '@playwright/test'
+
+test.describe.configure({ mode: 'parallel' })
+
+async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ game, widgets: [] })
+  const panel = overlay.widget('woke-search')
+  const box = panel.getByRole('textbox', { name: 'Search', exact: true })
+  await expect(async () => {
+    if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
+    await expect(box).toBeFocused({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  return { panel, box }
+}
+
+const live = (overlay: Overlay) => overlay.page.locator('[role="tooltip"]:not([data-keyword-tip]):not([data-tip-parked])')
+
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// The item's tooltip: drawn in place for the picked row, else on hovering its
+// result row (as tooltip-colours.spec.ts does).
+async function itemTip (overlay: Overlay, panel: Locator, box: Locator, query: string, name: string, has: string): Promise<Locator> {
+  const inline = panel.locator('[data-tip-game]').filter({ hasText: has }).first()
+  const hover = live(overlay).filter({ hasText: has }).first()
+  let tip = inline
+  await expect(async () => {
+    await box.fill(query)
+    if (await inline.isVisible()) { tip = inline; return }
+    await panel.getByRole('button', { name: new RegExp(`^${esc(name)}`) }).first().hover({ timeout: 1000 })
+    await expect(hover).toBeVisible({ timeout: 2000 })
+    tip = hover
+  }).toPass({ timeout: 20_000 })
+  return tip
+}
+
+// The hover tooltip of a result row (never the inline one, which doesn't pin).
+async function hoverTip (overlay: Overlay, panel: Locator, box: Locator, query: string, name: string): Promise<Locator> {
+  const tip = live(overlay).filter({ hasText: name }).first()
+  await expect(async () => {
+    await box.fill(query)
+    await panel.getByRole('button', { name: new RegExp(`^${esc(name)}`) }).first().hover({ timeout: 1000 })
+    await expect(tip).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 20_000 })
+  return tip
+}
+
+async function dragKeeps (overlay: Overlay, game: 'poe1' | 'poe2', query: string, has: string, other: string) {
+  const { panel, box } = await palette(overlay, game)
+  const tip = await hoverTip(overlay, panel, box, query, has)
+  await overlay.page.keyboard.down('Alt')
+  await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
+  await expect(tip.locator('[data-tip="pin-hint"]')).toContainText('drag the name to keep it')
+  const head = tip.locator('header').first()
+  const hb = (await head.boundingBox())!
+  const before = (await tip.boundingBox())!
+  await overlay.page.mouse.move(hb.x + 20, hb.y + hb.height / 2)
+  await overlay.page.mouse.down()
+  await overlay.page.mouse.move(hb.x + 80, hb.y + hb.height / 2 + 10, { steps: 4 })
+  await overlay.page.mouse.move(hb.x + 220, hb.y + hb.height / 2 + 140, { steps: 6 })
+  await overlay.page.mouse.up()
+  await overlay.page.keyboard.up('Alt')
+  const kept = overlay.page.locator('[data-tip-parked]')
+  await expect(kept).toHaveCount(1)
+  await expect(kept).toContainText(has)
+  const after = (await kept.boundingBox())!
+  // It moved with the pointer, and letting go of Alt kept it.
+  expect(Math.abs(after.x - before.x - 200)).toBeLessThan(6)
+  expect(Math.abs(after.y - before.y - 140)).toBeLessThan(6)
+  await expect(kept.locator('[data-tip="pin-hint"]')).toContainText('Drag the name to move')
+  await overlay.snap(`${game} kept tooltip after a drag`)
+
+  // Dragging the kept one again moves it.
+  const kh = (await kept.locator('header').first().boundingBox())!
+  await overlay.page.mouse.move(kh.x + 20, kh.y + kh.height / 2)
+  await overlay.page.mouse.down()
+  await overlay.page.mouse.move(kh.x - 30, kh.y + kh.height / 2 + 40, { steps: 5 })
+  await overlay.page.mouse.up()
+  const moved = (await kept.boundingBox())!
+  expect(Math.abs(moved.x - after.x + 50)).toBeLessThan(6)
+
+  // Hovering another row still opens the live tooltip, and the kept one stays.
+  await hoverTip(overlay, panel, box, query, other)
+  await expect(kept).toHaveCount(1)
+  // Esc while pointing at it closes it.
+  const kb = (await kept.boundingBox())!
+  await overlay.page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height - 8)
+  await overlay.page.keyboard.press('Escape')
+  await expect(kept).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+}
+
+test('PoE 1: a pinned tooltip drags by its name and stays; Esc closes it', async ({ overlay }) => {
+  await dragKeeps(overlay, 'poe1', 'orb', 'Orb of Alchemy', 'Divine Orb')
+})
+
+test('PoE 2: a pinned tooltip drags by its name and stays; Esc closes it', async ({ overlay }) => {
+  await dragKeeps(overlay, 'poe2', 'orb', 'Orb of Alchemy', 'Orb of Annulment')
+})
+
+// Each gear-group row: the tags' centres line up, and so do the texts' left edges.
+async function tableRows (tip: Locator) {
+  const rows = tip.locator('[data-tip-slot-row]')
+  expect(await rows.count()).toBeGreaterThan(2)
+  return rows.evaluateAll(els => els.map(r => {
+    const tags = r.querySelector('[data-tip-tags]')!.getBoundingClientRect()
+    const text = (r.lastElementChild as HTMLElement).getBoundingClientRect()
+    return { tagMid: tags.left + tags.width / 2, textLeft: text.left, align: getComputedStyle(r.lastElementChild!).textAlign }
+  }))
+}
+function aligned (rows: Array<{ tagMid: number, textLeft: number, align: string }>) {
+  for (const r of rows) {
+    expect(Math.abs(r.tagMid - rows[0].tagMid)).toBeLessThan(1.5)
+    expect(Math.abs(r.textLeft - rows[0].textLeft)).toBeLessThan(1.5)
+    expect(r.align).toBe('left')
+  }
+}
+
+test('PoE 2: an essence lines its gear groups up as a table', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe2')
+  const tip = await itemTip(overlay, panel, box, 'essence of hysteria', 'Essence of Hysteria', 'Removes a random modifier')
+  aligned(await tableRows(tip))
+  await test.info().attach('poe2 essence of hysteria', { body: await tip.screenshot(), contentType: 'image/png' })
+  expect(overlay.errors).toEqual([])
+})
+
+test('PoE 1: an essence lines its gear groups up as a table', async ({ overlay }) => {
+  const { panel, box } = await palette(overlay, 'poe1')
+  const tip = await itemTip(overlay, panel, box, 'deafening essence of greed', 'Deafening Essence of Greed', 'Forces one of these')
+  aligned(await tableRows(tip))
+  await test.info().attach('poe1 deafening essence of greed', { body: await tip.screenshot(), contentType: 'image/png' })
+  expect(overlay.errors).toEqual([])
+})

@@ -1,9 +1,10 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned }]" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging }]" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
-      <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="closeTip">×</button>
-      <header :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
+      <button v-if="tipPinned" type="button" :class="$style.close" title="Close" aria-label="Close" data-tip-close @click="parked ? unparkTip(parked.id) : closeTip()">×</button>
+      <!-- Pinned, its header drags it: it then stays where it's dropped (parkTip). -->
+      <header :title="tipPinned && !parked ? 'Drag to keep it on screen' : undefined" @mousedown="onHeadDown" :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon" :data-skill-icon="skillHead || undefined">
         <span v-if="poe2 && lookup?.model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
@@ -205,15 +206,18 @@
         </footer>
       </template>
       <!-- Alt pins it, as the game's Alt "Inspect": then its keywords open and its tabs click. -->
-      <footer v-if="hasKeywords || tipPinned || lookup?.model.tabs" :class="$style.keyLine" data-tip="pin-hint">
-        <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go to close' : 'Hold to Inspect' }}</span>
+      <footer v-if="parked" :class="$style.keyLine" data-tip="pin-hint">
+        <span>Drag the name to move · point at it and</span><WKbd keys="Esc" /><span>to close</span>
+      </footer>
+      <footer v-else-if="hasKeywords || tipPinned || lookup?.model.tabs" :class="$style.keyLine" data-tip="pin-hint">
+        <WKbd keys="Alt" /><span>{{ tipPinned ? 'Let go to close · drag the name to keep it' : 'Hold to Inspect' }}</span>
       </footer>
       <!-- The right-click menu, until it's been used (shared/hints.ts). -->
-      <footer v-if="menuHint.show.value" :class="$style.keyLine" data-tip="menu-hint">
+      <footer v-if="menuHint.show.value && !parked" :class="$style.keyLine" data-tip="menu-hint">
         <WKbd keys="Right-click" /><span>wiki, trade, copy, price check</span>
       </footer>
     </div>
-    <KeywordTips v-if="keywordStack.length" :zoom="tip ? scale() : 1" />
+    <KeywordTips v-if="!parked && keywordStack.length" :zoom="tip ? scale() : 1" />
   </Teleport>
 </template>
 
@@ -221,7 +225,7 @@
 // Item and gem tooltips in the game's style, beside what's hovered. Sits on
 // the page rather than in the panel, so the panel's edges don't clip it.
 // Mounted once in the overlay.
-import { computed, defineAsyncComponent, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, useCssModule, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, nextTick, provide, onMounted, onUnmounted, ref, shallowRef, useCssModule, watch } from 'vue'
 import { usePoeninja } from '@/web/background/Prices'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import SocketDots from '../../pob-builds/SocketDots.vue'
@@ -237,7 +241,8 @@ import WPrice from '../WPrice.vue'
 import { agoPhrase, bulkPerDivine, formatAmount } from '../format'
 import { exaltChaos } from '../small-unit'
 import WSpark from '../WSpark.vue'
-import { altHeld, closeTip, hideTip, hideTipOnScroll, pinTip, tip, tipPinned } from './tooltip'
+import { altHeld, closeTip, hideTip, hideTipOnScroll, moveParked, parkTip, parkedTips, pinTip, raiseParked, tip as liveTip, tipPinned as livePinned, unparkTip } from './tooltip'
+import type { ParkedTip } from './tooltip'
 import KwText from './KwText.vue'
 import KeywordTips from './KeywordTips.vue'
 import { keywords, loadKeywords } from './keywords'
@@ -263,9 +268,25 @@ import type { ModLine } from '../../price-insight/listing-tip-detail'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { GemTip, LookupTip, ModTip, PassiveTip, SwapTip } from './tooltip'
 
+const props = defineProps<{
+  // A tooltip dragged off its row (tooltip.ts parkTip): drawn where it was
+  // dropped. Without it, this is the overlay's one live tooltip.
+  parked?: ParkedTip
+}>()
+const tip = computed(() => props.parked ? props.parked.entry : liveTip.value)
+const tipPinned = computed(() => !!props.parked || livePinned.value)
+// A kept one's keywords open with Alt as a pinned one's do (KwText.vue).
+provide('tipKept', !!props.parked)
+// The newest-raised kept one on top, all under the live tooltip.
+const parkedZ = computed(() => {
+  const id = props.parked?.id
+  if (id == null) return {}
+  return { zIndex: String(900 + parkedTips.value.findIndex(p => p.id === id)) }
+})
+
 const $style = useCssModule()
 const el = ref<HTMLElement | null>(null)
-const placed = shallowRef<{ left: number, top: number } | null>(null)
+const placed = shallowRef<{ left: number, top: number } | null>(props.parked?.at ?? null)
 
 // The key line: 20 overlay opens, or until an item's been right-clicked.
 const menuHint = useHint(ITEM_MENU_HINT, { shows: 20, slot: false, when: () => tip.value?.menu === true })
@@ -441,7 +462,7 @@ const EDGE = 8
 // A tooltip from a window at a big Size (the instant card at 150% is 2.1x) can
 // be taller than the screen: it shrinks to fit, never below 100%, so it can't
 // run off the bottom where nothing scrolls it.
-const fit = shallowRef(1)
+const fit = shallowRef(props.parked?.fit ?? 1)
 // Re-fits in a row: text can wrap differently at another zoom, so the sizes
 // may never settle. A few is enough (one, and one more after its content
 // loads); each new tip starts again.
@@ -519,6 +540,7 @@ function onPointer (e: MouseEvent) {
 }
 
 watch(tip, async (t) => {
+  if (props.parked) return
   if (t) loadKeywords()
   placed.value = null
   fit.value = 1
@@ -551,7 +573,79 @@ const pos = computed(() => {
 // the overlay mid-hover would leave it over the game. A scroll moves the row
 // away from under it.
 const wm = inject<WidgetManager | undefined>('wm', undefined)
-watch(() => wm?.active.value, closeTip)
+watch(() => wm?.active.value, () => { if (!props.parked) closeTip() })
+// A kept one hides with the overlay and is back when it opens again.
+const shown = computed(() => !props.parked || wm?.active.value !== false)
+
+// ---- dragging a pinned one ----
+
+// A press on a pinned tooltip's name: past a few pixels, the live one leaves
+// a kept copy there (parkTip) that goes on following the pointer; a kept one
+// just moves.
+const DRAG_PX = 4
+const dragging = shallowRef(false)
+let stopDrag: (() => void) | null = null
+function clampAt (at: { left: number, top: number }) {
+  const r = el.value?.getBoundingClientRect()
+  const s = scale()
+  if (!r) return at
+  return {
+    left: Math.max(EDGE / s, Math.min(at.left, (window.innerWidth - Math.min(r.width, 80)) / s)),
+    top: Math.max(EDGE / s, Math.min(at.top, (window.innerHeight - 30) / s))
+  }
+}
+function follow (x0: number, y0: number, from: { left: number, top: number }) {
+  stopDrag?.()
+  const s = scale()
+  const id = props.parked?.id
+  dragging.value = true
+  const move = (e: MouseEvent) => {
+    // The button came up where we never heard it (the overlay lost focus).
+    if (!(e.buttons & 1)) { up(); return }
+    placed.value = clampAt({ left: from.left + (e.clientX - x0) / s, top: from.top + (e.clientY - y0) / s })
+  }
+  const up = () => { stopDrag?.(); if (id != null && placed.value) moveParked(id, placed.value) }
+  window.addEventListener('mousemove', move, true)
+  window.addEventListener('mouseup', up, true)
+  stopDrag = () => {
+    window.removeEventListener('mousemove', move, true)
+    window.removeEventListener('mouseup', up, true)
+    dragging.value = false
+    stopDrag = null
+  }
+}
+function onHeadDown (e: MouseEvent) {
+  if (e.button !== 0 || !tipPinned.value || !placed.value) return
+  if ((e.target as Element | null)?.closest?.('button, a, [data-item-tip]')) return
+  e.preventDefault()
+  const from = { ...placed.value }
+  if (props.parked) {
+    raiseParked(props.parked.id)
+    follow(e.clientX, e.clientY, from)
+    return
+  }
+  const entry = tip.value
+  if (!entry) return
+  stopDrag?.()
+  const x0 = e.clientX
+  const y0 = e.clientY
+  const move = (ev: MouseEvent) => {
+    // Alt let go first (it closed, nothing to keep), or the button came up unheard.
+    if (!livePinned.value || !(ev.buttons & 1)) { stopDrag?.(); return }
+    if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_PX) return
+    stopDrag?.()
+    parkTip(entry, from, fit.value, { x: x0, y: y0 })
+    closeTip()
+  }
+  const up = () => stopDrag?.()
+  window.addEventListener('mousemove', move, true)
+  window.addEventListener('mouseup', up, true)
+  stopDrag = () => {
+    window.removeEventListener('mousemove', move, true)
+    window.removeEventListener('mouseup', up, true)
+    stopDrag = null
+  }
+}
 // Let go: the keyword tooltips go too, but for those Alt+click kept.
 watch(tipPinned, (on) => { if (!on) closeUnheld() })
 
@@ -578,16 +672,25 @@ function onKey (e: KeyboardEvent) {
     e.preventDefault()
     altHeld.value = true
     if (!e.repeat && tip.value && !tipPinned.value) pinTip(true)
-  } else if (e.key === 'Escape' && tipPinned.value) {
+  } else if (e.key === 'Escape' && livePinned.value) {
     e.preventDefault()
     e.stopPropagation()
     closeTip()
+  } else if (e.key === 'Escape' && parkedTips.value.length) {
+    // Only the kept one under the pointer: Esc elsewhere stays the app's.
+    const p = pointer.value
+    const over = p ? document.elementFromPoint(p.x, p.y)?.closest?.('[data-tip-parked]') : null
+    if (!over) return
+    e.preventDefault()
+    e.stopPropagation()
+    unparkTip(Number(over.getAttribute('data-tip-parked')))
   }
 }
 function onKeyUp (e: KeyboardEvent) {
   if (e.key !== 'Alt') return
   altHeld.value = false
-  if (!tipPinned.value) return
+  // Keywords opened from a kept tooltip go with Alt too (but for Alt+clicked ones).
+  if (!tipPinned.value) { closeUnheld(); return }
   pinTip(false)
   const t = tip.value
   const p = pointer.value
@@ -596,6 +699,7 @@ function onKeyUp (e: KeyboardEvent) {
 }
 function onBlurAll () {
   altHeld.value = false
+  stopDrag?.()
   closeTip()
 }
 // A press outside it and its keyword tooltips lets a pinned one go.
@@ -606,6 +710,13 @@ function onPress (e: MouseEvent) {
   closeTip()
 }
 onMounted(() => {
+  if (props.parked) {
+    // Just dragged off its row: it goes on following the pointer.
+    const d = props.parked.drag
+    if (d) follow(d.x, d.y, props.parked.at)
+    window.addEventListener('blur', onKeptBlur)
+    return
+  }
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', onKeyUp, true)
   window.addEventListener('mousedown', onPress, true)
@@ -616,7 +727,12 @@ onMounted(() => {
   window.addEventListener('blur', onBlurAll)
   window.addEventListener('scroll', hideTipOnScroll, true)
 })
+function onKeptBlur () { stopDrag?.() }
 onUnmounted(() => {
+  window.removeEventListener('blur', onKeptBlur)
+  stopDrag?.()
+  sized.disconnect()
+  if (props.parked) return
   window.removeEventListener('keydown', onKey, true)
   window.removeEventListener('keyup', onKeyUp, true)
   window.removeEventListener('mousedown', onPress, true)
@@ -653,6 +769,11 @@ onUnmounted(() => {
 }
 /* Pinned (Alt): takes the mouse so its keywords open, and says so with a brighter edge. */
 .pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
+/* Its name drags it (onHeadDown). */
+.pinned .head { cursor: grab; }
+.dragging, .dragging .head { cursor: grabbing; user-select: none; }
+/* Kept on screen: under the live tooltip, which opens over it. */
+.parked { z-index: 999; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(var(--tip-rgb), 0.25); }
 /* Closes a kept tooltip: a small round button in its top right corner. */
 .close {
   position: absolute;

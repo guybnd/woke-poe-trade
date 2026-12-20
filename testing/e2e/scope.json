@@ -1304,6 +1304,14 @@
    "renderer/src/web/woke/ui/item-words.css",
    "renderer/src/web/woke/ui/tooltip/"
   ],
+  "tooltip-drag.spec.ts": [
+   "renderer/public/data/poe2/base-drops.json",
+   "renderer/public/data/poe2/item-text.json",
+   "renderer/public/data/tips/essences.json",
+   "renderer/src/web/woke/WokeOverlay.vue",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
   "tooltip-inspect.spec.ts": [
    "renderer/public/data/poe2/gem-levels.json",
    "renderer/public/data/poe2/keywords.json",
