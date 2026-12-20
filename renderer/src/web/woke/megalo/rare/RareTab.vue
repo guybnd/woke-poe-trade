@@ -413,7 +413,7 @@ function saveName (): string {
 .row:not(.on) .fx { opacity: 0.78; }
 .fx.desecrated { color: var(--w-mod-desecrated); }
 .fx.instilled { color: var(--w-mod-crafted); }
-.src { font-size: 0.75em; margin-left: 0.4em; opacity: 0.8; }
+.src { font-size: var(--w-fs-xs); margin-left: 0.4em; opacity: 0.8; }
 .gemCell { text-align: center; width: 1.6rem; }
 .gem { display: inline-block; width: 7px; height: 7px; transform: rotate(45deg); }
 .minw { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; height: var(--w-ctl-h); background: var(--w-well); border: 1px solid var(--w-well-line); color: var(--w-dim); }
