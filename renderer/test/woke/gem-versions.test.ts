@@ -9,6 +9,7 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { gemForms, listVersions, parseVariant, versionFilters, type GemVersion } from '@/web/woke/gem-versions/versions'
+import { versionRange, versionRows } from '@/web/woke/gem-versions/table'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
 vi.mock('@/web/Config', () => ({
@@ -121,5 +122,47 @@ describe('gem versions', () => {
     const namedVaal = { ...plain, searchExact: { baseType: 'Vaal Righteous Fire', baseTypeTrade: 'Vaal Righteous Fire' } }
     expect(versionFilters(namedVaal, v(false), forms, false).searchExact).toEqual({ baseType: 'Righteous Fire', baseTypeTrade: 'Righteous Fire' })
     expect(versionFilters(namedVaal, v(true), forms, false).searchExact).toEqual(namedVaal.searchExact)
+  })
+})
+
+// The folded line's range bar and the table's marks (Guy's pick A, 2026-12-20).
+describe('gem versions range and rows', () => {
+  const own = { vaal: false, level: 21, quality: 20, corrupted: true }
+
+  it('spans the cheapest to the dearest version, with your gem on a log scale', () => {
+    const r = versionRange(listVersions(ROWS, [], own))!
+    expect(r.low).toBe(3)
+    expect(r.high).toBe(155)
+    expect(r.own).toBe(90)
+    // 90c between 3c and 155c: log puts it at about 86%, not linear's 57%.
+    expect(r.at).toBeCloseTo(Math.log(30) / Math.log(155 / 3), 5)
+  })
+
+  it('has no tick when your gem has no price, and a middle tick when every version costs the same', () => {
+    const none = versionRange(listVersions(ROWS, [], { vaal: false, level: 2, quality: 0, corrupted: false }))!
+    expect(none.own).toBeNull()
+    expect(none.at).toBeNull()
+    const flat = versionRange(listVersions([{ name: 'X', variant: '1', chaos: 5 }, { name: 'X', variant: '20', chaos: 5 }], [], { vaal: false, level: 1, quality: 0, corrupted: false }))!
+    expect(flat.at).toBe(0.5)
+    expect(versionRange([])).toBeNull()
+  })
+
+  it('marks your row and leaves the other rows their difference', () => {
+    const rows = versionRows(listVersions(ROWS, [], own))
+    const mine = rows.find(r => r.level === 21 && r.quality === 20)!
+    expect(mine.own).toBe(true)
+    expect(rows.filter(r => r.own)).toHaveLength(1)
+    expect(rows.find(r => r.level === 21 && r.quality === 23)!.delta).toBe(155 - 90)
+    expect(rows.find(r => r.level === 1 && r.quality === 0)!.delta).toBe(3 - 90)
+  })
+
+  // PoE 2's gems version by level only (no quality, no Vaal form): the same range and rows.
+  it('works for a PoE 2 gem priced by level', () => {
+    const poe2 = [{ name: 'Lightning Arrow', variant: '1', chaos: 2 }, { name: 'Lightning Arrow', variant: '19', chaos: 40 }, { name: 'Lightning Arrow', variant: '20', chaos: 300 }]
+    const list = listVersions(poe2, [], { vaal: false, level: 19, quality: 0, corrupted: false })
+    const r = versionRange(list)!
+    expect([r.low, r.high, r.own]).toEqual([2, 300, 40])
+    expect(r.at! > 0 && r.at! < 1).toBe(true)
+    expect(versionRows(list).map(x => x.own)).toEqual([false, true, false])
   })
 })

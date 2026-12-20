@@ -1,25 +1,27 @@
 <template>
   <div ref="root" class="flex flex-col gap-2" data-map-history>
-    <WBanner v-if="readError || store.mapsError.value">Couldn't read your map history: {{ readError || store.mapsError.value }}</WBanner>
-    <WEmpty v-else-if="!on" :art="{ mechanic: 'map' }">
-      Turn on Session story (Settings › Sessions) to keep a history of every map you run.
-    </WEmpty>
-    <WSkeleton v-else-if="loading" :rows="4" />
-    <WEmpty v-else-if="!inView.length" :art="{ mechanic: 'map' }">
-      Maps show here as you run them. They're read from the game's log.
-    </WEmpty>
+    <GhostRows v-if="readError" shape="maps" state="error" line="Couldn't read" retry
+      :tip="errTip(`Couldn't read your map history: ${readError}`)" @retry="read" />
+    <GhostRows v-else-if="store.mapsError.value" shape="maps" state="error" line="Couldn't read"
+      :tip="errTip(`Couldn't read your recent maps: ${store.mapsError.value}`)" retry @retry="store.retryMaps()" />
+    <GhostRows v-else-if="!on" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Session story off"
+      tip="Turn on Session story (Settings › Sessions) to keep a history of every map you run." />
+    <GhostRows v-else-if="loading" shape="maps" state="loading" :rows="4" />
+    <GhostRows v-else-if="!inView.length" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Run a map"
+      tip="Maps show here as you run them. They're read from the game's log." />
     <template v-else>
-      <!-- The range in words, so it isn't read as tonight's figures above. -->
-      <div class="flex flex-wrap items-center gap-x-3">
-      <div class="w-num" data-history-summary>
-        <b>{{ mapCount }}</b> <span class="w-dim">{{ mapCount === 1 ? 'map' : 'maps' }} {{ rangeText }}</span>
-        <template v-if="counted.length"><span class="w-dim"> · avg</span> <b>{{ formatClock(avgMs) }}</b></template>
-        <span class="w-dim"> · </span><b>{{ deaths }}</b> <span class="w-dim">{{ deaths === 1 ? 'death' : 'deaths' }}</span>
-        <template v-if="diedIn"><span class="w-dim"> in</span> <b>{{ diedIn }}</b> <span class="w-dim">{{ diedIn === 1 ? 'map' : 'maps' }}</span></template>
-        <template v-if="skippedCount"><span class="w-dim"> · {{ skippedCount }} {{ skippedCount === 1 ? 'vault' : 'vaults' }} not counted</span></template>
-      </div>
+      <!-- Four fixed cells (Guy's pick a2 A); the range is the switch above, named in the Maps tip. -->
+      <div class="flex items-center gap-2">
+        <div :class="$style.cells" class="w-num" data-history-summary>
+          <div data-cell="maps" :title="`Maps ${rangeText}`"><span :class="$style.k">Maps</span><b>{{ mapCount }}</b></div>
+          <div data-cell="avg" title="Average map time; quick looks under 30 s left out"><span :class="$style.k">Avg map</span><b>{{ counted.length ? formatClock(avgMs) : '—' }}</b></div>
+          <div data-cell="deaths" :title="diedIn ? `${deaths} ${deaths === 1 ? 'death' : 'deaths'} in ${diedIn} ${diedIn === 1 ? 'map' : 'maps'}` : 'No deaths'">
+            <span :class="$style.k">Deaths</span><span><b :class="{ 'w-down': deaths }">{{ deaths }}</b><span v-if="diedIn" class="w-dim text-xs"> in {{ diedIn }}</span></span>
+          </div>
+          <div data-cell="vaults" title="Vaults and other side areas are never counted. Filter › Also list vaults shows them."><span :class="$style.k">Vaults</span><b class="w-dim">{{ vaultCount ? `${vaultCount} out` : '—' }}</b></div>
+        </div>
         <!-- Filters behind one button: the mechanics met, maps with a death, and vaults. -->
-        <WButton variant="ghost" size="sm" class="ml-auto" :class="{ 'w-accent': filter || showSkipped }" data-history-filter
+        <WButton variant="ghost" size="sm" class="ml-auto flex-none" :class="{ 'w-accent': filter || showSkipped }" data-history-filter
           @click="filterMenu">{{ filterLabel }} ▾</WButton>
       </div>
       <div v-if="notSaved" class="text-xs w-dim" data-history-not-saved>
@@ -38,8 +40,9 @@
             </span>
           </button>
           <!-- The character, at the top of a day and when you switch. -->
+          <!-- How the character is read lives in its tip (pick a2 A), not a foot note. -->
           <div v-else-if="line.kind === 'char'" :class="$style.char" class="text-xs w-num" data-history-char
-            @mouseenter="tip($event, line.className ? `${line.char}, ${line.className}` : line.char)" @mouseleave="untip">
+            :title="`${line.className ? `${line.char}, ${line.className}` : line.char}\nRead from the last level-up the log saw, so a switch shows from its first level-up.`">
             {{ line.char }}<template v-if="line.level != null"> · Level {{ line.level }}</template>
           </div>
           <!-- A Net worth stash read: what came in since the read before. PoE 2: what sold since the row before. -->
@@ -53,15 +56,18 @@
             <span class="w-dim w-num">{{ clockTime(line.map.enteredAt) }}</span>
             <span class="w-trunc" :class="{ 'w-dim': skippedRow(line.map) }">{{ line.map.name }} <span class="w-dim">{{ skippedRow(line.map) ? 'not counted' : tierText(line.map.areaLevel, line.map.name) }}</span><span v-for="n in line.map.npcs" :key="n" :class="$style.mech" data-history-mech><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span><span v-if="line.map.levelsGained" :class="$style.mech" class="w-accent">+{{ line.map.levelsGained }} {{ line.map.levelsGained === 1 ? 'level' : 'levels' }}</span></span>
             <!-- Deaths keep their own column, so the times stay lined up. -->
-            <span class="text-right w-num w-down">{{ line.map.deaths ? `✕${line.map.deaths}` : '' }}</span>
-            <span class="text-right w-num">{{ formatClock(line.map.mapMs) }}</span>
+            <span class="text-right w-num w-down" data-history-deaths><template v-if="line.map.deaths"><i class="fas fa-skull" :class="$style.skull" aria-label="Deaths" /> {{ line.map.deaths }}</template></span>
+            <!-- Pick a3 A: green when faster than your usual for this map, amber when slower, a hairline from the usual (the tick) to this run. -->
+            <span :class="$style.pace" :data-pace="paceOf(line.map)?.tone">
+              <span class="w-num" :class="paceTone(paceOf(line.map))">{{ formatClock(line.map.mapMs) }}</span>
+              <s v-if="paceOf(line.map)" :class="$style.track" aria-hidden="true"><i :class="$style[paceOf(line.map)!.tone]" :style="{ left: `${paceOf(line.map)!.left}%`, width: `${paceOf(line.map)!.width}%` }" /><u /></s>
+            </span>
           </div>
         </template>
         <button v-if="drawn.more" type="button" class="w-accent text-xs pt-1" @click="limit += PAGE">
           Show more ({{ drawn.more }} older)
         </button>
       </div>
-      <div class="text-xs w-faint">The character is the last one the log saw level up, so a character switch shows from its first level-up. Kills, XP and loot aren't in the log.</div>
     </template>
   </div>
 </template>
@@ -70,7 +76,9 @@
 import { computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { saveConfig } from '@/web/Config'
-import { WBanner, WButton, WEmpty, WIcon, WSkeleton, openMenu, vItemTip } from '../ui'
+import { WButton, WIcon, openMenu, vItemTip } from '../ui'
+import GhostRows from './GhostRows.vue'
+import { compareMap } from './chip'
 import { logMechanic } from '../ui/game-icons'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { hideHelp, showHelp } from '../ui/help-tip'
@@ -81,8 +89,8 @@ import { isWidgetTypeOn } from '../modules'
 import { runIsItem, runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
-import { clockTime, dayLabel, dayStart, openIndex, withDays } from './history-days'
-import type { DayLine, HistoryLine } from './history-days'
+import { clockTime, dayLabel, dayStart, mapPace, openIndex, withDays, errTip } from './history-days'
+import type { DayLine, HistoryLine, MapPace } from './history-days'
 import { stashGains } from '../shared/stash-gains'
 import type { StashGain } from '../shared/stash-gain'
 import { isSkippedArea } from '../shared/skip-areas'
@@ -113,8 +121,10 @@ const all = shallowRef<MapRecord[]>([])
 const loading = shallowRef(false)
 const readError = shallowRef('')
 let readId = 0
-watch(() => [props.range, on.value] as const, async ([range]) => {
+// Also Try again after a failed read.
+async function read () {
   if (!on.value) return
+  const range = props.range
   const id = ++readId
   loading.value = true
   try {
@@ -130,7 +140,8 @@ watch(() => [props.range, on.value] as const, async ([range]) => {
   } finally {
     if (id === readId) loading.value = false
   }
-}, { immediate: true })
+}
+watch(() => [props.range, on.value] as const, read, { immediate: true })
 // A map finished while the tab is open: add it, without reading every day again.
 watch(() => store.lastSaved.value, (rec) => {
   // The newest saved copy already holds any earlier visit to the same map.
@@ -184,7 +195,8 @@ function filterMenu (e: MouseEvent) {
 }
 const list = computed(() => (showSkipped.value ? inView.value : maps.value).filter(matches))
 const mapCount = computed(() => maps.value.length)
-const skippedCount = computed(() => showSkipped.value ? inView.value.length - maps.value.length : 0)
+// Vaults and other skipped areas in the range: never counted, listed on request.
+const vaultCount = computed(() => inView.value.length - maps.value.length)
 const PAGE = 100
 const limit = shallowRef(PAGE)
 // Net worth's stash reads in the same range, as their own rows between maps.
@@ -229,7 +241,7 @@ function dayMoney (d: DayLine): string {
 }
 const lines = computed(() => drawn.value.lines)
 const lineKey = (l: HistoryLine) => l.kind === 'day' || l.kind === 'char' ? l.key : `${l.kind}:${l.at}`
-const RANGE_TEXT: Record<AnalyticsRange, string> = { '7d': 'in 7 days', 'league': 'this league', 'all': 'in all leagues' }
+const RANGE_TEXT: Record<AnalyticsRange, string> = { '7d': 'in the last 7 days', 'league': 'this league', 'all': 'in all leagues' }
 // PoE 2: the sales rows are this league's only (see analytics/poe2/sales-income.ts).
 const rangeText = computed(() => props.range === 'all' && sales.value ? 'in all leagues, sales from this league' : RANGE_TEXT[props.range])
 // The strip and the log stamp a map with the same log line's time.
@@ -268,6 +280,28 @@ const counted = computed(() => maps.value.filter(m => m.mapMs > 30_000))
 const avgMs = computed(() => counted.value.reduce((s, m) => s + m.mapMs, 0) / Math.max(1, counted.value.length))
 const deaths = computed(() => maps.value.reduce((s, m) => s + m.deaths, 0))
 const diedIn = computed(() => maps.value.filter(m => m.deaths > 0).length)
+// Each drawn map against your usual time for it: the same comparison as the
+// map toast and the Glance bar (chip.ts compareMap: the hour's runs of this
+// map, else your last few maps). Only the maps on screen are worked out.
+const PACE_LOOKBACK = 120
+const paces = computed(() => {
+  const at = new Map(all.value.map((m, i) => [m.key, i]))
+  const out = new Map<string, MapPace | null>()
+  for (const l of lines.value) {
+    if (l.kind !== 'map' || skippedRow(l.map)) continue
+    const i = at.get(l.map.key)
+    const older = i != null ? all.value.slice(i + 1, i + 1 + PACE_LOOKBACK) : all.value.filter(m => m.enteredAt < l.map.enteredAt).slice(0, PACE_LOOKBACK)
+    const cmp = compareMap(l.map, older)
+    out.set(l.map.key, mapPace(l.map.mapMs, cmp.hourAvg ?? cmp.usual))
+  }
+  return out
+})
+const paceOf = (m: MapRecord): MapPace | null => paces.value.get(m.key) ?? null
+const paceTone = (p: MapPace | null) => p?.tone === 'fast' ? 'w-up' : p?.tone === 'slow' ? 'w-warn' : ''
+function paceText (p: MapPace): string {
+  if (p.tone === 'even') return `Usual ${formatClock(p.usualMs)}, about the same`
+  return `Usual ${formatClock(p.usualMs)}, ${formatClock(Math.abs(p.diffMs))} ${p.diffMs < 0 ? 'faster' : 'slower'}`
+}
 // The map's tooltip ("Fortress Map", or a unique map by its own name), with
 // the run under it. A vault or other area that isn't counted shows just its
 // name and the run.
@@ -275,6 +309,7 @@ function mapTip (m: MapRecord): ItemTipRef {
   const item = runItemName(m)
   const run = [
     `Entered ${clockTime(m.enteredAt)} · ${formatClock(m.mapMs)} ${skippedRow(m) ? 'inside' : 'in the map'}${m.deaths ? ` · ${m.deaths} ${m.deaths === 1 ? 'death' : 'deaths'}` : ''}`,
+    ...(paceOf(m) ? [paceText(paceOf(m)!)] : []),
     ...(m.char ? [`${m.char}${m.className ? `, ${m.className}` : ''}${m.charLevel != null ? `, level ${m.levelsGained ? `${m.charLevel} → ${m.charLevel + m.levelsGained}` : m.charLevel}` : ''}`] : []),
     ...(m.npcs.length ? [`Met ${m.npcs.join(', ')}`] : [])
   ].join('\n')
@@ -311,6 +346,20 @@ onUnmounted(untip)
   align-items: baseline;
 }
 .mapRow { cursor: pointer; }
+/* Four fixed summary cells (pick a2 A). */
+.cells { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); }
+.cells > div { display: flex; flex-direction: column; padding: 3px 8px; white-space: nowrap; overflow: hidden; }
+.cells > div + div { border-left: 1px solid var(--w-line-soft); }
+.k { font-size: var(--w-fs-xs); color: var(--w-dim); }
+/* The map time over a hairline pace bar (pick a3 A). */
+.pace { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.track { position: relative; display: block; width: 100%; max-width: 40px; height: 2px; background: var(--w-line); text-decoration: none; margin-bottom: 2px; }
+.track i { position: absolute; top: 0; bottom: 0; }
+.track u { position: absolute; left: 50%; top: -2px; width: 1px; height: 6px; background: var(--w-dim); }
+.fast { background: var(--w-up); }
+.slow { background: var(--w-warn); }
+.even { background: var(--w-dim); }
+.skull { font-size: 0.8em; }
 .sel { box-shadow: inset 2px 0 0 var(--w-accent); background: var(--w-accent-soft); }
 .day {
   display: flex;

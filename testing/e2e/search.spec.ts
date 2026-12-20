@@ -614,7 +614,7 @@ test('the palette resizes from its corner, adding room, and keeps its size', asy
   await expect(palette.getByRole('textbox', { name: 'Search', exact: true })).toBeVisible()
   const before = (await panel.boundingBox())!
   const font = await palette.locator('[data-search-palette]').evaluate(el => getComputedStyle(el).fontSize)
-  const grip = panel.locator('[title^="Drag to resize"]').last()
+  const grip = panel.locator('[title="Resize"]').last()
   const g = (await grip.boundingBox())!
   const page = overlay.page
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)

@@ -57,6 +57,16 @@ export interface DockItemProps {
   // A count of new things (offers, hits). When it goes up, a dismissed icon
   // comes back, unless it was dismissed for good.
   wake?: number
+  // A button in the card's head beside the pin (What's new's Dismiss all).
+  headAction?: DockHeadAction | null
+}
+
+export interface DockHeadAction {
+  label: string
+  icon: string
+  action: () => void
+  // A hook for tests (data-<attr>).
+  attr?: string
 }
 
 export interface DockMenuAction {

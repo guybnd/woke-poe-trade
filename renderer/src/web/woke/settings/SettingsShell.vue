@@ -3,7 +3,10 @@
     <header :class="$style.bar">
       <span :class="$style.title">Settings</span>
       <span :class="$style.barEnd">
-        <span class="w-dim" :class="$style.small">Changes save as you go</span>
+        <!-- Undo for this visit's changes (settings polish pick A): no note over the page. -->
+        <w-button size="sm" icon="fas fa-undo" :disabled="!undoStack.length" data-settings-undo
+          :title="undoStack.length ? `Undo ${undoStack[undoStack.length - 1].label} (Ctrl + Z)` : 'Changes save as you go. Nothing to undo yet.'"
+          @click="undo">Undo</w-button>
         <w-kbd keys="Esc" />
         <button type="button" class="w-icon-btn" title="Close" @click="close"><i class="fas fa-times" /></button>
       </span>
@@ -14,7 +17,8 @@
         <label class="w-search" :class="[$style.search, { [$style.searchOn]: query }]">
           <i class="fas fa-search" />
           <input ref="searchEl" v-model="query" placeholder="Search settings" spellcheck="false"
-            @keydown.enter.prevent="results[0] && go(results[0])" @keydown.esc.stop.prevent="query = ''">
+            @keydown.enter.prevent="results[lit] && go(results[lit])" @keydown.esc.stop.prevent="query = ''"
+            @keydown.down.prevent="moveLit(1)" @keydown.up.prevent="moveLit(-1)">
           <w-kbd v-if="!query" keys="Ctrl + F" />
           <button v-else type="button" class="w-icon-btn" title="Clear" @click="query = ''"><i class="fas fa-times" /></button>
         </label>
@@ -22,26 +26,41 @@
           <div class="w-category" :class="$style.group">{{ g.label }}</div>
           <template v-for="item in g.items" :key="item.page.id">
             <div v-if="item.sub" :class="$style.sub">{{ item.sub }}</div>
-            <div :class="[$style.item, { [$style.active]: item.page.id === pageId, [$style.dim]: item.off }]" :title="item.off ? `${item.page.name} is off. Its page turns it on.` : undefined"
+            <div :class="[$style.item, { [$style.active]: item.page.id === pageId, [$style.dim]: item.off }]" :title="item.off ? `${item.page.name} is off` : undefined"
               role="button" tabindex="0" @click="open(item.page.id)" @keydown.enter="open(item.page.id)">
               <span :class="$style.icon"><w-icon :src="item.page.icon.art ?? undefined" :item="item.page.icon.item" :fallback="item.page.icon.fa" size="md" /></span>
               <span :class="$style.name">{{ item.page.name }}</span>
               <span v-if="item.page.id === 'hotkeys' && hotkeyProblems" :class="$style.badge" :title="`${hotkeyProblems} hotkey problem${hotkeyProblems > 1 ? 's' : ''}`">{{ hotkeyProblems }}</span>
+              <!-- Switch the module here without opening its page (settings polish pick A). -->
+              <button v-if="item.navSwitch.length" type="button" :class="[$style.navSw, { [$style.navSwOn]: !item.off }]" :aria-pressed="!item.off"
+                :title="`${item.off ? 'Turn on' : 'Turn off'} ${item.page.name}`" data-nav-switch
+                @click.stop="switchPage(item)" @keydown.enter.stop>{{ item.off ? 'Off' : 'On' }}</button>
             </div>
           </template>
         </template>
         <button type="button" :class="$style.quit" @click="quit">Quit the app</button>
       </nav>
 
-      <main ref="mainEl" :class="$style.main">
+      <main ref="mainEl" :class="$style.main" @input.capture="onTouch" @change.capture="onTouch" @click.capture="onTouch" @keydown.capture="onTouch">
         <template v-if="query">
-          <div :class="$style.head"><div><div :class="$style.pageTitle">Search</div><div class="w-dim" :class="$style.small">{{ results.length ? `${results.length} match${results.length > 1 ? 'es' : ''}. Enter opens the first.` : 'Nothing matches. Try a shorter word.' }}</div></div></div>
-          <div :class="$style.results">
-            <button v-for="(r, i) in results" :key="i" type="button" :class="$style.result" @click="go(r)">
-              <span :class="$style.icon"><w-icon :src="r.page.icon.art ?? undefined" :item="r.page.icon.item" :fallback="r.page.icon.fa" size="sm" /></span>
-              <span :class="$style.rLabel">{{ r.label }}</span>
-              <span class="w-dim" :class="$style.small">{{ r.label === r.page.name ? groupLabel(r.page) : r.page.name }}</span>
-            </button>
+          <div :class="$style.head"><div><div :class="$style.pageTitle">Search</div><div class="w-dim" :class="$style.small">
+            <template v-if="results.length">{{ results.length }} match{{ results.length > 1 ? 'es' : '' }} · <w-kbd keys="Up" /> <w-kbd keys="Down" /> move · <w-kbd keys="Enter" /> open</template>
+            <template v-else>Nothing matches. Try a shorter word.</template>
+          </div></div></div>
+          <!-- Grouped under their page, the matched letters lit, the value on the right (settings polish pick A). -->
+          <div :class="$style.results" data-search-results>
+            <template v-for="g in resultGroups" :key="g.page.id">
+              <div :class="$style.rHead" data-search-group>
+                <span :class="$style.icon"><w-icon :src="g.page.icon.art ?? undefined" :item="g.page.icon.item" :fallback="g.page.icon.fa" size="sm" /></span>
+                {{ g.page.name }}<span class="w-faint" :class="$style.small">{{ groupLabel(g.page) }}</span>
+              </div>
+              <button v-for="r in g.rows" :key="r.i" type="button" :class="[$style.result, { [$style.lit]: r.i === lit }]" :data-lit="r.i === lit ? '' : undefined"
+                @click="go(r.r)" @mousemove="hoverLit($event, r.i)">
+                <span :class="$style.rLabel">{{ r.parts[0] }}<mark :class="$style.hit">{{ r.parts[1] }}</mark>{{ r.parts[2] }}</span>
+                <w-kbd v-if="r.r.key" :keys="r.r.key" />
+                <span v-else-if="r.r.value" :class="$style.rValue">{{ r.r.value }}</span>
+              </button>
+            </template>
           </div>
         </template>
         <template v-else-if="clone && current">
@@ -71,9 +90,12 @@ import { AppConfig, updateConfig, saveConfig, saveConfigQuietly, beforeQuitSave,
 import type { Config } from '@/web/Config'
 import type { Widget, WidgetManager } from '@/web/overlay/interfaces'
 import { Host } from '@/web/background/IPC'
-import { WIcon, WKbd, provideHotkeyContext, toast } from '../ui'
+import { WButton, WIcon, WKbd, provideHotkeyContext } from '../ui'
 import { useWindowKeys } from '../ui/window-keys'
-import { ensureWokeConfig, isModuleOn, setModuleOn } from '../modules'
+import { MODULES, ensureWokeConfig, isModuleOn, setModuleOn } from '../modules'
+import { searchValue } from './search-values'
+import { gameProfile } from '../game'
+import { markSaved, rowLabelOf } from './saved-mark'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
@@ -130,7 +152,77 @@ function apply (silent = false) {
   const prev = lastApplied
   lastApplied = snap
   commit(snap, prev)
-  if (!silent && !restoring && Date.now() > quietUntil) toast('Change saved', { undo: () => restore(prev), anchor: winEl.value })
+  if (!silent && !restoring && Date.now() > quietUntil) remember(prev, snap)
+}
+
+// ---------- Undo: this visit's changes, newest last ----------
+// A config step keeps the copy before and after it: undoing it takes back only
+// what it changed (merge-live's three-way merge), so changes made since, and
+// defaults a page filled in, stay. A setting kept outside the config (sizes,
+// panel opacity: storedPref) undoes with its own closure (pref-undo.ts).
+interface UndoStep { label: string, at: number, slider: boolean, before?: string, after?: string, undo?: () => void }
+const undoStack = shallowRef<UndoStep[]>([])
+// The row last touched, for the tick beside it and Undo's name. Only for the
+// change that follows at once (the 250 ms save timer), then forgotten.
+let touched: { el: Element, at: number, slider: boolean } | null = null
+let nextLabel: string | null = null
+const TOUCH_MS = 800
+function onTouch (e: Event) {
+  const t = e.target as Element | null
+  const row = t?.closest?.('[data-setting], [data-hotkey-label]')
+  touched = row && mainEl.value?.contains(row)
+    ? { el: row, at: Date.now(), slider: !!t?.matches?.('input[type=range]') }
+    : null
+}
+function takeTouched () {
+  const t = touched && Date.now() - touched.at < TOUCH_MS ? touched : null
+  touched = null
+  return t
+}
+function push (step: UndoStep) {
+  const list = undoStack.value
+  const last = list[list.length - 1]
+  // A slider dragged slowly is one change, not ten. Clicks never merge.
+  if (last && step.slider && last.slider && last.label === step.label && step.at - last.at < 1500 && !!last.undo === !!step.undo) {
+    undoStack.value = [...list.slice(0, -1), { ...last, at: step.at, after: step.after }]
+    return
+  }
+  undoStack.value = [...list, step].slice(-50)
+}
+function remember (before: string, after: string) {
+  const row = takeTouched()
+  const label = nextLabel ?? (row ? rowLabelOf(row.el) : 'the last change')
+  nextLabel = null
+  if (row) markSaved(row.el)
+  push({ label, at: Date.now(), slider: !!row?.slider, before, after })
+}
+// A storedPref change (pref-undo.ts): its own undo, its row ticked by label.
+let prefRestoring = false
+function rememberPref (label: string, undo: () => void, slider: boolean) {
+  if (prefRestoring || restoring || props.widget.wmWants !== 'show') return
+  touched = null
+  const row = mainEl.value?.querySelector(`[data-setting="${CSS.escape(label)}"]`)
+  if (row) markSaved(row)
+  push({ label, at: Date.now(), slider, undo })
+}
+let stopPrefs: (() => void) | null = null
+onUnmounted(() => { stopPrefs?.() })
+function undo () {
+  if (timer) apply()
+  const list = undoStack.value
+  const step = list[list.length - 1]
+  if (!step) return
+  undoStack.value = list.slice(0, -1)
+  if (step.undo) {
+    prefRestoring = true
+    try { step.undo() } finally { nextTick(() => { prefRestoring = false }) }
+    return
+  }
+  if (!clone.value || step.before == null || step.after == null) return
+  // This step's change taken back from the copy as it is now.
+  const now = JSON.parse(snapshot()) as Config
+  const back = mergeConfigs(JSON.parse(step.before) as Config, JSON.parse(step.after) as Config, now)
+  restore(JSON.stringify(back))
 }
 
 function restore (snap: string) {
@@ -160,12 +252,22 @@ watch(() => props.widget.wmWants, (wants) => {
   if (wants === 'show') {
     placedHere.clear()
     adopted.clear()
+    undoStack.value = []
+    touched = null
+    nextLabel = null
+    if (!stopPrefs) {
+      import('./pref-undo').then(m => {
+        if (!stopPrefs && props.widget.wmWants === 'show') stopPrefs = m.watchPrefs(rememberPref)
+      }).catch(() => {})
+    }
     clone.value = reactive(JSON.parse(JSON.stringify(AppConfig()))) as Config
     ensureWokeConfig(clone.value)
     lastApplied = snapshot()
     quietUntil = Date.now() + 800
     nextTick(() => searchEl.value?.focus())
   } else if (clone.value) {
+    stopPrefs?.()
+    stopPrefs = null
     apply(true)
     clone.value = null
     query.value = ''
@@ -227,10 +329,22 @@ const nav = computed(() => GROUPS.map(g => {
     // Pages of a module get its switch; APT features keep theirs on the page.
     const switchIds = page.group === 'modules' ? (page.modules ?? []).filter(id => !id.startsWith('apt-')) : []
     const off = !!clone.value && switchIds.length > 0 && switchIds.every(id => !isModuleOn(clone.value!, id))
-    return { page, sub, switchIds, off }
+    // Opt-in modules switch in All modules only, as on their page.
+    // Only this game's modules (MODULES drops the other game's); opt-in ones switch in All modules.
+    const navSwitch = switchIds.filter(id => MODULES.some(m => m.id === id && !m.optIn))
+    return { page, sub, switchIds, navSwitch, off }
   })
   return { ...g, items }
 }))
+
+// The sidebar's On/Off: all of the page's modules on, or all off.
+function switchPage (item: { page: SettingsPage, navSwitch: string[], off: boolean }) {
+  if (!clone.value) return
+  touched = null
+  nextLabel = `${item.page.name} ${item.off ? 'on' : 'off'}`
+  const woke = ensureWokeConfig(clone.value)
+  for (const id of item.navSwitch) setModuleOn(woke, id, item.off)
+}
 
 function open (id: string) {
   // A scroll-to-a-setting still waiting for its row is for the page left behind.
@@ -317,25 +431,67 @@ const query = shallowRef('')
 const searchEl = shallowRef<HTMLInputElement | null>(null)
 const mainEl = shallowRef<HTMLElement | null>(null)
 
-interface Result { page: SettingsPage, label: string, highlight: string | null }
+interface Result { page: SettingsPage, label: string, highlight: string | null, value?: string | null, key?: string | null }
 const results = computed<Result[]>(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return []
   const out: Result[] = []
   for (const page of allPages.value) {
-    if (page.name.toLowerCase().includes(q) || page.description.toLowerCase().includes(q)) out.push({ page, label: page.name, highlight: null })
-    for (const label of page.find) if (label.toLowerCase().includes(q)) out.push({ page, label, highlight: label })
+    if (page.name.toLowerCase().includes(q) || page.description.toLowerCase().includes(q)) out.push({ page, label: page.name, highlight: null, value: pageValue(page) })
+    for (const label of page.find) if (label.toLowerCase().includes(q)) out.push({ page, label, highlight: label, value: clone.value ? searchValue(clone.value, label, gameProfile().id) : null })
   }
   const hk = PAGE_BY_ID.get('hotkeys')!
   if (clone.value) {
     for (const f of hotkeyFields(clone.value)) {
       const key = f.get() ?? ''
       if (f.label.toLowerCase().includes(q) || key.toLowerCase().replace(/\s/g, '').includes(q.replace(/\s/g, ''))) {
-        out.push({ page: hk, label: key ? `${f.label} (${key})` : f.label, highlight: f.label })
+        out.push({ page: hk, label: f.label, highlight: f.label, key: key || null, value: key ? null : 'Not set' })
       }
     }
   }
-  return out.slice(0, 40)
+  // Grouped by page (hotkeys join the Hotkeys page's own matches), so the arrow keys follow the groups.
+  const order = allPages.value.map(p => p.id)
+  return out.map((r, i) => ({ r, i })).sort((a, b) => order.indexOf(a.r.page.id) - order.indexOf(b.r.page.id) || a.i - b.i).map(x => x.r).slice(0, 40)
+})
+
+// A module page's value: on or off.
+function pageValue (page: SettingsPage): string | null {
+  if (!clone.value || page.group !== 'modules') return null
+  const ids = (page.modules ?? []).filter(id => !id.startsWith('apt-'))
+  if (!ids.length) return null
+  return ids.some(id => isModuleOn(clone.value!, id)) ? 'On' : 'Off'
+}
+
+// The lit result: arrow keys move it, Enter opens it.
+const lit = shallowRef(0)
+watch(query, () => { lit.value = 0 })
+// Scrolling the lit row into view sends a mousemove with the mouse still: only a real move takes the lit row.
+let lastMouse = ''
+function hoverLit (e: MouseEvent, i: number) {
+  const at = `${e.screenX},${e.screenY}`
+  if (at === lastMouse) return
+  lastMouse = at
+  lit.value = i
+}
+function moveLit (by: number) {
+  const n = results.value.length
+  if (!n) return
+  lit.value = (lit.value + by + n) % n
+  nextTick(() => mainEl.value?.querySelector('[data-lit]')?.scrollIntoView({ block: 'nearest' }))
+}
+
+// Results under their page, in page order; each label split at the match.
+const resultGroups = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  const groups: Array<{ page: SettingsPage, rows: Array<{ r: Result, i: number, parts: [string, string, string] }> }> = []
+  results.value.forEach((r, i) => {
+    let g = groups.find(x => x.page.id === r.page.id)
+    if (!g) groups.push(g = { page: r.page, rows: [] })
+    const at = r.label.toLowerCase().indexOf(q)
+    const parts: [string, string, string] = at < 0 ? [r.label, '', ''] : [r.label.slice(0, at), r.label.slice(at, at + q.length), r.label.slice(at + q.length)]
+    g.rows.push({ r, i, parts })
+  })
+  return groups
 })
 
 function go (r: Result) {
@@ -390,7 +546,8 @@ function onKeydown (e: KeyboardEvent) {
 
 // Esc closes, from anywhere while Settings is up (ui/window-keys); the search
 // box's Esc clears it first.
-useWindowKeys(() => winEl.value, { close }, { shown: () => props.widget.wmWants === 'show', closeAnywhere: true })
+// Ctrl + Z: this window's Undo, unless a field is being typed in or a note's Undo is up (window-keys.ts).
+useWindowKeys(() => winEl.value, { close, undo }, { shown: () => props.widget.wmWants === 'show', closeAnywhere: true })
 
 // Ctrl + F also works when nothing inside the window has focus.
 function onWindowKey (e: KeyboardEvent) {
@@ -535,6 +692,27 @@ function startResize (e: PointerEvent, edge: 'e' | 's' | 'se') {
 }
 .result:hover, .result:focus-visible { background: var(--w-panel-3); outline: none; }
 .rLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lit { background: var(--w-panel-3); box-shadow: inset 2px 0 0 var(--w-accent); }
+.hit { background: none; color: var(--w-accent); text-decoration: underline 1px; text-underline-offset: 3px; }
+.rValue { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--w-num); font-size: var(--w-fs-sm); color: var(--w-dim); }
+.rHead {
+  display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s2) var(--w-s2) 2px; margin-top: var(--w-s1);
+  border-bottom: 1px solid var(--w-line); color: var(--w-accent); font-family: var(--w-caps-face); font-size: var(--w-fs-sm);
+}
+.rHead .small { margin-left: auto; font-family: var(--w-body); }
+:global([data-woke-look="game"]) .rHead { font-family: var(--w-label); color: var(--w-gold); font-size: var(--w-fs-md); }
+:global([data-woke-look="game"]) .hit { color: var(--w-gold-hi); }
+:global([data-woke-look="game"]) .rValue { color: var(--w-gold); }
+:global([data-woke-look="game"]) .lit { background: var(--w-chip-on); box-shadow: inset 2px 0 0 var(--w-gold-hi); }
+/* The sidebar's On/Off: a small pressed button in a fixed slot at the row's end. */
+.navSw {
+  flex: none; width: 2.6em; padding: 0; text-align: center; font-size: var(--w-fs-xs); line-height: calc(18px * var(--w-text-scale, 1));
+  color: var(--w-faint); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: transparent;
+}
+.navSw:hover { color: var(--w-fg); border-color: var(--w-line-strong); }
+.navSwOn { color: var(--w-accent); border-color: var(--w-accent); background: var(--w-accent-soft); }
+:global([data-woke-look="game"]) .navSw { font-family: var(--w-label); background: var(--w-chip-ground); border-color: var(--w-chip-line); color: #6f5a43; }
+:global([data-woke-look="game"]) .navSwOn { background: var(--w-chip-on); border-color: var(--w-frame-hi); color: var(--w-gold-hi); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7); }
 .grip { position: absolute; z-index: 2; }
 .gripE { top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .gripS { left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }

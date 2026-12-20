@@ -79,7 +79,7 @@ test('a rail that was moved stays moved', async ({ overlay }) => {
 test('hovering names the tool, on top of the windows', async ({ overlay }) => {
   await boot(overlay)
   await icon(overlay, 'Boss runs').hover()
-  await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' })).toContainText('open')
+  await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' }).locator('[class*="tipOpen"]')).toBeVisible()
   await overlay.snap('hover')
   await overlay.page.mouse.move(1500, 1200)
   await expect(overlay.page.locator('[class*="tip"]', { hasText: 'Boss runs' })).toHaveCount(0)
@@ -103,7 +103,7 @@ test('the launcher lists every tool, finds them, opens them and pins them', asyn
   await expect(page.getByText('Economy', { exact: true })).toBeVisible()
   await overlay.snap('launcher')
 
-  await page.getByRole('button', { name: 'Pin Challenges to the rail' }).click()
+  await page.getByRole('button', { name: 'Pin Challenges to the toolbar' }).click()
   await page.mouse.click(1500, 1300)
   await expect(box).toHaveCount(0)
   await expect(icon(overlay, 'Challenges')).toBeVisible()
@@ -202,7 +202,7 @@ test('Ctrl V with the launcher open and focus off its box closes the launcher', 
   await page.evaluate(t => navigator.clipboard.writeText(t), ITEM)
   await icon(overlay, 'All tools').click()
   const launcher = page.locator('[class*="launcher"]')
-  await launcher.getByRole('button', { name: 'Pin Challenges to the rail' }).click()
+  await launcher.getByRole('button', { name: 'Pin Challenges to the toolbar' }).click()
   await page.keyboard.press('Control+V')
   await expect(overlay.widget('price-check').locator('[data-scope-cycle]')).toBeVisible()
   await expect(launcher).toHaveCount(0)
@@ -252,11 +252,11 @@ test('right-clicking a tool that allows copies adds another one', async ({ overl
   await boot(overlay)
   await icon(overlay, 'All tools').click()
   const launcher = page.locator('[class*="launcher"]')
-  const before = await launcher.getByRole('button', { name: /Pin .* to the rail|Unpin .* from the rail/ }).count()
+  const before = await launcher.getByRole('button', { name: /Pin .* to the toolbar|Unpin .* from the toolbar/ }).count()
   await launcher.locator('[class*="_row_"]').filter({ hasText: 'Cheat sheets' }).click({ button: 'right' })
   await page.getByRole('button', { name: 'Add another copy' }).click()
   await icon(overlay, 'All tools').click()
-  await expect(launcher.getByRole('button', { name: /Pin .* to the rail|Unpin .* from the rail/ })).toHaveCount(before + 1)
+  await expect(launcher.getByRole('button', { name: /Pin .* to the toolbar|Unpin .* from the toolbar/ })).toHaveCount(before + 1)
 })
 
 test('a second Settings or Item search cannot be added', async ({ overlay }) => {
@@ -264,7 +264,7 @@ test('a second Settings or Item search cannot be added', async ({ overlay }) => 
   await boot(overlay)
   for (const name of ['Settings', 'Item search']) {
     await icon(overlay, name).click({ button: 'right' })
-    await expect(page.getByRole('button', { name: 'Unpin from the rail' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unpin from the toolbar' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add another copy' })).toHaveCount(0)
     await page.mouse.click(1500, 1300)
   }
@@ -303,7 +303,7 @@ test('a pinned icon drags to a new place, and a plain click still opens it', asy
 
 test('the settings button appears on hover, and flips and resizes the rail with the mouse alone', async ({ overlay }) => {
   const rail = await boot(overlay)
-  const cfg = overlay.widget('menu').getByRole('button', { name: 'Rail layout and size' })
+  const cfg = overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size' })
   await rail.hover()
   await cfg.click()
   const menu = overlay.page.locator('[data-rail-layout]')
@@ -337,7 +337,7 @@ test('the settings button appears on hover, and flips and resizes the rail with 
 
 test('a rail on the far right lays flat at full length, on screen', async ({ overlay }) => {
   const rail = await boot(overlay, (menu) => { menu.anchor = { pos: 'tl', x: 97, y: 10.5 } })
-  const cfg = overlay.widget('menu').getByRole('button', { name: 'Rail layout and size' })
+  const cfg = overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size' })
   await rail.hover()
   await cfg.click()
   const menu = overlay.page.locator('[data-rail-layout]')
@@ -351,7 +351,7 @@ test('a rail on the far right lays flat at full length, on screen', async ({ ove
 
 test('dropping the rail on the top edge lays it flat under the buffs, and on a side stands it up', async ({ overlay }) => {
   const rail = await boot(overlay)
-  const grip = rail.locator('[title^="Drag to move the rail"]')
+  const grip = rail.locator('[title="Toolbar"]')
   const drag = async (x: number, y: number) => {
     const g = (await grip.boundingBox())!
     await overlay.page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)

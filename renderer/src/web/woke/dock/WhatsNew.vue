@@ -1,6 +1,6 @@
 <template>
   <DockItem id="whats-new" icon="fas fa-gift" :art="gameIcon(DOCK_ART_ITEMS.whatsNew)" title="What's new" :show="count > 0"
-    :badge="count" :wake="count" card-width="24rem" pinnable :menu="dockMenu">
+    :badge="count" :wake="count" card-width="24rem" pinnable :menu="dockMenu" :head-action="dismissAll">
     <template #card>
       <div :class="$style.body">
         <!-- A tool with one line shows it as before; more fold under a heading
@@ -39,10 +39,6 @@
               <w-button size="sm" variant="ghost" icon="fas fa-times" title="Dismiss" data-whats-new-dismiss @click="markSeen([worth])" />
             </div>
           </div>
-        </div>
-        <div :class="$style.foot">
-          <span class="w-faint text-xs">With the overlay open, click the icon to keep this card up. Right-click it to turn What's new off.</span>
-          <w-button size="sm" variant="ghost" data-whats-new-dismiss-all @click="markSeen(all)">Dismiss all</w-button>
         </div>
       </div>
     </template>
@@ -86,7 +82,7 @@ import { hintPlaceOk, holdTour, retireHint } from '../shared/hints'
 import DockItem from './DockItem.vue'
 import { openOverlay, openSettingsPage, showWithOverlay } from './dock'
 import { moduleSettingsPage } from '../tab-bar/tools'
-import type { DockMenuAction } from './dock'
+import type { DockHeadAction, DockMenuAction } from './dock'
 
 const wm = inject<WidgetManager>('wm')!
 const { t } = useI18n()
@@ -236,6 +232,11 @@ function forgetRailSlot (wmId: number) {
   if (rail.labels?.[wmId] != null) rail.labels = Object.fromEntries(Object.entries(rail.labels).filter(([id]) => Number(id) !== wmId))
 }
 
+// Dismiss all sits in the card's head beside the pin (shell polish pick 4):
+// no hint sentence at the foot; keeping the card up is the pin, turning What's
+// new off is the icon's right-click menu.
+const dismissAll = computed<DockHeadAction>(() => ({ label: 'Dismiss all', icon: 'fas fa-check-double', attr: 'whats-new-dismiss-all', action: () => { markSeen(all.value) } }))
+
 const dockMenu = computed<DockMenuAction[]>(() => [
   { label: 'Dismiss all', icon: 'fas fa-check', action: () => { markSeen(all.value) } },
   { label: "Turn off What's new", icon: 'fas fa-bell-slash', action: turnOff }
@@ -265,7 +266,6 @@ function turnOff () {
 .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .toolIcon { --w-icon-md: 16px; --w-fs-lg: var(--w-fs-md); }
 .name { display: flex; align-items: center; gap: 5px; color: var(--w-accent); font-family: var(--w-head); letter-spacing: var(--w-head-track); }
-.foot { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
 .keyBit { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; vertical-align: 1px; }
 .searchIcon { font-size: 0.85em; color: var(--w-accent); }
 </style>

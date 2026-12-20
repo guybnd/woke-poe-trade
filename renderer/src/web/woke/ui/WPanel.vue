@@ -2,7 +2,7 @@
   <div ref="root" class="w-surface w-enter" :class="$style.panel" :style="boxStyle" data-w-panel :data-w-sized="sized ? '' : undefined"
     @keydown="onKey">
     <div v-if="title || $slots.title || $slots.actions || icon" ref="head" :class="$style.head" data-widget-drag
-      :title="headTip" @dblclick="onHeadDblClick">
+      :title="headTip" :data-tip-acts="headTip ? 'dbl' : undefined" @dblclick="onHeadDblClick">
       <WIcon v-if="icon" v-bind="iconProps" size="md" :class="$style.icon" />
       <span :class="$style.title" class="w-trunc">
         <!-- A plain image, not a second WIcon: one per panel adds up (perf budget). -->
@@ -40,7 +40,7 @@
       <template v-for="h in hSides" :key="`c${h}`">
         <span v-for="v in vSides" :key="v"
           :class="[$style.grip, h === 'start' ? $style.onLeft : $style.onRight, v === 'start' ? $style.onTop : $style.onBottom]"
-          title="Drag to resize · right-click the panel to reset" @mousedown="startResize($event, h, v)" />
+          title="Resize" data-tip-acts="drag|right:Reset, on the panel" @mousedown="startResize($event, h, v)" />
       </template>
     </template>
   </div>
@@ -305,9 +305,11 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
   document.addEventListener('mouseup', onUp)
 }
 
+// What a double-click on the title does: the word, then the double-click glyph
+// under it (title-tip.ts, shell polish pick 3).
 const headTip = computed(() => {
-  if (minimizesFromHead.value) return minimized.value ? 'Double-click to restore' : 'Double-click to minimize'
-  return canResize.value && saved.value ? 'Double-click to reset the size' : undefined
+  if (minimizesFromHead.value) return minimized.value ? 'Restore' : 'Minimize'
+  return canResize.value && saved.value ? 'Back to its size' : undefined
 })
 
 function onHeadDblClick (e: MouseEvent) {

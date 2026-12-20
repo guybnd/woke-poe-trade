@@ -1,7 +1,7 @@
 <template>
   <span ref="rootEl" :class="$style.root" :data-dock="host.props.id">
     <span ref="iconEl" data-woke-frame :class="[$style.icon, { [$style.peek]: peekText, [$style.hot]: cardOpen, [$style.withRead]: readouts.length, [$style.twoLine]: !peekText && twoLine, [$style.glow]: host.props.glow, [$style.withStack]: stack }]"
-      :title="wm.active.value ? iconTitle : undefined"
+      :title="wm.active.value ? host.props.title : undefined" :data-tip-acts="wm.active.value ? iconActs : undefined"
       @click="click" @contextmenu.prevent="openIconMenu" @wheel="onWheel">
       <svg v-if="host.props.progress != null" :class="$style.ring" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="16" :class="$style.ringTrack" />
@@ -34,9 +34,15 @@
       <div :class="$style.cardHead">
         <ToolIcon :art="dockArt(host.props)" :icon="dockIcon(host.props)" class="w-accent" />
         <span class="w-head-font w-accent w-trunc">{{ host.props.title }}</span>
-        <button type="button" :class="$style.pinBtn" class="w-focusable" data-dock-pin
-          title="Pin: keep this card on screen while you play, and drag it anywhere" aria-label="Pin this card"
-          @click="pinCard"><i class="fas fa-thumbtack" /></button>
+        <span :class="$style.headActs">
+          <button v-if="host.props.headAction" type="button" :class="$style.pinBtn" class="w-focusable"
+            :title="host.props.headAction.label" :aria-label="host.props.headAction.label"
+            v-bind="host.props.headAction.attr ? { [`data-${host.props.headAction.attr}`]: '' } : {}"
+            @click="host.props.headAction.action()"><i :class="host.props.headAction.icon" /></button>
+          <button type="button" :class="$style.pinBtn" class="w-focusable" data-dock-pin
+            title="Pin on screen" aria-label="Pin this card"
+            @click="pinCard"><i class="fas fa-thumbtack" /></button>
+        </span>
       </div>
       <SlotOut :entry="host" />
       <template v-for="ex in extras" :key="ex.key">
@@ -79,11 +85,10 @@ const iconEl = shallowRef<HTMLElement | null>(null)
 const cardEl = shallowRef<HTMLElement | null>(null)
 const menuEl = shallowRef<HTMLElement | null>(null)
 // With the overlay open: what the icon's clicks, right-click and wheel do
-// (hidden-features audit F7).
-const iconTitle = computed(() => {
+// (hidden-features audit F7), as mouse glyphs under its name (title-tip.ts).
+const iconActs = computed(() => {
   const p = props.host.props
-  const ways = [p.wmId != null ? 'Click: open' : null, 'Right-click: menu', p.wheel ? 'Scroll: change what it shows' : null]
-  return `${p.title}\n${ways.filter(Boolean).join(' · ')}`
+  return [p.wmId != null ? 'click:Open' : null, 'right:Menu', p.wheel ? 'wheel:Step through' : null].filter(Boolean).join('|')
 })
 
 const badge = computed(() => props.host.props.badge)
@@ -346,18 +351,22 @@ const styles = useCssModule()
 .read-dim { color: var(--w-dim); }
 .peekText { font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-fg); white-space: nowrap; max-width: 30rem; overflow: hidden; text-overflow: ellipsis; }
 .badge {
+  /* One count badge across the shell (shell polish pick 6): round, gold with a
+     dark ring and a lit rim, on the slot's top-right corner; red for problems. */
   position: absolute;
-  top: -6px;
-  right: -8px;
+  top: -5px;
+  right: -5px;
   min-width: calc(16px * var(--w-text-scale, 1));
   height: calc(16px * var(--w-text-scale, 1));
   padding: 0 4px;
   border-radius: 8px;
-  font: 600 var(--w-fs-xs)/calc(16px * var(--w-text-scale, 1)) var(--w-num);
+  font: 700 var(--w-fs-xs)/calc(14px * var(--w-text-scale, 1)) var(--w-num);
   text-align: center;
   white-space: nowrap;
   color: var(--w-accent-fg);
-  background: var(--w-accent);
+  background: var(--w-gold, var(--w-accent));
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--w-frame-hi, var(--w-accent));
   pointer-events: none;
 }
 /* On the art, outlined in black like a stack size in the game. */
@@ -377,6 +386,27 @@ const styles = useCssModule()
 .tone-up { background: var(--w-up); color: #0d1f13; }
 .tone-down { background: var(--w-down); color: #fff; }
 .tone-warn { background: var(--w-warn); color: #1a1408; }
+/* The game art (shell polish pick 2): each icon sits in the toolbar's bag slot,
+   full strength, with the toolbar's copper glow while its card is open. Readouts
+   sit in a bronze strip beside the slot. PoE 2's art brings its own slot. */
+:global([data-woke-art]) .icon {
+  height: 32px; min-width: 32px; border-radius: 0; border: 0; background: none; opacity: 1;
+}
+:global([data-woke-art]) .glyph { width: 32px; height: 32px; flex: none; background: var(--art-slot) center / 100% 100% no-repeat; filter: brightness(0.85); transition: filter 0.15s; }
+:global([data-woke-art]) .icon:hover .glyph, :global([data-woke-art]) .hot .glyph, :global([data-woke-art]) .glow .glyph { filter: none; }
+:global([data-woke-art]) .art { width: 22px; height: 22px; }
+:global([data-woke-art]) .hot .glyph, :global([data-woke-art]) .glow .glyph {
+  box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45), 0 0 8px rgba(214, 160, 80, 0.35);
+}
+:global([data-woke-art]) .hot { box-shadow: none; }
+:global([data-woke-art]) .withRead, :global([data-woke-art]) .peek {
+  /* The strip's edge drawn inside (no border), so the slot keeps its 32px. */
+  gap: 8px; padding-right: 10px; background: var(--w-panel-solid-base, var(--w-panel));
+  box-shadow: inset 0 1px 0 var(--w-frame), inset -1px 0 0 var(--w-frame), inset 0 -1px 0 var(--w-frame);
+}
+:global([data-woke-art]) .twoLine { height: auto; min-height: 32px; }
+:global([data-woke-art]) .twoLine .glyph, :global([data-woke-art]) .readRow { height: 32px; }
+:global([data-woke-art]) .ring { left: -2px; top: -2px; }
 .led {
   position: absolute;
   bottom: -1px;
@@ -439,8 +469,12 @@ const styles = useCssModule()
 :global([data-woke-look="game"]) .cardHead::after {
   content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 1px; pointer-events: none; background: var(--w-gold-fade);
 }
+.headActs { margin-left: auto; display: flex; align-items: center; gap: 1px; }
+:global([data-woke-look="game"]) .headActs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+/* Room for the head's buttons, so a long title stops short of them. */
+:global([data-woke-look="game"]) .cardHead:has(.headActs > :nth-child(2)) { padding-right: 58px; padding-left: 58px; }
+:global([data-woke-look="game"]) .cardHead:has(.headActs > :only-child) { padding-right: 32px; padding-left: 32px; }
 .pinBtn {
-  margin-left: auto;
   padding: 2px 6px;
   border-radius: var(--w-radius-sm);
   color: var(--w-dim);

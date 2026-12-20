@@ -1,22 +1,26 @@
 <template>
-  <div :class="$style.page">
+  <div ref="pageEl" :class="$style.page">
     <div :class="$style.tools">
       <w-field v-model="query" type="search" icon="fas fa-search" placeholder="Find an action or key" :class="$style.find" />
-      <w-chip clickable :active="onlyProblems" @click="onlyProblems = !onlyProblems">
-        Clashes only<template v-if="problemCount"> · {{ problemCount }}</template>
+      <w-chip clickable :active="onlyProblems" :class="{ [$style.badChip]: problemCount }" data-clash-chip
+        :title="problemCount ? `${problemCount} key${problemCount > 1 ? 's' : ''} with a problem: only one action on a key works` : 'Show only keys with a problem'"
+        @click="onlyProblems = !onlyProblems">
+        Clashes<template v-if="problemCount"> · {{ problemCount }}</template>
       </w-chip>
-    </div>
-
-    <div v-if="problemCount && !onlyProblems" :class="$style.banner">
-      {{ problemCount }} key{{ problemCount > 1 ? 's' : '' }} with a problem. Only one action on a key works; change one of them below.
     </div>
 
     <template v-for="g in groups" :key="g.name">
       <w-setting-section :title="g.name">
-        <div v-for="f in g.fields" :key="f.id" :class="[$style.row, { [$style.bad]: problemOf(f), [$style.off]: f.off }]">
+        <div v-for="f in g.fields" :key="f.id" :class="[$style.row, { [$style.bad]: problemOf(f), [$style.off]: f.off }]" :data-hotkey-label="f.label">
           <span :class="$style.label">{{ f.label }}</span>
           <span :class="$style.status">
-            <template v-if="problemOf(f)">{{ problemOf(f) }}</template>
+            <!-- A clash names the other action; a click takes you to it (settings polish pick A). -->
+            <button v-if="clashWith(f).length" type="button" :class="$style.also" :title="problemOf(f) ?? undefined" data-clash-also
+              @click="jumpTo(clashWith(f)[0])">
+              also {{ clashWith(f)[0] }}<template v-if="clashWith(f).length > 1"> + {{ clashWith(f).length - 1 }} more</template>
+              <i class="fas fa-arrow-right" />
+            </button>
+            <template v-else-if="problemOf(f)">{{ problemOf(f) }}</template>
             <template v-else-if="f.off">Module off, key is free</template>
             <template v-else-if="gameNoteOf(f)">{{ gameNoteOf(f) }}</template>
           </span>
@@ -37,7 +41,7 @@
     <w-empty v-else-if="!groups.length" icon="fas fa-keyboard">{{ onlyProblems ? 'No clashes. Every key does one thing.' : 'Nothing matches.' }}</w-empty>
 
     <w-setting-section title="Stash">
-      <w-setting-row label="Scroll stash tabs with Ctrl + mouse wheel">
+      <w-setting-row label="Scroll stash tabs with Ctrl + mouse wheel" :reset="resetTo(config.stashScroll, true, v => { config.stashScroll = v }, onOffText)">
         <w-toggle v-model="config.stashScroll" />
       </w-setting-row>
     </w-setting-section>
@@ -51,13 +55,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, nextTick, shallowRef } from 'vue'
 import type { Config } from '@/web/Config'
 import { WChip, WEmpty, WField, WHotkeyCell, WKbd, WSegmented, WSettingRow, WSettingSection, WToggle, normalizeKey, useHotkeyContext } from '../ui'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { RESCUE_HOTKEY } from '@ipc/KeyToCode'
 import { poeBindNote, reservedKeyNote } from '../ui/hotkey-context'
 import { fieldKey, hotkeyFields } from './hotkey-fields'
+import { onOffText, resetTo } from '../ui/setting-reset'
 import type { HotkeyField } from './hotkey-fields'
 
 const props = defineProps<{ config: Config }>()
@@ -84,6 +89,28 @@ function problemOf (f: HotkeyField): string | null {
   if (ctx.failed.value.has(norm)) return 'Another program holds this key'
   const others = uses.filter(l => l !== f.label)
   return uses.length > 1 ? `Same key as ${others.join(', ') || 'another action'}` : null
+}
+
+// The other actions on this key, for a clash between two of ours.
+function clashWith (f: HotkeyField): string[] {
+  const k = fieldKey(f)
+  if (!k || !ctx || f.off || reservedKeyNote(k)) return []
+  const uses = ctx.uses.value.get(normalizeKey(k)) ?? []
+  return uses.length > 1 ? uses.filter(l => l !== f.label) : []
+}
+
+// Scroll to the other action's row and flash it.
+const pageEl = shallowRef<HTMLElement | null>(null)
+function jumpTo (label: string) {
+  query.value = ''
+  nextTick(() => {
+    const el = [...(pageEl.value?.querySelectorAll<HTMLElement>('[data-hotkey-label]') ?? [])].find(e => e.dataset.hotkeyLabel === label)
+    if (!el) return
+    el.scrollIntoView({ block: 'center' })
+    el.classList.remove('w-flash')
+    el.getBoundingClientRect()
+    el.classList.add('w-flash')
+  })
 }
 
 // Not a problem: taking a game key can be exactly what you meant.
@@ -117,16 +144,21 @@ const groups = computed(() => {
 .page { display: flex; flex-direction: column; gap: var(--w-s5); }
 .tools { display: flex; gap: var(--w-s2); align-items: center; }
 .find { flex: 1; max-width: 22rem; }
-.banner {
-  font-size: var(--w-fs-sm); color: var(--w-fg); padding: var(--w-s2) var(--w-s3);
-  border: 1px solid var(--w-down); border-radius: var(--w-r-sm); background: color-mix(in srgb, var(--w-down) 12%, transparent);
+.badChip { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 60%, transparent); }
+.also {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0 var(--w-s2);
+  font-size: var(--w-fs-xs); line-height: calc(18px * var(--w-text-scale, 1)); color: var(--w-down);
+  border: 1px solid color-mix(in srgb, var(--w-down) 60%, transparent); border-radius: var(--w-r-sm);
+  background: color-mix(in srgb, var(--w-down) 10%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.also:hover { background: color-mix(in srgb, var(--w-down) 20%, transparent); }
+.also i { font-size: var(--w-fs-xs); flex: none; }
 .row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto 24px; align-items: center; gap: var(--w-s2);
   min-height: var(--w-row-h); padding: 2px var(--w-s1); border-bottom: 1px solid var(--w-line-soft);
 }
 .label { color: var(--w-fg); font-size: var(--w-fs-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.status { font-size: var(--w-fs-xs); color: var(--w-dim); text-align: right; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { font-size: var(--w-fs-xs); color: var(--w-dim); text-align: right; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bad { background: color-mix(in srgb, var(--w-down) 10%, transparent); }
 .bad .status { color: var(--w-down); }
 .off .label { color: var(--w-dim); }

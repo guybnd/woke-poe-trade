@@ -22,6 +22,6 @@ test('a unique priced from search searches on the first check in PoE mode', asyn
   const win = overlay.page.locator('#price-window')
   await expect(win).toHaveClass(/w-poe/)
   await expect(win).toContainText('Fright Claw')
-  await expect(win).toContainText('Matched: 42')
+  await expect(win.locator('[data-listing-count]')).toHaveAttribute('data-found', '42')
   expect(overlay.errors).toEqual([])
 })

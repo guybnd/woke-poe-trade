@@ -1,15 +1,20 @@
 <template>
   <widget :config="config" move-handles="center" v-slot="{ isMoving }" :inline-edit="false" :hideable="false">
-    <div :class="$style.wrapper">
-      <div :class="$style.timer">
-        <span>{{ formatted.h }}:{{ formatted.m }}:</span><span>{{ formatted.s }}</span>
-      </div>
-      <div v-if="!isRunning" :class="$style.paused">{{ t('stopwatch.paused') }}</div>
-      <div v-if="!isMoving" :class="$style.controls">
-        <button v-if="!isRunning" @click="start" :class="$style.button"><i class="fas fa-play"></i></button>
-        <button v-else @click="stop" :class="$style.button"><i class="fas fa-pause"></i></button>
-        <button @click="reset" :class="$style.button"><i class="fas fa-redo"></i></button>
-      </div>
+    <!-- A small bronze slab: the digits, then a slot for the two buttons that
+         is always there (faint until hovered), so the time is never covered
+         and nothing moves on hover. Paused dims the digits and lights an amber
+         pause mark inside the frame. -->
+    <div :class="[$style.slab, !isRunning && $style.paused]" data-stopwatch>
+      <span :class="[$style.pause, isRunning && $style.hidden]" role="img" :aria-label="t('stopwatch.paused')" :aria-hidden="isRunning"><i /><i /></span>
+      <span :class="$style.digits" class="w-num">{{ formatted.h }}:{{ formatted.m }}:<span :class="$style.sec">{{ formatted.s }}</span></span>
+      <span :class="[$style.slot, isMoving && $style.hidden]">
+        <button type="button" :class="$style.btn" :title="buttons.toggle.title" :aria-label="buttons.toggle.title"
+          :data-tip-keys="buttons.toggle.keys" :data-tip-acts="buttons.toggle.acts"
+          @click="isRunning ? stop() : start()"><i :class="buttons.toggle.icon" /></button>
+        <button type="button" :class="$style.btn" :title="buttons.reset.title" :aria-label="buttons.reset.title"
+          :data-tip-keys="buttons.reset.keys" :data-tip-acts="buttons.reset.acts"
+          @click="reset"><i :class="buttons.reset.icon" /></button>
+      </span>
     </div>
   </widget>
 </template>
@@ -21,6 +26,7 @@ import Widget from '../overlay/Widget.vue'
 import { MainProcess } from '@/web/background/IPC'
 import { Duration } from 'luxon'
 import { WidgetManager, StopwatchWidget, WidgetSpec } from '../overlay/interfaces'
+import { stopwatchButtons } from './stopwatch-tips'
 
 export default defineComponent({
   widget: {
@@ -84,6 +90,9 @@ export default defineComponent({
       }
     })
 
+    // The buttons' themed tips carry the player's own hotkeys.
+    const buttons = computed(() => stopwatchButtons(isRunning.value, props.config.toggleKey, props.config.resetKey))
+
     function start () {
       isRunning.value = true
       prevTick.value = Date.now()
@@ -116,6 +125,7 @@ export default defineComponent({
     return {
       t,
       formatted,
+      buttons,
       isRunning,
       start,
       stop,
@@ -126,51 +136,53 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
-.timer {
-  font-size: calc(2rem * var(--w-text-user, 1));
-  line-height: 1;
-  @apply font-mono;
-  text-shadow: 0 1px 3px rgb(0, 0, 0);
-}
-
-.button {
-  background: rgba(29, 29, 29, 0.863);
-  @apply rounded;
-  line-height: 1;
-  width: 2rem;
-  height: 2rem;
-  @apply mx-1;
-}
-
-.controls {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
+.slab {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  background: var(--w-panel-solid-base, var(--w-panel));
+  border: 1px solid var(--w-frame, var(--w-line-strong));
+  border-radius: var(--w-r-sm);
+  box-shadow: var(--w-frame-shadow, var(--w-shadow));
+  color: var(--w-fg);
+  white-space: nowrap;
 }
 
-.wrapper {
-  @apply px-2 py-1;
-  @apply rounded text-white;
-  @apply bg-gray-300/30;
-
-  &:not(:hover) {
-    .controls {
-      display: none;
-    }
-  }
-}
-
-.paused {
-  position: absolute;
-  top: 0;
-  right: 0;
+.digits {
+  font-size: calc(1.75rem * var(--w-text-user, 1));
+  font-weight: 500;
   line-height: 1;
-  @apply px-2 rounded shadow;
-  @apply bg-orange-700 text-white;
+  letter-spacing: 0.02em;
 }
+.sec { color: var(--w-dim); }
+.paused .digits, .paused .sec { color: var(--w-faint); }
+
+/* Two amber bars; their room is kept while running so pausing moves nothing. */
+.pause { display: inline-flex; gap: 2px; }
+.pause i { width: 3px; height: 12px; background: var(--w-warn); box-shadow: 0 0 4px color-mix(in srgb, var(--w-warn) 60%, transparent); }
+
+.slot { display: inline-flex; gap: 4px; }
+.btn {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  font-size: var(--w-fs-xs);
+  border: 1px solid var(--w-line-strong);
+  border-radius: var(--w-r-sm);
+  background: var(--w-panel-3);
+  color: var(--w-gold, var(--w-accent));
+  opacity: 0.22;
+  cursor: pointer;
+}
+.slab:hover .btn, .slab:focus-within .btn { opacity: 1; }
+.btn:hover, .btn:focus-visible {
+  outline: none;
+  border-color: var(--w-frame-hi, var(--w-accent));
+  color: var(--w-fg);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--w-frame-hi, var(--w-accent)) 35%, transparent);
+}
+
+.hidden { visibility: hidden; }
 </style>

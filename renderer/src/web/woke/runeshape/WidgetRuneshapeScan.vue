@@ -47,13 +47,9 @@
         <div v-if="!watching && config.scanHotkey && config.showRumours" :class="$style.note"><WKbd :keys="config.scanHotkey" /> also rates <b>Island Rumours</b> (S+ to D) and a charted island's tooltip.</div>
         <div :class="$style.carriedHead">
           <span class="flex-1">Taking to the next Remnant</span>
-          <span v-if="carriedRunes.length" :class="$style.count">{{ carriedRunes.length }}</span>
+          <span v-if="carriedRunes.length" class="w-count">{{ carriedRunes.length }}</span>
         </div>
-        <div v-if="carriedRunes.length" :class="$style.carried">
-          <span v-for="r in carriedRunes" :key="r.id" :class="$style.rune" :title="r.title" data-no-item-tip="A Runeshape glyph, not an item: its effect shows on hover">
-            <img v-if="r.icon" :src="r.icon" alt="">{{ r.name }}
-          </span>
-        </div>
+        <CarriedGrid v-if="carriedRunes.length" :slots="carriedRunes" />
         <div v-if="carriedRunes.length" :class="$style.clearRow">
           <WButton size="sm" variant="ghost" data-testid="runeshape-clear" title="Forget these runes. You can undo." @click="resetRun('icon')"><i class="fas fa-redo" /> Clear list</WButton>
           <WKbd v-if="config.resetHotkey" :keys="config.resetHotkey" />
@@ -61,27 +57,43 @@
         <div v-else class="w-faint text-xs px-3 pb-2">Empty.</div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="19rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="21rem">
       <template #actions>
-        <span :class="[$style.led, { [$style.on]: running }]" />
-        <WButton size="sm" :variant="running ? 'default' : 'primary'" @click="toggle()">{{ running ? 'Stop' : 'Start' }}</WButton>
+        <!-- The scan area as a chip (Guy's pick A): a click opens the box. -->
+        <WChip clickable :class="$style.areaChip" data-goto-spot="scan-area" data-testid="runeshape-area-open"
+          :title="config.area ? 'Scan area set by hand. Click: show it and move it' : 'Scan area: the built-in place. Click: show it and move it'"
+          @click="startAreaSetup()">{{ areaChipLabel(config.area) }} <i class="fas fa-pen" :class="$style.pen" /></WChip>
       </template>
       <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
       <div v-else-if="setupProblem" class="w-warn text-xs px-3 pt-2"><i class="fas fa-exclamation-triangle" /> {{ setupProblem }}</div>
-      <div :class="$style.carriedHead">
-        <span class="flex-1">Scan area: {{ config.area ? 'set by hand' : 'automatic' }}</span>
-        <WButton size="sm" data-goto-spot="scan-area" data-testid="runeshape-area-open" title="Show where it reads the Combinations panel, and move it" @click="startAreaSetup()">Set scan area</WButton>
+      <!-- Two tiles say the state (Guy's pick A, as Map mods' scan tiles):
+           the running one lit with its light inside; a click starts or stops it. -->
+      <div :class="$style.tiles">
+        <div :class="[$style.tile, { [$style.tileOn]: tiles.read === 'on', [$style.tilePaused]: tiles.read === 'paused' }]">
+          <button type="button" :class="$style.tileMain" data-testid="runeshape-tile-read" :aria-pressed="tiles.read !== 'off'"
+            :title="tiles.read === 'paused' ? 'Paused while another scan runs' : tiles.read === 'on' ? 'Reading the screen until your next click in game. Click: stop' : 'Read the screen once: the Combinations panel or a charted island. Any click in game puts it away'"
+            @click="readNow().catch(() => {})">
+            <span :class="$style.led" /><span :class="$style.tname">Read once</span>
+          </button>
+          <WKbd v-if="config.scanHotkey" :keys="config.scanHotkey" />
+          <button v-else type="button" :class="$style.addKey" data-testid="runeshape-read-key" title="Set the read key" @click="openKeySettings()">+ key</button>
+        </div>
+        <div :class="[$style.tile, { [$style.tileOn]: tiles.watch === 'on', [$style.tilePaused]: tiles.watch === 'paused' }]">
+          <button type="button" :class="$style.tileMain" data-testid="runeshape-tile-watch" :aria-pressed="tiles.watch !== 'off'"
+            :title="tiles.watch === 'paused' ? 'Paused while another scan runs. Click: take the screen over' : tiles.watch === 'on' ? 'Watching: marks each panel as it opens. Click: stop' : 'Watch: re-reads the screen whenever a panel is open, till stopped'"
+            @click="modeOnOff()">
+            <span :class="$style.led" /><span :class="$style.tname">Watch</span>
+          </button>
+          <WKbd v-if="config.hotkey" :keys="config.hotkey" />
+          <button v-else type="button" :class="$style.addKey" data-testid="runeshape-watch-key" title="Set the Watch key" @click="openKeySettings()">+ key</button>
+        </div>
       </div>
       <div :class="$style.carriedHead">
-        <span class="flex-1">Taking to the next Remnant</span>
-        <WButton v-if="carriedRunes.length" size="sm" :title="config.resetHotkey ? `Forget these runes (${config.resetHotkey}). You can undo.` : 'Forget these runes. You can undo.'" @click="resetRun()">Clear list</WButton>
+        <span class="flex-1">Taking to the next Remnant<span v-if="carriedRunes.length" class="w-count">{{ carriedRunes.length }}</span></span>
+        <button v-if="carriedRunes.length" type="button" class="w-icon-btn" data-testid="runeshape-clear-panel"
+          :title="config.resetHotkey ? `Clear the list (${config.resetHotkey}). You can undo.` : 'Clear the list. You can undo.'" @click="resetRun()"><i class="fas fa-redo" /></button>
       </div>
-      <div v-if="carriedRunes.length" :class="$style.carried">
-        <button v-for="r in carriedRunes" :key="r.id" type="button" :class="$style.rune" :title="`${r.title}\nClick: not carried after all`"
-          data-no-item-tip="A Runeshape glyph, not an item: its effect shows on hover" @click="toggleCarried(r.id)">
-          <img v-if="r.icon" :src="r.icon" alt="">{{ r.name }}
-        </button>
-      </div>
+      <CarriedGrid :slots="carriedRunes" removable add-slot :carry-key="config.carryHotkey" @remove="toggleCarried" @set-key="openKeySettings()" />
       <div v-if="unnamed.length" :class="$style.carriedHead"><span class="flex-1">Name these once (the reward beside them can't be read)</span></div>
       <div v-for="u in unnamed" :key="u.carryId" :class="$style.nameRow" data-testid="runeshape-unnamed">
         <span class="flex-1 w-trunc w-dim">{{ u.where }}</span>
@@ -90,12 +102,6 @@
           <option v-for="r in RUNES_BY_NAME" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
       </div>
-      <WEmpty v-if="!carriedRunes.length && !unnamed.length" :art="{ mechanic: 'runeshape' }">
-        <template v-if="running">Open the Combinations panel: gilded runes get marked. Press <WKbd v-if="config.carryHotkey" :keys="config.carryHotkey" /> over one you took.</template>
-        <template v-else-if="config.scanHotkey">Open the Combinations panel and press <WKbd :keys="config.scanHotkey" />.</template>
-        <template v-else-if="config.hotkey">Press <WKbd :keys="config.hotkey" /> in game to start scanning.</template>
-        <template v-else>Start scanning, then open the Combinations panel or hover a charted island.</template>
-      </WEmpty>
     </WPanel>
     <Teleport to="body">
       <div v-if="running && combos" :class="$style.layer" data-testid="runeshape-marks">
@@ -161,14 +167,16 @@ import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { WPanel, WButton, WEmpty, WKbd, WPrice, toast, vItemTip } from '../ui'
+import { WPanel, WButton, WChip, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { dockConfig, dockIconEl, hideWhilePlaying, isDismissed, openOverlay, wakeIcon } from '../dock/dock'
+import { dockConfig, dockIconEl, hideWhilePlaying, isDismissed, openOverlay, openSettingsPage, wakeIcon } from '../dock/dock'
+import CarriedGrid from './CarriedGrid.vue'
+import { areaChipLabel, carriedSlot, solverTiles } from './solver-view'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
-import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, runeIconUrl, scoreRows } from './runes'
+import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, scoreRows } from './runes'
 import { isPoe2Data } from '@/assets/data'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
@@ -308,15 +316,12 @@ function nameGlyph (u: { carryId: string, hash: string, hue: number }, runeId: s
   }
 }
 
-const carriedRunes = computed(() => props.config.carried.map(id => {
-  const r = runeById(id)
-  return {
-    id,
-    name: r?.name.replace(/ Rune$/, '') ?? 'Unnamed rune',
-    title: r ? `${r.name}: ${r.effect}` : 'A gilded rune the scan couldn\'t name',
-    icon: r ? runeIconUrl(r.id) : null
-  }
-}))
+const carriedRunes = computed(() => props.config.carried.map(id => carriedSlot(id)))
+
+// The keys are set on Settings › Expedition Solver ("+ key" on a tile).
+function openKeySettings () {
+  openSettingsPage(wm, 'Expedition Solver')
+}
 
 function setCarried (list: string[]) {
   props.config.carried = list
@@ -331,6 +336,8 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 // Watching (Expedition mode): reads again each time a panel opens, till stopped.
 // Alt + Q's one read isn't watching.
 const watching = computed(() => running.value && !readOnce.value && !paused.value)
+// The window's two tiles: which one is lit.
+const tiles = computed(() => solverTiles({ running: running.value, readOnce: readOnce.value, paused: paused.value }))
 function resetRun (from?: 'icon') {
   const before = props.config.carried
   if (!before.length) return
@@ -550,8 +557,26 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-.led { width: 8px; height: 8px; border-radius: var(--w-r-sm); background: var(--w-faint); align-self: center; margin-right: 4px; }
-.led.on { background: var(--w-up); }
+/* The two scan tiles, as Map mods' (MapScanBox): lit gold while running,
+   the light inside. Hover only lights the edge. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px var(--w-pad) 2px; }
+.tile {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px;
+  border: 1px solid var(--w-line); border-radius: var(--w-r-md); background: var(--w-panel-2);
+  color: var(--w-fg); text-align: center;
+}
+.tile:hover { border-color: color-mix(in srgb, var(--w-accent) 50%, var(--w-line)); }
+.tile:focus-within { outline: 1px solid var(--w-accent); outline-offset: 1px; }
+.tileOn { border-color: var(--w-accent); background: color-mix(in srgb, var(--w-accent) 12%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--w-accent) 30%, transparent); }
+.tileMain { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; cursor: pointer; color: inherit; }
+.tname { font-weight: 600; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: var(--w-faint); flex: none; }
+.tileOn .led { background: var(--w-up); box-shadow: 0 0 5px var(--w-up); }
+.tilePaused .led { background: var(--w-warn); }
+.addKey { font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: calc(14px * var(--w-text-scale, 1)); color: var(--w-dim); padding: 0 5px; border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); }
+.addKey:hover { color: var(--w-gold-hi, var(--w-fg)); }
+.areaChip { cursor: pointer; }
+.pen { font-size: 0.8em; opacity: 0.7; }
 .carriedHead { display: flex; align-items: center; gap: 6px; padding: 6px var(--w-pad) 2px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .watchRow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px var(--w-pad) 2px; }
 .mode { display: inline-flex; border: 1px solid var(--w-frame); border-radius: var(--w-r-sm); overflow: hidden; }
@@ -577,15 +602,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 .note { margin: 6px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-dim); }
 .note b { color: var(--w-gold-hi); font-weight: 400; }
 .clearRow { display: flex; align-items: center; gap: 6px; padding: 0 var(--w-pad) 8px; }
-.count { font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600; color: #0a0806; background: var(--w-gold); border-radius: 8px; padding: 0 6px; }
-.carried { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px var(--w-pad) 8px; }
-.rune {
-  display: inline-flex; align-items: center; gap: 3px;
-  padding: 1px 6px 1px 2px; border-radius: var(--w-r-sm);
-  background: var(--w-panel-2); border: 1px solid var(--w-line-soft);
-  font-size: var(--w-fs-sm); color: var(--w-fg);
-}
-.rune img { width: 18px; height: 18px; }
 
 .layer { position: fixed; inset: 0; pointer-events: none; z-index: 1000; }
 .mark { position: absolute; box-sizing: border-box; border-radius: 2px; }

@@ -182,7 +182,7 @@ test('the grip brings a dismissed icon back, with the overlay open', async ({ ov
   await overlay.moveMouse(1000, 900)
   await expect.poll(() => fakeApp.registeredHotkeys().length).toBeGreaterThan(0)
   await overlay.pressHotkey(overlay.config.overlayKey)
-  await overlay.page.locator('[title^="Drag to move the icon row"]').click({ button: 'right' })
+  await overlay.page.locator('[title="Icon row"][data-tip-acts]').click({ button: 'right' })
   await overlay.page.getByRole('menuitem', { name: 'Regex library · always' }).click()
   await expect(overlay.dockIcon('regex-library')).toBeVisible()
 })

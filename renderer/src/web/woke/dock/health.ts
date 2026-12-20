@@ -21,6 +21,15 @@ export function clientLogMissing (game: { id: string, name: string }): string {
     : `${game.name}'s Client.txt isn't found yet, so the tools that follow your zones and level-ups can't. Start the game, or set it in Settings › Game & league.`
 }
 
+// Whether a problem key turned up that this run hasn't shown yet (remembered in
+// seen). The Toolkit icon then comes back even while dismissed, start-up
+// included: with no toolbar warning, a hidden icon would show it nowhere.
+export function hasNewProblem (seen: Set<string>, keys: Iterable<string>): boolean {
+  let added = false
+  for (const k of keys) if (!seen.has(k)) { seen.add(k); added = true }
+  return added
+}
+
 // The Settings page that fixes a problem line, so a click on the line goes
 // there. Lines with no page here (a PoB build to pick again) aren't clickable.
 export const HOTKEY_PROBLEMS = 'hotkeys'

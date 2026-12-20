@@ -2,13 +2,15 @@
 // command share one check and its result (main/src/woke/update-check.ts).
 import { shallowRef } from 'vue'
 import type { WokeUpdateCheck } from '@ipc/woke-ops'
+import type { UpdateInfo } from '@ipc/types'
 import { hostRequest } from '../shared/host'
 
 export interface CheckLine {
   text: string
   // The release page, for a copy that updates by hand.
   link: { label: string, url: string } | null
-  tone: 'ok' | 'new' | 'error'
+  // busy: a check under way (no tick).
+  tone: 'ok' | 'new' | 'error' | 'busy'
 }
 
 export function checkLine (r: WokeUpdateCheck): CheckLine {
@@ -51,4 +53,40 @@ export function runUpdateCheck (): Promise<WokeUpdateCheck> {
       return result
     })
   return running
+}
+
+// The updater's own state, shown before any check from this page (the
+// Version row's chip on Install & updates; About links there).
+export interface HostLine extends CheckLine {
+  // An update is downloaded and can install now.
+  installNow: boolean
+}
+
+export function hostLine (info: UpdateInfo, now = Date.now()): HostLine | null {
+  switch (info.state) {
+    case 'initial': return null
+    case 'checking-for-update': return { text: 'Checking…', link: null, tone: 'busy', installNow: false }
+    case 'update-not-available': return { text: `Up to date · checked ${agoShort(now - info.checkedAt)}`, link: null, tone: 'ok', installNow: false }
+    case 'error': return { text: 'Couldn\'t check for updates', link: { label: 'Releases', url: RELEASES_URL }, tone: 'error', installNow: false }
+    case 'update-available': return info.noDownloadReason
+      ? { text: `${info.version} available`, link: { label: 'Download', url: RELEASES_URL }, tone: 'new', installNow: false }
+      : { text: `Downloading ${info.version}`, link: null, tone: 'new', installNow: false }
+    case 'update-downloaded': return {
+      text: info.blocked ? `${info.version} waits` : `${info.version} ready`,
+      link: null,
+      tone: 'new',
+      installNow: !info.blocked
+    }
+  }
+}
+
+const RELEASES_URL = 'https://github.com/guybnd/woke-poe-trade/releases/latest'
+
+function agoShort (ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000))
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  const h = Math.round(min / 60)
+  if (h < 24) return `${h} h ago`
+  return `${Math.round(h / 24)} d ago`
 }

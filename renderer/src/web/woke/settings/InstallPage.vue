@@ -1,12 +1,17 @@
 <template>
   <div :class="$style.page">
     <w-setting-section title="Updates">
-      <w-setting-row label="Version"><span class="w-num">{{ prefs?.version ?? '…' }}</span></w-setting-row>
-      <w-setting-row label="Check for updates">
-        <span v-if="line" :class="[$style.result, line.tone === 'error' ? 'w-warn' : line.tone === 'ok' ? 'w-dim' : undefined]" role="status">{{ line.text }}</span>
-        <a v-if="line?.link" :href="line.link.url" target="_blank" class="w-accent" title="Opens the release page on GitHub in your browser">{{ line.link.label }}</a>
+      <!-- The one place for the version and updates; About links here. -->
+      <w-setting-row label="Version" data-setting="Check for updates">
+        <span class="w-num">{{ prefs?.version ?? '…' }}</span>
+        <span v-if="status" :class="[$style.status, status.tone === 'error' ? $style.statusBad : status.tone === 'ok' ? $style.statusOk : status.tone === 'busy' ? $style.statusBusy : $style.statusNew]" role="status" data-update-status>
+          <i v-if="status.tone === 'ok'" class="fas fa-check" />{{ status.text }}
+        </span>
+        <a v-if="status?.link" :href="status.link.url" target="_blank" class="w-accent" title="Opens the release page on GitHub in your browser">{{ status.link.label }}</a>
+        <w-button v-if="installNow" size="sm" variant="primary" @click="quitAndInstall">Install now</w-button>
         <w-button size="sm" :disabled="updateCheck.checking" :title="prefs?.canAutoUpdate ? 'Asks for a new version now' : 'Asks GitHub for the newest release now'" @click="runUpdateCheck()">{{ updateCheck.checking ? 'Checking…' : 'Check now' }}</w-button>
       </w-setting-row>
+      <rollback-rows />
       <w-setting-row label="Update automatically" :disabled="prefs ? !prefs.canAutoUpdate : true"
         :show-hint="prefs != null && !prefs.canAutoUpdate" :hint="prefs && !prefs.canAutoUpdate ? 'This copy updates by hand (portable or development build).' : 'Downloads in the background and installs when Path of Exile is closed, or when you quit.'">
         <w-toggle :model-value="!!prefs?.autoUpdate" :disabled="!prefs?.canAutoUpdate" @update:model-value="set({ autoUpdate: $event })" />
@@ -59,7 +64,9 @@ import { computed, shallowRef } from 'vue'
 import { WButton, WSegmented, WSettingRow, WSettingSection, WToggle } from '../ui'
 import { experimentalUnlocked } from '../personal'
 import { hostRequest } from '../shared/host'
-import { checkLine, runUpdateCheck, updateCheck } from './update-check'
+import { checkLine, hostLine, runUpdateCheck, updateCheck } from './update-check'
+import { Host } from '@/web/background/IPC'
+import RollbackRows from '../app/RollbackRows.vue'
 import { openDiscord, openReportDialog } from '../app/report'
 
 interface Prefs {
@@ -82,7 +89,17 @@ const GAME_OPTIONS = [
 ]
 const prefs = shallowRef<Prefs | null>(null)
 const error = shallowRef<string | null>(null)
-const line = computed(() => updateCheck.value.result ? checkLine(updateCheck.value.result) : null)
+// This page's last check, else what the updater itself last found.
+const fromHost = computed(() => hostLine(Host.updateInfo.value))
+// An update the updater found or downloaded since is newer news than an older check's answer.
+const hostAhead = computed(() => Host.updateInfo.value.state === 'update-downloaded' || Host.updateInfo.value.state === 'update-available')
+const status = computed(() => updateCheck.value.checking
+  ? { text: 'Checking…', link: null, tone: 'busy' as const }
+  : hostAhead.value || !updateCheck.value.result ? fromHost.value : checkLine(updateCheck.value.result))
+const installNow = computed(() => !updateCheck.value.checking && fromHost.value?.installNow === true)
+function quitAndInstall () {
+  Host.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'update-and-restart' } })
+}
 // Auto keeps this start's game when nothing says otherwise yet.
 const gameRestartNeeded = computed(() => prefs.value != null && prefs.value.game !== 'auto' && prefs.value.game !== prefs.value.gameNow)
 const restartNeeded = computed(() => prefs.value != null && prefs.value.gpuDrawing !== prefs.value.gpuDrawingNow)
@@ -99,5 +116,13 @@ async function set (patch: Partial<Prefs>) {
 
 <style module>
 .page { display: flex; flex-direction: column; gap: var(--w-s5); }
-.result { font-size: var(--w-fs-sm); text-align: right; }
+.status {
+  display: inline-flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); white-space: nowrap;
+  border: 1px solid currentColor; border-radius: var(--w-r-pill); padding: 0 8px; line-height: calc(18px * var(--w-text-scale, 1));
+}
+.statusOk { color: var(--w-up); }
+.statusNew { color: var(--w-accent); }
+.statusBad { color: var(--w-warn); }
+.statusBusy { color: var(--w-dim); }
+:global([data-woke-look="game"]) .status { border-radius: var(--w-r-sm); }
 </style>

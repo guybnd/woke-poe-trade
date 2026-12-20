@@ -1,6 +1,6 @@
 // Divine Font maths with thin-market gems left out.
 import { describe, it, expect } from 'vitest'
-import { colorRolls, evByState, gemPrices, pickProfit, specificPicks, thinGems, thinInPool, withoutThinGems } from '@/web/woke/lab-gems/font'
+import { colorRolls, evByState, gemPrices, pickProfit, specificPicks, thinGems, thinInPool, valueVariant, withoutThinGems } from '@/web/woke/lab-gems/font'
 import type { PriceItem } from '@/web/woke/market/types'
 
 const FAKE = 'Dominating Blow of Inspiring'
@@ -77,5 +77,24 @@ describe('evByState', () => {
     const rows = evByState(mixed, true)
     expect(rows.find(row => row.state === '1')!.ev.r).toBe(0)
     expect(rows.find(row => row.state === '20')!.ev.r).toBeGreaterThan(0)
+  })
+})
+
+// The Specific gem tab's "best" chip: the version that makes the Value.
+describe('valueVariant', () => {
+  const picks = specificPicks(new Map([['Ice Nova of Frostbolts', 180], ['Ice Nova of Deep Freeze', 35], ['Ice Nova', 1]]))
+  const nova = picks.find(p => p.baseName === 'Ice Nova')!
+
+  it('is the dearest version when you pick the version', () => {
+    expect(valueVariant(nova, 'choose')).toBe('Ice Nova of Frostbolts')
+  })
+
+  it('is none for a random version, whose Value is the average', () => {
+    expect(valueVariant(nova, 'random')).toBeNull()
+  })
+
+  it('is none when no version has a price', () => {
+    const none = specificPicks(new Map()).find(p => p.baseName === 'Ice Nova')!
+    expect(valueVariant(none, 'choose')).toBeNull()
   })
 })

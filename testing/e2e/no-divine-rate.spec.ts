@@ -36,7 +36,7 @@ test('PoE 2: poe.ninja\'s Currency reply fails, the divine rate comes from the o
   const panel = await poe2(overlay, 'no-currency')
   await expect(rows(overlay)).toHaveCount(4, { timeout: 15_000 })
   // The title bar's divine rate is there: 1 div = 404 ex (Runes.json's rates).
-  await expect(panel.locator('[data-testid="price-window-div-rate"]')).toContainText('404 ex')
+  await expect(panel.locator('[data-testid="price-window-div-rate"]')).toHaveText('=404 ex')
   await expect(panel.getByText(/no divine rate/)).toHaveCount(0)
   await overlay.snap('poe2 divine rate from other replies')
   if (process.env.WOKE_PANEL_SHOT) await panel.screenshot({ path: process.env.WOKE_PANEL_SHOT.replace('.png', '-poe2-rate.png') })

@@ -43,6 +43,10 @@ test('with the overlay open: Show me opens the tool, dismiss takes a line off, t
   if (await netWorth.first().getAttribute('data-open') === null) await netWorth.locator('[data-whats-new-group-head]').click()
   await expect(netWorth.locator('[data-whats-new-line]').first()).toBeVisible()
   await expect(netWorth.getByRole('button', { name: 'Show me' })).toHaveCount(0)
+  // Two workers share the app's port: its notice sits over the card head.
+  const notice = overlay.page.locator('[role="alert"][data-w-popup]').getByRole('button', { name: 'Dismiss', exact: true }).first()
+  if (await notice.isVisible()) await notice.click()
+  if (!await icon.locator('[data-whats-new-line]').first().isVisible()) { await icon.click(); await overlay.page.mouse.move(5, 5) }
   await icon.locator('[data-whats-new-dismiss-all]').click()
   await expect(icon).toHaveCount(0)
 })

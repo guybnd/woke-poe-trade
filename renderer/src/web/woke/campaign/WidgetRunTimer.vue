@@ -139,18 +139,22 @@
             <div class="w-row w-row--head" :class="$style.histGrid">
               <span>Character</span><span class="text-right">Time</span><span class="text-right">Date</span><span />
             </div>
+            <!-- Past runs (pick t5 A): gold PB seal and time, a race flag on the
+                 run you race, the act a run was quit in as a chip. Remove is in
+                 the hover ⋯ and the row's right-click menu. -->
             <div v-for="r in S.history" :key="r.id" class="w-row cursor-pointer" :class="[$style.histGrid, cmp?.id === r.id && $style.now]"
-              :title="rowTitle(r)" @click="openRun(r)">
+              data-run-row :title="rowTitle(r)" :data-tip-acts="runRowActs(rowState(r))" @click="openRun(r)" @contextmenu.prevent="openRowMenu(r, $event)">
               <span class="w-trunc">
                 <template v-if="R.isComplete(r)">{{ r.charName || 'Unknown' }}</template>
-                <span v-else class="w-faint">{{ r.charName || 'Unknown' }} · quit in {{ R.label(r.act) }}</span>
+                <template v-else><span class="w-faint">{{ r.charName || 'Unknown' }}</span> <WChip :title="`Quit in ${R.label(r.act)}`">{{ R.label(r.act) }}</WChip></template>
                 <span v-if="r.className && R.isComplete(r)" class="w-faint"> {{ r.className }} {{ r.level ?? '' }}</span>
-                <WChip v-if="pb?.id === r.id" :class="$style.pbChip">PB</WChip>
-                <WChip v-else-if="cmp?.id === r.id" active>racing</WChip>
+                <span v-if="runRowMark(r.id, pb?.id, cmp?.id) === 'pb'" :class="$style.pbSeal" title="Personal best">PB</span>
+                <i v-else-if="runRowMark(r.id, pb?.id, cmp?.id) === 'racing'" :class="$style.raceFlag" class="fas fa-flag-checkered" title="Racing this run" />
               </span>
-              <span class="text-right w-num" :class="!R.isComplete(r) && 'w-faint'">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
+              <span class="text-right w-num" :class="!R.isComplete(r) ? 'w-faint' : pb?.id === r.id && $style.gold">{{ formatClock(R.runTotal(r) ?? lastSplit(r)) }}</span>
               <span class="text-right w-num w-dim">{{ formatDate(r.startedAt) }}</span>
-              <button class="w-icon-btn" title="Remove run. You can undo." @click.stop="removeRun(r.id)"><i class="fas fa-times text-xs" /></button>
+              <button type="button" class="w-icon-btn" :class="$style.rowMore" title="More" :aria-label="`More for ${r.charName || 'this run'}`" aria-haspopup="menu"
+                data-run-more @click.stop="openRowMenu(r, $event)"><i class="fas fa-ellipsis-h text-xs" /></button>
             </div>
           </template>
         </template>
@@ -197,6 +201,8 @@ import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
 import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
+import { openMenu } from '../ui/layer'
+import { runRowActs, runRowMark, runRowMenu } from './run-row-menu'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { useGoto } from '../tab-bar/goto'
 import { onStepChange } from './step-bus'
@@ -387,6 +393,24 @@ function rowTitle (r: CampaignRun): string | undefined {
   if (R.value.timeline) return "Open this run's timeline"
   return R.value.isComplete(r) ? 'Race this run' : undefined
 }
+// Past runs: the hover ⋯ and right-click open the same menu (pick t5 A).
+function rowState (r: CampaignRun) {
+  return { timeline: !!R.value.timeline, complete: R.value.isComplete(r), racing: cmp.value?.id === r.id }
+}
+function openRowMenu (r: CampaignRun, e: MouseEvent) {
+  const entries = runRowMenu(rowState(r), {
+    open: () => { reviewId.value = r.id },
+    race: () => { pickCompare(r) },
+    remove: () => { removeRun(r.id) }
+  })
+  const el = e.currentTarget as HTMLElement | null
+  if (e.type === 'click' && el) {
+    const box = el.getBoundingClientRect()
+    openMenu({ x: box.right, y: box.bottom, from: el }, entries)
+  } else {
+    openMenu(e, entries)
+  }
+}
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const windowKeys = useWindowKeys(() => panel.value?.el, { back: () => { if (tab.value === 'history') reviewId.value = null } })
 // No "are you sure": delete now, offer Undo (P9).
@@ -543,4 +567,11 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 .mark { min-height: 22px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .mark > span:first-child { padding-left: 14px; }
 .pbChip { color: var(--w-warn); margin-left: 4px; }
+/* Past runs (pick t5 A). */
+.pbSeal { display: inline-flex; align-items: center; margin-left: 4px; padding: 0 5px; font-size: var(--w-fs-xs); line-height: 1.4;
+  color: var(--w-warn); border: 1px solid var(--w-frame-hi, var(--w-warn)); border-radius: var(--w-r-sm); }
+.raceFlag { margin-left: 4px; font-size: var(--w-fs-xs); color: var(--w-info); }
+/* The ⋯ keeps its column: hidden until the row is hovered, so nothing moves. */
+.rowMore { visibility: hidden; }
+[data-run-row]:hover .rowMore, [data-run-row]:focus-within .rowMore, .rowMore[aria-expanded="true"] { visibility: visible; }
 </style>

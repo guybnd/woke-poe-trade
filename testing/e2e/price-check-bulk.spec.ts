@@ -55,7 +55,9 @@ test('Bulk shows only multi-copy sellers and loads more pages on the click', asy
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   const foot = panel.locator('.w-pc-foot')
-  await expect(foot).toContainText('20 of 60 listings')
+  const count = panel.locator('[data-listing-count]')
+  await expect(count).toHaveAttribute('data-shown', '20')
+  await expect(count).toHaveAttribute('data-found', '60')
   // Opening the check fetched only the usual two pages.
   expect(fetches).toHaveLength(2)
 
@@ -64,7 +66,9 @@ test('Bulk shows only multi-copy sellers and loads more pages on the click', asy
   await bulk.click()
   await expect(bulk).toHaveAttribute('aria-pressed', 'true')
   // Two more pages bring ten bulk sellers, then it stops.
-  await expect(foot).toContainText('10 bulk sellers in 40 of 60 listings')
+  await expect(count).toHaveAttribute('data-shown', '40')
+  await expect(count).toHaveAttribute('data-found', '60')
+  await expect(foot).toContainText('10 bulk sellers')
   expect(fetches).toHaveLength(4)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(10)
@@ -73,7 +77,8 @@ test('Bulk shows only multi-copy sellers and loads more pages on the click', asy
 
   // Off shows every listing again, with nothing more fetched.
   await bulk.click()
-  await expect(foot).toContainText('40 of 60 listings')
+  await expect(count).toHaveAttribute('data-shown', '40')
+  await expect(count).toHaveAttribute('data-found', '60')
   await expect(foot).not.toContainText('bulk')
   // On again: already enough, so no fetch.
   await bulk.click()
@@ -89,7 +94,10 @@ test('Search bulk: one search, Bulk on, more pages loaded right away', async ({ 
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search bulk' }).click()
   const foot = panel.locator('.w-pc-foot')
-  await expect(foot).toContainText('10 bulk sellers in 40 of 60 listings')
+  const count = panel.locator('[data-listing-count]')
+  await expect(count).toHaveAttribute('data-shown', '40')
+  await expect(count).toHaveAttribute('data-found', '60')
+  await expect(foot).toContainText('10 bulk sellers')
   await expect(panel.getByRole('button', { name: 'Bulk', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(fetches.searches).toHaveLength(1)
   expect(fetches).toHaveLength(4)
@@ -123,7 +131,9 @@ test('Pricier searches again from the priciest loaded listing and adds the new o
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   const foot = panel.locator('.w-pc-foot')
-  await expect(foot).toContainText('20 of 500 listings')
+  const count = panel.locator('[data-listing-count]')
+  await expect(count).toHaveAttribute('data-shown', '20')
+  await expect(count).toHaveAttribute('data-found', '500')
   const pricier = panel.locator('[data-pricier]')
   await expect(pricier).toBeVisible()
   await expect(pricier).toHaveAttribute('title', /from 49c up/)
@@ -136,6 +146,7 @@ test('Pricier searches again from the priciest loaded listing and adds the new o
   await expect.poll(() => fetches.length).toBe(4)
   expect(fetches[2][0]).toBe('r20')
   expect(fetches.flat().filter(id => id === 'r19')).toHaveLength(1)
-  await expect(foot).toContainText('40 of 500 listings')
+  await expect(count).toHaveAttribute('data-shown', '40')
+  await expect(count).toHaveAttribute('data-found', '500')
   expect(overlay.errors).toEqual([])
 })

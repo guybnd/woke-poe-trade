@@ -26,8 +26,12 @@
         <template v-if="stepping">{{ at }} of </template>{{ used }} / {{ model.points }} points
       </span>
       <template v-if="order.length > 1 || stepping">
-        <input type="range" :class="$style.slider" min="0" :max="order.length" :value="at" aria-label="Points taken, in the plan's order"
-          title="Step back through the plan: the tree as it is after this many points" @input="slide(Number(($event.target as HTMLInputElement).value))">
+        <!-- Pick atlstep B: a mark under the slider at each notable's point, keystones gold. -->
+        <span :class="$style.sliderBox">
+          <input type="range" :class="$style.slider" min="0" :max="order.length" :value="at" aria-label="Points taken, in the plan's order"
+            title="Step back through the plan: the tree as it is after this many points" @input="slide(Number(($event.target as HTMLInputElement).value))">
+          <span v-for="m in marks" :key="m.at" :class="[$style.mark, { [$style.markKey]: m.key, [$style.markPast]: m.at <= at }]" :style="{ left: markLeft(m.frac) }" data-plan-mark aria-hidden="true" />
+        </span>
         <span class="text-xs w-trunc" :class="$style.reach" :title="stepping && nextNamed ? `Next notable: ${nextNamed.name} at point ${nextNamed.at}` : undefined">
           <template v-if="stepping && lastNamed">Last: {{ lastNamed }}</template><template v-if="stepping && lastNamed && nextNamed"> · </template><template v-if="stepping && nextNamed">next: {{ nextNamed.name }} at {{ nextNamed.at }}</template>
         </span>
@@ -98,7 +102,8 @@ import { encodeAtlasTree, pathTo, pointsUsed, refundSet } from './atlas-tree'
 import type { AtlasTreeModel } from './atlas-tree'
 import { treeWarnings } from './loadout'
 import { litColour } from './mechanic-colours'
-import { totalsHover } from './totals-hover'
+import { totalsHover, treeFocus } from './totals-hover'
+import { planMarks } from './plan-marks'
 import PinButton from '../pins/PinButton.vue'
 import type { Pin } from '../pins/pins'
 import type { ThreadSlot } from './widget'
@@ -268,6 +273,11 @@ const nextNamed = computed(() => {
   for (let i = at.value; i < order.value.length; i++) if (isNamed(order.value[i])) return { name: props.model.nodes.get(order.value[i])!.name, at: i + 1 }
   return null
 })
+// The notables' marks under the slider. The native thumb's centre runs from
+// half a thumb in to half a thumb from the end: the marks follow it.
+const marks = computed(() => planMarks(order.value, id => props.model.nodes.get(id)))
+const THUMB_PX = 16
+const markLeft = (frac: number) => `calc(${THUMB_PX / 2}px + (100% - ${THUMB_PX}px) * ${frac})`
 function slide (v: number) {
   emit('update:pointsAt', v >= order.value.length ? null : v)
 }
@@ -489,6 +499,7 @@ function resize () {
   for (const c of [base.value, ring.value]) { c.width = w; c.height = h }
   if (!fitted) fit()
   else view.value = { ...view.value, ox: view.value.ox + dx, oy: view.value.oy + dy }
+  if (focusWaiting != null && focusNode(focusWaiting)) focusWaiting = null
   schedule()
 }
 
@@ -505,6 +516,26 @@ function fit () {
   view.value = { zoom: z, ox: canvas.width / 2 - (b.x + b.w / 2) * z, oy: canvas.height / 2 - (b.y + b.h / 2) * z }
   schedule()
 }
+
+// A passive chip in the loadout asked to see this passive (treeFocus): centre
+// on it, zoomed in enough to read. Waits for the canvas when the tree has
+// only just opened.
+let focusWaiting: number | null = null
+function focusNode (id: number): boolean {
+  const n = props.model.nodes.get(id)
+  const canvas = base.value
+  if (!n) return true
+  if (!canvas?.width) return false
+  const z = Math.max(view.value.zoom, 0.25)
+  view.value = { zoom: z, ox: canvas.width / 2 - n.x * z, oy: canvas.height / 2 - n.y * z }
+  schedule()
+  return true
+}
+watch(treeFocus, (f) => {
+  if (!f || props.bare) return
+  treeFocus.value = null
+  focusWaiting = focusNode(f.id) ? null : f.id
+}, { immediate: true })
 
 let observer: ResizeObserver | null = null
 watch(box, (el) => {
@@ -695,7 +726,22 @@ function openWeb () {
 }
 .find { width: 11rem; }
 .count0 { min-width: 21ch; font-variant-numeric: tabular-nums; }
-.slider { width: 9rem; flex: none; accent-color: var(--w-accent); }
+.sliderBox { position: relative; display: inline-flex; align-items: center; width: 10rem; flex: none; padding-bottom: 6px; }
+.slider { width: 100%; margin: 0; accent-color: var(--w-accent); }
+.mark {
+  position: absolute;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  transform: rotate(45deg);
+  background: #8a6d36;
+  border: 1px solid #000;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.markPast { opacity: 1; }
+.markKey { background: var(--w-gold-hi, var(--w-accent)); opacity: 1; }
 .reach { flex: 1 1 0; min-width: 0; color: var(--w-fg); }
 .dirtyFrame {
   outline: 2px solid var(--w-accent);

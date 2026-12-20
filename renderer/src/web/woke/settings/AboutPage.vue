@@ -1,6 +1,6 @@
 <template>
   <div :class="$style.page">
-    <settings-about :config="config" />
+    <settings-about :config="config" @open="emit('open', $event)" />
     <w-setting-section title="Awakened PoE Trade supporters">
       <div :class="$style.thanks">
         <img src="/images/peepoLove2x.webp" alt="" :class="$style.peepo">
@@ -20,6 +20,7 @@ import SettingsAbout from '@/web/settings/about.vue'
 import { WSettingSection } from '../ui'
 
 defineProps<{ config: Config }>()
+const emit = defineEmits<{ (e: 'open', page: string): void }>()
 const names = computed(() => [...APP_PATRONS]
   .sort((a, b) => b.style - a.style || b.months - a.months)
   .map(p => p.from).join(' · '))

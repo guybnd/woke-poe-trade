@@ -43,6 +43,7 @@
         <button type="button" class="w-btn" data-allowance-resume @click="pause(0).catch(() => {})">Resume</button>
       </template>
     </div>
+    <AllowanceRules />
     <div v-if="!card.advice.length && !card.blockedFor && card.clearsIn" class="w-dim" :class="$style.foot">
       <i class="far fa-clock" /> The {{ period }} window clears within {{ wait(card.clearsIn) }}.
     </div>
@@ -52,13 +53,16 @@
 <script setup lang="ts">
 // The trade allowance's hover card: who used the fullest window, by tool and
 // by item type, with Exclude on the stash sync's types and Pause sync.
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { vItemTip } from '../ui'
 import { toast } from '../ui/layer'
 import { hostRequest } from '../shared/host'
 import { loadPoe2Exclusions, loadPoe2Stash } from '../net-worth/poe2-stash-store'
 import { periodLabel, waitLabel, type Card, type Tool, type TypeRow } from './allowance'
 import { pauseSync } from './store'
+
+// The trade site's own limits (the old Rate limiting tab), loaded with the card.
+const AllowanceRules = defineAsyncComponent(() => import('./AllowanceRules.vue'))
 
 const props = defineProps<{ card: Card, game: string, syncOn: boolean, pausedFor: number, league: string | null }>()
 

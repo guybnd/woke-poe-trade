@@ -98,13 +98,20 @@ export function cachedAtlasData (): Map<number, AtlasNode> | null {
   }
 }
 
-// After a failed download: try the same URL again.
+// Try again after a failure (the download, or a tree that couldn't be drawn):
+// load the same URL again, downloading even when the cache is fresh, since a
+// cached copy is what may have failed to draw.
+let forceDownload = false
 export function retryAtlasData (url: string) {
   loadingUrl = null
+  forceDownload = true
+  atlasTreeError.value = ''
   return useAtlasData(url)
 }
 
 async function load (url: string) {
+  const force = forceDownload
+  forceDownload = false
   // The cache is on screen: a failed check keeps it, without an error.
   let shown = false
   let cachedSig: string | undefined
@@ -119,7 +126,7 @@ async function load (url: string) {
         atlasTree.value = tree
         shown = true
         cachedSig = sig
-        if (cacheFresh(at, checkedAt(url), Date.now())) return
+        if (!force && cacheFresh(at, checkedAt(url), Date.now())) return
       }
     }
   } catch {}

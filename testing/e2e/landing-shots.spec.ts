@@ -231,7 +231,7 @@ test('tour: boss runs, every boss priced by its drops', async ({ overlay }) => {
   await overlay.log(area('MapAtziri2', 80, 'The Alluring Abyss'))
   const panel = overlay.widget('woke-boss-runs')
   await panel.getByText('Uber Atziri', { exact: true }).first().click()
-  await expect(panel.getByText(/rarer than 1 in 20 runs/)).toBeVisible()
+  await expect(panel.locator('[data-note="out"]')).toHaveAttribute('title', /rarer than 1 in 20 runs/)
   await expect(panel.getByText('Counted as free (you own them).')).toBeVisible()
   await overlay.page.mouse.move(1800, 1000)
   await save(overlay, 'tour-boss-runs', { x: 0, y: 0 })

@@ -62,7 +62,7 @@ test('a seller\'s stash listings with different stats keep their own rows', asyn
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel).toContainText('Matched: 2')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '2')
   await expect(panel.locator('tbody tr:not(.w-pc-yours)')).toHaveCount(2)
   await expect(panel.locator('tbody')).toContainText('1192')
   await expect(panel.locator('tbody')).toContainText('1210')
@@ -74,7 +74,7 @@ test('ticked stats get columns, coloured against the checked item', async ({ ove
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel).toContainText('Matched: 5')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '5')
 
   const yours = panel.locator('tr.w-pc-yours')
   await expect(yours).toContainText('Yours')

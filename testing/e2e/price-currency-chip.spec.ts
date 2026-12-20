@@ -54,7 +54,12 @@ test('currency chip: Chaos, then Divine, filters the loaded listings without a s
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   const foot = panel.locator('.w-pc-foot')
-  await expect(foot).toContainText('20 of 60 listings')
+  const count = panel.locator('[data-listing-count]')
+  const loaded = async (shown: string) => {
+    await expect(count).toHaveAttribute('data-shown', shown)
+    await expect(count).toHaveAttribute('data-found', '60')
+  }
+  await loaded('20')
   expect(fetches).toHaveLength(2)
 
   const chip = panel.locator('[data-currency-chip]')
@@ -71,7 +76,8 @@ test('currency chip: Chaos, then Divine, filters the loaded listings without a s
   await chip.click()
   await expect(chip).toHaveAttribute('data-step', 'chaos')
   await expect(chip).toHaveAttribute('data-step', 'chaos')
-  await expect(foot).toContainText('15 in chaos · 20 of 60 listings')
+  await expect(foot).toContainText('15 in chaos')
+  await loaded('20')
   await expect(coins.first()).toHaveAttribute('alt', 'chaos')
   expect(await coins.evaluateAll(els => els.every(el => el.getAttribute('alt') === 'chaos'))).toBe(true)
   expect(fetches).toHaveLength(2)
@@ -80,7 +86,8 @@ test('currency chip: Chaos, then Divine, filters the loaded listings without a s
   // Divine: only 5 loaded, so it fetches pages of the same search until 10 show.
   await chip.click()
   await expect(chip).toHaveAttribute('data-step', 'divine')
-  await expect(foot).toContainText('10 in divines · 40 of 60 listings')
+  await expect(foot).toContainText('10 in divines')
+  await loaded('40')
   expect(fetches).toHaveLength(4)
   expect(await coins.evaluateAll(els => els.every(el => el.getAttribute('alt') === 'divine'))).toBe(true)
   const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').first()
@@ -94,7 +101,7 @@ test('currency chip: Chaos, then Divine, filters the loaded listings without a s
   // All again: every listing, no search spent at any step.
   await chip.click()
   await expect(chip).toHaveAttribute('data-step', 'all')
-  await expect(foot).toContainText('40 of 60 listings')
+  await loaded('40')
   await expect(foot).not.toContainText('divines')
   expect(fetches.searches).toHaveLength(1)
   await expect(chip).toHaveAttribute('aria-label', 'Listing currency: All')
@@ -145,7 +152,8 @@ test('only divines on the first pages: later pages load until a chaos listing sh
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   // Pages of ten until r35..r39 arrive: 40 loaded, one search.
-  await expect(panel.locator('.w-pc-foot')).toContainText('40 of 60 listings')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-shown', '40')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '60')
   expect(fetches).toHaveLength(4)
   expect(searches).toHaveLength(1)
   const chip = panel.locator('[data-currency-chip]')

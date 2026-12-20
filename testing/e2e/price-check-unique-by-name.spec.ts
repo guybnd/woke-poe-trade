@@ -14,7 +14,7 @@ test('a unique priced from search lists its mods, and a ticked one goes into the
   await overlay.page.getByRole('menu').getByRole('menuitem', { name: 'Price check' }).click()
 
   const check = overlay.widget('price-check')
-  await expect(check).toContainText('Matched: 42')
+  await expect(check.locator('[data-listing-count]')).toHaveAttribute('data-found', '42')
   const phys = check.getByText('increased Physical Damage').first()
   await expect(phys).toBeVisible()
   await expect(check).toContainText('of Physical Damage Converted to Chaos Damage')

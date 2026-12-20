@@ -2,13 +2,16 @@
   <div :class="$style.page">
     <w-setting-section title="League">
       <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check, market, trade searches and your sales all use this one.'">
-        <w-select v-if="leagueOptions.length" :model-value="leagueId ?? ''" :options="leagueOptions" @update:model-value="leagueId = $event" />
-        <span v-else-if="leagues.isLoading.value" class="w-dim">Loading leagues…</span>
-        <span v-else class="w-dim">Couldn't load the league list</span>
-        <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
-      </w-setting-row>
-      <w-setting-row label="Private league" hint="Type its full name, like My League (PL12345). Clear it to go back to the list.">
-        <w-field :model-value="privateLeague" placeholder="My League (PL12345)" @update:model-value="setPrivate(String($event))" />
+        <!-- One chip row, private leagues included, as in setup (settings polish pick A). -->
+        <league-chips v-if="listIds.length || leagueId" :model-value="leagueId" :leagues="listIds" @update:model-value="leagueId = $event">
+          <span v-if="!listIds.length" class="w-dim" :class="$style.small">{{ leagues.isLoading.value ? 'Loading leagues…' : 'Couldn\'t load the league list' }}</span>
+          <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
+        </league-chips>
+        <template v-else>
+          <span v-if="leagues.isLoading.value" class="w-dim">Loading leagues…</span>
+          <span v-else class="w-dim">Couldn't load the league list</span>
+          <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
+        </template>
       </w-setting-row>
       <!-- PoE 2: item data is English only, and its trade site is the international one. -->
       <w-setting-row v-if="poe1" label="Game language" show-hint hint="Must match the game, or item text won't be read.">
@@ -16,9 +19,10 @@
       </w-setting-row>
       <p v-else class="w-dim" :class="$style.small" style="margin: 0;" data-qa="poe2-english">{{ profile.name }} is read in English: set the game client to English for price checks.</p>
       <!-- woke: the log-reading tools only know the English game text (WOKEPOET-91). -->
-      <p v-if="poe1 && config.language !== 'en'" class="text-xs" style="color: var(--w-warn); margin: 0;" data-qa="log-language-warning">
-        <i class="fas fa-exclamation-triangle" /> Tools that read the game's log (campaign, run timer, trades, death recap, drop counter, league mechanics) know English game text only.
-        With the game in another language they still follow zone changes and map counts, but miss zone names, level-ups, boss splits, whispers, deaths and the death recap's map list.
+      <!-- One line; what the log tools miss is in its "?" (settings polish pick A). -->
+      <p v-if="poe1 && config.language !== 'en'" class="text-xs" :class="$style.warnLine" data-qa="log-language-warning">
+        <i class="fas fa-exclamation-triangle" /> Log tools read English only
+        <w-info :text="LOG_LANGUAGE_HELP" />
       </p>
       <w-setting-row v-if="poe1 && config.language === 'cmn-Hant'" label="Realm">
         <w-select :model-value="config.realm" :options="REALMS" @update:model-value="setRealm($event as Config['realm'])" />
@@ -31,7 +35,7 @@
 
     <!-- woke: the unit every price reads in, this game's pick (ui/price-unit.ts). -->
     <w-setting-section title="Prices">
-      <w-setting-row label="Prices in" data-setting="Prices in"
+      <w-setting-row label="Prices in" data-setting="Prices in" :reset="unitReset"
         :hint="poe1 ? 'Under a divine in chaos, or every price in divines. Also on a right-click on any price.' : 'Under a divine in exalts or chaos, or every price in divines. Also on a right-click on any price.'">
         <w-segmented v-model="priceUnit" :options="unitOptions" />
       </w-setting-row>
@@ -88,6 +92,9 @@ import type { Config } from '@/web/Config'
 import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WField, WPathField, WSegmented, WSelect, WSettingRow, WSettingSection, WToggle, agoPhrase } from '../ui'
+import WInfo from '../ui/WInfo.vue'
+import LeagueChips from './LeagueChips.vue'
+import { resetTo } from '../ui/setting-reset'
 import { priceUnitFor, priceUnitOptions, setPriceUnitFor } from '../ui/price-unit'
 import { setSmallUnitPick, type PriceUnit } from '../ui/small-unit'
 import RateTimePick from '../shared/RateTimePick.vue'
@@ -113,6 +120,10 @@ const priceUnit = computed<string>({
     setSmallUnitPick(v as PriceUnit)
   }
 })
+
+// The unit before any pick: chaos in PoE 1, exalts in PoE 2 (price-unit.ts).
+const unitReset = computed(() => resetTo(priceUnit.value, gameProfile().id === 'poe2' ? 'ex' : 'chaos', v => { priceUnit.value = v },
+  v => unitOptions.find(o => o.value === v)?.label ?? v))
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },
@@ -155,20 +166,11 @@ const gameConfigPath = computed<string | null>({
 
 const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
-const leagueOptions = computed(() => {
-  const list = leagues.list.value.map(l => ({ value: l.id, label: l.id }))
-  const cur = leagueId.value
-  if (cur && !list.some(o => o.value === cur)) list.push({ value: cur, label: `${cur} (private)` })
-  return list
-})
-const privateLeague = computed(() => {
-  const cur = leagueId.value ?? ''
-  return leagues.list.value.some(l => l.id === cur) ? '' : cur
-})
-function setPrivate (v: string) {
-  const id = v.trim()
-  leagueId.value = id || leagues.list.value[Math.min(1, leagues.list.value.length - 1)]?.id || leagueId.value
-}
+const listIds = computed(() => leagues.list.value.map(l => l.id))
+
+const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, death recap, drop counter and league mechanics.
+- With the game in another language they still follow zone changes and map counts.
+- They miss zone names, level-ups, boss splits, whispers, deaths and the death recap's map list.`
 
 const forcedIntl = computed(() => props.config.realm === 'pc-ggg' && props.config.language === 'cmn-Hant')
 function setLanguage (value: Config['language']) {
@@ -232,4 +234,5 @@ async function findLog () {
 }
 .pick:hover { border-color: var(--w-accent); }
 .small { font-size: var(--w-fs-sm); }
+.warnLine { display: flex; align-items: center; gap: var(--w-s2); margin: 0; color: var(--w-warn); }
 </style>

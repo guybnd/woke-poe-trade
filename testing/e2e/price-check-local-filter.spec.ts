@@ -51,7 +51,7 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel).toContainText('Matched: 30')
+  await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '30')
   const listings = panel.locator('.w-pc-table tbody tr[data-item-tip]')
   await expect(listings).toHaveCount(20)
   const searches = calls.search
@@ -77,7 +77,8 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
     expect(shown.clipped).toBe(false)
     expect(['Matched 14 of 20 here', '14/20']).toContain(shown.text)
   }
-  await expect(panel.locator('.w-pc-foot')).toContainText('14 of 20 loaded listings fit')
+  // The count is the Search row's; the foot doesn't repeat it.
+  await expect(panel.locator('.w-pc-foot')).not.toContainText('14')
   await expect(listings).toHaveCount(14)
   await expect(panel.locator('.w-pc-results-stale')).toHaveCount(0)
   // Life may sit behind the header's +N: its chip names it there.

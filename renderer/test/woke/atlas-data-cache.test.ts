@@ -116,4 +116,38 @@ describe('atlas data cache', () => {
       expect((JSON.parse(localStorage.getItem('woke-atlas-data')!) as { at: number }).at).toBe(at)
     })
   }
+
+  // Pick atlstates A: Try again in the tree window re-runs the load.
+  it('Try again after a failed download loads the tree', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
+    const w = await loadWidget()
+    const { atlasTree, atlasDataError } = w.useAtlasData(URL_A)
+    await settle(() => atlasDataError.value !== '')
+    expect(atlasDataError.value).toBe('Failed to fetch')
+    expect(atlasTree.value).toBeNull()
+    const calls = respond(JSON.stringify(atlas(150)))
+    w.retryAtlasData(URL_A)
+    expect(atlasDataError.value).toBe('')
+    await settle(() => atlasTree.value != null)
+    expect(atlasTree.value?.points).toBe(150)
+    expect(calls).toEqual([URL_A])
+  })
+
+  it('Try again downloads even over a fresh cache that cannot be drawn', async () => {
+    // Readable as notables, but no groups: the tree can't be drawn.
+    localStorage.setItem('woke-atlas-data', JSON.stringify({ url: URL_A, json: { nodes: { 1: { skill: 1, name: 'Start' } } }, at: Date.now() - HOUR }))
+    const none = respond('never read')
+    const w = await loadWidget()
+    const { atlasTree, atlasTreeError } = w.useAtlasData(URL_A)
+    await settle(() => atlasTreeError.value !== '')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(atlasTreeError.value).toMatch(/can't be drawn/)
+    expect(none).toEqual([])
+    const calls = respond(JSON.stringify(atlas(150)))
+    w.retryAtlasData(URL_A)
+    await settle(() => atlasTree.value != null)
+    expect(calls).toEqual([URL_A])
+    expect(atlasTree.value?.points).toBe(150)
+    expect(atlasTreeError.value).toBe('')
+  })
 })

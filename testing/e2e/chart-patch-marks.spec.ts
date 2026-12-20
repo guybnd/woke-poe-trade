@@ -78,9 +78,9 @@ test("PoE 1: the price check's Price history marks a game patch, the version bes
   const check = overlay.widget('price-check')
   // poe.ninja's price first: the trade search may wait for a click.
   const live = check.getByTestId('ninja-verdict-live')
-  await expect(live.or(check.getByText(/^Matched:/)).first()).toBeVisible({ timeout: 20_000 })
+  await expect(live.or(check.locator('[data-listing-count][data-settled]')).first()).toBeVisible({ timeout: 20_000 })
   if (await live.isVisible()) await live.click()
-  await expect(check).toContainText('Matched:')
+  await expect(check.locator('[data-listing-count]')).toHaveCount(1)
   const more = check.getByTestId('price-ninja-chip')
   if (await more.count()) await more.first().click()
   const chart = check.getByRole('img', { name: /^Price history/ })

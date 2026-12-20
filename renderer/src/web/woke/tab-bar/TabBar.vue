@@ -4,7 +4,7 @@
     <!-- The mark gives way to the rail's settings while the mouse is on the rail. -->
     <span :class="$style.top">
       <img :src="markUrl" alt="" draggable="false" :class="$style.mark">
-      <button :class="[$style.ic, $style.cfg]" aria-label="Rail layout and size"
+      <button :class="[$style.ic, $style.cfg]" aria-label="Toolbar layout and size"
         @click="openLayout" @mouseenter="showTip('Layout and size', false, $event)" @mouseleave="hideTip">
         <i class="fas fa-sliders-h" />
       </button>
@@ -20,7 +20,7 @@
       <span :class="$style.sep" />
       <button v-for="tab in fixedTabs" :key="tab.wmId" :class="[$style.ic, { [$style.open]: tab.open }]" :aria-label="tab.name"
         @click="toggle(tab)" @contextmenu.prevent="openMenu(tab, $event)"
-        @mouseenter="showTip(tab.name, tab.open, $event)" @mouseleave="hideTip">
+        @mouseenter="showTip(tab.name, tab.open, $event, tab.hotkey)" @mouseleave="hideTip">
         <tool-icon :art="tab.art" :icon="tab.icon" />
       </button>
     </template>
@@ -31,7 +31,7 @@
         :class="[$style.ic, { [$style.open]: tab.open, [$style.dragged]: iconDrag?.active && iconDrag.id === tab.wmId, [$style.dropBefore]: iconDrag?.active && iconDrag.at === i, [$style.dropAfter]: iconDrag?.active && iconDrag.at === pinTabs.length && i === pinTabs.length - 1 }]"
         :aria-label="tab.name" @mousedown="startIconDrag(tab, $event)"
         @click="toggle(tab)" @contextmenu.prevent="openMenu(tab, $event)"
-        @mouseenter="showTip(tab.name, tab.open, $event)" @mouseleave="hideTip">
+        @mouseenter="showTip(tab.name, tab.open, $event, tab.hotkey)" @mouseleave="hideTip">
         <tool-icon :art="tab.art" :icon="tab.icon" />
       </button>
     </template>
@@ -49,21 +49,12 @@
       <span :class="$style.sep" />
       <button v-for="tab in openUnpinned" :key="tab.wmId" :class="[$style.ic, $style.open]" :aria-label="tab.name"
         @click="toggle(tab)" @contextmenu.prevent="openMenu(tab, $event)"
-        @mouseenter="showTip(tab.name, true, $event)" @mouseleave="hideTip">
+        @mouseenter="showTip(tab.name, true, $event, tab.hotkey)" @mouseleave="hideTip">
         <tool-icon :art="tab.art" :icon="tab.icon" />
       </button>
     </template>
 
-    <template v-if="hotkeys.problems.value">
-      <span :class="$style.sep" />
-      <button :class="[$style.ic, $style.warn]" aria-label="Hotkey problems"
-        @click="openHotkeyList" @mouseenter="showTip(`${hotkeys.summary.value}. Click for the hotkey list.`, false, $event)" @mouseleave="hideTip">
-        <i class="fas fa-exclamation-triangle" />
-        <span :class="$style.badge">{{ hotkeys.problems.value }}</span>
-      </button>
-    </template>
-
-    <span :class="$style.grip" title="Drag to move the rail. To the top or bottom edge lays it flat, to a side stands it up. Right-click for layout and size."
+    <span :class="$style.grip" title="Toolbar" data-tip-acts="drag:Move|right:Layout and size"
       @contextmenu.prevent="openLayout"><i class="fas fa-grip-lines" /></span>
 
     <Teleport to="body">
@@ -74,7 +65,7 @@
         </div>
 
         <div v-if="tip && !popup && !iconDrag?.active" data-w-popup :class="[$style.tip, { [$style.tipLeft]: tip.left, [$style.tipFlat]: flat }]" :style="{ left: `${tip.x}px`, top: `${tip.y}px` }">
-          {{ tip.text }}<span v-if="tip.open" :class="$style.tipOpen">open</span>
+          <span v-if="tip.open" :class="$style.tipOpen" aria-label="open" />{{ tip.text }}<WKbd v-if="tip.keys" :keys="tip.keys" :class="$style.tipKey" />
         </div>
 
         <!-- First-run help (welcome.ts): loaded only while there's some to show. -->
@@ -118,8 +109,8 @@
                   <span v-if="entry.state === 'off'" :class="$style.rowTag">Off</span>
                   <span v-else-if="entry.state === 'dock'" :class="$style.rowTag">Icon row</span>
                   <button v-else-if="entry.tab" :class="[$style.pin, { [$style.pinOn]: entry.tab.pinned }]"
-                    :aria-label="entry.tab.pinned ? `Unpin ${entry.name} from the rail` : `Pin ${entry.name} to the rail`"
-                    :title="entry.tab.pinned ? 'Unpin from the rail' : 'Pin to the rail'" @click="togglePin(entry.tab)">
+                    :aria-label="entry.tab.pinned ? `Unpin ${entry.name} from the toolbar` : `Pin ${entry.name} to the toolbar`"
+                    :title="entry.tab.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar'" @click="togglePin(entry.tab)">
                     <i class="fas fa-thumbtack" />
                   </button>
                 </div>
@@ -129,7 +120,6 @@
           <WNoMatch v-if="!launcherHasMatch && !priceGroups.length" :query="launcherQuery" @clear="clearLauncher" />
           <div v-else :class="$style.foot" data-launcher-foot>
             <template v-if="hovered"><span :class="$style.footName">{{ hovered.name }}</span><span :class="$style.footText">{{ [hoveredNote ?? toolDescription(hovered.wmType), entryHint(hovered)].filter(Boolean).join('. ') }}</span></template>
-            <span v-else :class="$style.footHint">Point at a tool to see what it does. Right-click for more.</span>
           </div>
         </div>
 
@@ -142,7 +132,7 @@
             <button type="button" class="w-chip" :class="[$style.chip, { on: !flat }]" :aria-pressed="!flat" @click="setFlat(false)">Vertical</button>
             <button type="button" class="w-chip" :class="[$style.chip, { on: flat }]" :aria-pressed="flat" @click="setFlat(true)">Horizontal</button>
           </div>
-          <div :class="$style.chipHead">Size</div>
+          <div :class="$style.chipHead">Size <WKbd keys="Ctrl + Wheel" :class="$style.chipKeys" title="Over the toolbar" /></div>
           <div :class="$style.chips">
             <button v-for="s in RAIL_SIZES" :key="s" type="button" class="w-chip" :class="[$style.chip, { on: (config.railSize ?? RAIL_DEFAULT_SIZE) === s }]" :aria-pressed="(config.railSize ?? RAIL_DEFAULT_SIZE) === s" @click="setSize(s)">{{ s.toUpperCase() }}</button>
           </div>
@@ -152,7 +142,7 @@
           <div :class="[$style.chips, $style.chipsWrap]" data-rail-theme>
             <button v-for="t in WOKE_LOOKS" :key="t.id" type="button" class="w-chip" :class="[$style.chip, { on: isLookPicked(t) }]" :aria-pressed="isLookPicked(t)" :title="`${t.label}: ${t.hint}`" @click="pickLook(t)">{{ t.short }}</button>
           </div>
-          <div :class="$style.chipHead">UI size <span :class="$style.chipNote">panels, price check, pins</span></div>
+          <div :class="$style.chipHead">UI size</div>
           <div :class="$style.chips" data-rail-ui-size>
             <button type="button" class="w-chip" :class="$style.chip" aria-label="Everything smaller" title="Everything smaller"
               :disabled="uiSize <= MIN_UI_SIZE" @click="nudgeUiSize(-1)"><i class="fas fa-minus" /></button>
@@ -162,7 +152,6 @@
           </div>
           <hr :class="$style.rule">
           <button :class="$style.item" @click="resetRail(); closePopup()"><i class="fas fa-undo" />Reset toolbar position and size</button>
-          <div :class="$style.hint"><WKbd keys="Ctrl + Wheel" /> on the toolbar changes its size. Drag icons to reorder.</div>
         </div>
 
         <!-- right-click menu -->
@@ -172,7 +161,7 @@
             <i class="fas" :class="menuTab.open ? 'fa-eye-slash' : 'fa-eye'" />{{ menuTab.open ? 'Close window' : 'Open' }}
           </button>
           <button :class="$style.item" @click="togglePin(menuTab); closePopup()">
-            <i class="fas fa-thumbtack" />{{ menuTab.pinned ? 'Unpin from the rail' : 'Pin to the rail' }}
+            <i class="fas fa-thumbtack" />{{ menuTab.pinned ? 'Unpin from the toolbar' : 'Pin to the toolbar' }}
           </button>
           <template v-if="menuTab.pinned && !menuTab.iconOnly">
             <button :class="$style.item" :disabled="!canShift(menuTab, -1)" @click="shift(menuTab, -1)"><i class="fas" :class="flat ? 'fa-chevron-left' : 'fa-chevron-up'" />{{ flat ? 'Move left' : 'Move up' }}</button>
@@ -217,7 +206,6 @@ import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
 import { appIconUrl } from '../ui/app-icon'
 import { MODULES, ensureWokeConfig, isHiddenByGame, isRetiredWidgetType, isWidgetTypeOn, setModuleOn } from '@/web/woke/modules'
 import { useI18n } from 'vue-i18n'
-import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
@@ -257,6 +245,23 @@ interface Tab {
   copies: number
   removable: boolean
   hasAnchor: boolean
+  // The key that opens it, as set in Settings (null: none).
+  hotkey: string | null
+}
+
+// The key that opens a tool's window from the game, by the prop that holds it.
+// Only keys that open the window itself: Map mods' key checks a map, the Drop
+// counter's counts a drop, the scans scan, so their tips show no key.
+const OPEN_KEY_PROP: Record<string, string> = {
+  'woke-search': 'hotkey',
+  'woke-challenges': 'hotkey',
+  'woke-loot-filter': 'editorHotkey',
+  'woke-lab': 'hotkeyOverlay'
+}
+function openKeyOf (w: Widget): string | null {
+  const prop = OPEN_KEY_PROP[w.wmType]
+  const key = prop ? (w as unknown as Record<string, unknown>)[prop] : null
+  return typeof key === 'string' && key ? key : null
 }
 
 function typeName (wmType: string): string {
@@ -289,7 +294,8 @@ const tabs = computed<Tab[]>(() => {
       pinned: pinned.includes(w.wmId),
       copies: allowsCopies(w.wmType) ? 1 : counts.get(w.wmType)!,
       removable: w.wmType !== 'settings',
-      hasAnchor: 'anchor' in w
+      hasAnchor: 'anchor' in w,
+      hotkey: openKeyOf(w)
     }
   })
 })
@@ -350,16 +356,6 @@ function pinPlacedStarters () {
 function openStarter (wmType: string) {
   hideTip()
   placeAndOpen(wmType)
-}
-
-// Two actions on one key, or a key another program holds: either way one
-// of them silently does nothing, so say so where it's always seen.
-const hotkeys = useHotkeyHealth()
-function openHotkeyList () {
-  const settings = wm.widgets.value.find(w => w.wmType === 'settings')
-  if (!settings) return
-  wm.setFlag(settings.wmId, 'settings::page=Hotkey list', true)
-  wm.show(settings.wmId)
 }
 
 function toggle (tab: Tab) {
@@ -483,21 +479,23 @@ function setLabel (wmId: number, label: string) {
 
 // Names on hover. Drawn on body so a window can't cover them.
 const railEl = ref<HTMLElement | null>(null)
-const tip = ref<{ text: string, open: boolean, x: number, y: number, left: boolean } | null>(null)
+// A tool's own key shows beside its name (shell polish pick 3).
+const tip = ref<{ text: string, open: boolean, keys: string | null, x: number, y: number, left: boolean } | null>(null)
 const TIP_ROOM = 100
-function showTip (text: string, open: boolean, e: MouseEvent) {
+function showTip (text: string, open: boolean, e: MouseEvent, keys: string | null = null) {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   const rail = railEl.value?.getBoundingClientRect() ?? r
   if (flat.value) {
     const below = rail.top < window.innerHeight / 2
     // It's centred on the icon: keep it off the screen's edges.
     const x = Math.max(TIP_ROOM, Math.min(window.innerWidth - TIP_ROOM, r.left + r.width / 2))
-    tip.value = { text, open, left: !below, x, y: below ? rail.bottom + 18 : rail.top - 18 }
+    tip.value = { text, open, keys, left: !below, x, y: below ? rail.bottom + 18 : rail.top - 18 }
     return
   }
   tip.value = {
     text,
     open,
+    keys,
     left: onRight.value,
     x: onRight.value ? rail.left - 6 : rail.right + 6,
     y: r.top + r.height / 2
@@ -995,21 +993,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 }
 .tools { background: var(--w-panel-3); color: var(--w-fg); }
 .tools:hover, .toolsOn { background: color-mix(in srgb, var(--w-accent) 22%, transparent); }
-.warn { color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 14%, transparent); }
-.warn:hover { color: var(--w-warn); background: color-mix(in srgb, var(--w-warn) 24%, transparent); }
-.badge {
-  position: absolute;
-  right: 1px;
-  top: 1px;
-  min-width: 13px;
-  height: calc(13px * var(--w-text-scale, 1));
-  padding: 0 2px;
-  border-radius: var(--w-r-sm);
-  font: var(--w-fs-xs)/calc(13px * var(--w-text-scale, 1)) var(--w-num);
-  text-align: center;
-  color: var(--w-accent-fg);
-  background: var(--w-warn);
-}
 .flat .grip { width: 14px; height: 32px; }
 .flat .grip i { transform: rotate(90deg); }
 .grip { flex: none; display: grid; place-items: center; width: 34px; height: 14px; color: var(--w-faint); font-size: var(--w-fs-xs); }
@@ -1054,7 +1037,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
   pointer-events: none;
 }
 .tipLeft { transform: translate(-100%, -50%); }
-.tipOpen { font: var(--w-fs-sm) var(--w-body); letter-spacing: 0; color: var(--w-accent); }
+/* Open: a lit dot before the name, not a word. */
+.tipOpen { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--w-accent); box-shadow: 0 0 4px var(--w-accent); }
+.tipKey { font-family: var(--w-num); letter-spacing: 0; }
 
 .dup {
   font: var(--w-fs-xs) var(--w-num);
@@ -1175,22 +1160,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
   text-overflow: ellipsis;
 }
 .footName { flex: none; color: var(--w-accent); font-family: var(--w-caps-face); font-size: var(--w-fs-xl); }
-.footText, .footHint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.footHint { color: var(--w-faint); }
+.footText { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .newsCount {
+  /* The one count badge (shell polish pick 6), as on the icon row. */
   position: absolute;
-  right: 1px;
-  top: 1px;
-  min-width: 13px;
-  height: calc(13px * var(--w-text-scale, 1));
-  padding: 0 2px;
-  border-radius: var(--w-r-sm);
-  font: var(--w-fs-xs)/calc(13px * var(--w-text-scale, 1)) var(--w-num);
+  right: -1px;
+  top: -2px;
+  min-width: calc(15px * var(--w-text-scale, 1));
+  height: calc(15px * var(--w-text-scale, 1));
+  padding: 0 3px;
+  border-radius: 8px;
+  font: 700 var(--w-fs-xs)/calc(13px * var(--w-text-scale, 1)) var(--w-num);
   text-align: center;
   color: var(--w-accent-fg);
-  background: var(--w-accent);
+  background: var(--w-gold, var(--w-accent));
+  border: 1px solid #000;
+  box-shadow: 0 0 0 1px var(--w-frame-hi, var(--w-accent));
+  pointer-events: none;
 }
-.newSeal { flex: none; padding: 0 4px; font-family: var(--w-caps-face, var(--w-head)); font-size: var(--w-fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--w-accent-fg); background: var(--w-accent); border-radius: var(--w-r-sm); }
+.newSeal { flex: none; padding: 0 5px; font-family: var(--w-caps-face, var(--w-head)); font-size: var(--w-fs-sm); letter-spacing: 0.04em; color: var(--w-gold-hi, var(--w-accent)); background: color-mix(in srgb, var(--w-accent) 14%, transparent); border: 1px solid var(--w-frame-hi, var(--w-accent)); border-radius: var(--w-r-sm); }
 .rowTag { flex: none; padding: 0 4px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .rowOff .rowName, .rowOff .rowMain > * { opacity: 0.55; }
 
@@ -1222,7 +1210,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 .rule { border: 0; border-top: 1px solid var(--w-line); margin: 4px 2px; }
 .chipHead { padding: 5px 8px 3px; font-size: var(--w-fs-sm); color: var(--w-dim); }
 .sectionHead { padding: 6px 8px 0; font-size: var(--w-fs-md); color: var(--w-fg); font-weight: 600; }
-.chipNote { color: var(--w-faint); font-size: var(--w-fs-xs); }
+.chipKeys { margin-left: 6px; vertical-align: 1px; }
 .uiSizePct { flex: 1 1 0; display: grid; place-items: center; font-size: var(--w-fs-md); color: var(--w-fg); }
 .chips { display: flex; gap: 4px; padding: 0 6px 5px; }
 .chipsWrap { flex-wrap: wrap; }
@@ -1230,7 +1218,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 /* The look is .w-chip's (ui/controls.css); this only sizes it. */
 .chip { flex: 1 1 0; min-width: 0; height: 26px; padding: 0 2px; justify-content: center; }
 .layoutMenu { box-sizing: border-box; width: 240px; }
-.hint { padding: 3px 8px 5px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .tipFlat { transform: translate(-50%, -50%); }
 .renameRow { display: flex; gap: 4px; padding: 2px; }
 .input {

@@ -2,12 +2,6 @@
   <WPanel ref="panel" size-key="item-lookup" :title="request.item?.info.name ?? 'Bookmarks'" :scroll="false"
     width="60vw" height="88vh" max-height="none">
     <template #actions>
-      <span v-if="activeKey" class="flex items-center gap-1 w-dim text-xs whitespace-nowrap mr-1">
-        <WKbd :keys="activeKey" /> Your browser
-      </span>
-      <span class="flex items-center gap-1 w-dim text-xs whitespace-nowrap mr-1">
-        <WKbd keys="Esc" /> Back to game
-      </span>
       <template v-if="tab !== 'bookmarks'">
         <button class="w-icon-btn" :class="{ 'w-icon-btn--on': starred }" :title="starTitle" :aria-label="starTitle" @click="toggleStar">
           <i :class="starred ? 'fas fa-star' : 'far fa-star'" />
@@ -21,11 +15,29 @@
       </button>
     </template>
     <template #tabs>
-      <WTabs :model-value="tab" :options="tabOptions" @update:model-value="selectTab($event as PanelTab)" />
+      <div data-lookup-tabs>
+        <WTabs :model-value="tab" :options="tabOptions" badges @update:model-value="selectTab($event as PanelTab)" />
+      </div>
     </template>
-    <!-- Tabs load when first opened and keep their place when you flip between them. -->
-    <webview v-for="t in opened" :key="t" v-show="t === tab" :ref="(el: unknown) => setView(t, el)" :src="urls[t]"
-      class="pointer-events-auto w-full h-full flex" width="100%" height="100%" />
+    <div v-show="tab !== 'bookmarks'" class="relative w-full h-full">
+      <!-- Tabs load when first opened and keep their place when you flip between them. -->
+      <webview v-for="t in opened" :key="t" v-show="t === tab" :ref="(el: unknown) => setView(t, el)" :src="urls[t]"
+        class="pointer-events-auto w-full h-full flex" width="100%" height="100%" />
+      <span v-if="isLoading(load)" :class="$style.loadBar" data-lookup-loading aria-hidden="true" />
+      <div v-if="showPlaceholder(load)" :class="$style.cover" data-lookup-placeholder>
+        <WSkeleton :rows="1" :value="false" :class="$style.heading" />
+        <WSkeleton :rows="6" :value="false" />
+      </div>
+      <div v-else-if="isFailed(load)" :class="$style.cover" class="pointer-events-auto" data-lookup-failed>
+        <WEmpty :icon="TAB_GLYPHS[tab]">
+          <span :class="$style.failHead">{{ siteName }} didn't load</span>
+          <template #actions>
+            <WButton variant="primary" size="sm" icon="fas fa-redo" data-lookup-retry @click="retry">Try again</WButton>
+            <WButton size="sm" icon="fas fa-external-link-alt" @click="popOut">Open in your browser</WButton>
+          </template>
+        </WEmpty>
+      </div>
+    </div>
     <div v-show="tab === 'bookmarks'" class="pointer-events-auto w-full h-full flex flex-col min-h-0">
       <div v-if="bookmarks.length" style="padding: 8px var(--w-pad);">
         <WSearchField v-model="filter" things="bookmarks" />
@@ -49,6 +61,10 @@
         </WEmpty>
       </div>
     </div>
+    <template #footer>
+      <span v-if="activeKey" :class="$style.hint"><WKbd :keys="activeKey" />Your browser</span>
+      <span :class="$style.hint"><WKbd keys="Esc" />Back to game</span>
+    </template>
   </WPanel>
 </template>
 
@@ -57,20 +73,22 @@ import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { Host, MainProcess } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
 import type { ItemCheckWidget } from '@/web/item-check/widget'
-import { WEmpty, WKbd, WListItem, WPanel, WTabs, toast } from '../ui'
+import { WButton, WEmpty, WKbd, WListItem, WPanel, WSkeleton, WTabs, toast } from '../ui'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import {
-  POP_OUT_GUARD_MS, TAB_LABELS, isWebUrl, lookupKeyAction, lookupTabs, lookupUrl, matchBookmarks, panelKey, popOutUrl, toggleBookmark
+  POP_OUT_GUARD_MS, TAB_GLYPHS, TAB_LABELS, isWebUrl, lookupKeyAction, lookupTabs, lookupUrl, matchBookmarks, panelKey, popOutUrl, toggleBookmark
 } from './lookup'
 import type { Bookmark, LookupKeys, LookupRequest, PanelTab } from './lookup'
+import { IDLE_LOAD, isFailed, isLoading, nextLoad, showPlaceholder } from './load-state'
+import type { LoadEvent, LoadState } from './load-state'
 
 const props = defineProps<{
   request: LookupRequest
 }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-type ViewEl = HTMLElement & { src: string, getURL?: () => string, getTitle?: () => string }
+type ViewEl = HTMLElement & { src: string, getURL?: () => string, getTitle?: () => string, reload?: () => void }
 
 const tab = shallowRef<PanelTab>(props.request.tab)
 const opened = shallowRef<PanelTab[]>(props.request.tab === 'bookmarks' ? [] : [props.request.tab])
@@ -82,6 +100,14 @@ const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
 const filter = shallowRef('')
 const page = shallowRef<Bookmark | null>(null)
 const pageId = computed(() => page.value?.id)
+// Each opened tab's load: the bar, the grey bars and the failure card.
+const loads = shallowRef<Partial<Record<PanelTab, LoadState>>>({})
+const load = computed(() => loads.value[tab.value] ?? IDLE_LOAD)
+function onLoad (t: PanelTab, e: LoadEvent) {
+  const was = loads.value[t] ?? IDLE_LOAD
+  const now = nextLoad(was, e)
+  if (now !== was) loads.value = { ...loads.value, [t]: now }
+}
 
 // A webview throws if asked before it has attached.
 function viewUrl (t: PanelTab) {
@@ -106,6 +132,14 @@ function setView (t: PanelTab, el: unknown) {
   }
   view.addEventListener('did-navigate', note)
   view.addEventListener('did-navigate-in-page', note)
+  view.addEventListener('did-start-loading', () => onLoad(t, { type: 'start' }))
+  view.addEventListener('did-stop-loading', () => onLoad(t, { type: 'stop' }))
+  view.addEventListener('did-finish-load', () => onLoad(t, { type: 'finish' }))
+  view.addEventListener('dom-ready', () => onLoad(t, { type: 'ready' }))
+  view.addEventListener('did-fail-load', (e) => {
+    const { errorCode, isMainFrame } = e as Event & { errorCode: number, isMainFrame: boolean }
+    onLoad(t, { type: 'fail', errorCode, isMainFrame })
+  })
 }
 
 const widget = computed(() => AppConfig('item-check') as ItemCheckWidget)
@@ -122,10 +156,14 @@ const activeKey = computed(() => tab.value === 'bookmarks' || tab.value === 'pag
 const popOutTitle = computed(() => activeKey.value ? `Open in your browser (${activeKey.value})` : 'Open in your browser')
 
 const itemTabs = computed(() => lookupTabs(props.request.item, props.request.tab))
+// Each tab has its site glyph and its hotkey as a key cap beside its name (an
+// unset key, as on a fresh profile but the wiki's, shows none). The badge is
+// left for a real count: the number of bookmarks.
+const keyTitle = (key: string | null) => key ? `Key: ${key}` : undefined
 const tabOptions = computed(() => [
-  ...itemTabs.value.map(t => ({ value: t as PanelTab, label: TAB_LABELS[t], count: keys.value[t] ?? undefined })),
-  ...(page.value ? [{ value: 'page' as PanelTab, label: page.value.name, count: undefined }] : []),
-  { value: 'bookmarks' as PanelTab, label: 'Bookmarks', count: keys.value.bookmarks ?? (bookmarks.value.length || undefined) }
+  ...itemTabs.value.map(t => ({ value: t as PanelTab, label: TAB_LABELS[t], icon: TAB_GLYPHS[t], keys: keys.value[t], title: keyTitle(keys.value[t]) })),
+  ...(page.value ? [{ value: 'page' as PanelTab, label: page.value.name, icon: TAB_GLYPHS.page }] : []),
+  { value: 'bookmarks' as PanelTab, label: 'Bookmarks', icon: TAB_GLYPHS.bookmarks, keys: keys.value.bookmarks, count: bookmarks.value.length || undefined, title: keyTitle(keys.value.bookmarks) }
 ])
 
 const urls = computed(() => {
@@ -142,6 +180,7 @@ const urls = computed(() => {
 const liveUrl = computed(() => currentUrls.value[tab.value] ?? urls.value[tab.value])
 const starred = computed(() => bookmarks.value.some(b => b.url === liveUrl.value))
 const starTitle = computed(() => starred.value ? 'Remove from bookmarks' : 'Save to bookmarks')
+const siteName = computed(() => tab.value === 'page' ? (page.value?.name ?? 'The page') : tab.value === 'bookmarks' ? '' : TAB_LABELS[tab.value])
 
 function selectTab (t: PanelTab) {
   if (t !== 'bookmarks' && !opened.value.includes(t)) opened.value = [...opened.value, t]
@@ -183,6 +222,15 @@ function openExternal (url: string) {
   emit('close')
 }
 
+function retry () {
+  const view = views.get(tab.value)
+  if (!view) return
+  if (view.reload) {
+    try { view.reload(); return } catch { /* not attached yet: set the link again below */ }
+  }
+  view.src = urls.value[tab.value] ?? view.src
+}
+
 function popOut () {
   const fallback = urls.value[tab.value]
   if (fallback) openExternal(popOutUrl(viewUrl(tab.value), fallback))
@@ -217,3 +265,40 @@ onBeforeUnmount(() => {
   sendKeys([])
 })
 </script>
+
+<style module>
+/* A thin gold bar under the tabs while the page loads. */
+.loadBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.loadBar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, var(--w-accent), transparent);
+  animation: lookupLoad 1.1s ease-in-out infinite;
+}
+@keyframes lookupLoad { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .loadBar::after { animation: none; width: 100%; opacity: 0.7; } }
+/* Over the page until it shows: grey text-shaped bars, or the failure card. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: var(--w-s4, 16px) var(--w-pad);
+  background: var(--w-panel-solid);
+}
+.heading { margin-bottom: 6px; }
+.heading :global(.w-row) span { height: 14px; }
+.failHead { color: var(--w-fg); }
+.hint { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.hint + .hint { margin-left: 6px; }
+</style>
