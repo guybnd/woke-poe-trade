@@ -32,6 +32,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(pin).toHaveAttribute('aria-pressed', 'true')
 
     // The game takes focus (a whisper, a hideout load) and the mouse leaves the window: it stays.
+    await page.mouse.move(2, 2)
     fakeApp.sendToOverlay(gameFocus)
     fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::hide-exclusive-widget', payload: undefined })
     await expect(panel).toBeVisible()
