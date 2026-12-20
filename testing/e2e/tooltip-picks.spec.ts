@@ -51,10 +51,10 @@ test('PoE 1: Alt over a listing number shows how it is made', async ({ overlay }
   await panel.getByRole('button', { name: 'Search', exact: true }).click()
   const rows = panel.locator('.w-pc-table tbody tr')
   await expect(rows.nth(1)).toBeVisible(SLOW)
-  // Mind Thirst: Physical Damage 158-304 at 20% quality.
+  // Mind Thirst (no quality): Physical Damage 158-304 from 53-98, added and increased.
   const box = await breakdownOf(overlay, rows.nth(1), 'Physical Damage')
   await expect(box).toContainText('Base')
-  await expect(box).toContainText('Quality')
+  await expect(box).toContainText('Increased')
   await expect(box.locator('div').last()).toContainText('158-304')
   await overlay.snap('poe1 breakdown physical damage')
   await overlay.page.keyboard.up('Alt')
@@ -75,7 +75,7 @@ const MORIOR = {
 
 test('PoE 2: Alt over Morior Invictus Armour works back to its 182 base', async ({ overlay }) => {
   const trade = await routePoe2(overlay, { listings: [{ amount: 3, currency: 'exalted', item: MORIOR }, { amount: 4, currency: 'exalted', item: MORIOR }] })
-  await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('MoriorInvictus'))
   const panel = overlay.widget('price-check')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
