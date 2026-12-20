@@ -333,7 +333,7 @@ describe("Coven Queen's Crown", () => {
     expect(v?.maps[0].boss).toBe('The Coven Queen, Tenebria')
   })
 
-  it("each version takes its own poe.ninja row", () => {
+  it('each version takes its own poe.ninja row', () => {
     const v = TABLE.byName.get("coven queen's crown")!
     const price = (i: number) => pickPriceRow(ROWS, v.tiers[i].text)?.chaos ?? null
     expect([0, 1, 2, 3].map(price)).toEqual([234.4, 7032, 5860, 34.8])

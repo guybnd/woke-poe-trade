@@ -11,7 +11,6 @@ vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response
 import { isListedType, overviewKind, slugForType, typeForSlug } from '@/web/woke/market/types'
 import { EXCHANGE_TYPES, readVolumes, resetVolumeCache } from '@/web/woke/market/map-feed'
 import { CATEGORY_GROUPS } from '@/web/woke/market/browser'
-import { POE2_EXCHANGE_TYPES } from '@/web/background/poe2/ninja'
 /* eslint-enable import-x/first */
 
 const NEW_330: Array<[string, string]> = [
@@ -57,7 +56,8 @@ describe('3.30 categories', () => {
     expect(await asked('Standard')).toContain('Scarab')
   })
 
-  it('PoE 2 keeps its own categories and slugs', () => {
+  it('PoE 2 keeps its own categories and slugs', async () => {
+    const { POE2_EXCHANGE_TYPES } = await import('@/web/background/poe2/ninja')
     Data.useGameData('poe2')
     for (const [type] of NEW_330) expect(POE2_EXCHANGE_TYPES).not.toContain(type)
     expect(slugForType('Ritual')).toBe('omens')
