@@ -232,7 +232,10 @@ test('PoE 2: every category and item is listed, priced or not', async ({ overlay
   await row.hover()
   await expect(overlay.page.getByRole('tooltip')).toContainText('Ab Aeterno')
   await overlay.page.mouse.move(0, 0)
-  await expect(panel.locator('[data-prices-foot]')).toContainText(/\d+ no price/)
+  // The footer counts them beside the shared no-price dash, not in words.
+  const unpricedChip = panel.locator('[data-prices-foot] [data-unpriced-count]')
+  await expect(unpricedChip).toHaveText(/^\d+ × —$/)
+  await expect(unpricedChip.locator('[data-no-price]')).toHaveAttribute('title', 'poe.ninja has no price for this yet.')
   // PoE 2's divine chip reads in exalts.
   await expect(panel.locator('[data-divine-rate] img').last()).toHaveAttribute('src', /exa/)
   await overlay.snap('poe2 unpriced uniques')
