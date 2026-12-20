@@ -13,17 +13,17 @@ import fs from 'fs'
 import path from 'path'
 import { describe, it, expect, afterAll } from 'vitest'
 import * as Data from '@/assets/data'
-import { finishSources, rebuiltItems } from '../../scripts/refresh-poe2-data.mjs'
-import { buildItems, finishItems, itemGone } from '../../scripts/poe2-item-build.mjs'
-import { readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
-import { parseItem } from '../helpers/game-data'
+import { finishSources, rebuiltItems } from '../../../scripts/refresh-poe2-data.mjs'
+import { buildItems, finishItems, itemGone } from '../../../scripts/poe2-item-build.mjs'
+import { readSnapshot } from '../../../../scripts/poe2-trade-sync.mjs'
+import { parseItem } from '../../helpers/game-data'
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 
 type Line = { namespace: string, name: string, refName: string, unique?: { base: string }, tradeTag?: string, gone?: true }
-const POE2 = path.join(__dirname, '../../public/data/poe2')
+const POE2 = path.join(__dirname, '../../../public/data/poe2')
 const shipped = fs.readFileSync(path.join(POE2, 'en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l) as Line)
-const src = finishSources() as { names: Parameters<typeof itemGone>[0] }
+const src = finishSources() as unknown as { names: NonNullable<Parameters<typeof itemGone>[0]> }
 const goneOf = (ns: string, name: string) => shipped.filter(i => i.namespace === ns && i.name === name).map(i => !!i.gone)
 
 // The old names the game and trade2 no longer have (2026-12-20, game 1.0.0.5.3).
@@ -67,13 +67,13 @@ describe('PoE 2 items.ndjson marks dropped names gone', () => {
 
   it('a rebuild keeps the lines and their marks; a name back in the game loses its mark', () => {
     const trade = readSnapshot() as { items: Array<[string, string | null, string, unknown]>, static: unknown[] }
-    const built = buildItems({ tradeItems: trade.items, tradeStatic: trade.static, baseItems: {}, itemClasses: {}, augments: {}, stats: [], statHashes: new Map(), prev: shipped }) as Line[]
+    const built = buildItems({ tradeItems: trade.items, tradeStatic: trade.static, baseItems: {}, itemClasses: {}, augments: {}, stats: [], statHashes: new Map(), prev: shipped }) as unknown as Line[]
     const items = rebuiltItems(built, shipped, finishSources()) as Line[]
     for (const n of ['Steeltoe Boots', 'Legacy of Horns of Bynden']) expect(items.find(i => i.namespace === 'ITEM' && i.name === n)?.gone, n).toBe(true)
     for (const n of ['Kingsguard', 'Vow of Noama', 'INCOMPLETE']) expect(items.find(i => i.namespace === 'UNIQUE' && i.name === n)?.gone, n).toBe(true)
     const steeltoe = shipped.find(i => i.name === 'Steeltoe Boots')!
-    const names = { ...src.names!, gameBases: new Set([...src.names!.gameBases!, 'Steeltoe Boots']) }
-    expect((finishItems([steeltoe], { names }) as Line[])[0].gone).toBeUndefined()
+    const names = { ...src.names, gameBases: new Set([...(src.names.gameBases ?? []), 'Steeltoe Boots']) }
+    expect((finishItems([steeltoe], { names }) as unknown as Line[])[0].gone).toBeUndefined()
   })
 })
 
@@ -98,9 +98,8 @@ describe('the app: gone lines read but aren\'t listed', () => {
     useGameReader(null)
     Data.useGameData('poe1')
     await Data.init('en')
-    const file = fs.readFileSync(path.join(__dirname, '../../public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
+    const file = fs.readFileSync(path.join(__dirname, '../../../public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
     expect(file.some(l => l.includes('"gone":true'))).toBe(false)
     expect([...Data.ITEMS_ITERATOR('"namespace":"')].length).toBe(file.length)
   })
 })
-

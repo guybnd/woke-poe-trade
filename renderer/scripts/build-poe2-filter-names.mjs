@@ -72,9 +72,9 @@ export function uniqueNames (version, words, stash) {
     if (shown) names.add(shown)
     if (own && shown !== own) renamed[own] = shown
   }
-  for (const n of names) delete renamed[n]
   const sort = l => [...l].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
-  return { version, names: sort(names), renamed: Object.fromEntries(sort(Object.keys(renamed)).map(k => [k, renamed[k]])) }
+  // An internal name another unique shows is no rename.
+  return { version, names: sort(names), renamed: Object.fromEntries(sort(Object.keys(renamed).filter(k => !names.has(k))).map(k => [k, renamed[k]])) }
 }
 
 /**
