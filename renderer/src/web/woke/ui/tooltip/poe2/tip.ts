@@ -12,7 +12,7 @@ import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques 
 import type { Poe2BaseNeeds, Poe2BaseWeapon, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
-import { dropSource, randomDropsFirst } from '../tip-content'
+import { attributeNeeds, dropSource, randomDropsFirst } from '../tip-content'
 import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
@@ -39,14 +39,26 @@ function dropLines (u: Poe2UniqueInfo): TipLine[] {
   return []
 }
 
-export function poe2UniqueTip (name: string, u: Poe2UniqueInfo): TipModel {
+/** A unique's Requires line: its own level, and its base's attributes as its
+ *  mods change them ("Has no Attribute Requirements", "+10 Strength
+ *  Requirement", "50% increased Attribute Requirements"). */
+export function uniqueNeedsLine (u: Poe2UniqueInfo, base: Poe2BaseNeeds | undefined): TipLine | null {
+  const mods = [...(u.implicit ?? []), ...(u.explicit ?? [])].map(modText)
+  const attrs = base ? attributeNeeds({ s: base.str || undefined, d: base.dex || undefined, i: base.int || undefined }, mods) : []
+  const level = u.level ?? base?.level ?? 0
+  const parts = [...(level > 1 ? [`Level ${level}`] : []), ...attrs]
+  return parts.length ? [{ text: 'Requires: ', tone: 'label' }, { text: parts.join(', '), tone: 'value' }] : null
+}
+
+export function poe2UniqueTip (name: string, u: Poe2UniqueInfo, base?: Poe2BaseNeeds): TipModel {
+  const need = uniqueNeedsLine(u, base)
   return {
     name,
     base: u.base || undefined,
     frame: 'unique',
     sections: present([
       classLines(u.base),
-      u.level && u.level > 1 ? [[{ text: 'Requires: ', tone: 'label' }, { text: `Level ${u.level}`, tone: 'value' }]] : [],
+      need ? [need] : [],
       (u.implicit ?? []).map(m => line(modText(m), 'mod')),
       (u.explicit ?? []).map(m => line(modText(m), 'mod')),
       (u.flavour ?? []).map(f => line(f, 'flavour')),
@@ -77,10 +89,10 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
 // The tooltip for a name: the wiki's text when it has the item, else null so
 // the caller's own fallback (a sale's gem with level and quality) or the name
 // with its price shows instead.
-export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | null, text: Poe2ItemText | null, gem?: { levels?: (name: string) => Poe2GemLevels | undefined, variant?: string }): TipModel | null {
+export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | null, text: Poe2ItemText | null, gem?: { levels?: (name: string) => Poe2GemLevels | undefined, variant?: string }, needs?: (base: string) => Poe2BaseNeeds | undefined): TipModel | null {
   if (kind === 'unique') {
     const u = uniques?.get(name)
-    if (u) return poe2UniqueTip(name, u)
+    if (u) return poe2UniqueTip(name, u, u.base ? needs?.(u.base) : undefined)
   }
   const gemText = text?.gem(name)
   if (gemText) return poe2GemTip(name, gemText, { levels: gem?.levels?.(name), variant: gem?.variant })
@@ -110,9 +122,11 @@ function loadGemLevels (): Promise<GemLevelsFile | null> {
 // gives null, like a name the pack lacks. `held`: adds "You have N" (stash
 // sync's public tabs, pick "youhave") to an item or card.
 export async function loadPoe2Tip<M> (name: string, kind: TipKind, variant?: string, held?: (m: TipModel, name: string, market: M) => Promise<TipModel>, market?: M): Promise<TipModel | null> {
-  const [uniques, text] = await Promise.all([
+  const [uniques, text, reqs] = await Promise.all([
     kind === 'unique' ? loadPoe2Uniques().catch(() => null) : Promise.resolve(null),
-    kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null)
+    kind === 'unique' ? Promise.resolve(null) : loadPoe2ItemText().catch(() => null),
+    // A unique's attributes are its base's.
+    kind === 'unique' ? loadPoe2BaseReqs().catch(() => null) : Promise.resolve(null)
   ])
   // Only a gem needs its levels.
   const levels = text?.gem(name) ? await loadGemLevels() : null
@@ -120,7 +134,7 @@ export async function loadPoe2Tip<M> (name: string, kind: TipKind, variant?: str
   const own = (n: string) => gems && Object.prototype.hasOwnProperty.call(gems, n) ? gems[n] : undefined
   // A gem the file lists without its own level requirements uses the shared table.
   const withRequires = (n: string) => { const g = own(n); return g && levels?.requires && !g.requires ? { ...g, requires: levels.requires } : g }
-  const model = poe2Tip(name, kind, uniques, text, { levels: withRequires, variant })
+  const model = poe2Tip(name, kind, uniques, text, { levels: withRequires, variant }, reqs?.needs)
   return model && held && (kind === 'item' || kind === 'card') ? await held(model, name, market!) : model
 }
 

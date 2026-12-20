@@ -191,3 +191,42 @@ export function marketFromRow (
     count: ref.count && ref.count > 1 ? ref.count : undefined
   }
 }
+
+// Tooltips dragged off their row while pinned (Alt): each stays where it was
+// dropped, over everything, until its X or Esc closes it, while hovering
+// other rows goes on opening the live tooltip (GameTooltip.vue draws each).
+export type TipEntry = NonNullable<typeof tip.value>
+export interface ParkedTip {
+  id: number
+  entry: TipEntry
+  // Where it sits, in its own zoom's pixels, and the zoom it was drawn at.
+  at: { left: number, top: number }
+  fit: number
+  // The pointer that dragged it off, so the new copy goes on following it.
+  drag?: { x: number, y: number }
+}
+const MOST_PARKED = 6
+let parkedId = 0
+export const parkedTips = shallowRef<ParkedTip[]>([])
+
+export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag']) {
+  parkedTips.value = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+}
+
+export function unparkTip (id?: number) {
+  const list = parkedTips.value
+  // No id: the newest goes (Esc).
+  const gone = id ?? list.at(-1)?.id
+  parkedTips.value = list.filter(p => p.id !== gone)
+}
+
+export function moveParked (id: number, at: ParkedTip['at']) {
+  parkedTips.value = parkedTips.value.map(p => p.id === id ? { ...p, at, drag: undefined } : p)
+}
+
+// Brought to the front when pressed.
+export function raiseParked (id: number) {
+  const list = parkedTips.value
+  const p = list.find(x => x.id === id)
+  if (p && list.at(-1)?.id !== id) parkedTips.value = [...list.filter(x => x.id !== id), p]
+}

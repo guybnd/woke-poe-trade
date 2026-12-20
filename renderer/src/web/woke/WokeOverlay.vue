@@ -10,6 +10,8 @@
   <AtlasOverlay />
   <OverlayLayer />
   <GameTooltip />
+  <!-- Tooltips dragged off their row while pinned (tooltip.ts parkTip). -->
+  <GameTooltip v-for="p in parkedTips" :key="p.id" :parked="p" />
   <HelpCard />
   <AppNotices />
   <ReportDialog v-if="reportDialogOpen" />
@@ -28,6 +30,7 @@ import StashOutlines from './scarab-flip/StashOutlines.vue'
 import TreeOverlay from './pob-builds/TreeOverlay.vue'
 import AtlasOverlay from './atlas/AtlasOverlay.vue'
 import GameTooltip from './ui/tooltip/GameTooltip.vue'
+import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
 import { reportDialogOpen } from './app/report'
