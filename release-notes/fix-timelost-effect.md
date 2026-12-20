@@ -1,0 +1,1 @@
+- Rare jewels (PoE 2): the Time-Lost lines "increased Effect of Small/Notable Passive Skills in Radius" (and the larger-radius line) now always show, whatever tags your build lights, so you can tick them.

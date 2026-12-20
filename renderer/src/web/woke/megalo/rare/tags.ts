@@ -51,9 +51,18 @@ export const TAG_BY_ID = new Map([...RARE_TAGS, OTHER_TAG].map(x => [x.id, x]))
 // they grant, not by "Radius" itself.
 const RADIUS_WORDS = /^(?:Notable|Small) Passive Skills in Radius also grant /i
 
+// A Time-Lost line about the radius itself (the effect of the passives in it,
+// its size) helps every build: it isn't Area, and it shows whatever tags are lit.
+const EVERY_BUILD = /Effect of (?:Small|Notable) Passive Skills in Radius|^Upgrades Radius to/im
+
+/** A line that suits every build, so no tag hides it. */
+export function everyBuild (text: string): boolean {
+  return EVERY_BUILD.test(text)
+}
+
 /** The tags a mod's text names, in RARE_TAGS order; "Other" when none. */
 export function tagsOf (text: string): string[] {
-  const line = text.split('\n').map(l => l.replace(RADIUS_WORDS, '')).join('\n').replace(/energy shield/gi, 'ENERGYSHIELD')
+  const line = text.split('\n').map(l => EVERY_BUILD.test(l) ? '' : l.replace(RADIUS_WORDS, '')).join('\n').replace(/energy shield/gi, 'ENERGYSHIELD')
   const out = RARE_TAGS.filter(x => x.test.test(x.id === 'Defence' ? text.replace(/penetrat\w*[^.\n]*/gi, '') : line)).map(x => x.id)
   return out.length ? out : [OTHER_TAG.id]
 }
