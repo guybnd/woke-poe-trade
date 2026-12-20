@@ -50,6 +50,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T07:46:35.071Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T08:10:21.642Z'
+    comment: >-
+      Follow-up from the Delivered page picks merged in PR 1773: a resize bar
+      between the left side and the lists, the tier column sized to its labels,
+      and the Delirium grade moved under the name.
+    id: a-2026-12-20t08-10-21-642z
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1771'
 reviewState: null
