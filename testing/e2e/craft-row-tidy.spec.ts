@@ -108,7 +108,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const win = await open(overlay, game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-jewel-cobalt.txt', game === 'poe2' ? 'poe2' : undefined)
     const first = win.locator('[data-craft-key-mark="1"]')
     await expect(first).toHaveText('1', SLOW)
-    const orb = win.locator('[data-craft-action]').filter({ has: first })
+    const orb = win.locator('[data-craft-action]:has([data-craft-key-mark="1"])')
     await overlay.page.keyboard.press('1')
     await expect(orb).toHaveClass(/_on_/)
     await overlay.page.keyboard.press('9')
