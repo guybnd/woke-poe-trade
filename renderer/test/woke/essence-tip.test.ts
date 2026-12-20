@@ -29,6 +29,14 @@ describe('essence tooltip', () => {
     expect(lines.some(l => l.startsWith('Body Armour: +(') && l.endsWith('to maximum Life'))).toBe(true)
     expect(lines.some(l => l.startsWith('Weapons: '))).toBe(true)
   })
+  it('marks each row prefix or suffix from the game files (PoE 1)', () => {
+    const rows = essenceSections(data['Deafening Essence of Greed']).flat().filter(l => l[0]?.tags)
+    const by = (start: string) => rows.find(l => l[0].text.startsWith(start))?.[0].affix
+    expect(by('Body Armour')).toBe('P') // +# to maximum Life
+    expect(by('Jewellery') ?? by('Amulet')).toBe('S') // Life regeneration
+    expect(rows.every(l => l[0].affix === 'P' || l[0].affix === 'S')).toBe(true)
+  })
+
   it('has an entry for every tier of every essence', () => {
     expect(Object.keys(data).length).toBeGreaterThanOrEqual(100)
     expect(text('Essence of Hysteria').length).toBeGreaterThan(3)
@@ -54,6 +62,14 @@ describe('essence data reader', () => {
     expect(essenceTips(tables, words, modValues)).toEqual({
       'Whispering Essence of Hatred': [[['Belt', 'Boots'], ['+(6-11)% to Cold Resistance']], [['Ring'], ['(3-7)% increased Cold Damage']]]
     })
+  })
+
+  it('keeps each mod\'s prefix or suffix (GenerationType 1 / 2), and splits slots with the same text but another affix', () => {
+    const gen = { ...tables, mods: [{ ...tables.mods[0], GenerationType: 2 }, { ...tables.mods[1], GenerationType: 1 }] }
+    expect(essenceTips(gen, words, modValues)).toEqual({
+      'Whispering Essence of Hatred': [[['Belt', 'Boots'], ['+(6-11)% to Cold Resistance'], 'S'], [['Ring'], ['(3-7)% increased Cold Damage'], 'P']]
+    })
+    expect(grouped({ Belt: 'a', Ring: 'b' }, { a: ['A'], b: ['A'] }, { a: 'P', b: 'S' })).toEqual([[['Belt'], ['A'], 'P'], [['Ring'], ['A'], 'S']])
   })
 
   it('groups slots in the order first seen', () => {
