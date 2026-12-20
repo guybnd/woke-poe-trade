@@ -1,5 +1,5 @@
 {
- "source": "poe2db.tw class pages and Bloodmarks, patch 1.0.0, 2026-12-16",
+ "source": "game files 1.0.0.5.3: Mods (domain 30, the Bloodforged suffixes), ConquerorsCurrencyTypes (Bloodvials)",
  "level": 65,
  "blood": {
   "Amulets": [
@@ -30,13 +30,13 @@
     ]
    },
    {
-    "text": "Skills which can be boosted by Elemental Ground Surfaces canalso be Boosted by Blood Ground",
+    "text": "Skills which can be boosted by Elemental Ground Surfaces can also be Boosted by Blood Ground",
     "vials": [
      "Sevira"
     ]
    },
    {
-    "text": "Opening Blows Leech 1% of Physical Attack Damage as Life",
+    "text": "Opening Blows Leech 30% of Physical Attack Damage as Life",
     "vials": [
      "Sevira"
     ]
@@ -92,7 +92,7 @@
     ]
    },
    {
-    "text": "Legacy of Mage's Legacy",
+    "text": "Legacy of (Amethyst-Topaz)",
     "vials": [
      "Sevira"
     ]
@@ -104,7 +104,7 @@
     ]
    },
    {
-    "text": "+1 Charm Slots",
+    "text": "+1 Charm Slot",
     "vials": [
      "Sevira"
     ]
@@ -510,6 +510,26 @@
     ]
    }
   ],
+  "Cannons": [
+   {
+    "text": "(15-25)% chance to double Projectiles of Merging Skills",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "The final bolt of Crossbow Attacks inflicts Bleeding on Hit",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Trigger Ice Fragments when you Hit a Frozen enemy",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
   "Crossbows": [
    {
     "text": "(15-25)% chance to double Projectiles of Merging Skills",
@@ -558,7 +578,7 @@
   ],
   "Gloves_dex": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -584,7 +604,7 @@
   ],
   "Gloves_dex_int": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -610,7 +630,7 @@
   ],
   "Gloves_int": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -636,7 +656,7 @@
   ],
   "Gloves_str": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -662,7 +682,7 @@
   ],
   "Gloves_str_dex": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -688,7 +708,7 @@
   ],
   "Gloves_str_int": [
    {
-    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 times before being removed",
+    "text": "Pinned you inflict on Rare or Unique targets can be Consumed +1 time before being removed",
     "vials": [
      "Eldra"
     ]
@@ -720,7 +740,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -740,7 +760,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -760,7 +780,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -780,7 +800,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -800,7 +820,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -820,7 +840,7 @@
     ]
    },
    {
-    "text": "Curse Skills have (-50-30)% reduced Skill Effect Duration",
+    "text": "Curse Skills have (-30-50)% increased Skill Effect Duration",
     "vials": [
      "Eldra"
     ]
@@ -840,7 +860,7 @@
     ]
    },
    {
-    "text": "[Impales] (1-2) times on Hit with Slam Skills",
+    "text": "Impales (1-2) times on Hit with Slam Skills",
     "vials": [
      "Komaki"
     ]
@@ -1060,7 +1080,7 @@
     ]
    },
    {
-    "text": "[Impales] (1-2) times on Hit with Slam Skills",
+    "text": "Impales (1-2) times on Hit with Slam Skills",
     "vials": [
      "Komaki"
     ]
@@ -1080,7 +1100,7 @@
   ],
   "Two_Hand_Swords": [
    {
-    "text": "Your Sand Disks are VampiricTrigger Blood Pool when your Sand Disks expire",
+    "text": "Your Sand Disks are Vampiric\nTrigger Blood Pool when your Sand Disks expire",
     "vials": [
      "Komaki"
     ]

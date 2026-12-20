@@ -26,53 +26,17 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CLASSES, load, modText, sources } from './build-mod-tiers.mjs'
+import { CLASSES, JEWEL_KINDS, load, loadEssences, modText, sources } from './build-mod-tiers.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/craft-mods.json')
 
-// The Essences table's column for each item class (build-essence-data.mjs SLOTS).
-export const ESSENCE_COLUMN = {
-  'Amulet': 'Amulet_ModsKey',
-  'Belt': 'Belt_ModsKey',
-  'Body Armour': 'BodyArmour_ModsKey',
-  'Boots': 'Boots_ModsKey',
-  'Bow': 'Bow_ModsKey',
-  'Claw': 'Claw_ModsKey',
-  'Dagger': 'Dagger_ModsKey',
-  'Rune Dagger': 'Dagger_ModsKey',
-  'Gloves': 'Gloves_ModsKey',
-  'Helmet': 'Helmet_ModsKey',
-  'One Hand Axe': 'OneHandAxe_ModsKey',
-  'One Hand Mace': 'OneHandMace_ModsKey',
-  'One Hand Sword': 'OneHandSword_ModsKey',
-  'Thrusting One Hand Sword': 'OneHandThrustingSword_ModsKey',
-  'Quiver': 'Display_Quiver_ModsKey',
-  'Ring': 'Ring_ModsKey',
-  'Sceptre': 'Sceptre_ModsKey',
-  'Shield': 'Shield_ModsKey',
-  'Staff': 'Staff_ModsKey',
-  'Warstaff': 'Staff_ModsKey',
-  'Two Hand Axe': 'TwoHandAxe_ModsKey',
-  'Two Hand Mace': 'TwoHandMace_ModsKey',
-  'Two Hand Sword': 'TwoHandSword_ModsKey',
-  'Wand': 'Wand_ModsKey'
-}
-
-// PoE 1's jewels, one kind per base: each base spawns its own mods (Crimson
-// the strength ones, Murderous Eye the melee ones). Cluster jewels wait for
-// their enchant setup; Timeless, Mycelium Core and Assembled Eye roll none.
-// [item class, base, mod domain]
-export const JEWEL_KINDS = {
-  Jewels_Crimson: ['Jewel', 'Crimson Jewel', 'jewel'],
-  Jewels_Viridian: ['Jewel', 'Viridian Jewel', 'jewel'],
-  Jewels_Cobalt: ['Jewel', 'Cobalt Jewel', 'jewel'],
-  Jewels_Prismatic: ['Jewel', 'Prismatic Jewel', 'jewel'],
-  Abyss_Jewels_Murderous: ['AbyssJewel', 'Murderous Eye Jewel', 'abyss_jewel'],
-  Abyss_Jewels_Searching: ['AbyssJewel', 'Searching Eye Jewel', 'abyss_jewel'],
-  Abyss_Jewels_Hypnotic: ['AbyssJewel', 'Hypnotic Eye Jewel', 'abyss_jewel'],
-  Abyss_Jewels_Ghastly: ['AbyssJewel', 'Ghastly Eye Jewel', 'abyss_jewel']
-}
+// PoE 1's jewels, one kind per base: build-mod-tiers.mjs JEWEL_KINDS (kept
+// there so the tier file and this one key them the same).
+export { JEWEL_KINDS }
+// The Essences table's reader lives in build-mod-tiers.mjs too (the tier
+// file needs it for the essence-only mods); kept exported here as before.
+export { ESSENCE_COLUMN, loadEssences } from './build-mod-tiers.mjs'
 const DOMAINS = new Set(['item', ...Object.values(JEWEL_KINDS).map(k => k[2])])
 
 const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return Number(w.weight) || 0; return 0 }
@@ -150,23 +114,6 @@ export function buildCraftMods (src, essences = []) {
     classes[key] = { cls, tag: armour ? `${armour}_armour` : '', mods, essence, desecrated: [] }
   }
   return { texts, words, classes }
-}
-
-// The Essences table: each essence's mod per item class, by mod id.
-async function loadEssences (game) {
-  const [essences, bases, mods] = await Promise.all([game.table('Essences'), game.table('BaseItemTypes', ['Name']), game.table('Mods', ['Id'])])
-  const out = []
-  for (const e of essences) {
-    const name = bases[e.BaseItemTypesKey]?.Name
-    if (!name || out.some(x => x.name === name)) continue
-    const byClass = {}
-    for (const [cls, column] of Object.entries(ESSENCE_COLUMN)) {
-      const k = e[column]
-      if (k != null && mods[k]) byClass[cls] = mods[k].Id
-    }
-    if (Object.keys(byClass).length) out.push({ name, mods: byClass })
-  }
-  return out
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

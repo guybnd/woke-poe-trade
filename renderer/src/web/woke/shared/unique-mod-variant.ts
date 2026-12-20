@@ -5,7 +5,8 @@
 // ("Unnatural Strength" / "Forbidden Flame, Unnatural Strength").
 // The price check reads these from the parsed stats (getDetailsId.ts), Net
 // worth from the stash's mod lines (net-worth/prices.ts): the same text either
-// way, a stat's ref with "#" or a mod line with its number.
+// way, a stat's ref with "#" or a mod line with its number. Screams of the
+// Desiccated by its shrine buffs, in the ShrineBelt list (below).
 
 export const MAGEBLOOD = 'Mageblood'
 export const GRAND_SPECTRUM = 'Grand Spectrum'
@@ -81,4 +82,37 @@ export function modKeyedVariant (unique: string, lines: readonly string[]): stri
   }
   if (unique === GRAND_SPECTRUM) return grandSpectrumKind(lines)
   return null
+}
+
+// Screams of the Desiccated: poe.ninja's ShrineBelt list (PoE 1) is one row
+// per shrine buff or pair of buffs it grants, A to Z ("Gloom, Impenetrable"),
+// under the ITEM namespace with no base. The game words the mod "You have
+// Gloom Shrine Buff while affected by no Flasks"; stashes still show the old
+// "Players have ..." (a Covens sale, testing/fixtures/drops). The 13 buffs the
+// mod can grant (stats.ndjson): a buff not on the list (a new one, a misread)
+// leaves the belt on its plain row.
+export const SCREAMS = 'Screams of the Desiccated'
+export const SHRINE_BUFFS = new Set(['Acceleration', 'Brutal', 'Diamond', 'Echoing', 'Gloom', 'Greater Freezing', 'Greater Shocking',
+  'Greater Skeletal', 'Impenetrable', 'Massive', 'Replenishing', 'Resistance', 'Resonating'])
+const SHRINE_BUFF = /^(?:You|Players) have (.+) Shrine Buff while affected by no Flasks$/
+
+// The belt's buffs as poe.ninja's variant ("Gloom, Impenetrable"), or null
+// when none is read or one isn't a known buff.
+export function shrineBuffsVariant (lines: readonly string[]): string | null {
+  const buffs: string[] = []
+  for (const line of lines) {
+    const m = SHRINE_BUFF.exec(line)
+    if (!m) continue
+    if (!SHRINE_BUFFS.has(m[1])) return null
+    if (!buffs.includes(m[1])) buffs.push(m[1])
+  }
+  return buffs.length ? buffs.sort().join(', ') : null
+}
+
+// The ShrineBelt row of a Screams of the Desiccated, or null (another unique,
+// or its buffs unread).
+export function shrineBeltQuery (unique: string, lines: readonly string[]): { ns: 'ITEM', name: string, variant: string } | null {
+  if (unique !== SCREAMS) return null
+  const variant = shrineBuffsVariant(lines)
+  return variant ? { ns: 'ITEM', name: SCREAMS, variant } : null
 }

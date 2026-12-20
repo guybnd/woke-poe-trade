@@ -1,0 +1,1162 @@
+{
+ "league": "Covens",
+ "read": "2026-12-20",
+ "source": "poe.ninja poe1 dense overview",
+ "blocks": [
+  {
+   "group": "itemOverviews",
+   "type": "ImbuedGem",
+   "lines": [
+    {
+     "name": "Boneshatter",
+     "variant": "Cast On Critical Strike",
+     "chaos": 616856,
+     "graph": []
+    },
+    {
+     "name": "Cyclone",
+     "variant": "Brutality",
+     "chaos": 308428,
+     "graph": []
+    },
+    {
+     "name": "Vaal Reave (Reave of Refraction)",
+     "variant": "Cruelty",
+     "chaos": 70320,
+     "graph": []
+    },
+    {
+     "name": "Cyclone",
+     "variant": "Fortify",
+     "chaos": 18518,
+     "graph": [
+      0,
+      -0.24,
+      -6.52,
+      -11.53,
+      -13.84,
+      -16.26,
+      -18.73
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "ScryingOrb",
+   "lines": [
+    {
+     "name": "Desert Spring",
+     "chaos": 2344,
+     "graph": [
+      0,
+      0.84,
+      -2.6,
+      -3.68,
+      -15.15,
+      -13.41,
+      -6.13
+     ]
+    },
+    {
+     "name": "Residence",
+     "chaos": 1406,
+     "graph": [
+      0,
+      -2.4,
+      19.94,
+      18.51,
+      4.52,
+      -15.07,
+      -0.67
+     ]
+    },
+    {
+     "name": "Necropolis",
+     "chaos": 234.4,
+     "graph": [
+      0,
+      -5.39,
+      -22.75,
+      -51.39,
+      -52.52,
+      -51.73,
+      -52.72
+     ]
+    },
+    {
+     "name": "Cage",
+     "chaos": 100,
+     "graph": [
+      0,
+      26.84,
+      10.8,
+      10.8,
+      -13.58,
+      -40.17,
+      -44.6
+     ]
+    },
+    {
+     "name": "Bone Crypt",
+     "chaos": 11,
+     "graph": [
+      0,
+      0,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "ShrineBelt",
+   "lines": [
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Acceleration, Massive",
+     "chaos": 2775852,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Acceleration, Impenetrable",
+     "chaos": 2467424,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Diamond, Impenetrable",
+     "chaos": 2158996,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Diamond, Massive",
+     "chaos": 925284,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Echoing",
+     "chaos": 616856,
+     "graph": [
+      0,
+      -10.4,
+      -15.92,
+      -22.05,
+      -24.49,
+      -25.42,
+      -27.45
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Shocking, Resistance",
+     "chaos": 468800,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Diamond, Replenishing",
+     "chaos": 344568,
+     "graph": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Freezing, Resistance",
+     "chaos": 308428,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Brutal, Resistance",
+     "chaos": 308428,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Acceleration",
+     "chaos": 274248,
+     "graph": [
+      0,
+      -0.7,
+      -5.86,
+      -7.53,
+      -12.59,
+      -6.82,
+      -8.77
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Massive, Resonating",
+     "chaos": 195958,
+     "graph": [
+      0,
+      2.42,
+      -8.31,
+      -8.89,
+      12.08,
+      8.74,
+      4.8
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Skeletal, Resistance",
+     "chaos": 164080,
+     "graph": []
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Impenetrable, Resonating",
+     "chaos": 161150,
+     "graph": [
+      0,
+      -2,
+      -14.63,
+      -16.84,
+      -23,
+      -40.12,
+      -43.4
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Gloom, Massive",
+     "chaos": 131264,
+     "graph": [
+      0,
+      2.22,
+      -2.82,
+      -13.6,
+      -16.04,
+      -10.55,
+      -12.39
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Replenishing, Resonating",
+     "chaos": 93291,
+     "graph": [
+      0,
+      -2.86,
+      -13.74,
+      -15.08,
+      -5.69,
+      -4.37,
+      -4.16
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Diamond",
+     "chaos": 84009,
+     "graph": [
+      0,
+      5.29,
+      -3.1,
+      -6.09,
+      -8.69,
+      -9.88,
+      -18.11
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Gloom, Replenishing",
+     "chaos": 51451,
+     "graph": [
+      null,
+      null,
+      null,
+      null,
+      0,
+      -13.48,
+      -49.63
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Gloom, Impenetrable",
+     "chaos": 40786,
+     "graph": [
+      0,
+      2.54,
+      -0.43,
+      -2.06,
+      -7.1,
+      -9.02,
+      -14.03
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Resistance",
+     "chaos": 17580,
+     "graph": [
+      0,
+      12.91,
+      -4.72,
+      -23.77,
+      -28.01,
+      -28.19,
+      -20.57
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Shocking, Impenetrable",
+     "chaos": 4219,
+     "graph": [
+      0,
+      1.09,
+      -9.92,
+      -3.66,
+      -0.61,
+      -0.01,
+      -10.16
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Brutal, Massive",
+     "chaos": 2485,
+     "graph": [
+      0,
+      -7.59,
+      -28.09,
+      -55.68,
+      -3.15,
+      2.77,
+      -8.81
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Freezing, Impenetrable",
+     "chaos": 1805,
+     "graph": [
+      0,
+      1.41,
+      29.09,
+      29.95,
+      40.81,
+      27.43,
+      21.15
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Shocking, Massive",
+     "chaos": 1735,
+     "graph": [
+      0,
+      0.82,
+      -6.13,
+      -23.5,
+      -38.98,
+      -17.67,
+      -25.56
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Freezing, Massive",
+     "chaos": 1641,
+     "graph": [
+      0,
+      0.84,
+      -2.84,
+      -3.48,
+      -5.81,
+      -15.93,
+      -17.86
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Resonating",
+     "chaos": 1406,
+     "graph": [
+      0,
+      0.84,
+      -2.6,
+      -3.6,
+      -19.19,
+      -17.86,
+      -19.54
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Brutal, Impenetrable",
+     "chaos": 1289,
+     "graph": [
+      0,
+      -7.83,
+      -16.95,
+      -26.08,
+      -28.96,
+      -27.72,
+      -35.1
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Skeletal, Massive",
+     "chaos": 820.4,
+     "graph": [
+      0,
+      -5.94,
+      -10.66,
+      -9.2,
+      8.57,
+      -3.46,
+      0.08
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Gloom",
+     "chaos": 468.8,
+     "graph": [
+      0,
+      0.84,
+      -2.6,
+      -3.48,
+      -5.73,
+      -4.33,
+      -6.13
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Skeletal, Impenetrable",
+     "chaos": 441.3,
+     "graph": [
+      0,
+      0.84,
+      -2.6,
+      -3.48,
+      -5.81,
+      -26.51,
+      -11.64
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Skeletal, Replenishing",
+     "chaos": 234.4,
+     "graph": [
+      0,
+      30.2,
+      30.2,
+      -12.08,
+      -6.71,
+      47.6,
+      57.32
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Shocking, Replenishing",
+     "chaos": 234.4,
+     "graph": [
+      0,
+      0,
+      117.2,
+      25,
+      110.6,
+      139.3,
+      134.4
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Brutal, Replenishing",
+     "chaos": 206.9,
+     "graph": [
+      0,
+      6.67,
+      -11.11,
+      -11.11,
+      2.22,
+      38.89,
+      129.9
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Freezing, Replenishing",
+     "chaos": 94.5,
+     "graph": [
+      0,
+      0,
+      0,
+      -2.63,
+      -5.26,
+      -3.68,
+      -0.53
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Massive",
+     "chaos": 70,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Impenetrable",
+     "chaos": 60,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      -6.86,
+      -14.29,
+      -14.29
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Skeletal",
+     "chaos": 50,
+     "graph": [
+      0,
+      0,
+      0,
+      -2.5,
+      -8.33,
+      -16.67,
+      -16.67
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Replenishing",
+     "chaos": 50,
+     "graph": [
+      0,
+      -4.41,
+      -11.76,
+      -19.12,
+      -26.47,
+      -26.47,
+      -26.47
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Freezing",
+     "chaos": 50,
+     "graph": [
+      0,
+      -6.98,
+      -6.98,
+      -21.71,
+      -22.48,
+      -22.48,
+      -22.48
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Brutal",
+     "chaos": 50,
+     "graph": [
+      0,
+      0,
+      -1.67,
+      -15,
+      -16.67,
+      -16.67,
+      -16.67
+     ]
+    },
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Greater Shocking",
+     "chaos": 50,
+     "graph": [
+      0,
+      -3.71,
+      -5.21,
+      -13.11,
+      -21.01,
+      -21.01,
+      -21.01
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "SkillGem",
+   "lines": [
+    {
+     "name": "Vaal Ice Nova (Ice Nova of Frostbolts)",
+     "variant": "21/20c",
+     "chaos": 35160,
+     "graph": []
+    },
+    {
+     "name": "Vaal Absolution (Absolution of Inspiring)",
+     "variant": "21/20c",
+     "chaos": 28128,
+     "graph": []
+    },
+    {
+     "name": "Vaal Absolution",
+     "variant": "21c",
+     "chaos": 5626,
+     "graph": []
+    },
+    {
+     "name": "Vaal Absolution",
+     "variant": "21/20c",
+     "chaos": 5508,
+     "graph": [
+      0,
+      -0.74,
+      -10.52,
+      -11.32,
+      -6.53,
+      -15.18,
+      -12.06
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova",
+     "variant": "20/20c",
+     "chaos": 2907,
+     "graph": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova",
+     "variant": "20c",
+     "chaos": 1242,
+     "graph": []
+    },
+    {
+     "name": "Vaal Absolution (Absolution of Inspiring)",
+     "variant": "1c",
+     "chaos": 1195,
+     "graph": []
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "21/23c",
+     "chaos": 468.8,
+     "graph": [
+      0,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "21/23c",
+     "chaos": 399.6,
+     "graph": [
+      0,
+      0.56,
+      65.09,
+      104.7,
+      104.1,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova (Ice Nova of Frostbolts)",
+     "variant": "20c",
+     "chaos": 373,
+     "graph": [
+      0,
+      33.68,
+      149.5,
+      148,
+      45.13,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "21/20c",
+     "chaos": 338.4,
+     "graph": [
+      0,
+      -11.61,
+      -35.12,
+      -9.92,
+      -7.83,
+      -7.75,
+      -32.23
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova (Ice Nova of Frostbolts)",
+     "variant": "20/20c",
+     "chaos": 309.8,
+     "graph": [
+      0,
+      -13.11,
+      -30.05,
+      8.41,
+      9.77,
+      11.59,
+      -27.77
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "20/23c",
+     "chaos": 234.4,
+     "graph": []
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "21/20c",
+     "chaos": 234.4,
+     "graph": [
+      null,
+      0,
+      46.67,
+      46.67,
+      null,
+      null,
+      56.27
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova (Ice Nova of Deep Freeze)",
+     "variant": "20/20c",
+     "chaos": 234.4,
+     "graph": []
+    },
+    {
+     "name": "Vaal Absolution",
+     "variant": "20/20c",
+     "chaos": 150.8,
+     "graph": [
+      0,
+      -0.52,
+      -4.96,
+      10.97,
+      8.36,
+      20.76,
+      null
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova (Ice Nova of Deep Freeze)",
+     "variant": "1c",
+     "chaos": 100,
+     "graph": []
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "20/20",
+     "chaos": 94.88,
+     "graph": [
+      0,
+      -29.41,
+      -36.47,
+      -29.41,
+      -29.41,
+      -29.41,
+      null
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "20/20",
+     "chaos": 77.44,
+     "graph": []
+    },
+    {
+     "name": "Cyclone",
+     "variant": "20/20",
+     "chaos": 68.5,
+     "graph": [
+      0,
+      -21.92,
+      -55.16,
+      -55.16,
+      -43.95,
+      -40.58,
+      -23.21
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "21/20c",
+     "chaos": 40,
+     "graph": [
+      0,
+      2.05,
+      -9.09,
+      -20.45,
+      -9.09,
+      -9.09,
+      -9.09
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "20/23c",
+     "chaos": 40,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      -0.25,
+      0
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "20/20c",
+     "chaos": 39.4,
+     "graph": [
+      0,
+      0,
+      -18.92,
+      -8.65,
+      7.57,
+      6.49,
+      6.49
+     ]
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "20",
+     "chaos": 30,
+     "graph": [
+      0,
+      7.5,
+      2.5,
+      25,
+      25,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "21c",
+     "chaos": 27.5,
+     "graph": []
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "20/23c",
+     "chaos": 24.7,
+     "graph": [
+      0,
+      -4.55,
+      -4.55,
+      -4.55,
+      -11.74,
+      null,
+      null
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "20",
+     "chaos": 20,
+     "graph": []
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "20/20c",
+     "chaos": 19.4,
+     "graph": [
+      0,
+      null,
+      null,
+      null,
+      null,
+      8.11,
+      4.86
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "20c",
+     "chaos": 17.5,
+     "graph": [
+      0,
+      0,
+      0,
+      -27.42,
+      -27.42,
+      -56.45,
+      -29.44
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "1/20",
+     "chaos": 16.7,
+     "graph": [
+      0,
+      0,
+      -10.71,
+      4.46,
+      -23.21,
+      29.46,
+      49.11
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "21c",
+     "chaos": 12,
+     "graph": []
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "1/20",
+     "chaos": 11.8,
+     "graph": [
+      0,
+      25.71,
+      14.29,
+      64.29,
+      75.71,
+      105.7,
+      68.57
+     ]
+    },
+    {
+     "name": "Vaal Absolution",
+     "variant": "20c",
+     "chaos": 10,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Vaal Absolution",
+     "variant": "1c",
+     "chaos": 10,
+     "graph": [
+      0,
+      185.7,
+      14.29,
+      -35.71,
+      -35.71,
+      -31.43,
+      -28.57
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "20c",
+     "chaos": 10,
+     "graph": []
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "20/20c",
+     "chaos": 10,
+     "graph": []
+    },
+    {
+     "name": "Cyclone",
+     "variant": "20",
+     "chaos": 8,
+     "graph": [
+      0,
+      0,
+      -2,
+      -11,
+      -11,
+      -11,
+      -20
+     ]
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "20c",
+     "chaos": 7.1,
+     "graph": [
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      0
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "1/23c",
+     "chaos": 6,
+     "graph": [
+      0,
+      0,
+      -14.29,
+      -28.57,
+      -14.29,
+      0,
+      -14.29
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "21c",
+     "chaos": 5.3,
+     "graph": [
+      0,
+      0,
+      -2,
+      -8,
+      -40,
+      -40,
+      6
+     ]
+    },
+    {
+     "name": "Ice Nova of Frostbolts",
+     "variant": "1",
+     "chaos": 5,
+     "graph": [
+      0,
+      0,
+      0,
+      60,
+      18.33,
+      60,
+      -16.67
+     ]
+    },
+    {
+     "name": "Absolution of Inspiring",
+     "variant": "1",
+     "chaos": 5,
+     "graph": [
+      0,
+      0,
+      -12,
+      -20,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "1/20",
+     "chaos": 4,
+     "graph": [
+      0,
+      0,
+      -25,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Cyclone",
+     "variant": "1",
+     "chaos": 1,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Vaal Ice Nova",
+     "variant": "1c",
+     "chaos": 1,
+     "graph": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "group": "itemOverviews",
+   "type": "UniqueAccessory",
+   "lines": [
+    {
+     "name": "Screams of the Desiccated",
+     "variant": "Leather Belt",
+     "chaos": 50,
+     "graph": [
+      0,
+      5.08,
+      0,
+      -8.33,
+      -16.67,
+      -14.17,
+      -16.67
+     ]
+    }
+   ]
+  }
+ ]
+}

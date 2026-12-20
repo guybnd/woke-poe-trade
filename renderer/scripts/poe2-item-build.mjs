@@ -158,6 +158,21 @@ export function buildItems (src) {
     })
 }
 
+/**
+ * Whether a non-gem line names an item the game and the trade site have both
+ * dropped (finishItems). Null when the names aren't all known (a test, an
+ * offline run without them): nothing is marked then.
+ * @param {{ gameBases?: Set<string>, gameUniques?: Set<string>, tradeTypes?: Set<string>, tradeUniques?: Set<string>, staticTexts?: Set<string> } | undefined} names
+ */
+export function itemGone (names) {
+  if (!names?.gameBases?.size || !names.gameUniques?.size || !names.tradeTypes?.size || !names.tradeUniques?.size) return null
+  return i => {
+    if (i.namespace === 'UNIQUE') return i.name === 'INCOMPLETE' || (!names.gameUniques.has(i.name) && !names.tradeUniques.has(i.name))
+    if (i.namespace === 'ITEM') return !names.gameBases.has(i.name) && !names.tradeTypes.has(i.name) && !names.staticTexts?.has(i.name)
+    return false
+  }
+}
+
 const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace > b.namespace ? 1 : a.refName < b.refName ? -1 : a.refName > b.refName ? 1 : 0
 
 /**
@@ -175,23 +190,39 @@ const byNamespaceName = (a, b) => a.namespace < b.namespace ? -1 : a.namespace >
  *   has is marked `gone`: 1.0 removed it (Rapid Attacks III, Ambush), and the
  *   trade sync only ever adds lines. Its line stays so an old copy still
  *   reads; Ctrl+Space leaves it out. A gem either one has loses the mark.
+ * - So is any other item line the game and the trade site have both dropped
+ *   (`names`): a base under its pre-1.0 name (Steeltoe Boots, now Studded
+ *   Boots), a unique under its old or internal name (Kingsguard, shown as The
+ *   Biting Gale) or one the wiki has wrong (Vow of Noama), and the trade site's
+ *   "INCOMPLETE" placeholder uniques. Old copies still read; lists and searches
+ *   (ITEMS_ITERATOR) leave them out. A gone line's trade tag the exchange no
+ *   longer lists goes with it (Legacy of Horns of Bynden).
  * - A flask or charm the game has (item-text.json's flasks, from its Flasks
  *   table) that the trade site doesn't list yet (1.0's Cleansing Charm): a
  *   base line with the tags of its kind's other bases, so it has a tooltip,
  *   a Loot row and (build-poe2-game-art.mjs) art.
  * @param items the built lines
  * @param opts { renamed: old name -> new name (filter-names.json), wikiUniques: uniques.json's uniques,
- *   gems: { game: Set of names, trade: Set of names }, flasks: item-text.json's flasks }
+ *   gems: { game: Set of names, trade: Set of names }, flasks: item-text.json's flasks,
+ *   names: { gameBases, gameUniques (poe2-unique-names.json), tradeTypes, tradeUniques, staticTexts, staticIds: Sets } }
  */
-export function finishItems (items, { renamed = {}, wikiUniques = {}, gems, flasks = {} } = {}) {
+export function finishItems (items, { renamed = {}, wikiUniques = {}, gems, flasks = {}, names } = {}) {
   const seenLines = new Set()
   const out = []
   const gone = i => !!(gems?.game.size && gems.trade.size && !gems.game.has(i.name) && !gems.trade.has(i.name))
+  const lineGone = itemGone(names)
   for (let i of items) {
     if (i.namespace === 'GEM' && gems?.game.size && gems.trade.size) {
       const rest = { ...i }
       delete rest.gone
       i = gone(i) ? { ...rest, gone: true } : rest
+    } else if (i.namespace !== 'GEM' && lineGone) {
+      const rest = { ...i }
+      delete rest.gone
+      if (lineGone(i)) {
+        if (rest.tradeTag && names.staticIds?.size && !names.staticIds.has(rest.tradeTag)) delete rest.tradeTag
+        i = { ...rest, gone: true }
+      } else i = rest
     }
     const line = JSON.stringify(i)
     if (seenLines.has(line)) continue
@@ -219,7 +250,8 @@ export function finishItems (items, { renamed = {}, wikiUniques = {}, gems, flas
   const added = []
   for (const [name, u] of Object.entries(wikiUniques)) {
     const lines = bases.get(u.base)
-    if (u.removed || uniques.has(name) || !lines) continue
+    // Not a name the game has (the wiki's "Vow of Noama"): no line.
+    if (u.removed || uniques.has(name) || !lines || (names?.gameUniques?.size && !names.gameUniques.has(name))) continue
     added.push({
       name,
       refName: name,

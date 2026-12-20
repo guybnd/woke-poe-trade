@@ -25,5 +25,5 @@ export function tipTierKey (data: TierData | null, base: string, tipBase: TipBas
     const found = info ?? (magic ? ITEM_BY_TRANSLATED('ITEM', magic)?.[0] : undefined)
     return found ? data.keyOf({ info: found } as unknown as ParsedItem) : null
   }
-  return tierClassKey(info?.craftable?.category, tipBase)
+  return tierClassKey(info?.craftable?.category, tipBase, info?.refName ?? base)
 }

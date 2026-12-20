@@ -98,3 +98,46 @@ test('Scrying ranks maps by card value, and Price orbs shows the orb and its pay
   // Cards per map is a chip with a number menu.
   await expect(panel.locator('[data-qa="scry-cards"]')).toHaveText(/3 cards/)
 })
+
+// Scrying Orbs pick A (2026-12-20): poe.ninja's ScryingOrb rows (one per map
+// area, real Covens prices) price the orb at once; Price orbs searches trade
+// only for maps poe.ninja has no row for.
+test('Scrying shows poe.ninja\'s orb price at once, and Price orbs skips those maps', async ({ overlay }) => {
+  const recorded = fs.readFileSync(DENSE, 'utf8')
+  const SCRY = JSON.stringify({ type: 'ScryingOrb', lines: [{ name: 'Necropolis', chaos: 234.4, graph: FLAT }, { name: 'Bone Crypt', chaos: 11, graph: FLAT }] })
+  await overlay.page.route('**/dense/overviews*', (route) => route.fulfill({
+    contentType: 'application/json',
+    body: recorded.replace(/\[\s*\{"type":"/, () => `[${CARDS},${SCRY},{"type":"`)
+  }))
+  const searches: Array<{ query: { type: { option: string } } }> = []
+  await overlay.page.route('**/api/trade/search/**', async (route) => {
+    searches.push(route.request().postDataJSON())
+    await route.fulfill({ contentType: 'application/json', headers: LIMIT, body: JSON.stringify({ id: `q-${searches.length}`, total: 0, result: [] }) })
+  })
+  await overlay.boot({
+    overlayActive: true,
+    widgets: [{ wmType: 'woke-scrying' }],
+    patch: c => {
+      const w = c.widgets.find((w: { wmType: string }) => w.wmType === 'woke-scrying')
+      w.wmFlags = ['invisible-on-blur']
+      w.wmWants = 'show'
+      w.anchor = { pos: 'cc', x: 50, y: 50 }
+    }
+  })
+  const panel = overlay.widget('woke-scrying')
+  const rows = panel.locator('[data-qa="scry-row"]')
+  await expect(rows.nth(1)).toContainText('Necropolis', SLOW)
+  await rows.nth(1).click()
+  const detail = panel.locator('[data-qa="scry-detail"]')
+  // The orb's price and payback with no search.
+  // 234.4c shows as 1.3 divine at the recorded divine rate.
+  await expect(detail.locator('[data-qa="scry-orb"]')).toContainText('1.3', SLOW)
+  await expect(detail.locator('[data-qa="scry-orb-ninja"]')).toBeVisible()
+  await expect(detail.locator('[data-qa="scry-orb-price"]')).toHaveCount(0)
+  await expect(rows.nth(1).locator('[data-qa="scry-payback"]')).toBeVisible()
+  expect(searches).toEqual([])
+  // Price orbs: never Necropolis's (2279) or Bone Crypt's.
+  await panel.locator('[data-qa="scry-price-orbs"]').click()
+  await overlay.page.waitForTimeout(500)
+  expect(searches.map(s => s.query.type.option)).not.toContain('2279')
+})

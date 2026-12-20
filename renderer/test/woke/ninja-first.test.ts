@@ -46,7 +46,8 @@ describe('fixedPriceItem', () => {
   it('leaves out fixed items whose price follows their text', () => {
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Forbidden Tome' }, areaLevel: 70 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: "Facetor's Lens" }, storedExperience: 5e9 })).toBe(false)
-    expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Scrying Orb' }, mapArea: {} })).toBe(false)
+    // A PoE 1 Scrying Orb is priced by its map area now (getDetailsId; pick A, 2026-12-20).
+    expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Scrying Orb' }, mapArea: {} })).toBe(true)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Decaying Reliquary Key' }, itemLevel: 84 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Ancient Wombgift' }, itemLevel: 84 })).toBe(true)
   })

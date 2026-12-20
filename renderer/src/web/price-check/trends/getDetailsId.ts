@@ -2,7 +2,8 @@ import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { SPECIAL_SUPPORT_GEM, floorToBracket } from '../filters/create-item-filters'
 import { JEWELLERY, ARMOUR, WEAPON } from '@/parser/meta'
 import { isPoe2Data } from '@/assets/data'
-import { GRAND_SPECTRUM, MAGEBLOOD, flasksVariant, forbiddenQuery, grandSpectrumKind } from '@/web/woke/shared/unique-mod-variant'
+import { gemNinjaName, imbuedSupport } from '@/web/woke/shared/gem-ninja-name'
+import { GRAND_SPECTRUM, MAGEBLOOD, flasksVariant, forbiddenQuery, grandSpectrumKind, shrineBeltQuery } from '@/web/woke/shared/unique-mod-variant'
 
 export function isValuableBasetype (item: ParsedItem): boolean {
   if (
@@ -60,13 +61,25 @@ export function getDetailsId (item: ParsedItem) {
     // woke: an identified Forbidden Flame or Flesh is priced by its notable
     // (poe.ninja's ForbiddenJewel list), not as the plain jewel. PoE 1 only.
     if (!isPoe2Data()) {
-      const forbidden = forbiddenQuery(item.info.refName, item.statsByType.map(m => m.stat.ref))
+      const refs = item.statsByType.map(m => m.stat.ref)
+      const forbidden = forbiddenQuery(item.info.refName, refs)
       if (forbidden) return forbidden
+      // Screams of the Desiccated by its shrine buffs (ShrineBelt list). Its
+      // buffs unread or unknown, or a Foulborn one (no Foulborn buff rows):
+      // the plain belt's row, as before.
+      const shrine = item.isFoulborn ? null : shrineBeltQuery(item.info.refName, refs)
+      if (shrine) return shrine
     }
     return forUniqueItem(item)
   }
   if (isValuableBasetype(item)) {
     return forBasetype(item)
+  }
+  // woke: poe.ninja's ScryingOrb list (PoE 1) is one row per map area, named
+  // by the area alone ("Desert Spring"); every name is an AREA refName and
+  // none is an item's (Covens, 2026-12-20). An area with no row finds none.
+  if (item.info.refName === 'Scrying Orb' && item.mapArea && !isPoe2Data()) {
+    return { ns: 'ITEM', name: item.mapArea.refName, variant: undefined }
   }
   if (item.info.refName === 'Filled Coffin') {
     const stat = item.statsByType[0]
@@ -125,9 +138,20 @@ function forClusterJewel (item: ParsedItem) {
 const INFLUENCE_ORDER = ['Shaper', 'Elder', 'Crusader', 'Redeemer', 'Warlord', 'Hunter']
 
 function forSkillGem (item: ParsedItem) {
-  // woke: poe.ninja prices imbued gems apart ("Sunder", "Constriction"), in a
-  // list we don't load. The plain gem's price is far off, so none is better.
-  if (item.imbuedGem) return
+  // woke: poe.ninja prices imbued gems apart, by gem and support only
+  // ("Boneshatter" / "Cast On Critical Strike", its ImbuedGem list, kept for
+  // lookups: market/types.ts). The plain gem's price is far off, so with the
+  // support unread there's no row.
+  if (item.imbuedGem) {
+    const support = imbuedSupport(item.statsByType.map(s => s.stat.ref))
+    if (!support) return
+    // ITEM: poe.ninja types other than SkillGem file under ITEM (market/types.ts
+    // namespaceForType), which keeps these rows out of the gem's own versions.
+    return { ns: 'ITEM', name: gemNinjaName(item.info, item.vaalGem), variant: support }
+  }
+  // woke: a Vaal transfigured gem is "Vaal Ice Nova (Ice Nova of Frostbolts)"
+  // on poe.ninja (gem-ninja-name.ts; the game's copy of one is unverified).
+  const name = gemNinjaName(item.info, item.vaalGem)
   // woke: Awakened Empower, Enlighten and Enhance are listed at level 1 (with
   // quality) and at their top level, 4 and 5c (without): a maxed one was
   // looked up as level 1, or not found once corrupted.
@@ -138,7 +162,7 @@ function forSkillGem (item: ParsedItem) {
   ) {
     return {
       ns: item.info.namespace,
-      name: item.info.refName,
+      name,
       variant: `${item.gemLevel}${item.isCorrupted ? 'c' : ''}`
     }
   }
@@ -170,7 +194,7 @@ function forSkillGem (item: ParsedItem) {
 
   return {
     ns: item.info.namespace,
-    name: item.info.refName,
+    name,
     variant
   }
 }

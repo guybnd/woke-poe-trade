@@ -265,14 +265,28 @@ export function buildAll (src, opts = {}) {
 }
 
 /** What finishItems reads besides the build: renames (filter-names.json), the
- *  wiki's uniques, the game's flasks and charms (item-text.json), and which gems the game (gem-levels.json, from its files)
- *  and the trade site (the trade sync's saved list) still have. */
+ *  wiki's uniques, the game's flasks and charms (item-text.json), which gems the game (gem-levels.json, from its files)
+ *  and the trade site (the trade sync's saved list) still have, and which base and
+ *  unique names the game (filter-names.json, scripts/poe2-unique-names.json) and
+ *  the trade site (its saved item and exchange lists) still have. */
 export function finishSources () {
   const read = f => JSON.parse(fs.readFileSync(path.join(DATA, 'poe2', f), 'utf8'))
   const tradeFile = path.join(ROOT, 'testing/fixtures/poe2-trade2/items.json')
   const trade = fs.existsSync(tradeFile) ? JSON.parse(fs.readFileSync(tradeFile, 'utf8')) : []
+  const staticFile = path.join(ROOT, 'testing/fixtures/poe2-trade2/static.json')
+  const tradeStatic = fs.existsSync(staticFile) ? JSON.parse(fs.readFileSync(staticFile, 'utf8')) : []
+  const uniquesFile = path.join(ROOT, 'renderer/scripts/poe2-unique-names.json')
+  const filterNames = read('filter-names.json')
   return {
-    renamed: read('filter-names.json').renamed ?? {},
+    renamed: filterNames.renamed ?? {},
+    names: {
+      gameBases: new Set(filterNames.bases ?? []),
+      gameUniques: new Set(fs.existsSync(uniquesFile) ? JSON.parse(fs.readFileSync(uniquesFile, 'utf8')).names : []),
+      tradeTypes: new Set(trade.map(r => r[2])),
+      tradeUniques: new Set(trade.filter(r => r[1]).map(r => r[1])),
+      staticTexts: new Set(tradeStatic.map(r => r[2])),
+      staticIds: new Set(tradeStatic.map(r => r[1]))
+    },
     wikiUniques: read('uniques.json').uniques ?? {},
     flasks: read('item-text.json').flasks ?? {},
     gems: {

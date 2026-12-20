@@ -1,0 +1,2 @@
+- PoE 1 prices: imbued gems and Scrying Orbs show poe.ninja's price on the quick price card, the Scrying window prices orbs from poe.ninja at once (trade only for maps it doesn't price), Vaal transfigured gems find their poe.ninja row, and Screams of the Desiccated is priced by its shrine buffs in the price check and Net worth.
+- PoE 2 Craft: Forgemarks now come from the game files, adding the three Cannon forgemarks and fixing seven wrong lines; pre-1.0 base and unique names the game no longer has are hidden from lists and searches (old copies still read).
