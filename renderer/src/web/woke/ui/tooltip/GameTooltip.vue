@@ -887,15 +887,17 @@ onUnmounted(() => {
 .pinned { pointer-events: auto; border-color: rgba(var(--tip-rgb), 0.95); }
 /* Its name drags it (onHeadDown). */
 .pinned .head { cursor: grab; }
+/* Kept: the pin and the X sit top right; long names stay clear of both. */
+.parked .head { padding-left: 52px; padding-right: 52px; }
 .dragging, .dragging .head { cursor: grabbing; user-select: none; }
 /* Kept on screen: under the live tooltip, which opens over it. */
 /* Over the game: a little see-through, and the Alt chip says how to reach it. */
 .overGame { opacity: 0.9; }
 .altChip { color: var(--w-gold, #d9c08a); }
 /* Its pin button, left of the X; lit while it stays over the game. */
-.keep { right: 28px; font-size: calc(10px * var(--w-text-scale, 1)); }
-.keepOn { color: #0b0b0b; background: var(--w-gold, #d9c08a); border-color: var(--w-gold, #d9c08a); }
-.keepOn:hover { color: #0b0b0b; background: #f0d9a4; }
+.close.keep { right: 28px; font-size: calc(10px * var(--w-text-scale, 1)); }
+.close.keepOn { color: #0b0b0b; background: var(--w-gold, #d9c08a); border-color: var(--w-gold, #d9c08a); }
+.close.keepOn:hover { color: #0b0b0b; background: #f0d9a4; }
 /* Two kept ones compared: the lines the other lacks are lit blue. */
 .parked :global([data-tip-diff]) { background: rgba(111, 168, 255, 0.18); box-shadow: inset 2px 0 0 rgba(111, 168, 255, 0.8); }
 .parked[data-tip-pair] { border-color: rgba(111, 168, 255, 0.85); }
