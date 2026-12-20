@@ -51,6 +51,15 @@ history:
     date: '2026-12-20T01:20:12.524Z'
     selfAttested: true
     id: c-2026-12-20t01-20-12-524z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T04:33:23.657Z'
+    comment: >-
+      New pick page (old one was gone):
+      https://claude.ai/artifact/DRu4JEKWZd5FLvRLAanji4. 1: A whole window / B
+      listings strip pin (rec) / C key reopens last search. 2: button + optional
+      key (rec) / button only.
+    id: a-2026-12-20t04-33-23-657z
 swimlane: require-input
 needsAction: null
 ---
