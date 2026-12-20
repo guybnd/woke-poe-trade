@@ -19,7 +19,7 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "c51cb1ac79cceb1e31bf79831dc550e262fbdd11a9a42bda7de14da4a2bfcabc",
+      "items": "9ed5edcc48bffc8ddedd2e427fa06fbcd8ffeec2362919ac6a2384e26447aed8",
       "stats": "4b6bb246d1b00e0fe5dbd1948142f1155d72489741a8d7f9fc27b0d8ff05292d"
     }
   },
@@ -50,7 +50,7 @@
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
     "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
     "poe2/corruption.json": "2829fb6b7f278398047c5a90c6556fdfb0938b9c11d1a585a9613d4ebcc0289d",
-    "poe2/forgemarks.json": "155e7b3894defc01c53834d3c235739f3b1c87a5ef34d62d2ad5c7f542b78205",
+    "poe2/forgemarks.json": "d51266b2a6c45d1dc9d5943333ba0ebd63aaf2e748b9aec6ed03ebdd19e37286",
     "poe2/emotions.json": "dd4a7f2d55d39c4deadc8b2aef51b2d11f929e5a0140ecb52411ba31bf6703a1",
     "poe2/corruption-special.json": "2bc1750b54c5374831a13f6333eda5d0d692b89fac4853ca442ba393a6fe30bf",
     "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
