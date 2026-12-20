@@ -100,3 +100,19 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(async () => Math.round((await left.boundingBox())!.width)).toBe(Math.round(before))
   })
 }
+
+// Number keys right after the Craft key, with no click yet (Guy, 20 Dec): the
+// rail's orb, never a search typed with that digit. Past the last orb too.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`Craft keys, ${game}: 1 after the Craft key picks up the first orb, no search opens`, async ({ overlay }) => {
+    const win = await open(overlay, game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-jewel-cobalt.txt', game === 'poe2' ? 'poe2' : undefined)
+    const first = win.locator('[data-craft-key-mark="1"]')
+    await expect(first).toHaveText('1', SLOW)
+    const orb = win.locator('[data-craft-action]:has([data-craft-key-mark="1"])')
+    await overlay.page.keyboard.press('1')
+    await expect(orb).toHaveClass(/_on_/)
+    await overlay.page.keyboard.press('9')
+    await overlay.page.waitForTimeout(300)
+    await expect(overlay.widget('woke-search').locator('input')).not.toBeVisible()
+  })
+}

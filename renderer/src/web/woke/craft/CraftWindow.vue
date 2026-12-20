@@ -846,7 +846,11 @@ function opensAt (lo: number, hi: number) {
   return p.mods.filter(m => m.level > lo && m.level <= hi && m.weight > 0).sort((a, b) => a.tier - b.tier || b.level - a.level)
 }
 
-watch(() => props.press, (p) => { if (p) read(p) }, { immediate: true })
+// Set before the watch below runs (it runs at once).
+let lastDownInCraft = false
+// Opened from the game by its key: the keys are Craft's until a click elsewhere
+// (Guy, 20 Dec: 1 or 2 right after Alt + C started a search instead).
+watch(() => props.press, (p) => { if (p) { lastDownInCraft = true; read(p) } }, { immediate: true })
 
 async function loadPoe2Extras (itemClass: string) {
   // A quick undo and redo across classes: only the latest class's lists land.
@@ -931,7 +935,6 @@ function keys (e: KeyboardEvent) {
 // Only for a press meant for Craft: focus in its window, or nowhere (the page)
 // with the last click in Craft. A click on another window's plain part leaves
 // focus on the page, so focus alone can't tell.
-let lastDownInCraft = false
 function noteDown (e: PointerEvent) {
   lastDownInCraft = !!(e.target as Element | null)?.closest?.('[id^="widget-"]')?.querySelector('[data-craft]')
 }
@@ -941,11 +944,11 @@ function railKeys (e: KeyboardEvent) {
   const win = (t as Element | null)?.closest?.('[id^="widget-"]')
   const page = t === document.body || t === document.documentElement || t === document || t === window
   if (win ? !win.querySelector('[data-craft]') : !(page && lastDownInCraft)) return
-  if (/^[1-9]$/.test(e.key) && !e.repeat) {
-    const a = railActions.value[Number(e.key) - 1]
-    if (!a) return
+  if (/^[1-9]$/.test(e.key)) {
+    // Craft's key even past the last orb or held down: never a search.
     e.preventDefault()
-    pickUp(gradeOf(a).id)
+    const a = railActions.value[Number(e.key) - 1]
+    if (a && !e.repeat) pickUp(gradeOf(a).id)
   } else if (e.key === ' ' || e.code === 'Space') {
     // Space never clicks the focused button instead (the orb last clicked).
     e.preventDefault()

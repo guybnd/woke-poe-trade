@@ -1,0 +1,1 @@
+- Craft: number keys pick up the rail's orbs right after you open Craft from the game, without clicking the window first. Before, they started a search (PoE 1 and PoE 2).
