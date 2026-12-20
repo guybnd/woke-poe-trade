@@ -86,7 +86,8 @@ describe('PoE 2 item art: in the app', () => {
     const shroud = ITEM_BY_REF('GEM', 'Shroud')![0]
     expect(shroud.icon).toBe('/images/poe2-art/Gems/New/ShadowSmokeBombSkillGem.png')
     expect(gameIcon('Shroud', 'GEM')).toBe(shroud.icon)
-    expect(ITEM_BY_REF('UNIQUE', 'Abyssus')![0].icon).toMatch(/^\/images\/poe2-art\/.*Abyssus\.png$/)
+    // Abyssus had only the game's picture until listings gave it a CDN url (20 Dec): its local one is dropped.
+    expect(ITEM_BY_REF('UNIQUE', 'Abyssus')![0].icon).toMatch(/^https:\/\/web\.poecdn\.com\/.*Abyssus\.png$/)
     // Renamed in 1.0: the old name looks like the base it became.
     expect(ITEM_BY_REF('ITEM', 'Vampiric Blade')![0].icon).toBe(ITEM_BY_REF('ITEM', 'Sanctuary Sword')![0].icon)
     // One picture, two item sizes: each its own file, neither stretched.
