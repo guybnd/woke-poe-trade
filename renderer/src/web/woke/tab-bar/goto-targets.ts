@@ -15,7 +15,7 @@ export const GOTO_TARGETS = {
   // Its one place is the editor (the sample card isn't a tab).
   'woke-loot-filter': { editor: 'Editor' },
   // With no run going, Show me opens Past runs (their timelines).
-  'woke-run-timer': { timeline: 'Timeline' },
+  'woke-run-timer': { splits: 'Splits', timeline: 'Timeline', history: 'Past runs' },
   // Only the tabs a What's new line opens.
   'woke-market-tracker': { prices: 'Prices', map: 'Map' },
   // No tabs (NO_TABS): its one place is the list.
@@ -35,6 +35,7 @@ export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-bu
 // element carries data-goto-spot="<id>", and its useGoto opens whatever
 // hides it (a folded section, Details).
 export const GOTO_SPOTS = {
+  'woke-run-timer': { 'leave-out': 'splits' },
   'woke-map-mods': { 'poe2-presets': 'maps' },
   'woke-net-worth': { 'per-hour': 'holdings', 'inflation': 'holdings', 'faustus-box': 'holdings', 'worth-selling': 'holdings', 'still-cheapest': 'listed', 'stale': 'listed', 'past-runs': 'runs', 'table-keys': 'holdings', 'trade-allowance': 'holdings' },
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
@@ -48,6 +49,7 @@ export const GOTO_SPOTS = {
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
+  'run-timer-leave-out': 'leave-out',
   'megalo-tick-groups': 'group-tick',
   'rare-jewels-meta-group': 'meta-tag',
   'runeshape-scan-area': 'scan-area',
