@@ -3,10 +3,10 @@
     <!-- A named mod's tier sits by its name; lines with no name keep it in the margin. -->
     <span :class="$style.tags">
       <EldritchMark v-if="!chunk.heading && markOf(chunk)" v-bind="markOf(chunk)!" />
-      <template v-else-if="!chunk.heading"><span v-for="t in tagsOf(chunk)" :key="t" class="w-num" :class="[$style.tag, gradeClass(t, chunk.lines[0])]" :data-tier="chunk.lines[0].kind === 'crafted' ? 'crafted' : tierOf(t)">{{ t }}</span></template>
+      <template v-else-if="!chunk.heading"><span v-for="t in tagsOf(chunk)" :key="t" class="w-num" :class="[$style.tag, gradeClass(t, chunk.lines[0])]" :data-tier="dataTier(t, chunk.lines[0])">{{ t }}</span></template>
     </span>
     <div :class="$style.middle">
-      <div v-if="chunk.heading" :class="$style.heading"><img v-if="sourceOf(chunk)" :src="sourceOf(chunk)!.icon" :title="sourceOf(chunk)!.label" alt="" :class="$style.headIcon">{{ chunk.heading }}<span :class="$style.headTags"><span v-for="t in tagsOf(chunk)" :key="t" class="w-num" :class="[$style.tag, $style.tagSm, gradeClass(t, chunk.lines[0])]" :data-tier="chunk.lines[0].kind === 'crafted' ? 'crafted' : tierOf(t)">{{ t }}</span></span></div>
+      <div v-if="chunk.heading" :class="$style.heading"><img v-if="sourceOf(chunk)" :src="sourceOf(chunk)!.icon" :title="sourceOf(chunk)!.label" alt="" :class="$style.headIcon">{{ chunk.heading }}<span :class="$style.headTags"><span v-for="t in tagsOf(chunk)" :key="t" class="w-num" :class="[$style.tag, $style.tagSm, gradeClass(t, chunk.lines[0])]" :data-tier="dataTier(t, chunk.lines[0])">{{ t }}</span></span></div>
       <div v-for="(line, l) in chunk.lines" :key="l">
         <span :class="[$style.line, kindClass(line)]" :title="line.label">
           <span v-if="corrupt(line)" :class="$style.corrupt" title="Corruption implicit" />
@@ -31,6 +31,7 @@
 import { computed, useCssModule } from 'vue'
 import type { ModGroup, ModLine } from '../../price-insight/listing-tip-detail'
 import KwText from './KwText.vue'
+import { ESSENCE_TAG } from './mod-tiers'
 import EldritchMark from '../../price-insight/EldritchMark.vue'
 import ClusterSpotTag from '../../cluster-type/ClusterSpotTag.vue'
 import { eldritchMark, implicitTable, isCorruption, loadImplicitTable } from '../../price-insight/eldritch-listing'
@@ -86,8 +87,15 @@ function tierOf (tag: string) {
   return Number(tag.replace(/\D/g, ''))
 }
 
+// A line only an Essence adds is tagged by its source, as a crafted one is.
+function dataTier (tag: string, line: ModLine) {
+  if (line.kind === 'crafted') return 'crafted'
+  return tag === ESSENCE_TAG ? 'essence' : tierOf(tag)
+}
+
 function gradeClass (tag: string, line: ModLine) {
   if (line.kind === 'crafted') return $style.craftedTag
+  if (tag === ESSENCE_TAG) return $style.essenceTag
   const n = tierOf(tag)
   return n === 1 ? $style.t1 : n <= 3 ? $style.t2 : n <= 6 ? $style.t3 : $style.t4
 }
@@ -127,6 +135,8 @@ function rollColour (quality: number) {
 .t3 { color: var(--w-r-normal); box-shadow: inset 0 0 0 1px var(--w-faint); }
 .t4 { color: var(--w-faint); }
 .craftedTag { color: var(--w-mod-crafted); box-shadow: inset 0 0 0 1px var(--w-mod-crafted); }
+/* "Essence": the source in place of a tier, the crafted tag's outline in the plain tooltip grey; a size down so the word fits the margin. */
+.essenceTag { color: var(--w-dim); box-shadow: inset 0 0 0 1px var(--w-faint); font-size: var(--w-fs-xs); font-weight: 500; text-align: center; }
 .line { position: relative; display: inline-block; padding-bottom: 2px; white-space: pre-line; }
 .mod { color: var(--w-r-magic); }
 .crafted { color: var(--w-mod-crafted); }

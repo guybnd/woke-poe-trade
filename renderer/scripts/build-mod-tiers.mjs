@@ -12,7 +12,10 @@
 // Sections, as the file had them when it came from poedb (until 2026-12):
 //   classes: plain mods; more: Jun's (veiled:), the six influences
 //   (shaper:, elder:, crusader:, redeemer:, hunter:, warlord:, Maven tiers
-//   included), Delve (delve:) and Temple (incursion:).
+//   included), Delve (delve:) and Temple (incursion:). Since 2026-12 also the
+//   mods only an Essence adds (essence:, from the game's Essences table) and
+//   PoE 1's rare jewels (Jewels_Crimson ... Abyss_Jewels_Ghastly, as the Craft
+//   tool's craft-mods.json keys them).
 // RePoE doesn't say which gear the fossil-only Delve mods and the Temple mods
 // roll on, so those rows are carried over from the file as it was. Each run
 // prints what changed against the previous file and stops if plain tiers went
@@ -54,6 +57,65 @@ export const CLASSES = {
   // other classes' text numbers stay as they were.
   ...Object.fromEntries([['Helmets', 'Helmet'], ['Gloves', 'Gloves'], ['Boots', 'Boots']].map(([k, c]) => [`${k}_ward`, [c, 'ward_armour']]))
 }
+// PoE 1's jewels, one kind per base: each base spawns its own mods (Crimson
+// the strength ones, Murderous Eye the melee ones). Cluster jewels wait for
+// their enchant setup; Timeless, Mycelium Core and Assembled Eye roll none.
+// [item class, base, mod domain]. Shared with build-craft-mods.mjs.
+export const JEWEL_KINDS = {
+  Jewels_Crimson: ['Jewel', 'Crimson Jewel', 'jewel'],
+  Jewels_Viridian: ['Jewel', 'Viridian Jewel', 'jewel'],
+  Jewels_Cobalt: ['Jewel', 'Cobalt Jewel', 'jewel'],
+  Jewels_Prismatic: ['Jewel', 'Prismatic Jewel', 'jewel'],
+  Abyss_Jewels_Murderous: ['AbyssJewel', 'Murderous Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Searching: ['AbyssJewel', 'Searching Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Hypnotic: ['AbyssJewel', 'Hypnotic Eye Jewel', 'abyss_jewel'],
+  Abyss_Jewels_Ghastly: ['AbyssJewel', 'Ghastly Eye Jewel', 'abyss_jewel']
+}
+// The Essences table's column for each item class (build-essence-data.mjs SLOTS).
+export const ESSENCE_COLUMN = {
+  'Amulet': 'Amulet_ModsKey',
+  'Belt': 'Belt_ModsKey',
+  'Body Armour': 'BodyArmour_ModsKey',
+  'Boots': 'Boots_ModsKey',
+  'Bow': 'Bow_ModsKey',
+  'Claw': 'Claw_ModsKey',
+  'Dagger': 'Dagger_ModsKey',
+  'Rune Dagger': 'Dagger_ModsKey',
+  'Gloves': 'Gloves_ModsKey',
+  'Helmet': 'Helmet_ModsKey',
+  'One Hand Axe': 'OneHandAxe_ModsKey',
+  'One Hand Mace': 'OneHandMace_ModsKey',
+  'One Hand Sword': 'OneHandSword_ModsKey',
+  'Thrusting One Hand Sword': 'OneHandThrustingSword_ModsKey',
+  'Quiver': 'Display_Quiver_ModsKey',
+  'Ring': 'Ring_ModsKey',
+  'Sceptre': 'Sceptre_ModsKey',
+  'Shield': 'Shield_ModsKey',
+  'Staff': 'Staff_ModsKey',
+  'Warstaff': 'Staff_ModsKey',
+  'Two Hand Axe': 'TwoHandAxe_ModsKey',
+  'Two Hand Mace': 'TwoHandMace_ModsKey',
+  'Two Hand Sword': 'TwoHandSword_ModsKey',
+  'Wand': 'Wand_ModsKey'
+}
+
+// The Essences table: each essence's mod per item class, by mod id.
+export async function loadEssences (game) {
+  const [essences, bases, mods] = await Promise.all([game.table('Essences'), game.table('BaseItemTypes', ['Name']), game.table('Mods', ['Id'])])
+  const out = []
+  for (const e of essences) {
+    const name = bases[e.BaseItemTypesKey]?.Name
+    if (!name || out.some(x => x.name === name)) continue
+    const byClass = {}
+    for (const [cls, column] of Object.entries(ESSENCE_COLUMN)) {
+      const k = e[column]
+      if (k != null && mods[k]) byClass[cls] = mods[k].Id
+    }
+    if (Object.keys(byClass).length) out.push({ name, mods: byClass })
+  }
+  return out
+}
+
 // RePoE's influence tag suffix -> the file's section name.
 const INFLUENCES = { shaper: 'shaper', elder: 'elder', crusader: 'crusader', eyrie: 'redeemer', basilisk: 'hunter', adjudicator: 'warlord' }
 // Sections RePoE can't place on gear: kept from the previous file.
@@ -204,7 +266,9 @@ const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has
 // previous: the file as it was. Its Maven tiers decide which of RePoE's
 // elevated mods count: RePoE also lists some the game no longer makes, and a
 // new one would shift every tier number of its ladder.
-export function buildModTiers (src, previous = null) {
+// essences: [{ name, mods: { [itemClass]: modId } }] (loadEssences
+// above), or [] when unknown: the essence-only mods then stay out.
+export function buildModTiers (src, previous = null, essences = []) {
   const tierKey = r => `${r[1]}|${r[2]}|${r[3]}`
   // Per class: the Maven tiers of quivers aren't those of gloves.
   const known = previous ? new Map(Object.entries(previous.more ?? {}).map(([cls, rows]) => [cls, new Set(rows.map(tierKey))])) : null
@@ -260,6 +324,41 @@ export function buildModTiers (src, previous = null) {
     for (const m of rolls(delve, tagSets)) extra.push(row(m, 'delve:'))
     const rows = extra.filter(Boolean)
     if (rows.length) more[key] = rows
+  }
+  // After every gear class, so their text numbers stay as they were.
+  // Mods only an Essence adds ("Socketed Gems deal #% more Elemental Damage",
+  // the Desolation set): no spawn weight, so only the Essences table says
+  // which gear they go on. A ladder of their own ("essence:..."), like Jun's.
+  // The game flags an essence's copy of a plain mod (its life, its armour)
+  // essence-only too: those read as the plain mod's tier, so only wordings
+  // no other mod of the class has (plain, Jun's, an influence's, Delve's,
+  // Temple's) are kept: a line on the item with one can only be an Essence's.
+  const wording = text => text.replace(/\+?\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)|[+-]?\d+(?:\.\d+)?/g, '#')
+  for (const [key, [cls]] of Object.entries(CLASSES)) {
+    const plainWords = new Set([...(classes[key] ?? []), ...(more[key] ?? []), ...(previous?.more?.[key] ?? []).filter(r => CARRIED.includes(r[1].split(':')[0])).map(r => [textId(previous.texts[r[0]])])].flatMap(r => texts[r[0]].split('\n').map(wording)))
+    const seen = new Set()
+    for (const e of essences) {
+      const id = e.mods?.[cls]
+      const m = id && src.mods[id]
+      if (!m || !m.is_essence_only || m.domain !== 'item' || seen.has(id)) continue
+      if (m.generation_type !== 'prefix' && m.generation_type !== 'suffix') continue
+      seen.add(id)
+      const text = modText(src, m.stats ?? [], m.grants_effects)
+      if (!text || text.split('\n').every(l => plainWords.has(wording(l)))) continue
+      ;(more[key] ??= []).push([textId(text), 'essence:' + (m.groups ?? []).join('+'), m.generation_type === 'prefix' ? 1 : 2, m.required_level || 1])
+    }
+  }
+  // PoE 1's rare jewels, one class per base, from the jewel mod domains.
+  for (const [key, [cls, base, domain]] of Object.entries(JEWEL_KINDS)) {
+    const b = Object.values(src.base_items).find(x => x.item_class === cls && x.name === base && x.release_state === 'released')
+    if (!b) continue
+    const tags = new Set([...b.tags, cls.toLowerCase().replace(/ /g, '_')])
+    const mods = all.filter(([id, m]) => m.domain === domain && affix(m) && !/Royale/i.test(id) && !replaced(id) && !retired(m) && spawn(m, tags) > 0)
+    const rows = mods.map(([, m]) => {
+      const text = modText(src, m.stats ?? [], m.grants_effects)
+      return text ? [textId(text), (m.groups ?? []).join('+'), m.generation_type === 'prefix' ? 1 : 2, m.required_level || 1] : null
+    }).filter(Boolean)
+    if (rows.length) classes[key] = rows
   }
   return { texts, classes, more }
 }
@@ -331,7 +430,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2)
   const dir = args.find(a => !a.startsWith('--'))
   const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null
-  const built = buildModTiers(sources(await load(dir)), previous)
+  // The Essences table is in the game files only, not in a RePoE folder.
+  let essences = []
+  if (!dir) {
+    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+    essences = await loadEssences(await openGame('poe1'))
+  }
+  const built = buildModTiers(sources(await load(dir)), previous, essences)
   const carried = carryOver(built, previous)
   const report = compare(previous, built)
   let stop = false
@@ -348,6 +453,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const rows = Object.values(built.classes).reduce((n, r) => n + r.length, 0)
   if (rows < 5000) throw new Error(`only ${rows} plain tiers: RePoE changed shape?`)
+  const essenceRows = Object.values(built.more).flat().filter(r => r[1].startsWith('essence:')).length
+  console.log(`${essenceRows} essence-only rows, jewel classes: ${Object.keys(JEWEL_KINDS).filter(k => built.classes[k]).map(k => `${k} ${built.classes[k].length}`).join(', ')}`)
   const out = JSON.stringify({ v: 1, source: dir ? `files in ${dir}` : 'game files (scripts/game-data); delve and incursion rows carried over from poedb.tw', built: new Date().toISOString().slice(0, 10), ...built })
   writeFileSync(OUT, out)
   console.log(`${rows} plain tiers, ${carried} Delve/Temple rows carried over, ${built.texts.length} texts, ${out.length} bytes -> ${OUT}`)

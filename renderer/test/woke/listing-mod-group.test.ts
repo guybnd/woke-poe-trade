@@ -29,4 +29,17 @@ describe('listing mod group', () => {
     expect(html.indexOf('/images/essence.png')).toBeLessThan(html.indexOf('Prefix'))
     expect(html.match(/essence\.png/g)).toHaveLength(1)
   })
+
+  it("tags a line only an Essence adds 'Essence' in place of a tier, as a source (pick A, 2026-12-20)", async () => {
+    const html = await render({
+      heading: '',
+      lines: [
+        { parts: [{ text: '+70 to maximum Life' }], tags: ['P5'], kind: '', quality: 50 },
+        { parts: [{ text: 'Socketed Gems deal 30% more Elemental Damage' }], tags: ['Essence'], kind: '', quality: null }
+      ]
+    })
+    expect(html).toMatch(/data-tier="essence"[^>]*>Essence</)
+    // The tier beside it reads as before.
+    expect(html).toMatch(/data-tier="5"[^>]*>P5</)
+  })
 })

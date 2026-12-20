@@ -62,8 +62,8 @@ export function ladderKey (d: TierData, item: ParsedItem, f: StatFilter): string
   if (type !== ModifierType.Explicit && type !== ModifierType.Fractured) return null
   if (modifier.info.tier == null || !stat.roll) return null
   const base: TipBase = { ar: item.armourAR ? [1, 1] : undefined, ev: item.armourEV ? [1, 1] : undefined, es: item.armourES ? [1, 1] : undefined, wd: item.armourWARD ? [1, 1] : undefined }
-  const key = d.keyOf ? d.keyOf(item) : tierClassKey(item.category, base)
-  // A kind of item the data has no list for (jewels, flasks) has no table.
+  const key = d.keyOf ? d.keyOf(item) : tierClassKey(item.category, base, item.info.refName)
+  // A kind of item the data has no list for (flasks, cluster jewels) has no table.
   return key && d.classes[key] ? key : null
 }
 
