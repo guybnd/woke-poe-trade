@@ -8840,6 +8840,174 @@
    }
   ]
  },
+ "RareTimeLostSapphire.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Time-Lost Sapphire",
+   "refName": "Time-Lost Sapphire",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Rare",
+  "itemLevel": 43,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Small Passive Skills in Radius also grant #% increased Damage while Shapeshifted",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_266564538"
+     ],
+     "fractured": [
+      "fractured.stat_266564538"
+     ],
+     "desecrated": [
+      "desecrated.stat_266564538"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "Notable Passive Skills in Radius also grant #% increased Area of Effect",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3391917254"
+     ],
+     "fractured": [
+      "fractured.stat_3391917254"
+     ],
+     "desecrated": [
+      "desecrated.stat_3391917254"
+     ],
+     "crafted": [
+      "crafted.stat_3391917254"
+     ]
+    },
+    "values": [
+     2
+    ]
+   },
+   {
+    "ref": "#% increased Effect of Small Passive Skills in Radius",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_1060572482"
+     ],
+     "fractured": [
+      "fractured.stat_1060572482"
+     ],
+     "desecrated": [
+      "desecrated.stat_1060572482"
+     ],
+     "crafted": [
+      "crafted.stat_1060572482"
+     ]
+    },
+    "values": [
+     21
+    ]
+   },
+   {
+    "ref": "Notable Passive Skills in Radius also grant Recover #% of maximum Life on Kill",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2726713579"
+     ],
+     "fractured": [
+      "fractured.stat_2726713579"
+     ],
+     "desecrated": [
+      "desecrated.stat_2726713579"
+     ],
+     "crafted": [
+      "crafted.stat_2726713579"
+     ]
+    },
+    "values": [
+     1
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_266564538",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_3391917254",
+         "value": {
+          "min": 2
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_1060572482",
+         "value": {
+          "min": 18
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2726713579",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "jewel"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareTrap.txt": {
   "item": {
    "namespace": "ITEM",

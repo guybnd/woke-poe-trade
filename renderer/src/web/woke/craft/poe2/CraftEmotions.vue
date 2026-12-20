@@ -71,7 +71,7 @@ const nameCh = computed(() => Math.max(4, ...props.rows.map(r => short(r.name).l
 .sideHead { display: flex; align-items: center; gap: 6px; font-family: var(--w-head); font-size: var(--w-fs-sm); color: var(--w-text-dim); padding: var(--w-s1) var(--w-s2) 2px; }
 .sideHead.prefix { color: #c9a45a; }
 .sideHead.suffix { color: #7fb0c9; }
-.chip { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); font-weight: 700; width: 18px; line-height: 16px; text-align: center; border-radius: 3px; }
+.chip { font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); font-weight: 700; width: 18px; line-height: 1.4; text-align: center; border-radius: 3px; }
 .chip.prefix { color: #c9a45a; background: rgba(201, 164, 90, 0.14); border: 1px solid rgba(201, 164, 90, 0.55); }
 .chip.suffix { color: #7fb0c9; background: rgba(127, 176, 201, 0.14); border: 1px solid rgba(127, 176, 201, 0.55); }
 .row { display: grid; grid-template-columns: 20px var(--name-w, 6ch) minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 2px var(--w-s2); border: 0; border-bottom: 1px solid var(--w-line-soft, rgba(255, 255, 255, 0.04)); background: none; color: var(--w-text, #c8c0b0); text-align: left; font-size: var(--w-fs-sm); cursor: pointer; }
