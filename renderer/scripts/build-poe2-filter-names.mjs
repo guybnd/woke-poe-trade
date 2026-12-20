@@ -14,6 +14,9 @@ import { fileURLToPath } from 'url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../public/data/poe2/filter-names.json')
 const IDS = path.join(HERE, 'poe2-base-ids.json')
+// The game's unique names as items show them (not shipped): items.ndjson's build
+// marks a unique line neither the game nor the trade site has `gone` (poe2-item-build.mjs).
+const UNIQUES = path.join(HERE, 'poe2-unique-names.json')
 // GGG's published list for 1.0 (renames, removed and new items): a rename the
 // ids miss still lands, and the run says where the tables disagree with it.
 const NOTES = path.join(HERE, 'poe2-1.0-filter-notes.json')
@@ -47,6 +50,31 @@ export function checkNotes (file, notes) {
     for (const c of now) if (!classes.has(c)) out.push(`class "${c}" not in the tables`)
   }
   return out
+}
+
+/**
+ * The game's unique names, as items show them: the word list the unique stash
+ * names its uniques from, each word's shown text (Text2: "The Biting Gale") or
+ * its own; renamed: an internal name the game now shows otherwise ("Kingsguard").
+ * @param {Array<{ Wordlist: number, Text: string, Text2: string }>} words Words
+ * @param {Array<{ WordsKey: number }>} stash UniqueStashLayout
+ */
+export function uniqueNames (version, words, stash) {
+  const lists = new Set(stash.map(u => words[u.WordsKey]?.Wordlist).filter(v => v != null))
+  if (lists.size !== 1) throw new Error(`the unique stash names its uniques from ${lists.size} word lists: has Words changed?`)
+  const [list] = lists
+  const names = new Set()
+  const renamed = {}
+  for (const w of words) {
+    if (w.Wordlist !== list) continue
+    const own = clean(w.Text)
+    const shown = clean(w.Text2) || own
+    if (shown) names.add(shown)
+    if (own && shown !== own) renamed[own] = shown
+  }
+  for (const n of names) delete renamed[n]
+  const sort = l => [...l].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
+  return { version, names: sort(names), renamed: Object.fromEntries(sort(Object.keys(renamed)).map(k => [k, renamed[k]])) }
 }
 
 /**
@@ -101,7 +129,7 @@ export function neverSinkNames () {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
   const game = await openGame('poe2')
-  const [bases, classes] = await Promise.all([game.table('BaseItemTypes', ['Id', 'Name']), game.table('ItemClasses', ['Id', 'Name'])])
+  const [bases, classes, words, stash] = await Promise.all([game.table('BaseItemTypes', ['Id', 'Name']), game.table('ItemClasses', ['Id', 'Name']), game.table('Words', ['Wordlist', 'Text', 'Text2']), game.table('UniqueStashLayout', ['WordsKey'])])
   const read = (f, or) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : or
   const used = neverSinkNames()
   const notes = read(NOTES, null)
@@ -109,6 +137,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (file.bases.length < 500 || file.classes.length < 20) throw new Error(`only ${file.bases.length} bases and ${file.classes.length} classes: not writing`)
   fs.writeFileSync(OUT, JSON.stringify(file, null, 1) + '\n')
   fs.writeFileSync(IDS, JSON.stringify(Object.fromEntries(Object.entries(ids).sort()), null, 1) + '\n')
+  const uniques = uniqueNames(game.version, words, stash)
+  if (uniques.names.length < 300) throw new Error(`only ${uniques.names.length} unique names: not writing`)
+  fs.writeFileSync(UNIQUES, JSON.stringify(uniques, null, 1) + '\n')
+  console.log(`${uniques.names.length} unique names, ${Object.keys(uniques.renamed).length} shown under another name`)
   console.log(`${file.bases.length} bases, ${file.classes.length} classes (${game.version})`)
   console.log(`renamed: ${Object.entries(file.renamed).map(([a, b]) => `${a} -> ${b}`).join(' | ') || 'none'}`)
   // NeverSink's saved filter loads in the game it was made for, so a name of its

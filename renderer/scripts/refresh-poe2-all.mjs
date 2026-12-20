@@ -45,7 +45,7 @@
 //   corruption  corruption.json and base-drops.json from RePoE's mods and base items
 //   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from the game's gem tables
 //   keywords    keywords.json (the game's keyword tooltips and the phrases it links) from its keyword and stat tables
-//   filter-names  filter-names.json (every base and class name, for the loot filter's safety pass) from the game's tables
+//   filter-names  filter-names.json (every base and class name, for the loot filter's safety pass) and scripts/poe2-unique-names.json (unique names, for items.ndjson's gone marks) from the game's tables
 //   trials      trials.json from the game's trial tables (poe2db's with --repoe)
 //   expedition  expedition-mods.json from the game's mod tables (poe2db's with --repoe)
 //   ninja       poe.ninja's live PoE 2 replies against the fixtures' shapes (writes nothing)
@@ -226,7 +226,7 @@ const STEPS = [
   { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
   { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs', arg('--repoe') ? ['--repoe'] : []) } },
   { id: 'keywords', files: [`${P2}/keywords.json`], run: () => node('scripts/build-keywords.mjs', ['poe2']) },
-  { id: 'filter-names', files: [`${P2}/filter-names.json`, 'renderer/scripts/poe2-base-ids.json'], run: () => node('scripts/build-poe2-filter-names.mjs') },
+  { id: 'filter-names', files: [`${P2}/filter-names.json`, 'renderer/scripts/poe2-base-ids.json', 'renderer/scripts/poe2-unique-names.json'], run: () => node('scripts/build-poe2-filter-names.mjs') },
   { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'quest-items', files: [`${P2}/quest-items.json`], run: () => node('scripts/build-quest-items.mjs', ['poe2', ...(process.env.GAME_DATA_SOURCE === 'steam' ? ['--steam'] : []), ...(flag('--cached') ? [] : ['--fresh'])]) },
