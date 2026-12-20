@@ -3,7 +3,7 @@ id: WOKEPOET-1095
 title: >-
   Net worth polish: PoE 2 window tabs, reading states, icon footers, help-card
   hovers, Per hour tidy, Share in Total
-status: Todo
+status: Done
 priority: Medium
 effort: L
 assignee: unassigned
@@ -93,8 +93,66 @@ history:
       checks pass, Proof in the body). Merge, or say why it was closed. Also
       open: which always-on icon gets the stat strip? It's on the Net worth dock
       icon's hover card for now.
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:03:14.041Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-03-14-041z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy said "start merging everything": PR 1736 was reopened, merged with
+      master, green, and is now merged (58c3b7134).
+    date: '2026-12-20T01:03:14.920Z'
+    id: c-2026-12-20t01-03-14-920z
+  - type: swimlane_change
+    swimlane: require-input
+    action: cleared
+    user: Agent
+    date: '2026-12-20T01:03:14.920Z'
+    comment: >-
+      Guy said "start merging everything": PR 1736 was reopened, merged with
+      master, green, and is now merged (58c3b7134).
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1736 (merged 58c3b7134), PoE 1 and PoE 2. PoE 2 views are
+      window tabs (Holdings/Sales/Listed). Reading states have progress bars and
+      empty tabs have their own button. Footers are icon cues with a freshness
+      dot. Per hour has one Play · Loot chip, labels inside the time bar and a
+      one-line basket. Share is a hairline under Total, and rows stay one line.
+      The total and At Faustus hovers use the help card. The stat strip is on
+      the Net worth dock icon's hover card. Also fixed: the craft key mark sat
+      under the 11px font floor.
+    date: '2026-12-20T01:03:21.851Z'
+    completionComment: true
+    id: c-2026-12-20t01-03-21-851z
+  - type: status_change
+    from: Todo
+    to: Ready
+    user: Agent
+    date: '2026-12-20T01:03:21.851Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-20T01:03:24.726Z'
+  - type: comment
+    user: Agent
+    comment: >-
+      Still open for Guy: which always-on icon should carry the stat strip? You
+      said "the hover context icon that's always on screen". It shipped on the
+      Net worth dock icon's hover card (PoE 1: Net worth · Today · Per hour · At
+      Faustus; PoE 2: Public tabs · Sold today · Sales). If you meant another
+      icon, say which and it moves.
+    date: '2026-12-20T01:03:26.345Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-20t01-03-26-345z
 needsAction: null
-swimlane: require-input
+swimlane: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1736'
+reviewState: null
 ---
 > **TL;DR:** Build Guy's Net worth polish picks (all A) in both games: PoE 2's views as window tabs, empty/reading states with buttons and progress, footers as icon cues, game-look help cards instead of OS tooltips, a tidier Per hour box, and Share folded into Total (rows stay one line). The stat strip for the always-on Net worth icon's hover card waits on which icon Guy meant.
 
