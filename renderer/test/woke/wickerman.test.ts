@@ -317,3 +317,37 @@ describe('Viscera: price another version', () => {
     expect(otherTierText(v, CORE().replace('Fire', 'Cold'), 1, 2)).toBeNull()
   })
 })
+
+// Coven Queen's Crown (the Coven Queen's own drop) was missing from the table:
+// no versions, no "dropped by" and no price in the Wickerman window or the
+// Ctrl+Space card. poe.ninja (Covens, 2026-12-20) prices it by version.
+describe("Coven Queen's Crown", () => {
+  const ROWS = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../testing/fixtures/ninja-mod-keyed/covens-rows.json'), 'utf8'))
+    .blocks.flatMap((b: { lines: Array<{ name: string, variant?: string, chaos: number }> }) => b.lines)
+    .filter((r: { name: string }) => r.name === "Coven Queen's Crown")
+
+  it('is in the table, with its four versions and the Coven Queen', () => {
+    const v = TABLE.byName.get("coven queen's crown")
+    expect(v?.slot).toBe('Head')
+    expect(v?.tiers.map(t => t.label)).toEqual(['Dweller', 'Kuduku', 'Brutus', 'Rhys'])
+    expect(v?.maps[0].boss).toBe('The Coven Queen, Tenebria')
+  })
+
+  it("each version takes its own poe.ninja row", () => {
+    const v = TABLE.byName.get("coven queen's crown")!
+    const price = (i: number) => pickPriceRow(ROWS, v.tiers[i].text)?.chaos ?? null
+    expect([0, 1, 2, 3].map(price)).toEqual([234.4, 7032, 5860, 34.8])
+  })
+})
+
+describe('build script, renamed helpers', () => {
+  it('reads the block when the minifier renames its helpers', () => {
+    const src = 'function(){const n=(x,p,m)=>[["Low",x],["Med",p],["High",m]],v=[];function q(x,p,m,f,C,A){v.push({})}const b="Zone not confirmed",k="Pinnacle";' +
+      'q("Test Arm","Arm","fire",n("a","b","c"),[2,"Boss",b],[]),' +
+      'q("Test Crown","Head","life",[["Dweller","x","attack"],["Brutus","y"]],null,[["Queen","Coven Queen encounter",k]]),window.VISCERA=v}()'
+    const out = readViscera(src)
+    expect(out.map(v => v.name)).toEqual(['Test Arm', 'Test Crown'])
+    expect(out[0].tiers.map(t => t.label)).toEqual(['Low', 'Med', 'High'])
+    expect(out[1].maps).toEqual([{ boss: 'Queen', map: 'Coven Queen encounter', kind: 'Pinnacle' }])
+  })
+})
