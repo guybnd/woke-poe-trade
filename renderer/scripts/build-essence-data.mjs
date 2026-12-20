@@ -9,7 +9,8 @@
 // stat_descriptions file (scripts/game-data/stat-text.mjs).
 //
 // Writes public/data/tips/essences.json:
-//   { "<essence>": [[slots[], lines[]], ...] }, slots with the same lines together.
+//   { "<essence>": [[slots[], lines[], "P" | "S"?], ...] }, slots with the same
+//   lines together; the third is the mod's prefix or suffix (Mods GenerationType).
 // Then run src/assets/bump-data-version.mjs.
 // @ts-check
 import fs from 'node:fs'
@@ -30,37 +31,44 @@ export const SLOTS = /** @type {const} */ ([
 ])
 
 /**
- * Slots with the same lines, together, in the order first seen.
+ * Slots with the same lines (and affix), together, in the order first seen.
  * @param {Record<string, string>} mods slot → mod id
  * @param {Record<string, string[]>} lines mod id → its lines
- * @returns {Array<[string[], string[]]>}
+ * @param {Record<string, 'P' | 'S' | undefined>} [affix] mod id → prefix or suffix
+ * @returns {Array<[string[], string[]] | [string[], string[], 'P' | 'S']>}
  */
-export function grouped (mods, lines) {
-  /** @type {Map<string, [string[], string[]]>} */
+export function grouped (mods, lines, affix = {}) {
+  /** @type {Map<string, [string[], string[]] | [string[], string[], 'P' | 'S']>} */
   const groups = new Map()
   for (const [slot, id] of Object.entries(mods)) {
     const text = lines[id]
     if (!text?.length) continue
-    const key = text.join('\n')
+    const a = affix[id]
+    const key = text.join('\n') + '|' + (a ?? '')
     const g = groups.get(key)
     if (g) g[0].push(slot)
-    else groups.set(key, [[slot], text])
+    else groups.set(key, a ? [[slot], text, a] : [[slot], text])
   }
   return [...groups.values()]
 }
+
+/** A Mods row's GenerationType as P (prefix, 1) or S (suffix, 2). */
+export const affixOf = (/** @type {any} */ mod) => mod?.GenerationType === 1 ? 'P' : mod?.GenerationType === 2 ? 'S' : undefined
 
 /**
  * @param {{ essences: any[], bases: any[], mods: any[], stats: any[] }} t game tables
  * @param {{ lines: (values: Record<string, any>) => string[] }} text stat_descriptions wordings
  * @param {(mod: any, statId: (k: number) => string) => Record<string, [number, number]>} modValues
- * @returns {Record<string, Array<[string[], string[]]>>}
+ * @returns {Record<string, Array<[string[], string[]] | [string[], string[], 'P' | 'S']>>}
  */
 export function essenceTips (t, text, modValues) {
   const statId = (/** @type {number} */ k) => t.stats[k].Id
   const unlink = (/** @type {string} */ s) => s.replace(/\[([^\]|]*\|)?([^\]]*)\]/g, '$2')
   /** @type {Record<string, string[]>} */
   const lines = {}
-  /** @type {Record<string, Array<[string[], string[]]>>} */
+  /** @type {Record<string, 'P' | 'S' | undefined>} */
+  const affix = {}
+  /** @type {Record<string, Array<[string[], string[]] | [string[], string[], 'P' | 'S']>>} */
   const out = {}
   for (const e of t.essences) {
     const name = t.bases[e.BaseItemTypesKey]?.Name
@@ -72,9 +80,10 @@ export function essenceTips (t, text, modValues) {
       if (k == null) continue
       const mod = t.mods[k]
       lines[mod.Id] ??= text.lines(modValues(mod, statId)).flatMap(l => unlink(l).split('\n'))
+      affix[mod.Id] = affixOf(mod)
       mods[slot] = mod.Id
     }
-    const g = grouped(mods, lines)
+    const g = grouped(mods, lines, affix)
     if (g.length) out[name] = g
   }
   return out

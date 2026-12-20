@@ -10,7 +10,7 @@ import { defenceLines } from '../../../search/poe2/defences'
 import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Poe2BaseNeeds, Poe2BaseWeapon, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
-import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
+import { loadPoe2ModTiers, type Poe2ModTierFile } from '@/assets/data/poe2/mod-tiers'
 import type { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { attributeNeeds, dropSource, randomDropsFirst } from '../tip-content'
 import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
@@ -134,8 +134,47 @@ export async function loadPoe2Tip<M> (name: string, kind: TipKind, variant?: str
   const own = (n: string) => gems && Object.prototype.hasOwnProperty.call(gems, n) ? gems[n] : undefined
   // A gem the file lists without its own level requirements uses the shared table.
   const withRequires = (n: string) => { const g = own(n); return g && levels?.requires && !g.requires ? { ...g, requires: levels.requires } : g }
-  const model = poe2Tip(name, kind, uniques, text, { levels: withRequires, variant }, reqs?.needs)
+  let model = poe2Tip(name, kind, uniques, text, { levels: withRequires, variant }, reqs?.needs)
+  // An essence's rows say whether each mod is a prefix or a suffix, from the game's mod table.
+  if (model && /\bEssence\b/.test(name) && model.sections.some(sec => sec.some(l => l[0]?.tags))) {
+    const tiers = await loadPoe2ModTiers().catch(() => null)
+    if (tiers) model = withEssenceAffixes(model, name, tiers.file)
+  }
   return model && held && (kind === 'item' || kind === 'card') ? await held(model, name, market!) : model
+}
+
+/** Marks each gear-group line of an essence with its mod's prefix or suffix
+ *  (mod-tiers.json's essence rows: [gen 1 prefix / 2 suffix, family, level, text, essence]). */
+export function withEssenceAffixes (model: TipModel, essence: string, file: Pick<Poe2ModTierFile, 'texts' | 'words' | 'classes'>): TipModel {
+  const norm = (t: string) => t.replace(/\s+/g, ' ').trim()
+  // The item text's numbers can trail the mod table's (another patch): the
+  // wording alone, numbers as #, is the second try.
+  const shape = (t: string) => norm(t).replace(/\(?[+-]?\d+(?:\.\d+)?(?:-[+-]?\d+(?:\.\d+)?)?\)?/g, '#')
+  const gen = new Map<string, 'P' | 'S' | null>()
+  const put = (t: string, g: 'P' | 'S' | null) => { gen.set(t, gen.has(t) && gen.get(t) !== g ? null : g) }
+  for (const c of Object.values(file.classes)) {
+    for (const e of c.essence ?? []) {
+      if (file.words[e[4]] !== essence) continue
+      const g = e[0] === 1 ? 'P' : e[0] === 2 ? 'S' : null
+      // Two different answers for one text: say nothing.
+      put(norm(file.texts[e[3]]), g)
+      put('~' + shape(file.texts[e[3]]), g)
+    }
+  }
+  if (!gen.size) return model
+  // A line worded unlike the table (Sorcery's "increased" vs the game's "more")
+  // still gets the mark when every one of the essence's mods is the same kind.
+  const kinds = new Set(gen.values())
+  const only = kinds.size === 1 ? [...kinds][0] : null
+  return {
+    ...model,
+    sections: model.sections.map(sec => sec.map(l => {
+      if (!l[0]?.tags || !l[1]) return l
+      const t = l.slice(1).map(p => p.text).join('')
+      const g = gen.has(norm(t)) ? gen.get(norm(t)) : gen.has('~' + shape(t)) ? gen.get('~' + shape(t)) : only
+      return g ? [{ ...l[0], affix: g }, ...l.slice(1)] : l
+    }))
+  }
 }
 
 // ---- gear bases ----

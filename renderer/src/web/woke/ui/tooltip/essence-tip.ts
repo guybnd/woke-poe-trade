@@ -27,11 +27,12 @@ export function slotLabel (slots: string[]): string {
   return [...words, ...rest].join(', ')
 }
 
-export function essenceSections (groups: Array<[string[], string[]]> | undefined): TipLine[][] {
+export function essenceSections (groups: Array<[string[], string[], ('P' | 'S')?]> | undefined): TipLine[][] {
   if (!groups?.length) return []
   return [[
     [part('Forces one of these, by slot:', 'label')],
     // The slot words as tags with art (gear-groups.ts, Guy's pick 5C).
-    ...groups.map(([slots, lines]): TipLine => { const label = slotLabel(slots); return [tagPart(poe1Tags(label), `${label}: `), part(lines.join(', '), 'mod')] })
+    // Each with its prefix or suffix mark (Guy, 20 Dec: "isn't this a suffix").
+    ...groups.map(([slots, lines, affix]): TipLine => { const label = slotLabel(slots); return [{ ...tagPart(poe1Tags(label), `${label}: `), ...(affix ? { affix } : {}) }, part(lines.join(', '), 'mod')] })
   ]]
 }

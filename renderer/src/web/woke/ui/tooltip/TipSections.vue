@@ -11,7 +11,7 @@
     </div>
     <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l" :class="{ [$style.slotRow]: slotted(line) }" :data-tip-slot-row="slotted(line) || undefined">
       <!-- An essence's or rune's gear group: its tags in a centred column, what it does left-aligned beside them. -->
-      <template v-if="slotted(line)"><span :class="$style.slotTags" :data-tip-tags="line[0].text"><span v-for="([label, art], k) in line[0].tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span :class="$style.slotText"><span v-for="(p, i) in line.slice(1)" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value'" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span></span></template>
+      <template v-if="slotted(line)"><span :class="$style.slotTags" :data-tip-tags="line[0].text"><span v-for="([label, art], k) in line[0].tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span :class="$style.slotText"><span v-for="(p, i) in line.slice(1)" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value'" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span><span v-if="line[0].affix" :class="$style.affix" :data-tip-affix="line[0].affix" :title="line[0].affix === 'P' ? 'Prefix' : 'Suffix'">{{ line[0].affix === 'P' ? 'Prefix' : 'Suffix' }}</span></span></template>
       <template v-for="(p, i) in (slotted(line) ? [] : line)" :key="i"><span v-if="p.tags" :class="$style.tags" :data-tip-tags="p.text"><span v-for="([label, art], k) in p.tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span v-else v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" :plain="p.tone === 'flavour'" /><template v-else>{{ p.text }}</template></span></template>
       <!-- The level's own control, by its line (TipInline.vue's wheel box). -->
       <slot v-if="line[0]?.tone === 'label' && line[0].text === 'Level: '" name="level" />
@@ -92,6 +92,8 @@ function onTab (line: TipLine): TipLine {
 .slotTags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
 .slotTags .tag { margin: 0; }
 .slotText { text-align: left; }
+/* The forced mod's prefix or suffix, small after its text. */
+.affix { margin-left: 6px; padding: 0 4px; border: 1px solid var(--tt-faint, var(--w-faint)); border-radius: 2px; color: var(--tt-label, var(--w-faint)); font-size: calc(0.72em * var(--w-text-scale, 1)); vertical-align: 1px; white-space: nowrap; }
 .t-label { color: var(--tt-label, var(--w-faint)); }
 .t-faint { color: var(--tt-faint, var(--w-faint)); }
 .t-value { color: var(--tt-value, #fff); }
