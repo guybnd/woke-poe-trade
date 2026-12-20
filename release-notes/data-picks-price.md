@@ -1,0 +1,1 @@
+- PoE 1 prices: imbued gems and Scrying Orbs show poe.ninja's price on the quick price card, the Scrying window prices orbs from poe.ninja at once (trade only for maps it doesn't price), Vaal transfigured gems find their poe.ninja row, and Screams of the Desiccated is priced by its shrine buffs in the price check and Net worth.
