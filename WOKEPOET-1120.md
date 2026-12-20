@@ -25,6 +25,12 @@ history:
       tests 47/47 pass locally; a new check fails on master (revealPool has no
       normal mods) and passes on the branch. CI and adversarial review running.
     id: a-2026-12-20t01-46-40-803z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T01:57:02.953Z'
+    comment: Updated implementation link.
+    id: a-2026-12-20t01-57-02-953z
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1756'
 ---
 > **TL;DR:** The sim's Well of Souls only offered Abyss/lord mods; the game also offers the item's normal mods for that side. Fix the pool and the Desecrated chance list, and let the Well reroll as often as you like (for fun, not counted as steps).
 
