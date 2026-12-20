@@ -5201,3 +5201,10 @@
 {"name":"Zerphi's Heart","refName":"Zerphi's Heart","namespace":"UNIQUE","unique":{"base":"Paua Amulet","disenchantValue":26.52},"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQW11bGV0cy9aZXJwaGlzSGVhcnQiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/3e35140dfe/ZerphisHeart.png"}
 {"name":"Zerphi's Last Breath","refName":"Zerphi's Last Breath","namespace":"UNIQUE","unique":{"base":"Grand Mana Flask","disenchantValue":106.41},"icon":"https://web.poecdn.com/gen/image/WzksMTQseyJmIjoiMkRJdGVtcy9GbGFza3MvWmVycGhpc0xhc3RCcmVhdGgiLCJ3IjoxLCJoIjoyLCJzY2FsZSI6MSwibGV2ZWwiOjF9XQ/bf8cb7b943/ZerphisLastBreath.png"}
 {"name":"Frayed Thread","refName":"Frayed Thread","namespace":"ITEM","tradeTag":"frayed-thread","exchangeable":true,"icon":"https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVGhyZWFkcy9GcmF5ZWRUaHJlYWQiLCJzY2FsZSI6MX1d/05edda6ed4/FrayedThread.png"}
+{"name":"Enshrouded Body Armour","refName":"Enshrouded Body Armour","namespace":"ITEM","craftable":{"category":"Body Armour"},"icon":"","w":2,"h":3}
+{"name":"Enshrouded Boots","refName":"Enshrouded Boots","namespace":"ITEM","craftable":{"category":"Boots"},"icon":"","w":2,"h":2}
+{"name":"Enshrouded Gloves","refName":"Enshrouded Gloves","namespace":"ITEM","craftable":{"category":"Gloves"},"icon":"","w":2,"h":2}
+{"name":"Enshrouded Helmet","refName":"Enshrouded Helmet","namespace":"ITEM","craftable":{"category":"Helmet"},"icon":"","w":2,"h":2}
+{"name":"Enshrouded Shield","refName":"Enshrouded Shield","namespace":"ITEM","craftable":{"category":"Shield"},"icon":"","w":2,"h":2}
+{"name":"Reefbane","refName":"Reefbane","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":851.24},"icon":""}
+{"name":"Song of the Sirens","refName":"Song of the Sirens","namespace":"UNIQUE","unique":{"base":"Fishing Rod","disenchantValue":111.95},"icon":""}
