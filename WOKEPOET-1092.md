@@ -131,6 +131,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T05:30:16.839Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-20T06:14:03.055Z'
+    comment: >-
+      Follow-up PR 1768 merged: the last check reopened on empty space (Ctrl+D
+      or Alt+D) stays open like Alt+D instead of closing on the first mouse move
+      (Guy's dev build report).
+    id: a-2026-12-20t06-14-03-055z
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1765'
