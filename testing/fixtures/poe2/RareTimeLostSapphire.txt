@@ -1,0 +1,17 @@
+Item Class: Jewels
+Rarity: Rare
+Loath Shine
+Time-Lost Sapphire
+--------
+Item Level: 43
+--------
+{ Prefix Modifier "Bestial" (Tier: 1) }
+Small Passive Skills in Radius also grant 2(1-2)% increased Damage while Shapeshifted
+{ Prefix Modifier "Blasting" (Tier: 1) }
+Notable Passive Skills in Radius also grant 2(2-3)% increased Area of Effect
+{ Suffix Modifier "of Potency" (Tier: 1) }
+21(16-24)% increased Effect of Small Passive Skills in Radius
+{ Suffix Modifier "of Success" (Tier: 1) }
+Notable Passive Skills in Radius also grant Recover 1% of maximum Life on Kill
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

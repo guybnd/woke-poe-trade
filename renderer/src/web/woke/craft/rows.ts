@@ -338,3 +338,22 @@ export interface EssenceGrid {
   singleName: string
   alloys: EssenceMod[]
 }
+
+// Which columns a list's rows need (Guy, 20 Dec, pick A): the fold caret only
+// when some row has tiers to open; the tier column only when its labels say
+// something (not "T1" on every row, as on jewels), as wide as the widest
+// label; the odds only when some row has a number. Every list checks its own rows.
+export interface ListLayout { caret: boolean, tier: boolean, tierCh: number, odds: boolean }
+// A special row shows its essence's icon; without one, its word (Essence, Alloy).
+export const tierLabel = (r: ModRow) => r.state === 'special' ? (r.mod ? '' : r.range || r.badge) : r.state === 'on' ? (r.badge.replace(/^On item /, '') || 'On item') : (r.range || r.badge)
+export function listLayout (rows: readonly ModRow[]): ListLayout {
+  const labels = rows.map(tierLabel)
+  const special = rows.some(r => r.state === 'special')
+  const caret = rows.some(r => r.tiers.length > 1)
+  const tier = special || caret || new Set(labels).size > 1
+  // An essence's icon is about three characters wide.
+  const tierCh = Math.max(special ? 3 : 0, ...labels.map(l => l.length))
+  const odds = rows.some(r => (r.chance ?? 0) > 0 || (r.open ?? 0) > 0)
+  return { caret, tier, tierCh, odds }
+}
+export const layoutCols = (l: ListLayout) => [l.caret ? '1em' : '', l.tier ? `calc(${l.tierCh}ch + 14px)` : '', 'minmax(0, 1fr)', l.odds ? 'minmax(2.6rem, auto)' : 'auto'].filter(Boolean).join(' ')

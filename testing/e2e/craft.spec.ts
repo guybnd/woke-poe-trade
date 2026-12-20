@@ -12,7 +12,7 @@ async function roomy (overlay: Overlay, win: ReturnType<Overlay['widget']>) {
   const box = (await win.locator('[data-craft]').boundingBox())!
   expect(box.width).toBeGreaterThan(vw * 0.6)
   expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(vw * 0.05)
-  const text = (await win.locator('[data-craft-row] > span:nth-child(3)').first().boundingBox())!
+  const text = (await win.locator('[data-craft-row] > [class*="rowText"]').first().boundingBox())!
   expect(text.width).toBeGreaterThan(180)
 }
 
