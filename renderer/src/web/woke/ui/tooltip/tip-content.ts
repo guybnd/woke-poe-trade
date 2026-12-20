@@ -9,7 +9,7 @@ export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'he
 // (TipInline.vue).
 // `tags`: a 'slot' part's gear groups, drawn as framed tags with art (gear-groups.ts).
 // `affix`: on a gear-group line's 'slot' part, whether the mod it gives is a prefix or a suffix.
-export interface TipPart { text: string, tone: TipTone, item?: string, tags?: Array<[label: string, art?: string]>, affix?: 'P' | 'S' }
+export interface TipPart { text: string, tone: TipTone, item?: string, tags?: Array<[label: string, art?: string]>, affix?: 'P' | 'S' | 'PS' }
 export type TipLine = TipPart[]
 export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'quest' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 

@@ -149,13 +149,14 @@ export function withEssenceAffixes (model: TipModel, essence: string, file: Pick
   // The item text's numbers can trail the mod table's (another patch): the
   // wording alone, numbers as #, is the second try.
   const shape = (t: string) => norm(t).replace(/[+-]?\(?[+-]?\d+(?:\.\d+)?(?:-[+-]?\d+(?:\.\d+)?)?\)?/g, '#')
-  const gen = new Map<string, 'P' | 'S' | null>()
-  const put = (t: string, g: 'P' | 'S' | null) => { gen.set(t, gen.has(t) && gen.get(t) !== g ? null : g) }
+  const gen = new Map<string, 'P' | 'S' | 'PS' | null>()
+  // One essence giving one text on both sides adds either (Essence of the
+  // Abyss: a prefix or a suffix, 50/50 in the game's EssenceMods).
+  const put = (t: string, g: 'P' | 'S' | null) => { gen.set(t, gen.has(t) && gen.get(t) !== g ? (g && gen.get(t) ? 'PS' : null) : g) }
   for (const c of Object.values(file.classes)) {
     for (const e of c.essence ?? []) {
       if (file.words[e[4]] !== essence) continue
       const g = e[0] === 1 ? 'P' : e[0] === 2 ? 'S' : null
-      // Two different answers for one text: say nothing.
       put(norm(file.texts[e[3]]), g)
       put('~' + shape(file.texts[e[3]]), g)
     }

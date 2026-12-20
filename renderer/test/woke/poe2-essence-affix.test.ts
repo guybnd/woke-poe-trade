@@ -16,6 +16,10 @@ describe('PoE 2 essence prefix / suffix', () => {
     expect(marks('Perfect Essence of Command')).toEqual([['Sceptre:', 'S']])
   })
 
+  it('Essence of the Abyss adds a prefix or a suffix: marked as either', () => {
+    expect(marks('Essence of the Abyss').map(([, a]) => a)).toEqual(['PS'])
+  })
+
   it('every essence row with a slot gets a mark', () => {
     const essences = Object.keys(text).filter(n => /\bEssence\b/.test(n) && /:/.test(text[n].text ?? ''))
     expect(essences.length).toBeGreaterThan(30)
