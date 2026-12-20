@@ -40,3 +40,17 @@ describe('pinned price check', () => {
     expect(hotkeyFields(c).find(f => f.id === 'pc-pin')!.get()).toBe('Alt + P')
   })
 })
+
+describe('a pinned price check on disk', () => {
+  it('is saved as the plain closed window, so a pin never outlives the app', async () => {
+    const { configForDisk } = await import('@/web/woke/shared/config-disk')
+    const saved = JSON.parse(configForDisk({ widgets: [{ wmType: 'price-check', wmZorder: 7, wmWants: 'show', wmFlags: ['menu::skip'] }] }))
+    expect(saved.widgets[0]).toEqual({ wmType: 'price-check', wmZorder: 'exclusive', wmWants: 'hide', wmFlags: ['menu::skip', 'hide-on-blur'] })
+  })
+
+  it('leaves other panels as they are', async () => {
+    const { configForDisk } = await import('@/web/woke/shared/config-disk')
+    const w = { wmType: 'woke-craft', wmZorder: 7, wmWants: 'show', wmFlags: [] }
+    expect(JSON.parse(configForDisk({ widgets: [w] })).widgets[0]).toEqual(w)
+  })
+})

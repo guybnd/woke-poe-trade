@@ -261,7 +261,7 @@ export class Shortcuts {
             }).catch(() => {
               // woke: nothing was under the mouse. Say so, not silence.
               forgetUnidArt()
-              this.server.sendEventTo('last-active', { name: 'MAIN->CLIENT::item-text-failed', payload: { target: action.target } })
+              this.server.sendEventTo('last-active', { name: 'MAIN->CLIENT::item-text-failed', payload: { target: action.target, position: pressPosition } })
             })
 
           pressKeysToCopyItemText(

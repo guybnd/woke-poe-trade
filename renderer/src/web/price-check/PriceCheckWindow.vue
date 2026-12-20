@@ -29,7 +29,7 @@
         <!-- woke: pinned, the window stays open while you go and buy (WOKEPOET-1092, pick A). -->
         <button v-if="!isBrowserShown" data-testid="price-window-pin" :class="$style.pin" :data-on="pinned ? '' : undefined"
           :title="pinTitle" :aria-label="pinned ? 'Unpin the price check' : 'Pin the price check open'" :aria-pressed="pinned"
-          @click="togglePin"><i class="fas fa-thumbtack" /></button>
+          @click="togglePin($event)"><i class="fas fa-thumbtack" /></button>
         <button v-if="floating" data-testid="price-window-dock" title="Back to the side of the screen" @click="dock">
           <i class="fas fa-columns" />
         </button>
@@ -255,7 +255,8 @@ export default defineComponent({
       // Only while the card is up: once it closed (the mouse moved away), the hotkey shows it again.
       const again = instant.value != null && props.config.wmWants === 'show' &&
         e.clipboard === instantText && Date.now() - instantAt < AGAIN_MS
-      const quick = !again && !e.live && parsed.isOk() && instantCheck(parsed.value)
+      // woke: pinned, a check stays in the window (the card has no pin and goes on the mouse leaving).
+      const quick = !again && !e.live && !pricePinned.value && parsed.isOk() && instantCheck(parsed.value)
       instantText = quick ? e.clipboard : ''
       instantAt = Date.now()
       instantKey.value += 1
@@ -398,6 +399,8 @@ export default defineComponent({
     watch(() => props.config.wmWants, (state) => {
       if (state === 'hide') {
         closeBrowser()
+        // woke: hidden by any way, it's no longer pinned.
+        setPinned(false)
       }
     })
 
@@ -458,21 +461,32 @@ export default defineComponent({
     // stay up beside it while you play. See-through with the mouse off it, solid
     // on hover; resting the mouse on it takes the mouse, so its buttons work.
     const pinned = pricePinned
-    function setPinned (on: boolean) {
+    // `at`: where the mouse is when unpinned by a click (screen px).
+    function setPinned (on: boolean, at?: { x: number, y: number }) {
       if (pinned.value === on) return
       pinned.value = on
       props.config.wmFlags = pinFlags(props.config.wmFlags, on, isBrowserShown.value)
       if (on) {
         props.config.wmZorder = null
-        // Back on top among the panels (a null z-order ranks it first).
+        // On top among the panels (show brings it to the top z-order).
         wm.show(props.config.wmId)
-      } else {
-        props.config.wmZorder = 'exclusive'
-        // Unpinned with the game in front: it goes, as an unpinned one would have.
-        if (!wm.active.value) wm.hide(props.config.wmId)
+        return
+      }
+      props.config.wmZorder = 'exclusive'
+      if (props.config.wmWants !== 'show') return
+      const id = props.config.wmId
+      // Another window took the screen meanwhile (Settings): only one exclusive window shows.
+      const other = wm.widgets.value.some(w => w.wmId !== id && w.wmZorder === 'exclusive' && w.wmWants === 'show')
+      if (other) {
+        wm.hide(id)
+      } else if (!wm.active.value) {
+        // Unpinned with the game in front: by a click on the window, it goes once
+        // the mouse leaves it, as a fresh check does; by the key, at once.
+        if (at && Host.isElectron) trackWindowArea(at)
+        else wm.hide(id)
       }
     }
-    function togglePin () { setPinned(!pinned.value) }
+    function togglePin (e?: MouseEvent) { setPinned(!pinned.value, e ? { x: e.screenX, y: e.screenY } : undefined) }
     const pinTitle = computed(() => {
       const key = props.config.wokePinKey
       return pinned.value
@@ -501,7 +515,9 @@ export default defineComponent({
       // The small card's spot is gone with the mouse: it comes back as the window.
       instant.value = null
       wm.show(props.config.wmId)
-      if (Host.isElectron && !pinned.value) trackWindowArea(checkPosition.value)
+      // Tracked from where the key was pressed, not the old item: the window
+      // goes once the mouse leaves it, as after any check.
+      if (Host.isElectron && !pinned.value) trackWindowArea(e.position ?? checkPosition.value)
     })
     // The optional pin key: pins or unpins the window, and brings the last check back pinned.
     MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
