@@ -130,7 +130,8 @@ test('Scrying shows poe.ninja\'s orb price at once, and Price orbs skips those m
   await rows.nth(1).click()
   const detail = panel.locator('[data-qa="scry-detail"]')
   // The orb's price and payback with no search.
-  await expect(detail.locator('[data-qa="scry-orb"]')).toContainText('234', SLOW)
+  // 234.4c shows as 1.3 divine at the recorded divine rate.
+  await expect(detail.locator('[data-qa="scry-orb"]')).toContainText('1.3', SLOW)
   await expect(detail.locator('[data-qa="scry-orb-ninja"]')).toBeVisible()
   await expect(detail.locator('[data-qa="scry-orb-price"]')).toHaveCount(0)
   await expect(rows.nth(1).locator('[data-qa="scry-payback"]')).toBeVisible()
