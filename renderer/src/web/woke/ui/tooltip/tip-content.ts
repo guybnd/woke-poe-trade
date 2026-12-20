@@ -8,7 +8,8 @@ export type TipTone = 'label' | 'faint' | 'value' | 'text' | 'mod' | 'dim' | 'he
 // `item`: the part names an item, whose tooltip it shows where it's hoverable
 // (TipInline.vue).
 // `tags`: a 'slot' part's gear groups, drawn as framed tags with art (gear-groups.ts).
-export interface TipPart { text: string, tone: TipTone, item?: string, tags?: Array<[label: string, art?: string]> }
+// `affix`: on a gear-group line's 'slot' part, whether the mod it gives is a prefix or a suffix.
+export interface TipPart { text: string, tone: TipTone, item?: string, tags?: Array<[label: string, art?: string]>, affix?: 'P' | 'S' }
 export type TipLine = TipPart[]
 export type TipFrame = 'normal' | 'unique' | 'currency' | 'card' | 'quest' | 'gem-r' | 'gem-g' | 'gem-b' | 'gem-w'
 
@@ -129,7 +130,7 @@ export interface TipPack {
   // A unique's Vestigial implicit, one list of lines per mod (scripts/build-vestigial-data.mjs).
   'vestigial'?: Record<string, string[][]>
   // The mod each essence forces per slot (scripts/build-essence-data.mjs).
-  'essences'?: Record<string, Array<[string[], string[]]>>
+  'essences'?: Record<string, Array<[string[], string[], ('P' | 'S')?]>>
   // Corpses by name (TipCorpse). Loaded only for a corpse.
   'corpses'?: Record<string, TipCorpse>
 }
