@@ -1,1 +1,0 @@
-- Campaign card: Splits and Runs buttons on the run line open your splits and past runs, and with no run going the card shows your best time. The Splits tab can leave town, hideout and AFK time out of every time (PoE 1 and PoE 2).

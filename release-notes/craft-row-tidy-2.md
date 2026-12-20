@@ -1,1 +1,0 @@
-- Craft: drag the bar between the item and the mod lists to give either side more room; double-click it to go back. The tier column on gear is now just as wide as its labels, and the Delirium list puts each emotion's grade under its name so its mods wrap less (PoE 1 and PoE 2).
