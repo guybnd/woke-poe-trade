@@ -55,6 +55,14 @@ history:
       (compare, keep over game with Alt, number breakdown, quality multiplies).
       Delivered page: https://claude.ai/artifact/2bdgxZ8P9p2yS92No4paRv
     id: a-2026-12-20t07-27-34-972z
+  - type: activity
+    user: Agent
+    date: '2026-12-20T08:08:44.882Z'
+    comment: >-
+      PoE 2 leaks fixed and merged:
+      https://github.com/guybnd/woke-poe-trade/pull/1772 (tooltip mod tiers +
+      price-varies list per game).
+    id: a-2026-12-20t08-08-44-882z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1767'
 needsAction: null
 reviewState: null
