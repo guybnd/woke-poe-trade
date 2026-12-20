@@ -15,23 +15,34 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
+// Walks the editor's tabs both games share and takes a close-up of up to six
+// framed buttons (each label once).
 async function closeUps (page: Page, game: string) {
   await expect(page.locator('html')).toHaveAttribute('data-woke-art', game)
-  const buttons = page.locator('.w-btn:not(.w-btn--ghost):visible')
-  await expect(buttons.first()).toBeVisible()
-  const n = Math.min(await buttons.count(), 6)
-  expect(n).toBeGreaterThan(1)
-  for (let i = 0; i < n; i++) {
-    const b = buttons.nth(i)
-    // Every framed button wears the menu-button art at both ends.
-    const look = await b.evaluate(e => { const s = getComputedStyle(e); return { src: s.borderImageSource, left: s.borderLeftWidth, right: s.borderRightWidth } })
-    expect(look.src).toContain(`${game === 'poe2' ? 'poe2-ui' : 'poe-ui'}/button`)
-    expect(look.left).toBe(look.right)
-    const box = (await b.boundingBox())!
-    const body = await page.screenshot({ clip: { x: Math.max(0, box.x - 6), y: Math.max(0, box.y - 6), width: box.width + 12, height: box.height + 12 } })
-    const label = ((await b.innerText()).replace(/\s+/g, ' ').trim() || 'icon').slice(0, 30)
-    await test.info().attach(`${game} button ${i + 1}: ${label}`, { body, contentType: 'image/png' })
+  const seen = new Set<string>()
+  for (const tab of ['Loot', 'Style', 'Prices', 'Preview', 'History']) {
+    if (seen.size >= 6) break
+    await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
+    await page.waitForTimeout(400)
+    const buttons = page.locator('.w-btn:not(.w-btn--ghost):visible, .w-plates > button:visible')
+    const n = await buttons.count()
+    for (let i = 0; i < n && seen.size < 6; i++) {
+      const b = buttons.nth(i)
+      const label = ((await b.innerText()).replace(/\s+/g, ' ').trim() || 'icon').slice(0, 30)
+      if (seen.has(label)) continue
+      // Every framed button wears the menu-button art, the same width at both ends.
+      const look = await b.evaluate(e => { const s = getComputedStyle(e); return { src: s.borderImageSource, left: s.borderLeftWidth, right: s.borderRightWidth } })
+      expect(look.src, label).toContain(`${game === 'poe2' ? 'poe2-ui' : 'poe-ui'}/button`)
+      expect(look.left, label).toBe(look.right)
+      const box = await b.boundingBox()
+      if (!box || box.width < 8) continue
+      seen.add(label)
+      const body = await page.screenshot({ clip: { x: Math.max(0, box.x - 6), y: Math.max(0, box.y - 6), width: box.width + 12, height: box.height + 12 } })
+      await test.info().attach(`${game} button ${seen.size}: ${tab}, ${label}`, { body, contentType: 'image/png' })
+    }
   }
+  expect([...seen].length, [...seen].join(' | ')).toBeGreaterThan(1)
+  await page.getByRole('tab', { name: /^Loot/ }).click()
 }
 
 test('PoE 1 framed buttons: the whole frame at both ends', async ({ overlay, fakeApp }) => {
