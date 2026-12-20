@@ -118,6 +118,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
       hold: { get: () => (pc.hotkeyHold as string) || 'Ctrl', set: (v) => { pc.hotkeyHold = v } }
     })
     out.push({ id: 'pc-locked', label: 'Price check (stays open)', group: 'Price check', page: 'price-check', off, ...field(pc, 'hotkeyLocked') })
+    out.push({ id: 'pc-pin', label: 'Price check: pin open / unpin', group: 'Price check', page: 'price-check', off, ...field(pc, 'wokePinKey') })
   }
   const ic = find('item-check')
   if (ic) {

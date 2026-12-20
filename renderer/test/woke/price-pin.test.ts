@@ -1,0 +1,42 @@
+// A pinned price check (WOKEPOET-1092): its flags, the reopen-on-miss rule and
+// the optional pin key (unset by default, listed on the Hotkeys page).
+import { describe, expect, it, vi } from 'vitest'
+import { pinFlags, reopensOnMiss } from '@/web/price-check/pin'
+import { hotkeyFields } from '@/web/woke/settings/hotkey-fields'
+import type { Config } from '@/web/Config'
+
+vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [] }), saveConfig: () => {}, pushHostConfig: () => {} }))
+
+describe('pinned price check', () => {
+  it('a pinned window stops hiding on blur; unpinned it hides again', () => {
+    const flags = ['hide-on-blur', 'menu::skip']
+    expect(pinFlags(flags, true, false)).toEqual(['menu::skip'])
+    expect(pinFlags(['menu::skip'], false, false)).toEqual(['menu::skip', 'hide-on-blur'])
+    // Never twice.
+    expect(pinFlags(flags, false, false)).toEqual(['menu::skip', 'hide-on-blur'])
+  })
+
+  it('beside the built-in trade site it keeps that view\'s own flags', () => {
+    expect(pinFlags(['menu::skip', 'invisible-on-blur', 'has-browser'], false, true)).toEqual(['menu::skip', 'invisible-on-blur', 'has-browser'])
+  })
+
+  it('the key on empty space reopens only the price check, and only with a check to show', () => {
+    expect(reopensOnMiss('price-check', true)).toBe(true)
+    expect(reopensOnMiss('price-check', false)).toBe(false)
+    expect(reopensOnMiss('item-check', true)).toBe(false)
+  })
+
+  it('the pin key is on the Hotkeys page, unset by default', () => {
+    const c = {
+      overlayKey: 'Shift + Space',
+      commands: [],
+      woke: { setupDone: true, off: [] },
+      widgets: [{ wmId: 1, wmType: 'price-check', wmTitle: '', wmWants: 'hide', wmZorder: 'exclusive', wmFlags: [], hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: null }]
+    } as unknown as Config
+    const field = hotkeyFields(c).find(f => f.id === 'pc-pin')!
+    expect(field.label).toBe('Price check: pin open / unpin')
+    expect(field.get()).toBeNull()
+    field.set('Alt + P')
+    expect(hotkeyFields(c).find(f => f.id === 'pc-pin')!.get()).toBe('Alt + P')
+  })
+})
