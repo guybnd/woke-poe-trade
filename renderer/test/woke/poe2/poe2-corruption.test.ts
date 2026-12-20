@@ -21,6 +21,16 @@ describe('PoE 2 Vaal Orb outcomes', () => {
     const known = new Set(SLOTS.flatMap(s => s.classes))
     expect(file.enchants.flatMap(e => Object.keys(e.on)).filter(c => !known.has(c))).toEqual([])
   })
+  // The game's 11 CorruptionJewel* enchants (jewel mod domain): data hunt 2026-12-20.
+  it('"vaal jewel" lists the jewel enchantments, and only those', () => {
+    const [card] = look('vaal jewel', ctx)
+    expect(card.name).toBe('Vaal Orb on Jewel')
+    const own = card.sections[0].rows!.map(r => r.label)
+    for (const t of ['Immune to Maim', 'You cannot be Hindered', 'Corrupted Blood cannot be inflicted on you', 'Cannot be Blinded', '+(4-6) to Strength', '+(5-10)% to Fire Resistance', '+(3-7)% to Chaos Resistance']) expect(own).toContain(t)
+    expect(file.enchants.filter(e => 'Jewel' in e.on)).toHaveLength(11)
+    // Jewel enchants stay off gear, gear's off jewels.
+    expect(file.enchants.filter(e => 'Jewel' in e.on && Object.keys(e.on).length > 1)).toEqual([])
+  })
   it('needs "vaal" or "corrupt" to answer', () => {
     expect(readAsk('boots')).toBeNull()
     expect(readAsk('vaal boots')?.slot?.id).toBe('boots')
