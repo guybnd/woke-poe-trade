@@ -2,27 +2,34 @@
   <div :class="[$style.spot, { [$style.under]: wm?.active.value }]" :style="{ left: `min(${spot.x}%, calc(100% - ${size.w}px))`, top: `min(${spot.y}%, calc(100% - ${size.h}px))` }">
     <div ref="el" :class="[$style.pin, { [$style.dragging]: dragging }]" data-w-panel :data-pin="pin.id"
       :style="{ opacity: solid ? 1 : pin.opacity / 100, zoom: pinScale * uiSize / 10000 }">
-      <div ref="head" :class="$style.head" title="Drag to move. It keeps one spot in towns and hideouts and another everywhere else."
+      <!-- While you play the head is the icon and title only; with the mouse on
+           the pin its controls fade in, in space the head always keeps for them,
+           and the half-moon's slider takes the title's place (polish round 2,
+           pick A): nothing in or under the pin moves. -->
+      <div ref="head" :class="[$style.head, { [$style.showCtrls]: showControls, [$style.sliding]: sliderOpen }]"
+        title="Drag to move. It keeps one spot in towns and hideouts and another everywhere else."
         @pointerdown="startDrag">
         <i :class="pin.icon" class="w-accent" />
-        <span class="w-head-font w-accent w-trunc" :class="$style.title">{{ pin.title }}</span>
-        <!-- The pin's hidden handling, in one place (hidden-features audit F8). -->
-        <WInfo :class="$style.help" data-pin-help :keys="PIN_KEYS" @pointerdown.stop />
-        <button type="button" :class="[$style.btn, { [$style.btnOn]: sliderOpen }]" class="w-focusable" data-pin-fade
+        <div :class="$style.mid">
+          <span class="w-head-font w-accent w-trunc" :class="$style.title" :aria-hidden="sliderOpen">{{ pin.title }}</span>
+          <!-- The pin's hidden handling, in one place (hidden-features audit F8). -->
+          <WInfo :class="[$style.help, $style.ctrl]" data-pin-help :keys="PIN_KEYS" @pointerdown.stop />
+          <div v-if="sliderOpen" :class="$style.slider" data-pin-slider title="" @pointerdown.stop
+            @mouseenter="overFade = true" @mouseleave="overFade = false" @keydown.esc.prevent="sliderOpen = false">
+            <input type="range" :min="MIN_PIN_OPACITY" :max="MAX_PIN_OPACITY" step="5" :value="pin.opacity" data-pin-fade-range
+              aria-label="How solid this pin is" @input="set(Number(($event.target as HTMLInputElement).value))">
+            <span class="w-num">{{ pin.opacity }}%</span>
+          </div>
+        </div>
+        <button type="button" :class="[$style.btn, $style.ctrl, { [$style.btnOn]: sliderOpen }]" class="w-focusable" data-pin-fade
           :title="`See-through: ${pin.opacity}%. Click for a slider, or scroll`" :aria-label="`See-through ${pin.opacity}%`"
           :aria-expanded="sliderOpen" @pointerdown.stop @click="sliderOpen = !sliderOpen"
           @mouseenter="overFade = true" @mouseleave="overFade = false"
           @wheel.prevent="fade" @keydown.up.prevent="nudge(5)" @keydown.down.prevent="nudge(-5)">
-          <i class="fas fa-adjust" /> <span class="w-num">{{ pin.opacity }}%</span>
+          <i class="fas fa-adjust" />
         </button>
-        <button type="button" :class="$style.btn" class="w-focusable" data-pin-close title="Unpin" aria-label="Unpin"
-          @pointerdown.stop @click="removePin(pin.id)"><i class="fas fa-thumbtack" /></button>
-      </div>
-      <div v-if="sliderOpen" :class="$style.fadeRow" @pointerdown.stop @mouseenter="overFade = true" @mouseleave="overFade = false">
-        <span class="w-dim">See-through</span>
-        <input type="range" :min="MIN_PIN_OPACITY" :max="MAX_PIN_OPACITY" step="5" :value="pin.opacity" data-pin-fade-range
-          aria-label="How solid this pin is" @input="set(Number(($event.target as HTMLInputElement).value))">
-        <span class="w-num">{{ pin.opacity }}%</span>
+        <button type="button" :class="[$style.btn, $style.ctrl]" class="w-focusable" data-pin-close title="Unpin" aria-label="Unpin"
+          @pointerdown.stop @click="removePin(pin.id)"><i class="fas fa-thumbtack-slash" /></button>
       </div>
       <div :class="[$style.body, { [$style.through]: clickThrough && !wm?.active.value }]" class="w-scroll"><slot /></div>
     </div>
@@ -45,8 +52,8 @@ import { followPointer } from '../ui/pointer-drag'
 
 const PIN_KEYS: HelpKey[] = [
   { keys: 'Drag', label: 'The title: move it. Towns and hideouts keep one spot, maps another' },
-  { keys: 'Wheel', label: 'Over the %: more or less see-through' },
-  { keys: 'Click', label: 'The pin: unpin it' }
+  { keys: 'Wheel', label: 'Over the half-moon: more or less see-through' },
+  { keys: 'Click', label: 'The crossed-out pin: unpin it' }
 ]
 
 // `clickThrough`: only the head takes the mouse, so clicks on the body reach
@@ -83,6 +90,7 @@ const justSet = shallowRef(false)
 let setTimer: ReturnType<typeof setTimeout> | null = null
 const previewing = computed(() => sliderOpen.value || overFade.value || justSet.value)
 const solid = computed(() => (hovered.value || dragging.value) && !previewing.value)
+const showControls = computed(() => hovered.value || dragging.value || sliderOpen.value)
 watch(hovered, (on) => { if (!on) { sliderOpen.value = false; overFade.value = false } })
 
 const spot = computed(() => live.value ?? spotOf(props.pin, place.value, props.index))
@@ -183,8 +191,27 @@ onUnmounted(() => {
   user-select: none;
 }
 .dragging .head { cursor: grabbing; }
+/* The title's cell: the slider lies over it while open, so the head keeps its
+   width and height. */
+.mid { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 .title { flex: 1; min-width: 0; }
 .help { flex: none; }
+.sliding .title, .sliding .help { visibility: hidden; }
+.slider {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--w-fs-xs);
+  cursor: default;
+}
+.slider input { flex: 1; min-width: 4rem; height: 12px; margin: 0; accent-color: var(--w-accent); }
+/* Hidden while you play, faded in with the mouse on the pin (or a key on a
+   control). Opacity only: the space stays, so nothing moves. */
+.ctrl { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.showCtrls .ctrl, .head:focus-within .ctrl { opacity: 1; pointer-events: auto; }
+.sliding .help { pointer-events: none; }
 .btn {
   display: inline-flex;
   align-items: center;
@@ -198,15 +225,6 @@ onUnmounted(() => {
 .through { pointer-events: none; }
 .btn:hover { color: var(--w-fg); background: var(--w-hover, rgba(255, 255, 255, .06)); }
 .btnOn { color: var(--w-fg); background: var(--w-accent-soft); }
-.fadeRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px var(--w-pad);
-  border-bottom: 1px solid var(--w-line);
-  font-size: var(--w-fs-xs);
-}
-.fadeRow input { flex: 1; min-width: 6rem; accent-color: var(--w-accent); }
 .body { min-height: 0; overflow: auto; }
-@media (prefers-reduced-motion: reduce) { .pin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pin, .ctrl { transition: none; } }
 </style>

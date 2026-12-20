@@ -49,17 +49,26 @@ test('a dock card pins off the dock, drags, fades, and keeps a spot per place', 
   await overlay.moveMouse(Math.round(h.x + 20), Math.round(h.y + h.height / 2))
   await expect.poll(() => pin.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
 
-  // Scroll over the half-moon: less see-through steps of 5.
+  // The head's controls fade in with the mouse on the pin, in place: the
+  // head keeps its size (polish round 2, pick A).
   const fade = pin.locator('[data-pin-fade]')
+  await expect.poll(() => fade.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+  const headBox = (await head.boundingBox())!
+  // Scroll over the half-moon: less see-through steps of 5.
   await fade.hover()
   await page.mouse.wheel(0, 100)
-  await expect(fade).toContainText('80%')
+  await expect(fade).toHaveAttribute('aria-label', 'See-through 80%')
   // While you set it, it shows that level, not solid.
   await expect.poll(() => pin.evaluate(el => getComputedStyle(el).opacity)).toBe('0.8')
-  // A click opens a slider too.
+  // A click turns the head into a slider: in its place, so the head keeps its
+  // size and the pin's content doesn't move.
   await fade.click()
   await pin.locator('[data-pin-fade-range]').fill('40')
-  await expect(fade).toContainText('40%')
+  await expect(fade).toHaveAttribute('aria-label', 'See-through 40%')
+  await expect(pin.locator('[data-pin-slider]')).toContainText('40%')
+  const slidingBox = (await head.boundingBox())!
+  expect(Math.abs(slidingBox.height - headBox.height)).toBeLessThan(1)
+  expect(Math.abs(slidingBox.width - headBox.width)).toBeLessThan(1)
   await expect.poll(() => pin.evaluate(el => getComputedStyle(el).opacity)).toBe('0.4')
   await fade.click()
   await pin.locator('[data-pin-fade-range]').waitFor({ state: 'detached' })
@@ -71,7 +80,7 @@ test('a dock card pins off the dock, drags, fades, and keeps a spot per place', 
   await page.mouse.wheel(0, -100)
   await page.mouse.wheel(0, -100)
   await page.mouse.wheel(0, -100)
-  await expect(fade).toContainText('80%')
+  await expect(fade).toHaveAttribute('aria-label', 'See-through 80%')
   await overlay.snap('pinned dock card')
 
   // Drag it in the hideout...

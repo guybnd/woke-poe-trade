@@ -150,7 +150,14 @@ export function roomStat (r: TempleRoom): StatFilter {
   return { tradeId: r.tradeIds, statRef: r.ref, text: r.name, tag: ModifierType.Pseudo, sources: [], option: { value: IncursionRoom.Open }, disabled: false }
 }
 
-/** A row's bulk search icon: that room with every ticked room (the exact temple), the row first. */
-export function withTicked<R extends StripRoom> (rows: R[], r: R): R[] {
-  return [r, ...rows.filter(o => o !== r && o.filter && !o.filter.disabled)]
+/** "Search all ticked" under the strip (Guy's pick A, 2026-12-19): every ticked room, the
+ * exact temple, as one trade search. A Chronicle has no bulk exchange, so this replaced the
+ * per-row bulk icon; its count is the badge beside the button. */
+export function tickedRooms<R extends StripRoom> (rows: R[]): R[] {
+  return rows.filter(r => r.filter && !r.filter.disabled && r.tradeIds.length)
+}
+
+/** My temple's badge: the rooms it ticks (important rooms the search can tick). */
+export function myTempleCount (rows: Array<StripRoom>): number {
+  return rows.filter(r => r.important && r.filter).length
 }

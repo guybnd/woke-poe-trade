@@ -297,6 +297,14 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "item-lookup.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/item-lookup/",
+   "renderer/src/web/woke/ui/WTabs.vue",
+   "testing/e2e/poe2-world.ts"
+  ],
   "item-menu.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

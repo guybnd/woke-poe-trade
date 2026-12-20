@@ -6,7 +6,7 @@ import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { TICK_SEARCH_MS, debounce, markStripRooms, myTempleState, openRooms, stripRooms, tickMyTemple, toggleMyTemple, roomStat, withTicked } from '@/web/woke/special-items/temple'
+import { TICK_SEARCH_MS, debounce, markStripRooms, myTempleState, openRooms, stripRooms, tickMyTemple, toggleMyTemple, roomStat, tickedRooms, myTempleCount } from '@/web/woke/special-items/temple'
 
 // vi.mock is hoisted above the imports.
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -159,7 +159,7 @@ describe('Chronicle rooms strip ticks', () => {
     expect(tickMyTemple(after)).toBe(false)
   })
 
-  it("a line's two icons: search asks for that room alone, bulk search for it with every ticked room", () => {
+  it("a line's one icon searches that room alone; Search all ticked asks for every ticked room (pick A)", () => {
     const { item, filters, stats } = chronicle()
     const rows = stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats)
     const ids = (rs: typeof rows) => (createTradeRequest(filters, rs.map(roomStat)).query.stats ?? [])
@@ -167,16 +167,31 @@ describe('Chronicle rooms strip ticks', () => {
     const breach = rows.find(r => r.name === 'Breach Containment Chamber (Tier 2)')!
     // Search: Breach alone, open.
     expect(ids([breach])).toEqual([[breach.tradeIds[0], 1, false]])
-    // Bulk: Breach first, then the ticked rooms (Locus, Doryani's, the Apex); not twice when ticked.
-    expect(withTicked(rows, breach).map(r => r.name)).toEqual([
-      'Breach Containment Chamber (Tier 2)', 'Locus of Corruption (Tier 3)', "Doryani's Institute (Tier 3)", 'Apex of Atzoatl'
+    // Search all ticked: the search's default ticks (Locus, Doryani's, the Apex), Breach (unticked) not.
+    expect(tickedRooms(rows).map(r => r.name)).toEqual([
+      'Locus of Corruption (Tier 3)', "Doryani's Institute (Tier 3)", 'Apex of Atzoatl'
     ])
-    expect(ids(withTicked(rows, breach))).toEqual(withTicked(rows, breach).map(r => [r.tradeIds[0], 1, false]))
-    const locus = rows[0]
-    expect(withTicked(rows, locus).filter(r => r === locus)).toHaveLength(1)
-    // Nothing ticked: bulk is the room alone.
+    expect(ids(tickedRooms(rows))).toEqual(tickedRooms(rows).map(r => [r.tradeIds[0], 1, false]))
+    // Ticking Breach adds it; the count beside the button follows.
+    breach.filter!.disabled = false
+    expect(tickedRooms(rows)).toHaveLength(4)
+    // Nothing ticked: nothing to search (the button is off).
     for (const r of rows) r.filter!.disabled = true
-    expect(withTicked(rows, breach)).toEqual([breach])
+    expect(tickedRooms(rows)).toEqual([])
+  })
+
+  it("My temple's badge counts the rooms it ticks: important rooms with a tick, not one the search leaves out", () => {
+    const { item, stats } = chronicle()
+    expect(myTempleCount(stripRooms(openRooms(item), n => NINJA[n] ?? null, PAGE, stats))).toBe(4)
+    // Without poe.ninja prices: the Tier 3 rooms and the Apex.
+    expect(myTempleCount(stripRooms(openRooms(item), () => null, [], stats))).toBe(3)
+    // Temple Nexus (Tier 3) is important but has no tick: neither counted nor in Search all ticked.
+    const second = chronicle(SECOND)
+    const rows = stripRooms(openRooms(second.item), () => null, [], second.stats)
+    const nexus = rows.find(r => r.name === 'Temple Nexus (Tier 3)')!
+    expect(myTempleCount(rows)).toBe(rows.filter(r => r.important).length - 1)
+    toggleMyTemple(rows)
+    expect(tickedRooms(rows)).not.toContain(nexus)
   })
 
   describe('ticks in a row', () => {

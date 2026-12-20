@@ -310,8 +310,9 @@ test('New item search: a PoE 2 unique the data doesn\'t know is searched by name
   const panel = overlay.widget('price-check')
   await expect(panel.getByTestId('new-item-search')).toBeVisible(SLOW)
   await expect(panel).toContainText('Hollowmourn Grip')
-  await expect(panel).toContainText('5 listed', SLOW)
-  await expect(panel).toContainText('3 exalted')
+  await expect(panel.locator('[data-new-item-count]')).toHaveText('5', SLOW)
+  // Listings draw PoE 2's exalted coin with its short word.
+  await expect(panel.locator('[data-new-item-row]').filter({ hasText: /^\s*3\s*ex/ }).locator('img[alt="exalted"]').first()).toBeVisible()
   expect(trade.searches[0].url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
   expect(trade.searches[0].body.query).toMatchObject({ name: 'Hollowmourn Grip', type: 'Rope Cuffs' })
   // Its trade page is PoE 2's too.

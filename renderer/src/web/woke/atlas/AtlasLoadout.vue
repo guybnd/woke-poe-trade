@@ -477,7 +477,7 @@ const diff = computed(() => {
   border: 1px solid var(--w-line-strong);
   border-radius: var(--w-r-sm);
 }
-.step button { width: 20px; height: 20px; display: grid; place-items: center; color: var(--w-dim); font-size: calc(10px * var(--w-text-scale, 1)); }
+.step button { width: 20px; height: 20px; display: grid; place-items: center; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .step button:hover:not(:disabled) { color: var(--w-fg); }
 .step button:disabled { opacity: 0.35; }
 .step b {

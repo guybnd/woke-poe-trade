@@ -53,7 +53,8 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
   overlay.app.pressMouse(cx, cy, 2)
   overlay.app.releaseMouse(2)
   await expect(carried).toHaveCount(powers)
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Power')
+  // In the window's rune grid: Power's icon, its name in the hover.
+  await expect(overlay.widget('woke-runeshape-scan').locator('[data-testid="runeshape-carried"] [data-rune-name="Power"]')).toHaveCount(1)
 
   // Uncharted Waters: three rumours, Cold as ice (A+) starred.
   await overlay.showScreen('screens/runeshape-rumours.png')
@@ -74,7 +75,7 @@ test('PoE 2: gilded runes get marked, the carry key slashes one, rumours get tie
 
   // A new run forgets the carried runes.
   await overlay.pressHotkey('Ctrl + Alt + G')
-  await expect(overlay.widget('woke-runeshape-scan')).not.toContainText('Power')
+  await expect(overlay.widget('woke-runeshape-scan').locator('[data-rune-name="Power"]')).toHaveCount(0)
 
   await overlay.pressHotkey('Ctrl + Alt + Q')
   await expect(rumours).toHaveCount(0)
@@ -108,12 +109,12 @@ test('PoE 2: the best-paying reward is outlined green, its chip lit; chips read 
   await overlay.snap('runeshape best reward')
 })
 
-test('PoE 2: Set scan area shows the box at the built-in place; a moved box is saved, Automatic undoes it', async ({ overlay }) => {
+test('PoE 2: the Area chip shows the box at the built-in place; a moved box is saved, Automatic undoes it', async ({ overlay }) => {
   // The panel takes clicks with the overlay open.
   const { overlayKey } = await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   const { page } = overlay
-  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  await overlay.widget('woke-runeshape-scan').getByTestId('runeshape-area-open').click()
   const box = page.locator('[data-testid="runeshape-area-box"]')
   await expect(box).toBeVisible()
   // The built-in place at 1080p: the left of the screen, under the top bar.
@@ -131,7 +132,7 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
   await page.locator('[data-testid="runeshape-area-save"]').click()
   await expect(box).toHaveCount(0)
   await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area?.x ?? 0).toBeGreaterThan(0.2)
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('set by hand')
+  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Area: set')
 
   // Back to the game; the panel isn't under the moved box: nothing is marked.
   overlay.app.focusGame(true)
@@ -143,11 +144,11 @@ test('PoE 2: Set scan area shows the box at the built-in place; a moved box is s
 
   // Automatic again: the built-in place reads the panel.
   await overlay.pressHotkey(overlayKey)
-  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  await overlay.widget('woke-runeshape-scan').getByTestId('runeshape-area-open').click()
   await page.getByRole('button', { name: 'Automatic' }).click()
   await expect.poll(() => overlay.savedWidget('woke-runeshape-scan')?.area ?? null).toBeNull()
   // Going back to the game with the box up puts it away: it never sits there.
-  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Set scan area' }).click()
+  await overlay.widget('woke-runeshape-scan').getByTestId('runeshape-area-open').click()
   await expect(box).toBeVisible()
   overlay.app.focusGame(true)
   await expect(box).toHaveCount(0)
@@ -168,7 +169,8 @@ test('PoE 2: Alt + Q reads the panel once; a click in the game puts it away', as
   overlay.app.pressMouse(1400, 900, 1)
   overlay.app.releaseMouse(1)
   await expect(power).toHaveCount(0, { timeout: 10_000 })
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-read')).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('PoE 2: once Expedition mode was on, its icon stays; a click turns it off and on', async ({ overlay }) => {
@@ -184,7 +186,8 @@ test('PoE 2: once Expedition mode was on, its icon stays; a click turns it off a
   // A click on the icon: off, and the icon stays.
   await overlay.restAndClickDockIcon('runeshape-scan')
   await expect(power).toHaveCount(0, { timeout: 10_000 })
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Start', { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 })
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-read')).toHaveAttribute('aria-pressed', 'false')
   await expect(overlay.dockIcon('runeshape-scan')).toBeVisible()
   // Another: on again, and it keeps watching.
   await overlay.restAndClickDockIcon('runeshape-scan')
@@ -210,7 +213,7 @@ test('PoE 2: Alt + Q, then Expedition mode: a click in the game no longer stops 
   overlay.app.pressMouse(1400, 900, 1)
   overlay.app.releaseMouse(1)
   await overlay.page.waitForTimeout(2000)
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true')
   await expect(power.first()).toBeVisible()
   // Off again: main's scanner outlives the page.
   await overlay.pressHotkey('Ctrl + Alt + Q')
@@ -234,24 +237,24 @@ test('PoE 2: Esc takes the marks down at once; a panel still open shows them aga
   // A left click in the game: it looks again soon, and keeps watching.
   overlay.app.pressMouse(1400, 900, 1)
   overlay.app.releaseMouse(1)
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true')
   await expect(power.first()).toBeVisible()
   // Off again: main's scanner outlives the page.
   await overlay.pressHotkey('Ctrl + Alt + Q')
   await expect(power).toHaveCount(0, { timeout: 10_000 })
 })
 
-// Guy's report: Start on the panel, a rune panel is marked, a click in the
+// Guy's report: Start on the panel (now its Watch tile), a rune panel is marked, a click in the
 // game (outside it, or picking a row) closes it, and the scan stopped: the
 // button's click event was taken as "read once".
-test('PoE 2: Start on the panel is Expedition mode: a click in the game doesn\'t stop it', async ({ overlay }) => {
+test('PoE 2: the panel\'s Watch tile is Expedition mode: a click in the game doesn\'t stop it', async ({ overlay }) => {
   await routePoe2(overlay)
   // The panel takes clicks with the overlay open.
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [WIDGET], overlayActive: true })
   await overlay.showScreen('screens/runeshape-combos-1080p.png')
   await overlay.moveMouse(1400, 900)
-  await overlay.widget('woke-runeshape-scan').getByRole('button', { name: 'Start' }).click()
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop', { timeout: 20_000 })
+  await overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch').click()
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   overlay.app.focusGame(true)
   const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
@@ -259,7 +262,7 @@ test('PoE 2: Start on the panel is Expedition mode: a click in the game doesn\'t
   overlay.app.pressMouse(1400, 900, 1)
   overlay.app.releaseMouse(1)
   await overlay.page.waitForTimeout(2000)
-  await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true')
   await expect(power.first()).toBeVisible()
   // Off again: main's scanner outlives the page.
   await overlay.pressHotkey('Ctrl + Alt + Q')
@@ -285,7 +288,7 @@ for (const how of ['Esc', 'click'] as const) {
       await overlay.showScreen(between)
       await expect(power).toHaveCount(0, { timeout: 10_000 })
       await overlay.page.waitForTimeout(2000)
-      await expect(overlay.widget('woke-runeshape-scan')).toContainText('Stop')
+      await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true')
       // A panel again: marked again.
       await overlay.showScreen('screens/runeshape-combos-1080p.png')
       await expect(power.first()).toBeVisible({ timeout: 10_000 })

@@ -5,10 +5,12 @@
        several rooms and price that exact temple): the ticked rooms are searched together. -->
   <div v-if="rooms.length" :class="$style.strip" data-woke-temple data-goto-spot="temple-rooms"
     title="Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.">
+    <!-- Pick A (2026-12-19): the rule in the hover, the rooms it ticks in the round badge. -->
     <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
-      title="Ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more. Untick to clear them.">
+      :title="`My temple ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more (${importantCount} here). Untick to clear them.`">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">
-      <span :class="$style.name"><b>My temple</b> <span class="w-faint">ticks Tier 3 rooms, the Apex and pricey rooms ({{ importantCount }})</span></span>
+      <span :class="$style.name"><b>My temple</b></span>
+      <span class="w-count" data-temple-mine-count>{{ importantCount }}</span>
     </label>
     <div v-for="r in rooms" :key="r.ref" :class="[$style.room, r.filter && r.filter.disabled && $style.off]" :data-temple-room="r.name">
       <input v-if="r.filter" type="checkbox" :class="$style.tick" :checked="!r.filter.disabled" data-temple-tick
@@ -17,16 +19,17 @@
         title="Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.">–</span>
       <span v-item-tip="{ name: r.name, type: 'IncursionTemple', variant: 'Temple' }" :class="$style.name">{{ shortName(r.name) }}</span>
       <WPrice v-if="loaded" :chaos="r.chaos" :divine="divine" none="No poe.ninja price for this room" />
-      <span v-else class="w-faint" title="Loading poe.ninja prices" data-temple-loading>…</span>
-      <template v-if="r.tradeIds.length">
-        <button type="button" :class="$style.ico" data-temple-trade
-          :title="`Trade search: a Chronicle with ${shortName(r.name)} open`" :aria-label="`Trade search for ${r.name}`"
-          @click="openTrade([r])"><i class="fas fa-search" aria-hidden="true" /></button>
-        <button type="button" :class="$style.ico" data-temple-bulk :title="bulkTitle(r)" :aria-label="`Trade search for ${r.name} with the ticked rooms`"
-          @click="openTrade(withTicked(rooms, r))"><i class="fas fa-layer-group" aria-hidden="true" /></button>
-      </template>
+      <span v-else :class="$style.sk" title="Loading poe.ninja prices" aria-label="Loading" data-temple-loading />
+      <!-- One magnifier: this room alone. The ticked rooms together are the button below. -->
+      <button v-if="r.tradeIds.length" type="button" :class="$style.ico" data-temple-trade
+        :title="`Trade search: a Chronicle with ${shortName(r.name)} open`" :aria-label="`Trade search for ${r.name}`"
+        @click="openTrade([r])"><i class="fas fa-search" aria-hidden="true" /></button>
     </div>
-    <div v-if="tickable" :class="$style.sum" data-temple-sum>{{ summary }}</div>
+    <div v-if="tickable" :class="$style.foot" data-temple-sum>
+      <WButton size="sm" icon="fas fa-layer-group" data-temple-search-ticked :disabled="!ticked.length" :title="tickedTitle"
+        @click="openTrade(ticked)">Search all ticked</WButton>
+      <span class="w-count" :title="summary" data-temple-ticked-count>{{ ticked.length }}</span>
+    </div>
   </div>
 </template>
 
@@ -43,8 +46,9 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
 import WPrice from '../ui/WPrice.vue'
+import WButton from '../ui/WButton.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
-import { TICK_SEARCH_MS, debounce, myTempleState, openRooms, roomStat, markStripRooms, stripRooms, tickMyTemple, toggleMyTemple, withTicked } from './temple'
+import { TICK_SEARCH_MS, debounce, myTempleCount, myTempleState, openRooms, roomStat, markStripRooms, stripRooms, tickMyTemple, tickedRooms, toggleMyTemple } from './temple'
 import type { StripRoom, TempleRoom } from './temple'
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[] }>()
@@ -79,14 +83,20 @@ onBeforeUnmount(() => {
   markStripRooms(rooms.value, false)
 })
 const tickable = computed(() => rooms.value.some(r => r.filter))
-const ticked = computed(() => rooms.value.filter(r => r.filter && !r.filter.disabled).length)
-const summary = computed(() => ticked.value === 0
+const ticked = computed(() => tickedRooms(rooms.value))
+// The count badge's hover: what the price check's own search asks for.
+const summary = computed(() => ticked.value.length === 0
   ? 'No room ticked: the search asks for any Chronicle at this area level.'
-  : ticked.value === 1
+  : ticked.value.length === 1
     ? 'Ticked: the search asks for a Chronicle with this room.'
-    : `Ticked rooms are searched together: the search asks for a Chronicle with all ${ticked.value}.`)
+    : `Ticked rooms are searched together: the search asks for a Chronicle with all ${ticked.value.length}.`)
+const tickedTitle = computed(() => ticked.value.length === 0
+  ? 'Tick rooms to search a Chronicle with all of them'
+  : ticked.value.length === 1
+    ? `Trade search: a Chronicle with ${shortName(ticked.value[0].name)} open`
+    : `Trade search: a Chronicle with all ${ticked.value.length} ticked rooms open`)
 const myState = computed(() => myTempleState(rooms.value))
-const importantCount = computed(() => rooms.value.filter(r => r.important && r.filter).length)
+const importantCount = computed(() => myTempleCount(rooms.value))
 // On, My temple keeps every important room ticked as the set grows (poe.ninja's prices
 // load and list a pricey lower room); a room unticked by hand turns it off.
 const mineOn = ref(false)
@@ -109,18 +119,6 @@ watch(() => props.item, () => {
 watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).join('|'), () => {
   if (mineOn.value && tickMyTemple(rooms.value)) searchSoon()
 })
-
-// Guy (2026-12-03): each room ends with a search icon (that room alone) and a bulk search
-// icon. A Chronicle has no bulk exchange, so bulk is this room with every ticked room: the
-// exact temple, on the trade site.
-function bulkTitle (r: StripRoom): string {
-  const n = withTicked(rooms.value, r).length
-  const room = shortName(r.name)
-  if (n > 1) return `Trade search: a Chronicle with ${room} and the other ticked rooms (${n} rooms)`
-  return r.filter && !r.filter.disabled
-    ? `Trade search: a Chronicle with ${room}, the only ticked room`
-    : `Trade search: a Chronicle with ${room} and the ticked rooms (none ticked yet)`
-}
 
 // This Chronicle's search (league, online, area level) by these rooms.
 function roomsLink (rs: TempleRoom[]): string {
@@ -157,7 +155,17 @@ function openTrade (rs: TempleRoom[]) {
 .none { text-align: center; color: var(--w-dim); cursor: help; }
 .tick { flex: none; width: 13px; height: 13px; margin: 0; accent-color: var(--w-gold); cursor: pointer; }
 .off .name { color: var(--w-dim); }
-.sum { margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--w-line-strong); color: var(--w-dim); }
+/* Under the list: Search all ticked, the ticked count beside it. */
+.foot { display: flex; align-items: center; gap: 2px; margin-top: 3px; padding-top: 5px; border-top: 1px solid var(--w-line-strong); }
+/* A loading price: a short shimmer bar where the price lands (WSkeleton's look). */
+.sk {
+  flex: none; width: 30px; height: 10px; border-radius: var(--w-r-sm);
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 .name { flex: 1; min-width: 0; cursor: default; }
 .ico { flex: none; width: 22px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--w-r-sm); color: var(--w-gold); font-size: var(--w-fs-xs); }
 .ico:hover { background: var(--w-hover, rgba(255, 255, 255, .08)); }
