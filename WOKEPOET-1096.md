@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1096
 title: 'Craft on uniques: merge Rolls and Socketed views, hide crafting-only runes'
-status: Todo
+status: In Progress
 priority: Low
 effort: M
 assignee: unassigned
@@ -87,6 +87,11 @@ history:
     to: Todo
     user: Agent
     date: '2026-12-20T01:08:28.710Z'
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: Agent
+    date: '2026-12-20T01:16:58.575Z'
 swimlane: null
 needsAction: null
 ---
