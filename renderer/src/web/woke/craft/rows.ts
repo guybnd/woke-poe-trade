@@ -284,7 +284,7 @@ export const essenceRank = (name: string) => name.slice(0, name.length - essence
 
 export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceMod | null> }
 
-/** The essence grid under the card (Guy, 17 Dec): one row per type, one
+/** The essence grid under the card (Guy, 17 Dec): one row per type (per side, when its ranks differ), one
  *  column per rank, low to high; a rank the type lacks is a gap. Only the
  *  ranks some essence here has get a column. Alloys have no ranks: they come
  *  back apart, one each, for a row of their own. */
@@ -312,8 +312,12 @@ export function essenceGrid (list: EssenceMod[], all: EssenceMod[] = list): Esse
   for (const x of ranked) {
     const at = ranks.indexOf(x.rank)
     if (at < 0) continue
-    let row = by.get(x.type)
-    if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(x.type, row) }
+    // A type's ranks can land on different sides (PoE 2's Perfect Essence of
+    // Command is a suffix on a sceptre, its lower ranks prefixes: Guy, 21 Dec),
+    // so each side gets a row of its own.
+    const key = `${x.type}|${x.e.gen}`
+    let row = by.get(key)
+    if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(key, row) }
     if (!row.cells[at]) row.cells[at] = x.e
   }
   // Prefixes first, then suffixes, each under its own heading.
