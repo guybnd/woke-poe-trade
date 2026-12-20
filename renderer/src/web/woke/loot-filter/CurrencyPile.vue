@@ -28,7 +28,7 @@
 // The tab's ground: about two dozen piles, cheap ones more often, laid out
 // like the Preview tab's shower, each in the look its step (or own look)
 // gives. Clicking a label opens that item in the list.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { WButton, WChip, vItemTip } from '../ui'
 import type { ItemTipRef } from '../ui'
 import LabelPreview from './LabelPreview.vue'
@@ -156,6 +156,18 @@ const placed = computed(() => {
   const { rects, height } = layoutLabels(list.map((d, i) => labelBox(d.label, d.look.fontSize, SCALE * fits[i], m)), width.value, 200, seed.value, BEAM_ROOM)
   return { height, list: list.map((d, i) => ({ ...d, fit: fits[i], rect: rects[i] as Rect })) }
 })
+
+// The label as drawn can come out a few pixels wider than its measured box
+// (font hinting, the label frame): keep each one inside the ground's right edge.
+watch(placed, () => nextTick(() => {
+  const el = groundEl.value
+  if (!el) return
+  const right = el.clientWidth
+  for (const d of el.querySelectorAll<HTMLElement>(':scope > [role="button"]')) {
+    const over = d.offsetLeft + d.offsetWidth - right
+    if (over > 0) d.style.left = `${Math.max(0, d.offsetLeft - over)}px`
+  }
+}), { flush: 'post' })
 </script>
 
 <style module>
