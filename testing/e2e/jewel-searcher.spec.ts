@@ -241,6 +241,13 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot({ ...(game === 'poe2' ? { game: 'poe2', patch: poe2League } : {}), overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show' }] })
     const win = overlay.page.locator('[data-qa="megalo"]')
     await expect(win).toBeVisible(SLOW)
+    // PoE 1 starts on PoB build, and there's none here: pick your tags yourself.
+    if (game === 'poe1') {
+      const panel = overlay.page.locator('[data-w-panel]').filter({ has: win })
+      await panel.locator('[data-qa="jewel-build-source"]').click()
+      await overlay.page.getByRole('menuitemcheckbox', { name: /Tags only/ }).click()
+      await expect(panel.locator('[data-qa="jewel-build-source"]')).toHaveText('Tags only')
+    }
     // No build: add one tag from the browser so a group shows.
     await win.locator('[data-qa="megalo-add-tags"]').click()
     await win.locator('[data-qa="megalo-browser"] [data-qa="jewel-tag-chip"][aria-pressed="false"]').first().click()

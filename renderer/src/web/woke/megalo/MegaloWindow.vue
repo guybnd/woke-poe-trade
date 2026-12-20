@@ -57,7 +57,7 @@
             <span>Notables</span>
             <WInfo text="Which notables count, and how much.
 - [[Click]] a notable to step it through **Want** (it counts), **Must** (up to 3: every result has it) and off.
-- The box on a tag's head ticks every notable in it; the one by **Notables** ticks every notable that fits your tags. Click again to untick them (must-haves stay).
+- The **box** on a tag's head ticks all of it; the one by **Notables** ticks every fit. Unticking keeps must-haves.
 - The **number** is its weight; the best fit is 100. Click it to change it, **↺** goes back to the suggestion.
 - Hover a notable to see what it does." />
             <WSearchField v-model="filter" :class="$style.end" :style="{ width: '11rem' }" things="notables or tags" data-qa="megalo-filter" />
