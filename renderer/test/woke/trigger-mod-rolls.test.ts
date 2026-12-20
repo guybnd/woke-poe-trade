@@ -94,6 +94,10 @@ describe('two-number lines searched by their first number', () => {
     // fails here until someone checks it and adds it to one list.
     const PERCENTAGE = ['stat_723388324', 'stat_2513998383', 'stat_144887967', 'stat_3102860761']
     const AVERAGE = ['stat_3788412017'] // idols: "#% chance for up to # Rare Monsters to be Possessed"
+    // Lab enchant "Caustic Arrow has 14% chance to inflict Withered on Hit for
+    // 2 seconds" (2026-12-20: 8 and 11 find listings, 14, 20 and 2 none). Its
+    // line was added by hand to en only.
+    const AVERAGE_EN = ['stat_1993913925']
     for (const lang of ['en', 'ru', 'ko', 'cmn-Hant']) {
       const file = path.resolve(__dirname, `../../public/data/${lang}/stats.ndjson`)
       const found = new Set<string>()
@@ -109,7 +113,7 @@ describe('two-number lines searched by their first number', () => {
           expect(searchedNumber(stat, m.string), `${lang} ${m.string}`).toBe(ids.some(id => PERCENTAGE.includes(id)) ? pct.indexOf(true) : -1)
         }
       }
-      expect([...found].sort(), lang).toEqual([...PERCENTAGE, ...AVERAGE].sort())
+      expect([...found].sort(), lang).toEqual([...PERCENTAGE, ...AVERAGE, ...(lang === 'en' ? AVERAGE_EN : [])].sort())
     }
   })
 })
