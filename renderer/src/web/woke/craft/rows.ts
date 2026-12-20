@@ -209,10 +209,10 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
     state: 'can',
     text: rangeText(tiers),
     badge: 'Normal',
-    why: tiers.length > 1 ? `Any of T${tiers[0].tier}–T${tiers[tiers.length - 1].tier}, by weight` : '',
+    why: tiers.length > 1 ? `Any of T${tiers[0].tier}–T${tiers[tiers.length - 1].tier}${tiers.some(m => m.weight > 0) ? ', by weight' : ''}` : '',
     chance: share,
-    tiers: [],
-    mod: tiers[0]
+    // No mod: a click would add one tier of a range, so these rows only show (the list above adds it).
+    tiers: []
   }))
   return [...pool.desecrated.filter(d => d.gen === side).map(d => {
     const on = item.mods.find(m => m.mod === d)

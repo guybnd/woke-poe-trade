@@ -571,6 +571,8 @@ function pressEmotion (item: SimItem, emotion: EssenceMod, rnd: Random): PressRe
 }
 
 /** The desecrated mods a veiled mod can be revealed as. */
+/** Every mod the Well can show, flat (each tier of a normal line on its own):
+ *  for "can it show this". Draw from `wellChoices`, not this. */
 export function revealPool (item: SimItem, pool: ModPool, veiled: ItemMod): CraftMod[] {
   return wellChoices(item, pool, veiled).flat()
 }
