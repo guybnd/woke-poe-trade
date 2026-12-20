@@ -116,8 +116,9 @@
           <div v-if="config.showPrices && isBest(row)" :class="$style.bestRow" :style="rectStyle(row.textRect)" data-testid="runeshape-best" />
           <div v-if="config.showPrices && row.reward" :class="[$style.priceChip, { [$style.best]: isBest(row) }]" :style="chipStyle(row.textRect)"
             data-testid="runeshape-price" :data-priced="row.price != null" :data-best="isBest(row)"
-            v-item-tip="{ name: row.reward.name }">
+            v-item-tip="{ name: row.pool ? row.pool.top.name : row.reward.name }">
             <i v-if="isBest(row)" class="fas fa-arrow-up" />
+            <span v-if="row.pool" :class="$style.upTo" data-testid="runeshape-pool">up to</span>
             <WPrice :chaos="row.price" :divine="divine" none="No poe.ninja price for this reward" />
           </div>
         </template>
@@ -177,8 +178,11 @@ import { areaChipLabel, carriedSlot, solverTiles } from './solver-view'
 import { matchRumourMap, rateRumourLines } from './rumours'
 import type { Rumour } from './rumours'
 import { RUNES, bestPriceOf, loadCombinations, rewardOf, runeById, runeFromTooltip, scoreRows } from './runes'
-import { isPoe2Data } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
+import type { Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
 import type { ScannedRow, ScoredKey, ScoredRow } from './runes'
+import { isUniquePool, uniquePoolPrice } from './unique-pool'
+import type { PoolPrice } from './unique-pool'
 import { initRuneshapeScanWidget, normalizeRuneshapeScanWidget, parseRuneshapeHotkeyTarget } from './widget'
 import type { RuneshapeScanWidget } from './widget'
 
@@ -213,19 +217,52 @@ function priceOf (name: string): number | null {
   return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
 }
 
-type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null, price: number | null }
+type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null, price: number | null, pool: PoolPrice | null }
 // The Combinations table loads after startup (PoE 2 only): rows are named
 // again once it's here.
 const tableAt = shallowRef(0)
 if (isPoe2Data()) loadCombinations().then(() => { tableAt.value++ }).catch(() => {})
+
+// Slot rewards ("Unique Belt") are priced at the dearest unique that can
+// come out (unique-pool.ts), from poe2wiki's unique list: loaded the first
+// time a panel shows one.
+const uniqueList = shallowRef<Record<string, Poe2UniqueInfo> | null>(null)
+let uniquesAsked = false
+function askUniques () {
+  if (uniquesAsked || !isPoe2Data()) return
+  uniquesAsked = true
+  import('@/assets/data/poe2/wiki')
+    .then(m => m.loadPoe2Uniques())
+    .then(u => { uniqueList.value = u.file.uniques })
+    .catch(() => { uniquesAsked = false })
+}
+const poolCache = new Map<string, PoolPrice | null>()
+let poolCacheAt: number | null = null
+function poolOf (rewardName: string): PoolPrice | null {
+  const list = uniqueList.value
+  const at = ninja.updatedAt.value
+  if (!list || at == null) return null
+  if (poolCacheAt !== at) { poolCache.clear(); poolCacheAt = at }
+  if (!poolCache.has(rewardName)) {
+    poolCache.set(rewardName, uniquePoolPrice(rewardName, list,
+      base => ITEM_BY_REF('ITEM', base)?.[0]?.craftable?.category,
+      (name, base) => (ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findRowByName('UNIQUE', name))?.chaos ?? null))
+  }
+  return poolCache.get(rewardName) ?? null
+}
 
 const combos = computed<ComboRow[] | null>(() => {
   const p = tableAt.value >= 0 ? panelRead.value : null
   if (p?.kind !== 'combos') return null
   return scoreRows(p.rows, { weights: props.config.weights, carried: props.config.carried, glyphs: props.config.glyphs }).map(r => {
     const reward = rewardOf(r.text)
+    if (reward && isUniquePool(reward.name)) {
+      askUniques()
+      const pool = poolOf(reward.name)
+      return { ...r, reward, price: pool ? pool.top.chaos * reward.quantity : null, pool }
+    }
     const each = reward ? priceOf(reward.name) : null
-    return { ...r, reward, price: each == null || !reward ? null : each * reward.quantity }
+    return { ...r, reward, price: each == null || !reward ? null : each * reward.quantity, pool: null }
   })
 })
 
@@ -638,6 +675,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   border: 2px solid var(--w-up); color: var(--w-up);
   box-shadow: 0 0 8px 1px rgba(108, 199, 122, 0.55);
 }
+.upTo { font-size: var(--w-fs-xs); font-weight: 400; color: var(--w-dim); }
 .bestRow {
   position: absolute; box-sizing: border-box; pointer-events: none;
   border: 2px solid var(--w-up); border-radius: var(--w-r-sm);

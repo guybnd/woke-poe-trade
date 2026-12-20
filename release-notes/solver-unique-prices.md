@@ -1,0 +1,1 @@
+- Expedition Solver (PoE 2): a slot unique reward (Unique Belt, Unique Ring and the rest) shows "up to" the price of the dearest unique of that kind that can drop from it, boss and league drops left out; hover it for that unique.
