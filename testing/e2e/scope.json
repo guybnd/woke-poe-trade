@@ -1472,6 +1472,12 @@
    "main/src/woke/personal/",
    "renderer/src/web/woke/net-worth/",
    "renderer/src/web/woke/switchboard/"
+  ],
+  "price-check-retired.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
   ]
  }
 }
