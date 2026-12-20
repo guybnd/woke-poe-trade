@@ -1,0 +1,1 @@
+- Jewel searcher, Megalomaniac: a tick box on each tag group ticks every notable in it, and one by Notables ticks every notable that fits your tags (PoE 1 and PoE 2).
