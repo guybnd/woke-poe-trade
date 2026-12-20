@@ -12,7 +12,7 @@
       </w-setting-row>
     </w-setting-section>
     <w-setting-section title="Offers">
-      <w-setting-row label="Keep the offer bubble" hint="The bubble with the buyer and item. A set time counts from the last whisper or reply, and keeps the icon that long after your last offer.">
+      <w-setting-row label="Keep the offer bubble" hint="The bubble with the buyer and item, timed from the last whisper or reply. Offers you haven't looked at leave a ! on the icon.">
         <w-select v-model="bubbleSeconds" :options="BUBBLE_TIMES" class="w-64" />
       </w-setting-row>
       <w-setting-row label="Offer rows" hint="How offers look until you click one open. Clicking opens all the options either way.">
@@ -44,7 +44,7 @@ import { computed, defineComponent } from 'vue'
 import { WButton, WHotkeyCell, WSelect, WSettingRow, WSettingSection, WToggle } from '../ui'
 import { configProp } from '@/web/settings/utils'
 import { pushHostConfig } from '@/web/Config'
-import { DEFAULT_REPLIES, REPLY_LABELS } from './widget'
+import { DEFAULT_BUBBLE_SECONDS, DEFAULT_REPLIES, REPLY_LABELS } from './widget'
 import type { TradeReplies, TradeRowStyle, TradeWidget } from './widget'
 
 const REPLY_KEYS = Object.keys(DEFAULT_REPLIES) as Array<keyof TradeReplies>
@@ -76,7 +76,7 @@ export default defineComponent({
       REPLY_KEYS,
       ROW_STYLES,
       BUBBLE_TIMES,
-      bubbleSeconds: computed<string>({ get: () => String(w().bubbleSeconds ?? 0), set: (v) => { w().bubbleSeconds = Number(v) } }),
+      bubbleSeconds: computed<string>({ get: () => String(w().bubbleSeconds ?? DEFAULT_BUBBLE_SECONDS), set: (v) => { w().bubbleSeconds = Number(v) } }),
       rowStyle: computed<TradeRowStyle>({ get: () => w().rowStyle ?? 'hover', set: (v) => { w().rowStyle = v } }),
       REPLY_LABELS,
       DEFAULT_REPLIES,
