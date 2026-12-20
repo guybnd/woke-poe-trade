@@ -344,7 +344,8 @@ export interface EssenceGrid {
 // something (not "T1" on every row, as on jewels), as wide as the widest
 // label; the odds only when some row has a number. Every list checks its own rows.
 export interface ListLayout { caret: boolean, tier: boolean, tierCh: number, odds: boolean }
-export const tierLabel = (r: ModRow) => r.state === 'special' ? '' : r.state === 'on' ? (r.badge.replace(/^On item /, '') || 'On item') : (r.range || r.badge)
+// A special row shows its essence's icon; without one, its word (Essence, Alloy).
+export const tierLabel = (r: ModRow) => r.state === 'special' ? (r.mod ? '' : r.range || r.badge) : r.state === 'on' ? (r.badge.replace(/^On item /, '') || 'On item') : (r.range || r.badge)
 export function listLayout (rows: readonly ModRow[]): ListLayout {
   const labels = rows.map(tierLabel)
   const special = rows.some(r => r.state === 'special')

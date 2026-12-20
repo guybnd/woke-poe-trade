@@ -1545,7 +1545,8 @@ const takesEssence = (e: EssenceMod) => {
 // search and, while a currency is held, its focus narrow it.
 const lists = computed(() => ({ prefix: listFor(prefixRows.value, 'prefix'), suffix: listFor(suffixRows.value, 'suffix') }))
 const listOf = (side: Gen) => lists.value[side]
-const layouts = computed(() => ({ prefix: listLayout(lists.value.prefix), suffix: listLayout(lists.value.suffix) }))
+// From the side's whole list, so columns don't come and go while searching or filtering.
+const layouts = computed(() => ({ prefix: listLayout(prefixRows.value), suffix: listLayout(suffixRows.value) }))
 function listFor (rows: ModRow[], side: Gen): ModRow[] {
   return rows
     .filter(r => (filter.value === 'all' || r.state === filter.value) && matches(r.text) && inFocus(`m|${side}|${r.state}`))
