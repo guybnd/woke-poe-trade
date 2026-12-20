@@ -1,0 +1,1 @@
+- League mechanics tools look tidier: the mechanic rail shows each mechanic's art, price lists tag the best and next rows instead of a "Best:" box, Betrayal shows full division names, and Scrying, Essence scan, Soul cores, Wickerman, Harvest swap, Valdo maps and the vault card trade their explaining sentences for chips, icons and (i) marks.

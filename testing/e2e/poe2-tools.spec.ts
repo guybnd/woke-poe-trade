@@ -264,7 +264,7 @@ test('Megalomaniac: a PoE 2 notable searches the PoE 2 trade site by its Allocat
   await expect.poll(opened).toHaveLength(1)
   const url = new URL((await opened())[0])
   expect(url.pathname).toBe(`/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
-  expect(decodeURIComponent(url.search)).toContain('stat_2954116742')
+  expect(decodeURIComponent(url.search)).toContain('enchant.stat_2954116742')
   await overlay.snap('poe2 megalomaniac')
 })
 

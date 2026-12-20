@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { findQuestItem, questCard, questItemLookup, questItemName, questTable } from '@/web/woke/quest-items/quest-items'
+import { findQuestItem, loadQuestItems, questCard, questItemLookup, questItemName, questTable, questView } from '@/web/woke/quest-items/quest-items'
 import type { QuestItemsFile } from '@/web/woke/quest-items/quest-items'
 import { actFromId, buildQuestItems, gameText, wikiText } from '../../scripts/build-quest-items.mjs'
 
@@ -128,5 +128,50 @@ describe('build-quest-items helpers', () => {
       keep: () => true
     })
     expect(items).toEqual([{ name: 'Book', does: 'Grants a point', art: '/a.png', ways: [{ act: 'Act 1', from: 'Drops from X.' }, { act: 'Act 2', from: 'Drops from Y.' }] }])
+  })
+})
+
+// The price check on a quest item: grey lines while the file loads, a real
+// error with Try again when the read fails, never "no notes" for a failed read.
+describe('quest item price check view', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('loading, then the card, in both games', () => {
+    expect(questView(null, false, 'Baleful Gem')).toBe('loading')
+    expect(questView(poe1, false, 'Baleful Gem')).toBe('card')
+    expect(questView(null, false, 'Sacrificial Heart')).toBe('loading')
+    expect(questView(poe2, false, 'Sacrificial Heart')).toBe('card')
+  })
+  it('a failed read is an error, not "no notes"', () => {
+    expect(questView(null, true, 'Baleful Gem')).toBe('failed')
+    expect(questView(null, true, 'Sacrificial Heart')).toBe('failed')
+  })
+  it('"No notes yet" only for a name the file (read fine) lacks', () => {
+    // Each game's file lacks the other game's campaign items.
+    expect(questView(poe1, false, 'Sacrificial Heart')).toBe('no-notes')
+    expect(questView(poe2, false, 'Baleful Gem')).toBe('no-notes')
+  })
+  it('Try again reads the file again after a failed read', async () => {
+    const body = readFileSync(publicFile('data/poe2/quest-items.json'), 'utf8')
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('nope', { status: 500 }))
+      .mockResolvedValueOnce(new Response(body, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(loadQuestItems('poe2')).rejects.toThrow(/HTTP 500/)
+    const t = await loadQuestItems('poe2')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(questView(t, false, 'Sacrificial Heart')).toBe('card')
+    // One read for every caller once it's in.
+    await loadQuestItems('poe2')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+  it('PoE 1 retries the same way', async () => {
+    const body = readFileSync(publicFile('data/quest-items.json'), 'utf8')
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('net::ERR_FAILED'))
+      .mockResolvedValueOnce(new Response(body, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(loadQuestItems('poe1')).rejects.toThrow('net::ERR_FAILED')
+    expect(questView(await loadQuestItems('poe1'), false, 'Baleful Gem')).toBe('card')
   })
 })

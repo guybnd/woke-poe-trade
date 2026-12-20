@@ -4,18 +4,26 @@
     <DockItem :menu="dockMenu" ref="dockRef" id="lab" title="Labyrinth" :show="inLab || !!openDiff" :badge="cardDiff ? labLabel(cardDiff)[0] : null"
       :wm-id="config.wmId" card-width="45rem" @open-change="cardShown = $event">
       <template #card>
-        <div class="flex justify-between w-dim text-xs" style="padding: 4px var(--w-pad);">
-          <span>{{ cardDiff ? labLabel(cardDiff) + ' Labyrinth' : 'Labyrinth' }}<template v-if="cardDiff && !labDiff && !openDiff"> · your last lab, until the first room</template></span>
-          <span title="Labs reset at midnight UTC"><i class="far fa-clock" /> resets in {{ resetIn }}</span>
+        <div class="flex justify-between items-center gap-2 w-dim text-xs" style="padding: 4px var(--w-pad);">
+          <span :class="{ [$style.lit]: lastRun }">{{ cardDiff ? labLabel(cardDiff) + ' Labyrinth' : 'Labyrinth' }}
+            <WChip v-if="lastRun" class="ml-1" title="Your last lab, until the first room" data-lab-last-run>Last run</WChip></span>
+          <span :title="resetTitle" class="whitespace-nowrap"><i class="far fa-clock" /> <span class="w-num">{{ resetIn }}</span></span>
         </div>
         <!-- In the plaza only, when layouts load there: which lab you're about to run, starting on your last. -->
         <div v-if="inPlaza && !openDiff && config.autoOpen !== false" class="flex gap-1 flex-wrap" style="padding: 0 var(--w-pad) 4px;">
           <WChip v-for="d in DIFFICULTIES" :key="d" clickable :active="cardDiff === d" @click="pickPlaza(d)">{{ labLabel(d) }}</WChip>
         </div>
         <img v-if="cardImg" :src="cardImg" :class="$style.cardImg" alt="Today's layout">
-        <WBanner v-else-if="peekError">Couldn't load the layout ({{ peekError }}). Click the icon for poelab's page.</WBanner>
+        <WBanner v-else-if="peekError" :title="`Couldn't load the layout: ${peekError}`" data-lab-failed>Couldn't load the layout
+          <template #actions>
+            <WButton size="sm" icon="fas fa-redo" @click="retryPeek">Try again</WButton>
+            <button v-if="peekDiff" class="w-icon-btn" title="Open poelab's page in your browser" @click="open(peekDiff, 'external')"><i class="fas fa-external-link-alt" /></button>
+          </template>
+        </WBanner>
         <div v-else-if="peekDiff" :class="$style.cardSkel" aria-busy="true" aria-label="Loading today's layout" />
-        <div v-else class="w-dim text-xs" style="padding: 6px var(--w-pad);">Enter Aspirants' Plaza to load the layout.</div>
+        <WEmpty v-else :art="{ src: OFFERING_ART }" data-lab-empty>
+          <WChip title="Loads when you enter">Aspirants' Plaza</WChip>
+        </WEmpty>
         <WBanner v-if="cardImg && staleOf(cardImg)" tone="warn">Today's layout isn't posted yet. This one is from {{ staleOf(cardImg) }}.</WBanner>
         <div v-if="config.notes.trim()" class="whitespace-pre-wrap w-dim text-xs" style="padding: 4px var(--w-pad);">{{ config.notes }}</div>
       </template>
@@ -23,11 +31,15 @@
     <div class="flex gap-2 min-w-0 min-h-0 items-start">
       <WPanel class="shrink-0" :title="config.wmTitle || 'Labyrinth'" icon="lab" width="14rem">
         <template #meta>
-          <span title="Labs reset at midnight UTC"><i class="far fa-clock" /> resets in <span class="w-num">{{ resetIn }}</span></span>
+          <span :title="resetTitle"><i class="far fa-clock" /> <span class="w-num">{{ resetIn }}</span></span>
         </template>
-        <WListItem v-for="d in DIFFICULTIES" :key="d" :active="openDiff === d" @select="open(d, 'overlay')">
-          <span class="w-trunc">{{ labLabel(d) }}</span>
-          <WKbd v-if="d === config.defaultDifficulty && config.hotkeyOverlay" :keys="config.hotkeyOverlay" class="ml-auto" />
+        <WListItem v-for="d in DIFFICULTIES" :key="d" :active="openDiff === d" :class="{ [$style.fits]: fitOf(d) === 'fits' }"
+          :data-lab-fit="fitOf(d) ?? undefined" :title="fitTitle(d)" @select="open(d, 'overlay')">
+          <span class="w-trunc" :class="{ 'w-faint': fitOf(d) === 'below' }">{{ labLabel(d) }}</span>
+          <span class="ml-auto flex items-center gap-2">
+            <WKbd v-if="d === config.defaultDifficulty && config.hotkeyOverlay" :keys="config.hotkeyOverlay" />
+            <span class="w-num text-xs" :class="$style.lvl" :data-fit="fitOf(d) ?? undefined">{{ LAB_AREA_LEVEL[d] }}</span>
+          </span>
           <template #actions>
             <button @click="open(d, 'external')" class="w-icon-btn" title="Open in your browser">
               <i class="fas fa-external-link-alt" />
@@ -41,13 +53,18 @@
           <WBanner tone="warn">Today's layout isn't posted yet. This one is from {{ staleDate }}.</WBanner>
         </template>
         <template #actions>
-          <button v-if="layoutImg" class="w-icon-btn mr-1" :class="{ 'w-icon-btn--on': config.fullPage }" @click="config.fullPage = !config.fullPage"
-            :title="config.fullPage ? 'Show just the layout' : 'Show poelab\'s whole page'"><i class="fas fa-globe" /></button>
+          <WSegmented v-if="layoutImg" class="mr-1" :model-value="config.fullPage ? 'page' : 'layout'" :options="viewOptions"
+            @update:model-value="config.fullPage = $event === 'page'" />
           <button @click="open(openDiff, 'external')" class="w-icon-btn" title="Open in your browser"><i class="fas fa-external-link-alt" /></button>
           <button @click="openDiff = null" class="w-icon-btn" title="Close"><i class="fas fa-times" /></button>
         </template>
-        <div v-if="showImage" class="pointer-events-auto w-full h-full overflow-auto" :class="$style.imgWrap">
-          <img :src="layoutImg!" :class="zoomed ? $style.full : $style.fit" :title="zoomed ? 'Click to fit' : 'Click to zoom'" @click="zoomed = !zoomed">
+        <div v-if="showImage" class="pointer-events-auto w-full h-full relative">
+          <div class="w-full h-full overflow-auto" :class="$style.imgWrap">
+            <img :src="layoutImg!" :class="zoomed ? $style.full : $style.fit" :title="zoomed ? 'Click to fit' : 'Click to zoom'" @click="zoomed = !zoomed">
+          </div>
+          <button type="button" class="w-chip" :class="$style.zoomChip" :title="zoomed ? 'Click to fit' : 'Click to zoom'" data-lab-zoom @click="zoomed = !zoomed">
+            <i :class="zoomed ? 'fas fa-search-minus' : 'fas fa-search-plus'" aria-hidden="true" /><span :class="$style.glyph" v-html="MOUSE_GLYPHS.click" />
+          </button>
         </div>
         <webview v-show="!showImage" ref="webviewEl" class="pointer-events-auto w-full h-full flex" width="100%" height="100%" />
       </WPanel>
@@ -69,10 +86,14 @@ import { useVisibleClock } from '../shared/visible-clock'
 import { Host, MainProcess } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { saveConfig } from '@/web/Config'
+import { AppConfig, saveConfig } from '@/web/Config'
 import { formatDuration } from '../ui/format'
-import { WPanel, WKbd, WListItem, WBanner, WChip } from '../ui'
-import { DEFAULT_LAB_URLS, DIFFICULTIES, FIND_LAYOUT_JS, isPlazaArea, labDifficultyOf, labLabel, msUntilLabReset, parseHotkeyTarget, staleLayoutDate } from './lab'
+import { WPanel, WKbd, WListItem, WBanner, WButton, WChip, WEmpty, WSegmented } from '../ui'
+import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
+import { appIconUrl } from '../ui/app-icon'
+import { CAMPAIGN_TYPE } from '../campaign/widget'
+import type { CampaignWidget } from '../campaign/widget'
+import { DEFAULT_LAB_URLS, DIFFICULTIES, FIND_LAYOUT_JS, LAB_AREA_LEVEL, isPlazaArea, labDifficultyOf, labFit, labLabel, msUntilLabReset, parseHotkeyTarget, staleLayoutDate } from './lab'
 import { useZone } from '../shared/zone'
 import { hostRequest } from '../shared/host'
 import DockItem from '../dock/DockItem.vue'
@@ -191,6 +212,33 @@ useVisibleClock(() => props.config, () => { now.value = Date.now() }, 30 * 1000)
 const cardShown = shallowRef(false)
 const stopCardClock = tickWhile(() => cardShown.value, () => { now.value = Date.now() }, 30 * 1000)
 const resetIn = computed(() => formatDuration(msUntilLabReset(now.value)))
+const resetTitle = computed(() => `Resets in ${resetIn.value} (labs reset at midnight UTC)`)
+
+// The card's empty state: the lab's offering, and the plaza where it loads.
+const OFFERING_ART = appIconUrl('offering-to-the-goddess')
+// In the plaza, the layout shown is your last lab's until the first room says which.
+const lastRun = computed(() => !!cardDiff.value && !labDiff.value && !openDiff.value)
+function retryPeek () {
+  const d = peekDiff.value ?? cardDiff.value
+  if (d) loadPeek(d, false)
+}
+
+const viewOptions = [
+  { value: 'layout', label: 'Layout', title: 'Show just the layout' },
+  { value: 'page', label: 'poelab page', title: "Show poelab's whole page" }
+]
+
+// The followed character's level, from the Campaign tool (PoE 1: the lab is PoE 1 only).
+const charLevel = computed(() => AppConfig<CampaignWidget>(CAMPAIGN_TYPE)?.state?.level ?? null)
+function fitOf (d: LabDifficulty) { return labFit(d, charLevel.value) }
+function fitTitle (d: LabDifficulty): string {
+  const lvl = `Area level ${LAB_AREA_LEVEL[d]}`
+  const fit = fitOf(d)
+  if (fit === 'fits') return `${lvl}: the lab for your level ${charLevel.value}`
+  if (fit === 'above') return `${lvl}: above your level ${charLevel.value}`
+  if (fit === 'below') return `${lvl}: below your level ${charLevel.value}`
+  return lvl
+}
 
 function urlFor (d: LabDifficulty): string {
   const url = (props.config.urls?.[d] ?? '').trim() || DEFAULT_LAB_URLS[d]
@@ -300,6 +348,15 @@ const dockMenu = computed<DockMenuAction[]>(() => labDiff.value
 }
 @keyframes labShimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .cardSkel { animation: none; } }
+
+.zoomChip { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; }
+.glyph { display: inline-flex; }
+.lit { color: var(--w-fg); }
+.fits { box-shadow: inset 2px 0 0 var(--w-accent); }
+.fits .lvl, .lvl[data-fit="fits"] { color: var(--w-fg); }
+.lvl { color: var(--w-dim); }
+.lvl[data-fit="below"] { color: var(--w-faint); }
+.lvl[data-fit="above"] { color: var(--w-down); }
 
 .fit { max-width: 100%; max-height: 100%; margin: auto; display: block; cursor: zoom-in; }
 .full { max-width: none; cursor: zoom-out; }

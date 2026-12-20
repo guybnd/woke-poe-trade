@@ -2,11 +2,16 @@
   <ui-popover v-if="cand" trigger="click" placement="bottom-end" boundary="#price-window">
     <template #target>
       <button type="button" :class="[$style.marker, { [$style.dim]: !swap!.cheap(cand), [$style.on]: running }]"
-        :title="`Can be swapped: ${cand.family.label}`">⇄</button>
+        :aria-label="swapCraftName(cand.family)" data-woke-swap-marker
+        :title="`${swapCraftName(cand.family)}: ${swapWhat(cand.family)}`">
+        <svg :class="$style.icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+          <path d="M1 4h9M7.5 1.5 10 4 7.5 6.5M11 8H2M4.5 5.5 2 8l2.5 2.5" />
+        </svg>
+      </button>
     </template>
     <template #content>
       <div :class="$style.card">
-        <div :class="$style.head">{{ cand.family.random ? "Genteel's Ducat" : 'Harvest swap' }} · {{ cand.family.label }}</div>
+        <div :class="$style.head">{{ swapCraftName(cand.family) }} · {{ swapWhat(cand.family) }}</div>
         <div :class="$style.rows">
           <div v-for="t of cand.targets" :key="t" :class="$style.row">
             <span>{{ KEY_LABEL[cand.from] }} → {{ KEY_LABEL[t] }}</span>
@@ -35,10 +40,10 @@ import UiPopover from '@/web/ui/Popover.vue'
 import { WChip } from '../ui'
 import { formatPrice } from '../ui/format'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { KEY_LABEL, swapCostText } from './families'
+import { KEY_LABEL, swapCostText, swapCraftName, swapWhat } from './families'
 import { useSwap } from './useSwap'
 
-// The ⇄ next to a mod a swap can change. Its buttons pick what that mod is
+// The drawn swap icon next to a mod a swap can change. Its buttons pick what that mod is
 // searched as; nothing searches until one is pressed.
 const props = defineProps<{ filter: StatFilter }>()
 const swap = useSwap()
@@ -60,14 +65,17 @@ function costText (to: string): string {
 <style module>
 .marker {
   align-self: center;
-  font-size: var(--w-fs-sm);
-  line-height: calc(16px * var(--w-text-scale, 1));
-  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(16px * var(--w-text-scale, 1));
+  padding: 0 4px;
+  border: 1px solid var(--w-frame);
   border-radius: var(--w-r-sm);
   background: var(--w-accent-soft);
   color: var(--w-accent);
-  white-space: nowrap;
 }
+.icon { width: calc(11px * var(--w-text-scale, 1)); height: calc(11px * var(--w-text-scale, 1)); }
 .marker:hover { filter: brightness(1.2); }
 .dim { background: var(--w-panel-3); color: var(--w-faint); }
 .on { outline: 1px solid var(--w-accent); }

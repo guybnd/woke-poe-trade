@@ -20,7 +20,7 @@ test('the Pseudo chip splits a total into its mods and folds them back', async (
   await expect(fireRow).toHaveCount(1)
   await expect(panel.getByRole('button', { name: /^\+?46% to Lightning Resistance$/ })).toHaveCount(1)
   // Fire and Lightning can now be swapped, each to Cold (the other is on the ring).
-  await expect(panel.getByRole('button', { name: '⇄' })).toHaveCount(2)
+  await expect(panel.locator('[data-woke-swap-marker]')).toHaveCount(2)
   await overlay.snap('pseudo-split-open')
 
   // Right-click offers the row's actions, including the swap.

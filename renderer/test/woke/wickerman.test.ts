@@ -8,7 +8,7 @@ import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 vi.mock('@/web/woke/app/live-data', () => ({ dataFileUrl: (f: string) => f, onSharedDataChange: () => () => {} }))
 
 /* eslint-disable import-x/first */
-import { heldTier, otherTierText, pickPriceRow, searchViscera, tierItemName, visceraByName, visceraHere, visceraInZone, visceraItemText } from '@/web/woke/wickerman/viscera'
+import { heldTier, otherTierText, pickPriceRow, searchViscera, tierItemName, visceraByName, visceraHere, visceraInZone, visceraItemText, wickermanIconShows } from '@/web/woke/wickerman/viscera'
 import type { Viscera, VisceraTable } from '@/web/woke/wickerman/viscera'
 import { ModifierType } from '@/parser/modifiers'
 import { visceraLookup } from '@/web/woke/search/lookups/viscera'
@@ -228,6 +228,14 @@ describe('zone you stand in', () => {
   it('finds nothing in a zone without a Viscera boss', () => {
     expect(visceraHere(TABLE, 'Tower', null)).toEqual([])
     expect(visceraHere(TABLE, '', null)).toEqual([])
+  })
+
+  it('shows the dock icon only where a boss drops a Viscera, not in every map', () => {
+    expect(wickermanIconShows(visceraHere(TABLE, 'Tropical Island', null))).toBe(true)
+    expect(wickermanIconShows(visceraHere(TABLE, 'The Lower Prison', 1))).toBe(true)
+    // A map the drop list doesn't name: no icon (it used to show, saying none is known).
+    expect(wickermanIconShows(visceraHere(TABLE, 'Scriptorium', null))).toBe(false)
+    expect(wickermanIconShows(visceraHere(TABLE, '', null))).toBe(false)
   })
 })
 

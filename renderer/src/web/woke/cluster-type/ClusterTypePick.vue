@@ -175,6 +175,6 @@ function onKey (e: KeyboardEvent) {
 .w-ctp-foot {
   display: flex; align-items: center; gap: 12px; padding: 3px 8px;
   border-top: 1px solid var(--w-line);
-  font-size: .8em; color: var(--w-dim);
+  font-size: var(--w-fs-xs); color: var(--w-dim);
 }
 </style>

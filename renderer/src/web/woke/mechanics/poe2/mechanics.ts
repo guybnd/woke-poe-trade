@@ -28,6 +28,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Conquerors',
     short: 'CNQ',
     icon: 'fas fa-chess-rook',
+    art: 'Sanguine Iron',
     groups: [
       { label: 'Forgemark metals, hides and gold', match: /^(Crimson|Sanguine|Sovereign) Iron$|^Sanguar (Resin|Thread|Oil)$|^(Scarlet|Incurable|Undying) Hide$|^(Vermilion|Auric|Eternal) Gold$|^Raw Bloodstone$/, limit: 16 },
       { label: 'Bloodvials', match: /^Bloodvial of / },
@@ -45,6 +46,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Breach',
     short: 'BRC',
     icon: 'fas fa-hand-paper',
+    art: 'Breach Splinter',
     groups: [
       { label: 'Catalysts', match: /^(Refined )?(Adaptive|Carapace|Chayula's|Esh's|Flesh|Necrotic|Neural|Reaver|Sibilant|Skittering|Tul's|Uul-Netol's|Xoph's) Catalyst$/, limit: 16 },
       { label: 'Wombgifts', match: /^(Banded|Lavish|Ornate|Revelatory|Signet) Wombgift$/ },
@@ -61,6 +63,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Delirium',
     short: 'DLR',
     icon: 'fas fa-cloud',
+    art: 'Simulacrum Splinter',
     groups: [
       { label: 'Liquid emotions', match: /^(Ancient )?((Diluted|Concentrated|Potent) )?Liquid (Ire|Guilt|Greed|Paranoia|Envy|Disgust|Despair|Fear|Suffering|Isolation|Contempt|Ferocity|Melancholy)$/, limit: 16 },
       { label: 'Simulacrum and keys', match: /^Simulacrum( Splinter)?$|^Raven's Reflection$|^Tangmazu's Reliquary Key$/ }
@@ -76,6 +79,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Ritual',
     short: 'RTL',
     icon: 'fas fa-skull',
+    art: 'Petition Splinter',
     groups: [
       { label: 'Omens', match: /^Omen of /, limit: 16 },
       { label: 'The King in the Mists', match: /^An Audience with the King$|^Head of the King$|^Call of the Shadows$|^Petition Splinter$|^Ritualistic Reliquary Key$/ }
@@ -91,6 +95,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Expedition',
     short: 'EXP',
     icon: 'fas fa-compass',
+    art: 'Exotic Coinage',
     groups: [
       { label: 'Logbooks and sagas', match: /^Expedition Logbook$|^(Aldur|Medved|Olroth|Uhtred|Vorana)'s Saga$/ },
       { label: 'Verisium and crests', match: /^((Exceptional|Corrupted|Founders|Mutated|Liquid) )?Verisium$|^(Medved|Vorana|Uhtred|Olroth)'s Crest of the (Circle|Scythe|Chalice|Sun)$/, limit: 12 },
@@ -108,6 +113,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Abyss',
     short: 'ABY',
     icon: 'fas fa-dungeon',
+    art: 'Gnawed Jawbone',
     groups: [
       // The game's own Abyss omens (OmenOnAbyss* and OmenOnAnnulRemoveAbyssMod
       // in BaseItemTypes, patch 1.0.0.2); poe.ninja files them under Ritual.
@@ -131,6 +137,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Trials',
     short: 'TRL',
     icon: 'fas fa-dungeon',
+    art: 'Inscribed Ultimatum',
     groups: [
       { label: 'Trial of Chaos', match: /^(Cowardly|Deadly|Victorious) Fate$|^Inscribed Ultimatum$|^The Trialmaster's Reliquary Key$/ },
       // Azmeri and Twilight keys aren't trial rewards (the Azmeri spirits; a
@@ -152,6 +159,7 @@ export const POE2_MECHANICS: Mechanic[] = [
     label: 'Citadels',
     short: 'CIT',
     icon: 'fas fa-chess-rook',
+    art: 'Origin Core',
     groups: [
       { label: 'Origin fragments', match: /^Origin (Core|Cradle|Spark)$/ },
       { label: 'Burning Monolith', match: /^(Ancient|Faded|Weathered) Crisis Fragment$|^(Primary|Secondary|Tertiary) Calamity Fragment$/ },

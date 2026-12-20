@@ -31,7 +31,7 @@ function listing (i: number) {
   }
 }
 
-async function fakeTrade (page: Page, total = 17, make = listing) {
+async function fakeTrade (page: Page, total = 17, make = listing, answers: Array<{ status?: number, headers?: Record<string, string>, body: unknown }> = []) {
   const whispers: Array<{ token: string }> = []
   await page.route('**/api/trade/search/**', route => route.fulfill({
     contentType: 'application/json',
@@ -48,7 +48,8 @@ async function fakeTrade (page: Page, total = 17, make = listing) {
   })
   await page.route('**/api/trade/whisper', (route) => {
     whispers.push(JSON.parse(route.request().postData() ?? '{}'))
-    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
+    const answer = answers.shift() ?? { body: { success: true } }
+    return route.fulfill({ contentType: 'application/json', status: answer.status ?? 200, headers: answer.headers, body: JSON.stringify(answer.body) })
   })
   return whispers
 }
@@ -96,7 +97,9 @@ test('hovering a buyout row slides its door out to "Travel" without moving anyth
   // Clicking the slid-out label travels.
   await bulkRow.locator('.w-pc-price').hover()
   await label.click()
-  await expect(bulkRow.locator('.w-pc-travel-note')).toHaveText('Travelling…')
+  // The door shows the trip (a green tick); the Listed time stays.
+  await expect(door).toHaveAttribute('data-travel-door', 'ok')
+  await expect(bulkRow.locator('[data-seller-hover]')).toBeVisible()
   expect(whispers).toHaveLength(1)
   // It sent the ×13 row's own pass (one of r4..r16).
   const n = JSON.parse(Buffer.from(whispers[0].token.split('.')[1], 'base64url').toString()).n
@@ -126,5 +129,39 @@ test('with no count column, the slid-out door leaves the Corrupted tag clear', a
   expect(await tag.boundingBox()).toEqual(before)
   const face = await row.locator('.w-pc-travel-face').boundingBox()
   expect(face!.x + face!.width).toBeLessThanOrEqual(before!.x)
+  expect(overlay.errors).toEqual([])
+})
+
+// In demand and a rate limit show on the door (amber "!", then the seconds
+// left), never in the Listed cell, and the door keeps its box (PoE 1 trade).
+test('in demand and a rate limit show on the door, the Listed time stays', async ({ overlay }) => {
+  await fakeTrade(overlay.page, 3, i => ({
+    ...listing(i),
+    listing: { ...listing(i).listing, fee: 1, hideout_token: token(i), account: { name: `solo${i}`, lastCharacterName: `solo${i}c` } }
+  }), [{ body: { success: false } }, { status: 429, headers: { 'retry-after': '30' }, body: {} }])
+  await overlay.boot()
+  await overlay.copyItem('items/rare-body-armour-es.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').first()
+  const door = row.locator('.w-pc-travel')
+  await expect(door).toHaveAttribute('data-travel-door', 'idle')
+  const before = await door.boundingBox()
+  const listed = await row.locator('[data-seller-hover]').innerText()
+
+  await door.click()
+  await expect(door).toHaveAttribute('data-travel-door', 'warn')
+  await expect(door).toHaveAttribute('title', /others are buying/)
+  await expect(door.locator('.w-pc-travel-mark')).toHaveText('!')
+  expect(await door.boundingBox()).toEqual(before)
+
+  await door.click()
+  await expect(door).toHaveAttribute('data-travel-door', 'wait')
+  await expect(door).toHaveAttribute('title', /Rate limited/)
+  const left = Number(await door.locator('[data-travel-count]').innerText())
+  expect(left).toBeGreaterThan(25)
+  expect(left).toBeLessThanOrEqual(30)
+  expect(await door.boundingBox()).toEqual(before)
+  await expect(row.locator('[data-seller-hover]')).toHaveText(listed)
   expect(overlay.errors).toEqual([])
 })

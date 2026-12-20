@@ -17,10 +17,16 @@ import { tradeApiPath } from '@/web/price-check/trade/poe2-trade'
 
 export type TravelState =
   | { kind: 'sending' }
-  | { kind: 'travelling' }
+  // `at`: when the site said yes; the door shows a tick for TICK_MS after it.
+  | { kind: 'travelling', at: number }
   | { kind: 'in-demand' }
   | { kind: 'expired' }
+  // 429: `until` is when the site's Retry-After runs out (null: it gave none).
+  | { kind: 'limited', until: number | null }
   | { kind: 'failed', reason: string }
+
+// How long the door shows its green tick after the site said yes.
+export const TICK_MS = 5000
 
 // Seconds of margin before `exp`: the click, the request and a clock a little
 // off from the site's.
@@ -57,32 +63,35 @@ export type WhisperReply = { success?: boolean, error?: { code?: number, message
 
 // What a reply means. `status` is the HTTP status, `body` the parsed JSON (or
 // null when it wasn't JSON).
-export function readReply (status: number, body: WhisperReply | null, retryAfterS: number | null): TravelState {
+export function readReply (status: number, body: WhisperReply | null, retryAfterS: number | null, now = Date.now()): TravelState {
   if (body?.error) {
     const msg = body.error.message?.trim()
     return { kind: 'failed', reason: msg || `Trade site error ${body.error.code ?? status}` }
   }
   if (status === 429) {
-    return { kind: 'failed', reason: retryAfterS ? `Too many requests: wait ${retryAfterS}s` : 'Too many requests: wait a moment' }
+    return { kind: 'limited', until: retryAfterS ? now + retryAfterS * 1000 : null }
   }
   if (status < 200 || status >= 300) return { kind: 'failed', reason: `Trade site answered ${status}` }
-  if (body?.success === true) return { kind: 'travelling' }
+  if (body?.success === true) return { kind: 'travelling', at: now }
   if (body?.success === false) return { kind: 'in-demand' }
   return { kind: 'failed', reason: 'Unexpected answer from the trade site' }
 }
 
 // One request per call. A second click on an in-demand row sends continue.
-// Once the site has said yes, further clicks send nothing.
+// While the door shows its tick (the site said yes), further clicks send nothing;
+// after it the door is a door again and a click travels again.
 export async function travelToHideout (token: string): Promise<void> {
   const prev = travelStates.get(token)
-  if (prev?.kind === 'sending' || prev?.kind === 'travelling') return
+  if (prev?.kind === 'sending' || (prev?.kind === 'travelling' && Date.now() < prev.at + TICK_MS)) return
+  // Rate limited: another request now would only make the wait longer.
+  if (prev?.kind === 'limited' && prev.until != null && Date.now() < prev.until) return
   if (tokenExpired(token)) {
-    travelStates.set(token, { kind: 'expired' })
+    setState(token, { kind: 'expired' })
     return
   }
   const body: { token: string, continue?: boolean } = { token }
   if (prev?.kind === 'in-demand') body.continue = true
-  travelStates.set(token, { kind: 'sending' })
+  setState(token, { kind: 'sending' })
   try {
     const res = await Host.proxy(`${getTradeEndpoint()}${tradeApiPath('whisper')}`, {
       method: 'POST',
@@ -96,9 +105,9 @@ export async function travelToHideout (token: string): Promise<void> {
     let json: WhisperReply | null = null
     try { json = await res.json() as WhisperReply } catch { json = null }
     const retry = Number(res.headers.get('retry-after'))
-    travelStates.set(token, readReply(res.status, json, Number.isFinite(retry) && retry > 0 ? retry : null))
+    setState(token, readReply(res.status, json, Number.isFinite(retry) && retry > 0 ? retry : null))
   } catch (e) {
-    travelStates.set(token, { kind: 'failed', reason: e instanceof Error && e.message ? e.message : 'No answer from the trade site' })
+    setState(token, { kind: 'failed', reason: e instanceof Error && e.message ? e.message : 'No answer from the trade site' })
   }
 }
 
@@ -139,14 +148,102 @@ export async function signInForTravel (): Promise<'signed-in' | 'already' | 'no'
   }
 }
 
-// The short line shown in the row's age cell, and its hover text.
-export function travelNote (s: TravelState | undefined): { text: string, title: string, tone: 'ok' | 'warn' } | null {
-  switch (s?.kind) {
-    case 'sending': return { text: 'Sending…', title: 'Asking the trade site', tone: 'ok' }
-    case 'travelling': return { text: 'Travelling…', title: 'The trade site accepted it: the game loads the hideout', tone: 'ok' }
-    case 'in-demand': return { text: 'In demand: click again', title: 'Others are buying this item too. Click the door again to go anyway.', tone: 'warn' }
-    case 'expired': return { text: 'Too old: search again', title: 'The travel pass lasts about 5 minutes after the search. Nothing was sent.', tone: 'warn' }
-    case 'failed': return { text: s.reason, title: s.reason, tone: 'warn' }
-    default: return null
+// ---- the door: the trip's state shows on the door itself ----
+// The row's Listed cell always keeps its time (Guy's picks H1 B, H2 A, H3 A,
+// 2026-12-20). The door keeps one box in every state, so nothing moves.
+
+export type DoorLook = 'idle' | 'dim' | 'busy' | 'ok' | 'warn' | 'wait' | 'bad'
+
+export interface TravelDoor {
+  look: DoorLook
+  // Font Awesome classes for the face; none when the door shows `count`.
+  icon?: string
+  // A small mark in the door's corner.
+  mark?: '!'
+  // Seconds left of a rate limit, shown in place of the icon.
+  count?: number
+  // The word the door slides out on row hover.
+  label: string
+  title: string
+}
+
+const DOOR = 'fas fa-door-open'
+
+/** The door for a listing's pass and its trip state at `now`. */
+export function travelDoor (s: TravelState | undefined, token: string, now = Date.now()): TravelDoor {
+  if (s?.kind === 'sending') return { look: 'busy', icon: 'fas fa-circle-notch fa-spin', label: 'Sending', title: 'Asking the trade site' }
+  if (s?.kind === 'travelling' && now < s.at + TICK_MS) {
+    return { look: 'ok', icon: 'fas fa-check', label: 'Sent', title: 'The trade site accepted it: the game loads the hideout' }
   }
+  if (s?.kind === 'limited' && s.until != null && now < s.until) {
+    const left = Math.ceil((s.until - now) / 1000)
+    return { look: 'wait', count: left, label: 'Wait', title: `Rate limited: too many requests to the trade site. Wait ${left}s.` }
+  }
+  // The pass is too old (or the click found out): dim, until a new search.
+  if (s?.kind === 'expired' || tokenExpired(token, now)) {
+    return { look: 'dim', icon: DOOR, label: 'Travel', title: 'Search again to travel: the travel pass lasts about 5 minutes after the search' }
+  }
+  switch (s?.kind) {
+    case 'in-demand': return { look: 'warn', icon: DOOR, mark: '!', label: 'Again', title: 'In demand: others are buying this item too. Click again to go anyway.' }
+    // No Retry-After: an hourglass (a click asks again). A countdown that ran out: a door again.
+    case 'limited': if (s.until == null) return { look: 'wait', icon: 'fas fa-hourglass-half', label: 'Wait', title: 'Rate limited: too many requests to the trade site. Wait a moment.' }
+      break
+    case 'failed': return { look: 'bad', icon: DOOR, mark: '!', label: 'Travel', title: `Couldn't travel: ${s.reason}. Click to try again.` }
+    case 'travelling': return { look: 'idle', icon: DOOR, label: 'Travel', title: 'Sent: the trade site accepted it. Click to travel there again.' }
+  }
+  return { look: 'idle', icon: DOOR, label: 'Travel', title: "Travel to the seller's hideout" }
+}
+
+// ---- the clock the doors read ----
+// Ticks only when a door changes: a pass running out, the tick's 5 s ending,
+// and each second of a rate limit countdown. Nothing ticks while nothing waits.
+
+export const travelNow = shallowRef(Date.now())
+// Passes on screen, by token: their doors dim when they run out.
+const passes = new Set<string>()
+// Tokens of the listings on screen now (the last list shown).
+let shown = new Set<string>()
+let tick: ReturnType<typeof setTimeout> | undefined
+
+function passEnd (token: string): number | null {
+  const exp = tokenExpiry(token)
+  return exp == null ? null : exp - EXP_MARGIN_S * 1000
+}
+
+/** The next moment a door changes after `now`, or null. */
+export function nextDoorChange (states: Iterable<TravelState>, tokens: Iterable<string>, now: number): number | null {
+  let at = Infinity
+  const list = [...tokens]
+  for (const s of states) {
+    if (s.kind === 'travelling' && s.at + TICK_MS > now) at = Math.min(at, s.at + TICK_MS)
+    if (s.kind === 'limited' && s.until != null && s.until > now) at = Math.min(at, now + ((s.until - now) % 1000 || 1000))
+  }
+  for (const t of list) {
+    const end = passEnd(t)
+    if (end != null && end > now) at = Math.min(at, end + 1)
+  }
+  return Number.isFinite(at) ? at : null
+}
+
+function runClock () {
+  clearTimeout(tick)
+  const now = Date.now()
+  travelNow.value = now
+  for (const t of passes) { const end = passEnd(t); if (end == null || end <= now) passes.delete(t) }
+  // Only doors on screen count down: a closed window's long wait ticks nothing.
+  const at = nextDoorChange([...shown].map(t => travelStates.get(t)).filter((x): x is TravelState => x != null), passes, now)
+  tick = at == null ? undefined : setTimeout(runClock, Math.max(at - now, 16))
+}
+
+function setState (token: string, s: TravelState) {
+  travelStates.set(token, s)
+  runClock()
+}
+
+/** The passes a list shows: their doors dim on time once each runs out. */
+export function watchTravelPasses (tokens: Iterable<string | undefined>) {
+  shown = new Set([...tokens].filter((t): t is string => !!t))
+  passes.clear()
+  for (const t of shown) passes.add(t)
+  runClock()
 }

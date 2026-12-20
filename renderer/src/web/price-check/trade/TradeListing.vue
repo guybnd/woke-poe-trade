@@ -184,11 +184,11 @@
                     <img :class="$style.stashIcon" src="/images/stash.png">
                     <i v-if="!row.lead.hasNote" class="fas fa-question" />
                   </span>
+                  <!-- woke: the trip's state shows on the door itself (spinner, tick, amber "!", a rate
+                       limit's seconds, dim once the pass is too old); the Listed time never changes. -->
                   <button v-else-if="row.lead.hideoutToken && !row.lead.isMine" type="button" class="w-pc-travel"
-                    :class="{ 'w-pc-travel-on': !!travelState(row.lead.hideoutToken) }"
-                    :disabled="travelState(row.lead.hideoutToken)?.kind === 'sending'"
-                    title="Travel to the seller's hideout" aria-label="Travel to the seller's hideout"
-                    @click.stop="travel(row.lead)"><span class="w-pc-travel-face"><i class="fas fa-door-open" /><span class="w-pc-travel-label">Travel</span></span></button>
+                    v-bind="doorAttrs(row.lead.hideoutToken)"
+                    @click.stop="travel(row.lead)"><span class="w-pc-travel-face"><i v-if="door(row.lead.hideoutToken).icon" :class="door(row.lead.hideoutToken).icon" /><span v-else class="w-pc-travel-count" data-travel-count>{{ door(row.lead.hideoutToken).count }}</span><span class="w-pc-travel-label">{{ door(row.lead.hideoutToken).label }}</span></span><span v-if="door(row.lead.hideoutToken).mark" class="w-pc-travel-mark" aria-hidden="true">{{ door(row.lead.hideoutToken).mark }}</span></button>
                   <!-- woke: signed out, the site sends no travel pass: a dim door that opens sign-in, then searches again. -->
                   <button v-else-if="needsSignIn && !row.lead.isMine" type="button" class="w-pc-travel w-pc-travel-signin"
                     :class="{ 'w-pc-travel-on': signingIn }" :disabled="signingIn" data-travel-sign-in
@@ -229,10 +229,7 @@
               <!-- woke: a seller with several rows gets a colour edge and their row count, always on. -->
               <td class="px-2 w-pc-age w-pc-age-seller" :class="[row.tone && `w-pc-age-${row.tone}`, { 'w-pc-seller-mark': !!sellerColour(row.lead) }]">
                 <span v-if="!showSeller && row.lead.isMine" class="w-pc-you mr-1">{{ t('You') }}</span>
-                <span v-if="travelNote(travelState(row.lead.hideoutToken))" class="w-pc-travel-note"
-                  :class="{ 'w-pc-travel-warn': travelNote(travelState(row.lead.hideoutToken))!.tone === 'warn' }"
-                  :title="travelNote(travelState(row.lead.hideoutToken))!.title">{{ travelNote(travelState(row.lead.hideoutToken))!.text }}</span>
-                <span v-else class="w-pc-age-inner" data-seller-hover
+                <span class="w-pc-age-inner" data-seller-hover
                   @mouseenter="enterSeller(row.lead)"
                   @mouseleave="leaveSeller($event, row)">
                   <!-- woke: a lit seller's name sits left of the time, so the time stays readable (Guy, Dec 13). -->
@@ -346,7 +343,7 @@ import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
-import { travelState, travelToHideout, travelNote, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
+import { travelState, travelToHideout, travelDoor, travelNow, watchTravelPasses, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
 import { personalOn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
@@ -872,6 +869,21 @@ export default defineComponent({
     // "Travel", over the count beside it. The cell keeps room for that, so it
     // never spills into the next column.
     const anyTravel = computed(() => needsSignIn.value || groupedResults.value.some(r => r.hasFee && r.hideoutToken && !r.isMine))
+    // The doors read the trip state and the clock (travel.ts ticks it only when a door changes).
+    const door = (token: string) => travelDoor(travelState(token), token, travelNow.value)
+    function doorAttrs (token: string) {
+      const d = door(token)
+      return {
+        'class': `w-pc-travel-${d.look}`,
+        'disabled': d.look === 'busy' || (d.look === 'wait' && d.count != null),
+        'title': d.title,
+        'aria-label': d.title,
+        'data-travel-door': d.look
+      }
+    }
+    // Each listed pass dims its door on time once it runs out (about 5 minutes after the search).
+    watch(groupedResults, rows => { watchTravelPasses(rows.map(r => r.hideoutToken)) }, { immediate: true })
+    onUnmounted(() => { watchTravelPasses([]) })
     // A tag or stash icon in the count column leaves less room, so check every listing.
     const otherColumnsWidth = computed(() => {
       const listings = groupedResults.value
@@ -1295,8 +1307,8 @@ export default defineComponent({
       rowTitle,
       showRowTip,
       hideTip,
-      travelState,
-      travelNote,
+      door,
+      doorAttrs,
       travel: (listing: PricingResult) => { if (listing.hideoutToken) travelToHideout(listing.hideoutToken).catch(() => {}) },
       openItemMenu,
       pobMenuRef,

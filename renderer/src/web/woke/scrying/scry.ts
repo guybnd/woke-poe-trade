@@ -70,6 +70,30 @@ export function fromValue (data: CardDropData, fromMap: string | null, price: (c
   return fromMap ? valuePerCardDrop(data, fromMap, price) : 0
 }
 
+// What your map's own cards make per run, the baseline every gain is against:
+// 0 when not set, null when set but none of its cards has a price.
+export function baselinePerMap (data: CardDropData, fromMap: string | null, price: (card: string) => number | null, cardsPerMap: number): number | null {
+  const v = fromValue(data, fromMap, price)
+  return v == null ? null : Math.max(0, cardsPerMap) * v
+}
+
+// The "N cards" chip's menu: whole and half cards to 6, then bigger steps.
+// A saved number off the list (typed before the chip) stays offered.
+const CARD_STEPS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8, 10, 12, 15, 20]
+export function cardSteps (current: number): number[] {
+  return [...new Set([...CARD_STEPS, current])].filter(n => n > 0).sort((a, b) => a - b)
+}
+export function cardsLabel (n: number): string {
+  return `${n.toLocaleString('en')} ${n === 1 ? 'card' : 'cards'}`
+}
+
+// A list row's payback chip: null until the orb is priced.
+export function paybackShort (r: Pick<ScryRow, 'orb' | 'payback'>): string | null {
+  if (r.orb == null) return null
+  if (r.payback == null) return 'never'
+  return `${r.payback} ${r.payback === 1 ? 'map' : 'maps'}`
+}
+
 export function scryRows (data: CardDropData, price: (card: string) => number | null, opts: ScryOpts): ScryRow[] {
   const cardsPerMap = Math.max(0, opts.cardsPerMap)
   const base = fromValue(data, opts.fromMap, price) ?? 0

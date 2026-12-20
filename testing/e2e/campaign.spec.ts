@@ -55,12 +55,14 @@ test('nothing from the tracker on screen with the overlay open but the icon, and
   await icon.click()
   await overlay.page.mouse.move(5, 5)
   await overlay.page.waitForTimeout(500)
-  await expect(icon).toContainText('Step done')
+  await icon.getByRole('button', { name: 'Step done' }).waitFor()
   await icon.getByRole('button', { name: 'Step back' }).waitFor()
+  // The wheel and step keys show in a footer; no keys set yet offers to set them (pick C5).
+  await expect(icon.getByTestId('campaign-keys')).toContainText('Set keys')
 
   await icon.locator('span').first().click()
   await overlay.page.mouse.move(5, 5)
-  await expect(icon).not.toContainText('Step done')
+  await expect(icon.getByRole('button', { name: 'Step done' })).toHaveCount(0)
 })
 
 test('pinned values stay on the icon and go when the route sleeps; the menu opens settings', async ({ overlay, fakeApp }) => {

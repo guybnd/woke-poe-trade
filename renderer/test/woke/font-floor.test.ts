@@ -18,7 +18,13 @@ const ALLOWED: Record<string, string> = {
   'woke/ui/OverlayLayer.vue|.badge {': 'check mark on the corner of a menu row icon',
   'woke/ui/OverlayLayer.vue|.w-menu-dot)': 'dot standing in for a menu row with no icon',
   'woke/ui/OverlayLayer.vue|.switch i {': 'icon beside a menu switch state',
-  'woke/ui/OverlayLayer.vue|.hic {': 'icon beside a menu heading'
+  'woke/ui/OverlayLayer.vue|.hic {': 'icon beside a menu heading',
+  'woke/campaign/WidgetCampaign.vue|.tick {': 'check mark inside a step box',
+  'woke/campaign/WidgetCampaign.vue|.pausedChip i {': 'pause icon in the Paused chip',
+  'woke/campaign/WidgetRunTimer.vue|.crown {': 'crown icon on a gold split',
+  'woke/campaign/WidgetRunTimer.vue|.pauseMark {': 'pause icon after the run clock',
+  'woke/campaign/WidgetRunTimer.vue|.pausedChip i {': 'pause icon in the Paused chip',
+  'woke/campaign/WidgetRunTimer.vue|.playChip i {': 'play icon in the chip'
 }
 
 function files (dir: string): string[] {

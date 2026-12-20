@@ -1,0 +1,13 @@
+Item Class: Jewels
+Rarity: Unique
+Prism of Belief
+Diamond
+--------
+Item Level: 81
+--------
+{ Unique Modifier }
++3(1-3) to Level of all Shadow Extraction Skills
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
+--------
+Corrupted

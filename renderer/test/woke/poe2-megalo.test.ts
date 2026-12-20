@@ -26,9 +26,9 @@ const tagsOf = (...stats: string[]) => [...notableTags({ name: 'x', stats }, TAG
 describe('PoE 2 Megalomaniac pool', () => {
   const got = poe2NotablePool(tree.nodes, options)
 
-  it('searches "Allocates #" by its explicit trade id', () => {
-    expect(allocates.trade.ids.explicit).toEqual([ALLOCATES_STAT])
-    expect(allocatesPick(3492, 50, true)).toEqual({ statId: 'explicit.stat_2954116742', option: 3492, weight: 50, must: true })
+  it('searches "Allocates #" by its enchant trade id, as trade lists a Megalomaniac', () => {
+    expect(allocates.trade.ids.enchant).toEqual([ALLOCATES_STAT])
+    expect(allocatesPick(3492, 50, true)).toEqual({ statId: 'enchant.stat_2954116742', option: 3492, weight: 50, must: true })
   })
   it('lists the main tree notables the trade data knows, and counts the rest', () => {
     expect(got.pool.length).toBeGreaterThan(800)

@@ -1010,7 +1010,7 @@ test('on screen: Betrayal, the slots worth having', async ({ overlay }) => {
   await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
   await w.getByRole('tab', { name: /betrayal/i }).click()
   await expect(w.locator('[title="Star this slot"]').first()).toBeVisible()
-  await w.getByText('Inter', { exact: true }).click()
+  await w.getByRole('tab', { name: 'Intervention', exact: true }).click()
   for (const i of [0, 3, 7]) await w.locator('[title="Star this slot"]').nth(i).click()
   await overlay.page.mouse.move(1800, 1000)
   await saveAround(overlay, 'hl-betrayal', [w.locator('[data-w-panel]').first()], 1280)

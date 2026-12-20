@@ -13,6 +13,8 @@ import { isThin } from '../market/types'
 import type { PriceGroup } from './data'
 
 export const DIVISIONS = ['Transportation', 'Fortification', 'Research', 'Intervention'] as const
+// The where-is-he buttons: short words you can read, the full name in the tip.
+export const DIVISION_SHORT = ['Trn', 'Fort', 'Res', 'Int'] as const
 
 export const MEMBERS = [
   'Aisling', 'Cameria', 'Elreon', 'Gravicius', 'Guff', 'Haku', 'Hillock', 'It That Fled',

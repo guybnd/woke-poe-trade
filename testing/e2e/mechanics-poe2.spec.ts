@@ -5,6 +5,13 @@ import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
 import { enter, poe2League, routePoe2 } from './poe2-world'
 import { expectTabsClearOfRail } from './mechanics-clear'
+import type { Locator } from '@playwright/test'
+
+// Rules of thumb starts folded to its heading: open it to read the tips.
+async function openTips (panel: Locator) {
+  const head = panel.getByRole('button', { name: /Rules of thumb/ })
+  if (await head.getAttribute('aria-expanded', { timeout: 20_000 }) !== 'true') await head.click()
+}
 
 const MECHANICS = {
   wmType: 'woke-mechanics',
@@ -25,13 +32,18 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })
   const panel = overlay.widget('woke-mechanics')
-  const rail = panel.getByRole('tablist')
+  const rail = panel.locator('[data-mech-rail]')
   await expect(rail.getByRole('tab')).toHaveCount(8)
   await expect(rail.getByRole('tab', { name: /Trials|TRL/ })).toBeVisible()
   // PoE 1's mechanics aren't there.
   await expect(rail.getByRole('tab', { name: /Delve|DLV/ })).toHaveCount(0)
+  // Each mechanic is a bag slot with its art, not a three-letter code; the name is its tip.
+  await expect(rail.getByRole('tab', { name: 'Breach' })).toHaveText('')
+  await expect(rail.getByRole('tab', { name: 'Breach' })).toHaveAttribute('title', 'Breach')
+  await openTips(panel)
   await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
-  await expect(panel.getByText(/Written for 3\.29/)).toHaveCount(0)
+  // PoE 1's guide version chip isn't on PoE 2's tips.
+  await expect(panel.locator('[data-guide-version]')).toHaveCount(0)
   // A saved panel on the old default spot moves clear of the tool rail.
   await expectTabsClearOfRail(overlay)
   await overlay.snap('poe2 mechanics breach')
@@ -53,6 +65,7 @@ test("A fresh PoE 2 window opens on Breach, not the league's Conquerors card", a
   // A new widget's tab is PoE 1's first ('delve'), unknown in PoE 2.
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [{ ...MECHANICS, tab: 'delve' }] })
   const panel = overlay.widget('woke-mechanics')
+  await openTips(panel)
   await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible({ timeout: 20_000 })
   await expect(panel.getByText(/Mark of Silas puts a Bloodmoon/)).toHaveCount(0)
 })
@@ -61,6 +74,7 @@ test("PoE 2's Conquerors league: a castle switches to its card, priced once poe.
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', overlayActive: true, widgets: [MECHANICS] })
   const panel = overlay.widget('woke-mechanics')
+  await openTips(panel)
   await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
   // Rathmire Castle, an Atlas castle (Conquerors_* in the area table).
   await overlay.log(enter('Conquerors_Castle_Ezomyte', 'Rathmire Castle', 80))
@@ -110,8 +124,8 @@ test("PoE 2's Abyss card shows the Abyss omens and every group, not only the bon
     await overlay.hoverDockIcon('mechanics')
     await expect(overlay.page.getByText('Omen of Light').first()).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30_000 })
-  // Omens first (Omen of Light is the priciest Abyss drop), then the bones.
-  await expect(body).toContainText('Best: Omen of Light')
+  // Omens first (Omen of Light is the priciest Abyss drop, tagged best), then the bones.
+  await expect(overlay.page.locator('.w-row', { has: overlay.page.locator('[data-rank="best"]') }).first()).toContainText('Omen of Light')
   for (const name of ['Omen of Abyssal Echoes', 'Omen of Sinistral Necromancy', 'Preserved Cranium', 'Preserved Collarbone', 'Preserved Jawbone']) {
     await expect(body).toContainText(name)
   }
