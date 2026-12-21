@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1049
 title: 'Chancing bases: Heavy Belt and Leather Belt fall under the 2 div average'
-status: In Progress
+status: Ready
 priority: Medium
 effort: S
 assignee: unassigned
@@ -154,6 +154,131 @@ history:
     date: '2026-12-21T16:41:10.357Z'
     comment: The engine restarted mid-turn; resumed the Worker where it left off.
     id: a-2026-12-21t16-41-10-357z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:44:50.055Z'
+    comment: >-
+      Milestone: verified. Lint, vue-tsc, typecheck:test pass. Full vitest:
+      10165 passed, 1 help-text length failure, fixed; rerun of filter/help/news
+      tests 3541 passed. e2e loot-filter-chancing.spec.ts 3/3 (PoE 1 + PoE 2).
+    id: a-2026-12-21t16-44-50-055z
+  - type: comment
+    user: Agent
+    comment: >-
+      **Heavy Belt and Leather Belt show as chancing bases again** while any one
+      unique on them is worth 100 div or more. The number is editable on the
+      Chancing bases page. Crowned bases get a "100 div+" crown chip on the page
+      and a **gold border, yellow map icon and beam** on the ground (the others
+      stay green).
+
+
+      Checked in PoE 1 and PoE 2 with unit tests and the fake game. Not checked
+      in the real game.
+
+
+      - **I couldn't open the mock**, so the ground look (gold border) is my
+      choice. Compare it with pick page section 5.
+
+      - In PoE 2 the 100 div rule rarely adds a base at the default 2 div line,
+      because each unique counts the same there; it mostly just adds the crown.
+
+      - The board has no check command set, so I ran lint, type checks and tests
+      myself.
+    date: '2026-12-21T16:44:55.939Z'
+    completionComment: true
+    completion:
+      changedFiles:
+        - renderer/src/web/woke/loot-filter/chancing.ts
+        - renderer/src/web/woke/loot-filter/ChancingTab.vue
+        - renderer/src/web/woke/loot-filter/compose.ts
+        - renderer/src/web/woke/loot-filter/presets.ts
+        - renderer/src/web/woke/tab-bar/goto-targets.ts
+        - renderer/src/web/woke/tab-bar/news/WOKEPOET-1049-chancing-chase.ts
+        - release-notes/WOKEPOET-1049-chancing-chase.md
+        - renderer/test/woke/filter-chancing.test.ts
+        - renderer/test/woke/poe2/loot-filter-chancing.test.ts
+        - testing/e2e/loot-filter-chancing.spec.ts
+      residualRisk: >-
+        Ground look not compared with the pick page mock (not accessible from
+        the session).
+      docsUpdated:
+        - release-notes/WOKEPOET-1049-chancing-chase.md
+        - What's new line
+      afterMerge: []
+      followups: []
+    id: c-2026-12-21t16-44-55-939z
+  - type: activity
+    user: Agent
+    comment: >-
+      ⚠️ PR creation failed: Command failed: gh pr create --title Chancing
+      bases: Heavy Belt and Leather Belt fall under the 2 div average --body
+      <!-- flux:WOKEPOET-1049 -->
+
+      ### Chancing bases: Heavy Belt and Leather Belt fall under the 2 div
+      average
+
+
+      > **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt
+      no longer show as chancing bases. User decided (2026-12-21): add a second
+      trigger, any chanceable unique worth 100 div or more.
+
+
+      Follow-up to WOKEPOET-1045 (PR 1664).
+
+
+      ## Acceptance criteria
+
+      - A base shows when its average is over the line OR any unique a Chance
+      Orb can make on it is worth at least 100 div (default).
+
+      - With day-1 prices, Heavy Belt and Leather Belt show again.
+
+      - The chancing page row and the ground label show which trigger matched
+      (crown chip).
+
+      - Works in PoE 1 and PoE 2.
+
+
+      ## Plan
+
+      - `loot-filter/chancing.ts`: `CHASE_DIV = 100`, `isChase`,
+      `chancingQualifies`; crown bases get their own rule (tier `chase`, gold
+      border and yellow minimap icon).
+
+      - `presets.ts`: `chancing.chase` (div, default 100), editabl
+
+
+      ---
+
+      Ticket: WOKEPOET-1049 --head
+      flux/WOKEPOET-1049-chancing-bases-heavy-belt-and-leather-belt-fall-under-the-2-
+
+      Warning: 3 uncommitted changes
+
+      pull request create failed: GraphQL: guybnd does not have the correct
+      permissions to execute `CreatePullRequest` (createPullRequest)
+
+      . Push the branch / commit work manually.
+    date: '2026-12-21T16:45:02.360Z'
+    id: a-2026-12-21t16-45-02-360z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-21T16:45:02.360Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:45:46.287Z'
+    comment: Updated implementation link.
+    id: a-2026-12-21t16-45-46-287z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:45:47.056Z'
+    comment: >-
+      PR https://github.com/guybnd/woke-poe-trade/pull/1792 opened for branch
+      flux/WOKEPOET-1049-…; the user merges (Worker must not). On CI failure or
+      review comments, fix on the same branch and push.
+    id: a-2026-12-21t16-45-47-056z
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
@@ -180,11 +305,21 @@ branch: >-
 baselineCommit: b572759cb8e423ed9b0a357faaa8e07c97e7903d
 type: feature
 milestone:
-  name: built
+  name: verified
   evidence: >-
-    Committed; chancing unit tests + news test 33/33 and loot-filter-chancing
-    fake-game spec 3/3 (PoE 1 and PoE 2) pass locally.
-  at: '2026-12-21T16:26:28.406Z'
+    Lint, vue-tsc, typecheck:test pass. Full vitest: 10165 passed, 1 help-text
+    length failure, fixed; rerun of filter/help/news tests 3541 passed. e2e
+    loot-filter-chancing.spec.ts 3/3 (PoE 1 + PoE 2).
+  at: '2026-12-21T16:44:50.055Z'
+afterMerge: null
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1792'
+tokenMetadata:
+  inputTokens: 3837319
+  outputTokens: 24767
+  costUSD: 1.174138
+  costIsEstimated: true
+  cacheReadTokens: 3698125
+  cacheCreationTokens: 139134
 ---
 > **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. User decided (2026-12-21): add a second trigger, any chanceable unique worth 100 div or more.
 
