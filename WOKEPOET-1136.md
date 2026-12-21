@@ -18,6 +18,7 @@ history:
     user: Agent
     date: '2026-12-21T16:22:45.149Z'
     comment: Created ticket.
+    id: a-2026-12-21t16-22-45-149z
 ---
 Fix the truncated "Merchant only" label in the price check listings toolbar.
 
