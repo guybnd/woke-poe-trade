@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-258
 title: 'Flips: outline Catalysts and Runegrafts in stash tabs'
-status: Todo
+status: Backlog
 priority: Low
 effort: S
 assignee: unassigned
@@ -84,6 +84,18 @@ history:
       No longer waiting on the user: Guy: Backlog until there are stash
       screenshots.
     id: a-2026-12-21t16-07-29-514z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy 2026-12-22: Backlog until the Catalyst/Runegraft stash screenshots are
+      available.
+    date: '2026-12-21T16:08:15.340Z'
+    id: c-2026-12-21t16-08-15-340z
+  - type: status_change
+    from: Todo
+    to: Backlog
+    user: Agent
+    date: '2026-12-21T16:08:15.340Z'
 parentId: WOKEPOET-110
 needsAction: null
 swimlane: null
