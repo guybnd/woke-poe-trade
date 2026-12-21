@@ -109,3 +109,18 @@ describe('Rarity chip', () => {
     expect(normalModClash(stats)).toMatch(/1 mod is ticked/)
   })
 })
+
+describe('rarity chip icons (Guy, 21 Dec)', () => {
+  it('each step has its own orb, with art in each game', async () => {
+    const { rarityStepIcon, RARITY_STEPS } = await import('@/web/price-check/filters/rarity-chip')
+    const { readFileSync } = await import('fs')
+    const poe1 = readFileSync('public/data/en/items.ndjson', 'utf8')
+    const poe2 = readFileSync('public/data/poe2/en/items.ndjson', 'utf8')
+    expect(RARITY_STEPS.map(s => rarityStepIcon(s.value, false))).toEqual(['Chaos Orb', 'Orb of Scouring', 'Orb of Alteration', 'Orb of Alchemy'])
+    expect(RARITY_STEPS.map(s => rarityStepIcon(s.value, true))).toEqual(['Chaos Orb', 'Orb of Annulment', 'Orb of Transmutation', 'Orb of Alchemy'])
+    for (const s of RARITY_STEPS) {
+      expect(poe1).toContain(`"name":"${rarityStepIcon(s.value, false)}"`)
+      expect(poe2).toContain(`"name":"${rarityStepIcon(s.value, true)}"`)
+    }
+  })
+})

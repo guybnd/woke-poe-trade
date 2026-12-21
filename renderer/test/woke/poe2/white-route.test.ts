@@ -50,4 +50,14 @@ describe('PoE 2: Normal on a rare prices its base as a white', () => {
     expect(filters.rarity?.value).toBe('magic')
     expect(ticked(stats)).toEqual(before)
   })
+
+  it('a fractured PoE 2 bow: Normal unticks the fractured mod, Magic puts it back', () => {
+    const { item, filters, stats } = setup('poe2/FracturedItem.txt')
+    const before = ticked(stats)
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual([])
+    expect(filters.fractured).toBeUndefined()
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual(before)
+  })
 })

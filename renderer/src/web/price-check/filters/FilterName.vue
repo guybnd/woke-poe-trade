@@ -8,9 +8,9 @@
         <!-- woke: a cluster jewel's title picks another size and type (WOKEPOET-366). -->
         <cluster-type-pick v-if="clusterSize && stats" :item="item" :filters="filters" :stats="stats" :own-size="clusterSize" />
         <button v-else-if="filters.searchRelaxed" type="button" class="filter-name-label filter-name-cycle" data-scope-cycle
-          :data-rarity="item.rarity" :title="scopeTitle" :data-goto-spot="filters.searchRelaxed.magicGroup ? 'magic-base' : undefined"
+          :data-rarity="titleRarity" :title="scopeTitle" :data-goto-spot="filters.searchRelaxed.magicGroup ? 'magic-base' : undefined"
           @click="swapScope" @contextmenu="magicMenu">{{ label }}<i class="fas fa-right-left filter-name-swap" aria-hidden="true" /></button>
-        <span v-else class="filter-name-label" :data-rarity="item.rarity" :title="label">{{ label }}</span>
+        <span v-else class="filter-name-label" :data-rarity="titleRarity" :title="label">{{ label }}</span>
         <!-- woke: this magic item started on its base type by the remembered choice (price-insight/magic-base.ts). -->
         <button v-if="magicPinned" type="button" class="filter-name-pin" data-magic-base-pin
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
@@ -276,6 +276,12 @@ export default defineComponent({
     })
 
     const rarityChip = computed(() => hasRarityChip(props.item))
+    // The title takes the colour of the rarity the chip searches (Guy, 21 Dec): Normal white, Magic blue.
+    const titleRarity = computed(() => {
+      const r = props.filters.rarity
+      if (!rarityChip.value || !r || r.disabled) return props.item.rarity
+      return ({ normal: ItemRarity.Normal, magic: ItemRarity.Magic, rare: ItemRarity.Rare } as Record<string, ItemRarity>)[r.value] ?? props.item.rarity
+    })
 
     return {
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
@@ -283,6 +289,7 @@ export default defineComponent({
       t,
       poe: poeOn,
       rarityChip,
+      titleRarity,
       SOCKET_COLOURS,
       toggleColourTiles,
       clusterSize,

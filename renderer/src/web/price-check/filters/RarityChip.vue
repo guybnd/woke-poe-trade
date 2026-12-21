@@ -6,7 +6,7 @@
     class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash, on: now !== 'nonunique' }"
     :title="title"
     @click="step">
-    <w-icon item="Orb of Transmutation" size="sm" title="" />
+    <w-icon :item="icon" size="sm" title="" />
     <span class="filter-name-corrupted-labels">
       <span v-for="step of RARITY_STEPS" :key="step.value"
         :class="{ shown: step.value === now }">{{ step.label }}</span>
@@ -18,7 +18,7 @@
 import { computed } from 'vue'
 import { WIcon } from '@/web/woke/ui'
 import type { FilterOrGroup, ItemFilters } from './interfaces'
-import { RARITY_STEPS, rarityStep, magicAffixClash, normalModClash } from './rarity-chip'
+import { RARITY_STEPS, rarityStep, rarityStepIcon, magicAffixClash, normalModClash } from './rarity-chip'
 import { stepRarityChip } from '@/web/woke/price-insight/white-route'
 import { ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -35,6 +35,7 @@ function step () {
 }
 
 const now = computed(() => rarityStep(props.rarity))
+const icon = computed(() => rarityStepIcon(now.value, isPoe2Data()))
 const clash = computed(() => now.value === 'magic' ? magicAffixClash(props.stats) : now.value === 'normal' ? normalModClash(props.stats) : null)
 const title = computed(() => {
   const step = RARITY_STEPS.find(s => s.value === now.value)!

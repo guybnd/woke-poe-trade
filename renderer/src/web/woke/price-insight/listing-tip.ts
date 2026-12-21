@@ -172,7 +172,7 @@ function capitalize (s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-/** Null for what has no mods to show: gems, currency and the like. */
+/** Null for what has no mods to show: gems, currency and the like (white gear still gets one). */
 export function listingTipItem (item: ListingItem): PobItem | null {
   const frame = item.frameType ?? -1
   const rarity = RARITY[frame] ?? (NO_TIP_FRAMES.has(frame) ? undefined : RARITY_NAME[item.rarity ?? ''])
@@ -195,7 +195,9 @@ export function listingTipItem (item: ListingItem): PobItem | null {
   const craftedText = texts(crafted)
   const implicitText = texts(implicits)
   const mods = [...fracturedText, ...plainText, ...craftedText]
-  if (!mods.length && !implicitText.length) return null
+  // White gear has no mods but still gets its tooltip: base, item level, defences
+  // (Guy, 21 Dec: a Normal search's rows had none). Fragments and such have no item level.
+  if (!mods.length && !implicitText.length && !(rarity === 'NORMAL' && item.ilvl)) return null
 
   return {
     rarity,
