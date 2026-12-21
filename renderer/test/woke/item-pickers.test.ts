@@ -65,7 +65,11 @@ describe('PoE 1: item pickers', () => {
     expect(ids(request())).toContain(preset.filters.picker!.picks[0])
     const list = await pickList('keystone', item)
     expect(list.options.length).toBeGreaterThan(40)
-    expect(list.options.find(o => o.key === preset.filters.picker!.picks[0])?.label).toBe('Point Blank')
+    const own = list.options.find(o => o.key === preset.filters.picker!.picks[0])!
+    expect(own.label).toBe('Point Blank')
+    // Its tree icon and lines (Guy's art pick: keystone icons, with a hover).
+    expect(own.passive).toMatchObject({ kind: 'key' })
+    expect(own.lines?.join(' ')).toMatch(/Projectile/)
   })
 
   it('Megalomaniac: its 3 notables are Musts; a Want fills a free slot', async () => {
@@ -117,6 +121,7 @@ describe('PoE 1: item pickers', () => {
     expect(refs(preset.stats).some(r => /Strength/.test(r))).toBe(true)
     const list = await pickList('auls', item)
     expect(list.options.map(o => o.label)).toEqual(expect.arrayContaining(['Anger', 'Hatred', 'Wrath']))
+    expect(list.options.find(o => o.label === 'Anger')?.gem).toBe('Anger')
   })
 
   it('Split Personality: its two bonuses', async () => {
@@ -179,6 +184,10 @@ describe('PoE 2: item pickers', () => {
     expect(ids(request()).length).toBeGreaterThanOrEqual(3)
     const list = await pickList('pale', item)
     expect(new Set(list.options.map(o => o.group))).toEqual(new Set(['Lesser', 'Moderate', 'Greater']))
+    // Each with its tag (for the tag icon) and lines, from the game's tables.
+    const molten = list.options.find(o => o.group === 'Lesser' && o.label === 'Molten')!
+    expect(molten.tag).toBe('Fire')
+    expect(molten.lines?.[0]).toMatch(/Fire Damage/)
   })
 
   it("Grip of Kulemak: its rolled mods are the picker's; its fixed lines stay rows", async () => {

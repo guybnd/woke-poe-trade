@@ -21,9 +21,9 @@
         <button v-for="o of shownOptions" :key="o.key" type="button" role="checkbox" :aria-checked="picked(o.key)" :data-pick="o.key"
           :class="[$style.chip, { [$style.on]: picked(o.key) }]"
           :disabled="!picked(o.key) && full && def.max > 1"
-          :title="o.lines ? undefined : o.label" v-mod-tip="tipOf(o)"
-          data-no-item-tip="a jewel option, not an item: its lines show on hover"
-          @click="toggle(o.key)">{{ chipLabel(o.label) }}</button>
+          :title="o.lines || o.gem ? undefined : o.label" v-mod-tip="tipOf(o)" v-item-tip="gemTip(o)"
+          :data-no-item-tip="o.gem ? undefined : 'a jewel option, not an item: its lines show on hover'"
+          @click="toggle(o.key)"><PickIcon :option="o" />{{ chipLabel(o.label) }}</button>
         <span v-if="!list" :class="$style.loading">Loading the list…</span>
       </div>
 
@@ -33,8 +33,9 @@
           <button type="button" :class="$style.rowTick" :aria-label="`Take ${labelOf(k)} out of the search`" @click="toggle(k)">
             <i class="fas fa-check-square" />
           </button>
-          <span :class="$style.name" v-mod-tip="tipOf(optionOf(k))" data-no-item-tip="a mod or notable, not an item: its lines show on hover">{{ labelOf(k) }}</span>
-          <span v-if="optionOf(k)?.group" :class="$style.group">{{ optionOf(k)!.group }}</span>
+          <span :class="[$style.name, { [$style.desecrated]: desecrated }]" v-mod-tip="tipOf(optionOf(k))" v-item-tip="gemTip(optionOf(k))"
+            :data-no-item-tip="optionOf(k)?.gem ? undefined : 'a mod or notable, not an item: its lines show on hover'"><PickIcon v-if="optionOf(k)" :option="optionOf(k)!" />{{ labelOf(k) }}</span>
+          <span v-if="optionOf(k)?.group" :class="[$style.group, { [$style.sigil]: desecrated }]">{{ optionOf(k)!.group }}</span>
           <button v-if="filter.kind === 'megalo'" type="button" data-picker-must
             :class="[$style.must, { [$style.on]: isMust(k) }]"
             :title="isMust(k) ? 'Must: the jewel has this notable. Click to make it a Want.' : 'Want: one of the Wants fills each slot the Musts leave. Click to make it a Must.'"
@@ -52,11 +53,11 @@
           <div v-if="!list" :class="$style.loading">Loading the list…</div>
           <div v-else-if="!matches.length" :class="$style.loading">Nothing matches "{{ query }}".</div>
           <template v-for="(o, i) of matches" :key="o.key">
-            <div v-if="i === 0 || o.group !== matches[i - 1].group" v-show="o.group" :class="$style.menuHead">{{ o.group }}</div>
+            <div v-if="i === 0 || o.group !== matches[i - 1].group" v-show="o.group" :class="[$style.menuHead, { [$style.sigilHead]: desecrated }]">{{ o.group }}</div>
             <button type="button" role="option" :aria-selected="i === active" :data-pick-option="o.key"
               :class="[$style.option, { [$style.active]: i === active }]"
-              v-mod-tip="tipOf(o)" data-no-item-tip="a mod or notable, not an item: its lines show on hover"
-              @mousedown.prevent="add(o.key)">{{ o.label.replace(/\n/g, ' · ') }}</button>
+              v-mod-tip="tipOf(o)" v-item-tip="gemTip(o)" :data-no-item-tip="o.gem ? undefined : 'a mod or notable, not an item: its lines show on hover'"
+              @mousedown.prevent="add(o.key)"><PickIcon :option="o" /><span :class="{ [$style.desecrated]: desecrated }">{{ o.label.replace(/\n/g, ' · ') }}</span></button>
           </template>
           <div v-if="more" :class="$style.loading">{{ more }} more: type to narrow.</div>
         </div>
@@ -106,6 +107,8 @@ import { keyLabel, pickList } from './options'
 import type { PickList, PickOption } from './options'
 import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import type { ModLine } from '@/web/woke/ui/tooltip/mod-line-tip'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
+import PickIcon from './PickIcon.vue'
 
 const props = defineProps<{ filter: PickerFilter, item: ParsedItem }>()
 
@@ -197,6 +200,11 @@ const addText = computed(() => ({
 // Chips name the ring or class alone ("Large", "Templar").
 const chipLabel = (label: string) => label.replace(/^Only affects Passives in /, '').replace(/ Ring$/, '').replace(/^Upgrades Radius to /, '')
 
+// A gem option (an aura, a skill, a support) shows the gem's own tooltip.
+const gemTip = (o: PickOption | undefined) => o?.gem ? { name: o.gem } : null
+// Kulemak's mods in the Abyss green Woke uses for desecrated mods, the lord as a tag (Guy's art pick).
+const desecrated = computed(() => ['grip', 'lich'].includes(props.filter.kind))
+
 function tipOf (o: PickOption | undefined): ModLine | null {
   if (!o?.lines?.length) return null
   return { text: o.lines, head: o.group && o.cls ? `${o.label} · ${o.group}` : o.label }
@@ -226,14 +234,17 @@ async function pairCheck (e: MouseEvent) {
 .count { margin-left: auto; font-size: var(--w-fs-xs, .8em); color: var(--w-dim); }
 .body { position: relative; padding: 4px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px; }
-.chip { padding: 0 8px; line-height: 1.6; border: 1px solid var(--w-line); border-radius: 999px; color: var(--w-dim); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; line-height: 1.6; border: 1px solid var(--w-line); border-radius: 999px; color: var(--w-dim); }
 .chip:hover:not(:disabled) { color: var(--w-fg); border-color: var(--w-line-strong, var(--w-line)); }
 .chip.on { color: var(--w-accent); border-color: var(--w-accent); }
 .chip:disabled { opacity: .4; }
 .row { display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 0 8px; line-height: 1.55; }
 .row:nth-child(odd) { background: rgba(255, 255, 255, .025); }
 .rowTick i { color: var(--w-accent); }
-.name { color: var(--w-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--w-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desecrated { color: var(--w-mod-desecrated); }
+.sigil { padding: 0 5px; border: 1px solid var(--w-mod-desecrated); border-radius: 999px; color: var(--w-mod-desecrated); }
+.sigilHead { color: var(--w-mod-desecrated); }
 .group { font-size: var(--w-fs-xs, .8em); color: var(--w-dim); white-space: nowrap; }
 .must { padding: 0 6px; font-size: var(--w-fs-xs, .8em); border: 1px solid var(--w-line); border-radius: var(--w-r-sm, 3px); color: var(--w-dim); }
 .must.on { color: var(--w-accent); border-color: var(--w-accent); }
@@ -244,7 +255,7 @@ async function pairCheck (e: MouseEvent) {
 .menu { max-height: 14rem; overflow-y: auto; margin: 2px 8px 0; border: 1px solid var(--w-line-strong, var(--w-line)); border-radius: var(--w-r-sm, 3px); background: var(--w-bg, #111); }
 .menuHead { padding: 2px 8px 0; font-size: var(--w-fs-xs, .8em); color: var(--w-dim); border-top: 1px solid var(--w-line); }
 .menuHead:first-child { border-top: 0; }
-.option { display: block; width: 100%; padding: 0 8px; text-align: left; line-height: 1.55; color: var(--w-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 8px; text-align: left; line-height: 1.55; color: var(--w-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option:hover, .option.active { background: rgba(255, 255, 255, .08); }
 .loading { padding: 2px 8px; font-size: var(--w-fs-xs, .8em); color: var(--w-dim); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 0; }

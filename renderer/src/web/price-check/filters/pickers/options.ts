@@ -27,6 +27,12 @@ export interface PickOption {
   top?: true
   /** Forbidden: the class the notable is for. */
   cls?: string
+  /** A keystone's node on the tree, for its icon (PassiveIcon). */
+  passive?: { id: number, kind: 'key', icon: string }
+  /** Pale Sovereign: the tag the Affinity counts, for its tag icon. */
+  tag?: string
+  /** A gem's name, for its icon (an aura, a skill, a support). */
+  gem?: string
 }
 
 export interface PickList {
@@ -128,6 +134,15 @@ export type NotableLines = (name: string) => string[] | undefined
 
 const split = (stats: readonly string[]) => stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean)
 
+async function loadTree () {
+  try {
+    const { loadPassiveTree } = await import('@/web/woke/pob-builds/passive-tree')
+    return await loadPassiveTree()
+  } catch {
+    return null
+  }
+}
+
 // The tree's notables by name (cluster notables too), for their hovers.
 // Nothing when the tree isn't downloaded yet: the options show without.
 async function treeLines (): Promise<NotableLines> {
@@ -175,18 +190,26 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
     }
     case 'radius':
       return plain(statOptions(STATS_ITERATOR('Upgrades Radius to'), s => s.ref === 'Upgrades Radius to #'))
-    case 'keystone':
-      return plain(statOptions(STATS_ITERATOR('can be Allocated'), s => /^Passive(s| Skills) in Radius of .+ can be Allocated/.test(s.ref),
-        (_s, text) => /Radius of (.+?) can be/.exec(text)?.[1] ?? text).sort(byLabel))
+    case 'keystone': {
+      const opts = statOptions(STATS_ITERATOR('can be Allocated'), s => /^Passive(s| Skills) in Radius of .+ can be Allocated/.test(s.ref),
+        (_s, text) => /Radius of (.+?) can be/.exec(text)?.[1] ?? text).sort(byLabel)
+      // Each keystone's icon and lines from the tree (Guy's art pick): the option is its node.
+      const tree = await loadTree()
+      return plain(opts.map(o => {
+        const id = Number(/[#|](\d+)$/.exec(o.key)?.[1])
+        const n = tree?.get(id)
+        return n ? { ...o, lines: split(n.stats), passive: { id: n.id, kind: 'key' as const, icon: n.icon } } : o
+      }))
+    }
     case 'prism':
       return plain(statOptions(STATS_ITERATOR('to Level of all'), s => s.ref === '# to Level of all # Skills',
-        (_s, text) => /all (.+) Skills$/.exec(text)?.[1] ?? text).sort(byLabel))
+        (_s, text) => /all (.+) Skills$/.exec(text)?.[1] ?? text).sort(byLabel).map(o => ({ ...o, gem: o.label })))
     case 'auls':
       return plain(statOptions(STATS_ITERATOR('has no Reservation'), s => / has no Reservation$/.test(s.ref) && Boolean(s.trade.ids.explicit),
-        (_s, text) => text.replace(/ has no Reservation$/, '')).sort(byLabel))
+        (_s, text) => text.replace(/ has no Reservation$/, '')).sort(byLabel).map(o => ({ ...o, gem: o.label })))
     case 'imbued':
       return plain(statOptions(STATS_ITERATOR('Supported by Level 1'), s => /^Supported by Level 1 /.test(s.ref) && Boolean(s.trade.ids.imbued),
-        (_s, text) => text.replace(/^Supported by Level 1 /, '')).sort(byLabel))
+        (_s, text) => text.replace(/^Supported by Level 1 /, '')).sort(byLabel).map(o => ({ ...o, gem: `${o.label} Support` })))
     case 'split': {
       if (poe2) {
         return plain(statOptions(STATS_ITERATOR('starting point'), s => /^Can Allocate Passive Skills from the .+'s starting point$/.test(s.ref),
@@ -197,10 +220,19 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
         .filter((s): s is Stat => Boolean(s))
       return plain(statOptions(stats, s => Boolean(s.trade.ids.explicit), (_s, text) => text.replace(/^\+# to /, '')))
     }
-    case 'pale':
+    case 'pale': {
+      // Each Affinity's tag and lines from the game's tables (megalo/pale), for its icon and hover.
+      const file = await readPools<{ list: Array<{ tier: string, name: string, tag: string, lines: string[] }> }>('poe2/affinities.json').catch(() => ({ list: [] }))
+      const by = new Map(file.list.map(a => [`${a.tier} ${a.name}`, a]))
       return plain(statOptions(STATS_ITERATOR('Affinity'), s => /^Grants (Lesser|Moderate|Greater) .+ Affinity$/.test(s.ref))
-        .map(o => ({ ...o, group: /^Grants (\w+)/.exec(o.label)?.[1], label: o.label.replace(/^Grants (Lesser|Moderate|Greater) /, '').replace(/ Affinity$/, '') }))
+        .map(o => {
+          const group = /^Grants (\w+)/.exec(o.label)?.[1]
+          const label = o.label.replace(/^Grants (Lesser|Moderate|Greater) /, '').replace(/ Affinity$/, '')
+          const a = by.get(`${group} ${label}`)
+          return { ...o, group, label, ...(a ? { tag: a.tag, lines: a.lines } : {}) }
+        })
         .sort((a, b) => TIERS.indexOf(a.group!) - TIERS.indexOf(b.group!) || byLabel(a, b)))
+    }
     case 'megalo': {
       const opts = poe2
         ? statOptions(STATS_ITERATOR('Allocates #'), s => s.ref === 'Allocates #', (_s, t) => t.replace(/^Allocates /, ''))
