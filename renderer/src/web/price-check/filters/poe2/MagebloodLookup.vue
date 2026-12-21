@@ -126,11 +126,11 @@ function toggleAny () {
 .tile:disabled { opacity: .4; }
 .tile.on { border-color: var(--w-accent); background: color-mix(in srgb, var(--w-accent) 16%, transparent); }
 .art { height: 2.2rem; width: 1.1rem; object-fit: contain; pointer-events: none; }
-.mark { position: absolute; top: 2px; right: 2px; font-size: .55rem; padding: 1px; border-radius: 2px; background: var(--w-accent); color: #111; }
+.mark { position: absolute; top: 2px; right: 2px; font-size: .55em; padding: 1px; border-radius: 2px; background: var(--w-accent); color: #111; }
 .copies { display: grid; place-items: center; align-content: center; gap: 1px; height: 2.6rem; border: 1px dashed var(--w-line-strong, var(--w-line)); border-radius: var(--w-r-sm, 3px); }
 .copies.anyTile { border-style: solid; border-color: var(--w-accent); }
 .step { display: inline-flex; align-items: center; gap: 2px; }
-.step button { padding: 0 3px; font-size: .6rem; color: var(--w-dim); }
+.step button { padding: 0 3px; font-size: .65em; color: var(--w-dim); }
 .step button:hover:not(:disabled) { color: var(--w-fg); }
 .step button:disabled { opacity: .3; }
 .val { min-width: 1.5rem; text-align: center; color: var(--w-accent); font-weight: 600; }
