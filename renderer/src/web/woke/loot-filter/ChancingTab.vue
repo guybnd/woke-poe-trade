@@ -9,13 +9,13 @@
       <WField v-model.number="line" type="number" suffix="div" style="width: 5.5rem;" label="Chancing line in divines" />
       <span>or one is worth</span>
       <WField v-model.number="chase" type="number" suffix="div" style="width: 6rem;" label="Single unique line in divines" />
-      <WInfo text="White bases where a Chance Orb's unique is worth the line or more on average, each unique counted by how often it drops.
-- A base also shows when any one of its uniques is worth the second number or more. Those get a crown here and a gold border on the ground.
+      <WInfo text="White bases worth a Chance Orb: uniques on them average the line, counted by how often each drops.
+- Or one unique is worth the second number: crown here, gold border on the ground.
 - Chase uniques count: they're why you chance.
 - Boss, league and recipe uniques are left out: a Chance Orb can't make them.
-- Runemastered and Runeforged bases are left out: they only come as uniques.
+- Runemastered and Runeforged bases only come as uniques, so they're left out.
 - Untick a base to leave it out; tick one under both lines to add it.
-- Replaces NeverSink's fixed chancing list. Without prices, NeverSink's list stays." />
+- Replaces NeverSink's fixed list. Without prices, NeverSink's stays." />
     </div>
     <div v-if="c.on" class="w-faint text-xs" data-chancing-note>{{ note }}</div>
     <ul v-if="c.on && above.length" :class="$style.list" data-chancing-list>
