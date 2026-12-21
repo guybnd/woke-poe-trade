@@ -85,23 +85,22 @@ describe('PoE 1: item pickers', () => {
     expect(list.options.length).toBeGreaterThan(250)
   })
 
-  it('a cluster jewel: notables from its enchant only, at least N of them, passives min', async () => {
+  it("a cluster jewel: its notables stay rows; the box offers its enchant's other notables, at least N of those picked", async () => {
     const { item, preset, request } = check(fixture('pickers/poe1/cluster-large-fire.txt'))
     const f = preset.filters.picker!
-    expect(f.kind).toBe('cluster')
-    expect(f.picks).toHaveLength(2)
-    expect(f.num).toEqual({ min: 8, max: '' })
+    expect(f).toMatchObject({ kind: 'cluster', picks: [], need: 1 })
+    expect(refs(preset.stats)).toEqual(expect.arrayContaining(['1 Added Passive Skill is Cremator', '1 Added Passive Skill is Smoking Remains', 'Adds # Passive Skills']))
+    // Large "12% increased Fire Damage": its 10 notables less the jewel's own 2; never another type's (Blowback is Fire Damage over Time).
     const list = await pickList('cluster', item)
-    // Large "12% increased Fire Damage": its 10 notables, never another type's (Blowback is Fire Damage over Time).
-    expect(list.options.map(o => o.label)).toEqual(expect.arrayContaining(['Cremator', 'Smoking Remains', 'Master of Fire']))
+    expect(list.options.map(o => o.label)).toContain('Master of Fire')
     expect(list.options.map(o => o.label)).not.toContain('Blowback')
-    expect(list.options).toHaveLength(10)
-    expect(list.options.map(o => o.key)).toEqual(expect.arrayContaining(f.picks))
-    const req = request()
-    const count = req.query.stats.find(g => g.type === 'count')!
+    expect(list.options.map(o => o.label)).not.toContain('Cremator')
+    expect(list.options).toHaveLength(8)
+    f.picks = list.options.slice(0, 3).map(o => o.key)
+    f.need = 2
+    const count = request().query.stats.find(g => g.type === 'count')!
     expect(count.value).toEqual({ min: 2 })
     expect(count.filters.map(x => x.id).sort()).toEqual([...f.picks].sort())
-    expect(req.query.stats[0].filters).toContainEqual({ id: 'enchant.stat_3086156145', value: { min: 8, max: undefined }, disabled: false })
   })
 
   it('Forbidden Flame: the notable is the picker, searched by its stat', () => {
@@ -180,6 +179,19 @@ describe('PoE 2: item pickers', () => {
     expect(ids(request()).length).toBeGreaterThanOrEqual(3)
     const list = await pickList('pale', item)
     expect(new Set(list.options.map(o => o.group))).toEqual(new Set(['Lesser', 'Moderate', 'Greater']))
+  })
+
+  it("Grip of Kulemak: its rolled mods are the picker's; its fixed lines stay rows", async () => {
+    const { item, preset, request } = check(fixture('pickers/poe2/grip-of-kulemak.txt'))
+    const f = preset.filters.picker!
+    expect(f.kind).toBe('grip')
+    expect(f.picks).toHaveLength(2)
+    expect(refs(preset.stats)).toEqual(expect.arrayContaining(['#% increased Presence Area of Effect', '#% increased Light Radius']))
+    expect(refs(preset.stats)).not.toContain('#% increased Armour')
+    const list = await pickList('grip', item)
+    const mine = f.picks.map(k => list.options.find(o => o.key === k))
+    expect(mine.map(o => o?.group)).toEqual(['Amanamu', 'Kurgal'])
+    expect(opts(request())).toEqual(expect.arrayContaining(f.picks.flatMap(k => k.split('+'))))
   })
 
   it('Grip of Kulemak and The Unborn Lich: their mods, from the game\'s own tables', async () => {

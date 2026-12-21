@@ -85,6 +85,8 @@ interface Own {
   /** Where each notable sits on the copied jewel (spots.ts). */
   spots: Map<StatFilter, NonNullable<StatFilter['clusterSpot']>>
   passives: (Pick<NonNullable<StatFilter['roll']>, 'min' | 'max' | 'default' | 'bounds'> & { text: string }) | null
+  /** The notable picker's tick (price-check/filters/pickers): its notables are the copied type's. */
+  pickerOff: boolean | undefined
 }
 const OWN = new WeakMap<ItemFilters, Own>()
 // The size picked last, per search; the copied jewel's until a pick.
@@ -120,6 +122,7 @@ function remember (filters: ItemFilters, stats: FilterOrGroup[], size: ClusterSi
     enchant: ench ? { tradeId: [...ench.tradeId], statRef: ench.statRef, text: ench.text, sources: ench.sources, disabled: ench.disabled } : null,
     ticks: new Map(list.map(s => [s, s.disabled])),
     spots: new Map(list.filter(s => s.clusterSpot).map(s => [s, s.clusterSpot!])),
+    pickerOff: filters.picker?.disabled,
     passives: passives?.roll
       ? {
           text: passives.text,
@@ -194,6 +197,9 @@ export function applyClusterType (filters: ItemFilters, stats: FilterOrGroup[], 
       s.disabled = true
     }
   }
+
+  // The notable picker lists the copied type's notables: off for another type, back for the copy.
+  if (filters.picker?.kind === 'cluster') filters.picker.disabled = isOwn ? !!own.pickerOff : true
 
   // Passive count: the copy's own for its size; another size's whole range.
   const passives = list.find(s => s.statRef === PASSIVES)

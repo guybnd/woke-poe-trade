@@ -62,15 +62,18 @@ test('PoE 1: Megalomaniac lists its notables as Musts, and the Add box narrows a
   await expect(box.locator('[data-picked]')).toHaveCount(3)
 })
 
-test('PoE 1: a cluster jewel lists only its own enchant\'s notables, with a passives box', async ({ overlay }) => {
+test("PoE 1: a cluster jewel's box offers only its enchant's other notables", async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot()
   const panel = await openWindow(overlay, 'pickers/poe1/cluster-large-fire.txt')
   const box = panel.locator('[data-item-picker][data-picker="cluster"]')
-  await expect(box.locator('[data-pick]')).toHaveCount(10)
-  await expect(box.locator('[data-pick][aria-checked="true"]')).toHaveText(['Smoking Remains', 'Cremator'])
-  await expect(box.locator('[data-picker-num] input').first()).toHaveValue('8')
-  await expect(box.locator('[data-picker-need]')).toContainText('2')
+  await expect(box.locator('[data-pick]')).toHaveCount(8)
+  await expect(box.locator('[data-pick]', { hasText: 'Master of Fire' })).toBeVisible()
+  // Its own notables stay rows.
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Cremator' })).toHaveCount(1)
+  await box.locator('[data-pick]', { hasText: 'Master of Fire' }).click()
+  await box.locator('[data-pick]', { hasText: 'Burning Bright' }).click()
+  await expect(box.locator('[data-picker-need]')).toContainText('of these 2')
   await overlay.snap('poe1 cluster notable picker')
 })
 

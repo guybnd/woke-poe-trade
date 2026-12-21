@@ -16,7 +16,7 @@
 // query, so the list of options never has to be loaded to search.
 import type { ParsedItem } from '@/parser'
 import type { Stat } from '@/assets/data'
-import { ModifierType } from '@/parser/modifiers'
+import { ModifierMechanic, ModifierType } from '@/parser/modifiers'
 import { FilterTag } from '../interfaces'
 import type { FilterOrGroup, ItemFilters, PickerFilter, PickerKind } from '../interfaces'
 import type { TradeRequest } from '../../trade/pathofexile-trade'
@@ -29,8 +29,9 @@ export interface PickerDef {
   title: string
   games: readonly Game[]
   match: (item: ParsedItem, game: Game) => boolean
-  /** The stat rows the picker stands in for: by ref, and whether it's an explicit mod. */
-  rows: (ref: string, explicit: boolean) => boolean
+  /** The stat rows the picker stands in for: by ref, and whether the line is rolled
+   *  (not one of the unique's fixed lines: Grip's Presence, the Lich's magnitudes). */
+  rows: (ref: string, rolled: boolean) => boolean
   /** Most picks at once. */
   max: number
   /** chips: a short list, all on show. search: a long list behind a typed
@@ -93,10 +94,13 @@ export const PICKERS: readonly PickerDef[] = [
   },
   {
     kind: 'cluster',
-    title: 'Notables',
+    title: 'Other notables it can have',
     games: ['poe1'],
     match: (item) => item.rarity !== 'Unique' && /^(Large|Medium) Cluster Jewel$/.test(item.info.refName),
-    rows: ref => CLUSTER_NOTABLE.test(ref) || ref === 'Adds # Passive Skills',
+    // The jewel's own notables stay rows (with their places on the jewel, and the
+    // size and type picker's handling); "Adds # Passive Skills" keeps its tuned range.
+    // The box offers the enchant's other notables: at least N of those you pick.
+    rows: () => false,
     max: 12,
     look: 'chips',
     count: true
@@ -229,7 +233,7 @@ export function itemPicks (item: ParsedItem, def: PickerDef): string[] {
   for (const mod of item.newMods) {
     const filters: PickFilter[] = []
     for (const s of mod.stats) {
-      if (!def.rows(s.stat.ref, mod.info.type === ModifierType.Explicit) || s.stat.ref === 'Adds # Passive Skills') continue
+      if (mod.info.type === ModifierType.Implicit || !def.rows(s.stat.ref, isRolled(item, s.stat.ref, mod.info.generation != null || mod.info.mechanic === ModifierMechanic.Unveiled))) continue
       const f = statFilter(s.stat, s.translation.value ?? s.roll?.value)
       if (f) filters.push(siteFilter(def.kind, f))
     }
@@ -245,18 +249,22 @@ export function initPicker (item: ParsedItem, def: PickerDef): PickerFilter {
     kind: def.kind,
     picks,
     must: def.kind === 'megalo' ? [...picks] : undefined,
-    need: def.count ? picks.length : undefined,
-    num: def.kind === 'cluster' ? clusterPassives(item) : def.kind === 'prism' ? prismLevel(item) : undefined,
+    need: def.count ? 1 : undefined,
+    num: def.kind === 'prism' ? prismLevel(item) : undefined,
     disabled: false
   }
 }
 
-// "Adds 12 Passive Skills": the jewel's count, as the box's min.
-function clusterPassives (item: ParsedItem): PickerFilter['num'] {
-  const calc = item.statsByType.find(c => c.stat.ref === 'Adds # Passive Skills')
-  const n = calc?.sources[0]?.stat.roll?.value
-  return typeof n === 'number' ? { min: n, max: '' } : { min: '', max: '' }
+// A unique's line that isn't one of its fixed lines (the price check's own
+// rule, create-stat-filters.ts): what a Kulemak picker stands in for.
+// Without a fixed list (Cane of Kulemak), a prefix or suffix (an unveiled mod) is rolled.
+function isRolled (item: ParsedItem, ref: string, affix: boolean): boolean {
+  const fixed = item.info.unique?.fixedStats
+  return fixed ? !fixed.includes(ref) : affix
 }
+// The rows a picker can take: the item's mods, never a pseudo total, an implicit or a property.
+const NOT_ROWS: readonly string[] = [FilterTag.Pseudo, FilterTag.Implicit, FilterTag.Property]
+const isRowTag = (tag: string) => !NOT_ROWS.includes(tag)
 
 // "+3 to Level of all Shadow Extraction Skills": at least that level.
 function prismLevel (item: ParsedItem): PickerFilter['num'] {
@@ -269,7 +277,7 @@ export function usePicker (item: ParsedItem, filters: ItemFilters, stats: Filter
   const def = pickerOf(item, game)
   if (!def) return stats
   filters.picker = initPicker(item, def)
-  return stats.filter(s => s.group || !def.rows(s.statRef, s.tag === FilterTag.Explicit))
+  return stats.filter(s => s.group || !(isRowTag(s.tag) && def.rows(s.statRef, isRolled(item, s.statRef, s.tag === FilterTag.Variant || s.tag === FilterTag.Unveiled))))
 }
 
 type StatGroup = TradeRequest['query']['stats'][number]
@@ -301,11 +309,6 @@ export function pickerGroups (f: PickerFilter): { and: Filter[], groups: StatGro
     if (picks.length) groups.push({ type: 'count', value: { min: need }, filters: picks.flatMap(k => keyFilters(k).map(x => toFilter(x))) })
   } else {
     for (const k of picks) and.push(...keyFilters(k).map(x => toFilter(x, level)))
-  }
-  if (f.kind === 'cluster' && f.num) {
-    const min = num(f.num.min)
-    const max = num(f.num.max)
-    if (min != null || max != null) and.push({ id: 'enchant.stat_3086156145', value: { min, max }, disabled: false })
   }
   return { and, groups }
 }

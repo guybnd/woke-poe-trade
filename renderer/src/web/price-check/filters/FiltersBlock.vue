@@ -215,7 +215,8 @@ export default defineComponent({
     // An open split's total stays off while its parts are listed.
     const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
     // PoE 2's Mageblood lookup and an item picker count as one more row each (poe2/mageblood.ts, pickers/pickers.ts).
-    const lookups = () => [props.filters.mageblood, props.filters.picker].filter(<T>(x: T | undefined): x is T => Boolean(x))
+    // A picker with nothing picked searches nothing: not counted.
+    const lookups = () => [props.filters.mageblood, props.filters.picker?.picks.length ? props.filters.picker : undefined].filter(<T>(x: T | undefined): x is T => Boolean(x))
     const lookupOn = () => lookups().some(l => !l.disabled)
     let clearedLookup = false
     function toggleAll () {

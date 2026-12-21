@@ -85,7 +85,11 @@ const byLabel = (a: PickOption, b: PickOption) => a.label.localeCompare(b.label)
 
 // Ring sizes from smallest to largest, as the game names them.
 const RINGS = ['Very Small', 'Small', 'Medium', 'Large', 'Very Large', 'Massive']
-const ringOrder = (label: string) => RINGS.findIndex(r => new RegExp(`\\b${r} (Ring|$)`).test(label.replace(/^Only affects Passives in /, '')))
+// "Medium-Large" sits between Medium and Large.
+function ringOrder (label: string) {
+  const parts = label.replace(/^Only affects Passives in /, '').replace(/ Ring$/, '').split('-').map(p => RINGS.indexOf(p))
+  return parts.some(i => i < 0) ? 99 : parts.reduce((a, b) => a + b, 0) / parts.length
+}
 
 type Pools1 = { cluster: Record<string, { size: string, notables: string[] }>, cane: Array<{ gen: string, from: string, lines: string[] }> }
 type Pools2 = { grip: Array<{ lord: string, lines: string[] }>, lich: Array<{ lines: string[] }>, lichSkills: string[] }
@@ -207,7 +211,9 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
     case 'cluster': {
       const pools = await loadPools1()
       const type = clusterType(item)
-      const names = type ? pools.cluster[type]?.notables ?? [] : []
+      // The jewel's own notables are rows already.
+      const own = new Set(item.newMods.flatMap(m => m.stats).map(s => s.stat.ref))
+      const names = (type ? pools.cluster[type]?.notables ?? [] : []).filter(n => !own.has(`1 Added Passive Skill is ${n}`))
       const options: PickOption[] = []
       let unknown = 0
       for (const name of names) {
