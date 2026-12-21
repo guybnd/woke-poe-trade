@@ -11,7 +11,7 @@
     <w-setting-row label="Open cards on hover" hint="Off: clicking an icon opens its card, and the card's Open row opens the full window.">
       <w-toggle :model-value="dock.hoverOpens !== false" @update:model-value="dock.hoverOpens = $event" />
     </w-setting-row>
-    <w-setting-row label="Messages" hint="When something happens (a trade offer, a new zone, a live search hit), a line shows in one strip under the icon row, or above it when the row is low on the screen. The icons never move. Click a line for its card, or its x to close it.">
+    <w-setting-row label="Messages" :hint="`A trade offer, new zone or live search hit shows a line in one strip by the icon row. The icons never move.\n- The strip sits above the row when the row is low on the screen.\n- Click a line's icon for its card, or its x to close it.`">
       <w-toggle v-model="dock.peeks" />
     </w-setting-row>
     <w-setting-row label="Messages stay" hint="Each line counts down, then goes. Trade offers follow Trades' own setting.">
