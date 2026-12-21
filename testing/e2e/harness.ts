@@ -326,6 +326,11 @@ export class Overlay {
     return this.page.locator(`[data-dock="${moduleId}"]`)
   }
 
+  // A tool's message lines in the shelf beside the icon row (newest first).
+  shelfLines (moduleId: string) {
+    return this.page.locator(`[data-shelf-line][data-shelf-from="${moduleId}"]`)
+  }
+
   // A What's new line in the dock card, by a bit of its text. Lines fold
   // under their tool's heading: its heading is opened first if need be.
   async whatsNewLine (text: string) {

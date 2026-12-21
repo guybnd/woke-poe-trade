@@ -23,9 +23,12 @@ export interface Readout {
   id: PinId
   text: string
   tone: ReadoutTone
-  // On a second line under the others (the area hint).
-  below?: boolean
+  // Kept at least this wide, so a ticking time doesn't nudge the icons after it.
+  minCh?: number
 }
+
+// The widest each readout gets in normal play (tabular digits).
+const MIN_CH: Partial<Record<PinId, number>> = { run: 7, act: 11, delta: 8, zone: 9, level: 8 }
 
 export interface PinInputs {
   pins: readonly string[]
@@ -58,7 +61,7 @@ export function nextBoss (run: CampaignRun, cmp: CampaignRun | null, now: number
 export function pinnedReadouts (input: PinInputs): Readout[] {
   const { run, now } = input
   const out: Readout[] = []
-  const add = (id: PinId, text: string, tone: ReadoutTone = null) => { out.push({ id, text, tone }) }
+  const add = (id: PinId, text: string, tone: ReadoutTone = null) => { out.push({ id, text, tone, ...(MIN_CH[id] ? { minCh: MIN_CH[id] } : {}) }) }
   for (const { id, needsTimer } of PIN_OPTIONS) {
     if (!input.pins.includes(id)) continue
     if (needsTimer && (!run || run.finished)) continue
@@ -81,10 +84,18 @@ export function pinnedReadouts (input: PinInputs): Readout[] {
         const gap = x ? ` ${x.diff > 0 ? '+' : x.diff < 0 ? '−' : '±'}${Math.abs(x.diff)}` : ''
         add(id, `Lv ${input.level}${gap}`, x?.band === 'penalty' ? 'down' : null)
       }
-    } else if (id === 'step' && input.step) add(id, input.step)
-    else if (id === 'hint' && input.hint) out.push({ id, text: input.hint, tone: 'dim', below: true })
+    }
+    // The step and its hint go in the message shelf instead (pinnedStep).
   }
   return out
+}
+
+// The current step, and its area hint when that's pinned too: a steady line in
+// the message shelf under the icon row, so the icon itself stays small and the
+// same size every step (Guy's pick 2, 21 Dec 2026).
+export function pinnedStep (input: Pick<PinInputs, 'pins' | 'step' | 'hint'>): { text: string, sub: string | null } | null {
+  if (!input.pins.includes('step') || !input.step) return null
+  return { text: input.step, sub: input.pins.includes('hint') ? input.hint ?? null : null }
 }
 
 // Whether any pin needs the clock to keep ticking.

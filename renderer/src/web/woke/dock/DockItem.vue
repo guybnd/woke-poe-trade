@@ -8,7 +8,8 @@
 //   </DockItem>
 import { computed, inject, onUnmounted, useSlots, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { PEEK_MS, dockConfig, isDismissed, peeksOn, registerDockEntry, unregisterDockEntry, wakeIcon } from './dock'
+import { dockConfig, isDismissed, messageMs, peeksOn, registerDockEntry, unregisterDockEntry, wakeIcon } from './dock'
+import { MAIN_KEY, dropMessage, liveMessages, putMessage } from './shelf'
 import type { DockHeadAction, DockLed, DockMenuAction, DockTone } from './dock'
 
 const props = withDefaults(defineProps<{
@@ -28,7 +29,8 @@ const props = withDefaults(defineProps<{
   progress?: number | null
   glow?: boolean
   pinnable?: boolean
-  readouts?: Array<{ id: string, text: string, tone: 'up' | 'down' | 'dim' | null, below?: boolean }>
+  readouts?: Array<{ id: string, text: string, tone: 'up' | 'down' | 'dim' | null, minCh?: number }>
+  steady?: { text: string, sub?: string | null, menu?: DockMenuAction[] } | null
   stack?: { text: string, tone: 'up' | 'down' | null } | null
   menu?: DockMenuAction[]
   wheel?: (dir: 1 | -1) => void
@@ -48,6 +50,7 @@ const props = withDefaults(defineProps<{
   glow: false,
   pinnable: false,
   readouts: undefined,
+  steady: null,
   stack: null,
   menu: undefined,
   wheel: undefined,
@@ -80,18 +83,28 @@ watch(() => props.wake, (n, old) => {
   if (n != null && old != null && n > old && Date.now() - mountedAt > WAKE_AFTER_MS) wakeIcon(props.id)
 })
 
-// Grow into one line for a few seconds (when peeks are on for this module).
-function peek (text: string, ms = PEEK_MS) {
+// Put a line up in the message shelf (when messages are on for this module).
+// Left out, `ms` is the shelf's message time (30 s unless set); Infinity
+// stays until unpeek. A `key` gives the icon more than one line (one per offer).
+function peek (text: string, ms?: number, key = MAIN_KEY) {
   if (!peeksOn(props.id) || !props.show) return
-  entry.peek = { text, until: Date.now() + ms }
-  setTimeout(() => {
-    if (entry.peek && entry.peek.until <= Date.now()) entry.peek = null
-  }, ms + 50)
+  if (entry.closed.some(c => c.key === key && c.text === text)) return
+  const time = ms ?? messageMs()
+  entry.messages = putMessage(liveMessages(entry.messages, Date.now()), key, text, Date.now(), time)
+  if (Number.isFinite(time)) {
+    setTimeout(() => {
+      const left = liveMessages(entry.messages, Date.now())
+      if (left.length !== entry.messages.length) entry.messages = left
+    }, time + 50)
+  }
 }
 
-function unpeek () {
-  entry.peek = null
+// Take one line down, or all of them.
+function unpeek (key?: string) {
+  if (entry.messages.length) entry.messages = dropMessage(entry.messages, key)
 }
+// The icon left the row: its lines go with it.
+watch(() => props.show, (show) => { if (!show) unpeek() })
 
 // Keep the card open until asked again. It never outlives the icon, and a
 // click's pin ends with the overlay.

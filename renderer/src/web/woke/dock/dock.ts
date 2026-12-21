@@ -13,6 +13,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { zone } from '../shared/zone'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
+import type { DockMessage } from './shelf'
 
 export type DockTone = 'accent' | 'up' | 'down' | 'warn'
 export type DockLed = 'on' | 'warn' | 'error'
@@ -39,8 +40,12 @@ export interface DockItemProps {
   // hover cards are off, since a click is then the only way to open the card.
   gameClick?: () => void
   cardWidth?: string
-  // Values kept on screen beside the icon; `below` ones on a second, smaller line.
-  readouts?: Array<{ id: string, text: string, tone: 'up' | 'down' | 'dim' | null, below?: boolean }>
+  // Values kept on screen beside the icon, each at least `minCh` wide so a
+  // ticking time doesn't nudge the icons after it.
+  readouts?: Array<{ id: string, text: string, tone: 'up' | 'down' | 'dim' | null, minCh?: number }>
+  // A line kept in the message shelf while the icon shows (the Campaign step),
+  // with its own small menu from the line's close button.
+  steady?: { text: string, sub?: string | null, menu?: DockMenuAction[] } | null
   // A number drawn on the icon's art, outlined like a stack size in the game.
   // A badge, when there is one, shows instead.
   stack?: { text: string, tone: 'up' | 'down' | null } | null
@@ -84,7 +89,10 @@ export interface DockEntry {
   slots: Slots
   onOpen: (open: boolean) => void
   onClick: () => void
-  peek: { text: string, until: number } | null
+  // Its lines in the message shelf under the row (shelf.ts).
+  messages: DockMessage[]
+  // Lines closed with their x: the same line isn't put back up.
+  closed: Array<{ key: string, text: string }>
   // The card stays open: by a click with the overlay open, or by a hotkey.
   pinned: 'click' | 'key' | null
 }
@@ -143,8 +151,10 @@ export interface DockConfig {
   x: number
   y: number
   vertical: boolean
-  // Icons grow into one line for a few seconds when something happens.
+  // Icons put up a message line in the shelf when something happens.
   peeks: boolean
+  // How long a message stays, in seconds (DEFAULT_MESSAGE_SECONDS when unset).
+  messageSeconds?: number
   // Modules whose peek is switched off.
   noPeek: string[]
   // Modules whose icon is switched off.
@@ -198,7 +208,11 @@ export function closeTip (id: string) {
   saveDock()
 }
 
-export const PEEK_MS = 5000
+// Guy's pick (21 Dec 2026): a message counts down for 30 seconds, unless closed.
+export const DEFAULT_MESSAGE_SECONDS = 30
+export function messageMs (): number {
+  return (dockConfig().messageSeconds ?? DEFAULT_MESSAGE_SECONDS) * 1000
+}
 
 let nextKey = 1
 // A plain array (not a reactive Map, which would hand back the raw entries
@@ -223,7 +237,8 @@ export function registerDockEntry (props: DockItemProps, slots: Slots, onOpen: (
     slots: markRaw(slots),
     onOpen,
     onClick,
-    peek: null,
+    messages: [],
+    closed: [],
     pinned: null
   })
   dockEntries.value = [...dockEntries.value, entry]

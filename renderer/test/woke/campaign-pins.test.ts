@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextBoss, pinnedReadouts, pinsTick } from '@/web/woke/campaign/pins'
+import { nextBoss, pinnedReadouts, pinnedStep, pinsTick } from '@/web/woke/campaign/pins'
 import type { PinInputs } from '@/web/woke/campaign/pins'
 import type { CampaignRun } from '@/web/woke/campaign/run-timer'
 import { migrateCampaign } from '@/web/woke/campaign/widget'
@@ -21,10 +21,19 @@ function inputs (over: Partial<PinInputs>): PinInputs {
 }
 
 describe('campaign pinned readouts', () => {
-  it('shows the area hint on a line below, dimmed, only when the step has one', () => {
-    const out = pinnedReadouts(inputs({ pins: ['hint', 'step'], step: 'Complete Trial of Ascendancy', hint: 'Usually ↗' }))
-    expect(out.map(r => [r.id, r.text, r.tone, r.below ?? false])).toEqual([['step', 'Complete Trial of Ascendancy', null, false], ['hint', 'Usually ↗', 'dim', true]])
-    expect(pinnedReadouts(inputs({ pins: ['step', 'hint'], step: 'x', hint: null })).map(r => r.id)).toEqual(['step'])
+  it('puts the step and its hint in the shelf line, not on the icon (pick 2)', () => {
+    const real = { step: 'ascend late?: find corpses', hint: "Optional: Artificer's Orb in side-path nearby" }
+    expect(pinnedReadouts(inputs({ pins: ['hint', 'step', 'level'], level: 25, ...real })).map(r => r.id)).toEqual(['level'])
+    expect(pinnedStep({ pins: ['hint', 'step'], ...real })).toEqual({ text: real.step, sub: real.hint })
+    expect(pinnedStep({ pins: ['step'], ...real })).toEqual({ text: real.step, sub: null })
+    expect(pinnedStep({ pins: ['step', 'hint'], step: 'Kill Brutus', hint: null })).toEqual({ text: 'Kill Brutus', sub: null })
+    expect(pinnedStep({ pins: ['hint'], ...real })).toBeNull()
+  })
+
+  it('keeps each time at a set width, so ticking moves nothing', () => {
+    const out = pinnedReadouts(inputs({ pins: ['run', 'act', 'zone', 'level'], actMs: 5_814_000, level: 25, xp: { diff: -3, band: 'ok' } }))
+    expect(out.map(r => [r.text, r.minCh])).toEqual([['10:00', 7], ['act 1:36:54', 11], ['zone 1:00', 9], ['Lv 25 −3', 8]])
+    for (const r of out) expect(r.text.length).toBeLessThanOrEqual(r.minCh!)
   })
 
   it('pins the hint once for those who pin the step', () => {
@@ -44,8 +53,8 @@ describe('campaign pinned readouts', () => {
   })
 
   it('keeps a fixed order, whatever order they were pinned in', () => {
-    const out = pinnedReadouts(inputs({ pins: ['step', 'zone', 'run'], step: 'Go' }))
-    expect(out.map(r => r.id)).toEqual(['run', 'zone', 'step'])
+    const out = pinnedReadouts(inputs({ pins: ['level', 'zone', 'run'], level: 3 }))
+    expect(out.map(r => r.id)).toEqual(['run', 'zone', 'level'])
     expect(out[1].text).toBe('zone 1:00')
   })
 

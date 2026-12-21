@@ -40,7 +40,8 @@
     </div>
 
     <div>
-      <div class="mb-1 flex items-center gap-2">On screen while levelling <w-info text="Off by default. These widen the campaign icon.
+      <div class="mb-1 flex items-center gap-2">On screen while levelling <w-info text="Off by default. Times and level sit beside the campaign icon; the step and its hint are a line in the message strip under the icon row.
+- The step line's x hides it for this run, or always.
 - Never in maps, hideouts or on a character past the campaign.
 - Times need the **Run timer**." /></div>
       <div class="flex flex-col gap-1">

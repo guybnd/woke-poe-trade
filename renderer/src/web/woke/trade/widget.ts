@@ -64,9 +64,10 @@ export interface TradeWidget extends Widget {
   bubbleSeconds?: number
 }
 
-// A minute: a bubble that stayed until every offer was closed had to be
-// dismissed by hand. Unseen offers keep a "!" on the icon instead.
-export const DEFAULT_BUBBLE_SECONDS = 60
+// Half a minute, counting down, like every dock message (Guy, 21 Dec 2026): a
+// bubble that stayed until every offer was closed had to be dismissed by hand.
+// Unseen offers keep a "!" on the icon instead.
+export const DEFAULT_BUBBLE_SECONDS = 30
 
 export function hotkeyTarget (wmId: number, what: 'step' | 'busy' | 'skip'): string {
   return `woke-trade:${wmId}:${what}`
