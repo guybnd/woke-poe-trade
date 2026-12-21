@@ -27,7 +27,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
 const ID = 'explicit.stat_264262054'
-const TOPAZ = 14, BISMUTH = 3
+const TOPAZ = 14; const BISMUTH = 3
 
 function check (text: string) {
   const item = parseItem(text)

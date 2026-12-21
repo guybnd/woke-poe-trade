@@ -54,8 +54,20 @@ const props = defineProps<{ filter: MagebloodFilter }>()
 
 // Each gem's own colour, for the mark before its name.
 const GEM: Record<number, string> = {
-  1: '#a35cff', 2: '#6d665e', 3: 'linear-gradient(135deg,#e05cff,#5cd6ff,#ffd65c)', 4: '#e9f3ff', 5: '#e3b23c', 6: '#8b8781', 7: '#3fae6a',
-  8: '#b9d6e6', 9: '#d9413b', 10: '#3d6fe0', 11: '#d7d7d7', 12: '#6c7d99', 13: '#c9d24a', 14: '#e8d04a'
+  1: '#a35cff',
+  2: '#6d665e',
+  3: 'linear-gradient(135deg,#e05cff,#5cd6ff,#ffd65c)',
+  4: '#e9f3ff',
+  5: '#e3b23c',
+  6: '#8b8781',
+  7: '#3fae6a',
+  8: '#b9d6e6',
+  9: '#d9413b',
+  10: '#3d6fe0',
+  11: '#d7d7d7',
+  12: '#6c7d99',
+  13: '#c9d24a',
+  14: '#e8d04a'
 }
 
 const anyOn = computed(() => props.filter.copiesOf === 'any')

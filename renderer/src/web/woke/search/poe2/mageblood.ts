@@ -15,7 +15,7 @@ export const magebloodLookup: Lookup = (query, ctx) => {
   if (q.length < 4 || !/legac|mage/i.test(q) || !NAMES.some(n => matchRank(n, q) >= 0)) return []
   return [{
     id: 'mageblood-lookup',
-    group: 'Mageblood',
+    group: 'Mageblood lookup',
     name: 'Mageblood lookup',
     sub: 'Trade search by Mage\'s Legacies and extra copies',
     icon: 'fas fa-gem',
