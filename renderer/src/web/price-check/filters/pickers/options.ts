@@ -59,7 +59,7 @@ export function lineRef (line: string) {
 export function modFilters (lines: readonly string[]): PickFilter[] | null {
   const out: PickFilter[] = []
   for (const line of lines) {
-    const found = tryParseTranslation({ string: lowRoll(line) }, ModifierType.Explicit, undefined)
+    const found = tryParseTranslation({ string: lowRoll(line), unscalable: false }, ModifierType.Explicit, undefined)
     const f = found && statFilter(found.stat, found.stat.trade.option ? found.translation.value : undefined)
     if (!f) return null
     out.push(f)
@@ -237,7 +237,7 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
       const opts = poe2
         ? statOptions(STATS_ITERATOR('Allocates #'), s => s.ref === 'Allocates #', (_s, t) => t.replace(/^Allocates /, ''))
         : statOptions(STATS_ITERATOR('1 Added Passive Skill is'), s => /^1 Added Passive Skill is /.test(s.ref) && Boolean(s.trade.ids.explicit),
-          (_s, t) => t.replace(/^1 Added Passive Skill is /, ''))
+            (_s, t) => t.replace(/^1 Added Passive Skill is /, ''))
       return plain(opts.map(o => ({ ...o, key: pickKey(keyFilters(o.key).map(f => siteFilter('megalo', f))), lines: notableLines?.(o.label) })).sort(byLabel))
     }
     case 'cluster': {

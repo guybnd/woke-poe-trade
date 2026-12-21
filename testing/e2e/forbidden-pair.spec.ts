@@ -62,7 +62,8 @@ test('a notable found in Ctrl+Space opens the finder on its class, and Price sho
   await row.locator('[data-qa="forbidden-check-flesh"]').click()
   const pc = overlay.widget('price-check')
   await expect(pc.getByText('Forbidden Flesh').first()).toBeVisible()
-  await expect(pc.getByText(/Allocates Bone Barrier/).first()).toBeVisible()
+  // The notable is the Forbidden picker's own pick (price-check/filters/pickers).
+  await expect(pc.locator('[data-picker="forbidden"]').getByText(/Bone Barrier/).first()).toBeVisible()
   // Its search asks for that notable, not every Forbidden Flesh.
   await expect.poll(() => overlay.app.requests.some(r => r.url.includes('api/trade/search') && r.body.includes('stat_2460506030|') && r.body.includes('Forbidden Flesh'))).toBe(true)
   await overlay.snap('forbidden-price-check')
