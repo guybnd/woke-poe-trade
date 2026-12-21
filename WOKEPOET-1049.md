@@ -137,6 +137,23 @@ history:
     date: '2026-12-21T16:36:56.423Z'
     comment: The engine restarted mid-turn; resumed the Worker where it left off.
     id: a-2026-12-21t16-36-56-423z
+  - type: comment
+    user: Orchestrator
+    date: '2026-12-21T16:41:10.159Z'
+    comment: >-
+      Engine note (not from the user): the EventHorizon engine restarted while
+      your turn was running, which cut the turn off mid-step. Work out where you
+      were (git status and git log in your worktree, the ticket's milestone and
+      your last notes), then continue. Check runs you queued with run_checks
+      survive a restart and still resume you with their result; if you are
+      unsure one was queued, call run_checks again (it will not queue a
+      duplicate).
+    id: c-2026-12-21t16-41-10-159z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:41:10.357Z'
+    comment: The engine restarted mid-turn; resumed the Worker where it left off.
+    id: a-2026-12-21t16-41-10-357z
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
