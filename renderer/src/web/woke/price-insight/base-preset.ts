@@ -3,7 +3,7 @@
 // mod except the ones that come with the base: fractured mods, synthesised
 // implicits, Exceptional or better eldritch implicits, and a corrupted item's
 // corruption implicits. A second click puts the earlier ticks back.
-import type { ParsedItem } from '@/parser'
+import { ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierMechanic, ModifierType } from '@/parser/modifiers'
 import { rawClone } from '@/web/woke/raw-clone'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -60,9 +60,9 @@ export function applyBasePreset (item: ParsedItem, filters: ItemFilters, stats: 
     if (over) filters.quality.value = item.quality!
     filters.quality.disabled = !over
   }
-  // A junk rare sells as its base: any rarity.
+  // A junk rare sells as its base: any rarity. A white base keeps to whites.
   if (filters.rarity) {
-    filters.rarity.value = 'nonunique'
+    filters.rarity.value = item.rarity === ItemRarity.Normal ? 'normal' : 'nonunique'
     filters.rarity.disabled = false
   }
   if (filters.linkedSockets) filters.linkedSockets.disabled = (item.sockets?.linked ?? 0) < 6

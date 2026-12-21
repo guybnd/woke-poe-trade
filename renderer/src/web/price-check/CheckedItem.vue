@@ -130,6 +130,7 @@
       :narrow="narrowed"
       :dim="resultsDimmed"
       @glow="searchGlow = $event"
+      @any-rarity="searchAnyRarity"
       @reset="resetTradeResults">
       <template v-if="mapEx" #chips>
         <button type="button" class="w-pc-bulk ml-1" data-exchange-chip :title="exchangeTitle" @click="searchExchange">Exchange</button>
@@ -283,6 +284,12 @@ export default defineComponent({
     const searchStatusSlot = shallowRef<HTMLElement | null>(null)
     provide('price-search-status-slot', searchStatusSlot)
     provide('price-check-search', () => { nextTick(() => { doSearch.value = true }) })
+    // woke: few whites listed (TradeListing's nudge): the rarity chip to Any, then search.
+    function searchAnyRarity () {
+      const rarity = itemFilters.value.rarity
+      if (rarity) { rarity.value = 'nonunique'; rarity.disabled = false }
+      nextTick(() => { doSearch.value = true })
+    }
 
     const poeninja = usePoeninja()
     // woke: poe.ninja's price for the exact item, read when the item comes in.
@@ -722,6 +729,7 @@ export default defineComponent({
     const poe2ExpeditionItem = computed(() => isPoe2 && /^(?:Expedition Logbook|(?:Medved|Vorana|Uhtred|Olroth|Aldur)'s Saga)$/.test(props.item.info.refName))
     return {
       noLiveSearch,
+      searchAnyRarity,
       retired,
       isPoe2,
       poe2MapItem,

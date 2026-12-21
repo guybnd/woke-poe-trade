@@ -1038,7 +1038,9 @@
   "rarity-chip.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/"
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/base-preset.ts",
+   "testing/e2e/poe2-world.ts"
   ],
   "regex-library-edit.spec.ts": [
    "renderer/src/web/woke/regex-library/"

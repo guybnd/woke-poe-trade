@@ -1,4 +1,4 @@
-// The rarity chip on gear: Any / Magic / Rare, to hunt magic bases from a rare.
+// The rarity chip on gear: Any / Normal / Magic / Rare, to hunt white and magic bases.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 
@@ -12,7 +12,9 @@ vi.mock('@/web/Config', () => ({
 import { createFilters, hasRarityChip } from '@/web/price-check/filters/create-item-filters'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { nextRarity, rarityStep, magicAffixClash } from '@/web/price-check/filters/rarity-chip'
+import { nextRarity, rarityStep, magicAffixClash, normalModClash } from '@/web/price-check/filters/rarity-chip'
+import { createPresets } from '@/web/price-check/filters/create-presets'
+import { applyBasePreset } from '@/web/woke/price-insight/base-preset'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
@@ -32,11 +34,13 @@ describe('Rarity chip', () => {
     expect(hasRarityChip(parseItem(fixture('items/map-rare-t16.txt')))).toBe(false)
   })
 
-  it('steps Any, Magic, Rare, Any and searches that rarity', () => {
+  it('steps Any, Normal, Magic, Rare, Any and searches that rarity', () => {
     const filters = createFilters(parseItem(fixture('items/rare-body-armour-es.txt')), OPTS)
     const rarity = filters.rarity!
     expect(rarityStep(rarity)).toBe('nonunique')
     expect(rarityOption(filters)).toBe('nonunique')
+    nextRarity(rarity)
+    expect(rarityOption(filters)).toBe('normal')
     nextRarity(rarity)
     expect(rarityOption(filters)).toBe('magic')
     nextRarity(rarity)
@@ -45,11 +49,11 @@ describe('Rarity chip', () => {
     expect(rarityOption(filters)).toBe('nonunique')
   })
 
-  it('reads a turned-off Magic (exact mode) as Any, and steps on to Magic', () => {
+  it('reads a turned-off Magic (exact mode) as Any, and steps on to Normal', () => {
     const rarity = { value: 'magic', disabled: true }
     expect(rarityStep(rarity)).toBe('nonunique')
     nextRarity(rarity)
-    expect(rarity).toEqual({ value: 'magic', disabled: false })
+    expect(rarity).toEqual({ value: 'normal', disabled: false })
   })
 
   it('warns when more than one prefix or suffix is ticked', () => {
@@ -65,5 +69,43 @@ describe('Rarity chip', () => {
     expect(magicAffixClash(stats)).toBeNull()
     pick(/Stun and Block Recovery/).disabled = false
     expect(magicAffixClash(stats)).toMatch(/2 prefixes/)
+  })
+
+  it('a white base opens on Normal (Guy pick B): whites priced against whites', () => {
+    const item = parseItem(fixture('items/normal-glorious-plate.txt'))
+    const { presets, active } = createPresets(item, OPTS)
+    const filters = presets.find(p => p.id === active)!.filters
+    expect(rarityStep(filters.rarity!)).toBe('normal')
+    expect(rarityOption(filters)).toBe('normal')
+    // The chip steps on: Magic, Rare, Any, back to Normal.
+    nextRarity(filters.rarity!)
+    expect(rarityOption(filters)).toBe('magic')
+  })
+
+  it('magic and rare items keep their start (magic opens on Magic, rare on Any)', () => {
+    expect(rarityOption(createFilters(parseItem(fixture('items/rare-body-armour-es.txt')), OPTS))).toBe('nonunique')
+    expect(rarityOption(createFilters(parseItem(fixture('items/rare-body-armour-es.txt')), { ...OPTS, exact: true }))).toBe('nonunique')
+  })
+
+  it('the Base step keeps a white base on Normal, a rare goes to Any', () => {
+    const white = parseItem(fixture('items/normal-glorious-plate.txt'))
+    const wf = createFilters(white, { ...OPTS, exact: true })
+    applyBasePreset(white, wf, initUiModFilters(white, { searchStatRange: 10 }))
+    expect(rarityOption(wf)).toBe('normal')
+    const rare = parseItem(fixture('items/rare-body-armour-es.txt'))
+    const rf = createFilters(rare, OPTS)
+    nextRarity(rf.rarity!)
+    applyBasePreset(rare, rf, initUiModFilters(rare, { searchStatRange: 10 }))
+    expect(rarityOption(rf)).toBe('nonunique')
+  })
+
+  it('warns on Normal when explicit mods are ticked', () => {
+    const item = parseItem(fixture('items/rare-body-armour-es.txt'))
+    const stats = initUiModFilters(item, { searchStatRange: 10 })
+    const rows = stats.filter((f): f is StatFilter => !f.group)
+    for (const row of rows) row.disabled = true
+    expect(normalModClash(stats)).toBeNull()
+    rows.find(f => /maximum Life/.test(f.text))!.disabled = false
+    expect(normalModClash(stats)).toMatch(/1 mod is ticked/)
   })
 })
