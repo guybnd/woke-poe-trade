@@ -9,7 +9,7 @@
 import { computed, inject, onUnmounted, useSlots, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { dockConfig, isDismissed, messageMs, peeksOn, registerDockEntry, unregisterDockEntry, wakeIcon } from './dock'
-import { MAIN_KEY, dropMessage, liveMessages, putMessage } from './shelf'
+import { MAIN_KEY, dropMessage, liveMessages, putMessage, staysClosed } from './shelf'
 import type { DockHeadAction, DockLed, DockMenuAction, DockTone } from './dock'
 
 const props = withDefaults(defineProps<{
@@ -88,7 +88,7 @@ watch(() => props.wake, (n, old) => {
 // stays until unpeek. A `key` gives the icon more than one line (one per offer).
 function peek (text: string, ms?: number, key = MAIN_KEY) {
   if (!peeksOn(props.id) || !props.show) return
-  if (entry.closed.some(c => c.key === key && c.text === text)) return
+  if (staysClosed(entry.closed, key, text)) return
   const time = ms ?? messageMs()
   entry.messages = putMessage(liveMessages(entry.messages, Date.now()), key, text, Date.now(), time)
   if (Number.isFinite(time)) {
@@ -119,7 +119,10 @@ watch(() => wm?.active.value, (active) => { if (!active && entry.pinned === 'cli
 const clickPinned = computed(() => entry.pinned === 'click')
 const pinned = computed(() => entry.pinned != null)
 
-defineExpose({ peek, unpeek, togglePin, clickPinned, pinned })
+// The keys of its lines up now (closed with their x, or run out, they go).
+const messageKeys = computed(() => entry.messages.map(m => m.key))
+
+defineExpose({ peek, unpeek, togglePin, clickPinned, pinned, messageKeys })
 </script>
 
 <template>

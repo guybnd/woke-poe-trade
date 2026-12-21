@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MAIN_KEY, dropMessage, putMessage, secondsLeft, shelfLines, shelfSide } from '@/web/woke/dock/shelf'
+import { MAIN_KEY, countdownText, dropMessage, putMessage, secondsLeft, shelfAlignEnd, shelfLines, shelfSide, staysClosed } from '@/web/woke/dock/shelf'
 
 // Guy's picks, 21 Dec 2026: one shelf of messages beside the icon row (A), two
 // lines then "+N more" (1), each counting down 30 s.
@@ -46,5 +46,31 @@ describe('dock message shelf', () => {
     expect(shelfSide({ x: 35, y: 88, vertical: false })).toBe('above')
     expect(shelfSide({ x: 2, y: 30, vertical: true })).toBe('right')
     expect(shelfSide({ x: 95, y: 30, vertical: true })).toBe('left')
+  })
+
+  it('keeps a refreshed line\'s full time, so the bar never refills while seconds fall', () => {
+    let l = putMessage([], 'offer1', T1, 0, 30_000)
+    l = putMessage(l, 'offer1', T1, 20_000, 10_000)
+    expect(l[0]).toMatchObject({ ms: 30_000, until: 30_000 })
+  })
+
+  it('writes the countdown short, and leaves out very long ones', () => {
+    const at = (ms: number) => putMessage([], 'a', T1, 0, ms)[0]
+    expect(countdownText(at(30_000), 2_000)).toBe('28s')
+    expect(countdownText(at(300_000), 1_000)).toBe('4:59')
+    expect(countdownText(at(2 * 3_600_000), 0)).toBeNull()
+  })
+
+  it('keeps a closed offer down, but a tool\'s main line comes back', () => {
+    const closed = [{ key: 'offer1', text: T1 }, { key: MAIN_KEY, text: 'Strict' }]
+    expect(staysClosed(closed, 'offer1', T1)).toBe(true)
+    expect(staysClosed(closed, 'offer1', 'changed')).toBe(false)
+    expect(staysClosed(closed, MAIN_KEY, 'Strict')).toBe(false)
+  })
+
+  it('lines up with the right end of a row far right, so it stays on screen', () => {
+    expect(shelfAlignEnd({ x: 35, vertical: false })).toBe(false)
+    expect(shelfAlignEnd({ x: 80, vertical: false })).toBe(true)
+    expect(shelfAlignEnd({ x: 80, vertical: true })).toBe(false)
   })
 })

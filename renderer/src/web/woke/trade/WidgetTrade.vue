@@ -354,6 +354,13 @@ function syncLines () {
   for (const o of open) dock.peek(`${o.who}: ${offerLabel(o)} · ${priceLabel(o.price)}`, ms, o.id)
   lineIds = ids
 }
+// Every offer line closed with its x (or run out): the bubble is over, so an
+// offer you didn't look at gets its "!" now.
+watch(() => dockRef.value?.messageKeys ?? [], (keys, old) => {
+  if (!bubbleId.value || !lineIds.size) return
+  const had = (old ?? []).some(k => lineIds.has(k))
+  if (had && !keys.some(k => lineIds.has(k))) endBubble()
+})
 function endBubble () {
   bubbleId.value = null
   lingerUntil = null

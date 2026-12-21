@@ -88,9 +88,10 @@ test('poe1: the pinned step is a steady shelf line, hidden for this run from its
   await overlay.snap('campaign step in the shelf')
 
   await steady.locator('[data-shelf-close]').click()
-  await steady.locator('[data-shelf-hide]', { hasText: 'This run' }).click()
+  // No run timer here: it's kept down for this character.
+  await steady.locator('[data-shelf-hide]', { hasText: 'This character' }).click()
   await expect(steady).toHaveCount(0)
-  await expect.poll(() => overlay.savedWidget('woke-campaign')?.stepHiddenFor).toMatch(/^(run|char):/)
+  await expect.poll(() => overlay.savedWidget('woke-campaign')?.stepHiddenFor).toBe('char:WokeTester')
   // Still pinned: back on the next run.
   expect(overlay.savedWidget('woke-campaign')?.pins).toContain('step')
 })

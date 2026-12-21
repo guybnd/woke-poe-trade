@@ -511,10 +511,10 @@ const readouts = computed(() => {
 
 // The pinned step and its hint: a steady line in the message shelf. Its close
 // button hides it for this run, or for good (Guy's note on pick 2).
-const runKey = computed(() => {
-  const run = timerRuns.value?.shown?.run
-  return run && !run.finished ? `run:${run.id}` : `char:${s.value.charName || ''}`
-})
+// With no run going it's the character, or this session before one is known.
+const SESSION_KEY = `session:${Date.now()}`
+const runGoing = computed(() => { const run = timerRuns.value?.shown?.run; return run && !run.finished ? run : null })
+const runKey = computed(() => runGoing.value ? `run:${runGoing.value.id}` : s.value.charName ? `char:${s.value.charName}` : SESSION_KEY)
 const steadyStep = computed(() => {
   if (props.config.stepHiddenFor === runKey.value) return null
   const step = pinnedStep({
@@ -526,7 +526,7 @@ const steadyStep = computed(() => {
   return {
     ...step,
     menu: [
-      { label: 'This run', icon: 'fas fa-stopwatch', action: () => { props.config.stepHiddenFor = runKey.value; saveConfig() } },
+      { label: runGoing.value ? 'This run' : s.value.charName ? 'This character' : 'For now', icon: 'fas fa-stopwatch', action: () => { props.config.stepHiddenFor = runKey.value; saveConfig() } },
       { label: 'Always', icon: 'fas fa-eye-slash', action: () => { props.config.pins = props.config.pins.filter(p => p !== 'step' && p !== 'hint'); saveConfig() } }
     ]
   }
