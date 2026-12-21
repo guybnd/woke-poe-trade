@@ -9,3 +9,6 @@ sessions/
 sync-journal.jsonl
 boot-index.json
 *.body-history.json
+spend-ledger.jsonl
+daily-budget.json
+daily-budget.json.tmp
