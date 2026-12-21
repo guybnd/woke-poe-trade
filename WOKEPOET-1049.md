@@ -88,11 +88,14 @@ history:
   - type: agent_session
     sessionId: 50207e2e-26dc-4b76-90af-0d0b37bfe713
     startedAt: '2026-12-21T16:21:02.500Z'
-    status: active
+    status: cancelled
     progress: []
     user: Claude Code
     date: '2026-12-21T16:21:02.500Z'
     enginePid: 1317486
+    outcome: Session abandoned (engine restarted).
+    endedAt: '2026-12-21T16:36:56.221Z'
+    originalProgressCount: 0
   - type: activity
     user: Agent
     date: '2026-12-21T16:21:55.521Z'
@@ -117,6 +120,23 @@ history:
       Milestone: built. Committed; chancing unit tests + news test 33/33 and
       loot-filter-chancing fake-game spec 3/3 (PoE 1 and PoE 2) pass locally.
     id: a-2026-12-21t16-26-28-406z
+  - type: comment
+    user: Orchestrator
+    date: '2026-12-21T16:36:56.298Z'
+    comment: >-
+      Engine note (not from the user): the EventHorizon engine restarted while
+      your turn was running, which cut the turn off mid-step. Work out where you
+      were (git status and git log in your worktree, the ticket's milestone and
+      your last notes), then continue. Check runs you queued with run_checks
+      survive a restart and still resume you with their result; if you are
+      unsure one was queued, call run_checks again (it will not queue a
+      duplicate).
+    id: c-2026-12-21t16-36-56-298z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:36:56.423Z'
+    comment: The engine restarted mid-turn; resumed the Worker where it left off.
+    id: a-2026-12-21t16-36-56-423z
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
