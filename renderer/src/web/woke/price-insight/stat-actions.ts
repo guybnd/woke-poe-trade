@@ -5,7 +5,7 @@
 import { inject, InjectionKey, provide, ref, Ref, toRaw, watch } from 'vue'
 import { ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
-import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
+import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import { boundAt, exclude, fracturedOnlyIds, include, isFracturedOnly, isHybrid, pickAtTier, setFracturedOnly, soleMod, splitByMod, splitFilters, tierBound } from './pseudo-split'
 import type { ParsedModifier } from '@/parser/advanced-mod-desc'
@@ -70,7 +70,9 @@ export function provideStatActions (
   item: Ref<ParsedItem>,
   stats: Ref<FilterOrGroup[]>,
   percent: () => number,
-  swap: SwapController | undefined
+  swap: SwapController | undefined,
+  // The item's filters: "search only this" also turns off PoE 2's Mageblood lookup.
+  filters?: { readonly value: ItemFilters }
 ): StatActions {
   // Keyed by the plain objects: rows reach here as reactive copies.
   let splits = new Map<StatFilter, Split>()
@@ -244,6 +246,7 @@ export function provideStatActions (
       else s.meta.disabled = true
     }
     f.disabled = false
+    if (filters?.value.mageblood) filters.value.mageblood.disabled = true
   }
 
   // PoE 2's rune and soul core lines too (Guy's pick 2026-12-19): "Not" on the trade site's Augment line.

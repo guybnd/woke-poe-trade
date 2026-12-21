@@ -241,6 +241,35 @@ Item Level: 84
 +64(60-69) to maximum Life
 { Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Lightning, Resistance }
 +46(46-48)% to Lightning Resistance`
+// The 422 div belt listed on 21 Dec 2026 (Topaz x2, Bismuth x2).
+const MAGEBLOOD_POE2 = `Item Class: Belts
+Rarity: Unique
+Mageblood
+Utility Belt
+--------
+Requires: Level 55
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
+20% of Flask Recovery applied Instantly
+{ Implicit Modifier — Charm }
+Has 2(1-2) Charm Slots
+--------
+{ Unique Modifier }
+Legacy of Topaz(Amethyst-Topaz) — Unscalable Value
+{ Unique Modifier }
+Legacy of Topaz(Amethyst-Topaz) — Unscalable Value
+{ Unique Modifier }
+Legacy of Bismuth(Amethyst-Topaz) — Unscalable Value
+{ Unique Modifier }
+Legacy of Bismuth(Amethyst-Topaz) — Unscalable Value
+{ Unique Modifier }
+All Mage's Legacies have 25(25-50)% increased effect per duplicate Mage's Legacy you have
+--------
+Rivers of power coursed through their veins.
+Now, that power is yours, for good or ill.`
+
 const MAGIC_RING_POE2 = `Item Class: Rings
 Rarity: Magic
 Robust Topaz Ring of Expertise
@@ -302,6 +331,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-scrying-orb': { check: { name: 'Scrying Orb', text: SCRYING_ORB }, spot: 'ninja-price' },
   'price-check-magic-base': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'magic-base' },
   'price-check-magic-base-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'magic-base' },
+  // PoE 2: a Mageblood with Topaz and Bismuth twice each: the Mageblood lookup.
+  'price-check-mageblood-lookup-poe2': { check: { name: 'Mageblood', text: MAGEBLOOD_POE2 }, spot: 'mageblood-lookup' },
   // A gear base: the uniques it can become, priced, in the side list.
   'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'related' },
   'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },

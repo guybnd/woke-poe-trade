@@ -391,6 +391,7 @@ export function applyVariant (p: Pick<Premium, 'key' | 's'>, filters: ItemFilter
   offNumeric(filters.quality)
   offNumeric(filters.itemLevel)
   offNumeric(filters.sanctified)
+  offNumeric(filters.mageblood)
   offNumeric(filters.unidentified)
   offNumeric(filters.veiled)
   if (filters.influences) for (const inf of filters.influences) inf.disabled = true

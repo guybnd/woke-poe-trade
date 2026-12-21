@@ -18,6 +18,7 @@
 // - Magic waystones get the waystone number rows a rare one has; no
 //   suggested quality on waystones.
 // - A Sanctified chip, on for a sanctified item.
+// - Mageblood: the legacy rows give way to the Mageblood lookup (mageblood.ts).
 import { CLIENT_STRINGS as _$, STAT_BY_MATCH_STR } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
@@ -30,6 +31,7 @@ import { propToFilter } from '../pseudo/item-property'
 import { FilterTag, type FilterOrGroup, type FilterPreset, type InternalTradeId, type ItemFilters, type StatFilter } from '../interfaces'
 import type { Poe2PriceRows, PresetOptions } from '../poe2-hooks'
 import type { TradeRequest } from '../../trade/pathofexile-trade'
+import { magebloodRequest, useMagebloodLookup } from './mageblood'
 
 // trade2's stat groups our ModifierType has no name for.
 const SKILL = 'skill' as ModifierType
@@ -209,6 +211,7 @@ function presets (item: ParsedItem, out: { presets: FilterPreset[], active: stri
   }
   for (const preset of presets) {
     tweakFilters(item, preset.filters, preset.id === 'filters.preset_base_item')
+    preset.stats = useMagebloodLookup(item, preset.filters, preset.stats)
     markOrigins(preset.stats)
     const rows = topRows(item, opts, preset.id === 'filters.preset_base_item')
     if (!rows.length) continue
@@ -243,6 +246,7 @@ function request (query: TradeRequest['query'], filters: ItemFilters, stats: Fil
     put(query, to[0], to[1], { min: typeof min === 'number' ? min : undefined, max: typeof max === 'number' ? max : undefined })
   }
   if (filters.sanctified && !filters.sanctified.disabled) put(query, 'misc_filters', 'sanctified', { option: 'true' })
+  magebloodRequest(query, filters)
 }
 
 export const POE2_PRICE_ROWS: Poe2PriceRows = { presets, request }

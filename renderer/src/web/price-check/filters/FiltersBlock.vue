@@ -57,6 +57,8 @@
               @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
           </div>
         </div>
+        <!-- woke (PoE 2): the Mageblood lookup in place of its legacy rows (poe2/mageblood.ts). -->
+        <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -103,7 +105,7 @@
             :filter="filter"
             :sources="sourcesShown.get(filter)!" />
         </template>
-        <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length)"
+        <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood"
           class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
@@ -123,7 +125,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, defineAsyncComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -161,7 +163,9 @@ export default defineComponent({
     WSegmented,
     WKbd,
     WTipLine,
-    UiToggle
+    UiToggle,
+    // PoE 2 only, so PoE 1 never loads it.
+    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue'))
   },
   props: {
     presets: {
@@ -206,13 +210,20 @@ export default defineComponent({
     }
     // An open split's total stays off while its parts are listed.
     const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
+    // PoE 2's Mageblood lookup counts as one more row (poe2/mageblood.ts).
+    const lookupOn = () => Boolean(props.filters.mageblood && !props.filters.mageblood.disabled)
+    let clearedLookup = false
     function toggleAll () {
       const list = toRaw(props.stats)
       const ticked = props.stats.filter(isTicked)
-      if (ticked.length) {
+      if (ticked.length || lookupOn()) {
         clearedPicks.set(list, ticked)
         ticked.forEach(s => { setTicked(s, false) })
+        clearedLookup = lookupOn()
+        if (props.filters.mageblood) props.filters.mageblood.disabled = true
       } else {
+        if (props.filters.mageblood && (clearedLookup || !clearedPicks.get(list))) props.filters.mageblood.disabled = false
+        clearedLookup = false
         // Nothing cleared by the box: tick the rows on show, never a mod already in a total.
         const saved = clearedPicks.get(list)
         const back = saved
@@ -225,9 +236,9 @@ export default defineComponent({
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
       const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
-      const on = props.stats.filter(isTicked).length
+      const on = props.stats.filter(isTicked).length + (lookupOn() ? 1 : 0)
       if (!on) return 'none'
-      return shown.every(isTicked) ? 'all' : 'mixed'
+      return shown.every(isTicked) && (!props.filters.mageblood || lookupOn()) ? 'all' : 'mixed'
     })
 
     watch(() => props.item, () => {
