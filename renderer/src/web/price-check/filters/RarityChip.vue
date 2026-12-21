@@ -1,10 +1,11 @@
 <template>
   <!-- woke: gear steps its rarity: Any, Normal (white bases), Magic (bases to craft or recombine), Rare.
-       Every label stays in the grid cell, so the chip keeps its width under the mouse. -->
+       Every label stays in the grid cell, so the chip keeps its width under the mouse.
+       On a magic or rare item, Normal prices its base as a white (white-route.ts, Guy's pick C1). -->
   <button type="button" data-rarity-chip data-caption="Rarity" data-goto-spot="rarity-chip"
     class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash, on: now !== 'nonunique' }"
     :title="title"
-    @click="nextRarity(rarity)">
+    @click="step">
     <w-icon item="Orb of Transmutation" size="sm" title="" />
     <span class="filter-name-corrupted-labels">
       <span v-for="step of RARITY_STEPS" :key="step.value"
@@ -17,13 +18,21 @@
 import { computed } from 'vue'
 import { WIcon } from '@/web/woke/ui'
 import type { FilterOrGroup, ItemFilters } from './interfaces'
-import { RARITY_STEPS, rarityStep, nextRarity, magicAffixClash, normalModClash } from './rarity-chip'
+import { RARITY_STEPS, rarityStep, magicAffixClash, normalModClash } from './rarity-chip'
+import { stepRarityChip } from '@/web/woke/price-insight/white-route'
+import { ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 
 const props = defineProps<{
   rarity: NonNullable<ItemFilters['rarity']>
+  filters: ItemFilters
+  item: ParsedItem
   stats?: FilterOrGroup[]
 }>()
+
+function step () {
+  stepRarityChip(props.item, props.filters, props.stats ?? [])
+}
 
 const now = computed(() => rarityStep(props.rarity))
 const clash = computed(() => now.value === 'magic' ? magicAffixClash(props.stats) : now.value === 'normal' ? normalModClash(props.stats) : null)
@@ -31,7 +40,9 @@ const title = computed(() => {
   const step = RARITY_STEPS.find(s => s.value === now.value)!
   // PoE 2 has no Recombinator: magic bases are for crafting.
   const magic = isPoe2Data() ? 'bases to craft' : 'bases to craft or recombine'
-  const base = `Rarity filter: searching ${step.what}. Click to change: Any, Normal (white bases), Magic (${magic}), Rare.`
+  // On a magic or rare item, Normal prices this base as a white.
+  const normal = props.item.rarity === ItemRarity.Normal ? 'white bases' : 'this base as a white: mods off, item level and influence on'
+  const base = `Rarity filter: searching ${step.what}. Click to change: Any, Normal (${normal}), Magic (${magic}), Rare.`
   return clash.value ? `${clash.value} ${base}` : base
 })
 </script>
