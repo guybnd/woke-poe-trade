@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1112
 title: 'Challenges: where do the reward counts on the progress bar come from?'
-status: Require Input
+status: Grooming
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: System
 parentId: WOKEPOET-1110
 history:
   - type: activity
@@ -32,6 +32,20 @@ history:
     date: '2026-12-20T01:20:21.833Z'
     selfAttested: true
     id: c-2026-12-20t01-20-21-833z
+  - type: activity
+    user: System
+    date: '2026-12-21T01:38:18.535Z'
+    comment: >-
+      Migrated from "Require Input" status to swimlane. Previous status
+      "Grooming" restored.
+    id: a-2026-12-21t01-38-18-535z
+  - type: status_change
+    from: Require Input
+    to: Grooming
+    user: System
+    date: '2026-12-21T01:38:18.535Z'
+needsAction: null
+swimlane: require-input
 ---
 > **TL;DR:** The Challenges progress bar (pick CH1) has notches at the league reward counts, but the app has no list of them. For now the notches sit at 12, 24 and 36 of 40, scaled for other totals (`REWARD_AT` in `challenges/widget.ts`). Which source should it use?
 

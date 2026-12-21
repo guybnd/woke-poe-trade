@@ -16,6 +16,7 @@ history:
     user: Agent
     date: '2026-12-20T01:47:40.842Z'
     comment: Created ticket.
+    id: a-2026-12-20t01-47-40-842z
 ---
 > **TL;DR:** The price check window's drag-and-resize test failed once and then passed again with no relevant change. Find out what makes the corner drag miss the resize grip.
 

@@ -3,14 +3,14 @@ id: WOKEPOET-1080
 title: >-
   Net worth, Sales, Session analytics: drop their own div/chaos switches for the
   unit pick
-status: Require Input
+status: Grooming
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: System
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -45,6 +45,20 @@ history:
     date: '2026-12-20T01:20:26.041Z'
     selfAttested: true
     id: c-2026-12-20t01-20-26-041z
+  - type: activity
+    user: System
+    date: '2026-12-21T01:38:18.473Z'
+    comment: >-
+      Migrated from "Require Input" status to swimlane. Previous status
+      "Grooming" restored.
+    id: a-2026-12-21t01-38-18-473z
+  - type: status_change
+    from: Require Input
+    to: Grooming
+    user: System
+    date: '2026-12-21T01:38:18.474Z'
+needsAction: null
+swimlane: require-input
 ---
 > **TL;DR:** Net worth's item table (Each/Total), PoE 2 Sales and Session analytics each have their own div/chaos switch, and all three default to divines. Pick "where A" removes them so they follow your one unit. Question: with Exalted or Chaos picked, what do these big-number views show?
 

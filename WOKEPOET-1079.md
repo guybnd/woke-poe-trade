@@ -16,7 +16,12 @@ history:
   - type: activity
     user: Agent
     date: '2026-12-19T06:42:54.293Z'
+    comment: Created ticket.
+  - type: activity
+    user: Agent
+    date: '2026-12-19T06:42:54.293Z'
     comment: Created as subtask of WOKEPOET-1071.
+    id: a-2026-12-19t06-42-54-293z
 ---
 > **TL;DR:** About 20 more price boxes still type in a fixed unit: chaos (Disenchant, Lab gems, Essence scan, Harvest, Stacked decks cheap line, Net worth rows) or divines (jewel searchers, Net worth goal and hide). This moves them onto the shared helper from PR 1715 so they type in the player's unit. Whether chaos-kept PoE 1 numbers move to divines waits on WOKEPOET-1078.
 

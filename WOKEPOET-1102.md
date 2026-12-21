@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1102
 title: 'Toolkit icon: should a new problem bring it back while dismissed?'
-status: Require Input
+status: Grooming
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: Agent
+updatedBy: System
 parentId: WOKEPOET-1099
 history:
   - type: activity
@@ -32,6 +32,20 @@ history:
     date: '2026-12-20T01:20:19.629Z'
     selfAttested: true
     id: c-2026-12-20t01-20-19-629z
+  - type: activity
+    user: System
+    date: '2026-12-21T01:38:18.506Z'
+    comment: >-
+      Migrated from "Require Input" status to swimlane. Previous status
+      "Grooming" restored.
+    id: a-2026-12-21t01-38-18-506z
+  - type: status_change
+    from: Require Input
+    to: Grooming
+    user: System
+    date: '2026-12-21T01:38:18.506Z'
+needsAction: null
+swimlane: require-input
 ---
 > **TL;DR:** PR 1729 removed the toolbar's hotkey warning, so the Toolkit icon is now the only place hotkey problems show. The safe default is built: any problem not shown yet this run brings a dismissed Toolkit icon back, including problems found at start-up. Keep it, or make it quieter?
 
