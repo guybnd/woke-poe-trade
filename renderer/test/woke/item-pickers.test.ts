@@ -50,6 +50,7 @@ describe('PoE 1: item pickers', () => {
 
   it("Thread of Hope: its ring is the picker's, searched as that ring", async () => {
     const { item, preset, request } = check(fixture('pickers/poe1/thread-of-hope.txt'))
+    expect(item.unknownModifiers.map(u => u.text)).toEqual([])
     expect(preset.filters.picker).toMatchObject({ kind: 'ring', picks: ['explicit.stat_3642528642|3'] })
     expect(refs(preset.stats).some(r => /Ring$/.test(r))).toBe(false)
     expect(ids(request())).toContain('explicit.stat_3642528642|3')
