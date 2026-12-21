@@ -1,1 +1,0 @@
-- Price check (PoE 2): Controlled Metamorphosis and other jewels whose size is a choice now read their ring size and search by it.
