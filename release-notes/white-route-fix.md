@@ -1,1 +1,0 @@
-- Price check: the title takes the colour of the rarity the chip searches, the chip's orb shows the step, Normal on a fractured rare turns the fractured mod off, and white listings show their item tooltip.
