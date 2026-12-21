@@ -1,0 +1,21 @@
+Item Class: Rings
+Rarity: Unique
+Grip of Kulemak
+Abyssal Signet
+--------
+Requires: Level 60
+--------
+Item Level: 82
+--------
+{ Unique Modifier }
+Inflict Abyssal Wasting on Hit
+{ Unique Modifier }
+24(20-30)% increased Presence Area of Effect
+{ Unique Modifier }
+15(10-20)% increased Light Radius
+{ Unique Modifier }
+35(30-40)% increased Armour
++25(20-30)% of Armour also applies to Elemental Damage
+{ Unique Modifier }
+11(10-14)% of Damage is taken from Mana before Life
+8(5-10)% increased maximum Mana

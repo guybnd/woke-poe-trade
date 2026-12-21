@@ -1,0 +1,19 @@
+Item Class: Jewels
+Rarity: Unique
+Split Personality
+Crimson Jewel
+--------
+Limited to: 2
+--------
+Item Level: 84
+--------
+{ Unique Modifier }
+This Jewel's Socket has 25% increased effect per Allocated Passive Skill between it and your Class' starting location
+{ Unique Modifier — Life }
++5 to maximum Life
+{ Unique Modifier — Attribute }
++5 to Dexterity
+--------
+Fortunately, none of the personalities are suicidal.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

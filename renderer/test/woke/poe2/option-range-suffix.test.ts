@@ -42,10 +42,10 @@ describe('PoE 2 choice stat with its list range after it', () => {
     const item = parseItem(fixture('poe2/ControlledMetamorphosisAdvanced.txt'))
     const { presets, active } = createPresets(item, OPTS)
     const stats = presets.find(p => p.id === active)!.stats as StatFilter[]
-    const ring = stats.find(s => s.tradeId?.[0] === 'explicit.stat_3642528642')!
-    expect(ring.text).toBe('Only affects Passives in Medium-Large Ring')
-    expect(ring.option?.value).toBe(5)
-    expect(ring.disabled).toBe(false)
+    // The ring size is the ring picker's (price-check/filters/pickers): its own size, on.
+    expect(stats.find(s => s.tradeId?.[0] === 'explicit.stat_3642528642')).toBeUndefined()
+    const picker = presets.find(p => p.id === active)!.filters.picker!
+    expect(picker).toMatchObject({ kind: 'ring', picks: ['explicit.stat_3642528642#5'], disabled: false })
   })
 
   it('reads every size the same way', () => {

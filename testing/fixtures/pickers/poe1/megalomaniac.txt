@@ -1,0 +1,23 @@
+Item Class: Jewels
+Rarity: Unique
+Megalomaniac
+Medium Cluster Jewel
+--------
+Requirements:
+Level: 54
+--------
+Item Level: 84
+--------
+Adds 4 Passive Skills (enchant)
+Added Small Passive Skills grant: Nothing (enchant)
+--------
+{ Unique Modifier }
+1 Added Passive Skill is Feed the Fury
+{ Unique Modifier }
+1 Added Passive Skill is Unwavering Focus
+{ Unique Modifier }
+1 Added Passive Skill is Fuel the Fight
+--------
+Who could deny one who wields such power?
+--------
+Place into an allocated Large or Medium Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.

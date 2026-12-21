@@ -107,6 +107,8 @@ export interface ItemFilters {
   }
   // woke (PoE 2): the Mageblood lookup (filters/poe2/mageblood.ts), in place of the legacy rows.
   mageblood?: MagebloodFilter
+  // woke: an item picker (pickers/pickers.ts) in place of the rows it stands in for: a ring size, a keystone, notables...
+  picker?: PickerFilter
   // woke: mods the item doesn't have, added from the search line under the stats.
   addedMods?: AddedMod[]
   // woke: the trade site's stat groups the added mods sit in. Missing is one And group (id 0).
@@ -131,6 +133,22 @@ export interface MagebloodFilter {
   picks: number[]
   extra: number
   copiesOf: 'picks' | 'any'
+  disabled: boolean
+}
+
+export type PickerKind = 'ring' | 'radius' | 'keystone' | 'forbidden' | 'megalo' | 'cluster' | 'pale' | 'grip' | 'lich' | 'cane' | 'prism' | 'auls' | 'split' | 'imbued'
+
+// woke: an item picker's state. picks: pickers.ts keys. must: Megalomaniac's
+// notables that must be there (the rest fill its 3 slots). need: at least this
+// many picks (a cluster jewel's notables). num: a cluster's passives or
+// Prism's level. cls: Forbidden's class.
+export interface PickerFilter {
+  kind: PickerKind
+  picks: string[]
+  must?: string[]
+  need?: number
+  num?: { min: number | '', max: number | '' }
+  cls?: string
   disabled: boolean
 }
 

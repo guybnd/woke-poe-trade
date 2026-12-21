@@ -57,10 +57,13 @@ describe('PoE 2 1.0 stats', () => {
     expect(item.unknownModifiers.map(u => u.text)).toEqual([])
     const { presets, active } = createPresets(item, OPTS)
     const stats = presets.find(p => p.id === active)!.stats as StatFilter[]
-    const row = stats.find(s => s.text.includes('Level of all'))!
-    expect(row.tradeId?.[0]).toMatch(/^explicit\.stat_/)
-    expect(row.option?.value).toBeDefined()
-    expect(row.roll?.value).toBe(3)
+    // The skill is the Prism of Belief picker's (price-check/filters/pickers), its level the picker's min.
+    expect(stats.find(s => s.text.includes('Level of all'))).toBeUndefined()
+    const picker = presets.find(p => p.id === active)!.filters.picker!
+    expect(picker.kind).toBe('prism')
+    expect(picker.picks).toHaveLength(1)
+    expect(picker.picks[0]).toMatch(/^explicit\.stat_\d+#\d+$/)
+    expect(picker.num?.min).toBe(3)
   })
 
   // Guy's Hinekora's Sight: a line with no number the trade site added after

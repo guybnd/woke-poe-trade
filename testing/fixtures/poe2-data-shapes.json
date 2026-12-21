@@ -780,5 +780,20 @@
     "emotions[]: object",
     "source: string",
     "v: number"
+  ],
+  "renderer/public/data/poe2/bespoke-pools.json": [
+    ".: object",
+    "grip: array",
+    "grip[].lines: array",
+    "grip[].lines[]: string",
+    "grip[].lord: string",
+    "grip[]: object",
+    "lich: array",
+    "lichSkills: array",
+    "lichSkills[]: string",
+    "lich[].lines: array",
+    "lich[].lines[]: string",
+    "lich[]: object",
+    "patch: string"
   ]
 }

@@ -59,6 +59,8 @@
         </div>
         <!-- woke (PoE 2): the Mageblood lookup in place of its legacy rows (poe2/mageblood.ts). -->
         <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
+        <!-- woke: an item picker in place of its rows (pickers/pickers.ts): a ring, a keystone, notables, mods. -->
+        <item-picker v-if="filters.picker" :filter="filters.picker" :item="item" />
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -105,7 +107,7 @@
             :filter="filter"
             :sources="sourcesShown.get(filter)!" />
         </template>
-        <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood"
+        <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood && !filters.picker"
           class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
@@ -165,7 +167,9 @@ export default defineComponent({
     WTipLine,
     UiToggle,
     // PoE 2 only, so PoE 1 never loads it.
-    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue'))
+    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue')),
+    // Only for the few items with a picker, so loaded when one shows.
+    ItemPicker: defineAsyncComponent(() => import('./pickers/ItemPicker.vue'))
   },
   props: {
     presets: {
@@ -210,8 +214,10 @@ export default defineComponent({
     }
     // An open split's total stays off while its parts are listed.
     const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
-    // PoE 2's Mageblood lookup counts as one more row (poe2/mageblood.ts).
-    const lookupOn = () => Boolean(props.filters.mageblood && !props.filters.mageblood.disabled)
+    // PoE 2's Mageblood lookup and an item picker count as one more row each (poe2/mageblood.ts, pickers/pickers.ts).
+    // A picker with nothing picked searches nothing: not counted.
+    const lookups = () => [props.filters.mageblood, props.filters.picker?.picks.length ? props.filters.picker : undefined].filter(<T>(x: T | undefined): x is T => Boolean(x))
+    const lookupOn = () => lookups().some(l => !l.disabled)
     let clearedLookup = false
     function toggleAll () {
       const list = toRaw(props.stats)
@@ -220,9 +226,9 @@ export default defineComponent({
         clearedPicks.set(list, ticked)
         ticked.forEach(s => { setTicked(s, false) })
         clearedLookup = lookupOn()
-        if (props.filters.mageblood) props.filters.mageblood.disabled = true
+        lookups().forEach(l => { l.disabled = true })
       } else {
-        if (props.filters.mageblood && (clearedLookup || !clearedPicks.get(list))) props.filters.mageblood.disabled = false
+        if (clearedLookup || !clearedPicks.get(list)) lookups().forEach(l => { l.disabled = false })
         clearedLookup = false
         // Nothing cleared by the box: tick the rows on show, never a mod already in a total.
         const saved = clearedPicks.get(list)
@@ -236,9 +242,9 @@ export default defineComponent({
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
       const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
-      const on = props.stats.filter(isTicked).length + (lookupOn() ? 1 : 0)
+      const on = props.stats.filter(isTicked).length + lookups().filter(l => !l.disabled).length
       if (!on) return 'none'
-      return shown.every(isTicked) && (!props.filters.mageblood || lookupOn()) ? 'all' : 'mixed'
+      return shown.every(isTicked) && lookups().every(l => !l.disabled) ? 'all' : 'mixed'
     })
 
     watch(() => props.item, () => {

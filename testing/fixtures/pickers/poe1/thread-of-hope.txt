@@ -1,0 +1,21 @@
+Item Class: Jewels
+Rarity: Unique
+Thread of Hope
+Crimson Jewel
+--------
+Limited to: 1
+Radius: Variable
+--------
+Item Level: 84
+--------
+{ Unique Modifier }
+Only affects Passives in Large Ring
+{ Unique Modifier }
+Passive Skills in Radius can be Allocated without being connected to your tree
+Passage
+{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }
+-17(-20--10)% to all Elemental Resistances
+--------
+Though it was the end of the line, Willa pressed on...
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

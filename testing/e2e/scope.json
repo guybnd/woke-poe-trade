@@ -1497,6 +1497,15 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
+  ],
+  "price-check-item-pickers.spec.ts": [
+   "renderer/public/data/bespoke-pools.json",
+   "renderer/public/data/poe2/bespoke-pools.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/cluster-type/",
+   "renderer/src/web/woke/forbidden/"
   ]
  }
 }

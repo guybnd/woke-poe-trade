@@ -6,6 +6,8 @@ import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
 import { WEAPON, ARMOUR } from '@/parser/meta'
 import type { FilterPreset } from './interfaces'
 import { poe2PriceRows } from './poe2-hooks'
+import { usePicker } from './pickers/pickers'
+import { isPoe2Data } from '@/assets/data'
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V']
 
@@ -17,9 +19,15 @@ export function createPresets (
   item: ParsedItem,
   opts: CreatePresetsOptions
 ): { presets: FilterPreset[], active: string } {
-  const out = gamePresets(item, opts)
+  let out = gamePresets(item, opts)
   // woke: PoE 2's own rows and chips (filters/poe2/rows.ts).
-  return poe2PriceRows()?.presets(item, out, opts) ?? out
+  out = poe2PriceRows()?.presets(item, out, opts) ?? out
+  // woke: an item picker in place of its rows (pickers/pickers.ts), both games.
+  const game = isPoe2Data() ? 'poe2' : 'poe1'
+  for (const preset of out.presets) {
+    if (preset.id !== 'filters.preset_base_item') preset.stats = usePicker(item, preset.filters, preset.stats, game)
+  }
+  return out
 }
 
 function gamePresets (
