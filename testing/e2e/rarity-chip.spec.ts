@@ -63,6 +63,9 @@ test('rare armour: Magic with two prefixes ticked turns the chip amber', async (
   const panel = overlay.widget('price-check')
   const chip = panel.locator('[data-rarity-chip]')
   await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Magic')
   // Life and Stun and Block Recovery are two prefixes: tick both if they're off.
   for (const text of ['total maximum Life', 'Stun and Block Recovery']) {
     const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
@@ -103,7 +106,7 @@ test('white base: opens on Normal, few whites offers any rarity', async ({ overl
   if (!searches.length) await search.click()
   await expect.poll(rarity).toBe('normal')
   const nudge = panel.locator('[data-few-whites]')
-  await expect(nudge).toContainText('No white Glorious Plate listed.')
+  await expect(nudge).toContainText('No white Glorious Plate listed')
   await overlay.snap('white base few whites')
   const before = searches.length
   await nudge.locator('[data-search-any-rarity]').click()

@@ -68,6 +68,8 @@ test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or B
   // No Recombinator in PoE 2.
   await expect(chip).toHaveAttribute('title', /Magic \(bases to craft\)/)
   await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   await expect(panel.locator('[data-roll-presets]')).toHaveCount(0)
   await expect(panel.locator('[data-base-ninja]')).toHaveCount(0)

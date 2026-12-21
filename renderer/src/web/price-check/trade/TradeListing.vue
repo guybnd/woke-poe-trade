@@ -247,7 +247,7 @@
             <!-- woke: the search found nothing. Merchant only on a new league's first days finds
                  little (1.0: Stone of Lazhwar had none, in-person sellers had plenty): one click
                  searches every online seller instead. -->
-            <tr v-if="list && listSettled && !stale && list.total === 0" class="w-pc-local-hint" data-no-listings>
+            <tr v-if="list && listSettled && !stale && list.total === 0 && !fewWhites" class="w-pc-local-hint" data-no-listings>
               <td colspan="100" class="px-2">
                 <span>No listings{{ merchantOnly ? ' from Merchant sellers' : '' }}.</span>
                 <button v-if="merchantOnly" type="button" class="w-pc-local-go w-pc-any-seller" data-search-everyone
@@ -259,10 +259,13 @@
                  less often than crafted copies of their base. Under 3 found, one click searches any rarity. -->
             <tr v-if="fewWhites" class="w-pc-local-hint" data-few-whites>
               <td colspan="100" class="px-2">
-                <span>{{ list!.total === 0 ? 'No white ' + whiteBase + ' listed.' : `Only ${list!.total} white ${whiteBase} listed.` }}</span>
+                <span>{{ list!.total === 0 ? `No white ${whiteBase} listed${merchantOnly ? ' by Merchant sellers' : ''}.` : `Only ${list!.total} white ${whiteBase} listed.` }}</span>
                 <button type="button" class="w-pc-local-go" data-search-any-rarity
                   title="Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."
                   @click="searchAnyRarity">Search any rarity</button>
+                <button v-if="merchantOnly && list!.total === 0" type="button" class="w-pc-local-go w-pc-any-seller" data-search-everyone
+                  title="Turn Merchant only off and search again: every online seller, in person too."
+                  @click="searchEveryone">Search every online seller</button>
               </td>
             </tr>
             <!-- woke: Keep only filters what's loaded, never the search: say so. -->

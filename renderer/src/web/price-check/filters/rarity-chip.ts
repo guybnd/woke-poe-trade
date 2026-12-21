@@ -2,6 +2,7 @@
 // (normal) only, magic only (bases to craft or recombine) or rare only. White items open on Normal: crafted
 // rares of the same base would bury a valuable white's price.
 import type { FilterOrGroup, ItemFilters, StatFilter } from './interfaces'
+import { ModifierType } from '@/parser/modifiers'
 
 type ParsedModifier = StatFilter['sources'][number]['modifier']
 
@@ -54,6 +55,8 @@ export function normalModClash (stats: FilterOrGroup[] | undefined): string | nu
   let n = 0
   for (const filter of stats) {
     if (filter.group || filter.disabled || filter.not || filter.hidden) continue
+    // A fractured mod survives a scour: fractured whites exist.
+    if (filter.fracLead || filter.sources.some(s => s.modifier.info.type === ModifierType.Fractured)) continue
     const gen = filter.sources[0]?.modifier.info.generation
     if (gen === 'prefix' || gen === 'suffix') n++
   }
