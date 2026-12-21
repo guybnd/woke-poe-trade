@@ -152,4 +152,10 @@ describe('listingTipItem', () => {
       expect(tip).toMatchObject({ rarity: 'NORMAL', base: typeLine, itemLevel: 84, armour: 553, mods: [], implicits: [] })
     }
   })
+
+  it('white maps, waystones and flasks with no mods keep no tip (their name lookup has the art)', () => {
+    expect(listingTipItem({ frameType: 0, rarity: 'Normal', typeLine: 'Crimson Township Map', ilvl: 83, properties: [{ name: 'Map Tier', values: [['16', 0]] }] } as never)).toBeNull()
+    expect(listingTipItem({ frameType: 0, rarity: 'Normal', typeLine: 'Waystone (Tier 15)', ilvl: 79, properties: [{ name: 'Waystone Tier', values: [['15', 0]] }] } as never)).toBeNull()
+    expect(listingTipItem({ frameType: 0, rarity: 'Normal', typeLine: 'Divine Life Flask', ilvl: 84 } as never)).toBeNull()
+  })
 })

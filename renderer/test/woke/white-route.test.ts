@@ -107,4 +107,15 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
     expect(ticked(stats)).toEqual(before)
     expect(filters.fractured).toEqual(fractured)
   })
+
+  it('an edit on Normal keeps your ticks, but Magic still asks for a fractured item', () => {
+    const { item, filters, stats } = setup('items/rare-ring-fractured.txt')
+    const fractured = filters.fractured && { ...filters.fractured }
+    stepRarityChip(item, filters, stats)
+    const row = stats.find((f): f is StatFilter => !f.group && /to Fire Resistance/.test(f.text))!
+    row.disabled = false
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual([row.text])
+    expect(filters.fractured).toEqual(fractured)
+  })
 })

@@ -14,7 +14,7 @@ import { ModifierType } from '@/parser/modifiers'
 import { rawClone } from '@/web/woke/raw-clone'
 import { applyBasePreset, restoreBasePreset, baseSignature, rows, type BaseSnapshot } from './base-preset'
 
-const held = new WeakMap<object, { snap: BaseSnapshot, sig: string, fractured: ItemFilters['fractured'], fracRows: Array<{ f: StatFilter, disabled: boolean }> }>()
+const held = new WeakMap<object, { snap: BaseSnapshot | null, sig: string, fractured: ItemFilters['fractured'], fracRows: Array<{ f: StatFilter, disabled: boolean }> }>()
 
 // A white item has no fractured mod (Guy, 21 Dec): the Base step keeps it ticked,
 // so a white search turns it and the "fractured item" filter off.
@@ -39,12 +39,14 @@ export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: F
   const to = RARITY_STEPS[(at + 1) % RARITY_STEPS.length].value
   const key = toRaw(filters)
 
-  if (to === 'normal' && item.rarity !== ItemRarity.Normal && !item.isUnidentified && isValuableBasetype(item)) {
+  if (to === 'normal' && item.rarity !== ItemRarity.Normal) {
+    // Gear the Base button prices gets the Base step; a jewel only loses its fractured mod.
+    const base = !item.isUnidentified && isValuableBasetype(item)
     // Held from an earlier lap (the Base button or poe.ninja chip moved the rarity
     // off Normal since): keep the item's own ticks, never a stripped copy.
     const prev = held.get(key)
-    const snap = prev?.snap ?? applyBasePreset(item, filters, stats)
-    if (prev) applyBasePreset(item, filters, stats)
+    const snap = prev ? prev.snap : base ? applyBasePreset(item, filters, stats) : null
+    if (prev && base) applyBasePreset(item, filters, stats)
     const frac = dropFractured(filters, stats)
     filters.rarity!.value = 'normal'
     filters.rarity!.disabled = false
@@ -59,10 +61,13 @@ export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: F
   const h = held.get(key)
   if (h) {
     held.delete(key)
-    if (from === 'normal' && baseSignature(filters, stats) === h.sig) {
-      // Fractured rows first: the Base snapshot holds them as the Base step left them (ticked).
-      for (const r of h.fracRows) r.f.disabled = r.disabled
-      restoreBasePreset(filters, h.snap)
+    if (from === 'normal') {
+      // Ticks come back only when nothing changed on Normal; the fractured item
+      // filter always does, or a Magic search would stop asking for a fractured item.
+      if (baseSignature(filters, stats) === h.sig) {
+        if (h.snap) restoreBasePreset(filters, h.snap)
+        else for (const r of h.fracRows) r.f.disabled = r.disabled
+      }
       if (h.fractured) filters.fractured = rawClone(h.fractured)
     }
   }
