@@ -815,6 +815,121 @@
    }
   ]
  },
+ "ControlledMetamorphosisAdvanced.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Controlled Metamorphosis",
+   "refName": "Controlled Metamorphosis",
+   "tradeTag": null
+  },
+  "category": "Jewel",
+  "rarity": "Unique",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Only affects Passives in # Ring",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_3642528642"
+     ]
+    },
+    "values": [
+     5
+    ]
+   },
+   {
+    "ref": "Passives in Radius can be Allocated without being connected to your tree",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_4077035099"
+     ]
+    },
+    "values": [
+     null
+    ]
+   },
+   {
+    "ref": "#% to all Elemental Resistances",
+    "type": "explicit",
+    "trade": {
+     "explicit": [
+      "explicit.stat_2901986750"
+     ],
+     "implicit": [
+      "implicit.stat_2901986750"
+     ],
+     "fractured": [
+      "fractured.stat_2901986750"
+     ],
+     "enchant": [
+      "enchant.stat_2901986750"
+     ],
+     "rune": [
+      "rune.stat_2901986750"
+     ],
+     "desecrated": [
+      "desecrated.stat_2901986750"
+     ]
+    },
+    "values": [
+     -12
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "explicit.stat_3642528642",
+         "value": {
+          "option": 5
+         },
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_4077035099",
+         "value": {},
+         "disabled": false
+        },
+        {
+         "id": "explicit.stat_2901986750",
+         "value": {
+          "min": -14
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "name": "Controlled Metamorphosis",
+     "type": "Diamond"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "CorruptedHelmetVaalAdvanced.txt": {
   "item": {
    "namespace": "ITEM",

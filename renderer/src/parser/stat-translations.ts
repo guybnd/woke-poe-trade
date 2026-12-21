@@ -158,7 +158,26 @@ function * _statPlaceholderGenerator (stat: string) {
   yield { stat, values: [] }
 }
 
+// woke: the advanced copy adds a choice stat's list range after the choice:
+// Controlled Metamorphosis's "Only affects Passives in Medium Ring(Very
+// Small-Massive)". Stats whose data has no advanced wording for it (the ring
+// size, "Upgrades Radius to #") didn't read at all, so the jewel's size was
+// missing from the price check. Without a match, read the line without the
+// range, and keep it only when it is a choice (option) stat.
+const OPTION_RANGE = / ?\([^()\d]+-[^()\d]+\)$/
+
 export function tryParseTranslation (
+  stat: StatString,
+  modType: ModifierType,
+  itemCategory: ItemCategory | undefined
+): ParsedStat | undefined {
+  const found = parseTranslation(stat, modType, itemCategory)
+  if (found || !OPTION_RANGE.test(stat.string)) return found
+  const bare = parseTranslation({ ...stat, string: stat.string.replace(OPTION_RANGE, '') }, modType, itemCategory)
+  return bare?.stat.trade.option ? bare : undefined
+}
+
+function parseTranslation (
   stat: StatString,
   modType: ModifierType,
   itemCategory: ItemCategory | undefined
