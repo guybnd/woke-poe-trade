@@ -1,6 +1,6 @@
 <template>
   <span ref="rootEl" :class="$style.root" :data-dock="host.props.id">
-    <span ref="iconEl" data-woke-frame :class="[$style.icon, { [$style.peek]: peekText, [$style.hot]: cardOpen, [$style.withRead]: readouts.length, [$style.twoLine]: !peekText && twoLine, [$style.glow]: host.props.glow, [$style.withStack]: stack }]"
+    <span ref="iconEl" data-woke-frame :class="[$style.icon, { [$style.hot]: cardOpen, [$style.withRead]: readouts.length, [$style.glow]: host.props.glow, [$style.withStack]: stack }]"
       :title="wm.active.value ? host.props.title : undefined" :data-tip-acts="wm.active.value ? iconActs : undefined"
       @click="click" @contextmenu.prevent="openIconMenu" @wheel="onWheel">
       <svg v-if="host.props.progress != null" :class="$style.ring" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
@@ -11,16 +11,8 @@
         <img v-if="dockArt(host.props) && !artFailed" :src="dockArt(host.props)!" alt="" draggable="false" :class="$style.art" @error="artFailed = true">
         <i v-else :class="dockIcon(host.props)" />
       </span>
-      <span v-if="peekText" :class="$style.peekText">{{ peekText }}</span>
-      <span v-else-if="twoLine" :class="$style.reads">
-        <span :class="$style.readRow">
-          <span v-for="r in inline" :key="r.id" class="w-num" :class="[$style.read, r.tone && $style['read-' + r.tone]]">{{ r.text }}</span>
-        </span>
-        <span v-for="r in below" :key="r.id" :class="[$style.read, $style.readBelow, r.tone && $style['read-' + r.tone]]">{{ r.text }}</span>
-      </span>
-      <template v-else>
-        <span v-for="r in readouts" :key="r.id" class="w-num" :class="[$style.read, r.tone && $style['read-' + r.tone]]">{{ r.text }}</span>
-      </template>
+      <span v-for="r in readouts" :key="r.id" class="w-num" :class="[$style.read, r.tone && $style['read-' + r.tone]]"
+        :style="r.minCh ? { minWidth: `${r.minCh}ch` } : undefined">{{ r.text }}</span>
       <span v-if="stack" class="w-num" :class="[$style.stack, stack.tone && $style['stack-' + stack.tone]]">{{ stack.text }}</span>
       <span v-if="badge != null && badge !== ''" data-layout-ok="the badge sits on the icon's corner" :class="[$style.badge, $style['tone-' + (host.props.tone ?? 'accent')]]">{{ badge }}</span>
       <span v-if="host.props.led" :class="[$style.led, $style['led-' + host.props.led]]" />
@@ -95,25 +87,10 @@ const badge = computed(() => props.host.props.badge)
 // The badge wins: both sit on the icon.
 const stack = computed(() => badge.value != null && badge.value !== '' ? null : props.host.props.stack ?? null)
 const readouts = computed(() => props.host.props.readouts ?? [])
-const inline = computed(() => readouts.value.filter(r => !r.below))
-const below = computed(() => readouts.value.filter(r => r.below))
-// A line below needs one above it: on their own, below readouts sit inline.
-const twoLine = computed(() => inline.value.length > 0 && below.value.length > 0)
 
 // Game art, with the Font Awesome icon as fallback if it doesn't load.
 const artFailed = shallowRef(false)
 watch(() => dockArt(props.host.props), () => { artFailed.value = false })
-
-// The peek line, while it lasts.
-const now = shallowRef(Date.now())
-const peekText = computed(() => {
-  const p = props.host.peek
-  return p && p.until > now.value ? p.text : null
-})
-watch(() => props.host.peek, (p) => {
-  now.value = Date.now()
-  if (p) setTimeout(() => { now.value = Date.now() }, Math.max(0, p.until - Date.now()) + 20)
-})
 
 const showCard = shallowRef(false)
 // The right-click menu takes the card's place while it's open.
@@ -326,9 +303,8 @@ const styles = useCssModule()
   transition: opacity 0.15s, background 0.15s;
   cursor: default;
 }
-.icon:hover, .hot, .peek { opacity: 1; }
+.icon:hover, .hot { opacity: 1; }
 .hot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-accent) 35%, transparent); }
-.peek { background: var(--w-panel); padding-right: 10px; }
 /* A steady glow while something is running (P15: nothing pulses for attention). */
 .glow { opacity: 1; box-shadow: 0 0 6px 1px color-mix(in srgb, var(--w-accent) 45%, transparent); }
 .ring { position: absolute; left: -4px; top: -4px; pointer-events: none; }
@@ -337,19 +313,12 @@ const styles = useCssModule()
 .glyph { width: 28px; display: grid; place-items: center; font-size: calc(13px * var(--w-text-scale, 1)); }
 .art { width: 20px; height: 20px; object-fit: contain; }
 .icon.withRead, .icon.withStack { opacity: 0.85; }
-.icon.withRead:hover, .icon.withRead.hot, .icon.withRead.peek, .icon.withStack:hover { opacity: 1; }
+.icon.withRead:hover, .icon.withRead.hot, .icon.withStack:hover { opacity: 1; }
 .withRead { gap: 8px; padding-right: 12px; background: var(--w-panel); }
 .read { font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-fg); white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
-/* A second, smaller line under the readouts: the pill grows down, the icon stays put. */
-.twoLine { height: auto; min-height: 30px; align-items: flex-start; padding-bottom: 4px; }
-.twoLine .glyph { height: 28px; }
-.reads { display: flex; flex-direction: column; min-width: 0; }
-.readRow { display: flex; gap: 8px; align-items: center; height: 28px; }
-.readBelow { font-size: calc(11.5px * var(--w-text-scale, 1)); line-height: 1.25; max-width: 30rem; }
 .read-up { color: var(--w-up); }
 .read-down { color: var(--w-down); }
 .read-dim { color: var(--w-dim); }
-.peekText { font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-fg); white-space: nowrap; max-width: 30rem; overflow: hidden; text-overflow: ellipsis; }
 .badge {
   /* One count badge across the shell (shell polish pick 6): round, gold with a
      dark ring and a lit rim, on the slot's top-right corner; red for problems. */
@@ -411,15 +380,13 @@ const styles = useCssModule()
 :global([data-woke-art]) .hot { box-shadow: none; }
 /* One plate (Guy's pick A): the slot and its readout share one tinted plate,
    one outline, a thin divider; the text centred in it. */
-:global([data-woke-art]) .withRead, :global([data-woke-art]) .peek {
+:global([data-woke-art]) .withRead {
   gap: 9px; padding-right: 10px; background: rgba(24, 17, 10, 0.55);
   box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);
 }
-:global([data-woke-art]) .withRead .glyph, :global([data-woke-art]) .peek .glyph { background: none; box-shadow: inset -1px 0 0 var(--slot-line); }
-:global([data-woke-art]) .hot.withRead .glyph, :global([data-woke-art]) .hot.peek .glyph,
-:global([data-woke-art]) .glow.withRead .glyph, :global([data-woke-art]) .glow.peek .glyph { box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); }
-:global([data-woke-art]) .twoLine { height: auto; min-height: 32px; }
-:global([data-woke-art]) .twoLine .glyph, :global([data-woke-art]) .readRow { height: 32px; }
+:global([data-woke-art]) .withRead .glyph { background: none; box-shadow: inset -1px 0 0 var(--slot-line); }
+:global([data-woke-art]) .hot.withRead .glyph,
+:global([data-woke-art]) .glow.withRead .glyph { box-shadow: inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45); }
 :global([data-woke-art]) .ring { left: -2px; top: -2px; z-index: 1; }
 .led {
   position: absolute;

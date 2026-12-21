@@ -5,6 +5,7 @@
     <span :class="$style.grip" data-woke-frame :style="{ visibility: wm.active.value ? 'visible' : 'hidden' }" title="Icon row" data-tip-acts="drag:Move|dbl:Stand on its side|right:Dismissed icons"
       @pointerdown="startDrag" @dblclick="flip" @contextmenu="gripMenu"><i class="fas fa-grip-vertical" /></span>
     <DockIcon v-for="g in groups" :key="g.host.key" :host="g.host" :extras="g.extras" :vertical="cfg.vertical" />
+    <DockShelf :entries="shelfEntries" />
   </div>
 </template>
 
@@ -12,6 +13,7 @@
 import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import DockIcon from './DockIcon.vue'
+import DockShelf from './DockShelf.vue'
 import { dockSpot } from './place'
 import { dismissedIcons, dockConfig, dockGroups, ensureDockConfig, openSettingsPage, restoreIcon, runDismissals, saveDock } from './dock'
 import { useZone } from '../shared/zone'
@@ -55,6 +57,8 @@ onUnmounted(() => { observer.disconnect() })
 // Nothing over the settings window or another exclusive window.
 const blocked = computed(() => wm.widgets.value.some(w => w.wmZorder === 'exclusive' && w.wmWants === 'show'))
 const groups = computed(() => blocked.value ? [] : dockGroups.value)
+// Every icon in the row, with those shown inside another's card.
+const shelfEntries = computed(() => groups.value.flatMap(g => [g.host, ...g.extras]))
 watch([groups, size], hoverZonesMoved)
 
 let drag: { dx: number, dy: number } | null = null

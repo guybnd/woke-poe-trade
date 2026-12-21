@@ -27,7 +27,9 @@ test('a buyer whispers: the trade icon peeks, and one key invites, trades, thank
   const whispers = upTo('Kaltenhalt: Hi, I would like to buy your Headhunter')
   await overlay.log(whispers)
   await expect(icon).toBeVisible()
-  await expect(icon).toContainText('Kaltenhalt: Headhunter Leather Belt · 120 div')
+  await expect(overlay.shelfLines('trade')).toContainText('Kaltenhalt: Headhunter Leather Belt · 120 div')
+  // The line is in the shelf: the icon itself doesn't grow.
+  await expect(icon).not.toContainText('Kaltenhalt')
   await overlay.snap('trade icon peeks with the new offer')
   await overlay.log(upTo('#Spammer').slice(whispers.length))
   await expect(icon).toContainText('2')
@@ -162,11 +164,11 @@ test('the bubble stays past the old five seconds and through a hover', async ({ 
   await overlay.page.clock.install()
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
-  const icon = overlay.dockIcon('trade')
-  await expect(icon).toContainText('Kaltenhalt: Headhunter Leather Belt · 120 div')
+  const bubble = overlay.shelfLines('trade')
+  await expect(bubble).toContainText('Kaltenhalt: Headhunter Leather Belt · 120 div')
   await overlay.hoverDockIcon('trade')
   await overlay.page.clock.fastForward(5500)
-  await expect(icon.locator('[class*="peekText"]')).toContainText('Kaltenhalt: Headhunter')
+  await expect(bubble).toContainText('Kaltenhalt: Headhunter')
 })
 
 test('with a short bubble time the bubble ends, and the icon stays while offers are open', async ({ overlay, fakeApp }) => {
@@ -174,21 +176,23 @@ test('with a short bubble time the bubble ends, and the icon stays while offers 
   await overlay.boot({ widgets: [{ ...TRADE, bubbleSeconds: 4 }] })
   await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
   const icon = overlay.dockIcon('trade')
-  await expect(icon).toContainText('Kaltenhalt: Headhunter')
-  await expect(icon.locator('[class*="peekText"]')).toHaveCount(0, { timeout: 10_000 })
+  await expect(overlay.shelfLines('trade')).toContainText('Kaltenhalt: Headhunter')
+  await expect(overlay.shelfLines('trade')).toHaveCount(0, { timeout: 10_000 })
   await expect(icon).toBeVisible()
 })
 
-test('by default the bubble ends after a minute, and the icon stays', async ({ overlay, fakeApp }) => {
+test('by default the bubble counts down 30 seconds, and the icon stays', async ({ overlay, fakeApp }) => {
   clearHistory(fakeApp.opts.userData)
   await overlay.page.clock.install()
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
   const icon = overlay.dockIcon('trade')
-  const bubble = icon.locator('[class*="peekText"]')
+  const bubble = overlay.shelfLines('trade')
   await expect(bubble).toContainText('Kaltenhalt: Headhunter')
-  await overlay.page.clock.fastForward(50_000)
+  await overlay.page.clock.fastForward(20_000)
   await expect(bubble).toContainText('Kaltenhalt: Headhunter')
+  // The countdown shows what's left.
+  await expect(bubble.locator('[data-shelf-secs]')).toHaveText(/^(9|10|11)s$/)
   await overlay.page.clock.fastForward(15_000)
   await expect(bubble).toHaveCount(0)
   await expect(icon).toBeVisible()
@@ -207,9 +211,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     const icon = overlay.dockIcon('trade')
     const badge = icon.locator('[data-layout-ok^="the badge"]')
     // While the bubble is out it names the offer, with the count.
-    await expect(icon.locator('[class*="peekText"]')).toBeVisible()
+    await expect(overlay.shelfLines('trade')).toBeVisible()
     await expect(badge).toHaveText('1')
-    await expect(icon.locator('[class*="peekText"]')).toHaveCount(0, { timeout: 15_000 })
+    await expect(overlay.shelfLines('trade')).toHaveCount(0, { timeout: 15_000 })
     await expect(badge).toHaveText('!')
     await overlay.snap(`${game} trade icon unseen mark`)
     // Opening the card counts as seen: back to the count.
@@ -229,23 +233,25 @@ test('an offer open since before a restart shows the bubble', async ({ overlay, 
   // the tail of the previous test's.
   await expect.poll(() => fakeApp.logFollowed).toBe(true)
   await overlay.page.reload()
-  await expect(overlay.dockIcon('trade').locator('[class*="peekText"]')).toContainText('Kaltenhalt: Headhunter', { timeout: 15_000 })
+  await expect(overlay.shelfLines('trade')).toContainText('Kaltenhalt: Headhunter', { timeout: 15_000 })
 })
 
-test('the skip key moves the bubble on, and reopening brings it back', async ({ overlay, fakeApp }) => {
+test('each open offer gets a line, the newest on top, and reopening brings one back', async ({ overlay, fakeApp }) => {
   clearHistory(fakeApp.opts.userData)
   await overlay.page.clock.install()
   await overlay.boot({ widgets: [{ ...TRADE, skipHotkey: 'F5' }] })
   await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
   const icon = overlay.dockIcon('trade')
-  const bubble = icon.locator('[class*="peekText"]')
+  const bubble = overlay.shelfLines('trade')
   await expect(bubble).toContainText('Kaltenhalt')
+  await overlay.page.clock.fastForward(1000)
   await overlay.log(upTo('#Spammer').slice(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter').length))
+  await expect(bubble).toHaveCount(2)
+  await expect(bubble.first()).toContainText('xXLeagueStartXx')
   await overlay.pressHotkey('F5')
-  await expect(bubble).toContainText('xXLeagueStartXx')
-  // Past the old short peek: it stays.
+  // Past the old short peek: they stay.
   await overlay.page.clock.fastForward(3000)
-  await expect(bubble).toContainText('xXLeagueStartXx')
+  await expect(bubble.filter({ hasText: 'xXLeagueStartXx' })).toHaveCount(1)
 
   await overlay.hoverDockIcon('trade')
   for (const who of ['xXLeagueStartXx', 'Kaltenhalt']) {
@@ -263,7 +269,7 @@ test('the skip key moves the bubble on, and reopening brings it back', async ({ 
     await row.hover({ timeout: 3000 })
     await row.locator('[data-reopen]').click({ timeout: 3000 })
   }).toPass({ timeout: 20_000 })
-  await expect(bubble).toContainText('Kaltenhalt')
+  await expect(bubble.filter({ hasText: 'Kaltenhalt' })).toHaveCount(1)
 })
 
 test('the card hints link to Settings and close for good', async ({ overlay, fakeApp }) => {

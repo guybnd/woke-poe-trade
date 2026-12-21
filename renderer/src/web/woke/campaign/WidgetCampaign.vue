@@ -2,7 +2,7 @@
   <Widget :config="config" move-handles="none" :inline-edit="false" :readonly="true">
     <!-- The tracker is only this icon and its card, with the overlay open too. -->
     <DockItem :menu="dockMenu" ref="dockRef" id="campaign" title="Campaign" :show="dockShow"
-      :badge="dockBadge" :tone="dockTone" :progress="actStep ? actStep.done / actStep.total : null" :readouts="readouts"
+      :badge="dockBadge" :tone="dockTone" :progress="actStep ? actStep.done / actStep.total : null" :readouts="readouts" :steady="steadyStep"
       pinnable card-width="24rem" :wheel="wheelMove" @open-change="cardShown = $event">
       <template #card>
         <div :class="$style.body">
@@ -125,7 +125,7 @@ import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
 import { wheelStep } from '../dock/wheel'
 import { clientLogMissing, reportProblem } from '../dock/health'
-import { pinnedReadouts, pinsTick } from './pins'
+import { pinnedReadouts, pinnedStep, pinsTick } from './pins'
 import { isTrialFinished } from './log-parse'
 import { bossKilled } from './boss-lines'
 import CampaignBuild from './CampaignBuild.vue'
@@ -505,14 +505,37 @@ const readouts = computed(() => {
     actMs: timer.value?.act ?? null,
     level: s.value.level,
     xp: xp.value,
+    step: null
+  })
+})
+
+// The pinned step and its hint: a steady line in the message shelf. Its close
+// button hides it for this run, or for good (Guy's note on pick 2).
+// With no run going it's the character, or this session before one is known.
+const SESSION_KEY = `session:${Date.now()}`
+const runGoing = computed(() => { const run = timerRuns.value?.shown?.run; return run && !run.finished ? run : null })
+const runKey = computed(() => runGoing.value ? `run:${runGoing.value.id}` : s.value.charName ? `char:${s.value.charName}` : SESSION_KEY)
+const steadyStep = computed(() => {
+  if (props.config.stepHiddenFor === runKey.value) return null
+  const step = pinnedStep({
+    pins: props.config.pins,
     step: current.value ? current.value.parts.map(p => p.text).join('') + craftTail.value : null,
     hint: current.value ? areaHint(current.value) : null
   })
+  if (!step) return null
+  return {
+    ...step,
+    menu: [
+      { label: runGoing.value ? 'This run' : s.value.charName ? 'This character' : 'For now', icon: 'fas fa-stopwatch', action: () => { props.config.stepHiddenFor = runKey.value; saveConfig() } },
+      { label: 'Always', icon: 'fas fa-eye-slash', action: () => { props.config.pins = props.config.pins.filter(p => p !== 'step' && p !== 'hint'); saveConfig() } }
+    ]
+  }
 })
 
 function peekStep () {
   const step = current.value
-  if (!step || !s.value.zone) return
+  // The step is on screen already.
+  if (!step || !s.value.zone || steadyStep.value) return
   dockRef.value?.peek(`Next: ${step.parts.map(p => p.text).join('')}`)
 }
 

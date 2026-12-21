@@ -194,7 +194,7 @@ test('moving from icon to icon shows one card at a time', async ({ overlay }) =>
   // The card's trader, not the offer's peek line, which may still be showing.
   const trade = overlay.dockIcon('trade').getByText('Kaltenhalt', { exact: true })
 
-  // The offer's peek can still be widening the icon row, moving the icon away.
+  // Hover until the card shows (the offer's message line may still be up).
   await expect(async () => {
     await overlay.moveMouse(1000, 900)
     await overlay.hoverDockIcon('regex-library')

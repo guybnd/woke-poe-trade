@@ -314,10 +314,10 @@ function announce (o: Offer) {
   showBubble(o)
 }
 
-// --- The bubble: the icon grown into one line naming an offer. It stays a
-// minute (the setting) after the last whisper or reply, and the icon stays that
-// long too, for what you just closed. Set to 0, it stays until no offers are open. ---
-const BUBBLE_HOLD_MS = 24 * 3_600_000
+// --- The bubble: a line in the dock's message shelf for each open offer. It
+// stays 30 seconds (the setting) after the last whisper or reply, counting down,
+// and the icon stays that long too, for what you just closed. Set to 0, it stays
+// until no offers are open. ---
 const bubbleSeconds = computed(() => props.config.bubbleSeconds ?? DEFAULT_BUBBLE_SECONDS)
 
 // Offers that came in live and you haven't looked at yet: once the bubble has
@@ -333,20 +333,46 @@ function markSeen (id?: string) {
 const lingering = shallowRef(false)
 const bubbleId = shallowRef<string | null>(null)
 let lingerTimer: ReturnType<typeof setTimeout> | undefined
+// When the bubble's time runs out (null: not counting yet, or set to 0).
+let lingerUntil: number | null = null
+// The offers with a line up now.
+let lineIds = new Set<string>()
 
 function showBubble (o: Offer) {
   bubbleId.value = o.id
-  // Ended by endBubble, not by the peek's own clock.
-  nextTick(() => dockRef.value?.peek(`${o.who}: ${offerLabel(o)} · ${priceLabel(o.price)}`, BUBBLE_HOLD_MS))
+  nextTick(syncLines)
 }
+// One line per open offer: the shelf puts the newest on top. Ended by
+// endBubble, or by the bubble's time.
+function syncLines () {
+  const dock = dockRef.value
+  if (!dock || !bubbleId.value) return
+  const open = shown.value.filter(o => !o.closed && o.dir === 'sell')
+  const ms = lingerUntil != null ? Math.max(1, lingerUntil - Date.now()) : Infinity
+  const ids = new Set(open.map(o => o.id))
+  for (const id of lineIds) if (!ids.has(id)) dock.unpeek(id)
+  for (const o of open) dock.peek(`${o.who}: ${offerLabel(o)} · ${priceLabel(o.price)}`, ms, o.id)
+  lineIds = ids
+}
+// Every offer line closed with its x (or run out): the bubble is over, so an
+// offer you didn't look at gets its "!" now.
+watch(() => dockRef.value?.messageKeys ?? [], (keys, old) => {
+  if (!bubbleId.value || !lineIds.size) return
+  const had = (old ?? []).some(k => lineIds.has(k))
+  if (had && !keys.some(k => lineIds.has(k))) endBubble()
+})
 function endBubble () {
   bubbleId.value = null
-  dockRef.value?.unpeek()
+  lingerUntil = null
+  for (const id of lineIds) dockRef.value?.unpeek(id)
+  lineIds = new Set()
 }
 function touched () {
   clearTimeout(lingerTimer)
   const seconds = bubbleSeconds.value
   lingering.value = seconds > 0
+  lingerUntil = seconds > 0 ? Date.now() + seconds * 1000 : null
+  syncLines()
   if (seconds <= 0) return
   lingerTimer = setTimeout(() => {
     lingering.value = false
@@ -363,7 +389,7 @@ watch(() => shown.value.filter(o => !o.closed && o.dir === 'sell').map(o => o.id
   const id = bubbleId.value
   if (!id) return
   const open = shown.value.filter(o => !o.closed && o.dir === 'sell')
-  if (open.some(o => o.id === id)) return
+  if (open.some(o => o.id === id)) { syncLines(); return }
   if (open.length) showBubble(open[0])
   else endBubble()
 })

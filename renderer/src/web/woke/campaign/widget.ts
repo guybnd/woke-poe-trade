@@ -61,6 +61,9 @@ export interface CampaignWidget extends Widget {
   pins: PinId[]
   // The area hint pin was added for those who pin the current step.
   hintPinAdded?: boolean
+  // The run (or character, with no run going) the pinned step line was hidden
+  // for, from its close button: back on the next run.
+  stepHiddenFor?: string
   // Saved steps moved to the numbering without crafting steps.
   craftsFolded?: boolean
   // How many route steps the card lists (current one included).
