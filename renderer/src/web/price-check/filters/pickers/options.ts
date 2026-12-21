@@ -25,6 +25,8 @@ export interface PickOption {
   lines?: string[]
   /** Sorted to the top (worth more, or the build's). */
   top?: true
+  /** Forbidden: the class the notable is for. */
+  cls?: string
 }
 
 export interface PickList {
@@ -120,7 +122,46 @@ function fromPool (mods: ReadonlyArray<{ lines: string[], group?: string }>): { 
 /** Notable name -> its lines, from a tree file. */
 export type NotableLines = (name: string) => string[] | undefined
 
+const split = (stats: readonly string[]) => stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean)
+
+// The tree's notables by name (cluster notables too), for their hovers.
+// Nothing when the tree isn't downloaded yet: the options show without.
+async function treeLines (): Promise<NotableLines> {
+  try {
+    const { loadPassiveTree, passiveTreeClusters } = await import('@/web/woke/pob-builds/passive-tree')
+    const tree = await loadPassiveTree()
+    const by = new Map<string, string[]>()
+    for (const n of tree.values()) if (n.kind === 'notable' && !by.has(n.name)) by.set(n.name, split(n.stats))
+    for (const [name, n] of Object.entries(passiveTreeClusters()?.named ?? {})) if (!by.has(name)) by.set(name, split(n.stats))
+    return name => by.get(name)
+  } catch {
+    return () => undefined
+  }
+}
+
+async function forbiddenList (item: ParsedItem): Promise<PickList> {
+  const [{ loadPassiveTree }, F] = await Promise.all([import('@/web/woke/pob-builds/passive-tree'), import('@/web/woke/forbidden/notables')])
+  const tree = await loadPassiveTree()
+  const flame = item.info.refName === F.FLAME
+  const all = F.forbiddenNotables(STATS_ITERATOR('matching modifier on Forbidden'), id => tree.get(id))
+  const options = all.map(n => ({
+    key: `${flame ? n.flameStat : n.fleshStat}|${n.node}`,
+    label: n.name,
+    group: n.group,
+    lines: n.stats,
+    cls: n.cls
+  }))
+  const own = item.newMods.flatMap(m => m.stats).map(s => tradeId(s.stat)).find(Boolean)
+  return {
+    options,
+    sets: F.CLASSES.map(c => ({ id: c, label: c })),
+    set: options.find(o => o.key === own)?.cls,
+    unknown: 0
+  }
+}
+
 export async function pickList (kind: PickerKind, item: ParsedItem, notableLines?: NotableLines): Promise<PickList> {
+  if (!notableLines && (kind === 'megalo' || kind === 'cluster')) notableLines = await treeLines()
   const poe2 = isPoe2Data()
   const plain = (options: PickOption[]): PickList => ({ options, unknown: 0 })
   switch (kind) {
@@ -195,8 +236,7 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
       return { options: [...mods.options, ...skills], unknown: mods.unknown }
     }
     case 'forbidden':
-      // ForbiddenPick.vue: by class, from the tree.
-      return plain([])
+      return await forbiddenList(item)
   }
 }
 

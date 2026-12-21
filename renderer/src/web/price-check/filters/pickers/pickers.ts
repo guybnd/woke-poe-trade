@@ -153,7 +153,7 @@ export const PICKERS: readonly PickerDef[] = [
     match: named("Aul's Uprising"),
     rows: ref => / has no Reservation$/.test(ref),
     max: 1,
-    look: 'chips'
+    look: 'search'
   },
   {
     kind: 'split',
@@ -246,7 +246,7 @@ export function initPicker (item: ParsedItem, def: PickerDef): PickerFilter {
     picks,
     must: def.kind === 'megalo' ? [...picks] : undefined,
     need: def.count ? picks.length : undefined,
-    num: def.kind === 'cluster' ? clusterPassives(item) : undefined,
+    num: def.kind === 'cluster' ? clusterPassives(item) : def.kind === 'prism' ? prismLevel(item) : undefined,
     disabled: false
   }
 }
@@ -256,6 +256,12 @@ function clusterPassives (item: ParsedItem): PickerFilter['num'] {
   const calc = item.statsByType.find(c => c.stat.ref === 'Adds # Passive Skills')
   const n = calc?.sources[0]?.stat.roll?.value
   return typeof n === 'number' ? { min: n, max: '' } : { min: '', max: '' }
+}
+
+// "+3 to Level of all Shadow Extraction Skills": at least that level.
+function prismLevel (item: ParsedItem): PickerFilter['num'] {
+  const s = item.newMods.flatMap(m => m.stats).find(s => s.stat.ref === '# to Level of all # Skills')
+  return { min: s?.roll?.value ?? '', max: '' }
 }
 
 /** Price check presets: the picker takes its rows' place. */

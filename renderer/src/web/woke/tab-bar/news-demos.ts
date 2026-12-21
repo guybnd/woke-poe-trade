@@ -255,6 +255,41 @@ Item Level: 84
 { Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Lightning, Resistance }
 +46(46-48)% to Lightning Resistance`
 // The 422 div belt listed on 21 Dec 2026 (Topaz x2, Bismuth x2).
+// Item pickers (price-check/filters/pickers): a jewel whose worth is which ring or skill it rolled.
+const THREAD_OF_HOPE = `Item Class: Jewels
+Rarity: Unique
+Thread of Hope
+Crimson Jewel
+--------
+Limited to: 1
+Radius: Variable
+--------
+Item Level: 84
+--------
+{ Unique Modifier }
+Only affects Passives in Large Ring
+{ Unique Modifier }
+Passives in Radius can be Allocated without being connected to your tree
+{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }
+-17(-20--10)% to all Elemental Resistances
+--------
+Though it was the end of the line, Willa pressed on...
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.`
+const PRISM_POE2 = `Item Class: Jewels
+Rarity: Unique
+Prism of Belief
+Diamond
+--------
+Item Level: 81
+--------
+{ Unique Modifier }
++3(1-3) to Level of all Shadow Extraction Skills
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.
+--------
+Corrupted`
+
 const MAGEBLOOD_POE2 = `Item Class: Belts
 Rarity: Unique
 Mageblood
@@ -346,6 +381,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-magic-base-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'magic-base' },
   // PoE 2: a Mageblood with Topaz and Bismuth twice each: the Mageblood lookup.
   'price-check-mageblood-lookup-poe2': { check: { name: 'Mageblood', text: MAGEBLOOD_POE2 }, spot: 'mageblood-lookup' },
+  // A Thread of Hope, and PoE 2's Prism of Belief: the item picker in place of their rows.
+  'price-check-item-pickers': { check: { name: 'Thread of Hope', text: THREAD_OF_HOPE }, spot: 'item-picker' },
+  'price-check-item-pickers-poe2': { check: { name: 'Prism of Belief', text: PRISM_POE2 }, spot: 'item-picker' },
   // A gear base: the uniques it can become, priced, in the side list.
   'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'related' },
   'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },
