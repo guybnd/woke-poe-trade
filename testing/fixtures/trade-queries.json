@@ -3738,7 +3738,7 @@
     "type_filters": {
      "filters": {
       "rarity": {
-       "option": "nonunique"
+       "option": "normal"
       },
       "category": {
        "option": "armour.chest"
@@ -3784,7 +3784,7 @@
     "type_filters": {
      "filters": {
       "rarity": {
-       "option": "nonunique"
+       "option": "normal"
       },
       "category": {
        "option": "armour.chest"

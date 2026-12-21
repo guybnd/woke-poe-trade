@@ -1,0 +1,1 @@
+- Price check (PoE 1 and PoE 2): white (normal) bases now search white items only, so crafted rares of the same base no longer hide a valuable white's price. The rarity chip gains a Normal step (Any, Normal, Magic, Rare), and when fewer than 3 whites are listed, "Search any rarity" searches every rarity in one click.
