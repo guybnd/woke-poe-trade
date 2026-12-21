@@ -61,8 +61,38 @@ history:
       negative bias move the item against the line (mock), only lower its look,
       or both? 4) Do the five steps −4/−2/0/+2/+4 feel right, or should they be
       named levels (Skip / Less / Even / More / Focus)?
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:05.963Z'
+    comment: >-
+      Asked the user: Build the rare-score build bias as mocked: class + armour
+      type groups, jackpot line at 18, negative bias moves the line, steps
+      −4..+4?
+    id: a-2026-12-21t16-07-05-963z
 swimlane: require-input
 needsAction: null
+promptReraised: 'require-input:Grooming'
+prompt:
+  kind: decision
+  ask: >-
+    Build the rare-score build bias as mocked: class + armour type groups,
+    jackpot line at 18, negative bias moves the line, steps −4..+4?
+  why: Four design choices have to be settled before this can move to Todo.
+  recommendation: Go with the mock as it is. Changing any of these later is cheap.
+  tldr: >-
+    The mock adds a "Lean towards your build" card to the Weights page, so you
+    can lower the score for classes you don't care about (e.g. Talismans) while
+    top drops still show. "As mocked" readies it for Todo. "Let me look" opens a
+    review of the mock first.
+  options:
+    - As mocked
+    - Let me look first
+    - Backlog
+    - Not now
+  raisedBy: orchestrator
+  raisedAt: '2026-12-21T16:07:05.963Z'
+  raisedAtStatus: Grooming
+promptAnswer: null
 ---
 > **TL;DR:** Let the Weights rare score lean towards your build. Each item class or slot gets a bias (e.g. Talismans −4, your armour type +3), filled in from PoB and changeable by hand. A jackpot floor means a rare that would be a top drop for anyone still shows, whatever the bias.
 

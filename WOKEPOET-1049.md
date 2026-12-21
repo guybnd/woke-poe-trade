@@ -44,8 +44,39 @@ history:
     date: '2026-12-20T01:20:24.960Z'
     selfAttested: true
     id: c-2026-12-20t01-20-24-960z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:06.205Z'
+    comment: >-
+      Asked the user: Heavy Belt and Leather Belt no longer show as chancing
+      bases. Add a second trigger: show a base when any unique on it is worth
+      100 div or more?
+    id: a-2026-12-21t16-07-06-205z
 swimlane: require-input
 needsAction: null
+promptReraised: 'require-input:Require Input'
+prompt:
+  kind: decision
+  ask: >-
+    Heavy Belt and Leather Belt no longer show as chancing bases. Add a second
+    trigger: show a base when any unique on it is worth 100 div or more?
+  why: >-
+    Players chasing a Mageblood or Headhunter lose the highlight NeverSink
+    always gave them.
+  recommendation: 'A: add the 100 div trigger.'
+  tldr: >-
+    At the 2 div average line those belts average about 0.45 div, so they drop
+    out. A adds a "jackpot unique" trigger. B keeps the average only (you tick
+    bases by hand). C lowers the line to 0.25 div (24 bases, noisier).
+  options:
+    - 'A: 100 div trigger'
+    - 'B: average only'
+    - 'C: line 0.25 div'
+    - Not now
+  raisedBy: orchestrator
+  raisedAt: '2026-12-21T16:07:06.205Z'
+  raisedAtStatus: Require Input
+promptAnswer: null
 ---
 > **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. Mageblood and Headhunter are about 0.3% of chances. Do we add a second trigger so a base shows when any unique on it is worth a lot?
 

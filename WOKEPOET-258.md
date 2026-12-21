@@ -56,9 +56,51 @@ history:
       The reader places every slot from a real picture of the tab (same as
       Scarab, Delirium, Delve, Essence and Blight), so it can't be done from
       item data alone.
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:06:21.830Z'
+    comment: >-
+      Asked the user: Will you send screenshots of your Catalyst and Runegraft
+      stash tabs for the Flips outlines?
+    id: a-2026-12-21t16-06-21-830z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:05.508Z'
+    comment: >-
+      Asked the user: Will you send screenshots of your Catalyst and Runegraft
+      stash tabs for the Flips outlines?
+    id: a-2026-12-21t16-07-05-508z
+  - type: activity
+    user: User
+    date: '2026-12-21T16:07:23.417Z'
+    comment: >-
+      Answered "Will you send screenshots of your Catalyst and Runegraft stash
+      tabs for the Flips outlines?": Backlog
+    id: a-2026-12-21t16-07-23-417z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:29.514Z'
+    comment: >-
+      No longer waiting on the user: Guy: Backlog until there are stash
+      screenshots.
+    id: a-2026-12-21t16-07-29-514z
 parentId: WOKEPOET-110
 needsAction: null
-swimlane: require-input
+swimlane: null
+promptReraised: 'require-input:Todo'
+prompt: null
+promptAnswer:
+  ask: >-
+    Will you send screenshots of your Catalyst and Runegraft stash tabs for the
+    Flips outlines?
+  choice: Backlog
+  at: '2026-12-21T16:07:23.417Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-258 ("Will you send screenshots of
+    your Catalyst and Runegraft stash tabs for the Flips outlines?"): Backlog.
+    Act on it.
 ---
 Follow-up from WOKEPOET-110 (closed 2026-11-13). Flips stash outlines already read Scarab, Delirium, Delve, Essence and Blight tabs, with stack totals (#198, #204, #205, #207, #215). Catalysts and Runegrafts are not mapped yet.
 

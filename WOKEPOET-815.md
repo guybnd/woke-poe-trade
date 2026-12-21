@@ -67,8 +67,38 @@ history:
       time"). PRs 1328 + 1330 merged; runner support stays inactive until
       installed. Thread reminder set for 7 days.
     id: a-2026-12-01t08-22-43-457z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:05.591Z'
+    comment: >-
+      Asked the user: The CI speed-up has merged apart from the PC runner, which
+      you put off. Close the ticket, or install the runner now?
+    id: a-2026-12-21t16-07-05-591z
 swimlane: require-input
 needsAction: null
+promptReraised: 'require-input:In Progress'
+prompt:
+  kind: decision
+  ask: >-
+    The CI speed-up has merged apart from the PC runner, which you put off.
+    Close the ticket, or install the runner now?
+  why: >-
+    The runner and the GitHub fork-approval setting need your OK on your own PC
+    and account.
+  recommendation: Close it and file the PC runner install as a separate Backlog ticket.
+  tldr: >-
+    PRs 1258, 1328 and 1330 merged (one release-notes file per PR, PoE 2
+    scoping, 3 e2e workers, PC runner scripts). The runner stays off until you
+    install it. "Close + backlog runner" finishes the ticket. "Install now"
+    keeps it open for that.
+  options:
+    - Close + backlog runner
+    - Install now
+    - Leave it
+  raisedBy: orchestrator
+  raisedAt: '2026-12-21T16:07:05.591Z'
+  raisedAtStatus: In Progress
+promptAnswer: null
 ---
 Measured 2026-11-30: ~100 Tests runs in 2 h, jobs wait ~3.5 min median for one of GitHub Free's 20 runners at each of 3 steps; PRs run 3-5 times, ~1.4 of them master merges from release-next-notes.md conflicts. PR open to merge median 24 min.
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-149
 title: 'Epic: 3.30 Covens of Umbra readiness'
-status: Grooming
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -66,7 +66,42 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-11-12t04-53-38-774z
-swimlane: require-input
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:06:16.620Z'
+    comment: >-
+      Asked the user: 3.30 launched on 13 Nov. Close the readiness epic and let
+      its open subtasks stand on their own?
+    id: a-2026-12-21t16-06-16-620z
+  - type: activity
+    user: User
+    date: '2026-12-21T16:06:29.459Z'
+    comment: >-
+      Answered "3.30 launched on 13 Nov. Close the readiness epic and let its
+      open subtasks stand on their own?": Close it
+    id: a-2026-12-21t16-06-29-459z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:06:34.659Z'
+    comment: >-
+      No longer waiting on the user: Guy: close the epic, 3.30 has launched;
+      subtasks stand on their own.
+    id: a-2026-12-21t16-06-34-659z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy 2026-12-22: close it. 3.30 launched 13 Nov; the day-one minimum
+      shipped in #353. Open subtasks stand on their own and are being triaged in
+      the board cleanup.
+    date: '2026-12-21T16:06:48.808Z'
+    completionComment: true
+    id: c-2026-12-21t16-06-48-808z
+  - type: status_change
+    from: Grooming
+    to: Done
+    user: Agent
+    date: '2026-12-21T16:06:48.809Z'
+swimlane: null
 needsAction: null
 subtasks:
   - WOKEPOET-150
@@ -91,6 +126,20 @@ subtasks:
   - WOKEPOET-267
   - WOKEPOET-273
   - WOKEPOET-278
+promptReraised: 'require-input:Grooming'
+prompt: null
+promptAnswer:
+  ask: >-
+    3.30 launched on 13 Nov. Close the readiness epic and let its open subtasks
+    stand on their own?
+  choice: Close it
+  at: '2026-12-21T16:06:29.459Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-149 ("3.30 launched on 13 Nov.
+    Close the readiness epic and let its open subtasks stand on their own?"):
+    Close it. Act on it.
 ---
 ## What's coming (3.30 Covens of Umbra, launches Fri 13 Nov 2026 19:00 UTC; Allflame ends 9 Nov)
 Sources: GGG ExileCon announcement (forum thread 4012710, thin on detail), Maxroll reveal summary, Output Lag recaps. **3.30 patch notes are not out yet** (forum patch-notes list tops at 3.29.3c on 8 Nov); expect them ~11-12 Nov.

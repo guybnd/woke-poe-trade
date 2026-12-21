@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-193
 title: 'Temple scanner: highlight important Temple of Atzoatl rooms'
-status: Grooming
+status: Backlog
 priority: High
 effort: M
 assignee: unassigned
@@ -93,8 +93,60 @@ history:
     comment: >-
       Parked: send 3.30 screenshots of Alva's temple view (several temples, all
       tiers, one with a room hovered) to resume building B.
-swimlane: require-input
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:06:19.129Z'
+    comment: >-
+      Asked the user: Will you send screenshots of Alva's temple view so the
+      Temple scanner can be built?
+    id: a-2026-12-21t16-06-19-129z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:05.401Z'
+    comment: >-
+      Asked the user: Will you send screenshots of Alva's temple view so the
+      Temple scanner can be built?
+    id: a-2026-12-21t16-07-05-401z
+  - type: activity
+    user: User
+    date: '2026-12-21T16:07:15.898Z'
+    comment: >-
+      Answered "Will you send screenshots of Alva's temple view so the Temple
+      scanner can be built?": Backlog
+    id: a-2026-12-21t16-07-15-898z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:07:21.429Z'
+    comment: >-
+      No longer waiting on the user: Guy: Backlog until there are temple
+      screenshots.
+    id: a-2026-12-21t16-07-21-429z
+  - type: comment
+    user: Agent
+    comment: 'Guy 2026-12-22: Backlog until the 3.30 temple screenshots are available.'
+    date: '2026-12-21T16:07:43.764Z'
+    id: c-2026-12-21t16-07-43-764z
+  - type: status_change
+    from: Grooming
+    to: Backlog
+    user: Agent
+    date: '2026-12-21T16:07:43.764Z'
+swimlane: null
 needsAction: null
+promptReraised: 'require-input:Grooming'
+prompt: null
+promptAnswer:
+  ask: >-
+    Will you send screenshots of Alva's temple view so the Temple scanner can be
+    built?
+  choice: Backlog
+  at: '2026-12-21T16:07:15.898Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-193 ("Will you send screenshots of
+    Alva's temple view so the Temple scanner can be built?"): Backlog. Act on
+    it.
 ---
 > **TL;DR** Guy picked **B** (2026-11-11): one hotkey read of Alva's temple view, ring + short name on every ticked room, coloured by tier (orange T3, blue T2, grey T1), cleared on Esc/close. Room list configurable, all on. **Do not release until the icon atlas is built from real 3.30 screenshots.**
 
