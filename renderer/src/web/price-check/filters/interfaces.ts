@@ -105,6 +105,8 @@ export interface ItemFilters {
   sanctified?: {
     disabled: boolean
   }
+  // woke (PoE 2): the Mageblood lookup (filters/poe2/mageblood.ts), in place of the legacy rows.
+  mageblood?: MagebloodFilter
   // woke: mods the item doesn't have, added from the search line under the stats.
   addedMods?: AddedMod[]
   // woke: the trade site's stat groups the added mods sit in. Missing is one And group (id 0).
@@ -120,6 +122,16 @@ export interface ItemFilters {
     collapseListings: 'api' | 'app'
     collapseMerchant: boolean
   }
+}
+
+// woke (PoE 2): the Mageblood lookup. picks: the trade site's legacy options
+// (1 Amethyst .. 14 Topaz). extra: at least this many extra copies, of the
+// picked legacies or of any legacy.
+export interface MagebloodFilter {
+  picks: number[]
+  extra: number
+  copiesOf: 'picks' | 'any'
+  disabled: boolean
 }
 
 // The trade site's kinds an added mod can be searched as. `pseudo` is the total.

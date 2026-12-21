@@ -57,6 +57,8 @@
               @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
           </div>
         </div>
+        <!-- woke (PoE 2): the Mageblood lookup in place of its legacy rows (poe2/mageblood.ts). -->
+        <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
         <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
           <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
@@ -123,7 +125,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, defineAsyncComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -161,7 +163,9 @@ export default defineComponent({
     WSegmented,
     WKbd,
     WTipLine,
-    UiToggle
+    UiToggle,
+    // PoE 2 only, so PoE 1 never loads it.
+    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue'))
   },
   props: {
     presets: {
