@@ -19,7 +19,7 @@
           <img :src="flask(l.name)" alt="" :class="$style.mini">{{ l.name }}
         </span>
         <span v-if="!pickedLegacies.length" :class="$style.none">No legacies ticked</span>
-        <span v-if="shownExtra" :class="$style.extraTag">+{{ shownExtra }} {{ anyOn || !filter.picks.length ? 'any' : 'extra' }}</span>
+        <span v-if="shownExtra" :class="$style.extraTag">+{{ shownExtra }} {{ anyOn ? 'any' : 'extra' }}</span>
       </button>
       <span :class="$style.count">{{ filter.picks.length }}/{{ LEGACY_SLOTS }}</span>
     </div>
@@ -36,14 +36,14 @@
         </button>
         <div :class="[$style.copies, { [$style.anyTile]: anyOn }]" data-mb-extra
           title="Extra copies on the belt. - and + set how many; click the words below them, or right-click the tile, to switch between copies of your picks and copies of any legacy."
-          @contextmenu.prevent="toggleAny">
+          @contextmenu.prevent="filter.picks.length && toggleAny()">
           <span :class="$style.step">
             <button type="button" aria-label="Fewer extra copies" :disabled="shownExtra <= 0" @click="setExtra(shownExtra - 1)"><i class="fas fa-minus" /></button>
             <span :class="$style.val">+{{ shownExtra }}</span>
             <button type="button" aria-label="More extra copies" :disabled="shownExtra >= maxExtra(filter)" @click="setExtra(shownExtra + 1)"><i class="fas fa-plus" /></button>
           </span>
-          <button type="button" role="checkbox" :aria-checked="anyOn" data-mb-any :class="$style.mode" @click="toggleAny">
-            {{ anyOn || !filter.picks.length ? 'any legacy' : 'your picks' }} <i class="fas fa-caret-down" />
+          <button type="button" :aria-pressed="anyOn" :disabled="!filter.picks.length" data-mb-any :class="$style.mode" @click="toggleAny">
+            {{ anyOn ? 'any legacy' : 'your picks' }} <i class="fas fa-right-left" />
           </button>
         </div>
       </div>
@@ -70,7 +70,8 @@ watch(() => props.filter, () => { open.value = false })
 
 const flask = (name: string) => `/images/legacy/${name.toLowerCase()}.png`
 
-const anyOn = computed(() => props.filter.copiesOf === 'any')
+// No ticks search copies of any legacy (mageblood.ts), so the switch shows that.
+const anyOn = computed(() => props.filter.copiesOf === 'any' || !props.filter.picks.length)
 const picked = (id: number) => props.filter.picks.includes(id)
 const pickedLegacies = computed(() => LEGACIES.filter(l => picked(l.id)))
 const full = computed(() => props.filter.picks.length >= LEGACY_SLOTS)
@@ -91,7 +92,6 @@ function toggle (id: number) {
   const f = props.filter
   if (picked(id)) f.picks = f.picks.filter(p => p !== id)
   else if (!full.value) f.picks = [...f.picks, id].sort((a, b) => a - b)
-  f.extra = Math.min(f.extra, maxExtra(f))
   f.disabled = false
 }
 
