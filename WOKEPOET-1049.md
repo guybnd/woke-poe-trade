@@ -110,6 +110,13 @@ history:
       Milestone: planned. Short plan written into the ticket body (size S, no
       approval gate).
     id: a-2026-12-21t16-21-56-087z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:26:28.406Z'
+    comment: >-
+      Milestone: built. Committed; chancing unit tests + news test 33/33 and
+      loot-filter-chancing fake-game spec 3/3 (PoE 1 and PoE 2) pass locally.
+    id: a-2026-12-21t16-26-28-406z
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
@@ -136,9 +143,11 @@ branch: >-
 baselineCommit: b572759cb8e423ed9b0a357faaa8e07c97e7903d
 type: feature
 milestone:
-  name: planned
-  evidence: 'Short plan written into the ticket body (size S, no approval gate).'
-  at: '2026-12-21T16:21:56.087Z'
+  name: built
+  evidence: >-
+    Committed; chancing unit tests + news test 33/33 and loot-filter-chancing
+    fake-game spec 3/3 (PoE 1 and PoE 2) pass locally.
+  at: '2026-12-21T16:26:28.406Z'
 ---
 > **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. User decided (2026-12-21): add a second trigger, any chanceable unique worth 100 div or more.
 
