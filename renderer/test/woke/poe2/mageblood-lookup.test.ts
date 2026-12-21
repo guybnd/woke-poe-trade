@@ -94,6 +94,13 @@ describe('PoE 2: Mageblood lookup', () => {
     expect(ids.some(id => id.startsWith(ID))).toBe(false)
   })
 
+  it("a version chip (Corrupted) searches the version alone, not this belt's legacies", async () => {
+    const { applyVariant } = await import('@/web/woke/price-insight/unique-premiums')
+    const { preset, request } = check(fixture('poe2/UniqueMagebloodDuplicates.txt'))
+    applyVariant({ key: 'corrupted', s: 0 }, preset.filters, preset.stats)
+    expect(request().query.stats.flatMap(g => g.filters.map(f => f.id)).some(id => id.startsWith(ID))).toBe(false)
+  })
+
   it('a Mageblood checked by name opens empty', () => {
     const { preset, request } = check(['Item Class: Belts', 'Rarity: Unique', 'Mageblood', 'Utility Belt', '--------', 'Item Level: 82'].join('\n'))
     expect(preset.filters.mageblood).toEqual({ picks: [], extra: 0, copiesOf: 'picks', disabled: false })
@@ -137,5 +144,13 @@ describe("PoE 2's Ctrl+Space", () => {
       expect(cards[0].actions[0]).toMatchObject({ checkItem: { name: 'Mageblood', namespace: 'UNIQUE' } })
     }
     expect(magebloodLookup('tabula rasa', ctx)).toEqual([])
+  })
+})
+
+describe('review fixes', () => {
+  it('Ctrl+Space: a gem word alone ("gold", "ruby") is an item search, not the lookup', async () => {
+    const { magebloodLookup } = await import('@/web/woke/search/poe2/mageblood')
+    const ctx = { price: () => 100 } as unknown as Parameters<typeof magebloodLookup>[1]
+    for (const q of ['gold', 'ruby', 'sapphire', 'blood', 'search']) expect(magebloodLookup(q, ctx), q).toEqual([])
   })
 })

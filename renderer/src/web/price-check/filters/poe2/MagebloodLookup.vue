@@ -24,15 +24,19 @@
       </button>
     </div>
     <div :class="[$style.foot, { [$style.off]: filter.disabled }]">
-      <span :class="$style.label">Extra copies</span>
+      <span :class="$style.label">{{ anyOn || !filter.picks.length ? 'Extra copies' : 'Extra copies of your picks' }}</span>
       <span :class="$style.step" data-mb-extra>
         <button type="button" aria-label="Fewer extra copies" :disabled="filter.extra <= 0" @click="setExtra(filter.extra - 1)">-</button>
         <span :class="$style.val">{{ shownExtra }}</span>
         <button type="button" aria-label="More extra copies" :disabled="shownExtra >= maxExtra(filter)" @click="setExtra(shownExtra + 1)">+</button>
       </span>
-      <span :class="$style.label">of</span>
-      <w-segmented data-mb-of :model-value="filter.copiesOf" :options="OF_OPTIONS"
-        @update:model-value="v => filter.copiesOf = v as MagebloodFilter['copiesOf']" />
+      <button type="button" role="checkbox" :aria-checked="anyOn" data-mb-any
+        :class="[$style.any, { [$style.on]: anyOn }]"
+        title="Off: extra copies must be of the legacies you ticked (Topaz x2 counts for Topaz). On: a copy of any legacy counts, ticked or not."
+        @click="filter.copiesOf = anyOn ? 'picks' : 'any'">
+        <i :class="anyOn ? 'fas fa-check-square' : 'far fa-square'" />
+        <span>Copies of other legacies count too</span>
+      </button>
     </div>
   </div>
 </template>
@@ -40,9 +44,9 @@
 <script setup lang="ts">
 // PoE 2's Mageblood lookup in the price check (mageblood.ts has the search).
 // Guy's picks, 21 Dec 2026: a tick list with what each legacy grants, a
-// number of extra copies, and whether copies of any legacy count.
+// number of extra copies, and a tick box for whether copies of any legacy
+// count (the second round of picks).
 import { computed } from 'vue'
-import { WSegmented } from '@/web/woke/ui'
 import type { MagebloodFilter } from '../interfaces'
 import { LEGACIES, LEGACY_SLOTS, maxExtra } from './mageblood'
 
@@ -54,10 +58,7 @@ const GEM: Record<number, string> = {
   8: '#b9d6e6', 9: '#d9413b', 10: '#3d6fe0', 11: '#d7d7d7', 12: '#6c7d99', 13: '#c9d24a', 14: '#e8d04a'
 }
 
-const OF_OPTIONS = [
-  { value: 'picks', label: 'Your picks', title: 'Extra copies of the legacies you ticked: Topaz x2 counts for Topaz.' },
-  { value: 'any', label: 'Any legacy', title: 'Extra copies of any legacy count, ticked or not.' }
-]
+const anyOn = computed(() => props.filter.copiesOf === 'any')
 
 const picked = (id: number) => props.filter.picks.includes(id)
 const full = computed(() => props.filter.picks.length >= LEGACY_SLOTS)
@@ -100,5 +101,8 @@ function setExtra (n: number) {
 .step button { padding: 0 8px; color: var(--w-fg); }
 .step button:disabled { opacity: .35; }
 .val { min-width: 1.75rem; padding: 0 6px; text-align: center; color: var(--w-accent); border-inline: 1px solid var(--w-line); }
+.any { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: var(--w-fs-xs, .8em); color: var(--w-dim); }
+.any.on, .any:hover { color: var(--w-fg); }
+.any.on i { color: var(--w-accent); }
 .off { opacity: .5; }
 </style>

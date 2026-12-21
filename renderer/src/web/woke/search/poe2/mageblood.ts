@@ -11,7 +11,8 @@ const NAMES = ['Mageblood lookup', "Mage's Legacy", 'Legacy search', ...LEGACIES
 
 export const magebloodLookup: Lookup = (query, ctx) => {
   const q = query.trim()
-  if (q.length < 4 || !NAMES.some(n => matchRank(n, q) >= 0)) return []
+  // Only for a query about legacies or the lookup: "gold" or "ruby" alone is an item.
+  if (q.length < 4 || !/legac|mage/i.test(q) || !NAMES.some(n => matchRank(n, q) >= 0)) return []
   return [{
     id: 'mageblood-lookup',
     group: 'Mageblood',
