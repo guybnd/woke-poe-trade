@@ -114,7 +114,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "normal"
         },
         "ilvl": {
          "min": 75
@@ -1197,7 +1197,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "normal"
         },
         "ilvl": {
          "min": 80
@@ -5192,7 +5192,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "normal"
         },
         "ilvl": {
          "min": 81
@@ -5250,7 +5250,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "normal"
         },
         "ilvl": {
          "min": 54
