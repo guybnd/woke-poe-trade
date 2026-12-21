@@ -10,7 +10,7 @@ tags:
   - ui
   - design
 createdBy: Agent
-updatedBy: Orchestrator
+updatedBy: Agent
 type: spike
 history:
   - type: activity
@@ -299,6 +299,23 @@ history:
       The user answered the prompt on WOKEPOET-1135 ("Go ahead with the price
       check redesign proposal as planned?"): Approve. Act on it.
     id: c-2026-12-21t16-13-38-224z
+  - type: comment
+    user: Orchestrator
+    date: '2026-12-21T16:18:50.080Z'
+    comment: >-
+      Engine note (not from the user): the EventHorizon engine restarted while
+      your turn was running, which cut the turn off mid-step. Work out where you
+      were (git status and git log in your worktree, the ticket's milestone and
+      your last notes), then continue. Check runs you queued with run_checks
+      survive a restart and still resume you with their result; if you are
+      unsure one was queued, call run_checks again (it will not queue a
+      duplicate).
+    id: c-2026-12-21t16-18-50-080z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:18:50.500Z'
+    comment: The engine restarted mid-turn; resumed the Worker where it left off.
+    id: a-2026-12-21t16-18-50-500z
 prompt: null
 promptAnswer:
   ask: Go ahead with the price check redesign proposal as planned?
