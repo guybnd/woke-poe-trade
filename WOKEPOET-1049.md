@@ -1,9 +1,9 @@
 ---
 id: WOKEPOET-1049
 title: 'Chancing bases: Heavy Belt and Leather Belt fall under the 2 div average'
-status: Require Input
+status: In Progress
 priority: Medium
-effort: None
+effort: S
 assignee: unassigned
 tags:
   - loot-filter
@@ -52,39 +52,107 @@ history:
       bases. Add a second trigger: show a base when any unique on it is worth
       100 div or more?
     id: a-2026-12-21t16-07-06-205z
-swimlane: require-input
+  - type: activity
+    user: User
+    date: '2026-12-21T16:20:49.666Z'
+    comment: >-
+      Answered "Heavy Belt and Leather Belt no longer show as chancing bases.
+      Add a second trigger: show a base when any unique on it is worth 100 div
+      or more?": A: 100 div trigger
+    id: a-2026-12-21t16-20-49-666z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:20:57.991Z'
+    comment: Updated description.
+    id: a-2026-12-21t16-20-57-991z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:20:58.844Z'
+    comment: >-
+      No longer waiting on the user: User picked A: add the 100 div unique
+      trigger.
+    id: a-2026-12-21t16-20-58-844z
+  - type: status_change
+    from: Require Input
+    to: Todo
+    user: Agent
+    date: '2026-12-21T16:20:58.844Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:21:04.230Z'
+    comment: >-
+      Created worktree for branch
+      flux/WOKEPOET-1049-chancing-bases-heavy-belt-and-leather-belt-fall-under-the-2-
+    event: worktree-created
+    id: a-2026-12-21t16-21-04-230z
+  - type: agent_session
+    sessionId: 50207e2e-26dc-4b76-90af-0d0b37bfe713
+    startedAt: '2026-12-21T16:21:02.500Z'
+    status: active
+    progress: []
+    user: Claude Code
+    date: '2026-12-21T16:21:02.500Z'
+    enginePid: 1317486
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:21:55.521Z'
+    comment: Updated description. Changed effort to S. Changed type to feature.
+    id: a-2026-12-21t16-21-55-521z
+  - type: status_change
+    from: Todo
+    to: In Progress
+    user: Agent
+    date: '2026-12-21T16:21:55.612Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:21:56.087Z'
+    comment: >-
+      Milestone: planned. Short plan written into the ticket body (size S, no
+      approval gate).
+    id: a-2026-12-21t16-21-56-087z
+swimlane: null
 needsAction: null
 promptReraised: 'require-input:Require Input'
-prompt:
-  kind: decision
+prompt: null
+promptAnswer:
   ask: >-
     Heavy Belt and Leather Belt no longer show as chancing bases. Add a second
     trigger: show a base when any unique on it is worth 100 div or more?
-  why: >-
-    Players chasing a Mageblood or Headhunter lose the highlight NeverSink
-    always gave them.
-  recommendation: 'A: add the 100 div trigger.'
-  tldr: >-
-    At the 2 div average line those belts average about 0.45 div, so they drop
-    out. A adds a "jackpot unique" trigger. B keeps the average only (you tick
-    bases by hand). C lowers the line to 0.25 div (24 bases, noisier).
-  options:
-    - 'A: 100 div trigger'
-    - 'B: average only'
-    - 'C: line 0.25 div'
-    - Not now
-  raisedBy: orchestrator
-  raisedAt: '2026-12-21T16:07:06.205Z'
-  raisedAtStatus: Require Input
-promptAnswer: null
+  choice: 'A: 100 div trigger'
+  at: '2026-12-21T16:20:49.666Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-1049 ("Heavy Belt and Leather Belt
+    no longer show as chancing bases. Add a second trigger: show a base when any
+    unique on it is worth 100 div or more?"): A: 100 div trigger. Act on it.
+operatorSpendBaseUSD: 0
+operator:
+  sessionId: 50207e2e-26dc-4b76-90af-0d0b37bfe713
+  framework: claude
+  startedAt: '2026-12-21T16:21:02.561Z'
+branch: >-
+  flux/WOKEPOET-1049-chancing-bases-heavy-belt-and-leather-belt-fall-under-the-2-
+baselineCommit: b572759cb8e423ed9b0a357faaa8e07c97e7903d
+type: feature
+milestone:
+  name: planned
+  evidence: 'Short plan written into the ticket body (size S, no approval gate).'
+  at: '2026-12-21T16:21:56.087Z'
 ---
-> **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. Mageblood and Headhunter are about 0.3% of chances. Do we add a second trigger so a base shows when any unique on it is worth a lot?
+> **TL;DR:** With the average rule at 2 div, Heavy Belt and Leather Belt no longer show as chancing bases. User decided (2026-12-21): add a second trigger, any chanceable unique worth 100 div or more.
 
 Follow-up to WOKEPOET-1045 (PR 1664).
 
-Day-1 prices: Heavy Belt averages about 0.43 div and Leather Belt about 0.46 div, even with Mageblood and Headhunter at 110-150 div. They are drop tier 0, so the drop weights make them about 0.3-0.4% of what a Chance Orb makes on those belts. NeverSink always showed these two, so players chasing a Mageblood lose the highlight.
+## Acceptance criteria
+- A base shows when its average is over the line OR any unique a Chance Orb can make on it is worth at least 100 div (default).
+- With day-1 prices, Heavy Belt and Leather Belt show again.
+- The chancing page row and the ground label show which trigger matched (crown chip).
+- Works in PoE 1 and PoE 2.
 
-Options:
-- **A (recommended):** a second trigger. A base also shows when any unique it can chance into is worth at least N div (default 100 div). The card lists which trigger matched.
-- B: leave it as is. The average is the honest expected value.
-- C: lower the default line to 0.25 div. That gives 24 bases, belts included, and makes the filter noisy.
+## Plan
+- `loot-filter/chancing.ts`: `CHASE_DIV = 100`, `isChase`, `chancingQualifies`; crown bases get their own rule (tier `chase`, gold border and yellow minimap icon).
+- `presets.ts`: `chancing.chase` (div, default 100), editable on the page.
+- `ChancingTab.vue`: second number box, crown chip on rows.
+- `compose.ts`: pass the chase line.
+- Tests (unit both games, fake-game spec), What's new line, release note.
