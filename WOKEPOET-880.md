@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-880
 title: Replace other PoE tools' data with our own builds
-status: In Progress
+status: Todo
 priority: None
 effort: L
 assignee: unassigned
@@ -37,6 +37,16 @@ history:
     to: In Progress
     user: Agent
     date: '2026-12-02T12:24:57.634Z'
+  - type: comment
+    user: Agent
+    comment: 'Board cleanup: no Worker on it; child WOKEPOET-890 partly shipped.'
+    date: '2026-12-21T16:09:21.679Z'
+    id: c-2026-12-21t16-09-21-679z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Agent
+    date: '2026-12-21T16:09:21.680Z'
 subtasks:
   - WOKEPOET-881
   - WOKEPOET-882

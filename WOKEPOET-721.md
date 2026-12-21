@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-721
 title: NeverSink retirement M8
-status: In Progress
+status: Archived
 priority: None
 effort: None
 assignee: unassigned
@@ -54,6 +54,18 @@ history:
     date: '2026-11-28T11:56:35.422Z'
     selfAttested: true
     id: c-2026-11-28t11-56-35-422z
+  - type: comment
+    user: Agent
+    comment: "\U0001F517 Merged into WOKEPOET-764. This ticket's chat was folded into the survivor effort; its turns are preserved in the immutable substrate and now re-derive in WOKEPOET-764's view. Reversible — the merge is one op in the curation op-log, so removing it restores this card."
+    pin: true
+    date: '2026-12-21T16:09:18.733Z'
+    id: c-2026-12-21t16-09-18-733z
+  - type: status_change
+    from: In Progress
+    to: Archived
+    user: Agent
+    date: '2026-12-21T16:09:18.733Z'
 needsAction: null
+mergedInto: WOKEPOET-764
 ---
 Scope per the plan page: https://claude.ai/artifact/ADHxqYmDL51xGAoivNEDZt

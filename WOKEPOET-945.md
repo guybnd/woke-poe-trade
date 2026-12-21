@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-945
 title: PoE 2 1.0 data run
-status: In Progress
+status: Done
 priority: High
 effort: M
 assignee: unassigned
@@ -80,6 +80,20 @@ history:
       groups keep saved entries). poe.ninja 1.0 still empty; ninja check and
       in-game list next.
     id: a-2026-12-11t19-40-13-649z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup (Guy approved 2026-12-22): merged in #1462, #1466, #1478;
+      only a poe.ninja check remained.
+    date: '2026-12-21T16:09:16.404Z'
+    completionComment: true
+    id: c-2026-12-21t16-09-16-404z
+  - type: status_change
+    from: In Progress
+    to: Done
+    user: Agent
+    date: '2026-12-21T16:09:16.404Z'
+needsAction: null
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 

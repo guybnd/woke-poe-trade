@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1102
 title: 'Toolkit icon: should a new problem bring it back while dismissed?'
-status: Grooming
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: System
+updatedBy: Agent
 parentId: WOKEPOET-1099
 history:
   - type: activity
@@ -44,18 +44,68 @@ history:
     to: Grooming
     user: System
     date: '2026-12-21T01:38:18.506Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:09:35.752Z'
+    comment: >-
+      Asked the user: Should a dismissed Toolkit icon come back only when the
+      problem text changes?
+    id: a-2026-12-21t16-09-35-752z
+  - type: activity
+    user: User
+    date: '2026-12-21T16:10:16.194Z'
+    comment: >-
+      Answered "Should a dismissed Toolkit icon come back only when the problem
+      text changes?": B: on changed text
+    id: a-2026-12-21t16-10-16-194z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:10:18.636Z'
+    comment: 'No longer waiting on the user: Guy picked B.'
+    id: a-2026-12-21t16-10-18-636z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:10:23.575Z'
+    comment: Updated description.
+    id: a-2026-12-21t16-10-23-575z
+  - type: comment
+    user: Agent
+    comment: 'Groomed: Guy picked B (wake only on changed problem text). Ready to build.'
+    date: '2026-12-21T16:10:26.794Z'
+    id: c-2026-12-21t16-10-26-794z
+  - type: status_change
+    from: Grooming
+    to: Todo
+    user: Agent
+    date: '2026-12-21T16:10:26.795Z'
 needsAction: null
-swimlane: require-input
+swimlane: null
+promptReraised: 'require-input:Grooming'
+prompt: null
+promptAnswer:
+  ask: >-
+    Should a dismissed Toolkit icon come back only when the problem text
+    changes?
+  choice: 'B: on changed text'
+  at: '2026-12-21T16:10:16.194Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-1102 ("Should a dismissed Toolkit
+    icon come back only when the problem text changes?"): B: on changed text.
+    Act on it.
 ---
-> **TL;DR:** PR 1729 removed the toolbar's hotkey warning, so the Toolkit icon is now the only place hotkey problems show. The safe default is built: any problem not shown yet this run brings a dismissed Toolkit icon back, including problems found at start-up. Keep it, or make it quieter?
+> **TL;DR:** The Toolkit icon is the only place hotkey and game-file problems show (since PR 1729). **Guy picked B (2026-12-22):** a dismissed Toolkit icon comes back only when a problem's text differs from what was showing when it was dismissed.
 
-Since PR 1729 (shell polish, WOKEPOET-1099), the Toolkit icon on the icon row is the only place hotkey and game-file problems show.
+## Background
+Today (A, the safe default) any problem key the run hasn't shown yet brings the icon back, even while dismissed and at start-up, so an unfixed problem re-wakes it on every start. Also, every hotkey problem shares the 'hotkeys' key in `health.ts`, so a second clash while dismissed doesn't wake the icon today.
 
-The icon can only be dismissed for a while (an hour, today), never for good. Before this change, a new problem woke the icon only after the first 20 s of a run, so a timed dismiss that was still running at start-up could hide start-up problems completely.
+Mock: pick page section 3, https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1
 
-**Built now (safe default):** a problem key the run hasn't shown yet brings the icon back, even while it is dismissed and even at start-up. This works the same in PoE 1 and PoE 2. The downside: if you dismiss it for today and restart, an unfixed problem brings it back on every start.
-
-**Options:**
-- A: keep this.
-- B: wake only when the problem text changes from what was showing when you dismissed it.
-- C: let you dismiss Toolkit for good, and accept that problems may then show nowhere.
+## Acceptance criteria
+- [ ] On dismiss, remember the problem texts showing at that moment (persisted across restarts for the length of the dismiss).
+- [ ] While dismissed, the icon comes back only when a problem's text is new or differs from the remembered set, including at start-up.
+- [ ] An unchanged, unfixed problem does not bring the icon back after a restart.
+- [ ] A second, different hotkey clash wakes the icon (compare by text, not just the shared 'hotkeys' key).
+- [ ] Works the same in PoE 1 and PoE 2, with unit tests for restart / new problem / changed text.
+- [ ] Polish only: no What's new line.

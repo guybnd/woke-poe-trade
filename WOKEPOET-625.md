@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-625
 title: 'Deep audit: Validate assumptions'
-status: In Progress
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
@@ -65,6 +65,18 @@ history:
     date: '2026-11-26T03:03:06.541Z'
     selfAttested: true
     id: c-2026-11-26t03-03-06-541z
+  - type: comment
+    user: Agent
+    comment: >-
+      Board cleanup: no Worker on it; waiting on picks and in-game checks
+      WOKEPOET-632–634.
+    date: '2026-12-21T16:09:21.165Z'
+    id: c-2026-12-21t16-09-21-165z
+  - type: status_change
+    from: In Progress
+    to: Todo
+    user: Agent
+    date: '2026-12-21T16:09:21.166Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/948'
 subtasks:

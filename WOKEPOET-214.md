@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-214
 title: 'Atlas tree overlay: draw the active atlas strategy over the in-game atlas tree'
-status: Todo
+status: Backlog
 priority: None
 effort: M
 assignee: unassigned
@@ -73,6 +73,16 @@ history:
     to: Todo
     user: Agent
     date: '2026-11-12T10:55:56.263Z'
+  - type: comment
+    user: Agent
+    comment: 'Board cleanup (Guy approved 2026-12-22): waiting on screenshots.'
+    date: '2026-12-21T16:09:23.666Z'
+    id: c-2026-12-21t16-09-23-666z
+  - type: status_change
+    from: Todo
+    to: Backlog
+    user: Agent
+    date: '2026-12-21T16:09:23.666Z'
 swimlane: null
 needsAction: null
 ---

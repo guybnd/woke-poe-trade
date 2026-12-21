@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1112
 title: 'Challenges: where do the reward counts on the progress bar come from?'
-status: Grooming
+status: Todo
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: System
+updatedBy: Agent
 parentId: WOKEPOET-1110
 history:
   - type: activity
@@ -44,12 +44,65 @@ history:
     to: Grooming
     user: System
     date: '2026-12-21T01:38:18.535Z'
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:09:38.469Z'
+    comment: >-
+      Asked the user: Challenges bar reward notches: keep a hand-made list per
+      league in the app?
+    id: a-2026-12-21t16-09-38-469z
+  - type: activity
+    user: User
+    date: '2026-12-21T16:10:30.329Z'
+    comment: >-
+      Answered "Challenges bar reward notches: keep a hand-made list per league
+      in the app?": A: hand list
+    id: a-2026-12-21t16-10-30-329z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:10:33.389Z'
+    comment: 'No longer waiting on the user: Guy picked A.'
+    id: a-2026-12-21t16-10-33-389z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T16:10:37.407Z'
+    comment: Updated description.
+    id: a-2026-12-21t16-10-37-407z
+  - type: comment
+    user: Agent
+    comment: >-
+      Groomed: Guy picked A (hand list per league, unknown league = no notches).
+      Ready to build.
+    date: '2026-12-21T16:10:42.301Z'
+    id: c-2026-12-21t16-10-42-301z
+  - type: status_change
+    from: Grooming
+    to: Todo
+    user: Agent
+    date: '2026-12-21T16:10:42.301Z'
 needsAction: null
-swimlane: require-input
+swimlane: null
+promptReraised: 'require-input:Grooming'
+prompt: null
+promptAnswer:
+  ask: 'Challenges bar reward notches: keep a hand-made list per league in the app?'
+  choice: 'A: hand list'
+  at: '2026-12-21T16:10:30.329Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-1112 ("Challenges bar reward
+    notches: keep a hand-made list per league in the app?"): A: hand list. Act
+    on it.
 ---
-> **TL;DR:** The Challenges progress bar (pick CH1) has notches at the league reward counts, but the app has no list of them. For now the notches sit at 12, 24 and 36 of 40, scaled for other totals (`REWARD_AT` in `challenges/widget.ts`). Which source should it use?
+> **TL;DR:** The Challenges progress bar (pick CH1) has notches at the league reward counts, but the app has no list of them; today they're guessed at 12, 24 and 36 of 40 (`REWARD_AT` in `challenges/widget.ts`). **Guy picked A (2026-12-22):** a small hand-made list per league in the app; an unknown league shows no notches. PoE 1 only.
 
-The options:
-- A small list in the app that's updated each league by hand.
-- Read the counts from the challenge guide.
-- No notches: just the bar.
+Mock: pick page section 4, https://claude.ai/artifact/DyJD2QXb1ehWoW2XgTR1e1
+
+## Acceptance criteria
+- [ ] A per-league table of reward counts (keyed by league name) replaces the guessed `REWARD_AT` notches.
+- [ ] Filled in for the current PoE 1 league (3.30 Covens of Umbra), with the source noted next to the data.
+- [ ] A league not in the table shows the plain bar with no notches (no guessing, no error).
+- [ ] PoE 2 unaffected (no notches).
+- [ ] Unit test for a known league, an unknown league and a total other than 40.
+- [ ] Polish only: no What's new line.

@@ -3,7 +3,7 @@ id: WOKEPOET-873
 title: >-
   Untangle Session analytics and Session story, retire Farming store reads, drop
   hidden module-on checks
-status: Todo
+status: Backlog
 priority: Low
 effort: M
 assignee: unassigned
@@ -17,6 +17,17 @@ history:
     date: '2026-12-01T17:12:02.420Z'
     comment: Created ticket.
     id: a-2026-12-01t17-12-02-420z
+  - type: comment
+    user: Agent
+    comment: Board cleanup (Guy approved 2026-12-22).
+    date: '2026-12-21T16:09:25.177Z'
+    id: c-2026-12-21t16-09-25-177z
+  - type: status_change
+    from: Todo
+    to: Backlog
+    user: Agent
+    date: '2026-12-21T16:09:25.177Z'
+needsAction: null
 ---
 Split from WOKEPOET-756 after PR 1369 (one shared map tracker, shared/map-runs.ts; Session story <-> Net worth .ts cross imports moved to shared/).
 
