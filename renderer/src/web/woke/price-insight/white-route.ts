@@ -7,12 +7,25 @@
 // the Base step would drop its enchant. So does a white item's.
 import { toRaw } from 'vue'
 import { ItemRarity, type ParsedItem } from '@/parser'
-import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/interfaces'
+import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { RARITY_STEPS, rarityStep } from '@/web/price-check/filters/rarity-chip'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
-import { applyBasePreset, restoreBasePreset, baseSignature, type BaseSnapshot } from './base-preset'
+import { ModifierType } from '@/parser/modifiers'
+import { rawClone } from '@/web/woke/raw-clone'
+import { applyBasePreset, restoreBasePreset, baseSignature, rows, type BaseSnapshot } from './base-preset'
 
-const held = new WeakMap<object, { snap: BaseSnapshot, sig: string }>()
+const held = new WeakMap<object, { snap: BaseSnapshot | null, sig: string, fractured: ItemFilters['fractured'], fracRows: Array<{ f: StatFilter, disabled: boolean }> }>()
+
+// A white item has no fractured mod (Guy, 21 Dec): the Base step keeps it ticked,
+// so a white search turns it and the "fractured item" filter off.
+function dropFractured (filters: ItemFilters, stats: FilterOrGroup[]) {
+  const fracRows = rows(stats).filter(f => f.fracLead || (f.sources.length > 0 && f.sources.every(s => s.modifier.info.type === ModifierType.Fractured)))
+  const before = fracRows.map(f => ({ f, disabled: f.disabled }))
+  for (const f of fracRows) f.disabled = true
+  const fractured = filters.fractured && rawClone(filters.fractured)
+  delete filters.fractured
+  return { fractured, fracRows: before }
+}
 
 /** True while a magic or rare item's chip holds it as a white base search. */
 export function isWhiteRoute (filters: ItemFilters): boolean {
@@ -26,20 +39,37 @@ export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: F
   const to = RARITY_STEPS[(at + 1) % RARITY_STEPS.length].value
   const key = toRaw(filters)
 
-  if (to === 'normal' && item.rarity !== ItemRarity.Normal && !item.isUnidentified && isValuableBasetype(item)) {
+  if (to === 'normal' && item.rarity !== ItemRarity.Normal) {
+    // Gear the Base button prices gets the Base step; a jewel only loses its fractured mod.
+    const base = !item.isUnidentified && isValuableBasetype(item)
     // Held from an earlier lap (the Base button or poe.ninja chip moved the rarity
     // off Normal since): keep the item's own ticks, never a stripped copy.
-    const snap = held.get(key)?.snap ?? applyBasePreset(item, filters, stats)
-    if (held.has(key)) applyBasePreset(item, filters, stats)
+    const prev = held.get(key)
+    const snap = prev ? prev.snap : base ? applyBasePreset(item, filters, stats) : null
+    if (prev && base) applyBasePreset(item, filters, stats)
+    const frac = dropFractured(filters, stats)
     filters.rarity!.value = 'normal'
     filters.rarity!.disabled = false
-    held.set(key, { snap, sig: baseSignature(filters, stats) })
+    held.set(key, {
+      snap,
+      sig: baseSignature(filters, stats),
+      fractured: prev ? prev.fractured : frac.fractured,
+      fracRows: prev ? prev.fracRows : frac.fracRows
+    })
     return
   }
   const h = held.get(key)
   if (h) {
     held.delete(key)
-    if (from === 'normal' && baseSignature(filters, stats) === h.sig) restoreBasePreset(filters, h.snap)
+    if (from === 'normal') {
+      // Ticks come back only when nothing changed on Normal; the fractured item
+      // filter always does, or a Magic search would stop asking for a fractured item.
+      if (baseSignature(filters, stats) === h.sig) {
+        if (h.snap) restoreBasePreset(filters, h.snap)
+        else for (const r of h.fracRows) r.f.disabled = r.disabled
+      }
+      if (h.fractured) filters.fractured = rawClone(h.fractured)
+    }
   }
   // The restore puts back the rarity object itself: set the new step on what's there now.
   filters.rarity!.value = to

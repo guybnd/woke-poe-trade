@@ -37,6 +37,9 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await overlay.snap('rare armour as a white base')
+  // The title takes the searched rarity's colour (Guy, 21 Dec).
+  const title = panel.locator('.filter-name-label').first()
+  await expect(title).toHaveAttribute('data-rarity', 'Normal')
   await search.click()
   await expect.poll(rarity).toBe('normal')
   const asWhite = searches.at(-1)
@@ -46,6 +49,7 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   await expect(chip).toHaveAttribute('data-step', 'magic')
+  await expect(title).toHaveAttribute('data-rarity', 'Magic')
   await overlay.snap('rarity chip on magic')
   const before = searches.length
   await search.click()

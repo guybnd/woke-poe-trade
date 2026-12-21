@@ -15,6 +15,20 @@ export const RARITY_STEPS: Array<{ value: RarityStep, label: string, what: strin
   { value: 'rare', label: 'Rare', what: 'rare items only' }
 ]
 
+// The chip's orb shows the step (Guy, 21 Dec): Chaos for Any, Scouring for Normal,
+// Alteration for Magic, Alchemy for Rare. PoE 2 has no Scouring or Alteration:
+// Annulment and Transmutation stand in.
+const STEP_ICON: Record<RarityStep, [poe1: string, poe2: string]> = {
+  nonunique: ['Chaos Orb', 'Chaos Orb'],
+  normal: ['Orb of Scouring', 'Orb of Annulment'],
+  magic: ['Orb of Alteration', 'Orb of Transmutation'],
+  rare: ['Orb of Alchemy', 'Orb of Alchemy']
+}
+
+export function rarityStepIcon (step: RarityStep, poe2: boolean): string {
+  return STEP_ICON[step][poe2 ? 1 : 0]
+}
+
 // What the search sends: a turned-off filter is any non-unique.
 export function rarityStep (rarity: NonNullable<ItemFilters['rarity']>): RarityStep {
   if (rarity.disabled) return 'nonunique'

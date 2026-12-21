@@ -93,4 +93,29 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
     expect(filters.rarity?.value).toBe('normal')
     expect(ticked(stats)).toEqual(before)
   })
+
+  it('a fractured rare: Normal unticks the fractured mod and the fractured filter, Magic puts both back', () => {
+    const { item, filters, stats } = setup('items/rare-ring-fractured.txt')
+    const before = ticked(stats)
+    const fractured = filters.fractured && { ...filters.fractured }
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual([])
+    expect(filters.fractured).toBeUndefined()
+    const q = createTradeRequest(filters, stats).query
+    expect(q.filters.misc_filters?.filters.fractured_item).toBeUndefined()
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual(before)
+    expect(filters.fractured).toEqual(fractured)
+  })
+
+  it('an edit on Normal keeps your ticks, but Magic still asks for a fractured item', () => {
+    const { item, filters, stats } = setup('items/rare-ring-fractured.txt')
+    const fractured = filters.fractured && { ...filters.fractured }
+    stepRarityChip(item, filters, stats)
+    const row = stats.find((f): f is StatFilter => !f.group && /to Fire Resistance/.test(f.text))!
+    row.disabled = false
+    stepRarityChip(item, filters, stats)
+    expect(ticked(stats)).toEqual([row.text])
+    expect(filters.fractured).toEqual(fractured)
+  })
 })

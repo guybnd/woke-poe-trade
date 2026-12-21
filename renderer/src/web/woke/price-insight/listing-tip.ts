@@ -84,6 +84,8 @@ const RARITY_NAME: Record<string, PobRarity> = { Normal: 'NORMAL', Magic: 'MAGIC
 // Frame types that draw no item tooltip: gems, currency, cards, quest items
 // and the like keep returning null even though the site sends a rarity.
 const NO_TIP_FRAMES = new Set([4, 5, 6, 7, 8])
+// What only armour and weapons list: a white one with none of these is no gear.
+const WHITE_GEAR_PROPS = new Set(['Armour', 'Evasion Rating', 'Energy Shield', 'Ward', 'Physical Damage', 'Attacks per Second', 'Chance to Block', 'Block chance'])
 
 // Quality goes by type: its name varies, as in "Quality (Attack Modifiers)".
 const QUALITY_TYPE = 6
@@ -172,7 +174,7 @@ function capitalize (s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-/** Null for what has no mods to show: gems, currency and the like. */
+/** Null for what has no mods to show: gems, currency and the like (white gear still gets one). */
 export function listingTipItem (item: ListingItem): PobItem | null {
   const frame = item.frameType ?? -1
   const rarity = RARITY[frame] ?? (NO_TIP_FRAMES.has(frame) ? undefined : RARITY_NAME[item.rarity ?? ''])
@@ -195,7 +197,11 @@ export function listingTipItem (item: ListingItem): PobItem | null {
   const craftedText = texts(crafted)
   const implicitText = texts(implicits)
   const mods = [...fracturedText, ...plainText, ...craftedText]
-  if (!mods.length && !implicitText.length) return null
+  // White armour and weapons have no mods but still get their tooltip: base, item
+  // level, defences or damage (Guy, 21 Dec: a Normal search's rows had none). Maps,
+  // waystones, flasks and contracts keep their name lookup (map art, poe.ninja price).
+  const whiteGear = rarity === 'NORMAL' && !!item.ilvl && item.properties?.some(p => p.name && WHITE_GEAR_PROPS.has(stripLinks(p.name)))
+  if (!mods.length && !implicitText.length && !whiteGear) return null
 
   return {
     rarity,
