@@ -18,6 +18,7 @@ import { listingTipItem, ListingItem } from '@/web/woke/price-insight/listing-ti
 import type { PobItem } from '@/web/woke/pob-builds/widget'
 import { forActiveGame, tradeApiPath } from './poe2-trade'
 import { poe2ListingSeen, poe2PriceRows } from '../filters/poe2-hooks'
+import { pickerRequest } from '../filters/pickers/pickers'
 
 export const CATEGORY_TO_TRADE_ID = new Map([
   [ItemCategory.Map, 'map'],
@@ -698,6 +699,8 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
 
   // woke: PoE 2's own rows and chips (filters/poe2/rows.ts).
   poe2PriceRows()?.request(query, filters, stats)
+  // woke: an item picker's picks (filters/pickers/pickers.ts), both games.
+  pickerRequest(query, filters)
 
   stats = stats.map(stat => {
     if (!stat.group && stat.tag === FilterTag.MercenaryPrimary) {

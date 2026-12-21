@@ -1,0 +1,18 @@
+Item Class: Jewels
+Rarity: Unique
+Impossible Escape
+Viridian Jewel
+--------
+Limited to: 1
+Radius: Small
+--------
+Item Level: 84
+--------
+{ Unique Modifier }
+Passive Skills in Radius of Point Blank can be Allocated
+without being connected to your tree
+Passage
+--------
+Many have tried to escape the tower, but none have succeeded.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

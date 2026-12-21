@@ -1,0 +1,23 @@
+Item Class: Amulets
+Rarity: Unique
+Aul's Uprising
+Onyx Amulet
+--------
+Requirements:
+Level: 69
+--------
+Item Level: 84
+--------
+{ Implicit Modifier — Attribute }
++12(10-16) to all Attributes (implied)
+--------
+{ Unique Modifier — Attribute }
++30(15-40) to Strength
+{ Unique Modifier — Life }
++76(60-80) to maximum Life
+{ Unique Modifier — Defences }
+20(15-25)% increased Global Defences
+{ Unique Modifier }
+Anger has no Reservation
+--------
+Our past may be a road to the future.
