@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-779
 title: 'Always on: mouse Back, and open/change rows in place'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - ux
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -49,6 +49,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T07:02:26.845Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.280Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1199'
@@ -69,5 +74,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-30: (1) open a category or change it inline on Always on; (2) mouse Back after jumping from Always on. Back fix: branch woke/always-on-back. Inline pick page: https://claude.ai/artifact/VRrkf7h3ZvHYbcbBnUaYtC (db collection `choice`). Build inline only after Guy says build; coordinate with the Unify Alt+F thread (CurrencyTab, section-modes).

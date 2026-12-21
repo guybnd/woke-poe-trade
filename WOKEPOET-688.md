@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-688
 title: Dock "Always" hide on What's new doesn't survive updates
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -49,6 +49,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T02:28:39.843Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.657Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1041'
 needsAction: null
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -63,5 +68,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Hiding the What's new dock icon with "Always" doesn't survive an app update. PR: https://github.com/guybnd/woke-poe-trade/pull/1041 — waiting on the master heap fix before it can merge.

@@ -3,14 +3,14 @@ id: WOKEPOET-1133
 title: >-
   Prefix/suffix audit: fix wrong sides across Craft, price check, tooltips, mod
   data
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,8 +41,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T15:24:00.592Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.913Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1781'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy found Perfect Essence of Command under Prefixes (grid fixed in #1778) and asked to check everything. Audit of every prefix/suffix label + every shipped mod file vs game files (PoE 1 3.30.0.9.2, PoE 2 1.0.0.5.3). Fixed in PR 1781: Essence of the Abyss either side, stale Delve suffix, 9 Craft + 10 price check/tooltip fixes. Thread: cmsg_01TFAVQEVFL8KKQ8fhVfpfJo1syYkZyJezb6nnw2dPYnFs

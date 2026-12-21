@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-854
 title: 'Score labels: points everywhere, rows add up to the total'
-status: Done
+status: Released
 priority: Low
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -43,9 +43,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T09:47:09.754Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.139Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1338'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Equipment scores show as points, but a few labels still use × and the rounded rows can miss the total by 1. Show points everywhere and round the rows so they add up exactly.
 

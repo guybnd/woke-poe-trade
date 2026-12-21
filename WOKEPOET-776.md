@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-776
 title: Unify Alt+F and Loot editor (audit)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -71,6 +71,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T07:03:23.451Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.280Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1198'
@@ -91,5 +96,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Audit and picks page: https://claude.ai/artifact/Q5dmbbAmHHYL6rB26oH6Fq, 8 picks waiting on Guy.

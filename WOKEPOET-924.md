@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-924
 title: 'Website refresh: standout features, hero, retake outdated shots'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - landing
   - docs
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -63,9 +63,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T11:09:58.881Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.225Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1423'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Landing page (docs/) audit: all 67 shots from 24-25 Nov; loot filter, Alt+F, Net worth, price check screens outdated; no PoE 2. Pick page: https://claude.ai/artifact/RQ2m9bUF3EcvvJdJANAqBy (features Front/Keep/Drop, hero A/B/C, length S1/S2, PoE 2 P1/P2, shots R1/R2, shot list). Worktree wt\website-refresh, branch website-refresh.

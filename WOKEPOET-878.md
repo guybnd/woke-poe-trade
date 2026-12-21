@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-878
 title: 'Licence texts, data credits, drop paid font'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - legal
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T04:33:38.085Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.640Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1382'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 From the licence and fork audit (pick page https://claude.ai/artifact/Je1wYjJroVFAzhWzUXjk82). Guy's picks: friz A, notices A, gamefiles A, data A, fork C (stay a GitHub fork, only add own copyright line), rewrite A.
 

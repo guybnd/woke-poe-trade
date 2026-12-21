@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-801
 title: 'PoE 2: import GGG''s passive tree export (tree + ascendancies)'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -75,6 +75,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T20:04:03.067Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.678Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1235'
@@ -95,5 +100,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Groundwork for PoE 2 PoB builds (WOKEPOET-735). Repeatable script reading grindinggear/poe2-skilltree-export data.json → renderer/public/data/poe2/passive-tree.json, plus a PoE 2-only loader in renderer/src/assets/data/poe2/. No UI. PoE 1 untouched.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-840
 title: PoE 2 maintenance audit + shared-code merges
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,6 +39,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T03:10:49.681Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.322Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1311'
@@ -59,5 +64,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Audit page: https://claude.ai/artifact/D4rqRLKpeDSz4o7fDdvViW (keep one repo). Guy picked Merge for run timer, tree view, loot match; Leave for the rest. NeverSink merge dropped (PR 1297 retired PoE 1 download). Built in PR 1311.

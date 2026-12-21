@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1065
 title: 'Runeshape scan: price Uncut Skill Gem (Level N) rewards (PoE 2)'
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,9 +39,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T13:38:41.642Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.747Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1697'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The Runeshape scan showed no price for "Uncut Skill Gem (Level 19)" rewards. The read dropped the level, so it never matched the table's leveled name, which is also the name poe.ninja prices.
 

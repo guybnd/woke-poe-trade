@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-726
 title: 'Loot tab: redesign the cluster jewel section'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -60,6 +60,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T13:54:48.385Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.097Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -81,6 +86,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The cluster jewel part of the Jewels page is two sections priced two ways. Redo it as one section; Guy picks the layout on the mock page, recommended A (a fold per size, band rows + money enchant rows, all on the Loot ruler).
 

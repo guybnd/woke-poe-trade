@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-769
 title: 'Loot item rows: column headers, bar, Look sample, step lines'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -51,6 +51,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T03:38:12.260Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.402Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1185'
@@ -71,6 +76,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Loot tab item rows have no column headers (icon, on, name, price, stack bar + 1–N, pen). Guy also asked: sticky headers, Look sample that fits the section's Normal step (not Divine Orb), divider lines where the one-item step changes. All-red Orbs bar: correct when one item is already Tink (Mirror); unverified for cheap orbs, open.
 

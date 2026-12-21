@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-760
 title: 'Loot filter: lime text for item level 86 rares, teal Decent ground'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -51,6 +51,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T13:58:04.692Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.517Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -72,6 +77,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's pick (2026-11-29, pick page https://claude.ai/artifact/BiWk5XmbxWcvMnbbXFLTwU): option G plus a teal Decent ground.
 

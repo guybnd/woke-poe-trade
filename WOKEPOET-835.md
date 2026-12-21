@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-835
 title: 'PoE 2: PoB Character tab (your character from its PoB import)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -58,6 +58,11 @@ history:
     date: '2026-12-01T02:03:13.136Z'
     selfAttested: true
     id: c-2026-12-01t02-03-13-136z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.398Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1296'
@@ -78,5 +83,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Feature map row builds-character-tab (Guy picked Build, 2026-12-01). PoE 2 characters aren't readable by cookie login (WOKEPOET-800) and GGG's OAuth registration is closed, so option A: the character is the build PoB (PoE 2) imported from it (<Import lastCharacterHash> = sha1(name)). PR https://github.com/guybnd/woke-poe-trade/pull/1296. Source question (A PoB import / B poe.ninja profile / C wait for OAuth) on a pick page.

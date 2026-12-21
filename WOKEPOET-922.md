@@ -3,14 +3,14 @@ id: WOKEPOET-922
 title: >-
   Price check League range: fall back to poe.ninja daily prices when Market has
   none
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T05:37:07.452Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.257Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1421'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** If the Market module has no saved prices for an item, the price check's League range draws poe.ninja's own daily prices instead of staying empty. Both games, wherever poe.ninja has the item.
 

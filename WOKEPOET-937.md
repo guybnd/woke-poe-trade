@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-937
 title: 'Price check: band bar marks instant buyouts apart from whisper listings'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T13:15:52.132Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.103Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1436'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (summary page funnel thread, Dec 3): "can this graph then separate in color between instant and non instant listings?"
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1103
 title: 'Loot filter (PoE 2): Chase uniques = Mythic list, not a price test'
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,9 +62,17 @@ history:
     date: '2026-12-20T02:01:11.980Z'
     selfAttested: true
     id: c-2026-12-20t02-01-11-980z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.162Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1734'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2's Chase uniques showed only Irongrasp: the price test (10× the base's median, 2+ uniques) could never pick Headhunter or Mageblood. Now a chase is a unique on Guy's Mythic list, priced or not.
 

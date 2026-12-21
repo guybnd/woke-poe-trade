@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1073
 title: 'Loot tab: thresholds kept in divines, fresh div defaults (move C)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -54,9 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T06:11:01.898Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.614Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1714'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The Loot tab's prices (Min price, step floors, rulers, map steps, item edits) are kept in divines and shown and typed in the player's unit. Old exalt/chaos numbers reset to the new divine defaults (Guy's pick move C).
 

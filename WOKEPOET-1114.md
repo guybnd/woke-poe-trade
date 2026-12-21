@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1114
 title: 'Icon row slots: nicer look (outline, translucent ground, readout plate)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - polish
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:16:31.182Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.278Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1750'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Guy found the new bag-slot icon row "kinda ugly". The pick page has 4 slot looks and 3 ways to place a readout such as Reload, each shown in PoE 1 and PoE 2 over busy game backgrounds. The off-centre bug is fixed separately in PR 1748.
 

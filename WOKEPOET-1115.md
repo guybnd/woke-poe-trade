@@ -3,7 +3,7 @@ id: WOKEPOET-1115
 title: >-
   Expedition Solver card (PoE 2): uncentred step circles, tall lines, legend
   marks, Empty.
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - ui
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -45,9 +45,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:29:46.457Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.224Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1749'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy saw "some uncentered stuff" on the Expedition Solver dock card. Fix the alignment only (no design change). PR #1749.
 

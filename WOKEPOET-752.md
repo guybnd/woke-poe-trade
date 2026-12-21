@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-752
 title: 'Loot filter: hideouts (area level 1) skip the levelling floors'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -28,6 +28,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T11:39:12.633Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.623Z'
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1157'
@@ -48,5 +53,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: hideouts (Keepers, Menagerie) are area level 1; every unique showed there and Preview at area level 1 kept supplies. PR https://github.com/guybnd/woke-poe-trade/pull/1157 merged. Trade-off: Twilight Strand (area 1) also skips levelling.

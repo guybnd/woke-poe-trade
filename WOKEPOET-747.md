@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-747
 title: Blurry step names on Classic fills (Alt+F ruler)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -10,7 +10,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T09:34:49.518Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.849Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1149'
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's screenshot: Normal/Decent/Big/Tink on the Alt+F card's ruler look smeared. Cause: the panel's text shadow (0 1px 1px #000 + 3px glow, ui/poe-content.css) inherited under dark text on the light Classic fills (PR 1147). Fix: text-shadow none on filled step names (CurrencyCard seg + stepCss, OverlayLayer .drawn, Jewels/Loot/Flasks pills, ScoreRuler seg).

@@ -3,14 +3,14 @@ id: WOKEPOET-717
 title: >-
   NeverSink retirement M4a: endgame item gaps (heist, replicas, unique maps,
   cluster bases, life/mana flasks, tinctures, corpses)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -45,6 +45,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T11:23:43.249Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.196Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1083'
@@ -65,5 +70,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 

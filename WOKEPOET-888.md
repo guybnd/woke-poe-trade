@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-888
 title: 'Launch-day mode: read game data from local Steam installs'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - data
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -60,9 +60,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T16:56:58.581Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.556Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1396'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 

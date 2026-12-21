@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-723
 title: 'Loot filter: setting changes take seconds to apply'
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -48,6 +48,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T10:29:57.068Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.231Z'
 needsAction: null
 reviewState: approved
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -63,6 +68,9 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Every loot filter setting change rebuilt the whole filter in 2.3–4.1 s on the live overlay. Fixed hot spots in the rebuild (price lookups, gem band rescue, levelling floors, edits' block search); now 0.55–0.7 s.
 

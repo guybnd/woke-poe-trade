@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-941
 title: PoE 2 stash value without a stash API
-status: Done
+status: Released
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -128,9 +128,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-08T07:34:09.206Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.000Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1447'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** GGG gives no PoE 2 stash API. Guy picked A (public tabs via trade2 search by account) on https://claude.ai/artifact/Brb5nHFPhzsnVigvvFutLh. Build as an experimental, off-by-default "PoE 2 stash sync" in Net worth.
 

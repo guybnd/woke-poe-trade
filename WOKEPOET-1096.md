@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1096
 title: 'Craft on uniques: merge Rolls and Socketed views, hide crafting-only runes'
-status: Done
+status: Released
 priority: Low
 effort: M
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -132,10 +132,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:40:28.858Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.224Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1752'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** On a unique in Craft, show its Rolls, Socketed runes and Vaal outcomes in one stacked view; runes that only matter for crafting fold away at the bottom. Picked by Guy 20 Dec (merge A, craftonly B).
 

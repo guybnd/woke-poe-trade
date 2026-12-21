@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1120
 title: 'Craft (PoE 2): Well of Souls reveals normal mods too, unlimited rerolls'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -52,9 +52,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T02:13:43.536Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.160Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1756'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The sim's Well of Souls only offered Abyss/lord mods; the game also offers the item's normal mods for that side. Fix the pool and the Desecrated chance list, and let the Well reroll as often as you like (for fun, not counted as steps).
 

@@ -3,14 +3,14 @@ id: WOKEPOET-936
 title: >-
   Price check: tick several Chronicle rooms (and My temple) to price that exact
   temple
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - woke
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -53,9 +53,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T14:11:15.584Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.085Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1435'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (thread 58fc274a): "can i not pick multiple rooms to price search my exact temple?" + follow-up "a tick box above for 'my temple' that ticks all 'important' mods".
 

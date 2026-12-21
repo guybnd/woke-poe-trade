@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-826
 title: 'PoE 2: Omen guide in Ctrl+Space (feature map idea)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T01:24:10.673Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.462Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1294'
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Every omen's effect and price, grouped by the craft it changes; Ctrl+Space answers. Guy picked Build on the feature map (idea-omen-guide). PR https://github.com/guybnd/woke-poe-trade/pull/1294

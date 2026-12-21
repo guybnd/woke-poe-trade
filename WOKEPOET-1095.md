@@ -3,7 +3,7 @@ id: WOKEPOET-1095
 title: >-
   Net worth polish: PoE 2 window tabs, reading states, icon footers, help-card
   hovers, Per hour tidy, Share in Total
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - net-worth
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -149,10 +149,18 @@ history:
     selfAttested: true
     pin: true
     id: c-2026-12-20t01-03-26-345z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.279Z'
 needsAction: null
 swimlane: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1736'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's Net worth polish picks (all A) in both games: PoE 2's views as window tabs, empty/reading states with buttons and progress, footers as icon cues, game-look help cards instead of OS tooltips, a tidier Per hour box, and Share folded into Total (rows stay one line). The stat strip for the always-on Net worth icon's hover card waits on which icon Guy meant.
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-911
 title: 'Flips: divine-vs-chaos sell gap column'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - flips
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -64,9 +64,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:13:34.189Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.299Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1412'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Adopt (round 2). Column in Flips showing the gap between selling for divines vs chaos (which side pays more after conversion). Both games. Build waits for the coordinator to relay Guy's mock pick.
 

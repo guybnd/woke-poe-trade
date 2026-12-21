@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-877
 title: Pick page look file for the global pick-page skill
-status: Done
+status: Released
 priority: Low
 effort: XS
 assignee: unassigned
 tags:
   - docs
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -38,8 +38,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T02:59:20.695Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.649Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1380'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy picked one global pick-page skill + a per-repo look file (pick page https://claude.ai/artifact/RYe2ww1GMZweYdLsaatxx9: C, S1 + screenshot when easy, T1). This adds `.claude/pick-look.md` (fonts, theme tokens, screen tags, screenshots, words, where to link) and replaces the PoE bits of the poetools-pick-page skill. Docs only, no app change.

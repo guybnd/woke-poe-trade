@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-667
 title: 'PoE2 6: Trade2 search, fetch, bulk exchange, league list'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -34,6 +34,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:20.235Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.878Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Trade2: search, fetch, bulk exchange, PoE2 league list.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-753
 title: 'Preview: Every step pile (a few drops from each step)'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,6 +42,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T12:25:52.108Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.562Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1161'
@@ -62,6 +67,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The filter Preview drops a few items from every step, Hidden to Tink, by default; Real pile keeps the old weighted pile. Guy's "ok" on the mock taken as pick B (recommended).
 

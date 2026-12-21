@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-908
 title: 'Price check: Chronicle of Atzoatl by room (room prices + trade search)'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -60,9 +60,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:12:39.412Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.314Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1415'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 On a Chronicle of Atzoatl price check, show its rooms' usual prices and a trade search button per room. PoE 1.
 

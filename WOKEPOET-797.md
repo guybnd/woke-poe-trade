@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-797
 title: PoE 2 Client.txt reader (F2)
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -56,6 +56,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T19:14:42.393Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.729Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1238'
@@ -76,5 +81,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Wave 1 F2 of the PoE 2 plan. Catalogue PoE 2 Client.txt lines (zone, death, level, whispers/trade, AFK), PoE 2 line reader in renderer/src/web/woke/poe2/client-log.ts swapped into parseLogLine only in PoE 2, setup finder for PoE 2 (already game-aware on master; Mac fallback fixed). Branch poe2-log, worktree wt\poe2-log. Rebase on F1 game seam PR once it merges.

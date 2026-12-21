@@ -3,7 +3,7 @@ id: WOKEPOET-1093
 title: >-
   Loot filter editor polish: quiet rows, Strictness notches, one search, pile
   fit, rail exceptions, icon heads
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -85,9 +85,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T14:51:25.570Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.444Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1727'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's six A picks from the Loot filter polish page (PoE 1 + PoE 2): quieter item rows with one state spot, a 7-notch Strictness ladder, one search field, Drops preview labels that fit, a rail and tabs that show only exceptions, and icon column heads. The ruler suggestion stays as it is.
 

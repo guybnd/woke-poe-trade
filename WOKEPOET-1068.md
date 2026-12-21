@@ -3,14 +3,14 @@ id: WOKEPOET-1068
 title: >-
   Craft: jewel mods and Delirium (odds unknown, PoE 1 jewels, Liquid Emotions,
   Anoint/Instil)
-status: Done
+status: Released
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -47,9 +47,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T15:12:56.749Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.707Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1703'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Alt + C Craft was missing jewel mods and Delirium. Guy picked on the Craft jewels pick page (https://claude.ai/artifact/LPm2nLJhRgWk5KyrLpwbzR): odds = A, poe1jewels = A, liquids = A2 (a list), instil = A; cluster jewels skipped. Built as four PRs.
 

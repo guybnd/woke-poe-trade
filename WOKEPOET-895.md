@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-895
 title: 'Beast price check: hide unsearchable mods, show Blood Altar keep chance'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,9 +39,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T16:45:02.299Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.556Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1393'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (2026-12-03): beast mods show as untradeable in the price check; hide them if they really are; the "chance not to be consumed" mod should be visible.
 

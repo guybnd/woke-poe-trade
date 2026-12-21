@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-892
 title: 'Spike: unique item text from game files'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T19:26:54.462Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.508Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1397'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 

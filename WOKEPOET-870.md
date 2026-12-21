@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-870
 title: 'Loot filter tuning switch: Standard default (NeverSink parity) vs Woke tuned'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,8 +46,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T18:41:36.103Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.730Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1372'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's picks 2026-12-02 (https://claude.ai/artifact/F9BhdcbuM23ikaFa7Rk8xU): one switch beside Strictness; default as close to NeverSink 8.21.2 as possible square by square; new players get the default. Calibrate the default's numbers on the strictness corpus (wider item set), then a per-setting comparison page for Guy to decide how Woke tuned adjusts. Branch filter-tuning.

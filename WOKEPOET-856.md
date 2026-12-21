@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-856
 title: Close the gaps where our loot filter trails NeverSink
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -33,6 +33,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:11.628Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.894Z'
 subtasks:
   - WOKEPOET-857
   - WOKEPOET-858
@@ -40,6 +45,9 @@ subtasks:
   - WOKEPOET-860
   - WOKEPOET-861
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Five gaps vs NeverSink (edge cases, predictable looks, bugs, league start, runs without the app). Guy picks a fix per gap on the pick page, then we build.
 

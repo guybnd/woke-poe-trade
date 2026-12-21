@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-836
 title: 'PoE 2: League mechanics with PoE 2''s own mechanics'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T02:23:51.776Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.370Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1307'
@@ -60,5 +65,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Feature map row mapping-league-mechanics (Guy picked Build 2026-12-01). PR https://github.com/guybnd/woke-poe-trade/pull/1307.

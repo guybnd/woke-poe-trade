@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-788
 title: Gear tab premium redesign
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -45,7 +45,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:09.330Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.908Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: the Gear page in the filter editor should look premium. Pick page with Rare gear layouts (C drops on the score track, A cards + ground, B lifts and cuts) and Flasks table (F1 step labels, F2 strip): https://claude.ai/artifact/QruepeU1YhmXcYLSKDXtEo
 Consistent with ruler redesign A (slim track, floating tags, dotted click-to-edit numbers, crossed-out hidden steps).

@@ -3,13 +3,13 @@ id: WOKEPOET-1109
 title: >-
   Polish round 2: PoB builds, Lab gems, Gem versions, Atlas strategies (Guy's
   picks)
-status: Done
+status: Released
 priority: Medium
 effort: XL
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -80,9 +80,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T18:05:42.648Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.328Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1741'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's 16 round 2 polish picks for PoB builds, Lab gems, Gem versions and Atlas strategies as one PR. All A, except the Atlas tree stepper, which is B (marks only).
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1134
 title: 'Icon row: messages stop shifting icons (shelf / Campaign plate redesign)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-21T04:01:14.425Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.753Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1783'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Dock messages (trade offers, Campaign Next:, peeks) widen their plate and shove every icon after them; Campaign pins make a ragged two-line plate. Pick page with 3 questions: where messages go, Campaign plate layout, several at once.
 

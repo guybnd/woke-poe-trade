@@ -3,14 +3,14 @@ id: WOKEPOET-784
 title: >-
   Loot rulers: gaps, overlapping squeezed steps and stacked price boxes at high
   Strictness
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T11:25:22.793Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.187Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1208'
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-30: empty section between Normal and Decent; at Uber plus Small/Normal drawn on top of each other, Normal twice, clipped names, stacked price boxes. Fix: rulers as tiles (one per step). PR https://github.com/guybnd/woke-poe-trade/pull/1208

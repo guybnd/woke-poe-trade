@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-907
 title: 'Price check: Inscribed Ultimatum payoff (reward vs sacrifice)'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - price-check
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -61,9 +61,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:12:38.861Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.315Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1415'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 On an Inscribed Ultimatum price check: "Reward 42c, sacrifice 9c, worth running". PoE 1.
 

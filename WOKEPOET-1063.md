@@ -3,7 +3,7 @@ id: WOKEPOET-1063
 title: >-
   Loot filter (PoE 2): Precursor tablets + Unique tablets sections, always
   shown; unpriced items always show
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T10:05:48.502Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.768Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1695'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Tablets hid on price (0.3 ex Irradiated Tablet with Small off). Tablets and unique tablets now have their own Always show sections, and any item with no price now or last league shows at least Small.
 

@@ -3,7 +3,7 @@ id: WOKEPOET-1086
 title: >-
   PoE 2 Loot tab: chaos-sized numbers read as 1/200 div (Chaos Orb hidden, Small
   can't turn on)
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -99,10 +99,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T10:40:40.435Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.504Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1722'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2 Loot tab numbers written as "1 = a chaos/exalt" are now read as 1/200 div (~0.1c). Chaos Orb priced at 0.1c and hidden; Small squeezed out. Fix on branch loot-sync.
 

@@ -3,7 +3,7 @@ id: WOKEPOET-1098
 title: >-
   Map mods polish: reward columns, search card, load states, rewards pane, scan
   tiles, PoE 2 cues
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - map-mods
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -78,9 +78,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T15:14:56.643Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.420Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1737'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's six A picks from the Map mods polish page (2026-12-19). The Planner legend (idea 5) wasn't picked: leave it as it is.
 

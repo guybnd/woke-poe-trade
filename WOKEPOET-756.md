@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-756
 title: 'Untangle Session story, Net worth and Session analytics'
-status: Done
+status: Released
 priority: Low
 effort: M
 assignee: unassigned
 tags:
   - refactor
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -71,9 +71,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T17:12:16.989Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.770Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1369'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Later cleanup Guy asked for (2026-11-29). WOKEPOET-755 only fixed the Runs count (Client.txt via run-time.ts, max with map history).
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-736
 title: 'PoE2 7: 1.0 launch data + league swap (Dec 11)'
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -32,8 +32,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-21T16:09:16.018Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.752Z'
 subtasks:
   - WOKEPOET-866
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 

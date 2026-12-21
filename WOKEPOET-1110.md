@@ -3,14 +3,14 @@ id: WOKEPOET-1110
 title: >-
   Levelling tools polish: Campaign, Run timer, Lab, Challenges, Quest items,
   Hideout travel (round 2 picks)
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,11 +62,19 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:50:37.678Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.223Z'
 subtasks:
   - WOKEPOET-1112
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1743'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's 25 picks from the levelling and progress tools polish page (all A, except H1 = B) as one PR, working in PoE 1 and PoE 2.
 

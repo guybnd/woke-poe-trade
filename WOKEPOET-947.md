@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-947
 title: 'PoE 2 PoB: 1.0 gaps (uncut gem sources, weapon sets, old tree, links)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,8 +46,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-11T14:12:39.589Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.890Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1463'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Audit of PoE 2 PoB import for 1.0. Pick page: https://claude.ai/artifact/CT6ByLAZDYMdXLYdK3kvZy (choice/gems, oldtree, wset). Building recommended A's in branch poe2-pob-audit: uncut gem list + tooltips, 0.x tree warning, weapon set point split, pob.codes/rentry links, Weapon Set 3 slots, fallbackTree 1_0.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-705
 title: 'Levelling 6: gear ramp'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-699
 history:
   - type: activity
@@ -48,6 +48,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T07:06:55.339Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.399Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1069'
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -62,5 +67,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Weapons by base tier, rares by level, jewellery bases.

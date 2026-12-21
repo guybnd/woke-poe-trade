@@ -3,14 +3,14 @@ id: WOKEPOET-839
 title: >-
   PoE 2: idea picks B builds (omen siblings, unit switch, exchange on price
   card, Juice tab, Trials tab)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,6 +42,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T03:37:13.564Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.277Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1314'
@@ -62,5 +67,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's B picks on https://claude.ai/artifact/8P9wpZRvimBnvPMEYtTKnb. PRs: 1306 omen siblings (merged), 1309 small unit switch (merged), 1312 exchange pairs on price card, 1313 Juice tab, 1314 Trials tab.

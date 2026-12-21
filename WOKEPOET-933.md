@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-933
 title: 'Price check: top of the card says each fact once'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -108,9 +108,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-06T05:01:42.781Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.002Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1445'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The price check card's top repeats itself (poe.ninja named 6 times, range/ninja price/7-day change twice each). Guy picks a cleaner layout (A/B/C) on the pick page, then build it for PoE 1 + PoE 2.
 

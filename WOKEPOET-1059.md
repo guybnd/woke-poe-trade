@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1059
 title: 'Loot filter (PoE 2): unique tablets always show at every Strictness'
-status: Done
+status: Released
 priority: Medium
 effort: XS
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,9 +40,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T02:34:04.703Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.806Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1690'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** A unique Delirium Tablet (Clear Skies) was hidden on Very strict because the Tablet row matched it by base and used the plain tablet's price. Unique tablets now always show.
 

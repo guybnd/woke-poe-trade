@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1108
 title: 'Market & trade tools polish (round 2 picks, all A)'
-status: Done
+status: Released
 priority: Medium
 effort: XL
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -140,10 +140,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T03:14:52.384Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.100Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1745'
 swimlane: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's 26 round-2 polish picks (all A, 2026-12-19) for Market, Trades, Trade searches, Flips, Stacked decks and the Trade allowance card, in PoE 1 and PoE 2, as one PR.
 

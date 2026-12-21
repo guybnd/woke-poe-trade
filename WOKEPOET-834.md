@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-834
 title: 'PoE 2: Tablet and waystone juice advisor'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,6 +39,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T02:56:07.747Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.350Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1303'
@@ -59,5 +64,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Which precursor tablets to slot for a waystone, totals for quantity/rarity/pack size, tablet uses left; stacks on Map mods. Feature map idea-tablet-and-waystone-juice-advisor (Build).

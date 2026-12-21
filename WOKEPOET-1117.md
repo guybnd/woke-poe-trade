@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1117
 title: PoE 2 Megalomaniac search uses explicit instead of enchant stat
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:56:37.914Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.178Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1754'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The Jewel searcher's PoE 2 Megalomaniac search sent "Allocates #" as an explicit mod; trade lists Megalomaniac notables as enchants. Switched to enchant.stat_2954116742.
 

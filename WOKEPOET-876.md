@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-876
 title: 'Woke tuned: apply Guy''s per-setting picks'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,8 +39,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T01:17:34.730Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.685Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1375'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Picks from https://claude.ai/artifact/CdALSJSfyD5PsL26wFX4Kt: rares C (every rare through Semi-strict), ladder B (Standard's Small line), 6-socket B (through Strict), Soft B (hides white/magic like Standard), newest flasks through Regular; currency/5-links/gold/campaign gear/fragments A. PR 1375.

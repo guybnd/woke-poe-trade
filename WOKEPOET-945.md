@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-945
 title: PoE 2 1.0 data run
-status: Done
+status: Released
 priority: High
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -93,7 +93,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-21T16:09:16.404Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.752Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's pick (readiness page, question 3, A): start on 11 December 18:00 AEDT, follow renderer/scripts/poe2-launch-day.md, fix what breaks, merge once checks pass. Branch poe2-launch-data.
 

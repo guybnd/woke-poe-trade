@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1104
 title: 'Price check (PoE 2): Rite of Passage spirit line has no mod row'
-status: Done
+status: Released
 priority: Medium
 effort: XS
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -49,9 +49,17 @@ history:
     date: '2026-12-20T01:40:51.207Z'
     selfAttested: true
     id: c-2026-12-20t01-40-51-207z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.224Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1735'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Unique charms (Rite of Passage) showed no row for their rolled "Possessed by Spirit Of The X" line, so you couldn't search by spirit. Fixed by sending unique charms down the unique preset path.
 

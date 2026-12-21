@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-843
 title: 'Net worth: inflation measured against divines'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - net-worth
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -28,6 +28,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T04:09:35.635Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.248Z'
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1323'
@@ -48,5 +53,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-12-01: inflation should be everything against divines. Follow-up to WOKEPOET-841. PR 1323.

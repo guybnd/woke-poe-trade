@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-790
 title: 'Loot filter editor feels sluggish: performance pass'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - perf
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -48,6 +48,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T12:45:25.662Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.134Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1213'
@@ -68,5 +73,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Profile the loot filter editor in the dev overlay over CDP (tab switches, sections, ruler, search typing, Alt+F card) and fix the main causes with before/after numbers. Branch perf/loot-editor.

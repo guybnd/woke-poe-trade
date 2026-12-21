@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-739
 title: 'Loot filter Alt+F card: unchanged price edit pins rounded price over poe.ninja'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T06:12:54.293Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.963Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1134'
@@ -61,6 +66,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Clicking the price chip (~0.47c each ✎) and leaving without changing it saved the 3-figure rounded price as your own. Fix: unchanged = no-op; typing ninja's shown price = ninja again.
 

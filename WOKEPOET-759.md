@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-759
 title: 'Loot filter: one Strictness moves the Gear line too'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T12:59:24.438Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.561Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's pick A + W1 (pick page https://claude.ai/artifact/AHNcBaApaLM2UdQsbNtPaT): the Strictness slider shows on the Gear tab too and moves the Gear line +10 a level; dragging the line sets a bias; weights stay fixed. PR https://github.com/guybnd/woke-poe-trade/pull/1166.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-845
 title: 'Gear page slow: every click freezes the editor'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -38,9 +38,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T04:55:21.732Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.230Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1327'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-12-01: the filter editor's Gear page is really slow.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-737
 title: Colour the whole Trade search mod row for Has / Not
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,6 +62,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T07:44:50.213Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.902Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -83,6 +88,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** In the map price check's Trade search mod list, a row set to Has or Not should be coloured as a whole row, not just its text/toggle. Mocks first; nothing built until Guy says build.
 

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-913
 title: 'Market tracker: Market map tiles (size = traded value, colour = 24h change)'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -63,9 +63,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:48:28.042Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.274Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1419'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Adopt (round 2). Treemap-style Market map in Market tracker: tile size = traded value, colour = 24h change. Build waits for the coordinator to relay Guy's mock pick.
 

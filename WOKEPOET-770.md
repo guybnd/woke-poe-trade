@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-770
 title: 'Loot filter Always on page: icons, less text, and which rules start Always'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - ux
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -48,6 +48,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T04:09:48.855Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.368Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1186'
@@ -68,6 +73,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (2026-11-30): icons on the Always on page, what else to improve, and revisit default Always rules (clusters). Pick page: https://claude.ai/artifact/FBytSJ2vrv4YLU2rqQ6awi (picks in its db, collection `picks`). Don't build until Guy says build.
 

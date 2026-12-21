@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-927
 title: 'Hover cards: game-look frame; chart hovers in the app card'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T13:25:28.199Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.085Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1426'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (summary page comment, Dec 3) on Net worth's inflation hover: "what is this ugly ass tooltip it doesnt fit our protocol".
 

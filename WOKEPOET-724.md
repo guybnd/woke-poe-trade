@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-724
 title: 'Loot filter: unique 6-links at least Big, not Tink'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -50,6 +50,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T10:38:48.305Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.198Z'
 needsAction: null
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1099'
@@ -64,5 +69,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy: "any unique 6link should not be tink but either its own thing or a bigge[r]". "Any unique, 6-link" was priced at the best 6-linked unique on poe.ninja, so every 6-linked unique showed Tink. Building A (20 Fusings, floor Big, bases worth more keep their step) on branch woke/unique-6link. Pick page (A Big / B own look): https://claude.ai/artifact/RqrQEfxnnAZXtWTw2PaLgx

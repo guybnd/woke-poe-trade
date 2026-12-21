@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-1092
 title: Pin a trade search open to buy several items from one search
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -139,10 +139,18 @@ history:
       or Alt+D) stays open like Alt+D instead of closing on the first mouse move
       (Guy's dev build report).
     id: a-2026-12-20t06-14-03-055z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.039Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1765'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Pin the price check window open (see-through until hovered) so Guy can buy several items from one search, and let the price check key on empty space reopen the last check. Picks A + C, button + optional key (pick page https://claude.ai/artifact/DRu4JEKWZd5FLvRLAanji4).
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1056
 title: 'Pale Sovereign finder (PoE 2): tick tags, see every Affinity, search trade'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -43,7 +43,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-21T16:09:14.345Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.753Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** A PoE 2 tool for Pale Sovereign's Demand: tick the Affinity tags you want (Attack, Fire, Minion...), see every Affinity the jewel can roll for them, tick the ones you want and search trade. Waiting on 4 picks.
 

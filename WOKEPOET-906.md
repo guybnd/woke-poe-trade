@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-906
 title: Price range band (p10-p90) + one thin-market flag everywhere
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
@@ -10,7 +10,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -63,9 +63,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:53:18.436Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.273Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1416'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Price check and Market tracker show a low-to-high band (p10-p90 or similar) and the same thin-market flag everywhere. Both games.
 

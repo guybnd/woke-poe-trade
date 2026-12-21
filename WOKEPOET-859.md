@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-859
 title: 'Drop corpus: real PoE 1 drops with expected steps, checked on every PR'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -83,8 +83,16 @@ history:
       (https://github.com/guybnd/woke-poe-trade/pull/1348); viscera A = no
       change.
     id: a-2026-12-01t12-19-57-231z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.023Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1346'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy picked A: a few hundred real PoE 1 drops (fixtures/logs) with the step each should get at default settings and fixed prices, run through the compiled filter in unit tests on every PR.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-757
 title: 'Alt+F card: size cut ignored, Can be says Decent while filter hides'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,6 +46,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T12:10:23.361Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.579Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1164'
@@ -66,5 +71,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Flesh and Spirit Ironscale Gauntlets ~5c avg: Can be says 5c Decent, card says Hidden. Filter is right: Strict+ size cut makes a 2x2 count 75% (3.75c → Normal), and Uniques has Small and Normal off. Card's Can be rows and needle used unscaled settings (no sizeOn). Fix: card uses scaled settings for the cut, Can be steps use it, a Size cut line says why, hover names the page that turns steps off.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-750
 title: 'Alt+F card: Can be uniques have no hover tooltip'
-status: Done
+status: Released
 priority: Medium
 effort: XS
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,6 +44,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T11:20:27.020Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.801Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1156'
@@ -64,5 +69,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Hovering a unique in the Alt+F card's Can be list (unid base, e.g. Headhunter Leather Belt) shows no tooltip. Cause: CurrencyCard.vue / CurrencyItemEditor.vue use v-item-tip without importing vItemTip. Fix + source-scan guard in PR https://github.com/guybnd/woke-poe-trade/pull/1156.

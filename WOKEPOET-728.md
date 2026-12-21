@@ -3,7 +3,7 @@ id: WOKEPOET-728
 title: >-
   Loot filter tutorial: first-open tour, ? How the filter works page, first
   Alt+F cards
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - ux
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -55,6 +55,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T16:19:45.271Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.007Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1129'
@@ -75,6 +80,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's picks A + C, F1 (mock https://claude.ai/artifact/FtQxvcuANikFBwZsbjzvEh).
 

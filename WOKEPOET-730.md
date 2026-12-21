@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-730
 title: 'PoE2 1: game switch (detect game, PoE2 folders, hide PoE1-only tools)'
-status: Done
+status: Released
 priority: High
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -65,6 +65,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T03:37:06.168Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.006Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1131'
@@ -85,5 +90,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's picks: one app + game switch (A), 0.5 now (B). Auto-detect running game, no prompt; Settings PoE1/PoE2 choice. PoE2 log/config/filter folders. PoE1-only modules hidden in PoE2. PoE2 data never loads in PoE1.

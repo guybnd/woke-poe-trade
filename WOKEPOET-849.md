@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-849
 title: 'PoE 2 fake-game specs: 9 tools + price check (tests-tools A, tests-pc B)'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - tests
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T10:22:16.416Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.088Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1342'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's picks on the PoE 2 gaps page (26EBYtGaTRwisoHzaSztbw): tests-tools A, tests-pc B.
 

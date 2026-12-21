@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-814
 title: 'PoE 2 Regex library starters: waystones, rares, runes (brief 23)'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -43,6 +43,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T18:18:03.928Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.805Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1257'
@@ -63,5 +68,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Starter stash searches for PoE 2 in a "PoE 2" folder of the Regex library, added once when the library opens in PoE 2. PR https://github.com/guybnd/woke-poe-trade/pull/1257. Pick page (option A built): https://claude.ai/artifact/RSvCh3qNDU5Cu3KXZg27se

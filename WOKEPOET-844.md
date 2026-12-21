@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-844
 title: 'Work doctor: process fixes from 30 Nov to 1 Dec sessions'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - process
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T04:57:38.136Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.229Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1326'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Pick page: https://claude.ai/artifact/7dKNKfDd5kD4vzpV3N9KoZ (14 fixes, Do/Skip in store choice/<id>).
 Built: E:\Git\woke\tools\pick-check.mjs, shot.mjs, ninja.mjs. In progress: What's new one file per PR (branch news-files).

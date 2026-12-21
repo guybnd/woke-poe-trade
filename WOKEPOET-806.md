@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-806
 title: 'PoE 2 mod tiers, weights and essences from poe2db'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -48,6 +48,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T16:17:05.022Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.913Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1240'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -68,5 +73,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Rerunnable, cached, rate-limited poe2db scraper (renderer/scripts/build-poe2-mod-tiers.mjs, `npm run poe2-mod-tiers`) writing renderer/public/data/poe2/mod-tiers.json: every prefix/suffix per kind of gear with tier, level, spawn weight; essence and desecrated mods. PoE 2-only loader in src/assets/data/poe2/mod-tiers.ts (kindOf, find, chance, essences). For tier labels and craft hints in PoE 2 price check. Branch poe2-mod-tiers.

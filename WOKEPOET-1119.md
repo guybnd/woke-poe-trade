@@ -3,14 +3,14 @@ id: WOKEPOET-1119
 title: >-
   Craft on uniques: open questions (Astrid's Creativity, PoE 1 special
   corruption)
-status: Done
+status: Released
 priority: Low
 effort: S
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -79,6 +79,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-21T16:11:00.060Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.752Z'
 swimlane: null
 needsAction: null
 promptReraised: 'require-input:Grooming'
@@ -95,6 +100,9 @@ promptAnswer:
     The user answered the prompt on WOKEPOET-1119 ("Craft on uniques: keep the
     built defaults (Astrid's Creativity folded away, PoE 1 shows the 4 standard
     Vaal outcomes)?"): Keep defaults. Act on it.
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Two things PR 1752 (one view for a unique) couldn't settle from the data. Need Guy's answer.
 

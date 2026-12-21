@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-495
 title: Overflow gate in CI
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-491
 history:
   - type: activity
@@ -73,8 +73,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T17:54:41.902Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.731Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1371'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Fail CI when the layout audit finds overflow or clipped text.

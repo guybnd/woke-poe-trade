@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-763
 title: Preview label click opens the old tier editor
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -65,6 +65,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T16:08:58.597Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.440Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1175'
@@ -85,6 +90,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Clicking a Preview label (or right-click › Open) on our own filter lands on the hidden Rules page (old NeverSink tier editor). Cause: FilterEditor.vue openRule → goTo always sets tab='rules'; Alt+F's routing to Loot/Gear rows isn't used. Same dead path from search box, Jewels, Gear ranks, Alt+F "Show this rule in the editor" for levelling/safety/build.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-664
 title: 'PoE2 3: per-game feature lists'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -34,6 +34,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:16.657Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.893Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 A features file (has('foulborn')) plus a games tag on each module in woke/modules.ts, filtering the rail, All tools and Ctrl+Space.

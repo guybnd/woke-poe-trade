@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-865
 title: 'PoE 2 Ctrl+Space full parity: inventory + missing data'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -72,8 +72,16 @@ history:
       That matches what is live, so nothing switches. For launch-day prices
       (Later): after 1.0 on 11 Dec, check what poe.ninja PoE 2 is missing.
     id: a-2026-12-02t01-06-53-133z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.714Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1361'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Inventory every info source PoE 1 Ctrl+Space uses, mark PoE 2 relevance/have/missing, import missing data (poe2db, RePoE poe2, poe.ninja), wire into PoE 2 providers. Thread: Ctrl+Space parity overnight. Worktree wt\poe2-cs-parity.

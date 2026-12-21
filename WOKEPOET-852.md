@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-852
 title: 'PoE 2 run timer: Timeline tab (gaps pick rt-timeline A)'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - campaign
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -50,8 +50,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T09:33:09.669Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.140Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1335'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy picked rt-timeline A on the PoE 2 gaps page (https://claude.ai/artifact/26EBYtGaTRwisoHzaSztbw): bring the run timer's Timeline tab to PoE 2 on the shared runStats (PR 1311). Per-game TimelineRules; interludes in played order; Ziggurat Refuge ends the run; past runs rebuild from PoE 2 Client.txt. PR https://github.com/guybnd/woke-poe-trade/pull/1335

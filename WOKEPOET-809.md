@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-809
 title: 'Gear strictness: per-level Small/Normal/Big/Beam ladder'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -50,6 +50,11 @@ history:
       on master since PR 1252 (special-gear.ts CASE_PTS), released in
       v1.330.25+. No new change needed.
     id: a-2026-12-03t11-48-57-027z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.224Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -71,5 +76,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-30: Strictness no longer slides the whole Gear ruler; per-level step points (Soft 22/38/54/80 … Uber plus hidden/65/72/80), Small hidden from Very strict, drags are offsets. Fresh-profile default, no migration. PR https://github.com/guybnd/woke-poe-trade/pull/1252

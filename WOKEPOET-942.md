@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-942
 title: Trade allowance meter with usage breakdown
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-661
 history:
   - type: activity
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-08T09:03:11.426Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.999Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1448'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Show the trade site's allowance in the app (price checks + PoE 2 stash sync together, both games), with a usage breakdown.
 

@@ -3,14 +3,14 @@ id: WOKEPOET-811
 title: >-
   Loot filter: hide unpriced, small gold, plain flasks and jewels at high
   strictness
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -45,6 +45,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T18:51:55.076Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.774Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -66,6 +71,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-30: tattoo + Boundless Realms still showing with Normal/Small "off"; small gold, life flasks, rare jewels at Uber plus.
 

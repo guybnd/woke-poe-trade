@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-761
 title: 'Loot filter: one Strictness (per-slot min price, lowest step, overrides)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -53,6 +53,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T15:56:55.690Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.441Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1179'
@@ -73,6 +78,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 From the strictness audit (thread "Audit loot filter strictness"). Guy's picks: F1 per-slot min price (0.05/0.1/0.2/0.42/0.9/1.9/4c a slot), fixed step prices, section Price bias + Lowest step, Always sections last, overrides chip + one-time note (B2), K2 hint, G2a Gear Normal ≥ line+10, wording glossary.
 

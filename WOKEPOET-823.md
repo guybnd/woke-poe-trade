@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-823
 title: Adopt NeverSink 8.21.2 in the PoE 1 loot filter
-status: Done
+status: Released
 priority: High
 effort: M
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -74,6 +74,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T03:16:18.664Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.306Z'
 swimlane: null
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -94,6 +99,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** NeverSink 8.21.2 (out 2026-11-30) splits tiered gear into rare rules (t5r1) and magic rules (t5r1m, any4m) and drops whites. Our Gear table only reads t\dr\d / any\d, so on 8.21.2 Magic off still shows magic and the table's NeverSink lines are wrong. Picks pending on https://claude.ai/artifact/1HDBMpQsnqkfjkshSHdtJu
 

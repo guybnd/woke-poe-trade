@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-712
 title: 'Recipes: rows default to the reward''s live price'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -32,6 +32,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T07:21:36.507Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.398Z'
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1064'
@@ -46,5 +51,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Built in PR 1064.

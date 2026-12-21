@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-821
 title: PoE 2 setup wizard + Settings wording (gap brief)
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,6 +42,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T19:06:27.441Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.730Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1272'
@@ -62,5 +67,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Setup asks which game once a PoE 2 install is found, looks for PoE 2's Client.txt, PoE 2 leagues kept apart; Settings › Game PoE 2 paths/rows; presets, What's new, welcome card, Report body per game. Branch poe2-setup (wt\poe2-setup). Picks: https://claude.ai/artifact/4mZGnGoi5EjjAJiYoLfB9x

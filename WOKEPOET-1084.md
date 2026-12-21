@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1084
 title: 'Loot filter (PoE 2): louder tablet drops'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -54,9 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:57:12.815Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.547Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1721'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Cheap Precursor tablets drop on Small (size 32, silent, no map icon, one purple). Guy wants them louder: bigger label, map icon, colour per mechanic, sound. Pick page up; build once picked.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-816
 title: 'PoE 2 Claude link: per-game tool list and wording (brief 22)'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -50,6 +50,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T18:48:17.649Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.804Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1266'
 needsAction: null
 reviewState: approved
@@ -71,5 +76,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Claude link in PoE 2: its own tool list (main/src/woke/claude-link/poe2/tools.ts, import() only in PoE 2) and wording. Status, last item, PoE 2 price checks, trade search on trade2, settings of PoE 2 tools, suggestions per game. Left out until their PoE 2 data lands: prices (Market, brief 17), saved_searches (Trade searches, PR 1245), stash/net worth, PoB/character, atlas, filter changes. Worktree wt\claude-link-poe2, branch poe2-claude-link.

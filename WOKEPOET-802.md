@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-802
 title: PoE 2 data refresh from EE2 + rerunnable script
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,6 +42,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T16:00:52.239Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.930Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -63,5 +68,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Plan brief 8. renderer/scripts/refresh-poe2-data.mjs pulls EE2 (origin/dev) into data/poe2/en, rebuilds client strings, stamps README. Data at EE2 a45979b (2026-11-29). 3 real 0.5 tablet fixtures. The 1.0 swap (WOKEPOET-736) reruns the script. Branch poe2-data-refresh.

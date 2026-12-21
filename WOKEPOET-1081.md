@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1081
 title: 'Price check: The Taming (PoE 2) keeps the previous item in the window'
-status: Done
+status: Released
 priority: High
 effort: XS
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -47,9 +47,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:14:41.319Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.597Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1716'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Price checking The Taming in PoE 2 left the window on the previous item (name, mods, ilvl, quality), with only the base changed. A stat with only fixed-value wordings threw while building mod rows.
 

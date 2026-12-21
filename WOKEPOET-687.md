@@ -3,7 +3,7 @@ id: WOKEPOET-687
 title: >-
   Calmer filter controls (replace Off/Weighted/Always buttons and the Strictness
   dropdown)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - polish
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -72,6 +72,11 @@ history:
     date: '2026-11-28T02:20:42.647Z'
     selfAttested: true
     id: c-2026-11-28t02-20-42-647z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.658Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1038'
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -86,5 +91,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Replace the Off/Weighted/Always buttons and the Strictness dropdown in the loot filter with calmer controls.

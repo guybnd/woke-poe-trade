@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-903
 title: 'Charts: patch marks on Price history + Market tracker'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -63,9 +63,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T03:49:16.082Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.316Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1411'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Thin mark at each patch on Price history and Market tracker charts; hover shows patch number. Patch times from GGG patch-notes forum posts (first party; check robots/ToS, cache, ship a seed list). Client.txt version change only as offline fallback labelled "seen". Both games.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-804
 title: 'PoE 2 currency art: own chaos/divine/exalt icons + tier marks'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -43,6 +43,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T15:46:38.557Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.930Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1233'
@@ -63,5 +68,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's screenshot: a PoE 2 Perfect Chaos Orb priced with PoE 1 chaos icons. In PoE 2 every price coin uses PoE 2 art (images/poe2/, coinSrc in ui/coins.ts); PoE 1 untouched. Greater/Perfect orbs share the plain orb's art in the game files (Metadata CurrencyRerollRare2/3 → Art CurrencyRerollRare), so the instant card marks the tier II/III (poe2/TierArt.vue). Branch poe2-coins.

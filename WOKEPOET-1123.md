@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1123
 title: 'PoE 2: Prism of Belief on post-1.0 skills reads as "No mods" (stale stat data)'
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T02:06:04.674Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.160Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1751'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2 skill-level mods for skills added since 1.0 (Shadow Extraction, Blade Vortex, traps…) weren't recognised because stats.ndjson predated the trade site's list. Rebuilt the PoE 2 data; fixed in PR 1751.
 

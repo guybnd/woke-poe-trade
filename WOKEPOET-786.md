@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-786
 title: 'Runs: held 3.30 maps aren''t priced or matched to the stash key'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - net-worth
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -47,8 +47,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:07.070Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.938Z'
 needsAction: null
 reviewState: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1209'
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Follow-up from PR 1207's review. The run hotkey parses "Map (Tier 16)" as base "Map" + tier 16, so it found no poe.ninja price (not held) and would key R:Map|T16, never the stash's R:<Boss> Map (Tier 16). Fix in stashLike + faustus isHeld (saleMods). Worktree wt\hold-boss-map, branch fix/hold-boss-map.

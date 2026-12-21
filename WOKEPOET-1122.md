@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1122
 title: 'Perf: DOM nodes budget (10678) after the polish passes'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - perf
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -26,7 +26,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T03:03:14.532Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.101Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The polish passes added DOM nodes to tool windows that are hidden at startup. PR #1745 (Market and trade polish) now measures 10744 DOM nodes against a budget of 10678. Every other check on it is green. Proposal: raise `memory.nodes` to about **10900**.
 

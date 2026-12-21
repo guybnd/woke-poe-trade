@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-725
 title: 'Filter editor: preview the game''s real alert sounds'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -51,6 +51,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T11:44:42.967Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.153Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -72,6 +77,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The sound picker plays the game's own PlayAlertSound 1-16 and Sh sounds, decoded on the player's PC from their PoE install's FMOD/Desktop/ItemFilter.bank with the game's own fmod.dll. Nothing of GGG's is shipped.
 

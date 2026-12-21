@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1127
 title: Auto update installs without closing PoE or the app
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - updates
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,9 +39,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T04:28:53.123Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.059Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1764'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 A player with auto update on said the new version never installs unless they close PoE or the app. Cause: a downloaded update installed only once PoE had been closed 3 minutes, or on quit.
 

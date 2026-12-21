@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-860
 title: 'League start mode: first 3 days show all currency, cap strictness'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -67,8 +67,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T10:43:41.641Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.055Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1344'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy picked A: for a new league's first 3 days, all currency shows and Strictness is capped, then it turns off once poe.ninja data is solid. Builds on day-1 prices.

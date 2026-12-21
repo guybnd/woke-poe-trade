@@ -3,14 +3,14 @@ id: WOKEPOET-794
 title: >-
   Loot filter: new filter file fails to load in game ("Failed to load Item
   Filter")
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T14:18:18.744Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.085Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -62,6 +67,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** PoE only lists filter files it saw at start-up or on its filter-list refresh. A new filter + Save + reload typed /itemfilter for a file the game couldn't see. Now the app says to refresh the list, then Reload now.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1105
 title: 'League mechanics tools polish (round 2 picks, all A)'
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -113,10 +113,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:40:59.279Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.224Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1742'
 swimlane: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's 22 picks (all A) from the league mechanics polish page: League mechanics window + dock card, Scrying, Essence scan, Soul cores, Wickerman, Harvest swap, Valdo, Vault card.
 

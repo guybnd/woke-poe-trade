@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1060
 title: 'Loot filter: PoE 2 step prices in exalts; calmer unique Big'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -97,10 +97,18 @@ history:
     date: '2026-12-18T08:18:53.049Z'
     selfAttested: true
     id: c-2026-12-18t08-18-53-049z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.787Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1692'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2 used PoE 1's chaos step prices (1/3/10/60) as exalts, so ~2c uniques showed Big. And unique Big (brown on white) looked and sounded too much like Tink.
 

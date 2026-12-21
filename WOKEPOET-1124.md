@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1124
 title: 'PoE 2 Rare jewels: list desecrated and Liquid Emotion mods'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T02:21:08.999Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.160Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1755'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** A player couldn't pick "increased Effect of Suffixes" (Delirium instilled) or "% increased Strength" (desecrated) in the PoE 2 Rare jewels tab. Both kinds are now rows, searched as crafted / desecrated ids.
 

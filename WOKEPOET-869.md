@@ -4,14 +4,14 @@ title: >-
   PoE 2 bug hunt follow-up: open items (waystone monster lines, listing
   currencies, regexText, missing stats, tablet names, league-start exhide,
   discord test)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-863
 history:
   - type: activity
@@ -56,8 +56,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T17:13:00.475Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.770Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1370'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Follow-up to WOKEPOET-863 and PRs 1356/1358. Branch poe2-hunt-followup (wt\poe2-hunt-followup). Fix the sure ones in one PR with real PoE 2 item tests; the rest go on a short pick page with the recommended default built.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1132
 title: 'Campaign card: open run times + leave town/hideout/AFK out of splits'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - campaign
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -48,9 +48,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T13:41:02.226Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.918Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1777'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (20 Dec): run times/performance hard to reach from the Campaign card; also wants town, hideout and AFK time excluded from splits. PoE 1 + PoE 2.
 

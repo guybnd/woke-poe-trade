@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-866
 title: 'PoE 2: one data refresh command + launch-day checklist'
-status: Done
+status: Released
 priority: High
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-736
 history:
   - type: activity
@@ -68,8 +68,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T14:30:09.417Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.973Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1355'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 npm run poe2-refresh: reruns every PoE 2 data build (EE2, trade2 sync, RePoE areas, Exile-UI route, GGG tree, poe2wiki, poe2db x4, poe.ninja shape check, PoE 2 tests), prints a diff report (new/removed/changed ids, versions) and fails on shape changes. Shape baseline in testing/fixtures/poe2-data-shapes.json guarded by poe2-data-shapes.test.ts. Checklist: renderer/scripts/poe2-launch-day.md. Dry-run on 0.5 data. Overnight, coordinator brief (pick page VKhLvZkvJZ9LaFaumQh6Y6 choice/v10).

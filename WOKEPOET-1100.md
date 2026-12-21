@@ -3,14 +3,14 @@ id: WOKEPOET-1100
 title: >-
   Ctrl+Space search polish: closest name on no match, mod rows, group counts,
   footer key hints, price status
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -71,9 +71,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T15:20:42.021Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.402Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1731'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's picks from the Ctrl+Space search polish page (2026-12-19): nomatch A, modrows A, groups A, keys A, status B; empty box stays (C).
 

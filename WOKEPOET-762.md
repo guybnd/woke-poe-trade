@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-762
 title: Instant card side list fits its rows; card drops chip per stacked deck
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -65,6 +65,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T15:04:10.681Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.481Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1174'
@@ -85,6 +90,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-29: Full stack side panel beside a divination card's instant card stretched to the graph box with nothing in it, and repeats the card's Full set line.
 

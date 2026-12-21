@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-846
 title: 'Gear page: hovering rows lags'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -38,9 +38,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T05:15:17.143Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.196Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1329'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-12-01: hovering the lines on the Gear page feels laggy.
 

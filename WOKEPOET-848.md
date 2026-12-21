@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-848
 title: 'Tier table missing on pair, hybrid, veiled and crafted mods'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -38,8 +38,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T08:44:47.924Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.148Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1333'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's Manifold Ring: most mod rows showed no tier table. Causes: Adds # to # pairs, hybrids, Jun's veiled mods (not in data), bench crafts skipped. Fix in PR https://github.com/guybnd/woke-poe-trade/pull/1333 (PoE 1 + PoE 2).

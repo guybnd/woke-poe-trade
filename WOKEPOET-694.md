@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-694
 title: 'M1: our own price guesses from poe.ninja league history'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - prices
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-692
 history:
   - type: activity
@@ -76,6 +76,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T06:39:13.727Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.484Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1061'
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -90,5 +95,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 A per-item typical price from poe.ninja league history replaces NeverSink's tier guesses. The unique sections (early league, high variance, boss) come from our data.

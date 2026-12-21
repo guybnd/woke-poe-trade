@@ -3,14 +3,14 @@ id: WOKEPOET-783
 title: >-
   Net worth: conqueror, Elder guardian and Valdo maps from the map tab go
   unpriced
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - net-worth
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -55,6 +55,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T11:16:38.355Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.226Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -76,5 +81,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 After PR 1202 the map tab's special sections are read in full (268 maps in Guy's Covens cache), but only Nightmare and Shaper Guardian maps were priced. 3.30 maps come as rare "Map (Tier 16)" with no Map Tier and the boss only in a mod line, so isRolledMap rejected them. Fix: price by poe.ninja's per-boss row ("Drox Map (Tier 16)"), plain rare T16 by "Map (Tier 16)", Valdo Maps as one unpriced row (no poe.ninja row), BASELINE_V5 so the key change isn't booked as profit. Worktree wt\map-tab-specials-fix, branch fix/map-tab-specials.

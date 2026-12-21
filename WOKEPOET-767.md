@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-767
 title: 'Net worth: Hideout stat shows 0m while the time bar shows hideout time'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T15:14:36.167Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.480Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -61,6 +66,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The Per hour box's Hideout tile showed hub-only time (always ~0 since stash reads fire on hideout entry); now shows the bar's hideout time. Fixed in PR 1172.
 

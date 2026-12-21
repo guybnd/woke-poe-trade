@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-830
 title: 'PoE 2: Currency Exchange helper (flips) in Ctrl+Space'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,6 +39,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T02:40:19.793Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.369Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1301'
@@ -59,5 +64,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 poe.ninja's per-currency exchange pairs (div/ex/chaos): flips worth a look and a currency's ratio in each pair. Feature map idea-currency-exchange-helper (Build). Branch poe2-currency-exchange. Open: price check on currency showing both.

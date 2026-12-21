@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-805
 title: PoE 2 sales from trade2 history (brief 10)
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -65,6 +65,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T19:14:45.134Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.712Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1244'
@@ -85,6 +90,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Read /api/trade2/history in PoE 2 into its own sales file, show it in PoE 2 (home picked on the mock), chaos/divine via poe2 ninja, feed Ctrl+Space "my sales of X". Same 100-sale cap and rate limits. Worktree wt\poe2-sales, on top of the game seam (PR 1229).
 

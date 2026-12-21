@@ -3,14 +3,14 @@ id: WOKEPOET-1090
 title: >-
   Ctrl+Space: search a game keyword, see its definition and everything that
   mentions it
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,9 +44,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T12:09:18.993Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.475Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1726'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Type a tooltip keyword ("onslaught") in Ctrl+Space: a card with the game's definition, then the uniques, mods, gems and passives that mention it. PoE 1 and PoE 2.
 

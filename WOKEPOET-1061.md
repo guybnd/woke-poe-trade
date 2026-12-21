@@ -3,7 +3,7 @@ id: WOKEPOET-1061
 title: >-
   Loot filter (PoE 2): search jumps go nowhere; logbooks purple with keys;
   rarity chips on currency
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -12,7 +12,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -47,9 +47,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T07:04:12.252Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.787Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1693'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** In PoE 2, clicking a search result on the Loot tab did nothing, the Expedition Logbook showed purple (grouped with keys), and the search offered Normal/Magic/Rare for currency, keys and logbooks. Fix all three.
 

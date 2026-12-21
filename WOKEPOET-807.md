@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-807
 title: 'PoE 2 wiki data: uniques, gems, currency text, bosses by area (poe2wiki)'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T15:52:45.902Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.930Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1239'
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Cached, rate-limited script `renderer/scripts/build-poe2-wiki-data.mjs` (`npm run poe2-wiki-data`) reads poe2wiki.net's Cargo API + boss pages into `data/poe2/uniques.json`, `item-text.json` (Ctrl+Space pack: gems, currency/omens/runes/soul cores) and `bosses.json` (boss → area ids, area id → bosses). Loaders in `src/assets/data/poe2/wiki.ts`, PoE 2 only. Branch poe2-wiki.

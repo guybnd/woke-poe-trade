@@ -3,14 +3,14 @@ id: WOKEPOET-1075
 title: >-
   One price formatter: hand-rolled c/ex/div, orb toggles, divine cutoffs,
   listings
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-1071
 history:
   - type: activity
@@ -76,8 +76,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:58:42.071Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.547Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1717'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** About 30 places that write "c"/"ex"/"div" by hand go through the shared formatter, so the unit pick reaches them. The per-window orb toggles go (WOrbToggle, net-worth tableUnits, ninjaCheapUnit, salesUnit). The three "worth a divine" cutoffs become one. Trade listings show the seller's currency with the player's unit dimmed beside it (pick listings A).

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-925
 title: 'Patch labels: keep them off the price line on the League chart'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T06:25:38.531Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.225Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1422'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Patch mark labels (e.g. "3.30.0c") can sit right on the price line's peak (The Doctor, around 15 Nov). Move the labels to the chart's top edge, or to whichever side the line isn't on, and keep the dashed mark.
 

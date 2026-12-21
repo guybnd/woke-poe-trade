@@ -1,13 +1,13 @@
 ---
 id: WOKEPOET-938
 title: 'Plain wording sweep: dear/dearest → pricey/priciest'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags: []
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -37,8 +37,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T15:18:34.119Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.041Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1440'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy asked for fluffy AI-sounding wording to be found and fixed app-wide (both games, notes, website). PR https://github.com/guybnd/woke-poe-trade/pull/1440

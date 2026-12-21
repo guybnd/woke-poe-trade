@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-796
 title: PoE 2 areas data file (F4)
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -54,6 +54,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T15:43:43.459Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.944Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1228'
@@ -74,5 +79,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Wave 1 foundation F4 of the PoE 2 plan. data/poe2/areas.json keyed by Client.txt area id (acts, interludes, towns, hideouts, waystone maps, boss arenas), built from RePoE's PoE 2 WorldAreas export by renderer/scripts/build-poe2-areas.mjs; loader src/assets/data/poe2/areas.ts loads only in PoE 2. 1.0 swap (WOKEPOET-736) = rerun the script. Branch poe2-areas.

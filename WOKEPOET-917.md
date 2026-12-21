@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-917
 title: 'Backlog (Maybe): keyboard search in tables'
-status: Done
+status: Released
 priority: Low
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - backlog
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -73,9 +73,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T05:50:24.359Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.241Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1414'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Maybe. Type-to-search in the app's tables (keyboard filter).
 

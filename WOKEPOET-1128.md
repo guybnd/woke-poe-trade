@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1128
 title: 'Tooltip polish: drag pinned tooltips, PoE 2 unique attributes, essence table'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - tooltip
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -72,8 +72,16 @@ history:
       game mod data. PR https://github.com/guybnd/woke-poe-trade/pull/1780
       merged.
     id: a-2026-12-20t14-41-07-087z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.914Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1767'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 20 Dec: (1) attribute requirements missing on PoE 2 uniques, (2) essence mod rows: left-aligned lines, centred icons, separators, (3) drag an Alt-pinned tooltip, (4) creative ideas. Branch tooltip-polish.

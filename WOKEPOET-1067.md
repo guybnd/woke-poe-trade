@@ -3,14 +3,14 @@ id: WOKEPOET-1067
 title: >-
   Loot filter: every mechanic looks like PoE 1's mechanic currency (edge, map
   icon, beam), both games
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -64,9 +64,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T13:54:31.478Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.746Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1698'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Abyss bones and other league loot have edges so pale they read as white. Build Guy's picks: each mechanic's colour goes on the label edge, the map icon and the beam, the way PoE 1's mechanic currency already works, in PoE 1 and PoE 2.
 

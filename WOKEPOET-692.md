@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-692
 title: 'Loot filter: own item lists and price guesses (NeverSink retirement M1)'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - epic
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -35,6 +35,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:10.435Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.894Z'
 subtasks:
   - WOKEPOET-693
   - WOKEPOET-694
@@ -42,5 +47,8 @@ subtasks:
   - WOKEPOET-697
   - WOKEPOET-741
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Epic, milestone 1 of retiring NeverSink: our own item lists from game data and our own price guesses, so the Loot tab no longer depends on NeverSink's BaseType lists or tier guesses.

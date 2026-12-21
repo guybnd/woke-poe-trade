@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1129
 title: 'Trade offer bubble times out after 1 min, unseen offers leave ! on trade icon'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - trade
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -38,8 +38,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T05:43:23.336Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.040Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1766'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy (20 Dec): kept dismissing trade offers to clear the toolbar bubble. Bubble now goes after 1 min (new default); an offer not looked at leaves a "!" on the trade icon until the card is opened. PR https://github.com/guybnd/woke-poe-trade/pull/1766

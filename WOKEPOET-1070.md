@@ -3,7 +3,7 @@ id: WOKEPOET-1070
 title: >-
   Loot filter (PoE 2): Gear weights skips traps (Hook Trap → Everything else ›
   Rares)
-status: Done
+status: Released
 priority: Medium
 effort: XS
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - loot-filter
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -43,9 +43,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T03:50:53.050Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.661Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1709'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2's gear weight class list left out Traps, so a rare Hook Trap fell to Everything else › Rares. Traps added; audit test confirms no other class is missing in either game.
 

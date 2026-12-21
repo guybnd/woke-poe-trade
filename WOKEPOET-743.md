@@ -3,14 +3,14 @@ id: WOKEPOET-743
 title: >-
   Loot filter: Classic palette (NeverSink-style ladders per class, strict map
   icon per class) as default
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,6 +62,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T08:46:41.477Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.891Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1147'
@@ -82,6 +87,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-29: default currency looks vs classic PoE. Picked B, then a global palette.
 

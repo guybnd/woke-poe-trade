@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1087
 title: 'Craft (PoE 2): Genesis Tree caster and minion pools on rings and belts'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - craft
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T10:29:41.195Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.505Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1723'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The Genesis Tree's nodes let birthed Rings and Belts roll 135 caster/minion mods no base rolls alone. Craft didn't list them. Add them as pools beside the rune pools.
 

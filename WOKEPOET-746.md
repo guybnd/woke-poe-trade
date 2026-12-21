@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-746
 title: 'Alt+F card: Undo offers older steps after switching Show it back'
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T09:43:24.940Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.848Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy switched an omen's Show it away and back on the Alt+F card: Undo stayed, named "Changed rare weights", and each press undid one of the previous day's steps. Fix on branch woke/altf-undo: the card's Undo/Ctrl+Z/Ctrl+Y only cover steps made on the card, footer names the item's change.

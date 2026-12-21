@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WOKEPOET-1135 plan: price check redesign</title>
+<style>
+body{margin:0 auto;max-width:760px;padding:24px 18px 48px;font:14px/1.55 Inter,system-ui,sans-serif;background:#eceef1;color:#1d2127}
+h1{font-size:21px;margin:0 0 6px}h2{font-size:15px;margin:26px 0 8px}
+.card{background:#fff;border:1px solid #d3d7dd;border-radius:8px;padding:12px 14px;margin:8px 0}
+.card b{display:block}.sub{color:#626a75;font-size:12.5px}button{font:inherit;padding:6px 12px;margin:4px 6px 0 0}
+li{margin:3px 0}
+</style></head><body>
+<h1>Price check redesign: how I'll make the proposal</h1>
+<p>You get <b>one pick page</b> with today's price check and three redesigns. <b>No app code changes</b> until you pick.</p>
+<h2>Steps</h2>
+<ol>
+<li><b>Capture today</b> in the fake game, PoE 1 and PoE 2: rare with mods, unique, currency, gem, map.</li>
+<li><b>List the pain points</b> from those screens and the code: what you read first, density, mod filter toggles, listings table, toolbar, tooltips.</li>
+<li><b>Mock three directions</b> in the game look with the same real items, one recommended, each with its downside.</li>
+<li><b>Check the page</b>: every pick button and comment box saves, then screenshot it and compare with the real screens.</li>
+</ol>
+<h2>Directions I'll start from</h2>
+<div class="card"><b>A. Price first</b>A large price and confidence line on top; mods and listings below it, quieter.</div>
+<div class="card"><b>B. Side by side</b>Mod filters on the left, listings on the right, so both show without scrolling.</div>
+<div class="card"><b>C. Glance, then open</b>A small card with price and the key mods; one key or click opens the full view.</div>
+<p class="sub">The captures may change these. Each keeps item tooltips on every item and listing row, and adds no work to startup or to a price check.</p>
+<h2>One thing to settle now</h2>
+<div data-eh-decision data-eh-question="May a redesign be wider than today's price check window?" data-eh-default="Yes, if it earns it" class="card">
+<b>May a redesign be wider than today's price check window?</b>
+<button data-eh-opt>Yes, if it earns it</button><button data-eh-opt>No, same width</button></div>
+<h2>Risks</h2>
+<ul><li>Fake-game screens use fixture prices and listings, not the live market.</li><li>Older ticket WOKEPOET-503 covered only the price check toolbar; the new page covers the toolbar too.</li></ul>
+<p class="sub">Files read, not changed: renderer/src/web/price-check, testing/e2e, testing/fixtures.</p>
+</body></html>

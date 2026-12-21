@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-729
 title: 'PoE2 support: audit + plan (poe2 branch)'
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -87,6 +87,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:47.201Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.813Z'
 needsAction: null
 swimlane: null
 subtasks:
@@ -102,6 +107,9 @@ subtasks:
   - WOKEPOET-801
   - WOKEPOET-817
   - WOKEPOET-818
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Branch `poe2` (worktree E:\Git\woke\wt\poe2) off master a6fab2416.
 

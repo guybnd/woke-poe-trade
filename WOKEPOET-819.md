@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-819
 title: 'PoE 2 Trades: whispers, quick replies, trade window (brief 16)'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-733
 history:
   - type: activity
@@ -62,6 +62,11 @@ history:
       Reopen test. The reader now handles every trade line kind in Guy's real
       PoE 2 Client.txt.
     id: a-2026-11-30t21-49-23-762z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.585Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -83,5 +88,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Trades tool in PoE 2. PR https://github.com/guybnd/woke-poe-trade/pull/1263 (built on PR 1238, held until it merges). Pick page: https://claude.ai/artifact/4Sfx9s1CVd6E4S9bMYPM4a (option A built). Unverified until a live PoE 2 log: incoming whispers, joined/left, not online, /tradewith /kick /hideout name.

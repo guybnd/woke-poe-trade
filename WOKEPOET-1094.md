@@ -3,14 +3,14 @@ id: WOKEPOET-1094
 title: >-
   Craft polish pass: locks, history, essence grid, tier column, rail keys, loose
   ends
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -72,9 +72,17 @@ history:
     date: '2026-12-19T15:24:46.126Z'
     selfAttested: true
     id: c-2026-12-19t15-24-46-126z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.385Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1730'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's 19 Dec Craft polish picks in one PR, PoE 1 + PoE 2.
 

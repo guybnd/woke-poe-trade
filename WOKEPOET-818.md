@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-818
 title: 'PoE 2 Run timer: act and interlude splits, own PB store (brief 13)'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - campaign
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -49,6 +49,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T22:46:55.513Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.584Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1261'
@@ -69,6 +74,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 PoE 2 parity brief 13. PR https://github.com/guybnd/woke-poe-trade/pull/1261 (built on #1238, merge held until it lands). Pick page (A built): https://claude.ai/artifact/DN5QXWu2dUCTq2VJVuATsm
 

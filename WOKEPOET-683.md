@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-683
 title: 'PoE2 rewrite: gem versions'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-674
 history:
   - type: activity
@@ -34,6 +34,14 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:42.514Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.839Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 

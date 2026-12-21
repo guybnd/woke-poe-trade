@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-858
 title: 'Sticky steps: items change step only after a lasting price move'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -74,8 +74,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T10:57:51.518Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.055Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1343'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy picked A: a price-driven item moves step only after its price clears the step boundary by 20% up or 50% down and holds about a day. Check first what economy.ts / thin-hold already do; reuse, don't duplicate.

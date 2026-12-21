@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-889
 title: 'Own PoE 1 stat wording parser, RePoE out of tier and craft data'
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -54,9 +54,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T13:02:03.795Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.606Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1386'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 

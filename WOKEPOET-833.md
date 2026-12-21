@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-833
 title: 'PoE 2: Trial of Chaos keys and Barya price check / danger'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T02:48:10.300Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.369Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1302'
@@ -60,5 +65,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Price check and danger rating for Inscribed Ultimatums and Djinn Barya trial mods. Feature map idea-trial-of-chaos-keys (Build). Note: Inscribed Ultimatum item text carries no trial mods; in-progress Test of X Barya carries Minor Afflictions and Pacts.

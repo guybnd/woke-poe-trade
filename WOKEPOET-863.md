@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-863
 title: PoE 2 bug hunt across every PoE 2 tool
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -86,10 +86,18 @@ history:
       https://github.com/guybnd/woke-poe-trade/pull/1378 (PoB builds follows
       level in PoE 2 via logged quest points).
     id: a-2026-12-02t01-29-39-011z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.684Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1360'
 reviewState: null
 subtasks:
   - WOKEPOET-869
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Overnight bug hunt (woke-bug-hunt, PoE 2 mode): price check, loot filter, run timer/Timeline, Map mods + Planner, PoB/Character, Trades, Session story/analytics, Death recap, Boss runs, Drop counter, Logbooks, Settings/setup, Claude link. Skip Ctrl+Space. Real PoE 2 Client.txt + fixtures. Sure bugs in one batch PR with PoE 1 regression checks; design calls on a pick page.

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-731
 title: 'PoE2 2: item data + parser (from Exiled Exchange 2)'
-status: Done
+status: Released
 priority: High
 effort: L
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-729
 history:
   - type: activity
@@ -90,6 +90,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T13:41:41.105Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.518Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1143'
@@ -110,5 +115,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Pick A: borrow EE2's (MIT) PoE2 data and parser changes, credit it. English only (~5-10 MB). Own pipeline later.

@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1083
 title: 'Loot filter: gold''s Small step can''t be turned on at Very strict'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:40:09.832Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.548Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1720'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** From Very strict up, Strictness squeezes gold's Small out and its switch on the Gold ruler did nothing. Fixed in PR 1720: the switch turns Small on again (saved), off goes back to Strictness.
 

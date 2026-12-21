@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-780
 title: 'Net worth: read the map tab''s special maps (/api/stash)'
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,6 +41,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T08:49:18.107Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.259Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1202'
@@ -61,5 +66,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy picked: build it, special maps only. The map tab comes back empty from get-stash-items; /api/stash/<league>/<10-char id> with the same login lists its sections with counts. Read only `metadata.map.section === 'special'` sections, each again only when its count changed. Branch claude/map-tab-specials (worktree wt\map-tab-specials).

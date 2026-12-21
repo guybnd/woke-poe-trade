@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-904
 title: 'Ctrl+Space anoint: total oil cost + sort by cost'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - ctrl-space
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,9 +62,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T03:56:10.045Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.315Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1410'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Anoint lookup (search/lookups/tree.ts withOils) shows the 3 oils; add total oil cost from current prices and allow sorting by it. PoE 2 has its own recipes, same idea.
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1125
 title: 'Megalomaniac: tick boxes on tag groups and Notables head'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -45,9 +45,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T02:45:37.976Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.118Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1757'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy's pick A (20 Dec): a tri-state tick box on each Megalomaniac tag group, and one by Notables for every fit, so a player can tick a whole group and search for 3.
 

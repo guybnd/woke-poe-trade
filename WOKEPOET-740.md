@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-740
 title: Unid Shaper Prismatic Jewel guessed as Anima Stone
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T06:24:39.034Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.962Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1135'
@@ -60,5 +65,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Unid unique Prismatic Jewel (Shaper Item, linked in chat) showed picker with The Anima Stone as best match; it's Sublime Vision. Fix: narrow candidates by influence; unsure art guess shows plain picker, no best match. PR https://github.com/guybnd/woke-poe-trade/pull/1135

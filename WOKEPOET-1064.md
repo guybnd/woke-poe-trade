@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1064
 title: 'Loot filter (PoE 1): should items with no price always show, like PoE 2?'
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -28,7 +28,15 @@ history:
     to: Done
     user: Agent
     date: '2026-12-18T11:28:08.790Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.748Z'
 needsAction: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2 now always shows items with no price now or last league (PR 1695). PoE 1 still hides them past 1c at high Strictness (Guy's 30 Nov rule). Same in PoE 1?
 

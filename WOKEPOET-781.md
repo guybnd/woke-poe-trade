@@ -3,14 +3,14 @@ id: WOKEPOET-781
 title: >-
   CI speedups: scoped hand runs, lint/types job, build cache, loot spec split,
   flaky specs
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: Agent
 tags:
   - feature
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -55,6 +55,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T10:23:25.746Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.227Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1205'
@@ -75,6 +80,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** CI feels slow from reruns and duplicate runs, not run time. Guy picked A on all five fixes (pick page https://claude.ai/artifact/FbujRrmriWNE5NVJeTFzdx).
 

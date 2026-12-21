@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-800
 title: PoE 2 stash and character API spike (F5)
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -77,8 +77,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T16:37:12.771Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.893Z'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Wave 1 of the PoE 2 plan, brief F5. Spike, nothing ships.
 

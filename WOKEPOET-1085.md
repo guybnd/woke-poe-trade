@@ -3,14 +3,14 @@ id: WOKEPOET-1085
 title: >-
   Price check: a failure while building rows shows the error box, not the
   previous item
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:56:05.068Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.547Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1719'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Follow-up to WOKEPOET-1081. Any throw while the price check builds an item's rows now shows the error box with the item's text, instead of silently keeping the previous item.
 

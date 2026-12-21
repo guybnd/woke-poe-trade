@@ -3,7 +3,7 @@ id: WOKEPOET-912
 title: >-
   Price history: last league's price as faint dashed line (aligned by league
   day)
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - market
   - divinetoll
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -65,9 +65,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T04:03:10.239Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.315Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1413'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Adopt (round 2). Price history shows last league's price for the same item as a faint dashed line aligned by league day. PoE 1 first. Build waits for the coordinator to relay Guy's mock pick.
 

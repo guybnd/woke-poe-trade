@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-893
 title: Loot filter round-trip tests + proof-before-merge rule
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - tests
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -47,8 +47,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T13:11:08.782Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.592Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1387'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Parse → serialize → parse property tests on real NeverSink PoE 1 + PoE 2 filters (every strictness), real item copies from both games matching the same rule after a rewrite, seeded random rule-line check. Plus the "show proof before merge" rule in E:\Git\woke\CLAUDE.md. Branch lf-roundtrip.

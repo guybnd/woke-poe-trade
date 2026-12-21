@@ -3,14 +3,14 @@ id: WOKEPOET-738
 title: >-
   Price check: hover Listed time to show seller and highlight their other
   listings
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - price-check
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -62,6 +62,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T12:48:39.070Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.561Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1160'
@@ -82,6 +87,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Hovering a listing's Listed time shows the seller's account name, and that seller's other rows are highlighted. Mock first; build only on Guy's "build".
 

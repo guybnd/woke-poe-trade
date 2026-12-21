@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1131
 title: Missing data hunt Dec 20 (PoE 1 + PoE 2)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -55,8 +55,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T15:00:21.460Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.914Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1776'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Hunt for mods, items, bases, uniques, currencies, fragments the app doesn't know, parse, price or show. Compare against game files, trade/trade2 lists and poe.ninja categories; verify mods on live trade. Sure gaps in one batch PR, open questions on a pick page.

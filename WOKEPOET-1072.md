@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1072
 title: 'Price check: Movement Speed row searches the mod itself, not the pseudo total'
-status: Done
+status: Released
 priority: None
 effort: XS
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,9 +41,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T05:08:21.650Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.661Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1711'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** A 35% Movement Speed filter listed 30% boots, because the row searched the trade site's pseudo total (mod + rune/enchant/implicit). It now searches the mod itself, PoE 1 and PoE 2.
 

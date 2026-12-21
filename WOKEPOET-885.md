@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-885
 title: Own PoE 2 item and stat data instead of Exiled Exchange 2 (before 1.0)
-status: Done
+status: Released
 priority: High
 effort: L
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - data
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -50,8 +50,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T09:04:34.329Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.640Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1384'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 renderer/public/data/poe2/en (items.ndjson, stats.ndjson, client_strings) comes from Exiled Exchange 2 (refresh-poe2-data.mjs). Build it ourselves from repoe-fork poe2 exports + the trade2 sync (scripts/poe2-trade-sync.mjs) so PoE 2 1.0 (Dec 11) doesn't wait on their update. Diff test vs today's files (every item and stat present, same refs/ids, same trade ids); parse every PoE 2 fixture item before/after with identical results; bump data version. Separate PR.

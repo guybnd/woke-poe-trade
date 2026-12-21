@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-842
 title: Base ranks page redesign (pick page A-D)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -45,6 +45,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T05:20:17.425Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.183Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1325'
@@ -65,6 +70,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy finds Gear › Base ranks (8 drag columns) outdated. Four concepts on a pick page; build the pick.
 

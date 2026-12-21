@@ -3,14 +3,14 @@ id: WOKEPOET-1116
 title: >-
   Framed buttons look cut off in PoE 2: button art has a see-through stripe in
   its end cap
-status: Done
+status: Released
 priority: High
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -70,9 +70,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T01:55:27.172Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.205Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1753'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** PoE 2's menu-button art (button, hover, pressed) has a 5 px see-through stripe inside its left end, so every framed button's left cap looks cut off. Fix the art so the frame shows whole; the design doesn't change.
 

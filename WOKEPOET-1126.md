@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1126
 title: 'Rare jewels: Meta group so Time-Lost radius-effect lines can be ticked'
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -46,9 +46,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T03:22:07.267Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.100Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1761'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Time-Lost "Effect of Small/Notable Passive Skills in Radius" were tagged Area and hidden by build tags. Now a Meta group (also Delirium Effect of Prefixes/Suffixes, Modifier allowed) that always shows. PoE 2 only.
 

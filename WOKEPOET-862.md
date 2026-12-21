@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-862
 title: PoE 2 tests for untested tools + shared price check
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -70,8 +70,16 @@ history:
       logbook runs as maps (B); PoE 2 bulk says when too few sellers are online
       (A).
     id: a-2026-12-02t01-32-11-890z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.683Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1358'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Overnight project (pick page VKhLvZkvJZ9LaFaumQh6Y6, choice/tests). Add PoE 2 tests (unit + fake-game game:'poe2') for drop counter, boss runs, session story, death recap, Megalomaniac, item lookup, Claude link, and PoE 2 coverage of TradeListing, TradeBulk, FilterModifier, InstantNinjaCard, PriceCheckWindow. Real PoE 2 items/Client.txt lines. Fix bugs found. Never raise CI budgets.

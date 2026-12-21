@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1118
 title: 'Tag icons: real in-theme art instead of web glyphs (PoE 1 and PoE 2)'
-status: Done
+status: Released
 priority: Medium
 effort: M
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -67,10 +67,18 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T03:56:56.642Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.099Z'
 swimlane: null
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1759'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** The Jewel searcher's tag chips use Font Awesome glyphs that look cheap, and seven tags share two icons. Pick page with four looks is up; Guy picks, then we build one shared tag icon set.
 

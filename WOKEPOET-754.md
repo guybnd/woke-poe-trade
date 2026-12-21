@@ -3,14 +3,14 @@ id: WOKEPOET-754
 title: >-
   Loot filter: Legend hub, section ladder strips, Alt+F label parts, Preview
   levelling marks
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -28,6 +28,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T11:55:48.740Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.609Z'
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1158'
@@ -48,5 +53,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's ideas 7-10 + Preview levelling hint. PR https://github.com/guybnd/woke-poe-trade/pull/1158 merged.

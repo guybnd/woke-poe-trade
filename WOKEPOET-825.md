@@ -3,14 +3,14 @@ id: WOKEPOET-825
 title: >-
   PoE 2: Expedition Logbook price check + remnant mod danger (feature map brief
   39)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -51,6 +51,11 @@ history:
       PR 1290), fresh-profile ratings B shipped in
       https://github.com/guybnd/woke-poe-trade/pull/1334 (merged).
     id: a-2026-12-01t08-33-45-638z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.162Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1290'
@@ -71,5 +76,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Feature map brief 39 (Guy picked Build). 0.5 Logbooks/Sagas are stackable currency; price check crashed on them. Built option A: fix, Map mods Expedition tab (remnant ratings), strip on Logbook/Saga price check + Alt+M, Ctrl+Space. PR https://github.com/guybnd/woke-poe-trade/pull/1290. Picks page https://claude.ai/artifact/GaVGyJ4w3YGhPdFD45VoCZ (pending).

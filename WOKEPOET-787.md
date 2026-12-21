@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-787
 title: Overlay vanishes from Win+Shift+S snips
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -66,6 +66,11 @@ history:
       Guy confirmed on the dev build that snips include the overlay now (PR
       1215). Worktree sweep ran.
     id: a-2026-11-30t12-53-01-249z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.134Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1215'
@@ -86,6 +91,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Win+Shift+S (Snipping Tool) takes focus from PoE, and the overlay library hides the overlay on any game focus loss, so snips no longer show it. Fix: after Win+Shift+S / Print Screen, a hide waits 2 s (until the snip froze the screen); Alt+Tab still hides at once.
 

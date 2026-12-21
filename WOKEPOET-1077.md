@@ -3,14 +3,14 @@ id: WOKEPOET-1077
 title: >-
   Craft: roll bars on hover with range ends; bar no longer vanishes after
   setting a roll
-status: Done
+status: Released
 priority: None
 effort: S
 assignee: unassigned
 tags:
   - craft
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T05:36:25.910Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.660Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1710'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Craft item card roll bars show only on mod-row hover, with the roll's low/high numbers beside each bar, and stay visible after you set a roll (bug: they hid until the next action).
 

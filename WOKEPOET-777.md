@@ -3,7 +3,7 @@ id: WOKEPOET-777
 title: >-
   Alt+F on a plain T16 map (Shrouded Vale) opens the old NeverSink card on our
   own filter
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
@@ -11,7 +11,7 @@ tags:
   - bug
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -72,6 +72,11 @@ history:
     date: '2026-11-30T05:28:21.990Z'
     selfAttested: true
     id: c-2026-11-30t05-28-21-990z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.329Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1193'
@@ -92,5 +97,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Reported, open and unconfirmed: Alt+F on a plain T16 map (Shrouded Vale) opens the old NeverSink card instead of the Loot card while our own filter is on. Not yet reproduced.

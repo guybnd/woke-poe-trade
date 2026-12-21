@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-891
 title: 'Tooltip, bestiary and map-bonus data from game tables'
-status: Done
+status: Released
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-880
 history:
   - type: activity
@@ -86,9 +86,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-02T19:26:38.067Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.508Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1397'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Owner: thread "Audit licences and plan dropping the fork".
 

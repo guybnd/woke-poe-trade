@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1088
 title: 'Expedition Solver: clearer dock card (Watch button, 3 steps, marks legend)'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -50,9 +50,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T11:35:35.027Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.502Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1725'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Rewrite the Expedition Solver dock card (PoE 2) to Guy's pick B: a Watch/Stop button, three technical steps with the marks legend under step 2, and the list renamed "Taking to the next Remnant".
 

@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-755
 title: One shared map runs tracker (Runs showed 0 maps with Session story off)
-status: Done
+status: Released
 priority: High
 effort: L
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -61,6 +61,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-29T12:31:56.890Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.562Z'
 needsAction: null
 reviewState: approved
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
@@ -82,6 +87,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 A user (standalone, not admin, Client.txt right) saw every Net worth run at 0 maps. Runs read map counts only from Session story's map-history files, which only Session story's widget writes.
 

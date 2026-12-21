@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-795
 title: Release 1.330.25 (PoE 1)
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
 tags:
   - release
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -49,6 +49,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T00:07:52.943Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.507Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/releases/tag/v1.330.25'
@@ -69,6 +74,9 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Release the current PoE 1 version: 90 PRs since v1.330.24 (#1131-#1221). Waiting on small in-flight PRs (Gear scoring #1223, Flasks/Tinctures, game auto-detect #1222, PoE 2 price check crash fix), then version bump PR, Guy's OK on notes, tag v1.330.25, publish draft.
 

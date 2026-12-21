@@ -3,14 +3,14 @@ id: WOKEPOET-851
 title: >-
   PoE 2 price check picks: Rarity/Build fit port, hide PoE 1-only chips, unid
   ninja verdict, filter chip Fix
-status: Done
+status: Released
 priority: Medium
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,8 +42,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T09:56:50.938Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.103Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1339'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 From the PoE 2 gaps pick page (https://claude.ai/artifact/26EBYtGaTRwisoHzaSztbw): pc-chips A, pc-unid A, pc-filterchip A. Branch poe2-pc-picks, worktree wt\poe2-pc-picks.

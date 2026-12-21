@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1082
 title: 'Craft (PoE 2): show alloys and their mods'
-status: Done
+status: Released
 priority: Medium
 effort: S
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - craft
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -42,9 +42,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T09:41:35.508Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.548Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1718'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Craft left PoE 2's 13 alloys out (the mod table build kept only "Essence" rows from the game's essence table). Add them: a row under the essence grid, "Alloy" mod rows, held alloys swap a random mod on a Rare item.
 

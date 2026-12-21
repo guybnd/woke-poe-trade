@@ -3,14 +3,14 @@ id: WOKEPOET-1099
 title: >-
   Shell polish: icon row bag slots, one themed tip, one badge, bar names (picks
   A x6)
-status: Done
+status: Released
 priority: None
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -60,11 +60,19 @@ history:
     to: Done
     user: Agent
     date: '2026-12-19T16:02:57.374Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.374Z'
 subtasks:
   - WOKEPOET-1102
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1729'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR:** Build Guy's six A picks from the shell polish pick page (icon row, toolbar, All tools, window chrome), one PR.
 

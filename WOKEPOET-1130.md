@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-1130
 title: 'Craft: tidier mod rows and Delirium list spacing'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -73,9 +73,17 @@ history:
       Perfect Command, Battle and Ruin in PoE 2 sit under the side they really
       add to.
     id: a-2026-12-20t13-35-07-025z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:01.935Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1771'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Craft window on PoE 2 jewels: mod rows waste space (lone T1 column, "–" odds, repeated radius wording) and the Delirium list puts mods far from names with a faint P/S mark. Pick page out: https://claude.ai/artifact/PBB9UmabAsbu9vPR9ErCRq
 

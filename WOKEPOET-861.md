@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-861
 title: Standalone filter export + stale-price warning with rebuild
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-856
 history:
   - type: activity
@@ -90,8 +90,16 @@ history:
     date: '2026-12-01T13:04:55.919Z'
     selfAttested: true
     id: c-2026-12-01t13-04-55-919z
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.012Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1347'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Guy picked C: (A) one-click export of a filter one Strictness looser, safe for weeks without the app; (B) on startup, when the saved filter's prices are over 3 days old, suggest a rebuild and confirm the league is the right one (Guy's note).

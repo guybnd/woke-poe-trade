@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-722
 title: Alt+F on a magic Crimson Jewel shows the unique jewel card
-status: Done
+status: Released
 priority: High
 effort: None
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - loot-filter
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -44,6 +44,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T10:09:07.074Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.249Z'
 needsAction: null
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1092'
@@ -58,5 +63,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-28: Alt+F on a magic "Parrying Crimson Jewel of Spirit" showed the unique Crimson Jewel card. Cause: jewel rows' `bt` names only Cobalt Jewel, so `itemFor` fell back to the unique base row. Fix: match rows by `bts`, never pick a uniques row for a non-unique item. PR https://github.com/guybnd/woke-poe-trade/pull/1092

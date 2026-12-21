@@ -3,14 +3,14 @@ id: WOKEPOET-1107
 title: >-
   Jewel tools polish: shared search bar, loading/retry states, notable columns,
   tags, Forbidden prices, Saved menu, Watcher's Eye, cluster picker
-status: Done
+status: Released
 priority: Medium
 effort: L
 assignee: unassigned
 tags:
   - ui
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -85,9 +85,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-20T00:56:58.235Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:02.280Z'
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1744'
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** Build Guy's 12 picks (all A) from the jewel tools polish page (round 2). PoE 1 and PoE 2.
 

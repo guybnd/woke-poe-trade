@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-875
 title: 'Listed at Faustus bar: wrong-unit Set buttons and chip wall'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - bug
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -39,9 +39,17 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T23:26:21.086Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.729Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1374'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 > **TL;DR** The price check's Listed at Faustus bar suggested "Set 14c / 15c" for a 15 div Watcher's Eye (it undercut a bait ask the verdict had set aside) and showed a chip for every Watcher's Eye listed, pushing the trade listings out of view.
 

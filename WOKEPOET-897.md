@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-897
 title: PoE 2 items and stats from the game's own files (no RePoE)
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-890
 history:
   - type: activity
@@ -45,8 +45,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T01:04:27.978Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.455Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1403'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy's goal: as little third-party data as possible day to day. refresh-poe2-data.mjs now reads stat descriptions, bases, item classes, runes and mods from the game (scripts/game-data/poe2-sources.mjs); --repoe kept as a launch-day fallback. Proof on 0.5.5.10: items identical to the RePoE build, stats differ by one gem_quality wording. PR https://github.com/guybnd/woke-poe-trade/pull/1403. Next: PoE 2 areas (RePoE world_areas), poe2wiki pieces, ru/ko/zh languages.

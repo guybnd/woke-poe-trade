@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-828
 title: 'PoE 2: Uncut gem pricing by level in Ctrl+Space'
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - poe2
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -40,6 +40,11 @@ history:
     to: Done
     user: Agent
     date: '2026-12-01T02:05:48.818Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:04.372Z'
 needsAction: null
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1299'
@@ -60,5 +65,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Uncut gems priced by level with tiers they make; a gem's Where to get card prices its uncut gem. Feature map idea-uncut-gem-pricing (Build). Branch poe2-uncut-gems. Open: which gem is best to cut needs cut-gem prices poe.ninja doesn't have.

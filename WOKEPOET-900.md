@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-900
 title: PoE 2 Ctrl+Space gem and currency text from the game's own files
-status: Done
+status: Released
 priority: None
 effort: M
 assignee: unassigned
@@ -9,7 +9,7 @@ tags:
   - poe2
   - data
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -41,8 +41,16 @@ history:
     to: Done
     user: Agent
     date: '2026-12-03T02:02:32.262Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:03.424Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1406'
 needsAction: null
 reviewState: null
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 item-text.json built from the game's tables (scripts/game-data/poe2-item-text.mjs), wiki extras carried over; wiki build only with --item-text. PR https://github.com/guybnd/woke-poe-trade/pull/1406.

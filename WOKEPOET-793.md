@@ -3,14 +3,14 @@ id: WOKEPOET-793
 title: >-
   Step panel on/off everywhere, Gold steps can be turned off, popups close on
   alt-tab
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 history:
   - type: activity
     user: Agent
@@ -31,6 +31,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-30T13:33:51.675Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:05.118Z'
 baselineCommit: 8289be3944ec8e037ccf214e1ae02b1146f21d66
 needsAction: null
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1219'
@@ -51,5 +56,8 @@ diffSummary:
   - file: renderer/test/woke/filter-loot-special-rolls.test.ts
     additions: 45
     deletions: 6
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Guy 2026-11-30 ("why cant i turn this off"; popover left over the game after alt-tab). PR https://github.com/guybnd/woke-poe-trade/pull/1219. Font-floor master fix: PR 1218.

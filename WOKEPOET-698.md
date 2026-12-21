@@ -1,14 +1,14 @@
 ---
 id: WOKEPOET-698
 title: Alt+F item score card for rares and flasks
-status: Done
+status: Released
 priority: None
 effort: None
 assignee: unassigned
 tags:
   - loot-filter
 createdBy: Agent
-updatedBy: Agent
+updatedBy: You
 parentId: WOKEPOET-649
 history:
   - type: activity
@@ -54,6 +54,11 @@ history:
     to: Done
     user: Agent
     date: '2026-11-28T06:59:32.351Z'
+  - type: status_change
+    from: Done
+    to: Released
+    user: You
+    date: '2026-12-21T16:14:06.442Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1063'
 needsAction: null
 baselineCommit: a717ec34993c84c76511c3a3c34d120fd5288bb7
@@ -68,5 +73,8 @@ diffSummary:
   - file: renderer/test/woke/pob-builds.test.ts
     additions: 39
     deletions: 1
+version: '0000'
+releasedAt: '2026-12-21T16:14:01.751Z'
+releaseDocPath: release-notes/0000
 ---
 Item score card for rares and flasks on Alt+F, with No rank −10 / Large −5 defaults and a one-time migration. PR: https://github.com/guybnd/woke-poe-trade/pull/1063 (branch claude/project-thread-wz4xpq).
