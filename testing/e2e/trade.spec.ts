@@ -192,7 +192,7 @@ test('by default the bubble counts down 30 seconds, and the icon stays', async (
   await overlay.page.clock.fastForward(20_000)
   await expect(bubble).toContainText('Kaltenhalt: Headhunter')
   // The countdown shows what's left.
-  await expect(bubble).toContainText(/\b(9|10|11)s\b/)
+  await expect(bubble.locator('[data-shelf-secs]')).toHaveText(/^(9|10|11)s$/)
   await overlay.page.clock.fastForward(15_000)
   await expect(bubble).toHaveCount(0)
   await expect(icon).toBeVisible()

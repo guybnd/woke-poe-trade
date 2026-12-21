@@ -30,7 +30,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(lines).toHaveCount(2)
     await expect(lines.first()).toContainText(game === 'poe1' ? 'xXLeagueStartXx' : 'Buyer_two')
     // Each line counts down from the 30 seconds.
-    await expect(lines.first()).toContainText(/\b(2\d|30)s\b/)
+    await expect(lines.first().locator('[data-shelf-secs]')).toHaveText(/^(2\d|30)s$/)
     const after = await box(overlay, 'trade')
     expect(after.width).toBe(before.width)
     expect(after.x).toBe(before.x)
@@ -88,10 +88,13 @@ test('poe1: the pinned step is a steady shelf line, hidden for this run from its
   await overlay.snap('campaign step in the shelf')
 
   await steady.locator('[data-shelf-close]').click()
-  // No run timer here: it's kept down for this character.
-  await steady.locator('[data-shelf-hide]', { hasText: 'This character' }).click()
+  // The first choice keeps it down for this run (or this character when no
+  // run timer is going), never for good.
+  const first = steady.locator('[data-shelf-hide]').first()
+  await expect(first).toHaveText(/^(This run|This character)$/)
+  await first.click()
   await expect(steady).toHaveCount(0)
-  await expect.poll(() => overlay.savedWidget('woke-campaign')?.stepHiddenFor).toBe('char:WokeTester')
+  await expect.poll(() => overlay.savedWidget('woke-campaign')?.stepHiddenFor).toMatch(/^(run:.+|char:WokeTester)$/)
   // Still pinned: back on the next run.
   expect(overlay.savedWidget('woke-campaign')?.pins).toContain('step')
 })

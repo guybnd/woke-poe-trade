@@ -21,7 +21,7 @@
     <div v-for="l in view.lines" :key="l.owner.key + ':' + l.msg.key" :class="$style.line" data-shelf-line :data-shelf-from="l.owner.props.id">
       <ShelfHit><button type="button" :class="$style.ico" :title="`Open ${l.owner.props.title}`" @click="openCard(l.owner)"><img v-if="art(l.owner)" :src="art(l.owner)!" alt="" draggable="false"><i v-else :class="dockIcon(l.owner.props)" /></button></ShelfHit>
       <span :class="$style.text"><span :class="$style.main">{{ l.msg.text }}</span></span>
-      <span v-if="left(l.msg)" class="w-num" :class="$style.secs" title="Goes in">{{ left(l.msg) }}</span>
+      <span v-if="left(l.msg)" class="w-num" :class="$style.secs" title="Goes in" data-shelf-secs>{{ left(l.msg) }}</span>
       <ShelfHit><button type="button" class="w-icon-btn" :class="$style.close" title="Close" aria-label="Close this message" data-shelf-close @click="close(l.owner, l.msg)"><i class="fas fa-times text-xs" /></button></ShelfHit>
       <i v-if="Number.isFinite(l.msg.until)" :class="$style.bar" :style="barStyle(l.msg)" />
     </div>
