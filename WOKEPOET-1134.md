@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1134
 title: 'Icon row: messages stop shifting icons (shelf / Campaign plate redesign)'
-status: Require Input
+status: Done
 priority: None
 effort: None
 assignee: unassigned
@@ -14,6 +14,36 @@ history:
     user: Agent
     date: '2026-12-21T02:28:21.166Z'
     comment: Created ticket.
+    id: a-2026-12-21t02-28-21-166z
+  - type: activity
+    user: Agent
+    date: '2026-12-21T04:01:03.618Z'
+    comment: Updated implementation link.
+    id: a-2026-12-21t04-01-03-618z
+  - type: comment
+    user: Agent
+    comment: >-
+      Shipped in PR 1783: messages sit in one strip by the icon row (above it
+      when the row is low) and count down 30 s. The Campaign step is a steady
+      line that can be hidden for this run or always. Two lines show, then "+N
+      more". Works in PoE 1 and PoE 2. Delivered page:
+      https://claude.ai/artifact/NxDTFfp7AzijF7cZxzT89n
+    date: '2026-12-21T04:01:09.437Z'
+    completionComment: true
+    id: c-2026-12-21t04-01-09-437z
+  - type: status_change
+    from: Require Input
+    to: Ready
+    user: Agent
+    date: '2026-12-21T04:01:09.437Z'
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-21T04:01:14.425Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1783'
+needsAction: null
+reviewState: null
 ---
 > **TL;DR:** Dock messages (trade offers, Campaign Next:, peeks) widen their plate and shove every icon after them; Campaign pins make a ragged two-line plate. Pick page with 3 questions: where messages go, Campaign plate layout, several at once.
 
