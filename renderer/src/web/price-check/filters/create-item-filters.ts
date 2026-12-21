@@ -360,6 +360,15 @@ export function createFilters (
       value: 'magic',
       disabled: true
     }
+  } else if (item.rarity === ItemRarity.Normal && hasRarityChip(item)) {
+    // woke (Guy's pick B, 2026-12-21): a white base is priced against white
+    // bases. Crafted rares and junk magic copies of the same base would bury
+    // it (a white ilvl 86 Helical Ring: 2 div rares first, the white at 22 div).
+    // The rarity chip steps on to Magic, Rare and Any.
+    filters.rarity = {
+      value: 'normal',
+      disabled: false
+    }
   } else if (item.info.craftable && (
     item.rarity === ItemRarity.Normal ||
     item.rarity === ItemRarity.Magic ||
@@ -635,7 +644,7 @@ function ceilToBracket (value: number, brackets: readonly number[]) {
   return prev
 }
 
-// woke: gear that gets the rarity chip (Any / Magic / Rare, RarityChip.vue).
+// woke: gear that gets the rarity chip (Any / Normal / Magic / Rare, RarityChip.vue).
 const RARITY_CHIP_ITEM = new Set<ItemCategory>([
   ...ARMOUR,
   ...WEAPON,

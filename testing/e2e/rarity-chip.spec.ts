@@ -1,8 +1,9 @@
-// The rarity chip on gear: Any / Magic / Rare. A rare body armour can search
+// The rarity chip on gear: Any / Normal / Magic / Rare. A rare body armour can search
 // magic bases with its mods (to craft or recombine), and the chip turns amber
 // when Magic can't match the ticked prefixes and suffixes.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -33,6 +34,11 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await expect.poll(rarity).toBe('nonunique')
 
   await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await search.click()
+  await expect.poll(rarity).toBe('normal')
+
+  await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   await expect(chip).toHaveAttribute('data-step', 'magic')
   await overlay.snap('rarity chip on magic')
@@ -57,6 +63,9 @@ test('rare armour: Magic with two prefixes ticked turns the chip amber', async (
   const panel = overlay.widget('price-check')
   const chip = panel.locator('[data-rarity-chip]')
   await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Magic')
   // Life and Stun and Block Recovery are two prefixes: tick both if they're off.
   for (const text of ['total maximum Life', 'Stun and Block Recovery']) {
     const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
@@ -76,4 +85,53 @@ test('uniques have no rarity chip', async ({ overlay }) => {
   const panel = overlay.widget('price-check')
   await expect(panel.getByText(/Kaom/).first()).toBeVisible()
   await expect(panel.locator('[data-rarity-chip]')).toHaveCount(0)
+})
+
+// Guy's pick B (2026-12-21): a white base opens on Normal, and when few whites
+// are listed one click searches any rarity.
+test('white base: opens on Normal, few whites offers any rarity', async ({ overlay }) => {
+  await fakeTrade(overlay.page)
+  const searches: any[] = []
+  overlay.page.on('request', (req) => {
+    if (req.url().includes('/api/trade/search/')) searches.push(req.postDataJSON())
+  })
+  await overlay.boot()
+  await overlay.copyItem('items/normal-glorious-plate.txt')
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-rarity-chip]')
+  const rarity = () => searches.at(-1)?.query.filters.type_filters?.filters.rarity?.option
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await expect(chip).toHaveAttribute('data-step', 'normal')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  if (!searches.length) await search.click()
+  await expect.poll(rarity).toBe('normal')
+  const nudge = panel.locator('[data-few-whites]')
+  await expect(nudge).toContainText('No white Glorious Plate listed')
+  await overlay.snap('white base few whites')
+  const before = searches.length
+  await nudge.locator('[data-search-any-rarity]').click()
+  await expect.poll(() => searches.length).toBe(before + 1)
+  expect(rarity()).toBe('nonunique')
+  await expect(chip.locator('span.shown')).toHaveText('Any')
+  await expect(nudge).toHaveCount(0)
+})
+
+test('PoE 2 white base: opens on Normal, one white listed offers any rarity', async ({ overlay }) => {
+  const trade = await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }] })
+  await overlay.boot({ game: 'poe2' })
+  await overlay.copyItem(poe2Item('NormalItem'))
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-rarity-chip]')
+  const rarity = () => trade.searches.at(-1)?.body.query.filters.type_filters?.filters.rarity?.option
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  if (!trade.searches.length) await search.click()
+  await expect.poll(rarity).toBe('normal')
+  const nudge = panel.locator('[data-few-whites]')
+  await expect(nudge).toContainText(/Only 1 white (Superior )?Divine Crown listed\./)
+  await overlay.snap('poe2 white base few whites')
+  const before = trade.searches.length
+  await nudge.locator('[data-search-any-rarity]').click()
+  await expect.poll(() => trade.searches.length).toBe(before + 1)
+  expect(rarity()).toBe('nonunique')
 })

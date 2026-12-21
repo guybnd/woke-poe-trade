@@ -215,6 +215,19 @@ Item Level: 84
 +80(70-79) to maximum Life
 +21(18-23)% to Fire Resistance`
 
+// A white item level 84 Glorious Plate: whites open on Normal on the rarity chip.
+const WHITE_PLATE = `Item Class: Body Armours
+Rarity: Normal
+Glorious Plate
+--------
+Armour: 776
+--------
+Requirements:
+Level: 68
+Str: 191
+--------
+Item Level: 84`
+
 // PoE 2: Guy's normal Fierce Greathelm, which can be Blood Price.
 const FIERCE_GREATHELM = `Item Class: Helmets
 Rarity: Normal
@@ -336,6 +349,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // A gear base: the uniques it can become, priced, in the side list.
   'price-check-base-uniques': { check: { name: 'Heavy Belt', text: HEAVY_BELT }, spot: 'related' },
   'price-check-base-uniques-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'related' },
+  // A white base: the rarity chip opens on Normal.
+  'price-check-white-base': { check: { name: 'Glorious Plate', text: WHITE_PLATE }, spot: 'rarity-chip' },
+  'price-check-white-base-poe2': { check: { name: 'Fierce Greathelm', text: FIERCE_GREATHELM }, spot: 'rarity-chip' },
   // A unique with many sellers: the listings' Listed column.
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   'price-check-seller-marks': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },

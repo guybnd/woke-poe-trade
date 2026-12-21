@@ -247,10 +247,23 @@
             <!-- woke: the search found nothing. Merchant only on a new league's first days finds
                  little (1.0: Stone of Lazhwar had none, in-person sellers had plenty): one click
                  searches every online seller instead. -->
-            <tr v-if="list && listSettled && !stale && list.total === 0" class="w-pc-local-hint" data-no-listings>
+            <tr v-if="list && listSettled && !stale && list.total === 0 && !fewWhites" class="w-pc-local-hint" data-no-listings>
               <td colspan="100" class="px-2">
                 <span>No listings{{ merchantOnly ? ' from Merchant sellers' : '' }}.</span>
                 <button v-if="merchantOnly" type="button" class="w-pc-local-go w-pc-any-seller" data-search-everyone
+                  title="Turn Merchant only off and search again: every online seller, in person too."
+                  @click="searchEveryone">Search every online seller</button>
+              </td>
+            </tr>
+            <!-- woke: a white base searched as Normal (Guy's pick B, 2026-12-21): whites are listed far
+                 less often than crafted copies of their base. Under 3 found, one click searches any rarity. -->
+            <tr v-if="fewWhites" class="w-pc-local-hint" data-few-whites>
+              <td colspan="100" class="px-2">
+                <span>{{ list!.total === 0 ? `No white ${whiteBase} listed${merchantOnly ? ' by Merchant sellers' : ''}.` : `Only ${list!.total} white ${whiteBase} listed.` }}</span>
+                <button type="button" class="w-pc-local-go" data-search-any-rarity
+                  title="Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."
+                  @click="searchAnyRarity">Search any rarity</button>
+                <button v-if="merchantOnly && list!.total === 0" type="button" class="w-pc-local-go w-pc-any-seller" data-search-everyone
                   title="Turn Merchant only off and search again: every online seller, in person too."
                   @click="searchEveryone">Search every online seller</button>
               </td>
@@ -356,6 +369,8 @@ const slowdown = artificialSlowdown(900)
 const SKELETON_ROWS = 8
 // woke: fewer rows than this after filtering here gets Load more or a Search hint.
 const SHORT_LIST = 5
+// woke: a white base search finding fewer than this offers a search of any rarity.
+const FEW_WHITES = 3
 const COINS: Record<string, CoinUnit> = { chaos: 'chaos', divine: 'div', exalted: 'ex' }
 const COIN_WORD: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
 // woke: a seller with several rows gets one of these, so their rows match at a glance.
@@ -656,7 +671,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
 export default defineComponent({
   components: { OnlineFilter, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
-  emits: ['reset', 'glow'],
+  emits: ['reset', 'glow', 'any-rarity'],
   props: {
     filters: {
       type: Object as PropType<ItemFilters>,
@@ -1394,6 +1409,17 @@ export default defineComponent({
       merchantOnly: computed(() => props.filters.trade.merchantOnly && !props.filters.trade.offline),
       // The trade filters are the check's live filters: CheckedItem's watcher on
       // them searches again, so searching here too would send two requests.
+      fewWhites: computed(() => {
+        const r = props.filters.rarity
+        return !!r && !r.disabled && r.value === 'normal' &&
+          !!searchResult.value && listSettled.value && !props.stale && searchResult.value.total < FEW_WHITES
+      }),
+      whiteBase: computed(() => props.item.info.name),
+      // The rarity lives on the check's live filters, not on this search's copy.
+      searchAnyRarity: () => {
+        holdVerdictHeight()
+        ctx.emit('any-rarity')
+      },
       searchEveryone: () => {
         holdVerdictHeight()
         props.filters.trade.merchantOnly = false

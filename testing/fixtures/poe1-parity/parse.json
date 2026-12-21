@@ -5453,7 +5453,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "normal"
         }
        }
       },

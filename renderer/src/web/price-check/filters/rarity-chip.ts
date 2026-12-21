@@ -1,13 +1,16 @@
-// woke: the rarity chip on non-unique gear (RarityChip.vue, loaded on demand): search any non-unique, magic only
-// (bases to craft or recombine) or rare only.
+// woke: the rarity chip on non-unique gear (RarityChip.vue, loaded on demand): search any non-unique, white
+// (normal) only, magic only (bases to craft or recombine) or rare only. White items open on Normal: crafted
+// rares of the same base would bury a valuable white's price.
 import type { FilterOrGroup, ItemFilters, StatFilter } from './interfaces'
+import { ModifierType } from '@/parser/modifiers'
 
 type ParsedModifier = StatFilter['sources'][number]['modifier']
 
-export type RarityStep = 'nonunique' | 'magic' | 'rare'
+export type RarityStep = 'nonunique' | 'normal' | 'magic' | 'rare'
 
 export const RARITY_STEPS: Array<{ value: RarityStep, label: string, what: string }> = [
   { value: 'nonunique', label: 'Any', what: 'any non-unique item' },
+  { value: 'normal', label: 'Normal', what: 'white (normal) items only' },
   { value: 'magic', label: 'Magic', what: 'magic items only' },
   { value: 'rare', label: 'Rare', what: 'rare items only' }
 ]
@@ -15,7 +18,7 @@ export const RARITY_STEPS: Array<{ value: RarityStep, label: string, what: strin
 // What the search sends: a turned-off filter is any non-unique.
 export function rarityStep (rarity: NonNullable<ItemFilters['rarity']>): RarityStep {
   if (rarity.disabled) return 'nonunique'
-  return (rarity.value === 'magic' || rarity.value === 'rare') ? rarity.value : 'nonunique'
+  return (rarity.value === 'normal' || rarity.value === 'magic' || rarity.value === 'rare') ? rarity.value : 'nonunique'
 }
 
 export function nextRarity (rarity: NonNullable<ItemFilters['rarity']>) {
@@ -43,4 +46,20 @@ export function magicAffixClash (stats: FilterOrGroup[] | undefined): string | n
   if (suffixes.size > 1) over.push(`${suffixes.size} suffixes`)
   if (!over.length) return null
   return `Magic items have one prefix and one suffix, but ${over.join(' and ')} are ticked, so few or no magic items will match.`
+}
+
+// A white item has no prefixes or suffixes: a ticked explicit mod row means
+// Normal finds nothing.
+export function normalModClash (stats: FilterOrGroup[] | undefined): string | null {
+  if (!stats) return null
+  let n = 0
+  for (const filter of stats) {
+    if (filter.group || filter.disabled || filter.not || filter.hidden) continue
+    // A fractured mod survives a scour: fractured whites exist.
+    if (filter.fracLead || filter.sources.some(s => s.modifier.info.type === ModifierType.Fractured)) continue
+    const gen = filter.sources[0]?.modifier.info.generation
+    if (gen === 'prefix' || gen === 'suffix') n++
+  }
+  if (!n) return null
+  return `White items have no prefixes or suffixes, but ${n} ${n === 1 ? 'mod is' : 'mods are'} ticked, so no white item will match.`
 }
