@@ -51,6 +51,8 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await search.click()
   await expect.poll(() => searches.length).toBe(before + 1)
   expect(rarity()).toBe('magic')
+  // Stepping on from Normal puts the rare's own ticks back.
+  expect(searches.at(-1).query.stats.flatMap((g: any) => g.filters.filter((f: any) => !f.disabled)).length).toBeGreaterThan(0)
 
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Rare')

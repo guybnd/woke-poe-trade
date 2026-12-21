@@ -72,4 +72,25 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
     expect(isWhiteRoute(filters)).toBe(false)
     expect(filters.itemLevel?.disabled).toBe(ilvl)
   })
+
+  it('a second lap after the Base button still gets the item\'s own ticks back', async () => {
+    const { applyBasePreset } = await import('@/web/woke/price-insight/base-preset')
+    const { item, filters, stats } = setup('items/rare-body-armour-es.txt')
+    const before = ticked(stats)
+    stepRarityChip(item, filters, stats) // Normal
+    applyBasePreset(item, filters, stats) // the poe.ninja chip's Base step: rarity Any
+    expect(filters.rarity?.value).toBe('nonunique')
+    stepRarityChip(item, filters, stats) // Normal again
+    expect(filters.rarity?.value).toBe('normal')
+    stepRarityChip(item, filters, stats) // Magic
+    expect(ticked(stats)).toEqual(before)
+  })
+
+  it('a rare jewel only changes its rarity (no Base step)', () => {
+    const { item, filters, stats } = setup('items/rare-jewel-cobalt.txt')
+    const before = ticked(stats)
+    stepRarityChip(item, filters, stats)
+    expect(filters.rarity?.value).toBe('normal')
+    expect(ticked(stats)).toEqual(before)
+  })
 })
