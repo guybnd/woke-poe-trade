@@ -1019,6 +1019,12 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "poe2-mageblood-lookup.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/public/images/legacy/"
+  ],
   "poe2-price-check-chips.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
