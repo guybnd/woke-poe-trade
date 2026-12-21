@@ -1,0 +1,11 @@
+# Event Horizon laws: this board's standing instructions, one action each.
+# Managed from the Bridge or by the Overseer; safe to edit by hand.
+laws:
+  - id: law-42cd4507
+    action: guidance
+    text: "On pick pages and review pages: any numbered note (1, 2, 3…) in a list or
+      table must also appear as the same numbered badge on the picture at the
+      spot it describes. Before publishing, check every number shows on a
+      picture."
+    createdAt: 2026-12-21T16:29:02.775Z
+    createdBy: User (recorded by the Overseer)
