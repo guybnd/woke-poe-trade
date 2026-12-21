@@ -96,8 +96,9 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
     return !('checkVisibility' in el) || (el as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true })
   }
 
+  // The icon row's message strip floats beside the row as a window of its own.
   const frameOf = (el: Element): Element | null =>
-    el.closest('[data-w-panel], [role="tooltip"], [role="menu"], [role="dialog"], [id^="widget-"]')
+    el.closest('[data-dock-shelf], [data-w-panel], [role="tooltip"], [role="menu"], [role="dialog"], [id^="widget-"]')
 
   const skip = (el: Element) => {
     // .sr-only: text for screen readers, drawn in a 1px box on purpose.
@@ -243,7 +244,7 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
           if (!hidden && (r.right > f.right + 2 || r.left < f.left - 2)) report('spill', el, `${Math.round(Math.max(r.right - f.right, f.left - r.left))}px outside its window`)
         }
       }
-      if ((el.matches('[data-w-panel]') || el.matches('[role="menu"], [role="tooltip"]')) && (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1)) {
+      if ((el.matches('[data-w-panel], [data-dock-shelf]') || el.matches('[role="menu"], [role="tooltip"]')) && (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1)) {
         report('offscreen', el, `window at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} on a ${vw}x${vh} screen`)
       }
 
