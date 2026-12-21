@@ -33,10 +33,15 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await search.click()
   await expect.poll(rarity).toBe('nonunique')
 
+  // Guy's pick C1: Normal on a rare searches its base as a white: mods off, item level on.
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await overlay.snap('rare armour as a white base')
   await search.click()
   await expect.poll(rarity).toBe('normal')
+  const asWhite = searches.at(-1)
+  expect(asWhite.query.stats.flatMap((g: any) => g.filters.filter((f: any) => !f.disabled))).toEqual([])
+  expect(asWhite.query.filters.misc_filters?.filters.ilvl?.min).toBe(86)
 
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Magic')
@@ -46,6 +51,8 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await search.click()
   await expect.poll(() => searches.length).toBe(before + 1)
   expect(rarity()).toBe('magic')
+  // Stepping on from Normal puts the rare's own ticks back.
+  expect(searches.at(-1).query.stats.flatMap((g: any) => g.filters.filter((f: any) => !f.disabled)).length).toBeGreaterThan(0)
 
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Rare')

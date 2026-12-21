@@ -1,0 +1,1 @@
+- Price check (PoE 1 and PoE 2): on a magic or rare item, the rarity chip's Normal step now prices its base as a white, with its mods off and item level and influence on. Stepping on to Magic puts its mods back.
