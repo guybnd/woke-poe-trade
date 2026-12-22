@@ -223,7 +223,11 @@ test('the window can be dragged, resized, saved and put back', async ({ overlay,
   // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
   await panel.getByTestId('ninja-verdict-live').click()
   // Offers arriving later would grow the window between measuring and resizing.
+  // "Chaos 5" shows while they are still being read (a slow runner put the grip
+  // somewhere else by the time the mouse pressed it): wait for the offers' rows.
   await expect(panel).toContainText('Chaos 5')
+  await expect(panel).toContainText('SellerChar0')
+  await overlay.motionDone()
   const box = async () => (await panel.boundingBox())!
   const page = overlay.page
   const start = await box()
