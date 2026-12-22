@@ -216,6 +216,25 @@ function cases () {
     expect(store.dirty.value).toBe(false)
   })
 
+  it('the Reload note names everything one write brought, not only who asked', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    // Restarted after an update, with cluster prices that moved meanwhile.
+    config.savedDefaultsSig = 'older-version'
+    config.savedClusterSig = 'older-cluster-prices'
+    const store = make(() => config)
+    await store.listFiles()
+    await store.load()
+    await settled()
+    expect(store.netWaitsForReload.value).toBe(true)
+    expect([...store.autoWhy.value].sort()).toEqual(['cluster', 'update'])
+  })
+
   it('no update note without an update, or without changes of yours', async () => {
     host.files.set('NeverSink.filter', SOURCE)
     const config = widget({ sourceName: 'NeverSink.filter' })

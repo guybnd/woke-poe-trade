@@ -338,6 +338,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
           // a key press or click, so a log line or timer must never send one.
           if (pendingReload.value && !remindedOfReload) {
             remindedOfReload = true
+            // One reminder covers the writes made by itself too.
+            remindedOfAuto = true
             toast(`Loot filter saved. ${reloadHint()}`)
           } else if (netWaitsForReload.value && cfg().reloadViaChat && !remindedOfAuto) {
             // Written by itself (Guy 2026-12-22: "when am I supposed to get a
@@ -1009,7 +1011,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // An update's new defaults held back by changes of yours (Guy's pick N1):
   // the dock says so until you save or undo them.
   const updateWaits = computed(() => Boolean(doc.value) && baseText.value != null && outputSaved.value &&
-    baseRankTable().r1.length > 0 && defaultsSig() !== cfg().savedDefaultsSig && (dirty.value || userDirty()))
+    baseRankTable().r1.length > 0 && defaultsSig() !== cfg().savedDefaultsSig && userDirty())
 
   // woke: the filter the game judges drops by. That's the file in the game
   // folder as of the last reload, not `doc`: your unsaved edits and new prices
@@ -1374,6 +1376,16 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         // that league's file now.
         pricesLeague: (prices.lookup.value ? prices.league?.value : null) ?? prices.currentLeague.value ?? null
       }
+      // Everything this write brings, whoever asked for it: one write carries
+      // prices, cluster prices and new defaults alike, and the others then
+      // find nothing left to write.
+      const brought: AutoWhy[] = [
+        ...(opts.why ? [opts.why] : []),
+        ...(written.loot !== (cfg().savedLootSig ?? '') ? ['prices' as const] : []),
+        ...(written.cluster !== (cfg().savedClusterSig ?? '') ? ['cluster' as const] : []),
+        ...(written.defaults !== cfg().savedDefaultsSig ? ['update' as const] : []),
+        ...(sourceChanged.value ? ['source' as const] : [])
+      ]
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
       // As reloadInGame decides: held outside town unless forced.
@@ -1408,7 +1420,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (opts.noReload) {
         if (!netWaitsForReload.value) { remindedOfAuto = false; autoWhy.value = [] }
         netWaitsForReload.value = true
-        if (opts.why && !autoWhy.value.includes(opts.why)) autoWhy.value = [...autoWhy.value, opts.why]
+        const add = brought.filter((w, i) => !autoWhy.value.includes(w) && brought.indexOf(w) === i)
+        if (add.length) autoWhy.value = [...autoWhy.value, ...add]
       } else {
         netWaitsForReload.value = false
         if (cfg().reloadViaChat) {
