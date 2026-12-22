@@ -81,9 +81,8 @@ export function countOf (moves: readonly LoggedMove[]): DayCount {
 
 // The index with a day's new counts; the oldest days past LOG_DAYS go.
 export function withDay (index: MoveIndex, league: string, day: string, count: DayCount): MoveIndex {
-  const days = { ...index.leagues[league], [day]: count }
-  const keys = Object.keys(days).sort()
-  for (const old of keys.slice(0, Math.max(0, keys.length - LOG_DAYS))) delete days[old]
+  const all = Object.entries({ ...index.leagues[league], [day]: count }).sort((a, b) => a[0].localeCompare(b[0]))
+  const days = Object.fromEntries(all.slice(Math.max(0, all.length - LOG_DAYS)))
   return { v: 1, leagues: { ...index.leagues, [league]: days } }
 }
 

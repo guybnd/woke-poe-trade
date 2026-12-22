@@ -306,30 +306,30 @@ function inText (at: number) {
 // you open it.
 const log = props.store.moveLog
 const league = computed(() => props.store.stepHold.value?.league ?? null)
-const days = computed<Array<{ day: string, count: DayCount }>>(() => { void log.index.value; return log.daysOf(league.value) })
-const openDays = reactive<Record<string, boolean>>({})
-const dayRows = reactive<Record<string, LoggedMove[] | undefined>>({})
+const days = computed<Array<{ day: string, count: DayCount }>>(() => log.daysOf(league.value))
+const openDays = ref<Record<string, boolean>>({})
+const dayRows = ref<Record<string, LoggedMove[] | undefined>>({})
 let openedToday = ''
 // Another league: its own days, nothing open but its today.
-watch(league, () => { for (const k of Object.keys(openDays)) delete openDays[k]; for (const k of Object.keys(dayRows)) delete dayRows[k]; openedToday = '' })
+watch(league, () => { openDays.value = {}; dayRows.value = {}; openedToday = '' })
 async function readDay (day: string) {
   const at = league.value
   if (!at) return
   const rows = await log.loadDay(at, day)
-  if (league.value === at) dayRows[day] = rows
+  if (league.value === at) dayRows.value[day] = rows
 }
 function toggleDay (day: string) {
-  openDays[day] = !openDays[day]
-  if (openDays[day]) void readDay(day)
+  openDays.value[day] = !openDays.value[day]
+  if (openDays.value[day]) readDay(day).catch(() => {})
 }
 // Today opens by itself, also once its first move comes in while the tab is
 // open; an open day reads again when new moves come in.
 watch(days, list => {
   const today = dayOf(Date.now())
-  if (openedToday !== today && list.some(d => d.day === today)) { openedToday = today; openDays[today] = true }
-  for (const d of list) if (openDays[d.day]) void readDay(d.day)
+  if (openedToday !== today && list.some(d => d.day === today)) { openedToday = today; openDays.value[today] = true }
+  for (const d of list) if (openDays.value[d.day]) readDay(d.day).catch(() => {})
 }, { immediate: true })
-void log.loadIndex()
+log.loadIndex().catch(() => {})
 const WHO: Record<LoggedMove['w'], string> = { auto: 'by itself', you: 'you applied', kept: 'you kept it' }
 // The Loot tab's row of a logged item when it's still listed (a unique
 // base's uniques, a gem's level); else its name.

@@ -458,7 +458,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const now = Date.now()
       const list = moves.flatMap(m => { const r = rows.get(m.key); return r ? [logged({ ...r, live: m.live }, how === 'apply' ? 'you' : 'kept', now)] : [] })
       undoLogs.set(priceUndo.value[priceUndo.value.length - 1], list)
-      void moveLog.append(stepHold.value.league, list)
+      moveLog.append(stepHold.value.league, list).catch(() => {})
     }
     saveStepHold(answerReview(stepHold.value, moves, how))
     if (baseText.value != null) rebuild()
@@ -471,7 +471,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const last = priceUndo.value[at]
     priceUndo.value = priceUndo.value.filter((_, i) => i !== at)
     const logs = undoLogs.get(last)
-    if (logs) { undoLogs.delete(last); void moveLog.remove(last.league, logs) }
+    if (logs) { undoLogs.delete(last); moveLog.remove(last.league, logs).catch(() => {}) }
     saveStepHold(undoReview(stepHold.value, last))
     if (baseText.value != null) rebuild()
   }
@@ -528,7 +528,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     })
     if (opts.save) {
       // Logged before the hold is saved: the next build no longer sees them as moves.
-      if (c.stepHold && c.priceMoved.length) moveLog.append(c.stepHold.league, c.priceMoved.map(m => logged(m, 'auto', m.at)))
+      if (c.stepHold && c.priceMoved.length) moveLog.append(c.stepHold.league, c.priceMoved.map(m => logged(m, 'auto', m.at))).catch(() => {})
       saveStepHold(c.stepHold)
       priceReview.value = c.priceReview
       priceSoon.value = c.priceSoon
