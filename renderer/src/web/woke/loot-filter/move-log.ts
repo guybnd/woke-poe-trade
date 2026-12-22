@@ -100,33 +100,40 @@ export function useMoveLog (collection: () => string, request: Request) {
   const run = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.catch(() => {}).then(fn); queue = p; return p }
   let readFor = ''
 
+  // A read that fails (not a missing file: that reads as null) is tried
+  // again next time, and nothing is written over a file not read.
   function loadIndex (): Promise<void> {
     // Another game's filter: its own files.
     if (readFor !== collection()) { readFor = collection(); indexRead = null; index.value = null }
     indexRead ??= (request('doc-get', { collection: readFor, key: MOVE_LOG_KEY }) as Promise<unknown>)
-      .then(v => { index.value = normalizeIndex(v) }, () => { index.value = { v: 1, leagues: {} } })
+      .then(v => { index.value = normalizeIndex(v) }, e => { indexRead = null; throw e })
     return indexRead
   }
 
-  async function readDay (day: string): Promise<Record<string, LoggedMove[]>> {
+  // One read per day at a time, shared.
+  const reading = new Map<string, Promise<Record<string, LoggedMove[]>>>()
+  function readDay (day: string): Promise<Record<string, LoggedMove[]>> {
     const id = `${collection()}|${day}`
     const had = days.get(id)
-    if (had) return had
-    let raw: unknown = null
-    try { raw = await request('doc-get', { collection: collection(), key: dayKey(day) }) } catch {}
-    const out: Record<string, LoggedMove[]> = {}
-    if (raw && typeof raw === 'object') {
-      for (const [league, list] of Object.entries(raw)) if (Array.isArray(list)) out[league] = list.filter(isLogged)
+    if (had) return Promise.resolve(had)
+    let p = reading.get(id)
+    if (!p) {
+      p = (request('doc-get', { collection: collection(), key: dayKey(day) }) as Promise<unknown>).then(raw => {
+        const out: Record<string, LoggedMove[]> = {}
+        if (raw && typeof raw === 'object') {
+          for (const [league, list] of Object.entries(raw)) if (Array.isArray(list)) out[league] = list.filter(isLogged)
+        }
+        if (!days.has(id)) days.set(id, out)
+        return days.get(id)!
+      }).finally(() => { reading.delete(id) })
+      reading.set(id, p)
     }
-    days.set(id, out)
-    return out
+    return p
   }
 
-  // A day's moves in a league, newest first.
-  async function loadDay (league: string, day: string): Promise<LoggedMove[]> {
-    await queue.catch(() => {})
-    const d = await readDay(day)
-    return [...(d[league] ?? [])].reverse()
+  // A day's moves in a league, newest first. Read in turn with the writes.
+  function loadDay (league: string, day: string): Promise<LoggedMove[]> {
+    return run(async () => [...((await readDay(day))[league] ?? [])].reverse()).catch(() => [])
   }
 
   // Adds moves to their days' files and the index, one write at a time.
@@ -141,7 +148,12 @@ export function useMoveLog (collection: () => string, request: Request) {
       }
       for (const [day, list] of byDay) {
         const d = { ...await readDay(day) }
-        d[league] = [...(d[league] ?? []), ...list]
+        const had = d[league] ?? []
+        // A move made again after a quit before its hold was saved: logged once.
+        const last = new Map(had.map(m => [m.k, m]))
+        const fresh = list.filter(m => { const l = last.get(m.k); return !(m.w === 'auto' && l?.w === 'auto' && l.f === m.f && l.t === m.t) })
+        if (!fresh.length) continue
+        d[league] = [...had, ...fresh]
         days.set(`${collection()}|${day}`, d)
         await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
         index.value = withDay(index.value ?? { v: 1, leagues: {} }, league, day, countOf(d[league]))

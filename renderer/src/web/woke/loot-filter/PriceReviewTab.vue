@@ -293,8 +293,12 @@ const soonTips = computed(() => {
 })
 const soonTip = (m: StepMove) => soonTips.value.get(m.key) ?? { name: m.name }
 // "in 21 h", "in 40 min".
+// Ticks once a minute while the tab is open.
+const clock = ref(Date.now())
+const clockTimer = setInterval(() => { clock.value = Date.now() }, 60_000)
+onBeforeUnmount(() => { clearInterval(clockTimer) })
 function inText (at: number) {
-  const ms = Math.max(0, at - Date.now())
+  const ms = Math.max(0, at - clock.value)
   return ms < 3_600_000 ? `in ${Math.max(1, Math.round(ms / 60_000))} min` : `in ${Math.round(ms / 3_600_000)} h`
 }
 
@@ -305,6 +309,9 @@ const league = computed(() => props.store.stepHold.value?.league ?? null)
 const days = computed<Array<{ day: string, count: DayCount }>>(() => { void log.index.value; return log.daysOf(league.value) })
 const openDays = reactive<Record<string, boolean>>({})
 const dayRows = reactive<Record<string, LoggedMove[] | undefined>>({})
+let openedToday = ''
+// Another league: its own days, nothing open but its today.
+watch(league, () => { for (const k of Object.keys(openDays)) delete openDays[k]; for (const k of Object.keys(dayRows)) delete dayRows[k]; openedToday = '' })
 async function readDay (day: string) {
   const at = league.value
   if (!at) return
@@ -315,18 +322,25 @@ function toggleDay (day: string) {
   openDays[day] = !openDays[day]
   if (openDays[day]) void readDay(day)
 }
-// Today opens by itself; an open day reads again when new moves come in.
-let opened = false
+// Today opens by itself, also once its first move comes in while the tab is
+// open; an open day reads again when new moves come in.
 watch(days, list => {
-  if (!opened && list.length) {
-    opened = true
-    if (list[0].day === dayOf(Date.now())) { openDays[list[0].day] = true }
-  }
+  const today = dayOf(Date.now())
+  if (openedToday !== today && list.some(d => d.day === today)) { openedToday = today; openDays[today] = true }
   for (const d of list) if (openDays[d.day]) void readDay(d.day)
 }, { immediate: true })
 void log.loadIndex()
 const WHO: Record<LoggedMove['w'], string> = { auto: 'by itself', you: 'you applied', kept: 'you kept it' }
-const logTip = (m: LoggedMove) => ({ name: m.n })
+// The Loot tab's row of a logged item when it's still listed (a unique
+// base's uniques, a gem's level); else its name.
+const lootRows = computed(() => {
+  const breakdown = props.store.prices.breakdown.value
+  const min = props.config.safetyNet.minChaos
+  const rows = new Map<string, ReturnType<typeof lootTipRef>>()
+  for (const m of [...props.store.priceReview.value, ...props.store.priceSoon.value]) if (m.item) rows.set(`${m.cat}|${m.name}`, lootTipRef(m.item, breakdown, min))
+  return rows
+})
+const logTip = (m: LoggedMove) => lootRows.value.get(`${m.c}|${m.n}`) ?? { name: m.n }
 function dayLabel (day: string) {
   const today = dayOf(Date.now())
   if (day === today) return 'Today'
