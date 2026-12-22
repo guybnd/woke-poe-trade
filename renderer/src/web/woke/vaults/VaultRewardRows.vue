@@ -5,7 +5,7 @@
     <div v-for="r in rewards" :key="r.text" v-item-tip="r.item" :class="$style.row" :data-vault-reward="r.text">
       <WIcon :src="r.icon ? (itemArt({ name: r.icon }) ?? undefined) : undefined" :fallback="r.kind === 'unique' ? 'fas fa-ring' : 'fas fa-cube'" size="md" :class="r.kind === 'unique' && !r.icon ? $style.uniq : undefined" />
       <span :class="[$style.text, fit && $style.fit]" :title="fit && !r.item ? r.text : undefined">{{ r.text }}<span v-if="r.rare" :class="$style.rare">rare</span></span>
-      <WPrice v-if="r.chaos != null" :chaos="r.chaos" unit="chaos" :class="$style.price" />
+      <WPrice v-if="r.chaos != null" :chaos="r.chaos" :class="$style.price" />
       <span v-else :class="[$style.price, $style.varies]" :title="VARIES" data-vault-varies>·</span>
     </div>
   </div>

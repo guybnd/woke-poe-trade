@@ -88,11 +88,8 @@ export function formatPrice (chaos: number, divine?: number | null): string {
   return formatChaos(chaos, divine || divineChaos.value)
 }
 
-// The same in one unit whatever the size, for a grid or a list read down a
-// column: the small unit (exalts in PoE 2, chaos in PoE 1), divines when picked.
-export function formatPriceSmall (chaos: number, divine?: number | null): string {
-  return formatChaos(chaos, divine || divineChaos.value, 'chaos')
-}
+// No "one unit down a column" variant any more (Guy 2026-12-22): a list of
+// "25,298 ex" says nothing, so lists read in divines from one up too.
 
 // Bulk items worth under 1c (lifeforce, low currency) read better as how many
 // a divine buys than as "0.009c". Returns that count, rounded so it reads at a

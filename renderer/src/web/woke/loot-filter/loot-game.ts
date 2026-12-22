@@ -3,6 +3,7 @@
 // (game.ts talks to the host). WidgetLootFilter sets it from activeGame;
 // tests set it themselves.
 import { shallowRef } from 'vue'
+import { worthADivine } from '../ui/format'
 import { divineChaos, exaltRateRaw, priceUnit } from '../ui/small-unit'
 
 export type LootGame = 'poe1' | 'poe2'
@@ -19,32 +20,37 @@ export function lootUnitChaos (): number | null {
 // The unit the Loot tab shows and types a price in: the player's pick
 // (small-unit.ts), with the rates it needs; else chaos. PoE 2 with Chaos
 // picked mixes by size (Guy 2026-12-19): under 1c in exalts, so a price
-// never reads "0.1c". Give the price (in chaos) to get its unit.
+// never reads "0.1c". Give the price (in chaos) to get its unit: worth a
+// divine or more, it reads in divines in both games, whatever the pick (Guy
+// 2026-12-22: "25,298 ex" says nothing; 1.9 div does). A Divine Orb is never
+// priced in itself: give its name and it stays in the small unit.
 export type LootLabel = 'c' | 'ex' | 'div'
 type Shown = { label: LootLabel, per: number }
-function shownUnit (v?: number): Shown {
+function shownUnit (v?: number, name?: string): Shown {
   const pick = priceUnit.value
   const ex = exaltRateRaw.value
-  if (pick === 'div' && divineChaos.value) return { label: 'div', per: 1 / divineChaos.value }
+  const div = divineChaos.value
+  if (pick === 'div' && div) return { label: 'div', per: 1 / div }
+  if (div && v != null && v > 0 && name !== 'Divine Orb' && worthADivine(v, div)) return { label: 'div', per: 1 / div }
   if (isPoe2Loot() && ex && (pick === 'ex' || (pick === 'chaos' && v != null && v < 1))) return { label: 'ex', per: 1 / ex }
   return { label: 'c', per: 1 }
 }
 const perOf = (label: LootLabel): number => label === 'div' && divineChaos.value ? 1 / divineChaos.value : label === 'ex' && exaltRateRaw.value ? 1 / exaltRateRaw.value : 1
 // Its short label, and its name in words.
-export const lootUnit = (v?: number): LootLabel => shownUnit(v).label
-export const lootUnitName = (v?: number): string => ({ c: 'chaos', ex: 'exalts', div: 'divines' })[shownUnit(v).label]
+export const lootUnit = (v?: number, name?: string): LootLabel => shownUnit(v, name).label
+export const lootUnitName = (v?: number, name?: string): string => ({ c: 'chaos', ex: 'exalts', div: 'divines' })[shownUnit(v, name).label]
 // A price in chaos as the player reads and types it; and a number typed in
 // `label` (the unit it was shown in) back in chaos.
-export const lootToShown = (v: number): number => v * shownUnit(v).per
+export const lootToShown = (v: number, name?: string): number => v * shownUnit(v, name).per
 export const lootFromShown = (n: number, label: LootLabel = lootUnit()): number => n / perOf(label)
 // A price in chaos as a number in `label`.
 export const lootIn = (v: number, label: LootLabel): number => v * perOf(label)
 
-// A Loot tab price as text, in the player's unit: "1,200c", "12c", "1.5c",
-// "0.25c", "40 ex", "0.004 div".
-export function lootPriceText (v: number): string {
-  const u = lootUnit(v)
-  v = lootToShown(v)
+// A Loot tab price as text, in the player's unit: "12c", "1.5c", "0.25c",
+// "40 ex", "0.004 div"; a divine or more in divines: "1.9 div", "130 div".
+export function lootPriceText (v: number, name?: string): string {
+  const u = lootUnit(v, name)
+  v = lootToShown(v, name)
   const sep = u === 'c' ? '' : ' '
   if (v >= 100) return `${Math.round(v).toLocaleString()}${sep}${u}`
   if (v >= 10) return `${Math.round(v)}${sep}${u}`

@@ -11,7 +11,8 @@ async function currencyRow (overlay: Parameters<Parameters<typeof test>[1]>[0]['
   const side = panel.getByRole('navigation', { name: 'Categories' })
   await expect(side.getByRole('button', { name: /^Currency\s*\d+$/ })).toBeVisible({ timeout: 20_000 })
   await side.getByRole('button', { name: /^Currency/ }).click()
-  return panel.locator('.w-row', { hasText: name }).first()
+  // The row named exactly so: "Perfect Chaos Orb" is worth divines and reads in them.
+  return panel.locator('.w-row').filter({ has: overlay.page.getByText(name, { exact: true }) }).first()
 }
 
 test('PoE 1: right-click a price, pick Divines, every price reads in divines', async ({ overlay, fakeApp }) => {

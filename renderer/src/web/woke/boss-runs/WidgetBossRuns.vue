@@ -305,7 +305,9 @@ import Widget from '@/web/overlay/Widget.vue'
 import { thinTitle } from '../market/types'
 import { WInfo, WPanel, WTabs, WSegmented, WButton, WEmpty, WPrice, WChip, WListItem, WIcon, WBanner, WSkeleton, WLineActs, WLineNum, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
-import { smallSuffix, toSmall, typedUnit, typedWord } from '../ui/small-unit'
+import { divineChaos, exaltChaos, typedUnit, typedWord } from '../ui/small-unit'
+import { formatAmount, groupAmount } from '../ui/format'
+import { rangeText } from '../price-insight/unid-compare'
 import type { TypedUnit } from '../ui/small-unit'
 import WItemPicker from '../ui/WItemPicker.vue'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
@@ -591,7 +593,7 @@ function spreadTitle (d: DropRow) {
   if (d.priceMode === 'unid' && d.listings != null) return `Middle of the cheapest 10 of ${d.listings} unidentified instant buyouts on trade. ${ask}`
   if (d.priceMode === 'unid') return tradePrices.pending(d.name) ? `Looking up unidentified listings on trade. ${ask}` : `Depends on the hidden roll: no price until Search trade checks unidentified listings. poe.ninja's one price for it is a guess. ${ask}`
   if (!d.spread) return `No poe.ninja price. ${ask}`
-  return `${d.spread.count} poe.ninja ${d.spread.count === 1 ? 'row' : 'rows'}, ${Math.round(toSmall(d.spread.min))}${smallSuffix()} to ${Math.round(toSmall(d.spread.max))}${smallSuffix()}. ${ask}`
+  return `${d.spread.count} poe.ninja ${d.spread.count === 1 ? 'row' : 'rows'}, ${rangeText(d.spread.min, d.spread.max, divineChaos.value, n => groupAmount(formatAmount(n)), exaltChaos.value)}. ${ask}`
 }
 function toggleDrop (id: string, name: string, on: boolean, tooRare: boolean) {
   const rest = Object.fromEntries(Object.entries(cfg.value.dropToggles[id] ?? {}).filter(([n]) => n !== name))
