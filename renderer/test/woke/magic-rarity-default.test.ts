@@ -73,9 +73,9 @@ describe('Magic items search magic (PoE 1)', () => {
     expect(opened(FRACTURED_CIRCLET).active).toBe('nonunique')
   })
 
-  it('rares stay Any; magic flasks (no rarity chip) are unchanged', () => {
+  it('rares stay Any; a magic flask opens on Any (it prices on the exact path)', () => {
     expect(rarityOf('items/rare-ring.txt').option).toBe('nonunique')
-    expect(rarityOf('items/magic-flask.txt').option).toBe('nonunique')
+    expect(opened(fixture('items/magic-flask.txt')).active).toBe('nonunique')
   })
 })
 

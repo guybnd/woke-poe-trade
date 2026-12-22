@@ -1,6 +1,6 @@
 import type { ItemFilters } from './interfaces'
 import { ParsedItem, ItemCategory, ItemRarity, type SocketColours } from '@/parser'
-import { MAGIC_ONLY_OR_UNIQUE_ITEM, CONSUMABLE_CRAFTABLE_ITEM, JEWELLERY, WEAPON, ARMOUR } from '@/parser/meta'
+import { MAGIC_ONLY_OR_UNIQUE_ITEM, CONSUMABLE_CRAFTABLE_ITEM, JEWELLERY, WEAPON, ARMOUR, HEIST_EQUIPMENT } from '@/parser/meta'
 import { getPropQuality } from '@/parser/calc-q20'
 import { tradeTag } from '../trade/common'
 import { ModifierType, ModifierMechanic } from '@/parser/modifiers'
@@ -408,7 +408,7 @@ export function createFilters (
     filters.rarity = { value: 'unique', disabled: false }
   }
 
-  // woke: gear always gets the rarity chip (Any / Magic / Rare), to hunt magic bases.
+  // woke: gear and rolled items always get the rarity chip (Any / Normal / Magic / Rare).
   if (!filters.rarity && hasRarityChip(item)) {
     filters.rarity = { value: 'nonunique', disabled: false }
   }
@@ -666,16 +666,31 @@ function ceilToBracket (value: number, brackets: readonly number[]) {
   return prev
 }
 
-// woke: gear that gets the rarity chip (Any / Normal / Magic / Rare, RarityChip.vue).
-const RARITY_CHIP_ITEM = new Set<ItemCategory>([
+// woke: items that get the rarity chip (Any / Normal / Magic / Rare, RarityChip.vue):
+// gear and jewels, and the other rolled items the trade site sorts by rarity:
+// maps, waystones, PoE 2 tablets, flasks, charms, relics (Guy, 22 Dec: "I can't
+// search a normal tablet"). Flasks, charms, relics and tinctures are never rare,
+// so their chip has no Rare step (rarityStepsFor in rarity-chip.ts).
+const RARITY_CHIP_ITEM = new Set<string>([
   ...ARMOUR,
   ...WEAPON,
   ...JEWELLERY,
+  ...HEIST_EQUIPMENT,
+  ...MAGIC_ONLY_OR_UNIQUE_ITEM,
   ItemCategory.Quiver,
   ItemCategory.Jewel,
   ItemCategory.AbyssJewel,
-  ItemCategory.ClusterJewel
+  ItemCategory.ClusterJewel,
+  ItemCategory.Map,
+  ItemCategory.Chart,
+  ItemCategory.Idol,
+  ItemCategory.HeistContract,
+  ItemCategory.HeistBlueprint,
+  // PoE 2's data names tablets' class its own way (create-stat-filters.ts POE2_TABLET).
+  'TowerAugment'
 ])
+// A Voidstone carries no rolled mods to search by.
+RARITY_CHIP_ITEM.delete(ItemCategory.Voidstone)
 
 export function hasRarityChip (item: ParsedItem): boolean {
   return item.category != null && RARITY_CHIP_ITEM.has(item.category) && (

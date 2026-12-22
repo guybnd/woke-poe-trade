@@ -11271,7 +11271,7 @@
       "type_filters": {
        "filters": {
         "rarity": {
-         "option": "nonunique"
+         "option": "magic"
         }
        }
       },
@@ -11290,6 +11290,85 @@
       }
      },
      "type": "Expedition Tablet"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "TabletNormal.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Irradiated Tablet",
+   "refName": "Irradiated Tablet",
+   "tradeTag": null
+  },
+  "category": "TowerAugment",
+  "rarity": "Normal",
+  "itemLevel": 65,
+  "mapTier": null,
+  "mods": [
+   {
+    "ref": "Adds Irradiated to a Map \n# use remaining",
+    "type": "implicit",
+    "trade": {
+     "implicit": [
+      "implicit.stat_4041853756"
+     ]
+    },
+    "values": [
+     10
+    ]
+   }
+  ],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": [
+        {
+         "id": "implicit.stat_4041853756",
+         "value": {
+          "min": 10
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "normal"
+        },
+        "ilvl": {
+         "min": 65
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      }
+     },
+     "type": "Irradiated Tablet"
     },
     "sort": {
      "price": "asc"

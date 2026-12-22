@@ -146,3 +146,60 @@ test('PoE 2 white base: opens on Normal, one white listed offers any rarity', as
   await expect.poll(() => trade.searches.length).toBe(before + 1)
   expect(rarity()).toBe('nonunique')
 })
+
+// Guy, 22 Dec: "searching tablets, I can't search a normal rarity". Tablets,
+// waystones, charms, relics, flasks and maps get the chip too.
+test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, Any', async ({ overlay }) => {
+  const trade = await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }, { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }] })
+  await overlay.boot()
+  await overlay.copyItem(poe2Item('TabletNormal'))
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-rarity-chip]')
+  const rarity = () => trade.searches.at(-1)?.body.query.filters.type_filters?.filters.rarity?.option
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await expect(chip).toHaveAttribute('title', /Click to change: Any, Normal, Magic, Rare\./)
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  if (!trade.searches.length) await search.click()
+  await expect.poll(rarity).toBe('normal')
+  await overlay.snap('poe2 normal tablet rarity chip')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Magic')
+  const before = trade.searches.length
+  await search.click()
+  await expect.poll(() => trade.searches.length).toBe(before + 1)
+  expect(rarity()).toBe('magic')
+})
+
+test('PoE 2 charm: the chip skips Rare (charms are never rare)', async ({ overlay }) => {
+  await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }] })
+  await overlay.boot()
+  await overlay.copyItem(poe2Item('CharmQuality'))
+  const chip = overlay.widget('price-check').locator('[data-rarity-chip]')
+  await expect(chip.locator('span.shown')).toHaveText('Any')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Magic')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Any')
+})
+
+test('PoE 1 rare map: the chip is there and searches Normal', async ({ overlay }) => {
+  await fakeTrade(overlay.page)
+  const searches: any[] = []
+  overlay.page.on('request', (req) => {
+    if (req.url().includes('/api/trade/search/')) searches.push(req.postDataJSON())
+  })
+  await overlay.boot()
+  await overlay.copyItem('items/map-rare-t16.txt')
+  const panel = overlay.widget('price-check')
+  const chip = panel.locator('[data-rarity-chip]')
+  await expect(chip.locator('span.shown')).toHaveText('Any')
+  await chip.click()
+  await expect(chip.locator('span.shown')).toHaveText('Normal')
+  await overlay.snap('poe1 map rarity chip')
+  const before = searches.length
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect.poll(() => searches.length).toBeGreaterThan(before)
+  expect(searches.at(-1)?.query.filters.type_filters?.filters.rarity?.option).toBe('normal')
+})
