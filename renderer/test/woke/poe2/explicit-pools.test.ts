@@ -99,6 +99,9 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
     for (const h of [3032590688, 789117908, 770672621, 1379411836]) expect(pool.has(h), String(h)).toBe(true)
     for (const id of FILE.kinds.Body_Armours_str_dex_int.ids) expect(pool.has(id)).toBe(true)
     expect(explicitPool(FILE, { ...item, rawText: item.rawText.replace('Ring Modifiers', 'Soul Modifiers') })).toBeUndefined()
+    // A warping rune's pool line keeps the base's own pool.
+    const rune = parseItem(fixture('poe2/ArmourHighValueRareItem.txt'))
+    expect(explicitPool(FILE, { ...rune, rawText: `${rune.rawText}\n--------\nCan roll Soul modifiers (rune)` })).toEqual(explicitPool(FILE, rune))
   })
 })
 

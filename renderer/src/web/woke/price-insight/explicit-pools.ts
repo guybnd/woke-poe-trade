@@ -49,4 +49,6 @@ export function explicitPool (file: ExplicitPoolsFile, item: AugmentItem | ItemC
   return new Set(fit.flatMap(k => k.ids))
 }
 
-const CAN_ROLL = /^Can roll (.+?) Modifiers\b/gim
+// Case matters: a warping rune's "Can roll Soul modifiers (rune)" is a rune
+// pool, already in every kind's pool.
+const CAN_ROLL = /^Can roll (.+?) Modifiers\b/gm
