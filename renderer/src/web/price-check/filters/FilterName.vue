@@ -597,7 +597,7 @@ export default defineComponent({
   height: auto;
   min-height: calc(17px * var(--w-text-scale, 1));
   justify-content: space-between;
-  font-size: calc(11px * var(--w-text-scale, 1));
+  font-size: calc(12px * var(--w-text-scale, 1));
 }
 #price-window .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
 #price-window .filter-name-tiles input,
