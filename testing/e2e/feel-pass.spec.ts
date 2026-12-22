@@ -108,11 +108,23 @@ test('tool tabs: the page slides in from the tab\'s side, the lit bar glides, an
 
   // Back to Maps: the window opens the tab at the height Maps had.
   const kept = await overlay.page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('woke.panel-heights') ?? '{}') as Record<string, number>).find(([k]) => /\|maps(\/|$)/.test(k))?.[1])
+  // Every min-height the window is given, as it's set: the hold lasts only
+  // until the tab has filled (a few hundred ms), which a slow runner can take
+  // to read back after the click.
+  const surface = panel.locator('[data-w-panel]').first()
+  await surface.evaluate((el) => {
+    const w = window as unknown as { __holds: string[] }
+    w.__holds = []
+    new MutationObserver(() => {
+      const v = (el as HTMLElement).style.minHeight
+      if (w.__holds[w.__holds.length - 1] !== v) w.__holds.push(v)
+    }).observe(el, { attributes: true, attributeFilter: ['style'] })
+  })
   await maps.click()
-  const held = await panel.locator('[data-w-panel]').first().evaluate(el => (el as HTMLElement).style.minHeight)
-  expect(held).toBe(`${kept}px`)
+  const holds = () => overlay.page.evaluate(() => (window as unknown as { __holds: string[] }).__holds)
+  await expect.poll(holds).toContain(`${kept}px`)
   // And lets go once the tab has filled.
-  await expect.poll(() => panel.locator('[data-w-panel]').first().evaluate(el => (el as HTMLElement).style.minHeight), { timeout: 4000 }).toBe('')
+  await expect.poll(() => surface.evaluate(el => (el as HTMLElement).style.minHeight), { timeout: 4000 }).toBe('')
 })
 
 test('a fold glides open', async ({ overlay }) => {
