@@ -267,10 +267,19 @@ function Start-Dev {
   # without touching hotkeys. Branches older than this script ignore it.
   # WOKE_DEV_BRANCH: shown in the tray tooltip.
   # WOKE_DEV_SAVE_CONFIG: save settings to the real config, as the packaged build does.
-  # WOKE_DEV_EXTRA_ARGS: extra Chromium switches for a one-off experiment (unset normally).
-  # Space-separated, no quotes or spaces inside a switch. Read from the calling
-  # shell only: the master follower's restarts start without it.
-  $extraArgs = if ($env:WOKE_DEV_EXTRA_ARGS) { " $($env:WOKE_DEV_EXTRA_ARGS)" } else { '' }
+  # WOKE_DEV_EXTRA_ARGS: extra Chromium switches for an experiment (unset normally).
+  # Space-separated, no quotes or spaces inside a switch. A value given is kept in
+  # $State\extra-args.txt, so later starts (the master follower's too, which
+  # start without it) keep the same switches. WOKE_DEV_EXTRA_ARGS=none clears it.
+  $extraFile = Join-Path $State 'extra-args.txt'
+  # Trimmed: cmd's `set X=none && ...` leaves a trailing space.
+  $given = "$env:WOKE_DEV_EXTRA_ARGS".Trim()
+  if ($given -eq 'none') { Remove-Item $extraFile -Force -ErrorAction SilentlyContinue }
+  elseif ($given) { Set-Content $extraFile $given }
+  # "$(...)": an emptied file reads as nothing, not a crash.
+  $extra = if (Test-Path $extraFile) { ("$(Get-Content $extraFile -Raw)" -replace '\s+', ' ').Trim() } else { '' }
+  if ($extra) { Write-Host "woke-dev: extra Chromium switches: $extra (WOKE_DEV_EXTRA_ARGS=none clears them)" }
+  $extraArgs = if ($extra) { " $extra" } else { '' }
   $branch = Git rev-parse --abbrev-ref HEAD
   $mainCmd = "cmd.exe /s /c `"set `"WOKE_ELECTRON_ARGS=--remote-debugging-port=$DebugPort$extraArgs`" && set `"WOKE_DEV_BRANCH=$branch`" && set `"WOKE_DEV_SAVE_CONFIG=1`" && `"$node`" build\script.mjs > `"$State\main.log`" 2>&1`""
   Set-Content (Join-Path $State 'main.pid') (Start-Detached $mainCmd (Join-Path $Repo 'main'))
