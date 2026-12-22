@@ -577,6 +577,10 @@ export default defineComponent({
       if (button && !button.hasAttribute('data-price-title-text')) return
       e.preventDefault()
 
+      // The whole check moves: the window and the cards beside it (Uniques on
+      // this base, related cards). Shifting only the window left those behind
+      // until the drop, where they jumped to it (Guy, 22 Dec: not fully smooth).
+      const piece = pieceEl.value ?? el
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
       let dragged = false
@@ -593,7 +597,7 @@ export default defineComponent({
         const c = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
         const screen = screenSize()
         moved = movedPosition(startPos, rect, c.dx, c.dy, screen)
-        el!.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
+        piece.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -606,7 +610,7 @@ export default defineComponent({
         place()
         props.config.wokeWindow = moved
         // The new spot is drawn on the same frame the shift goes.
-        el.style.removeProperty('translate')
+        piece.style.removeProperty('translate')
         swallowNextClick()
       })
     }
