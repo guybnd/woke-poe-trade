@@ -536,6 +536,9 @@
    "renderer/public/data/poe2/waystone-mods.json"
   ],
   "draw-mode.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/woke/ui/draw-mode.ts",
    "renderer/src/web/woke/ui/motion.ts"
