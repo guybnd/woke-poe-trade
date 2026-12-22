@@ -228,11 +228,23 @@ test('PoE 2: Esc takes the marks down at once; a panel still open shows them aga
   await overlay.pressHotkey('Ctrl + Alt + Q')
   const power = overlay.page.locator('[data-testid="runeshape-marks"] [data-rune="power"]')
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
-  // Watched every frame: the gap before the panel (still on screen here) is
-  // read again is short.
-  const gone = overlay.page.waitForFunction(() => document.querySelectorAll('[data-testid="runeshape-marks"] [data-rune="power"]').length === 0, null, { polling: 'raf', timeout: 5000 })
+  // The gap before the panel (still on screen here) is read again is short, so
+  // the page watches every change to the marks, set up before Esc is pressed.
+  // (A poll started alongside the key could miss the whole gap when the page
+  // was slow to set it up.)
+  await overlay.page.evaluate(() => {
+    const w = window as unknown as { __marksGone?: Promise<void> }
+    const left = () => document.querySelectorAll('[data-testid="runeshape-marks"] [data-rune="power"]').length
+    w.__marksGone = new Promise<void>(resolve => {
+      const watch = new MutationObserver(() => { if (left() === 0) { watch.disconnect(); resolve() } })
+      watch.observe(document.body, { childList: true, subtree: true })
+    })
+  })
   overlay.app.pressKey('Escape')
-  await gone
+  await overlay.page.evaluate(() => Promise.race([
+    (window as unknown as { __marksGone?: Promise<void> }).__marksGone ?? Promise.reject(new Error('the page lost its watch on the marks')),
+    new Promise((_resolve, reject) => setTimeout(() => reject(new Error('the marks were still up 5 s after Esc')), 5000))
+  ]))
   await expect(power.first()).toBeVisible({ timeout: 10_000 })
   // A left click in the game: it looks again soon, and keeps watching.
   overlay.app.pressMouse(1400, 900, 1)

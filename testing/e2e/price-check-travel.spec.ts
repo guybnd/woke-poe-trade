@@ -124,6 +124,9 @@ test('with no count column, the slid-out door leaves the Corrupted tag clear', a
   const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').filter({ hasText: 'Corrupted' })
   await expect(row).toHaveCount(1)
   await expect(panel.locator('.w-pc-count-n')).toHaveCount(0)
+  // The rows have fallen into place (they rise 4px as they arrive): measured
+  // mid-fall, the tag's resting spot reads as a move.
+  await overlay.motionDone()
   const tag = row.locator('.w-pc-tag')
   const before = await tag.boundingBox()
   await row.locator('.w-pc-price').hover()
