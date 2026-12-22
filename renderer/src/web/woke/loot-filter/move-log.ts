@@ -140,6 +140,7 @@ export function useMoveLog (collection: () => string, request: Request) {
     if (!moves.length) return Promise.resolve()
     return run(async () => {
       await loadIndex()
+      const before = Object.keys(index.value?.leagues[league] ?? {})
       const byDay = new Map<string, LoggedMove[]>()
       for (const m of moves) {
         const day = dayOf(m.at)
@@ -158,6 +159,21 @@ export function useMoveLog (collection: () => string, request: Request) {
         index.value = withDay(index.value ?? { v: 1, leagues: {} }, league, day, countOf(d[league]))
       }
       await request('doc-put', { collection: collection(), key: MOVE_LOG_KEY, value: index.value })
+      // Days past LOG_DAYS (Guy picked Fix, 22 Dec): this league's moves leave
+      // that day's file, and a file no league lists any more is deleted.
+      const kept = index.value?.leagues[league] ?? {}
+      for (const day of before.filter(d => !(d in kept))) {
+        const id = `${collection()}|${day}`
+        const listed = Object.values(index.value?.leagues ?? {}).some(l => day in l)
+        if (!listed) {
+          days.delete(id)
+          await request('doc-delete', { collection: collection(), key: dayKey(day) })
+          continue
+        }
+        const d = Object.fromEntries(Object.entries(await readDay(day)).filter(([l]) => l !== league))
+        days.set(id, d)
+        await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
+      }
     }).catch(() => {})
   }
 
