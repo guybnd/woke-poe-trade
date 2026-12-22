@@ -259,6 +259,33 @@ async function reviewMoves (overlay: Overlay, label: string) {
   // The Keeps undone above left nothing in the log.
   await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you kept it' })).toHaveCount(0)
   await overlay.snap(`${label} price updates tab, recent moves`)
+  // Guy 22 Dec: biggest step first, column headers sort (a second click turns
+  // it round), a ✓ applies one now, Apply all now applies the rest, Undo.
+  const soonRows = page.locator('[data-price-soon-row]')
+  const n = await soonRows.count()
+  expect(n).toBeGreaterThan(1)
+  const names = async () => soonRows.evaluateAll(els => els.map(e => e.getAttribute('data-price-soon-name') ?? ''))
+  await page.locator('[data-price-soon-sort="name"]').click()
+  const az = await names()
+  expect(az).toEqual([...az].sort((x, y) => x.localeCompare(y)))
+  await page.locator('[data-price-soon-sort="name"]').click()
+  expect(await names()).toEqual([...az].reverse())
+  await page.locator('[data-price-soon-sort="step"]').click()
+  await expect(page.locator('[data-price-row-week]').first()).toBeVisible()
+  const first = (await names())[0]
+  await soonRows.first().locator('[data-price-soon-apply]').click()
+  await expect(soonRows).toHaveCount(n - 1)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: first }).filter({ hasText: 'you applied' })).toHaveCount(1)
+  await page.locator('[data-price-soon-undo]').click()
+  await expect(soonRows).toHaveCount(n)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(0)
+  // Apply all leaves prices that need a second look for one-by-one.
+  const doubts = await page.locator('[data-price-soon-row][data-price-soon-doubt]').count()
+  if (doubts < n) await page.locator('[data-price-soon-apply-all]').click()
+  else await expect(page.locator('[data-price-soon-apply-all]')).toHaveCount(0)
+  await expect(soonRows).toHaveCount(doubts)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(n - doubts)
+  await overlay.snap(`${label} price updates tab, applied now`)
 }
 
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {

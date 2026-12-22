@@ -146,13 +146,22 @@
         <span>Moving soon</span>
         <span :class="$style.count">{{ soon.length }}</span>
         <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+        <span class="grow" />
+        <button v-if="canUndoSoon" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply now (Ctrl + Z)" data-price-soon-undo @click.stop="undo" @keydown.stop><i class="fas fa-undo" /> Undo</button>
+        <button v-if="soonSure.length" type="button" :class="$style.foldBtn" class="w-focusable" :title="soonSure.length < soon.length ? 'Move these now; second-look prices stay for one by one' : 'Move every item here to today\'s price now'" data-price-soon-apply-all @click.stop="applySoon(soonSure)" @keydown.stop>Apply all {{ soonSure.length }} now</button>
       </div>
       <template v-if="isOpen('soon')">
-        <div v-for="m in soon" :key="m.key" :class="$style.logRow" data-price-soon-row>
+        <div :class="[$style.logRow, $style.colHead]" class="text-xs" data-price-soon-head>
+          <template v-for="c in SOON_COLS" :key="c.key"><span v-if="c.key === 'when'" class="w-dim">7 days</span><button type="button" class="w-focusable" :class="[$style.colBtn, $style[c.align]]" :title="`Sort by ${c.label.toLowerCase()}; click again to turn it round`" :aria-sort="sortBy.key !== c.key ? 'none' : (c.key === 'name' || c.key === 'when') !== sortBy.back ? 'ascending' : 'descending'" :data-price-soon-sort="c.key" @click="sortOn(c.key)">{{ c.label }} <i v-if="sortIcon(c.key)" class="fas" :class="sortIcon(c.key)" /></button></template>
+          <span />
+        </div>
+        <div v-for="m in soon" :key="m.key" :class="$style.logRow" data-price-soon-row :data-price-soon-name="m.name" :data-price-soon-doubt="m.doubt ? '' : undefined">
           <WItemRow :item="soonTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': m.item?.type === 'uniques' }">{{ m.name }}</span></WItemRow>
           <span :class="$style.steps"><StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /><span class="w-faint">→</span><StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.ref)" /> <span class="w-faint">→</span> <WPriceText :class="m.to > m.from ? $style.up : $style.down" :text="priceText(m.live)" /></span>
+          <svg v-if="rowWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.name}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(rowWeek(m), 200, 18)" fill="none" :stroke="weekUp(rowWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
           <span class="text-xs w-num" :class="$style.soonAt" :title="`Moves ${untilText(m.at)} if poe.ninja's price stays past the step's line${m.doubt ? ' (3 days: few listings or a 10x rise)' : ''}`">{{ inText(m.at) }}</span>
+          <button type="button" class="w-icon-btn" :class="$style.apply" :title="`Move ${m.name} to ${stepName(m.to)} now`" :aria-label="`Apply ${m.name} now`" data-price-soon-apply @click="applySoon([m])"><i class="fas fa-check" /></button>
         </div>
       </template>
     </template>
@@ -180,6 +189,7 @@
             <template v-else><span class="w-faint">→</span><StepTag :step="m.t" :cat="m.c" :c="config.presets.currency" /></template>
           </span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.a)" /> <span class="w-faint">→</span> <WPriceText :class="m.t > m.f ? $style.up : $style.down" :text="priceText(m.b)" /></span>
+          <svg v-if="logWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.n}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(logWeek(m), 200, 18)" fill="none" :stroke="weekUp(logWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
           <span class="text-xs" :class="[$style.who, { [$style.whoYou]: m.w !== 'auto' }]" :title="timeText(m.at)" data-price-log-who>{{ WHO[m.w] }}</span>
         </div>
       </template>
@@ -285,7 +295,27 @@ const groups = computed(() => {
 const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true, soon: true })
 
 // Moving soon: what moves next first.
-const soon = computed(() => [...props.store.priceSoon.value].sort((a, b) => a.at - b.at || b.live - a.live))
+// Biggest step first (Tink down to Hidden, the higher of the two ends), then by price (Guy 2026-12-22).
+const bigFirst = (a: { from: number, to: number, live: number }, b: { from: number, to: number, live: number }) => Math.max(b.from, b.to) - Math.max(a.from, a.to) || b.live - a.live
+// Column headers sort the list; a second click on the same one turns it round.
+type SortKey = 'step' | 'name' | 'price' | 'when'
+const SORTS: Record<SortKey, (a: StepMove, b: StepMove) => number> = {
+  step: bigFirst,
+  name: (a, b) => a.name.localeCompare(b.name),
+  price: (a, b) => b.live - a.live,
+  when: (a, b) => a.at - b.at
+}
+const sortBy = ref<{ key: SortKey, back: boolean }>({ key: 'step', back: false })
+const SOON_COLS: Array<{ key: SortKey, label: string, align: 'left' | 'mid' | 'right' }> = [
+  { key: 'name', label: 'Item', align: 'left' }, { key: 'step', label: 'Step', align: 'mid' }, { key: 'price', label: 'Price', align: 'right' }, { key: 'when', label: 'Moves', align: 'right' }
+]
+function sortOn (key: SortKey) { sortBy.value = { key, back: sortBy.value.key === key ? !sortBy.value.back : false } }
+const sortIcon = (key: SortKey) => sortBy.value.key !== key ? '' : sortBy.value.back ? 'fa-caret-up' : 'fa-caret-down'
+const soon = computed(() => {
+  const by = SORTS[sortBy.value.key]
+  const list = [...props.store.priceSoon.value].sort((a, b) => by(a, b) || bigFirst(a, b))
+  return sortBy.value.back ? list.reverse() : list
+})
 const soonTips = computed(() => {
   const breakdown = props.store.prices.breakdown.value
   const min = props.config.safetyNet.minChaos
@@ -363,7 +393,14 @@ function answer (list: readonly PriceReview[], how: ReviewAnswer) {
   picks.forget([...list])
   props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), how)
 }
+// Moving soon, applied before its price has held (Guy 2026-12-22).
+function applySoon (list: readonly StepMove[]) {
+  if (list.length) props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), 'apply', true)
+}
+// Apply all leaves out prices that need a second look, as Review does.
+const soonSure = computed(() => soon.value.filter(m => !m.doubt))
 const canUndo = computed(() => props.store.canUndoPrices.value)
+const canUndoSoon = computed(() => props.store.canUndoSoon.value)
 function undo () { props.store.undoPrices() }
 
 // A row's menu: its own answers, and with two or more ticked, the same for
@@ -457,6 +494,15 @@ function weekTitle (m: PriceReview) {
 const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length - 1] >= w[0] }
 // The week runs against the move (risen since your filter saved it, but
 // falling this week, or the other way): drawn amber, and the hover says so.
+// Layout B (Guy's pick, 22 Dec): each Moving soon and log row draws poe.ninja's
+// 7 days in the room between its price and its time.
+const rowWeek = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview).week
+// A log row's item, when the tab still lists it (a unique base needs it to
+// find its line); otherwise no line, rather than a guess by name.
+const listedItems = computed(() => new Map([...props.store.priceReview.value, ...props.store.priceSoon.value].map(m => [m.key, m.item])))
+const NO_WEEK: number[] = []
+const logWeek = (m: LoggedMove) => { const item = listedItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
+const weekUp = (w: readonly number[]) => w[w.length - 1] >= w[0]
 const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
@@ -837,9 +883,16 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   color: var(--w-gold);
 }
 /* A logged or coming move: name, step labels, old → new, who or when. */
+.wide { width: 100%; height: calc(16px * var(--w-text-scale, 1)); }
+.colHead { min-height: calc(22px * var(--w-text-scale, 1)); color: var(--w-text-dim); }
+.colBtn { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; font: inherit; }
+.colBtn:hover { color: var(--w-accent); }
+.left { text-align: left; }
+.mid { text-align: center; }
+.right { text-align: right; }
 .logRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(150px * var(--w-text-scale, 1)) calc(150px * var(--w-text-scale, 1)) calc(76px * var(--w-text-scale, 1));
+  grid-template-columns: minmax(0, calc(300px * var(--w-text-scale, 1))) calc(150px * var(--w-text-scale, 1)) calc(150px * var(--w-text-scale, 1)) minmax(calc(48px * var(--w-text-scale, 1)), 1fr) calc(76px * var(--w-text-scale, 1)) calc(24px * var(--w-text-scale, 1));
   align-items: center;
   column-gap: 8px;
   min-height: calc(28px * var(--w-text-scale, 1));

@@ -65,6 +65,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'loot-poe2-tablet-drops-loud': 'poe2-pages',
   'loot-filter-price-review': 'price-review',
   'loot-filter-price-log': 'price-log',
+  'loot-filter-price-apply-now': 'price-review',
   'loot-poe2-levelling': 'loot-levelling',
   'loot-poe2-gear-tab': 'editor-tabs',
   'loot-offhand-chips': 'loot-levelling',
