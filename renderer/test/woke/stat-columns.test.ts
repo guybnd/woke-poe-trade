@@ -68,9 +68,18 @@ describe('which filters get a column', () => {
       filter({ option: { value: 1 } }),
       filter({ not: true }),
       filter({ roll: undefined }),
-      filter({ tradeId: ['item.heist_job_agility'] }),
-      filter({ tradeId: ['pseudo.not_a_rule'], statRef: 'not a rule' })
+      filter({ tradeId: ['item.heist_job_agility'] })
     ])).toEqual([])
+  })
+
+  // A pseudo with no rule here gets a column too (Guy, 22 Dec: every searched mod
+  // shows): it reads the trade site's own total in the listing's pseudo lines.
+  it('a pseudo with no rule reads the listing\'s pseudo line', async () => {
+    await loadGameData()
+    const column = onlyColumn(filter({ tradeId: ['pseudo.pseudo_number_of_crafted_mods'], statRef: '# Crafted Modifiers' }))
+    expect(listingStatValue({ pseudoMods: ['2 Crafted Modifiers'] } as ListingItem, column, HELMET)).toBe(2)
+    expect(listingStatValue({ pseudoMods: [{ description: '1 Crafted Modifiers', hash: 'stat.pseudo.pseudo_number_of_crafted_mods' }] } as ListingItem, column, HELMET)).toBe(1)
+    expect(listingStatValue({ explicitMods: ['+10 to maximum Life'] } as ListingItem, column, HELMET)).toBeNull()
   })
 
   it('skips a value every listing has to equal', () => {

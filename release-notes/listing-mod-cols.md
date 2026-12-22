@@ -1,0 +1,1 @@
+- Price check: mods you add under "Add a mod to search for" now get their own column in the listings, with each listing's number (a dash in Yours when your item hasn't got the mod). Socketed rune rows, pseudo totals and weapon attack speed (local, not global) now read the right number too, in both games.

@@ -135,7 +135,7 @@
             <td v-if="showSockets && showColours" class="px-2 w-pc-sockets" :title="`Your sockets: ${item.sockets?.linked ? item.sockets.linked + 'L' : ''}`"><span class="w-pc-sdots"><i v-for="(d, i) of ownSocketDots(item.sockets?.layout)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
             <td v-else-if="showSockets" class="px-2 w-pc-sockets" :class="item.sockets?.linked === 6 ? 'l6' : ''">{{ item.sockets?.linked ? `${item.sockets.linked}L` : '' }}</td>
             <td v-if="showRunes" class="px-2 w-pc-sockets" :title="`Your item: ${item.runeSockets ?? 0} augment sockets`">{{ item.runeSockets ? `${item.runeSockets}S` : '' }}</td>
-            <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat">{{ col.yours }}</td>
+            <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="{ 'w-dim': col.yours == null }" :title="col.yours == null ? 'Your item hasn\'t got this mod' : undefined">{{ col.yours ?? '–' }}</td>
             <td v-if="hiddenColumns.length" />
             <td v-if="showSeller" />
             <td />
@@ -350,7 +350,7 @@ import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
-import { pickStatColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
+import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
 import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, currencyCoins, currencySteps, currencyWhat, type CurrencyView } from '@/web/woke/price-insight/price-currency'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
@@ -711,7 +711,8 @@ export default defineComponent({
     }, { immediate: true })
 
     // A newly ticked stat that filters here gets its column too.
-    const allColumns = computed(() => pickStatColumns(props.narrow?.stats ?? props.stats))
+    // Mods added under the stats get theirs after the item's own (pickAddedColumns).
+    const allColumns = computed(() => pickAllColumns(props.narrow?.stats ?? props.stats, props.filters, props.item))
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
