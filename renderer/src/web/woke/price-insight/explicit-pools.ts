@@ -6,7 +6,7 @@
 // Uniques keep the plain order: their mods are their own.
 // PoE 1 has no file: the list is unchanged there.
 import type { ItemCategory } from '@/parser'
-import { dataFileUrl } from '@/web/woke/app/live-data'
+import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { augmentClass, baseTags, type AugmentItem } from './augment-runes'
 
 export interface ExplicitPoolsFile {
@@ -18,6 +18,8 @@ let loading: Promise<ExplicitPoolsFile> | null = null
 export const loadExplicitPools = () => (loading ??= fetch(dataFileUrl('poe2/explicit-pools.json'))
   .then(r => { if (!r.ok) throw new Error(`explicit-pools.json: ${r.status}`); return r.json() as Promise<ExplicitPoolsFile> })
   .catch(e => { loading = null; throw e }))
+// New data downloaded: read the file again next time.
+onSharedDataChange(() => { loading = null })
 
 /**
  * The trade stat numbers this item's prefixes and suffixes can carry, or

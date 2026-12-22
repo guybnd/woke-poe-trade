@@ -99,6 +99,7 @@ const kindsOf = (e: AddEntry, off: ReadonlySet<string> | undefined) => (Object.k
 // (explicit-pools.ts). An explicit or fractured line with none of them goes
 // last, marked unusual: never hidden, as the pool can miss a source.
 const POOLED: ReadonlyArray<AddedModKind> = ['explicit', 'fractured']
+const UNUSUAL_SHOWN = 3
 export function isUnusual (e: AddEntry, kind: AddedModKind, pool: ReadonlySet<number> | undefined): boolean {
   if (!pool || !POOLED.includes(kind)) return false
   const ids = e.ids[kind]
@@ -133,7 +134,8 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   const out: AddHit[] = byName.slice(0, limit)
   const last: AddHit[] = []
   for (const { e } of hits) {
-    if (out.length >= limit) break
+    // Enough of both: the usual lines fill the list, a few unusual ones keep their place.
+    if (out.length >= limit && last.length >= UNUSUAL_SHOWN) break
     const own = kindsOf(e, off)
     const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => own.includes(k)) : [filter]
     for (const kind of kinds) {
@@ -141,7 +143,10 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
       else if (out.length < limit) out.push({ entry: e, kind })
     }
   }
-  return [...out, ...last].slice(0, limit)
+  // The unusual lines keep up to UNUSUAL_SHOWN rows at the end, so a long
+  // list of usual ones never pushes every one of them out.
+  const keep = Math.min(last.length, UNUSUAL_SHOWN)
+  return [...out.slice(0, Math.max(byName.length, limit - keep)), ...last].slice(0, limit)
 }
 
 function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly RuneLine[]): AddHit[] {

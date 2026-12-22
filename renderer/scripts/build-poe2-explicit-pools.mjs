@@ -27,17 +27,18 @@ const OUT = join(RENDERER, 'public/data/poe2/explicit-pools.json')
 export function buildExplicitPools (raw) {
   const built = buildPoe2ModTiers(raw)
   // Every game stat id to the hash of the description that words it.
+  // A stat worded alone and in a group has both hashes: either can be the line's.
   const hashOf = new Map()
-  for (const e of raw.stat_translations) for (const id of e.ids) if (!hashOf.has(id)) hashOf.set(id, statHash(e.ids))
+  for (const e of raw.stat_translations) for (const id of e.ids) (hashOf.get(id) ?? hashOf.set(id, []).get(id)).push(statHash(e.ids))
   const kinds = {}
   let unworded = 0
   for (const [kind, modIds] of Object.entries(built.modIds)) {
     const hashes = new Set()
     for (const id of modIds) {
       for (const s of raw.mods[id]?.stats ?? []) {
-        const h = hashOf.get(s.id)
-        if (h == null) unworded++
-        else hashes.add(h)
+        const hs = hashOf.get(s.id)
+        if (!hs) unworded++
+        else hs.forEach(h => hashes.add(h))
       }
     }
     kinds[kind] = { cls: KINDS[kind].cls, tag: KINDS[kind].tag ?? '', ids: [...hashes].sort((a, b) => a - b) }

@@ -17,7 +17,7 @@
           @click="pickKind(k.kind)">{{ k.label }}</button>
       </div>
       <template v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref + '|' + (h.rune ? h.rune.rune : '')">
-      <div v-if="h.unusual && !results[i - 1]?.unusual" class="w-add-sep" data-add-unusual
+      <div v-if="h.unusual && !results[i - 1]?.unusual" class="w-add-sep" role="presentation" data-add-unusual
         title="Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them.">Not usually on this item</div>
       <div role="option" :aria-selected="i === sel"
         class="w-add-opt" :class="[`w-poe-k-${h.kind}`, { sel: i === sel }]"
@@ -80,7 +80,7 @@ const pool = computed(() => (poe2Gear.value && pools.value) ? explicitPool(pools
 const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value, off.value))
 const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
 const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value, pool.value) : [])
-watch([query, kind], () => { sel.value = 0 })
+watch([query, kind, pool], () => { sel.value = 0 })
 
 function kindOf (k: AddFilter) {
   return CHIPS.value.find(x => x.kind === k)!

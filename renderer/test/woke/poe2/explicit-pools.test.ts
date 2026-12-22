@@ -64,6 +64,14 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
     expect(ordered.find(h => h.entry.ref === 'Adds # to # Fire Damage')?.unusual).toBe(true)
   })
 
+  it('a long usual list keeps a few unusual rows at the end of the 12', () => {
+    const pool = explicitPool(FILE, ItemCategory.Helmet)
+    const hits = searchAddIndex(index, 'increased', 'explicit', 12, [], undefined, pool)
+    expect(hits).toHaveLength(12)
+    expect(hits.filter(h => h.unusual)).toHaveLength(3)
+    expect(hits.slice(-3).every(h => h.unusual)).toBe(true)
+  })
+
   it('with every kind, a mod\'s pseudo row stays in place and only its explicit row moves', () => {
     const pool = explicitPool(FILE, parseItem(fixture('poe2/ArmourHighValueRareItem.txt')))
     const hits = searchAddIndex(index, 'maximum mana', 'all', 50, [], undefined, pool)

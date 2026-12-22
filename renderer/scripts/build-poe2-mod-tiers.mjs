@@ -359,6 +359,8 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     // the game's table; each gets its own list.
     const fromTable = (named) => {
       const seen = new Set()
+      // An essence worded by another mod (display) is searched by that mod's line.
+      for (const e of raw.essences) if (e.display && raw.mods[e.display] && named.test(e.essence) && (def.classIds ?? [def.cls]).some(c => e.classes.includes(c))) displayIds.push(e.display)
       return raw.essences
         .filter(e => (def.classIds ?? [def.cls]).some(c => e.classes.includes(c)) && raw.mods[e.mod] && named.test(e.essence))
         // An essence whose outcomes sit on both sides (Essence of the Abyss:
@@ -368,12 +370,13 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
           .map(id => row(raw.mods[id], e.essence, e.text ?? lines(raw.mods[id], raw.mods[e.display] ?? raw.mods[id]))))
         .filter(r => r && !seen.has(`${r[0]}|${r[4]}|${r[3]}`) && seen.add(`${r[0]}|${r[4]}|${r[3]}`))
     }
+    const displayIds = []
     const essence = fromTable(ESSENCE)
     const alloy = fromTable(ALLOY)
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
     const pools = []
-    const poolIds = []
+    const poolIds = [...displayIds]
     for (const [tag, p] of Object.entries(POOLS)) {
       if (!p.classes.includes(def.cls)) continue
       const own = all.filter(m => domains.has(m.domain) && affix(m) && m.spawn.some(w => w.tag === tag && w.weight > 0) && fitsDefences(m.id, def.tag)).map(m => row(m)).filter(Boolean)
