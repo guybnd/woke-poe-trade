@@ -36,7 +36,8 @@
         </div>
       </template>
     </DefineConv>
-    <WPanel v-if="open" width="66rem" max-height="72vh" :scroll="false" :min-width="576" :min-height="288">
+    <!-- Full height from the moment it opens: only the list inside changes as you type (pick C, 22 Dec). -->
+    <WPanel v-if="open" width="66rem" height="72vh" max-height="72vh" :scroll="false" :min-width="576" :min-height="288">
       <div :class="$style.root" data-search-palette @click="keepTyping" @keydown="onHotkey" @keyup="onHotkeyUp" @pointerdown="forgetHeld" @input="forgetHeld">
         <div v-if="pins.length" :class="$style.pins">
           <button v-for="(p, i) in pins" :key="key(p)" v-item-tip="p" :class="[$style.pin, { [$style.pinTop]: i === 0 && pins.length > 1 }]"
@@ -204,6 +205,7 @@ import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
 import { WPanel, WButton, WPrice, WPriceText, WDelta, WIcon, WKbd, itemRefFromName, ninjaIcon, nowMinute, toast, vItemTip, agoPhrase } from '../ui'
+import { settleRows } from '../ui/motion'
 import { NO_PRICE, formatChaos, formatPrice, freshness } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
 import { ninjaArt } from '../market/ninja-icons'
@@ -1489,6 +1491,23 @@ const sections = computed<Array<{ label: string, entries: Entry[], capped?: bool
     })
   }
   return out
+})
+
+// Rows that weren't there a moment ago fade up into place as you type (pick C, 22 Dec).
+// Rows Vue keeps stay still; a list just opened shows at once.
+const shownRows = new WeakSet<Element>()
+let settledList: HTMLElement | null = null
+watch(listEl, (list) => {
+  settledList = list
+  if (list) for (const r of list.children) shownRows.add(r)
+}, { flush: 'post' })
+watch(sections, () => {
+  nextTick(() => {
+    const list = listEl.value
+    if (!list) return
+    if (list !== settledList) { settledList = list; for (const r of list.children) shownRows.add(r); return }
+    settleRows(list.children, shownRows, { ms: 110, cap: 24, rise: 3 })
+  })
 })
 const entries = computed(() => sections.value.flatMap(s => s.entries))
 

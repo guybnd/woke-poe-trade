@@ -132,6 +132,9 @@
   --w-dur-out: 80ms;
   --w-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --w-rise: 6px;
+  /* Guy's feel picks (22 Dec): a row's hover light fades, a pressed button sinks. */
+  --w-dur-hover: 70ms;
+  --w-dur-press: 60ms;
 
   /* Game icon sizes (P18) */
   --w-icon-sm: 16px;
@@ -197,7 +200,9 @@
 
 :root[data-woke-density="compact"] { --w-row-h: calc(24px * var(--w-text-scale, 1)); --w-ctl-h: calc(24px * var(--w-text-scale, 1)); }
 @media (prefers-reduced-motion: reduce) {
-  :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-rise: 0px; }
+  :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
+  .w-toast-enter-active, .w-toast-leave-active, .w-tab-lit { transition: none !important; }
+  .w-hold-gap::after { animation: none; }
 }
 
 :root[data-woke-theme="native"] {
@@ -277,6 +282,8 @@ body {
   border-bottom: 1px solid var(--w-line-soft);
 }
 .w-row:hover { background: var(--w-accent-soft); }
+/* The hover light fades in and out (pick B, 22 Dec) instead of snapping row to row. */
+.w-row { transition: background-color var(--w-dur-hover) linear; }
 .w-row--head {
   min-height: 24px;
   font-size: var(--w-fs-xs);
@@ -317,6 +324,9 @@ body {
   flex: none;
 }
 .w-icon-btn:hover { background: var(--w-panel-3); color: var(--w-fg); }
+/* Buttons press in: a pressed one sinks 1px, like the game's (pick B, 22 Dec). */
+.w-icon-btn, .w-btn, .w-skin-btn, .w-pc-btn, #overlay-window .btn { transition: translate var(--w-dur-press) linear; }
+:is(.w-icon-btn, .w-btn, .w-skin-btn, .w-pc-btn, #overlay-window .btn):active:not(:disabled) { translate: 0 1px; }
 .w-icon-btn:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; }
 .w-icon-btn--on { color: var(--w-accent); }
 
@@ -358,6 +368,35 @@ body {
  * (about 50 layers on the loot filter editor). */
 @keyframes w-enter { from { opacity: 0; transform: translateY(var(--w-rise)); } to { opacity: 1; transform: none; } }
 .w-enter { animation: w-enter var(--w-dur-in) var(--w-ease) backwards; }
+/* Closing (pick B, 22 Dec): a window fades shut in --w-dur-out (OverlayWindow's
+ * <Transition name="w-close">). Opacity only: the widget's wrapper holds
+ * absolutely placed windows, and a transform on it would move them. */
+.w-close-leave-active { transition: opacity var(--w-dur-out) linear; pointer-events: none; }
+.w-close-leave-to { opacity: 0; }
+/* A tool window holding its last height while it fills (panel-hold.ts): faint
+ * placeholder rows where its content hasn't drawn yet. Static (no shimmer: the
+ * overlay draws without the GPU), and only after a moment, so a window that
+ * fills at once never shows them. */
+.w-hold-gap::after {
+  content: '';
+  display: block;
+  height: calc(var(--w-hold-gap, 0px) - 2px);
+  margin: 0 var(--w-pad);
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 9px, var(--w-line-soft) 9px, var(--w-line-soft) 19px, transparent 19px, transparent var(--w-row-h));
+  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent 85%);
+  pointer-events: none;
+  animation: w-hold-in 160ms linear 140ms backwards;
+}
+/* While it fills, the content is shorter than the window: no scrollbar may
+ * blink in and narrow it (rows would wrap for a moment). */
+.w-hold-gap { overflow-y: hidden !important; }
+@keyframes w-hold-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Done/undo notes (ToastRow): in from the side, out with a fade. */
+.w-toast-enter-active { transition: opacity var(--w-dur-in) var(--w-ease), translate 160ms var(--w-ease); }
+.w-toast-enter-from { opacity: 0; translate: 14px 0; }
+.w-toast-leave-active { transition: opacity 160ms linear; pointer-events: none; }
+.w-toast-leave-to { opacity: 0; }
 
 /* A value that just changed flashes once (P15). Toggle the class on update. */
 @keyframes w-flash { from { background: var(--w-accent-soft); } to { background: transparent; } }

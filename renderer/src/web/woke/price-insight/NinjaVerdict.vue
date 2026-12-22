@@ -38,7 +38,7 @@
         </template>
       </div>
       <div :class="$style.value">
-        <span :class="$style.headline" data-testid="ninja-verdict-price" @contextmenu="offerPriceMenu"><w-price-text :text="price?.main" /></span>
+        <span :class="$style.headline" data-testid="ninja-verdict-price" v-roll="price?.main" @contextmenu="offerPriceMenu"><w-price-text :text="price?.main" /></span>
         <span :class="$style.each"><template v-if="price?.each">each</template><template v-if="stack">{{ price?.each ? ' · ' : '' }}<w-price-text :text="stack" /> for your {{ have }}</template><template v-if="price?.sub"> · <w-price-text :text="price.sub" /></template></span>
       </div>
       <!-- How sure poe.ninja's price is (ninja-trust.ts, WOKEPOET-534). -->
@@ -57,6 +57,8 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+// The price rolls when it changes in place (pick C, 22 Dec).
+import { vRoll } from '../ui/motion'
 import type { ParsedItem } from '@/parser'
 import type { ItemFilters } from '@/web/price-check/filters/interfaces'
 import { usePoeninja } from '@/web/background/Prices'

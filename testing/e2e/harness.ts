@@ -415,6 +415,15 @@ export class Overlay {
     }, `/__fake/screen.png?${Date.now()}`)
   }
 
+  // Waits for the short UI motions (rows falling in, a tab page sliding) to
+  // end, before a test measures where something is. Endless ones don't count.
+  async motionDone () {
+    await this.page.waitForFunction(() => document.getAnimations().every(a => {
+      const t = a.effect?.getComputedTiming()
+      return a.playState !== 'running' || t?.iterations === Infinity
+    }), null, { polling: 'raf', timeout: 5000 })
+  }
+
   // Full-window screenshot, attached to the test report.
   async snap (name: string) {
     const body = await this.page.screenshot()

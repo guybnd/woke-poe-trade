@@ -282,6 +282,8 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
   await expect(lookBox.locator('[data-look-box-reset]')).toBeDisabled()
   await card.locator('[data-currency-card-look]').click()
   await expect(lookBox).toHaveCount(0)
+  // The card glides shut where the look box was: measure once it rests.
+  await overlay.motionDone()
   // Dragging the needle sets this item's bias, applied on release.
   const bar = card.locator('[data-currency-card-bar]')
   const box = (await bar.boundingBox())!

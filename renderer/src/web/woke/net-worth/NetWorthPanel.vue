@@ -56,7 +56,7 @@
     <div v-else v-table-keys :class="$style.body">
       <!-- H1: one summary line; the rest folds away under Details -->
       <section :class="$style.summary">
-        <span :class="$style.total" class="w-num" :aria-description="plainHelp(totalTitle)" data-net-total @mouseenter="help($event, () => totalTitle)" @mouseleave="unhelp" @pointerdown="unhelp">{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
+        <span :class="$style.total" class="w-num" :aria-description="plainHelp(totalTitle)" data-net-total v-roll="div(v.chaos + listedWorth)" @mouseenter="help($event, () => totalTitle)" @mouseleave="unhelp" @pointerdown="unhelp">{{ div(v.chaos + listedWorth) }}<Coin :chaos="!divine" /></span>
         <span class="w-num" :class="tone(sum?.sinceYesterdayDiv)" data-nw-today :aria-description="plainHelp(todayTip)" @mouseenter="help($event, () => todayTip)" @mouseleave="unhelp" @pointerdown="unhelp">
           <template v-if="sum?.sinceYesterdayDiv != null">{{ signed(sum.sinceYesterdayDiv) }}<Coin /> {{ since.label }}</template><template v-else>— today</template>
         </span>
@@ -128,7 +128,7 @@
               <CountsChip :class="$style.rateTime" data-goto-spot="inflation" />
             </div>
             <div v-if="!fold.perHour" :class="$style.tiles">
-              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big :aria-description="plainHelp(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
+              <div><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateShown.div)]" class="w-num" data-rate-big v-roll="rateShown.div != null ? signed(rateShown.div) : null" :aria-description="plainHelp(rateShown.tip)" @mouseenter="help($event, () => rateShown.tip)" @mouseleave="unhelp" @pointerdown="unhelp"><template v-if="rateShown.div != null">{{ signed(rateShown.div) }}<Coin :chaos="!divine" />/h</template><template v-else-if="rateShown.r.hubOnly">No maps</template><template v-else>—</template></b></div>
               <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rateShown.r.maps }}</b></div>
               <div title="The middle map's time: short visits barely move it"><span :class="$style.caps">Median map</span><b class="w-num">{{ rateShown.r.medianMapMs != null ? shortSpan(rateShown.r.medianMapMs) : '—' }}</b></div>
               <div :title="playedTip" data-played><span :class="$style.caps">Played</span><b class="w-num">{{ span(rateShown.r.playMs) }}</b></div>
@@ -318,6 +318,8 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { usePoeninja } from '@/web/background/Prices'
 import { WBanner, WButton, WChip, WEmpty, WKbd, WLineActs, WPanel, WSpark, WTabs, lineToast, openMenu, toast, vItemTip } from '../ui'
 import { lineTip, tipFor, tipIndex } from './tips'
+// Headline figures roll when they change (pick C, 22 Dec).
+import { vRoll } from '../ui/motion'
 import { agoPhrase, formatAmount, nowMinute, formatSigned, formatTimeOfDay, formatDuration } from '../ui/format'
 import { hostRequest } from '../shared/host'
 import { netWorthDocs } from '../shared/net-worth-docs'

@@ -1,6 +1,6 @@
 <template>
   <div @mousedown="handleMouseDown" @contextmenu="handleContextMenu">
-    <div ref="widgetEl" :class="[$style.widget, { 'opacity-75': isMoving, [$style.draggable]: moveHandles !== 'none' }]" :style="widgetPosition"
+    <div ref="widgetEl" :class="[$style.widget, { [$style.draggable]: moveHandles !== 'none' }]" :style="widgetPosition" :data-w-lifted="isMoving ? '' : undefined"
       @animationend="handleAnimationEnd">
       <slot :isEditing="isEditing" :isMoving="isMoving" />
       <div v-if="isMoving">
@@ -448,6 +448,8 @@ export default defineComponent({
             fitShift.value = { x: 0, y: 0 }
           }
           anchorAtStart = props.config.anchor
+          // Stays solid and lifts on a deeper shadow while it moves (pick B, 22 Dec).
+          el.dataset.wLifted = ''
           emit('moved')
         }
         last = ev
@@ -470,6 +472,7 @@ export default defineComponent({
             props.config.anchor.y = startY + offset.dy / window.innerHeight * 100
           }
           el.style.removeProperty('translate')
+          if (!isMoving.value) delete el.dataset.wLifted
           swallowNextClick()
         }
         clearGuides()
@@ -520,6 +523,16 @@ export default defineComponent({
 .widget {
   position: absolute;
   display: flex;
+}
+
+/* A window being moved: solid, on a deeper shadow (pick B, 22 Dec; it used to
+   turn see-through). The shadow is its own layer under the window so the
+   window's frame keeps its own. No transition: the overlay draws without the
+   GPU, and a growing shadow would redraw the whole window every frame. */
+.widget[data-w-lifted] { isolation: isolate; }
+.widget[data-w-lifted]::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: 4px; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65), 0 3px 8px rgba(0, 0, 0, 0.5);
 }
 
 .draggable :global([data-widget-drag]) {

@@ -1,0 +1,166 @@
+// Guy's feel picks (22 Dec): the price check shows in one piece, windows fade
+// shut, tab pages slide in, folds glide, Ctrl+Space keeps one size while you
+// type, tool windows hold their height while they fill, and a dragged window
+// stays solid. Both games where the screen exists in both.
+import { test, expect } from './harness'
+import type { Overlay } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+
+test.describe.configure({ mode: 'parallel' })
+
+// Every frame after the key: the price check window's height and how
+// visible it is (its own opacity times its ancestors').
+const FRAMES = () => {
+  const w = window as unknown as { __frames?: { start: () => void, stop: () => Array<{ t: number, h: number, o: number }> } }
+  let on = false
+  let log: Array<{ t: number, h: number, o: number }> = []
+  let t0 = 0
+  function tick () {
+    if (!on) return
+    const win = document.querySelector('#price-window, [data-testid="instant-ninja-card"]')
+    if (win) {
+      let o = 1
+      for (let el: Element | null = win; el; el = el.parentElement) {
+        const cs = getComputedStyle(el)
+        if (cs.display === 'none' || cs.visibility === 'hidden') { o = 0; break }
+        o *= parseFloat(cs.opacity)
+      }
+      const h = Math.round(win.getBoundingClientRect().height)
+      const last = log[log.length - 1]
+      if (!last || last.h !== h || Math.abs(last.o - o) > 0.01) log.push({ t: Math.round(performance.now() - t0), h, o: Math.round(o * 100) / 100 })
+    }
+    requestAnimationFrame(tick)
+  }
+  w.__frames = {
+    start () { log = []; on = true; t0 = performance.now(); requestAnimationFrame(tick) },
+    stop () { on = false; return log }
+  }
+}
+
+async function framesOf (overlay: Overlay, act: () => Promise<unknown>, ms = 1500) {
+  await overlay.page.evaluate(() => (window as unknown as { __frames: { start: () => void } }).__frames.start())
+  await act()
+  await overlay.page.waitForTimeout(ms)
+  return await overlay.page.evaluate(() => (window as unknown as { __frames: { stop: () => Array<{ t: number, h: number, o: number }> } }).__frames.stop())
+}
+
+// The window is never seen as a bare title bar: its first visible frame
+// already has its body, and while it shows its height changes at most once
+// more (a late row), never in a run of jumps.
+function expectOnePiece (frames: Array<{ t: number, h: number, o: number }>) {
+  const seen = frames.filter(f => f.o > 0.05)
+  expect(seen.length, JSON.stringify(frames)).toBeGreaterThan(0)
+  expect(seen[0].h, `first visible frame: ${JSON.stringify(frames)}`).toBeGreaterThan(80)
+  // It only fades up: never shown whole, hidden again, then faded in.
+  for (let i = 1; i < seen.length; i++) expect(seen[i].o, `opacity went down: ${JSON.stringify(frames)}`).toBeGreaterThanOrEqual(seen[i - 1].o - 0.01)
+  const heights = new Set(seen.map(f => f.h))
+  expect(heights.size, `heights while visible: ${JSON.stringify(frames)}`).toBeLessThanOrEqual(2)
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the price check shows in one piece and fades shut`, async ({ overlay }) => {
+    // A fresh profile, settled after start, as a player meets it: there the
+    // title bar used to show a tenth of a second before the body.
+    overlay.appDefaults = true
+    await overlay.page.addInitScript(FRAMES)
+    if (game === 'poe2') {
+      await routePoe2(overlay)
+      await overlay.boot({ game: 'poe2', patch: poe2League })
+    } else {
+      await overlay.boot()
+    }
+    await overlay.page.waitForTimeout(1500)
+    const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
+    // eslint-disable-next-line no-console
+    if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
+    expectOnePiece(frames)
+    await expect(overlay.page.locator('#price-window')).toBeVisible()
+
+    // Mouse away: it fades shut instead of popping.
+    const fading = overlay.page.waitForFunction(() => !!document.querySelector('[data-wm-type="price-check"].w-close-leave-active'), null, { polling: 'raf', timeout: 5000 })
+    await overlay.moveMouse(1900, 1060)
+    await fading
+    await expect(overlay.page.locator('#price-window')).toBeHidden()
+  })
+}
+
+test('tool tabs: the page slides in from the tab\'s side, the lit bar glides, and each tab keeps its height', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-map-mods')
+  const maps = panel.getByRole('tab', { name: /^Maps/ })
+  await expect(maps).toHaveAttribute('aria-selected', 'true')
+  const marker = panel.locator('.w-tab-lit')
+  await expect(panel.locator('[role="tablist"][data-w-marker]')).toHaveCount(1)
+  const before = await marker.evaluate(el => getComputedStyle(el).transform)
+
+  // Settled on Maps: its height is kept.
+  await expect.poll(() => overlay.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('woke.panel-heights') ?? '{}')).some(k => /\|maps(\/|$)/.test(k)))).toBe(true)
+
+  const slid = overlay.page.waitForFunction(() => document.getAnimations().some(a => {
+    const fx = a.effect as KeyframeEffect | null
+    const frames = fx?.getKeyframes() ?? []
+    return String(frames[0]?.transform ?? '').startsWith('translateX(28px')
+  }), null, { polling: 'raf', timeout: 5000 })
+  await panel.getByRole('tab', { name: /^Heist/ }).click()
+  await slid
+  await expect(panel.getByText('Guards deal #% increased Damage')).toBeVisible()
+  await expect.poll(() => marker.evaluate(el => getComputedStyle(el).transform)).not.toBe(before)
+
+  // Back to Maps: the window opens the tab at the height Maps had.
+  const kept = await overlay.page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('woke.panel-heights') ?? '{}') as Record<string, number>).find(([k]) => /\|maps(\/|$)/.test(k))?.[1])
+  await maps.click()
+  const held = await panel.locator('[data-w-panel]').first().evaluate(el => (el as HTMLElement).style.minHeight)
+  expect(held).toBe(`${kept}px`)
+  // And lets go once the tab has filled.
+  await expect.poll(() => panel.locator('[data-w-panel]').first().evaluate(el => (el as HTMLElement).style.minHeight), { timeout: 4000 }).toBe('')
+})
+
+test('a fold glides open', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-map-mods')
+  // Map mods' Presets: opening it shows every preset, on more lines.
+  const head = panel.getByRole('button', { name: /^Presets/ })
+  await expect(head).toBeVisible()
+  const glided = overlay.page.waitForFunction(() => document.getAnimations().some(a => {
+    const frames = (a.effect as KeyframeEffect | null)?.getKeyframes() ?? []
+    return frames.length === 2 && frames[0].height != null
+  }), null, { polling: 'raf', timeout: 5000 })
+  await head.click()
+  await glided
+})
+
+test('a dragged window stays solid and lifts', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-map-mods')
+  const bar = panel.locator('[data-widget-drag]').first()
+  const box = (await bar.boundingBox())!
+  await overlay.page.mouse.move(box.x + 40, box.y + box.height / 2)
+  await overlay.page.mouse.down()
+  await overlay.page.mouse.move(box.x + 90, box.y + box.height / 2 + 30, { steps: 5 })
+  const lifted = panel.locator('[data-w-lifted]')
+  await expect(lifted).toHaveCount(1)
+  expect(await lifted.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+  await overlay.page.mouse.up()
+  await expect(lifted).toHaveCount(0)
+})
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: Ctrl+Space keeps one size while you type`, async ({ overlay }) => {
+    await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+    await overlay.boot({ game, widgets: [] })
+    const panel = overlay.widget('woke-search')
+    const box = panel.getByRole('textbox', { name: 'Search', exact: true })
+    await expect(async () => {
+      if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
+      await expect(box).toBeFocused({ timeout: 1000 })
+    }).toPass({ timeout: 15_000 })
+    const surface = panel.locator('[data-w-panel]').first()
+    const h0 = (await surface.boundingBox())!.height
+    await box.pressSequentially(game === 'poe2' ? 'mageblood' : 'headhunter', { delay: 40 })
+    await expect(panel.locator('[data-search-head]').first()).toBeVisible()
+    const h1 = (await surface.boundingBox())!.height
+    expect(Math.abs(h1 - h0)).toBeLessThan(1)
+    // Close to its full height: 72% of the screen.
+    expect(h0).toBeGreaterThan(1080 * 0.6)
+  })
+}

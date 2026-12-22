@@ -30,7 +30,7 @@
     <div v-if="$slots.tabs" v-show="!minimized" :class="$style.tabs"><slot name="tabs" /></div>
     <div v-if="$slots.toolbar" v-show="!minimized" class="w-toolbar" :class="$style.toolbar"><slot name="toolbar" /></div>
     <div v-if="$slots.meta" v-show="!minimized" :class="$style.meta"><slot name="meta" /></div>
-    <div v-show="!minimized" :class="[$style.body, { 'w-scroll': scroll, 'w-stale': stale, [$style.bodyFill]: fill }]"><slot /></div>
+    <div v-show="!minimized" ref="bodyEl" data-tab-page :class="[$style.body, { 'w-scroll': scroll, 'w-stale': stale, [$style.bodyFill]: fill }]"><slot /></div>
     <div v-if="$slots.footer" v-show="!minimized" :class="$style.footer"><slot name="footer" /></div>
     <template v-if="canResize">
       <span v-for="s in hSides" :key="`x${s}`" :class="[$style.edgeX, s === 'start' ? $style.onLeft : $style.onRight]"
@@ -51,7 +51,8 @@
 // the hotkey that opens it, then optional banner/tabs/toolbar/meta, a
 // scrolling body and a footer. Keyboard (P8): arrow keys move between rows,
 // "/" jumps to the first search field, Esc leaves a field.
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots } from 'vue'
+import { usePanelHold } from './panel-hold'
 import { snapEdge, clearGuides, releaseWebviewsForDrag } from './snap'
 import { anchorShare, edgeSlack, heightCap, resizeAxis, unzoom } from './panel-fit'
 import type { Box, ResizeSide } from './panel-fit'
@@ -175,6 +176,23 @@ const hSides = computed<ResizeSide[]>(() => cfg?.canMove ? BOTH_SIDES : [cfg?.an
 const vSides = computed<ResizeSide[]>(() => cfg?.canMove ? BOTH_SIDES : [cfg?.anchor?.pos[0] === 'b' ? 'start' : 'end'])
 
 const MINIMIZED_WIDTH = '16rem'
+
+// ---- Holding its height while it fills (panel-hold.ts, pick B, 22 Dec) ----
+// Kept per tool and per open tab: the tab rows inside tell the panel theirs.
+const bodyEl = ref<HTMLElement | null>(null)
+const openTabs = new Map<symbol, string>()
+const tabKey = shallowRef('')
+provide('wPanelTabs', (id: symbol, tab: string | null) => {
+  if (tab == null) openTabs.delete(id)
+  else openTabs.set(id, tab)
+  tabKey.value = [...openTabs.values()].join('/')
+})
+usePanelHold({
+  root,
+  body: bodyEl,
+  fill: () => props.fill,
+  key: () => cfg?.wmId != null && !sized.value && !minimized.value ? `${cfg.wmId}|${props.sizeKey}|${tabKey.value}` : null
+})
 
 const boxStyle = computed(() => {
   if (minimized.value) return primary.value ? { width: MINIMIZED_WIDTH, maxHeight: 'none' } : { display: 'none' }
