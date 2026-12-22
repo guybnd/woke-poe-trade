@@ -68,7 +68,7 @@ export const SLOT_NAMES = {
 
 export async function poe2ItemText (game, opts = {}) {
   if (game.game !== 'poe2') throw new Error('poe2ItemText: PoE 2 only')
-  const [skillGems, gemEffects, gemTags, effects, active, bases, classes, currency, inherent, cores, coreStats, coreCats, coreTypes, coreLimits, stats] = await Promise.all([
+  const [skillGems, gemEffects, gemTags, effects, active, bases, classes, currency, inherent, cores, coreStats, coreCats, coreTypes, coreLimits, stats, fruits, fruitRewards] = await Promise.all([
     game.table('SkillGems', ['BaseItemType', 'GemEffects', 'GemType', 'GemColour', 'CraftingLevel', 'MinLevelReq']),
     game.table('GemEffects', ['GrantedEffect', 'SupportText', 'GemTags']),
     game.table('GemTags', ['Name']),
@@ -83,7 +83,11 @@ export async function poe2ItemText (game, opts = {}) {
     game.table('SoulCoreStatCategories', ['Id', 'TargetItemClasses', 'Display']),
     game.table('SoulCoreTypes', ['Name']),
     game.table('SoulCoreLimits', ['Limit', 'Text']),
-    game.table('Stats', ['Id'])
+    game.table('Stats', ['Id']),
+    // A Wombgift (BrequelFruit) has no CurrencyItems row: what it grows into
+    // and how it's used are its reward type's Description and PCPrompt.
+    game.table('BrequelFruitTypes', ['BaseItemType', 'Reward']),
+    game.table('BrequelFruitRewardTypes', ['Description', 'PCPrompt'])
   ])
   const words = opts.words ?? await statText(game, 'stat_descriptions')
 
@@ -121,6 +125,7 @@ export async function poe2ItemText (game, opts = {}) {
   const currencyOf = new Map(currency.map(c => [c.BaseItemType, c]))
   const inherentOf = new Map(inherent.map(i => [i.BaseItemType, i]))
   const coreOf = new Map(cores.map(c => [c.BaseItemType, c]))
+  const fruitOf = new Map(fruits.map(f => [f.BaseItemType, fruitRewards[f.Reward]]))
   const statsOf = new Map()
   for (const s of coreStats) statsOf.set(s.SoulCore, [...statsOf.get(s.SoulCore) ?? [], s])
   // Stats the game gives a rune that no wording covers (a hidden flag is
@@ -157,9 +162,10 @@ export async function poe2ItemText (game, opts = {}) {
     const cls = classes[b.ItemClass]?.Id
     if (!stackable.has(cls) || hidden(b.Name) || stackables[b.Name]) continue
     const c = currencyOf.get(b._index)
+    const fruit = fruitOf.get(b._index)
     const row = { class: cls }
-    const description = plain(c?.Description)
-    const directions = plain(c?.Directions)
+    const description = plain(c?.Description ?? fruit?.Description)
+    const directions = plain(c?.Directions ?? fruit?.PCPrompt)
     // A rune or soul core's description is how it's used ("Place into an
     // empty Augment Socket..."), as the wiki keeps it.
     if (cls === 'SoulCore') {

@@ -444,7 +444,7 @@ export interface Poe2Deps {
 function priceRow (entry: Poe2Entry, deps: Poe2Deps): LookupRow {
   const chaos = deps.price(entry.name, entry.item.namespace)
   if (chaos != null) return { label: 'poe.ninja', chaos, bulk: entry.kind !== 'unique' && entry.kind !== 'base' }
-  const why = deps.prices === 'loaded' ? 'No price' : deps.prices === 'loading' ? 'Prices still loading' : 'No prices for this league'
+  const why = deps.prices === 'loaded' ? 'Not listed' : deps.prices === 'loading' ? 'Prices still loading' : 'No prices for this league'
   return { label: 'poe.ninja', value: why, dim: true }
 }
 
