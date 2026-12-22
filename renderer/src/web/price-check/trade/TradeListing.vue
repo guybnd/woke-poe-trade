@@ -488,6 +488,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const morePages = shallowRef(false)
   // woke: ids handed back but not loaded yet (the Load more row's count).
   const leftToLoad = shallowRef(0)
+  // What the search the pages come from found and handed back (Pricier's once it ran).
+  const sourceFound = shallowRef<{ handed: number, total: number, inexact: boolean } | null>(null)
+  const foundOf = (r: SearchResult) => ({ handed: Math.min(r.result.length, API_FETCH_LIMIT), total: r.total, inexact: !!r.inexact })
   function settleMore (src: SearchResult | null) {
     morePages.value = src != null && canFetchMore(src)
     leftToLoad.value = src ? Math.max(0, Math.min(src.result.length, API_FETCH_LIMIT) - fetched) : 0
@@ -510,6 +513,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   async function search (filters: ItemFilters, stats: FilterOrGroup[]) {
     searchId += 1
     const _searchId = searchId
+    const pageInFlight = fetching.value
     fetching.value = true
     morePages.value = false
     leftToLoad.value = 0
@@ -517,7 +521,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     pages = new Promise(resolve => { done = resolve })
     // What was on screen, put back if the trade site refuses this search for now. A page
     // still loading has counted its ids already; it won't arrive now, so it doesn't count.
-    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: fetching.value ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, item: shownItem, query: shownQuery }
+    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: pageInFlight ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, found: sourceFound.value, item: shownItem, query: shownQuery }
     let query = ''
     try { query = `${filters.trade.league}|${JSON.stringify(createTradeRequest(filters, stats))}` } catch { query = `failed:${searchId}` }
     const item = toRaw(itemOf())
@@ -528,6 +532,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       searchResult.value = null
       source = null
       sourceCapped.value = false
+      sourceFound.value = null
       const _fetchResults: PricingResult[] = shallowReactive([])
       fetchResults.value = _fetchResults
       fetched = 0
@@ -542,6 +547,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       shownItem = item
       shownQuery = query
       sourceCapped.value = _searchResult.total > _searchResult.result.length
+      sourceFound.value = foundOf(_searchResult)
       collapseMerchant = filters.trade.collapseMerchant
       const searchedCurrency = filters.trade.currency
 
@@ -558,12 +564,12 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
           : Promise.resolve()
         fetched = 20
         // woke: a failed second page leaves the first on screen. Loading further pages
-        // would leave a hole in the prices, so stop there.
+        // would leave a hole in the prices, so stop there; Load more asks for it again.
         const settled = await Promise.allSettled([r1, r2])
         const failed = settled.find((page): page is PromiseRejectedResult => page.status === 'rejected')
         if (failed) {
           if (!_fetchResults.length) throw failed.reason
-          if (_searchId === searchId) fetched = API_FETCH_LIMIT
+          if (_searchId === searchId) fetched = 10
           return
         }
       }
@@ -581,15 +587,16 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
           return fetchMore()
         }
       }
-      // A later page failing leaves what already loaded on screen.
+      // A later page failing leaves what already loaded on screen, and ends the opening fetch.
+      let halted = false
       await fetchMore().catch((err) => {
-        if (_searchId === searchId) fetched = API_FETCH_LIMIT
+        halted = true
         if (!_fetchResults.length) throw err
       })
       // woke: no chaos listing yet: cheaper ones may sort behind the divines (price-currency.ts).
       // Only while the fetch limit has room; a refused or failed page just ends the hunt.
       for (;;) {
-        if (_searchId !== searchId || fetched >= CHAOS_HUNT_LIMIT || !canFetchMore(_searchResult) ||
+        if (halted || _searchId !== searchId || fetched >= CHAOS_HUNT_LIMIT || !canFetchMore(_searchResult) ||
           !chaosMayHide(_fetchResults, searchedCurrency)) break
         try {
           preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }])
@@ -607,6 +614,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
             source = kept.source
             fetched = kept.fetched
             sourceCapped.value = kept.capped
+            sourceFound.value = kept.found
             shownItem = kept.item
             shownQuery = kept.query
             limitOld.value = kept.query !== query
@@ -674,6 +682,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }
         source = src
         sourceCapped.value = found.total > found.result.length
+        sourceFound.value = foundOf(found)
         fetched = 0
         if (!src.result.length) return 'none'
         // Two pages, as a search starts with; Bulk and the currency chip load more.
@@ -697,7 +706,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier }
+  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceFound, sourceCapped, search, loadMore, loadPricier }
 }
 
 export default defineComponent({
@@ -744,7 +753,7 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceFound, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
@@ -1131,18 +1140,17 @@ export default defineComponent({
       ? 'The trade site asked Woke to slow down. Loading more is back when this reaches 0.'
       : `Load the next ${moreBatch.value} listings of this search (${Math.ceil(moreBatch.value / 10)} trade ${moreBatch.value > 10 ? 'requests' : 'request'}). Searches nothing new.`)
     const moreLeftText = computed(() => {
-      const list = searchResult.value
-      if (!list) return ''
-      const handed = Math.min(list.result.length, API_FETCH_LIMIT)
+      const found = sourceFound.value
+      if (!found) return ''
       return sourceCapped.value
-        ? `${leftToLoad.value} more of the cheapest ${handed} the trade site hands back`
+        ? `${leftToLoad.value} more of the cheapest ${found.handed} the trade site hands back`
         : `${leftToLoad.value} more to load`
     })
+    // Said of the search's own counts, not the rows: a listing gone since the search is no pricier one.
     const moreEndText = computed(() => {
-      const list = searchResult.value
-      if (!list) return ''
-      const more = list.total - loadedCount.value
-      return `That's the cheapest ${loadedCount.value} the trade site hands back${more > 0 ? `; ${more}${list.inexact ? '+' : ''} more cost more` : ''}.`
+      const found = sourceFound.value
+      if (!found) return ''
+      return `The trade site hands back the cheapest ${found.handed} of the ${found.total}${found.inexact ? '+' : ''} it found, and they're all loaded.`
     })
 
     const rows = computed(() => sortByValue(groupListings(tableListings.value, {

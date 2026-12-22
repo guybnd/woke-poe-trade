@@ -26,7 +26,8 @@
 /* The filter's label gives way first, so the controls on the right never clip. */
 .w-pc-toolbar .w-pc-online { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 /* Bulk: a small bordered chip like the affix caps; lit while on. */
-.w-pc-toolbar .w-pc-bulk {
+.w-pc-toolbar .w-pc-bulk,
+.w-pc-more .w-pc-bulk {
   /* One height for Bulk and the currency chip beside it. */
   display: inline-flex;
   align-items: center;
@@ -40,7 +41,8 @@
   font-size: max(var(--w-fs-xs), .85em);
   line-height: 1.5;
 }
-.w-pc-toolbar .w-pc-bulk:hover { color: var(--w-fg); }
+.w-pc-toolbar .w-pc-bulk:hover,
+.w-pc-more .w-pc-bulk:not(:disabled):hover { color: var(--w-fg); }
 .w-pc-toolbar .w-pc-bulk.on { color: var(--w-gold-hi, var(--w-fg)); border-color: var(--w-gold); }
 
 :root:not([data-woke-theme="classic"]) .w-pc-online-btn {
@@ -423,6 +425,7 @@
 .w-pc-keep-hint > td { color: var(--w-warn); }
 /* Load more, under the last listing. */
 .w-pc-more > td { text-align: center; }
+.w-pc-more .w-pc-bulk:disabled { opacity: 0.6; cursor: default; }
 
 /* The listings' warnings, under the table (WOKEPOET-933). */
 .w-pc-warnings { padding: 4px 0.5rem 0; font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); color: var(--w-dim); }

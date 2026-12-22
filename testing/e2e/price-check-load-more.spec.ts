@@ -33,7 +33,8 @@ function listing (i: number) {
 
 async function fakeTrade (page: Page) {
   const fetches: string[][] = []
-  const state = { busy: false }
+  // fail: the first fetch of these ids fails (a 500), as a page that didn't load.
+  const state = { busy: false, fail: null as string | null }
   await page.route('**/api/trade/search/**', route => route.fulfill({
     contentType: 'application/json',
     headers: OK,
@@ -42,6 +43,10 @@ async function fakeTrade (page: Page) {
   await page.route('**/api/trade/fetch/**', (route) => {
     const ids = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!).split(',')
     fetches.push(ids)
+    if (state.fail && ids[0] === state.fail) {
+      state.fail = null
+      return route.fulfill({ status: 500, contentType: 'application/json', headers: OK, body: '{"error":{"code":0,"message":"Internal error"}}' })
+    }
     return route.fulfill({
       contentType: 'application/json',
       headers: state.busy ? FULL : OK,
@@ -87,7 +92,7 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   expect(fetches).toHaveLength(10)
   // All 100 in: the row says why there are no more here and offers Pricier for the rest.
   await expect(button).toHaveCount(0)
-  await expect(row.locator('[data-load-more-end]')).toHaveText('That\'s the cheapest 100 the trade site hands back; 115 more cost more.')
+  await expect(row.locator('[data-load-more-end]')).toHaveText('The trade site hands back the cheapest 100 of the 215 it found, and they\'re all loaded.')
   await expect(row.locator('[data-load-more-pricier]')).toBeVisible()
   await overlay.snap('price check load more end')
   expect(overlay.errors).toEqual([])
@@ -113,6 +118,26 @@ test('PoE 1: a trade wait stops Load more and counts down on the button', async 
   await expect(button).toHaveAttribute('title', /slow down/)
   expect(fetches).toHaveLength(3)
   expect(overlay.errors).toEqual([])
+})
+
+// Review: a page that failed while the check opened used to end the list as if the 100 were in.
+test('PoE 1: a page that failed to load is asked for again by Load more, with no hole in the list', async ({ overlay }) => {
+  const fetches = await fakeTrade(overlay.page)
+  fetches.state.fail = 'r10'
+  await overlay.boot()
+  await overlay.copyItem('items/rare-body-armour-es.txt')
+  const panel = overlay.widget('price-check')
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  const count = panel.locator('[data-listing-count]')
+  await expect(count).toHaveAttribute('data-shown', '10', SLOW)
+  const row = moreRow(panel)
+  await expect(row).toContainText('90 more of the cheapest 100', SLOW)
+  await expect(row.locator('[data-load-more-end]')).toHaveCount(0)
+  await row.locator('[data-load-more]').click()
+  await expect(count).toHaveAttribute('data-shown', '30', SLOW)
+  // The failed page's ids first, then the next: listings 0-29 in all, none twice.
+  const ok = fetches.filter((_, i) => i !== 1).flat()
+  expect(ok).toEqual(Array.from({ length: 30 }, (_, i) => `r${i}`))
 })
 
 test('the sticky Yours row is solid: listings never show through it', async ({ overlay }) => {
