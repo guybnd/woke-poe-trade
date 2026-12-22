@@ -5,7 +5,7 @@ import type { BaseType } from '@/assets/data'
 import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { hideTip } from './tooltip'
-import { infoOf, kindOf, priceCheckInput } from './item-menu-logic'
+import { infoOf, kindOf, poe2UniqueModLines, priceCheckInput } from './item-menu-logic'
 import type { ItemMenuRef, PriceCheckInput } from './item-menu-logic'
 
 // `info`: the data item when the caller already knows it (a unique on one of
@@ -25,15 +25,20 @@ export function canPriceCheck (ref: ItemMenuRef, info?: BaseType): boolean {
 // tooltip data loads; without them it is priced by name.
 export async function priceCheckRequest (ref: ItemMenuRef, info?: BaseType): Promise<PriceCheckInput | null> {
   const r = resolve(ref, info)
-  // woke: the mods are PoE 1's tooltip data; PoE 2 prices a unique by name.
-  if (!ref.text && r.kind === 'unique' && r.english && r.info && !isPoe2Data()) {
+  // woke: PoE 1's mods are the tooltip data's, PoE 2's data/poe2/uniques.json's.
+  if (!ref.text && r.kind === 'unique' && r.english && r.info) {
     try {
-      const { loadUniqueMods } = await import('./item-tip')
-      const withMods = priceCheckInput(ref, r.kind, r.info, r.english, await loadUniqueMods(r.info.refName, ref.variant))
+      const mods = isPoe2Data() ? await loadPoe2Mods(r.info) : await (await import('./item-tip')).loadUniqueMods(r.info.refName, ref.variant)
+      const withMods = priceCheckInput(ref, r.kind, r.info, r.english, mods)
       if (withMods) return withMods
     } catch {}
   }
   return priceCheckInput(ref, r.kind, r.info, r.english)
+}
+
+async function loadPoe2Mods (info: BaseType) {
+  const { loadPoe2Uniques } = await import('@/assets/data/poe2/wiki')
+  return poe2UniqueModLines((await loadPoe2Uniques()).get(info.refName), info.unique?.base)
 }
 
 // ---- opening the price check ----
