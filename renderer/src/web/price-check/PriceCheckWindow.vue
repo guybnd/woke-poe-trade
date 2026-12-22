@@ -552,14 +552,18 @@ export default defineComponent({
 
     function trackMouse (onMove: (ev: MouseEvent) => void, onEnd?: () => void) {
       const restoreWebviews = releaseWebviewsForDrag()
+      // The window losing focus mid-drag (Alt+Tab, the game taking over) can
+      // swallow the mouseup: the drag ends there too.
       function onUp () {
         restoreWebviews()
         document.removeEventListener('mousemove', onMove)
         document.removeEventListener('mouseup', onUp)
+        window.removeEventListener('blur', onUp)
         onEnd?.()
       }
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)
+      window.addEventListener('blur', onUp)
     }
 
     // By the title bar: its text still opens the league picker when clicked.
@@ -578,15 +582,18 @@ export default defineComponent({
       let dragged = false
       let last: MouseEvent | null = null
       let frame = 0
-      let offset = { dx: 0, dy: 0 }
+      let moved = startPos
       // While dragging, the window is only shifted on screen (CSS translate, at
       // most once a frame), and its spot is saved on release: saving it on every
-      // mouse move laid the whole check out again each time.
+      // mouse move laid the whole check out again each time. The shift is to the
+      // spot that will be saved, with its limits, so nothing jumps on release.
       function place () {
         frame = 0
         if (!last) return
-        offset = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
-        el!.style.translate = `${offset.dx}px ${offset.dy}px`
+        const c = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
+        const screen = screenSize()
+        moved = movedPosition(startPos, rect, c.dx, c.dy, screen)
+        el!.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -597,7 +604,7 @@ export default defineComponent({
         if (!dragged) return
         if (frame) cancelAnimationFrame(frame)
         place()
-        props.config.wokeWindow = movedPosition(startPos, rect, offset.dx, offset.dy, screenSize())
+        props.config.wokeWindow = moved
         // The new spot is drawn on the same frame the shift goes.
         el.style.removeProperty('translate')
         swallowNextClick()

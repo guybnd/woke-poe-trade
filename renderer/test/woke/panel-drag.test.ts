@@ -5,7 +5,7 @@ import path from 'node:path'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clampDrag, releaseWebviewsForDrag } from '@/web/woke/ui/snap'
+import { clampDrag, releaseWebviewsForDrag } from '@/web/woke/ui/drag'
 import { anchorShare, edgeSlack, fitOffset, heightCap, resizeAxis, unzoom } from '@/web/woke/ui/panel-fit'
 import WPanel from '@/web/woke/ui/WPanel.vue'
 
