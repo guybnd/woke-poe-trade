@@ -535,6 +535,11 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/public/data/poe2/waystone-mods.json"
   ],
+  "draw-mode.spec.ts": [
+   "renderer/src/web/woke/loot-filter/",
+   "renderer/src/web/woke/ui/draw-mode.ts",
+   "renderer/src/web/woke/ui/motion.ts"
+  ],
   "feel-pass.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
