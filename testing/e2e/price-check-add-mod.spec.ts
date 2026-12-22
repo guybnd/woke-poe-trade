@@ -55,7 +55,10 @@ test(`${layout}: an added mod waits for Search, then searches with the item`, as
   expect(searches.length).toBe(before)
   await overlay.snap('added, waiting for Search')
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  // Pressed without moving the mouse: the mouse coming onto the Search row
+  // from the filters searches at once (hover to search), so on a slow runner
+  // the results replaced the button mid-click and the click waited 45 s for it.
+  await panel.getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')
   await expect.poll(() => searches.length).toBe(before + 1)
   const and = searches[before].query.stats[0]
   expect(and.filters).toContainEqual({ id: 'pseudo.pseudo_increased_rarity', value: { min: 25 }, disabled: false })
@@ -64,7 +67,10 @@ test(`${layout}: an added mod waits for Search, then searches with the item`, as
 
   // Unticking keeps it in the query, switched off; ✕ drops it.
   await row.getByRole('checkbox').click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  // Pressed without moving the mouse: the mouse coming onto the Search row
+  // from the filters searches at once (hover to search), so on a slow runner
+  // the results replaced the button mid-click and the click waited 45 s for it.
+  await panel.getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')
   await expect.poll(() => searches.length).toBe(before + 2)
   expect(searches[before + 1].query.stats[0].filters)
     .toContainEqual(expect.objectContaining({ id: 'pseudo.pseudo_increased_rarity', disabled: true }))
@@ -133,7 +139,10 @@ test(`${game}: added mods search as Count and Weighted sum v2 groups`, async ({ 
   await second.locator('[data-group-min]').fill('2')
   await overlay.snap(`${game} count group`)
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  // Pressed without moving the mouse: the mouse coming onto the Search row
+  // from the filters searches at once (hover to search), so on a slow runner
+  // the results replaced the button mid-click and the click waited 45 s for it.
+  await panel.getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   let q = searches[searches.length - 1].query.stats
   expect(q[0].filters).toContainEqual(expect.objectContaining({ id: 'pseudo.pseudo_total_strength' }))
@@ -150,7 +159,10 @@ test(`${game}: added mods search as Count and Weighted sum v2 groups`, async ({ 
   await second.locator('[data-weight]').first().fill('2')
   await overlay.snap(`${game} weighted group`)
   const before = searches.length
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  // Pressed without moving the mouse: the mouse coming onto the Search row
+  // from the filters searches at once (hover to search), so on a slow runner
+  // the results replaced the button mid-click and the click waited 45 s for it.
+  await panel.getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')
   await expect.poll(() => searches.length).toBe(before + 1)
   q = searches[before].query.stats
   const w = q.find((s: any) => s.type === 'weight2')

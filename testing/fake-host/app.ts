@@ -19,7 +19,7 @@ import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
 import { GameConfig } from '../../main/src/host-files/GameConfig'
 import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
-import { initWoke, initWokeOverlay, registerWokeHandler } from '../../main/src/woke'
+import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
 import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
@@ -241,6 +241,17 @@ export class FakeApp {
   }
 
   unmockedRequests () { return this.requests.filter(r => !r.mocked) }
+
+  // The fake app lives for the whole worker. A test that turned the stash
+  // reader on and signed in (pathofexile.com answering /my-account) left the
+  // next test on the worker signed in: it saw no "needs a sign-in" notes
+  // (the price check's Weighted sum v2 group). Each test ends with the reader
+  // off, which signs out, and with no pathofexile.com answers left set.
+  async signOut () {
+    site.reply = null
+    site.requests.length = 0
+    await runWokeHandler('personal-set', { on: false })
+  }
 
   // OCR workers (opencv + tesseract, 100-200 MB each) loaded right now.
   ocrWorkers () { return OcrWorker.live }
