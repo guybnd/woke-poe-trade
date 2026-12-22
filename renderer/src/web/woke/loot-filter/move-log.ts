@@ -98,14 +98,17 @@ export function useMoveLog (collection: () => string, request: Request) {
   let queue: Promise<unknown> = Promise.resolve()
   const run = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.catch(() => {}).then(fn); queue = p; return p }
   let readFor = ''
+  // The index as last written (or read): which days still have files.
+  let saved: MoveIndex = { v: 1, leagues: {} }
 
   // A read that fails (not a missing file: that reads as null) is tried
-  // again next time, and nothing is written over a file not read.
+  // again next time, and nothing is written over a file not read: the strict
+  // read throws on a locked or broken file where doc-get reads it as empty.
   function loadIndex (): Promise<void> {
     // Another game's filter: its own files.
     if (readFor !== collection()) { readFor = collection(); indexRead = null; index.value = null }
-    indexRead ??= (request('doc-get', { collection: readFor, key: MOVE_LOG_KEY }) as Promise<unknown>)
-      .then(v => { index.value = normalizeIndex(v) }, e => { indexRead = null; throw e })
+    indexRead ??= (request('doc-get-strict', { collection: readFor, key: MOVE_LOG_KEY }) as Promise<unknown>)
+      .then(v => { index.value = normalizeIndex(v); saved = index.value }, e => { indexRead = null; throw e })
     return indexRead
   }
 
@@ -117,7 +120,7 @@ export function useMoveLog (collection: () => string, request: Request) {
     if (had) return Promise.resolve(had)
     let p = reading.get(id)
     if (!p) {
-      p = (request('doc-get', { collection: collection(), key: dayKey(day) }) as Promise<unknown>).then(raw => {
+      p = (request('doc-get-strict', { collection: collection(), key: dayKey(day) }) as Promise<unknown>).then(raw => {
         const out: Record<string, LoggedMove[]> = {}
         if (raw && typeof raw === 'object') {
           for (const [league, list] of Object.entries(raw)) if (Array.isArray(list)) out[league] = list.filter(isLogged)
@@ -140,7 +143,6 @@ export function useMoveLog (collection: () => string, request: Request) {
     if (!moves.length) return Promise.resolve()
     return run(async () => {
       await loadIndex()
-      const before = Object.keys(index.value?.leagues[league] ?? {})
       const byDay = new Map<string, LoggedMove[]>()
       for (const m of moves) {
         const day = dayOf(m.at)
@@ -158,23 +160,30 @@ export function useMoveLog (collection: () => string, request: Request) {
         await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
         index.value = withDay(index.value ?? { v: 1, leagues: {} }, league, day, countOf(d[league]))
       }
-      await request('doc-put', { collection: collection(), key: MOVE_LOG_KEY, value: index.value })
-      // Days past LOG_DAYS (Guy picked Fix, 22 Dec): this league's moves leave
-      // that day's file, and a file no league lists any more is deleted.
-      const kept = index.value?.leagues[league] ?? {}
-      for (const day of before.filter(d => !(d in kept))) {
-        const id = `${collection()}|${day}`
-        const listed = Object.values(index.value?.leagues ?? {}).some(l => day in l)
-        if (!listed) {
-          days.delete(id)
-          await request('doc-delete', { collection: collection(), key: dayKey(day) })
-          continue
-        }
-        const d = Object.fromEntries(Object.entries(await readDay(day)).filter(([l]) => l !== league))
-        days.set(id, d)
-        await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
-      }
+      await commit(league)
     }).catch(() => {})
+  }
+
+  // Days past LOG_DAYS (Guy picked Fix, 22 Dec): this league's moves leave
+  // that day's file, and a file no league lists any more is deleted. Then the
+  // index is written. Judged against the index as last written, so a prune
+  // that failed is tried again next time.
+  async function commit (league: string) {
+    const now = index.value ?? { v: 1, leagues: {} }
+    const kept = now.leagues[league] ?? {}
+    for (const day of Object.keys(saved.leagues[league] ?? {}).filter(d => !(d in kept))) {
+      const id = `${collection()}|${day}`
+      if (!Object.values(now.leagues).some(l => day in l)) {
+        days.delete(id)
+        await request('doc-delete', { collection: collection(), key: dayKey(day) })
+        continue
+      }
+      const d = Object.fromEntries(Object.entries(await readDay(day)).filter(([l]) => l !== league))
+      await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
+      days.set(id, d)
+    }
+    await request('doc-put', { collection: collection(), key: MOVE_LOG_KEY, value: now })
+    saved = now
   }
 
   // Takes moves back out (Undo of an answer): by item and time.
@@ -190,7 +199,7 @@ export function useMoveLog (collection: () => string, request: Request) {
         await request('doc-put', { collection: collection(), key: dayKey(day), value: d })
         index.value = withDay(index.value ?? { v: 1, leagues: {} }, league, day, countOf(d[league]))
       }
-      await request('doc-put', { collection: collection(), key: MOVE_LOG_KEY, value: index.value })
+      await commit(league)
     }).catch(() => {})
   }
 

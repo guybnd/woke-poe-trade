@@ -11,21 +11,22 @@ const move = (k: string, over: Partial<LoggedMove> = {}): LoggedMove => ({ k: `o
 function fakeDocs () {
   const docs = new Map<string, unknown>()
   let fail = false
+  let failDelete = false
   const slow: Array<() => void> = []
   let slowNext = false
   const request = async (op: string, args: Record<string, unknown>) => {
     const id = `${String(args.collection)}/${String(args.key)}`
-    if (op === 'doc-get') {
+    if (op === 'doc-get' || op === 'doc-get-strict') {
       if (fail) throw new Error('timed out')
       const v = docs.get(id) ?? null
       if (slowNext) { slowNext = false; await new Promise<void>(resolve => slow.push(resolve)) }
       return v == null ? null : JSON.parse(JSON.stringify(v))
     }
     if (op === 'doc-put') { docs.set(id, JSON.parse(JSON.stringify(args.value))); return true }
-    if (op === 'doc-delete') { docs.delete(id); return true }
+    if (op === 'doc-delete') { if (failDelete) throw new Error('locked'); docs.delete(id); return true }
     throw new Error(op)
   }
-  return { docs, request, setFail: (v: boolean) => { fail = v }, slowRead: () => { slowNext = true }, release: () => { slow.splice(0).forEach(r => { r() }) } }
+  return { docs, request, setFail: (v: boolean) => { fail = v }, setFailDelete: (v: boolean) => { failDelete = v }, slowRead: () => { slowNext = true }, release: () => { slow.splice(0).forEach(r => { r() }) } }
 }
 
 describe('move log', () => {
@@ -90,6 +91,20 @@ describe('move log', () => {
     await log.append('Keepers', [move('Vaal Orb', { at: AT + 86_400_000 })])
     // Still Standard's day: only Keepers' moves leave it.
     expect(f.docs.get(`loot-filter/${dayKey(old[1])}`)).toEqual({ Standard: [move('Chaos Orb')] })
+  })
+
+  it('a day file it failed to delete is deleted next time (PoE 2 files)', async () => {
+    const f = fakeDocs()
+    const old = Array.from({ length: LOG_DAYS }, (_, i) => dayOf(AT - (LOG_DAYS - i) * 86_400_000))
+    f.docs.set(`loot-filter-poe2/${MOVE_LOG_KEY}`, { v: 1, leagues: { Fate: Object.fromEntries(old.map(d => [d, [1, 0, 0]])) } })
+    f.docs.set(`loot-filter-poe2/${dayKey(old[0])}`, { Fate: [move('Exalted Orb')] })
+    const log = useMoveLog(() => 'loot-filter-poe2', f.request)
+    f.setFailDelete(true)
+    await log.append('Fate', [move('Divine Orb')])
+    expect(f.docs.has(`loot-filter-poe2/${dayKey(old[0])}`)).toBe(true)
+    f.setFailDelete(false)
+    await log.append('Fate', [move('Chaos Orb')])
+    expect(f.docs.has(`loot-filter-poe2/${dayKey(old[0])}`)).toBe(false)
   })
 
   it('PoE 2 keeps its own files', async () => {
