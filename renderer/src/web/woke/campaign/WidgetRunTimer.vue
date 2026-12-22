@@ -85,17 +85,20 @@
           <WTabs v-model="tab" :options="tabOptions" />
         </template>
 
-        <template v-if="tab === 'splits'">
-          <!-- Leave town and hideout, or AFK, time out of every time here (pick T1). -->
+        <!-- Leave town and hideout, or AFK, time out of every time here (pick T1):
+             Splits and Timeline alike. Lit with a tick: counted. Struck out: left out. -->
+        <template v-if="tab === 'splits' || tab === 'timeline' || reviewRun">
           <div :class="$style.leave" data-testid="run-timer-leave" data-goto-spot="leave-out">
             <span class="w-faint">Count</span>
-            <WChip clickable :active="!leave.town" data-leave="town"
-              :title="leave.town ? 'Town and hideout time is left out. Click to count it' : 'Click to leave town and hideout time out of these times'"
-              @click="toggleLeave('skipTown')">Town &amp; hideout</WChip>
-            <WChip clickable :active="!leave.afk" data-leave="afk"
-              :title="leave.afk ? 'AFK time is left out. Click to count it' : 'Click to leave AFK time out of these times'"
-              @click="toggleLeave('skipAfk')">AFK</WChip>
+            <WChip v-for="c in leaveChips" :key="c.key" clickable :active="c.counted" :class="!c.counted && $style.chipOut"
+              :data-leave="c.key" :aria-pressed="c.counted" :title="c.title" @click="toggleLeave(c.flag)">
+              <i class="fas text-xs" :class="c.counted ? 'fa-check' : 'fa-ban'" aria-hidden="true" /> {{ c.label }}
+            </WChip>
           </div>
+          <div v-if="leaveNote" :class="$style.leaveNote" data-testid="run-timer-leave-note">{{ leaveNote }}</div>
+        </template>
+
+        <template v-if="tab === 'splits'">
           <div :class="$style.hero">
             <div>
               <div :class="$style.k">{{ heroLabel }}<span v-if="isApprox(run, leave)" :class="$style.tilde" :title="approxTitle">~</span></div>
@@ -139,12 +142,12 @@
         </template>
 
         <template v-else-if="tab === 'timeline' && run">
-          <RunReview :run="run" :cmp="cmp" :cmp-label="cmpLabel" :live="recorder.current(run.id)"
+          <RunReview :run="run" :cmp="rawOf(cmp)" :cmp-label="cmpLabel" :live="recorder.current(run.id)" :leave="leave"
             :now-ms="run.finished ? null : total" :live-rev="recorder.rev.value" :now-area-id="run.finished ? null : run.areaId" />
         </template>
 
         <template v-else-if="reviewRun">
-          <RunReview :run="reviewRun" :cmp="reviewCmp" :cmp-label="reviewCmpLabel" :live="recorder.current(reviewRun.id)" />
+          <RunReview :run="reviewRun" :cmp="reviewCmp" :cmp-label="reviewCmpLabel" :live="recorder.current(reviewRun.id)" :leave="leave" />
         </template>
 
         <template v-else>
@@ -231,9 +234,10 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { useGoto } from '../tab-bar/goto'
 import { onStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
-import { deleteTimelines, timelineRecorder } from './run-timeline-store'
+import { deleteTimelines, loadTimeline, timelineRecorder } from './run-timeline-store'
+import { backfillAway } from './run-timeline'
 import {
-  adjustedStore, afkLine, applyAfk, isApprox, leaveOutOf,
+  POE1_TIMELINE, adjustedStore, afkLine, applyAfk, hasAway, isApprox, leaveOutOf,
   gameRestarted, LOG_OPENING, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
   runRules, timerStore, townElapsed
 } from './run-timer'
@@ -403,6 +407,52 @@ function toggleLeave (key: 'skipTown' | 'skipAfk') {
   S.value[key] = !S.value[key]
   saveConfig()
 }
+const leaveChips = computed(() => [
+  {
+    key: 'town',
+    flag: 'skipTown' as const,
+    label: 'Town & hideout',
+    counted: !leave.value.town,
+    title: leave.value.town ? 'Town and hideout time is left out. Click to count it' : 'Counted. Click to leave town and hideout time out of these times'
+  },
+  {
+    key: 'afk',
+    flag: 'skipAfk' as const,
+    label: 'AFK',
+    counted: !leave.value.afk,
+    title: leave.value.afk ? 'AFK time is left out. Click to count it' : 'Counted. Click to leave AFK time out of these times'
+  }
+])
+// A run the switch can't change says so, instead of the click seeming to do nothing.
+const leaveNote = computed(() => {
+  const o = leave.value
+  if (!o.town && !o.afk) return ''
+  const runs = [run.value, ...S.value.history].filter((r): r is CampaignRun => r != null)
+  if (runs.some(r => !hasAway(r))) return '~ Runs with no saved timeline keep their whole time: their town and AFK time is unknown.'
+  if (o.afk && runs.some(r => r.afkUnknown)) return '~ AFK time wasn\'t kept before 21 Dec, so older runs (~) still have it in.'
+  return ''
+})
+// The saved run a shown (cut) one stands for: Timeline cuts its own.
+const rawOf = (r: CampaignRun | null) => r ? S.value.history.find(x => x.id === r.id) ?? r : null
+
+// Runs timed before town and AFK time were kept: fill them in from each
+// run's saved timeline, once, so the switches work on them too.
+const filled = new Set<number>()
+async function fillAway () {
+  const st = S.value
+  const rules = R.value.timeline ?? POE1_TIMELINE
+  const todo = [...(st.run ? [st.run] : []), ...st.history].filter(r => !filled.has(r.id) && !hasAway(r))
+  let changed = false
+  for (const r of todo) {
+    const tl = recorder.current(r.id) ?? await loadTimeline(r.id)
+    // No timeline yet: tried again later (opening a past run rebuilds it).
+    if (!tl) continue
+    filled.add(r.id)
+    if (backfillAway(r, tl, rules)) changed = true
+  }
+  if (changed) { now.value = Date.now(); saveConfig() }
+}
+watch(() => [R.value.game, S.value.run?.id, S.value.history.length, tab.value, reviewId.value], () => { fillAway().catch(() => {}) }, { immediate: true })
 const current = computed(() => rows.value.find(r => r.state === 'current'))
 const delta = computed(() => headlineDelta(rows.value))
 const paused = computed(() => !!run.value && !run.value.finished && run.value.runningSince == null)
@@ -529,7 +579,12 @@ function applyLines (lines: LogLine[]) {
     if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) { changed = true; continue }
     // AFK on and off: kept so the Splits tab can leave it out.
     const afk = ev ? null : afkLine(line)
-    if (afk != null) { if (applyAfk(st, afk, at)) changed = true; continue }
+    if (afk != null) {
+      if (applyAfk(st, afk, at)) changed = true
+      const r = st.run
+      if (r && !r.finished) recorder.record(r.id, { kind: 'afk', on: afk }, runElapsed(r, at), at)
+      continue
+    }
     const before = st.run
     const prevId = before?.id
     const prevLevel = before?.level ?? null
@@ -631,6 +686,8 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 .crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
 .leave { display: flex; align-items: center; gap: 5px; padding: 6px var(--w-pad) 0; font-size: var(--w-fs-sm); }
 .tilde { margin-right: 2px; color: var(--w-faint); cursor: help; }
+.chipOut { text-decoration: line-through; opacity: 0.55; }
+.leaveNote { padding: 3px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
 /* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }
