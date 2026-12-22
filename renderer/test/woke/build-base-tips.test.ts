@@ -9,7 +9,7 @@ import * as parser from '../../../scripts/game-data/stat-descriptions.mjs'
 import * as text from '../../../scripts/game-data/stat-text.mjs'
 import { baseTip, itemTip, type TipBase, type TipItem, type TipLine } from '@/web/woke/ui/tooltip/tip-content'
 
-const { baseTips, unlink, visceraTips, visceraMarkup } = script as any
+const { baseTips, unlink, visceraTips, visceraMarkup, tierLabel, mergeViscera, visceraLines } = script as any
 const { parseStatDescriptions } = parser as any
 const { wordings } = text as any
 
@@ -117,6 +117,24 @@ describe('visceraTips', () => {
     expect(byBase.get(1)).toEqual({ slot: 'Head', tiers: [{ label: 'Brutus', lines: ['(5-7)% more Maximum Life'] }] })
   })
 
+  it('names versions: no suffix beside Uber is Standard, numbers are variants', () => {
+    expect(['', 'Uber', '1', 'High2', 'Low'].map(tierLabel)).toEqual(['Standard', 'Uber', 'Variant 1', 'Greater 2', 'Lesser'])
+  })
+
+  it('merges the versions of bases that share a name (Artificial Appendage)', () => {
+    const v = (l: string) => ({ slot: 'Upper Limb', tiers: [{ label: 'Standard', lines: [l] }] })
+    expect(mergeViscera([v('a'), v('b')]).tiers).toEqual([{ label: 'Variant 1', lines: ['a'] }, { label: 'Variant 2', lines: ['b'] }])
+  })
+
+  it('never drops a version: grants a skill unworded, keeps the chance a wording drops at 100', () => {
+    const w = wordings([parseStatDescriptions([
+      'description', '\t1 charge_on_stun_%', '\t2', '\t\t1|99 "{0}% chance to gain an Endurance Charge on Stun"', '\t\t100|# "Gain an Endurance Charge on Stun"', ''
+    ].join('\n'))])
+    expect(visceraLines({ local_display_grant_level_x_petrification_statue: [20, 20] }, w)).toEqual(['Grants Level 20 Petrification Statue'])
+    expect(visceraLines({ charge_on_stun_: [0, 0], local_display_grant_level_x_petrification_statue: [0, 0] }, w)).toEqual([])
+    expect(visceraLines({ 'charge_on_stun_%': [75, 100] }, w)).toEqual(['(75-100)% chance to gain an Endurance Charge on Stun'])
+  })
+
   it('writes one version plain, several each under its name', () => {
     expect(visceraMarkup({ slot: 'Torso', tiers: [{ label: 'Lesser', lines: ['a'] }] })).toBe('<default>{Torso}\n<augmented>{a}')
     expect(visceraMarkup({ slot: 'Torso', tiers: [{ label: 'Lesser', lines: ['extra (-6--4)%'] }, { label: 'Greater', lines: ['b\nc'] }] }))
@@ -165,6 +183,12 @@ describe('tips/items.json and bases.json from the game', () => {
       .toEqual(expect.arrayContaining(['Upper Limb', 'Standard: (8-12)% chance to gain Elusive on Kill']))
     expect(items["Coven Queen's Crown"].d).toContain('<default>{Brutus: }<augmented>{(5-7)% more Maximum Life}')
     expect(Object.values(items).filter(i => /\{Queen: \}/.test(i.d ?? ''))).toEqual([])
+    // Review finds: no blank or bare-number labels, shared names merged, no version lost.
+    expect(viscera.filter(n => /\{(\d*): \}/.test(items[n].d!))).toEqual([])
+    expect(items['Artificial Appendage'].d).toContain('Variant 3: ')
+    expect(items['Chimeral Eye'].d).toContain('Grants Level 20 Petrification Statue')
+    expect(items['Defaced Bust'].d).toContain('(75-100)% chance to gain an Endurance Charge')
+    expect(items['Vaal Appendage'].d).toContain('+(0.2-0.3) metres')
   })
 
   it('shows no "Disabled" reward on a retired card, and no stats card for Viscera parts', () => {

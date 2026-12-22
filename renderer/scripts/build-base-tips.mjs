@@ -76,7 +76,7 @@ export function baseTips (t, itText, passiveText, names, viscera) {
     const b = t.bases[k]
     const c = currency.get(k)
     const cls = t.classes[b.ItemClassesKey]?.Id ?? ''
-    const vis = cls === 'Viscera' ? viscera?.byBase.get(k) : undefined
+    const vis = cls === 'Viscera' ? mergeViscera(keys.map(x => viscera?.byBase.get(x)).filter(Boolean)) : undefined
     if (vis) {
       items[name] = { d: visceraMarkup(vis), ...(viscera.use ? { u: tidy(viscera.use) } : {}) }
       continue
@@ -132,9 +132,51 @@ export function visceraMarkup ({ slot, tiers }) {
 
 const VISCERA_SLOTS = { viscera_head: 'Head', viscera_body: 'Torso', viscera_arm: 'Upper Limb', viscera_leg: 'Lower Limb' }
 // A version's name as the game prefixes it (Low = Lesser, High = Greater);
-// named versions (Queen, Uber, GrimFate) spaced out.
-const TIER_LABELS = { Low: 'Lesser', Med: 'Standard', High: 'Greater' }
-const tierLabel = (suffix) => TIER_LABELS[suffix] ?? suffix.replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+// the mod with no suffix beside an Uber one is the standard; numbered ones
+// are variants (one rolls); named versions (Uber) as named.
+const TIER_LABELS = { '': 'Standard', Low: 'Lesser', Med: 'Standard', High: 'Greater' }
+export function tierLabel (suffix) {
+  if (suffix in TIER_LABELS) return TIER_LABELS[suffix]
+  const n = /^(Low|Med|High)?(\d+)$/.exec(suffix)
+  if (n) return n[1] ? `${TIER_LABELS[n[1]]} ${n[2]}` : `Variant ${n[2]}`
+  return suffix.replace(/([a-z])([A-Z0-9])/g, '$1 $2')
+}
+
+// Several bases under one name (Artificial Appendage: three files, one
+// version each): their versions together, as variants when the labels clash.
+export function mergeViscera (list) {
+  if (list.length <= 1) return list[0]
+  const tiers = list.flatMap(v => v.tiers)
+  const clash = new Set(tiers.map(t => t.label)).size < tiers.length
+  return { slot: list[0].slot, tiers: clash ? tiers.map((t, i) => ({ ...t, label: `Variant ${i + 1}` })) : tiers }
+}
+
+// A mod's lines. A stat with no wording the game draws as "Grants Level N
+// <Skill>" (local_display_grant_level_x_<skill>) is worded so; a version is
+// never dropped. A single rolled stat whose wording changes across its range
+// ("(75-100)% chance to gain..." reads "Gain..." at 100) takes the low end's
+// wording with the range in it.
+const titleCase = (id) => id.split('_').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
+export function visceraLines (values, words) {
+  const lines = words.lines(values)
+  const ids = Object.keys(values).filter(id => values[id][1] !== 0)
+  for (const id of ids) {
+    const skill = /^local_display_grant_level_x_(.+)$/.exec(id)
+    if (skill && !lines.some(l => /^Grants Level/.test(l))) lines.push(`Grants Level ${values[id][1]} ${titleCase(skill[1])}`)
+  }
+  if (ids.length === 1) {
+    const [min, max] = values[ids[0]]
+    if (min !== max && min > 0) {
+      const low = words.lines({ ...values, [ids[0]]: [min, min] })
+      const range = `(${min}-${max})`
+      // Only when the top of the range has no number to show (it reads as a sure thing).
+      if (low.length === 1 && lines.length === 1 && !/\d/.test(lines[0]) && new RegExp(`(?<![\\d.])${min}(?![\\d.])`).test(low[0])) {
+        return [low[0].replace(new RegExp(`(?<![\\d.])${min}(?![\\d.])`), range)]
+      }
+    }
+  }
+  return lines
+}
 const TIER_ORDER = ['Low', 'Med', 'High']
 
 /**
@@ -170,8 +212,11 @@ export function visceraTips (t, words) {
     const slot = (b.TagsKeys ?? []).map(x => VISCERA_SLOTS[t.tags[x]?.Id]).find(Boolean)
     if (!slot) continue
     const tiers = (modsOf.get(file) ?? [])
-      .map(([suffix, m]) => ({ suffix, label: tierLabel(suffix), lines: words.lines(modValues(m, key => t.stats[key].Id)) }))
-      .filter(x => x.lines.length)
+      .map(([suffix, m]) => ({ suffix, label: tierLabel(suffix), lines: visceraLines(modValues(m, key => t.stats[key].Id), words) }))
+      .filter(x => {
+        if (!x.lines.length) console.warn(`Viscera ${file} ${x.suffix || '(plain)'}: no wording for its stats, version left out`)
+        return x.lines.length
+      })
       .sort((a, b) => rank(a.suffix) - rank(b.suffix))
       .map(({ label, lines }) => ({ label, lines }))
     byBase.set(k, { slot, tiers })
