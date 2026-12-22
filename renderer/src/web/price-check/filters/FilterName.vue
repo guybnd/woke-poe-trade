@@ -649,7 +649,7 @@ export default defineComponent({
   padding: 0;
 }
 #price-window [data-pc-title-ninja] button:hover { background: var(--w-panel-3); }
-.filter-name-tiles .w-num-sign { font-family: var(--w-num); letter-spacing: 0; }
+.filter-name-tiles .w-num-sign { font-family: Inter, system-ui, sans-serif; letter-spacing: 0; }
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */
