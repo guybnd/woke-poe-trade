@@ -90,7 +90,7 @@ export function registerWokeHandler<K extends WokeOp> (op: K, handler: WokeHandl
 }
 
 // The fake app (testing/fake-host) runs a handler as the overlay would, to
-// put main back as a new install has it between tests (signed out).
+// end each test with the stash reader off and signed out.
 export async function runWokeHandler<K extends WokeOp> (op: K, args: Parameters<WokeHandler<K>>[0]): Promise<unknown> {
   const handler = handlers[op] as ((args: unknown) => Promise<unknown>) | undefined
   return handler ? await handler(args) : undefined

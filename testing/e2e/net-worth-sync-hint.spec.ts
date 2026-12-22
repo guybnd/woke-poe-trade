@@ -17,7 +17,7 @@ async function turnOnReader (overlay: Overlay) {
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // The file's two tests share one fake app: the reader may be on already.
+  // Off at the start of each test (the harness turns it off after each).
   const reader = settings.getByRole('switch', { name: 'Net worth' })
   if (await reader.getAttribute('aria-checked') !== 'true') {
     await reader.click()

@@ -11,7 +11,8 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const ITEMS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))
 
-// The reader stays on in main after a test: a worker of its own.
+// A worker of its own: main keeps other state between tests (each test ends
+// with the reader off, but not every reader setting reset).
 test.use({ ownApp: true })
 
 // r0..r2 instant buyouts with no pass (signed out), r3 a stash listing.
@@ -65,7 +66,7 @@ async function readerOn (overlay: Overlay) {
 const signInAsks = (overlay: Overlay) =>
   overlay.app.received.filter(e => e.name === 'CLIENT->MAIN::woke-request' && e.payload?.op === 'stash-sign-in').length
 
-// First in the file: the reader is still off in this worker.
+// The reader is off at the start of every test (the harness turns it off after each).
 test('PoE 1: reader off, signed out: no door at all, as before', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot()

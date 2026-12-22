@@ -247,6 +247,7 @@ export class FakeApp {
   // next test on the worker signed in: it saw no "needs a sign-in" notes
   // (the price check's Weighted sum v2 group). Each test ends with the reader
   // off, which signs out, and with no pathofexile.com answers left set.
+  // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
