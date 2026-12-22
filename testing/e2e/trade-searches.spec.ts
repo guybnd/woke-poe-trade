@@ -1,5 +1,6 @@
 // Saved trade searches: the price check's save box and the folder window.
 import { test, expect } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 const url = (id: string, live = false) => `https://www.pathofexile.com/trade/search/Standard/${id}${live ? '/live' : ''}`
 const DAY = 86_400_000
@@ -83,6 +84,37 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.snap(`${game} trade searches empty`)
     await empty.getByRole('button', { name: /Paste a trade link/ }).click()
     await expect(overlay.page.getByText('Paste a pathofexile.com/trade search link')).toBeVisible()
+  })
+}
+
+// The chip that says what saving will do has a line of its own: beside Cancel
+// and Save it pushed Save onto a second line. The layout gate saw it only when
+// the box stayed open long enough, so it's measured here.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the save box keeps Cancel and Save on one line, its chip above them`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(game === 'poe2'
+      ? { game, patch: poe2League, widgets: [{ wmType: 'woke-trade-searches' }] }
+      : { widgets: [{ wmType: 'woke-trade-searches' }] })
+    await overlay.copyItem(game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-ring.txt')
+    const panel = overlay.widget('price-check')
+    const save = panel.locator('button').filter({ has: overlay.page.locator('i.fa-bookmark, i.fa-check') }).first()
+    await expect(save).toBeVisible({ timeout: 15_000 })
+    await save.click()
+    const box = overlay.page.locator('form').filter({ has: overlay.page.getByRole('textbox', { name: 'Name' }) })
+    await box.locator('input').first().press('Enter')
+    await expect(box).toHaveCount(0)
+    await expect(save.locator('i')).toHaveClass(/fa-bookmark/, { timeout: 3000 })
+    await save.click()
+    const state = box.locator('[data-qa="save-state"]')
+    await expect(state).toContainText('renames the saved one')
+    await overlay.motionDone()
+    const cancel = (await box.getByRole('button', { name: /^Cancel\b/ }).boundingBox())!
+    const ok = (await box.getByRole('button', { name: /^Save\b/ }).boundingBox())!
+    const chip = (await state.boundingBox())!
+    expect(Math.abs(ok.y - cancel.y), 'Cancel and Save on one line').toBeLessThan(2)
+    expect(chip.y + chip.height, 'the chip above the buttons').toBeLessThanOrEqual(cancel.y)
+    await overlay.snap(`${game} save box, saved already`)
   })
 }
 

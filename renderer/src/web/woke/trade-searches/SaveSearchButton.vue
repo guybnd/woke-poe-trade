@@ -53,9 +53,13 @@
             </div>
           </div>
         </div>
+        <!-- What saving will do, as a chip; the sentence is its hover. Its own line,
+             under the fields: beside Cancel and Save it pushed Save onto a second line. -->
+        <div v-if="stateChip" :class="$style.row">
+          <span :class="$style.label" />
+          <span class="w-chip" :class="$style.state" :title="stateChip.title" data-qa="save-state"><i :class="stateChip.icon" /> {{ stateChip.text }}</span>
+        </div>
         <div :class="$style.foot">
-          <!-- What saving will do, as a chip; the sentence is its hover. -->
-          <span v-if="stateChip" class="w-chip" :class="$style.state" :title="stateChip.title" data-qa="save-state"><i :class="stateChip.icon" /> {{ stateChip.text }}</span>
           <span class="grow" />
           <WButton size="sm" variant="ghost" @click="close">Cancel <WKbd keys="Esc" /></WButton>
           <WButton size="sm" variant="primary" :disabled="!name.trim()" @click="save">Save <WKbd keys="Enter" /></WButton>
