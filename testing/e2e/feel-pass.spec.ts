@@ -51,6 +51,8 @@ function expectOnePiece (frames: Array<{ t: number, h: number, o: number }>) {
   const seen = frames.filter(f => f.o > 0.05)
   expect(seen.length, JSON.stringify(frames)).toBeGreaterThan(0)
   expect(seen[0].h, `first visible frame: ${JSON.stringify(frames)}`).toBeGreaterThan(80)
+  // It only fades up: never shown whole, hidden again, then faded in.
+  for (let i = 1; i < seen.length; i++) expect(seen[i].o, `opacity went down: ${JSON.stringify(frames)}`).toBeGreaterThanOrEqual(seen[i - 1].o - 0.01)
   const heights = new Set(seen.map(f => f.h))
   expect(heights.size, `heights while visible: ${JSON.stringify(frames)}`).toBeLessThanOrEqual(2)
 }
