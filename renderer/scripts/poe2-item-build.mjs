@@ -28,7 +28,15 @@ export const AUGMENT_CLASSES = {
   'Martial Or Caster Weapon': [...MARTIAL, ...CASTER, 'Sceptre'],
   'Martial Weapon Wand or Staff': [...MARTIAL, ...CASTER],
   Armour: ARMOUR,
+  // The game's "Shields" are every shield and buckler (its TargetItemClasses):
+  // a Shield-only rune line shows on bucklers too (trade listings have them).
+  Shield: ['Shield', 'Buckler'],
   'Shield or Buckler': ['Shield', 'Buckler'],
+  // Targe, Tower Shield and Crest Shield are kinds of the app's Shield class,
+  // told apart by the base's tags (augment-runes.ts augmentClasses).
+  'Buckler or Targe': ['Buckler', 'Targe'],
+  'Non-parrying Shields': ['Tower Shield', 'Crest Shield'],
+  'Two Handed Weapon': ['Warstaff', 'Two Hand Mace', 'Talisman', 'Crossbow', 'Bow', 'Staff'],
   Quarterstaff: ['Warstaff'],
   'One Hand Mace or Quarterstaff': ['One Hand Mace', 'Warstaff'],
   'Quarterstaff or Spear': ['Warstaff', 'Spear'],

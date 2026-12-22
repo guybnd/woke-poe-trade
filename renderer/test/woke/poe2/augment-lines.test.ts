@@ -28,7 +28,7 @@ import { addGroup } from '@/web/price-check/filters/added-groups'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { addedModFrom, buildAddIndex, kindCounts, searchAddIndex, type AddEntry } from '@/web/woke/price-insight/add-mod-search'
-import { augmentTip, runeLines, runesGiving } from '@/web/woke/price-insight/augment-runes'
+import { augmentClasses, augmentIdsOffItem, augmentTip, runeLines, runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { exclude, include } from '@/web/woke/price-insight/pseudo-split'
 /* eslint-enable import-x/first */
 
@@ -47,6 +47,7 @@ describe('PoE 1: no Augment lines', () => {
     expect(runeLines(ItemCategory.BodyArmour)).toEqual([])
     expect(kindCounts(index, 'armour evasion energy').rune).toBe(0)
     expect(searchAddIndex(index, 'iron rune', 'all', 12, runeLines(ItemCategory.BodyArmour))).toEqual([])
+    expect(augmentIdsOffItem(ItemCategory.Shield).size).toBe(0)
   })
 })
 
@@ -129,5 +130,78 @@ describe('PoE 2: Augment lines', () => {
     expect(names).toEqual(expect.arrayContaining(['Lesser Iron Rune', 'Iron Rune', 'Greater Iron Rune', 'Perfect Iron Rune']))
     expect(augmentTip(AES, ItemCategory.BodyArmour, true)).toMatch(/^Leaves out listings with this line from a rune or soul core\.\nGiven by .*Iron Rune/)
     expect(augmentTip(AES, ItemCategory.BodyArmour, false)).toMatch(/^A line from a rune or soul core/)
+  })
+  // Rune lines by the item: the game's "Shields" are bucklers too, and some lines
+  // name a shield's kind (Parrying: bucklers + targes; Other: tower + crest).
+  // Each checked on the live trade site (22 Dec 2026): Rune of Vitality's block
+  // line on bucklers (2 listings), Idol of Greust's Deflection on bucklers (44)
+  // and Armour to Elemental on shields (372); a weapon rune line on shields (0).
+  describe('Augment lines fit the item', () => {
+    const BLOCK = 'rune.stat_1678831767' // Rune of Vitality, Shields
+    const ARMOUR_ELE = 'rune.stat_3362812763' // Idol of Greust, tower + crest
+    const DEFLECT = 'rune.stat_3033371881' // Idol of Greust, buckler + targe
+    const COLD_HIT = 'rune.stat_1037193709' // Glacial Rune, martial weapons
+    const ids = (lines: ReturnType<typeof runeLines>) => new Set(lines.flatMap(l => l.tradeId ?? []))
+    const svalinn = () => parseItem(fixture('poe2/SvalinnTowerShield.txt'))
+
+    it('a shield\'s kind comes from its base, a unique\'s from its base too', () => {
+      expect(augmentClasses(svalinn())).toEqual(['Shield', 'Tower Shield'])
+      expect(augmentClasses(parseItem(fixture('poe2/RareGoldenTarge.txt')))).toEqual(['Shield', 'Targe'])
+      expect(augmentClasses(parseItem(fixture('poe2/RareBlazonCrestShield.txt')))).toEqual(['Shield', 'Crest Shield'])
+      // No base to read: every kind, so nothing is hidden wrongly.
+      expect(augmentClasses(ItemCategory.Shield)).toEqual(['Shield', 'Targe', 'Tower Shield', 'Crest Shield'])
+      expect(augmentClasses(parseItem(fixture('poe2/RareBuckler.txt')))).toEqual(['Buckler'])
+    })
+
+    it('Svalinn (tower shield) gets shield and tower lines, not parrying or weapon ones', () => {
+      const got = ids(runeLines(svalinn()))
+      expect(got.has(BLOCK)).toBe(true)
+      expect(got.has(ARMOUR_ELE)).toBe(true)
+      expect(got.has(DEFLECT)).toBe(false)
+      expect(got.has(COLD_HIT)).toBe(false)
+      // Each rune shows the line it gives on a shield, with the game's sign.
+      const lines = runeLines(svalinn())
+      expect(lines.find(l => l.rune === 'Rune of Vitality')!.line).toBe('Recover 15 Life when you Block')
+      expect(lines.find(l => l.rune === 'Glacial Rune')!.line).toBe('+14% to Cold Resistance')
+      expect(lines.find(l => l.rune === 'Adept Rune')!.line).toBe('+9 to Dexterity')
+    })
+
+    it('a targe gets the parrying line, not the tower one; a buckler gets the shields\' lines', () => {
+      const targe = ids(runeLines(parseItem(fixture('poe2/RareGoldenTarge.txt'))))
+      expect([targe.has(DEFLECT), targe.has(ARMOUR_ELE), targe.has(BLOCK)]).toEqual([true, false, true])
+      const buckler = ids(runeLines(parseItem(fixture('poe2/RareBuckler.txt'))))
+      expect([buckler.has(DEFLECT), buckler.has(ARMOUR_ELE), buckler.has(BLOCK)]).toEqual([true, false, true])
+    })
+
+    it('Add a mod leaves out Augment lines no rune gives on this gear, keeps the rest', () => {
+      const item = svalinn()
+      const off = augmentIdsOffItem(item)
+      expect(off.has(COLD_HIT)).toBe(true)
+      expect(off.has(BLOCK)).toBe(false)
+      const cold = searchAddIndex(index, 'adds cold damage', 'all', 50, [], off)
+      expect(cold.some(h => h.kind === 'rune' && h.entry.ids.rune!.includes(COLD_HIT))).toBe(false)
+      // Its explicit copy stays: only the Augment kind is gone.
+      expect(cold.some(h => h.kind === 'explicit')).toBe(true)
+      expect(kindCounts(index, 'adds cold damage', [], off).rune).toBeLessThan(kindCounts(index, 'adds cold damage').rune)
+      const block = searchAddIndex(index, 'life when you block', 'rune', 50, [], off)
+      expect(block.some(h => h.entry.ids.rune!.includes(BLOCK))).toBe(true)
+      // A line no rune in the data gives stays: unknown is never hidden.
+      const known = new Set(runeLines(undefined).flatMap(l => l.tradeId ?? []))
+      const unknown = index.find(e => e.ids.rune && !e.ids.rune.some(id => known.has(id)))!
+      expect(unknown).toBeDefined()
+      expect(unknown.ids.rune!.some(id => off.has(id))).toBe(false)
+      // On a weapon the cold line is back.
+      expect(augmentIdsOffItem(ItemCategory.OneHandedMace).has(COLD_HIT)).toBe(false)
+      // Uniques whose sockets count as other gear (live trade: Atziri's
+      // Splendours carry helmet and boots soul core lines).
+      const splendour = { category: ItemCategory.BodyArmour, rawText: 'This item gains bonuses from Socketed Soul Cores as though it was also Gloves' }
+      expect(augmentClasses(splendour)).toEqual(['Body Armour', 'Gloves'])
+      const random = { category: ItemCategory.BodyArmour, rawText: 'This item gains bonuses from Socketed Soul Cores as though it was also a <Random socketable equipment type>' }
+      expect(augmentIdsOffItem(random).size).toBe(0)
+      expect(augmentClasses({ category: ItemCategory.Helmet, rawText: 'This item gains bonuses from Socketed Items as though it was a Body Armour' })).toEqual(['Helmet', 'Body Armour'])
+      // Gear the rune data barely covers (traps, rings) leaves nothing out.
+      expect(augmentIdsOffItem(ItemCategory.Trap).size).toBe(0)
+      expect(augmentIdsOffItem(ItemCategory.Ring).size).toBe(0)
+    })
   })
 })

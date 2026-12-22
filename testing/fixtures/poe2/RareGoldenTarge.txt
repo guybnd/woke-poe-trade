@@ -1,0 +1,18 @@
+Item Class: Targes
+Rarity: Rare
+Brood Ward
+Golden Targe
+--------
+Block chance: 25%
+Armour: 120
+Evasion Rating: 110
+--------
+Requires: Level 60, 50 Str, 50 Dex
+--------
+Sockets: S S
+--------
+Item Level: 80
+--------
++80 to maximum Life
+--------
+Grants Skill: Parry

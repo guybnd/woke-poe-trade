@@ -115,7 +115,7 @@
         </template>
         <!-- woke: mods the item doesn't have, to search for on top of its own. -->
         <!-- woke: on a map the strip's mod list holds this (MapModStrip.vue). -->
-        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" />
+        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" :item="item" />
         <input type="submit" class="hidden" />
       </form>
       <!-- woke: teaches the row keys until one is used (shared/hints.ts). -->
@@ -359,7 +359,7 @@ export default defineComponent({
     const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
     function chipTitle (c: ItemChip): string {
       // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
-      if (c.filter.not && !c.filter.disabled) return `${c.full}\n${augmentTip(c.filter.statRef, props.item.category, true)}\nClick or Alt + Click to search with it again.`
+      if (c.filter.not && !c.filter.disabled) return `${c.full}\n${augmentTip(c.filter.statRef, props.item, true)}\nClick or Alt + Click to search with it again.`
       const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: exclude it.' : ''
       return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search.${more}`
     }

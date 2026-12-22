@@ -88,7 +88,12 @@ function words (query: string): string[] {
 // Every typed word must appear. Words matched at a word start rank first,
 // then the shorter text (the plain mod before its rarer variants). With every
 // kind, each matching mod lists its kinds in chip order, pseudo first.
-export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = []): AddHit[] {
+// off: rune.stat ids no socketable gives on this gear (augmentIdsOffItem): a
+// mod whose every Augment id is in it has no Augment copy here.
+const runeOff = (e: AddEntry, off: ReadonlySet<string> | undefined) => !!off?.size && !!e.ids.rune?.length && e.ids.rune.every(id => off.has(id))
+const kindsOf = (e: AddEntry, off: ReadonlySet<string> | undefined) => (Object.keys(e.ids) as AddedModKind[]).filter(k => k !== 'rune' || !runeOff(e, off))
+
+export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>): AddHit[] {
   const ws = words(query)
   if (!ws.length) return []
   // A rune's or soul core's name ("iron rune") first: its line on this gear, as an Augment row.
@@ -97,7 +102,9 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   const starts = ws.map(w => new RegExp(`(^|[^a-z0-9])${esc(w)}`))
   const hits: Array<{ e: AddEntry, score: number }> = []
   for (const e of index) {
-    if (filter !== 'all' && !e.ids[filter]) continue
+    const kinds = kindsOf(e, off)
+    if (!kinds.length) continue
+    if (filter !== 'all' && !kinds.includes(filter)) continue
     if (!ws.every(w => e.hay.includes(w))) continue
     let score = 0
     for (const re of starts) if (!re.test(e.hay)) score += 1
@@ -113,7 +120,8 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
     a.e.ref.length - b.e.ref.length || a.e.ref.localeCompare(b.e.ref))
   const out: AddHit[] = byName.slice(0, limit)
   for (const { e } of hits) {
-    const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => e.ids[k]) : [filter]
+    const own = kindsOf(e, off)
+    const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => own.includes(k)) : [filter]
     for (const kind of kinds) {
       if (out.length >= limit) return out
       out.push({ entry: e, kind })
@@ -138,7 +146,7 @@ function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly Run
 }
 
 // How many matches each kind has, for the chips.
-export function kindCounts (index: readonly AddEntry[], query: string, runes: readonly RuneLine[] = []): Record<AddFilter, number> {
+export function kindCounts (index: readonly AddEntry[], query: string, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>): Record<AddFilter, number> {
   const out = { all: 0, pseudo: 0, explicit: 0, implicit: 0, crafted: 0, fractured: 0, enchant: 0, rune: 0 }
   const ws = words(query)
   if (!ws.length) return out
@@ -147,7 +155,7 @@ export function kindCounts (index: readonly AddEntry[], query: string, runes: re
   out.all += named
   for (const e of index) {
     if (!ws.every(w => e.hay.includes(w))) continue
-    for (const k of Object.keys(e.ids) as AddedModKind[]) { out[k]++; out.all++ }
+    for (const k of kindsOf(e, off)) { out[k]++; out.all++ }
   }
   return out
 }
