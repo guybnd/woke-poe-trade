@@ -1,0 +1,1 @@
+- The darkened background behind open windows now fades in and out with them instead of flashing, and is softer: the middle of the screen stays clear and only the edges darken. Windows fade shut a little more slowly, so you can see them go.

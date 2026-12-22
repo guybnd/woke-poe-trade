@@ -13,7 +13,7 @@ const STILL_MS = 60
 // Taller than a bare title bar: the body has drawn.
 const BODY_PX = 80
 // Longer than the window's fade shut (--w-dur-out).
-const LEAVE_MS = 150
+const LEAVE_MS = 220
 
 function boxesOf (root: HTMLElement): { key: string, tall: boolean } {
   let key = ''
