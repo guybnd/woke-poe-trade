@@ -57,6 +57,11 @@ async function fakeTrade (page: Page) {
 }
 
 const moreRow = (panel: Locator) => panel.locator('[data-load-more-row]')
+async function showEnd (page: Page, row: Locator) {
+  await page.mouse.move(2, 2)
+  await row.scrollIntoViewIfNeeded()
+  await page.mouse.move(2, 2)
+}
 
 test('PoE 1: Load more under the last listing adds 20 per click, then names the 100 cap and offers Pricier', async ({ overlay }) => {
   const fetches = await fakeTrade(overlay.page)
@@ -76,6 +81,8 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   await expect(row).toContainText('80 more of the cheapest 100 the trade site hands back')
   await expect(panel.locator('.w-pc-table tfoot [data-load-more-row]')).toHaveCount(1)
   expect(fetches).toHaveLength(2)
+  // Scrolled to the end, as Guy was, with no listing tooltip open: the row and the solid Yours row show.
+  await showEnd(overlay.page, row)
   await overlay.snap('price check load more')
 
   await button.click()
@@ -94,6 +101,7 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   await expect(button).toHaveCount(0)
   await expect(row.locator('[data-load-more-end]')).toHaveText('The trade site hands back the cheapest 100 of the 215 it found, and they\'re all loaded.')
   await expect(row.locator('[data-load-more-pricier]')).toBeVisible()
+  await showEnd(overlay.page, row)
   await overlay.snap('price check load more end')
   expect(overlay.errors).toEqual([])
 })
@@ -181,11 +189,12 @@ test('PoE 2: Load more adds the next listings of a trade2 search and goes once a
   await expect(count).toHaveAttribute('data-shown', '40', SLOW)
   expect(trade.fetches.every(ids => ids.every(id => id.startsWith('p2r')))).toBe(true)
   await expect(button).toHaveText('Load 5 more')
+  await showEnd(overlay.page, row)
+  await overlay.snap('poe2 price check load more')
   await button.click()
   await expect(count).toHaveAttribute('data-shown', '45', SLOW)
   // Every listing the search found is here: the row goes.
   await expect(row).toHaveCount(0)
   expect(trade.fetches.flat()).toHaveLength(45)
-  await overlay.snap('poe2 price check load more')
   expect(overlay.errors).toEqual([])
 })
