@@ -59,12 +59,17 @@ function place () {
   marker.value = { transform: `translate(${x}px, ${y}px) scaleX(${w / 100})` }
   if (!glide.value) requestAnimationFrame(() => { glide.value = true })
 }
-watch(() => [props.modelValue, props.options.map(o => o.value + o.label + (o.count ?? '')).join('|')], () => { nextTick(place) })
+watch(() => [props.modelValue, props.options.map(o => o.value + o.label + (o.count ?? '')).join('|')], () => { nextTick(() => { watchTabs(); place() }) })
 let sizes: ResizeObserver | null = null
+// A tab's own width can change (a font loads, a count appears) without the bar's.
+function watchTabs () {
+  for (const tab of bar.value?.querySelectorAll('[role="tab"]') ?? []) sizes?.observe(tab)
+}
 onMounted(() => {
   place()
   sizes = new ResizeObserver(() => place())
   if (bar.value) sizes.observe(bar.value)
+  watchTabs()
 })
 onBeforeUnmount(() => { sizes?.disconnect(); panelTabs?.(tabsId, null) })
 

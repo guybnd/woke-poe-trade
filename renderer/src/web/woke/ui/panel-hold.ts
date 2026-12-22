@@ -127,9 +127,23 @@ export function usePanelHold (opts: {
     capTimer = window.setTimeout(release, MAX_HOLD_MS)
   }
 
+  // A size change while not holding (a fold, a live list): kept once it rests,
+  // not measured and saved every frame.
+  let noteTimer = 0
+  function noteLater () {
+    clearTimeout(noteTimer)
+    noteTimer = window.setTimeout(() => {
+      if (heldKey || !shown) return
+      const key = opts.key()
+      const h = natural()
+      if (key && h) remember(key, h)
+    }, SETTLE_MS)
+  }
+
   // A tab switch: what the old tab measured is kept, then the new one holds.
   watch(() => opts.key(), (key, was) => {
     if (key === was) return
+    clearTimeout(noteTimer)
     if (heldKey) release()
     else if (was && shown) { const h = natural(); if (h) remember(was, h) }
     if (key && shown) hold()
@@ -148,7 +162,7 @@ export function usePanelHold (opts: {
         return
       }
       if (heldKey) track()
-      else if (visible) { const key = opts.key(); const h = natural(); if (key && h) remember(key, h) }
+      else if (visible) noteLater()
     })
     sizes.observe(root)
     if (opts.body.value) sizes.observe(opts.body.value)
@@ -163,6 +177,7 @@ export function usePanelHold (opts: {
     if (root.offsetHeight) { shown = true; hold() }
   })
   onBeforeUnmount(() => {
+    clearTimeout(noteTimer)
     sizes?.disconnect()
     if (heldKey) release()
   })

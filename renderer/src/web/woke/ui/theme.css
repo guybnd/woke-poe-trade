@@ -201,6 +201,8 @@
 :root[data-woke-density="compact"] { --w-row-h: calc(24px * var(--w-text-scale, 1)); --w-ctl-h: calc(24px * var(--w-text-scale, 1)); }
 @media (prefers-reduced-motion: reduce) {
   :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
+  .w-toast-enter-active, .w-toast-leave-active, .w-tab-marker { transition: none !important; }
+  .w-hold-gap::after { animation: none; }
 }
 
 :root[data-woke-theme="native"] {

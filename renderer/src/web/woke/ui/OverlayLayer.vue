@@ -53,13 +53,20 @@
     :style="g.axis === 'x' ? { left: `${g.at}px` } : { top: `${g.at}px` }" />
 
   <!-- A note slides in from the side and fades out (pick B, 22 Dec). -->
-  <TransitionGroup name="w-toast"><ToastRow v-for="t in list" :key="t.id" :toast="t" /></TransitionGroup>
+  <TransitionGroup name="w-toast" @before-leave="quietLeaving"><ToastRow v-for="t in list" :key="t.id" :toast="t" /></TransitionGroup>
 </template>
 
 <script setup lang="ts">
 // Mounted once in the overlay. Renders the shared menu and done/undo notes.
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import WKbd from './WKbd.vue'
+
+// A note fading out is no longer the note: screen readers and tests see only
+// the one that replaced it.
+function quietLeaving (el: Element) {
+  el.removeAttribute('role')
+  el.setAttribute('aria-hidden', 'true')
+}
 import ToastRow from './ToastRow.vue'
 import { closeMenu, menuRefreshed, menuRefreshing, menuState, toasts, undoToast, type MenuEntry, type MenuItemAction } from './layer'
 import { autoIcon, headingIcon } from './menu-icons'

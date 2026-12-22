@@ -3,7 +3,7 @@
 // third of a second, and a late chip row pushed the mods down. Now the
 // window waits, unseen, until its parts stop changing size, then fades in
 // whole. A check that takes longer than MAX_MS shows as it is by then.
-import { shallowRef } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { motionOff } from '@/web/woke/ui/motion'
 
@@ -12,6 +12,8 @@ const MAX_MS = 420
 const STILL_MS = 60
 // Taller than a bare title bar: the body has drawn.
 const BODY_PX = 80
+// Longer than the window's fade shut (--w-dur-out).
+const LEAVE_MS = 150
 
 function boxesOf (root: HTMLElement): { key: string, tall: boolean } {
   let key = ''
@@ -40,8 +42,11 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     settling.value = false
     const el = root.value
     if (!el || typeof el.animate !== 'function') return
-    // To whatever it shows at (a pinned window is see-through).
-    requestAnimationFrame(() => {
+    // To whatever it shows at (a pinned window is see-through). After Vue
+    // drops the opacity 0 and before this frame paints, so it never blinks
+    // in at full strength first.
+    nextTick(() => {
+      if (id !== run) return
       const to = getComputedStyle(el).opacity
       el.animate([{ opacity: 0 }, { opacity: to }], { duration: 120, easing: 'linear' })
     })
@@ -66,10 +71,12 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     requestAnimationFrame(step)
   }
 
-  // The window closed or moved on: never leave it unseen.
+  // The window closed: it stays unseen while it fades shut (a window the
+  // player never saw doesn't flash up to fade out), then is never left unseen.
   function cancel () {
-    run++
-    settling.value = false
+    const id = ++run
+    if (!settling.value) return
+    setTimeout(() => { if (id === run) settling.value = false }, LEAVE_MS)
   }
 
   return { settling, start, cancel }

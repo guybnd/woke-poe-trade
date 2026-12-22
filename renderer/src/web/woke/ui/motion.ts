@@ -13,6 +13,7 @@ export const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 export const TAB_SLIDE_MS = 150
 export const FOLD_MS = 130
 export const ROLL_MS = 220
+const MAX_SLIDE_NODES = 2500
 
 let reduced: MediaQueryList | null = null
 export function motionOff (): boolean {
@@ -41,11 +42,19 @@ export function slidePage (bar: HTMLElement, dir: number) {
     if (!parent || parent.matches('[data-w-panel], .w-surface')) break
     from = parent
   }
-  const pages: HTMLElement[] = []
+  let pages: HTMLElement[] = []
   for (let el = from.nextElementSibling; el; el = el.nextElementSibling) {
     if (el instanceof HTMLElement && !el.hasAttribute('data-tab-still') && el.getClientRects().length) pages.push(el)
   }
-  if (!pages.length) return
+  // In a window's tab row, only its body (data-tab-page) is the page: the
+  // toolbar, footer and edges stay put.
+  const marked = pages.filter(p => p.hasAttribute('data-tab-page'))
+  if (marked.length) pages = marked
+  // A huge page (the loot filter editor) costs too much to move without the
+  // GPU: it just shows.
+  let count = 0
+  for (const p of pages) count += p.getElementsByTagName('*').length
+  if (!pages.length || count > MAX_SLIDE_NODES) return
   const parent = pages[0].parentElement
   const clip = parent && parent.style.overflowX === '' ? parent : null
   if (clip) clip.style.overflowX = 'clip'
@@ -68,7 +77,11 @@ export function slidePage (bar: HTMLElement, dir: number) {
 // that changed from its old height to its new one. Rows below move with it
 // instead of jumping, and what the fold showed fades in.
 const FOLD_LEVELS = 4
-export function glideFold (head: Element) {
+let pendingFold: AbortController | null = null
+export function glideFold (head: Element, click?: Event) {
+  // A click stopped before it reached the window never ran its listener: drop it.
+  pendingFold?.abort()
+  pendingFold = null
   if (!canAnimate(head)) return
   const chain: Array<{ el: HTMLElement, h: number, kids: Set<Element> }> = []
   let el = head.parentElement
@@ -79,7 +92,12 @@ export function glideFold (head: Element) {
   if (!chain.length) return
   // After the click's own handler (this runs last, on the window) and Vue's
   // update, before the browser paints the new layout.
-  window.addEventListener('click', () => {
+  const own = new AbortController()
+  pendingFold = own
+  window.addEventListener('click', (e) => {
+    own.abort()
+    if (pendingFold === own) pendingFold = null
+    if (click && e !== click) return
     nextTick(() => {
       for (const c of chain) {
         if (!c.el.isConnected) return
@@ -97,14 +115,24 @@ export function glideFold (head: Element) {
         return
       }
     })
-  }, { once: true })
+  }, { signal: own.signal })
 }
 
+// The overflow a box had before its first glide, and the glide running on it:
+// a second click mid-glide takes over without keeping the clip for good.
+const gliding = new WeakMap<HTMLElement, { overflow: string, run: Animation }>()
 function glideHeight (el: HTMLElement, from: number, to: number) {
-  const overflow = el.style.overflow
+  const was = gliding.get(el)
+  const overflow = was ? was.overflow : el.style.overflow
+  if (was) { was.run.onfinish = null; was.run.oncancel = null; was.run.cancel() }
   el.style.overflow = 'clip'
   const run = el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: FOLD_MS, easing: EASE })
-  const done = () => { el.style.overflow = overflow }
+  gliding.set(el, { overflow, run })
+  const done = () => {
+    if (gliding.get(el)?.run !== run) return
+    gliding.delete(el)
+    el.style.overflow = overflow
+  }
   run.onfinish = done
   run.oncancel = done
 }
@@ -119,7 +147,7 @@ export function installFoldGlide () {
     if (e.button !== 0) return
     const head = (e.target as Element | null)?.closest?.('[aria-expanded]:not([aria-haspopup]):not([role="combobox"]), [data-fold-head]')
     if (!head || head.closest('[data-no-glide]')) return
-    glideFold(head)
+    glideFold(head, e)
   }, true)
 }
 
