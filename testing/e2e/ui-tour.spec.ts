@@ -258,7 +258,7 @@ const TOOLS = ['Market', 'Map mods', 'Loot filter', 'Campaign', 'PoB builds', 'T
 async function railTour (overlay: Overlay, prefix: string) {
   const rec = new Rec(overlay, `${prefix}-rail`)
   await rec.start()
-  await rec.step('overlay key', () => overlay.pressHotkey('Ctrl + Shift + Alt + Space'))
+  await rec.step('overlay key', () => overlay.pressHotkey('Shift + Space'))
   await wait(overlay, 1500)
   await rec.still('overlay')
   const rail = overlay.widget('menu')
@@ -287,7 +287,7 @@ async function railTour (overlay: Overlay, prefix: string) {
     await wait(overlay, 700)
   }
   await inventory(overlay, rec, 'end')
-  await rec.step('overlay key off', () => overlay.pressHotkey('Ctrl + Shift + Alt + Space'))
+  await rec.step('overlay key off', () => overlay.pressHotkey('Shift + Space'))
   await wait(overlay, 1000)
   await rec.still('off')
   await rec.stop()
