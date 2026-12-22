@@ -538,11 +538,9 @@
   "feel-pass.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
-   "renderer/src/web/overlay/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/map-mods/",
-   "renderer/src/web/woke/search/",
-   "renderer/src/web/woke/ui/"
+   "renderer/src/web/woke/search/"
   ],
   "map-mods-tabs.spec.ts": [
    "main/src/woke/map-scan-vision.ts",
