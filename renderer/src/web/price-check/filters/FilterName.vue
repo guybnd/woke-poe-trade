@@ -16,6 +16,8 @@
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
         <span v-if="baseName" class="filter-name-base" :title="baseName">{{ baseName }}</span>
       </div>
+      <!-- woke (Guy, 23 Dec): In your build ends the name's line, stacked over the facts that end line 2. -->
+      <div class="filter-name-build"><slot name="build" /></div>
       <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
       <Teleport defer to="#price-window [data-pc-title-ninja]">
         <span class="filter-name-ninja"><slot name="ninja" /></span>
@@ -429,15 +431,16 @@ export default defineComponent({
   align-items: center;
   gap: 6px 8px;
   min-width: 0;
-  container-type: inline-size;
 }
-/* Beside two or more switches in a narrow window, In your build keeps its icon (the words are on
-   its hover), so the facts stay on the switches' line. */
-@container (max-width: 420px) {
-  .filter-name-chips:has(> :nth-child(2)) + .filter-name-facts [data-build-fit-word] { display: none; }
-}
+/* In your build: at the right end of the name's line. Short of room its words shorten first
+   (they are on its hover), then the name. */
+.filter-name-build { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; flex: 0 1000 auto; }
+.filter-name-build:not(:has(> *)) { display: none; }
+.filter-name > .filter-name-line1 > .filter-name-build > * { margin-left: 0; flex: none; }
+.filter-name > .filter-name-line1 > .filter-name-build > [data-build-fit] { flex: 0 1 auto; min-width: calc(28px * var(--w-text-scale, 1)); overflow: hidden; }
+.filter-name-build [data-build-fit-word] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
-/* Facts about the item (In your build, Filter), small and quiet, at the right end of the switches'
+/* Facts about the item (Filter, dust), small and quiet, at the right end of the switches'
    line, against the number boxes (Guy, 23 Dec); gone when there are none. */
 .filter-name-facts {
   display: flex;

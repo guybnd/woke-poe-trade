@@ -31,7 +31,7 @@
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
-      <woke-build-fit-chip :item="item" />
+      <template #build><woke-build-fit-chip :item="item" /></template>
       <woke-filter-verdict-chip :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
