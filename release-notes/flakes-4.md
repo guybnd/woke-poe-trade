@@ -1,0 +1,1 @@
+- Loot filter Gear tab legend: every look column fits the window (long base names end in "…", hover for the item) instead of the last columns hiding behind a sideways scroll, and the stray dash after each label is gone (a dash now only marks a rank no base has).

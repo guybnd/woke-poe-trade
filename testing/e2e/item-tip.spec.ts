@@ -1,7 +1,6 @@
 // The item tooltip on the market tracker: the rows that started it, on prices
 // with a real week of movement.
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
