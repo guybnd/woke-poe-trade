@@ -19,7 +19,7 @@ test.describe.configure({ mode: 'parallel' })
 async function closeUps (page: Page, game: string) {
   await expect(page.locator('html')).toHaveAttribute('data-woke-art', game)
   const seen = new Set<string>()
-  for (const tab of ['Loot', 'Style', 'Price updates', 'Preview', 'History']) {
+  for (const tab of ['Loot', 'Style', 'Price(s| updates)', 'Preview', 'History']) {
     if (seen.size >= 6) break
     await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
     await page.waitForTimeout(400)
