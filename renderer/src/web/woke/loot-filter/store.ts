@@ -448,9 +448,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const priceUndo = shallowRef<ReviewUndo[]>([])
   // Apply, Keep, Let it move or Ask me later. The filter then follows like
   // any price change: written by itself when nothing of yours is unsaved.
-  function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer) {
+  // `soon`: applied from Moving soon, for that list's own Undo.
+  const soonUndos = new WeakSet<ReviewUndo>()
+  function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer, soon = false) {
     if (!stepHold.value || !moves.length) return
-    priceUndo.value = [...priceUndo.value.filter(u => u.league === stepHold.value!.league).slice(-19), reviewUndo(stepHold.value, moves.map(m => m.key))]
+    const entry = reviewUndo(stepHold.value, moves.map(m => m.key))
+    if (soon) soonUndos.add(entry)
+    priceUndo.value = [...priceUndo.value.filter(u => u.league === stepHold.value!.league).slice(-19), entry]
     // Apply and Keep go in the log; Ask me later and Let it move don't.
     // Undo takes them back out.
     if (how === 'apply' || how === 'keep') {
@@ -466,6 +470,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
   // Only this league's answers: one from before a league switch can't be undone.
   const canUndoPrices = computed(() => lastUndo(priceUndo.value, stepHold.value) >= 0)
+  // The last answer was an Apply from Moving soon.
+  const canUndoSoon = computed(() => { const at = lastUndo(priceUndo.value, stepHold.value); return at >= 0 && soonUndos.has(priceUndo.value[at]) })
   function undoPrices () {
     const at = lastUndo(priceUndo.value, stepHold.value)
     if (at < 0 || !stepHold.value) return
@@ -1699,6 +1705,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     answerPrices,
     priceUndo,
     canUndoPrices,
+    canUndoSoon,
     undoPrices,
     lockItem,
     unmovePrice,

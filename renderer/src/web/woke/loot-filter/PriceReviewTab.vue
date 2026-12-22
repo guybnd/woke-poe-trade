@@ -147,15 +147,15 @@
         <span :class="$style.count">{{ soon.length }}</span>
         <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
         <span class="grow" />
-        <button v-if="mode === 'off' && canUndo" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply (Ctrl + Z)" data-price-soon-undo @click.stop="undo"><i class="fas fa-undo" /> Undo</button>
-        <button type="button" :class="$style.foldBtn" class="w-focusable" title="Move every item in this list to today's price now, without waiting for it to hold" data-price-soon-apply-all @click.stop="applySoon(soon)">Apply all {{ soon.length }} now</button>
+        <button v-if="canUndoSoon" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply now (Ctrl + Z)" data-price-soon-undo @click.stop="undo" @keydown.stop><i class="fas fa-undo" /> Undo</button>
+        <button v-if="soonSure.length" type="button" :class="$style.foldBtn" class="w-focusable" :title="`Move every item in this list to today's price now, without waiting for it to hold${soonSure.length < soon.length ? '. Prices that need a second look (few listings or a 10x jump) stay: apply those one by one.' : ''}`" data-price-soon-apply-all @click.stop="applySoon(soonSure)" @keydown.stop>Apply all {{ soonSure.length }} now</button>
       </div>
       <template v-if="isOpen('soon')">
         <div :class="[$style.logRow, $style.colHead]" class="text-xs" data-price-soon-head>
-          <template v-for="c in SOON_COLS" :key="c.key"><span v-if="c.key === 'when'" class="w-dim">7 days</span><button type="button" class="w-focusable" :class="[$style.colBtn, $style[c.align]]" :title="`Sort by ${c.label.toLowerCase()}; click again to turn it round`" :aria-sort="sortBy.key === c.key ? (sortBy.back ? 'ascending' : 'descending') : 'none'" :data-price-soon-sort="c.key" @click="sortOn(c.key)">{{ c.label }} <i v-if="sortIcon(c.key)" class="fas" :class="sortIcon(c.key)" /></button></template>
+          <template v-for="c in SOON_COLS" :key="c.key"><span v-if="c.key === 'when'" class="w-dim">7 days</span><button type="button" class="w-focusable" :class="[$style.colBtn, $style[c.align]]" :title="`Sort by ${c.label.toLowerCase()}; click again to turn it round`" :aria-sort="sortBy.key !== c.key ? 'none' : (c.key === 'name' || c.key === 'when') !== sortBy.back ? 'ascending' : 'descending'" :data-price-soon-sort="c.key" @click="sortOn(c.key)">{{ c.label }} <i v-if="sortIcon(c.key)" class="fas" :class="sortIcon(c.key)" /></button></template>
           <span />
         </div>
-        <div v-for="m in soon" :key="m.key" :class="$style.logRow" data-price-soon-row>
+        <div v-for="m in soon" :key="m.key" :class="$style.logRow" data-price-soon-row :data-price-soon-name="m.name" :data-price-soon-doubt="m.doubt ? '' : undefined">
           <WItemRow :item="soonTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': m.item?.type === 'uniques' }">{{ m.name }}</span></WItemRow>
           <span :class="$style.steps"><StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /><span class="w-faint">→</span><StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.ref)" /> <span class="w-faint">→</span> <WPriceText :class="m.to > m.from ? $style.up : $style.down" :text="priceText(m.live)" /></span>
@@ -189,7 +189,7 @@
             <template v-else><span class="w-faint">→</span><StepTag :step="m.t" :cat="m.c" :c="config.presets.currency" /></template>
           </span>
           <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.a)" /> <span class="w-faint">→</span> <WPriceText :class="m.t > m.f ? $style.up : $style.down" :text="priceText(m.b)" /></span>
-          <svg v-if="rowWeek(logMove(m)).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.n}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(rowWeek(logMove(m)), 200, 18)" fill="none" :stroke="weekUp(rowWeek(logMove(m))) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
+          <svg v-if="logWeek(m).length" :class="$style.wide" viewBox="0 0 200 18" preserveAspectRatio="none" :aria-label="`${m.n}: poe.ninja's last 7 days`" data-price-row-week><title>poe.ninja, last 7 days</title><polyline :points="sparkPoints(logWeek(m), 200, 18)" fill="none" :stroke="weekUp(logWeek(m)) ? 'var(--w-up)' : 'var(--w-down)'" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg><span v-else />
           <span class="text-xs" :class="[$style.who, { [$style.whoYou]: m.w !== 'auto' }]" :title="timeText(m.at)" data-price-log-who>{{ WHO[m.w] }}</span>
         </div>
       </template>
@@ -395,9 +395,12 @@ function answer (list: readonly PriceReview[], how: ReviewAnswer) {
 }
 // Moving soon, applied before its price has held (Guy 2026-12-22).
 function applySoon (list: readonly StepMove[]) {
-  if (list.length) props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), 'apply')
+  if (list.length) props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), 'apply', true)
 }
+// Apply all leaves out prices that need a second look, as Review does.
+const soonSure = computed(() => soon.value.filter(m => !m.doubt))
 const canUndo = computed(() => props.store.canUndoPrices.value)
+const canUndoSoon = computed(() => props.store.canUndoSoon.value)
 function undo () { props.store.undoPrices() }
 
 // A row's menu: its own answers, and with two or more ticked, the same for
@@ -494,8 +497,12 @@ const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length
 // Layout B (Guy's pick, 22 Dec): each Moving soon and log row draws poe.ninja's
 // 7 days in the room between its price and its time.
 const rowWeek = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview).week
+// A log row's item, when the tab still lists it (a unique base needs it to
+// find its line); otherwise no line, rather than a guess by name.
+const listedItems = computed(() => new Map([...props.store.priceReview.value, ...props.store.priceSoon.value].map(m => [m.key, m.item])))
+const NO_WEEK: number[] = []
+const logWeek = (m: LoggedMove) => { const item = listedItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
 const weekUp = (w: readonly number[]) => w[w.length - 1] >= w[0]
-const logMove = (m: LoggedMove) => ({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t })
 const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {
   return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })

@@ -602,7 +602,9 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(soon).toHaveLength(1)
     const held = store.stepHold.value!.p[soon[0].key]
     const before = where('Orb of Annulment')
-    store.answerPrices(soon, 'apply')
+    expect(store.canUndoSoon.value).toBe(false)
+    store.answerPrices(soon, 'apply', true)
+    expect(store.canUndoSoon.value).toBe(true)
     await settled()
     await settled()
     expect(store.priceSoon.value.some(m => m.name === 'Orb of Annulment')).toBe(false)
