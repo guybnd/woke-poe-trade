@@ -99,7 +99,7 @@
       <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-        :filter="socketBox" name="Sockets" icon="Artificer's Orb" /></span>
+        :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"

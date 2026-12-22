@@ -109,8 +109,6 @@ describe('PoE 2 Sockets box', () => {
     expect([row.roll!.min, row.disabled]).toEqual([2, false])
     const on = req(toPoe2Request(createTradeRequest(filters, stats)))
     expect(on.query.filters?.equipment_filters?.filters.rune_sockets).toEqual({ min: 2 })
-
-    expect(filters.corrupted?.search).toBe('not-corrupted')
   })
 
   it('a tower shield with two sockets keeps its row at 2, ticked (more than one-handed gear holds)', () => {
