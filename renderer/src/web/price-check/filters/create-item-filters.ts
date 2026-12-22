@@ -512,6 +512,9 @@ export function createFilters (
       value: true,
       disabled: (item.rarity !== ItemRarity.Unique)
     }
+  } else if (item.unidUnticked) {
+    // woke: a rolled unique by name with its chip unticked (rolled-unique-swap.ts).
+    filters.unidentified = { value: true, disabled: true }
   }
 
   if (item.isVeiled) {

@@ -162,7 +162,7 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, watch, ref, nextTick, computed, provide, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
 import { uiTrace } from '../woke/app/ui-trace'
@@ -193,6 +193,7 @@ import { isPoe2Data } from '@/assets/data'
 import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { specialPanel } from '@/web/woke/special-items/panel'
 import { rawClone } from '@/web/woke/raw-clone'
+import { rolledSwap, swapRolledUnique } from '@/web/woke/price-insight/rolled-unique-swap'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
 type LocalFilter = typeof import('@/web/woke/price-insight/local-filter')
@@ -422,6 +423,26 @@ export default defineComponent({
     // to leave the window on the previous item's rows. Now the window shows the
     // item's error box instead (PriceCheckWindow's @build-error).
     const buildFailed = shallowRef(false)
+
+    // woke: a rolled unique priced by name opens unidentified; unticking its
+    // Unidentified chip swaps in an identified copy with its mods and picker,
+    // ticking it swaps back (price-insight/rolled-unique-swap.ts).
+    const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
+    let swapHold = false
+    watch(() => {
+      const filters = presets.value?.presets.find(p => p.id === presets.value.active)?.filters
+      return [filters, filters?.unidentified?.disabled] as const
+    }, ([filters, off], before) => {
+      // Only the chip's own change: a new item brings new filters.
+      if (!before || filters !== before[0] || off === before[1] || !replaceItem) return
+      const item = props.item
+      if (rolledSwap(item) !== (off ? 'identify' : 'unidentify')) return
+      swapRolledUnique(item).then(other => {
+        if (!other || props.item !== item) return
+        swapHold = true
+        replaceItem(other)
+      }).catch(() => {})
+    })
     watch(() => props.item, (item, prevItem) => {
       try {
         takeItem(item, prevItem)
@@ -506,6 +527,13 @@ export default defineComponent({
           // Price check): a base has no mods to pick first, so that click searches.
           (props.live && item.rawText === 'VIRTUAL_ITEM')
         )
+      }
+
+      // woke: the other copy of a rolled unique, from its Unidentified chip:
+      // you pick its mods first, so no search spent on the swap.
+      if (swapHold) {
+        swapHold = false
+        doSearch.value = false
       }
 
       tradeAPI.value = apiToSatisfySearch(props.item, itemStats.value, itemFilters.value)

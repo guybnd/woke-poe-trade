@@ -52,12 +52,12 @@
         <div v-if="open && !(full && def.max > 1)" :class="$style.menu" data-picker-menu role="listbox">
           <div v-if="!list" :class="$style.loading">Loading the list…</div>
           <div v-else-if="!matches.length" :class="$style.loading">Nothing matches "{{ query }}".</div>
-          <template v-for="(o, i) of matches" :key="o.key">
-            <div v-if="i === 0 || o.group !== matches[i - 1].group" v-show="o.group" :class="[$style.menuHead, { [$style.sigilHead]: desecrated }]">{{ o.group }}</div>
+          <template v-for="({ option: o, line }, i) of matches" :key="o.key">
+            <div v-if="i === 0 || o.group !== matches[i - 1].option.group" v-show="o.group" :class="[$style.menuHead, { [$style.sigilHead]: desecrated }]">{{ o.group }}</div>
             <button type="button" role="option" :aria-selected="i === active" :data-pick-option="o.key"
               :class="[$style.option, { [$style.active]: i === active }]"
               v-mod-tip="tipOf(o)" v-item-tip="gemTip(o)" :data-no-item-tip="o.gem ? undefined : 'a mod or notable, not an item: its lines show on hover'"
-              @mousedown.prevent="add(o.key)"><PickIcon :option="o" /><span :class="{ [$style.desecrated]: desecrated }">{{ o.label.replace(/\n/g, ' · ') }}</span></button>
+              @mousedown.prevent="add(o.key)"><PickIcon :option="o" /><span :class="$style.optionText"><span :class="{ [$style.desecrated]: desecrated }">{{ o.label.replace(/\n/g, ' · ') }}</span><span v-if="line" :class="$style.why" data-pick-why>{{ line }}</span></span></button>
           </template>
           <div v-if="more" :class="$style.loading">{{ more }} more: type to narrow.</div>
         </div>
@@ -109,6 +109,7 @@ import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import type { ModLine } from '@/web/woke/ui/tooltip/mod-line-tip'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import PickIcon from './PickIcon.vue'
+import { matchOptions } from './match'
 
 const props = defineProps<{ filter: PickerFilter, item: ParsedItem }>()
 
@@ -174,15 +175,13 @@ const query = ref('')
 const open = ref(false)
 const active = ref(0)
 const LIMIT = 80
-const allMatches = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return shownOptions.value.filter(o => !picked(o.key) && words.every(w => o.label.toLowerCase().includes(w) || o.group?.toLowerCase().includes(w)))
-})
+// Names first, then options whose effect has the words, with that line (match.ts).
+const allMatches = computed(() => matchOptions(shownOptions.value.filter(o => !picked(o.key)), query.value))
 const matches = computed(() => allMatches.value.slice(0, LIMIT))
 const more = computed(() => Math.max(0, allMatches.value.length - LIMIT))
 watch(query, () => { active.value = 0; open.value = true })
 function move (d: number) { active.value = Math.max(0, Math.min(matches.value.length - 1, active.value + d)) }
-function pickActive () { const o = matches.value[active.value]; if (o) add(o.key) }
+function pickActive () { const m = matches.value[active.value]; if (m) add(m.option.key) }
 function close () { setTimeout(() => { open.value = false }, 0) }
 const addText = computed(() => ({
   keystone: 'Add a keystone: type to search',
@@ -257,6 +256,10 @@ async function pairCheck (e: MouseEvent) {
 .menuHead:first-child { border-top: 0; }
 .option { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 8px; text-align: left; line-height: 1.55; color: var(--w-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .option:hover, .option.active { background: rgba(255, 255, 255, .08); }
+/* The name, then the effect line that matched the query, dimmer. */
+.optionText { display: flex; flex-direction: column; min-width: 0; }
+.optionText > span { overflow: hidden; text-overflow: ellipsis; }
+.why { font-size: var(--w-fs-xs, .8em); line-height: 1.3; color: var(--w-dim); padding-bottom: 2px; }
 .loading { padding: 2px 8px; font-size: var(--w-fs-xs, .8em); color: var(--w-dim); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 0; }
 .label { font-size: var(--w-fs-xs, .8em); color: var(--w-dim); }
