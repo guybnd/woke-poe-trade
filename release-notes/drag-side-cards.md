@@ -1,0 +1,1 @@
+- Dragging the price check now carries the cards beside it (Uniques on this base, related cards) along with the window, instead of leaving them behind until you let go.
