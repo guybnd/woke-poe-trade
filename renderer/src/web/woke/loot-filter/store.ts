@@ -150,7 +150,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const lootSig = ref('')
   // The app's shipped defaults (defaults-stamp.ts): an update that changes
   // them writes the file again by itself. Read after the base ranks load.
-  const defaultsSig = () => defaultsStamp(baseRankTable(), hash)
+  // The app's version counts too: each update writes the file once.
+  // '0.0.00000' is IPC's placeholder before the main process answers.
+  const appVersion = () => { const v = MainProcess.version?.value; return v && v !== '0.0.00000' ? v : '' }
+  const defaultsSig = () => defaultsStamp(baseRankTable(), hash, appVersion())
   // The last build had everything the Loot tab's steps need (compose).
   const lootReady = ref(false)
   const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
