@@ -502,6 +502,7 @@ const readouts = computed(() => {
     bosses: tw?.subSplits !== false,
     now: now.value,
     delta: timer.value?.delta ?? null,
+    approx: timer.value?.approx ?? false,
     actMs: timer.value?.act ?? null,
     level: s.value.level,
     xp: xp.value,

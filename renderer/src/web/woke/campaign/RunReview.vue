@@ -3,8 +3,8 @@
     <div :class="$style.sum">
       <span class="w-trunc">{{ who }} · {{ date }}</span>
       <span v-if="deaths != null">Deaths <span class="w-num">{{ deaths }}</span></span>
-      <span v-if="town != null">Town <span class="w-num">{{ formatClock(town * 1000) }}</span></span>
-      <span>Run <span class="w-num">{{ total != null ? formatClock(total) : '—' }}</span></span>
+      <span v-if="town != null" :class="leave?.town && $style.leftOut" :title="leave?.town ? 'Left out of every time here' : undefined" data-review-town>Town <span class="w-num">{{ formatClock(town * 1000) }}</span></span>
+      <span>Run <span class="w-num" data-review-total><span v-if="afkUnknown" :class="$style.tilde" title="AFK wasn't kept for this run, so its AFK time is still in">~</span>{{ total != null ? formatClock(total) : '—' }}</span></span>
     </div>
 
     <!-- Grey bars where the acts will be, so nothing jumps when they land (pick R3). -->
@@ -27,7 +27,7 @@
               :class="[$style.block, v.town && $style.townBlock, v.deaths && $style.deathBlock, hover === v && $style.on]"
               :style="{ flexGrow: Math.max(v.dur ?? 0, 1) }" @mouseenter="hover = v" />
           </span>
-          <span class="w-num text-right" :class="$style.stripTime">{{ fmt(actSec(run, s.act)) }}</span>
+          <span class="w-num text-right" :class="$style.stripTime">{{ fmt(actSec(V.run, s.act)) }}</span>
         </div>
         <!-- Keeps its height: idle, a faint pointer; on a block, its zone. -->
         <div :class="$style.hoverLine" class="w-trunc" data-run-hover-line>
@@ -74,7 +74,7 @@
         <template v-for="a in stepActs" :key="a.act">
           <div class="w-row" :class="[$style.grid, $style.act]">
             <span class="w-head-font">{{ R.label(a.act) }}</span><span />
-            <span class="text-right w-num">{{ fmt(actSec(run, a.act)) }}</span>
+            <span class="text-right w-num">{{ fmt(actSec(V.run, a.act)) }}</span>
             <span class="text-right w-num" :class="toneOf(actDelta(a.act))">{{ fmtDelta(actDelta(a.act)) }}</span>
           </div>
           <div v-for="r in a.rows" :key="r.index" class="w-row" :class="$style.grid" :title="r.text">
@@ -88,10 +88,10 @@
         <template v-for="a in acts" :key="a.act">
           <div class="w-row" :class="[$style.grid, $style.act]">
             <span class="w-head-font">{{ R.label(a.act) }}</span><span />
-            <span class="text-right w-num">{{ fmt(actSec(run, a.act)) }}</span>
+            <span class="text-right w-num">{{ fmt(actSec(V.run, a.act)) }}</span>
             <span class="text-right w-num" :class="toneOf(actDelta(a.act))">{{ fmtDelta(actDelta(a.act)) }}</span>
           </div>
-          <div v-for="z in a.zones" :key="z.areaId" class="w-row" :class="[$style.grid, z.town && 'w-faint', isNow(a.act, z.areaId) && $style.now]" :title="z.town ? 'Town or hideout' : undefined">
+          <div v-for="z in a.zones.filter(z => !(leave?.town && z.town))" :key="z.areaId" class="w-row" :class="[$style.grid, z.town && 'w-faint', isNow(a.act, z.areaId) && $style.now]" :title="z.town ? 'Town or hideout' : undefined">
             <span class="w-trunc">{{ z.name }}<span v-if="isNow(a.act, z.areaId)" class="w-faint"> · now</span><span v-if="z.deaths" :class="$style.dead" :title="deathsTitle(z.deaths)"> <i class="fas fa-skull" aria-hidden="true" />{{ z.deaths > 1 ? ' ' + z.deaths : '' }}</span></span>
             <span class="text-right w-num w-faint">{{ z.visits > 1 ? z.visits : '' }}</span>
             <span class="text-right w-num">{{ formatClock(z.sec * 1000) }}</span>
@@ -100,9 +100,9 @@
         </template>
       </template>
       <template v-else>
-        <div v-for="s in run.splits" :key="s.act" class="w-row" :class="$style.grid">
+        <div v-for="s in V.run.splits" :key="s.act" class="w-row" :class="$style.grid">
           <span>{{ R.label(s.act) }}<span v-if="s.level != null" class="w-faint"> lv {{ s.level }}</span></span><span />
-          <span class="text-right w-num">{{ fmt(actSec(run, s.act)) }}</span>
+          <span class="text-right w-num">{{ fmt(actSec(V.run, s.act)) }}</span>
           <span class="text-right w-num" :class="toneOf(actDelta(s.act))">{{ fmtDelta(actDelta(s.act)) }}</span>
         </div>
       </template>
@@ -115,9 +115,9 @@ import { computed, shallowRef, watch } from 'vue'
 import { formatClock } from '../ui/format'
 import WEmpty from '../ui/WEmpty.vue'
 import WSegmented from '../ui/WSegmented.vue'
-import { POE1_TIMELINE, formatDelta, runRules as R } from './run-timer'
-import type { CampaignRun } from './run-timer'
-import { deathCount, idleSummary, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
+import { POE1_TIMELINE, adjustRun, formatDelta, hasAway, runRules as R } from './run-timer'
+import type { CampaignRun, LeaveOut } from './run-timer'
+import { cutTimeline, deathCount, idleSummary, leaveSpans, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
 import type { RunTimeline, StepRow, ZoneSum, ZoneVisit } from './run-timeline'
 import { loadTimeline, rebuildFromLog, timelineMissing } from './run-timeline-store'
 
@@ -133,6 +133,8 @@ const props = defineProps<{
   liveRev?: number
   // The area you're in now, marked in the list.
   nowAreaId?: string | null
+  // Town or AFK time to leave out (the Splits tab's switches).
+  leave?: LeaveOut
 }>()
 
 // This game's acts (PoE 1) or chapters (PoE 2).
@@ -192,16 +194,33 @@ const placeholderActs = computed(() => Math.min(10, Math.max(2, (props.cmp ?? pr
 const idleLine = computed(() => idleSummary(visits.value, deaths.value))
 const who = computed(() => [props.run.className || 'Unknown', props.run.level].filter(x => x != null).join(' '))
 const date = computed(() => new Date(props.run.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
-const total = computed(() => props.nowMs ?? R.value.runTotal(props.run) ?? (props.run.splits.length ? props.run.splits[props.run.splits.length - 1].totalMs : props.run.elapsedMs))
-const visits = computed(() => liveTick() >= 0 && tl.value ? zoneVisits(tl.value, runEnd.value, TL.value) : null)
-const town = computed(() => visits.value ? townSec(visits.value) : null)
+// This run and the one it's compared with, the time left out taken out of
+// every step (both runs cut the same way, so they still compare).
+const NONE: LeaveOut = { town: false, afk: false }
+function cutOf (run: CampaignRun, t: RunTimeline | null, end: number | null) {
+  // No timeline (Client.txt lost it): its kept town and AFK time, if any.
+  if (!t) return { run: hasAway(run) ? adjustRun(run, props.leave ?? NONE, 0) : run, tl: t, endSec: end }
+  return cutTimeline(run, t, end, leaveSpans(t, end, props.leave ?? NONE, TL.value))
+}
+const V = computed(() => { liveTick(); return cutOf(props.run, tl.value, runEnd.value) })
+const C = computed(() => props.cmp ? cutOf(props.cmp, cmpTl.value, runEndSec(props.cmp)) : null)
+const afkUnknown = computed(() => !!props.leave?.afk && !!tl.value && !tl.value.afk)
+const total = computed(() => {
+  const run = V.value.run
+  if (props.nowMs != null) return V.value.endSec != null ? V.value.endSec * 1000 : props.nowMs
+  return R.value.runTotal(run) ?? (run.splits.length ? run.splits[run.splits.length - 1].totalMs : run.elapsedMs)
+})
+// The real town time, shown (struck through when left out).
+const town = computed(() => liveTick() >= 0 && tl.value ? townSec(zoneVisits(tl.value, runEnd.value, TL.value)) : null)
+const visits = computed(() => liveTick() >= 0 && V.value.tl ? zoneVisits(V.value.tl, V.value.endSec, TL.value) : null)
 const deaths = computed(() => liveTick() >= 0 && tl.value ? deathCount(tl.value) : null)
-const acts = computed(() => liveTick() >= 0 && state.value === 'ready' && tl.value ? zonesByAct(props.run, tl.value, props.cmp, cmpTl.value, runEnd.value, TL.value) : null)
+const acts = computed(() => liveTick() >= 0 && state.value === 'ready' && V.value.tl ? zonesByAct(V.value.run, V.value.tl, C.value?.run ?? null, C.value?.tl ?? null, V.value.endSec, TL.value) : null)
 const strips = computed(() => visits.value
-  // In the order played (PoE 2's interludes come in any order).
-  ? [...visitsByAct(props.run, visits.value, TL.value).entries()].map(([act, list]) => ({ act, visits: list }))
+  // In the order played (PoE 2's interludes come in any order). Towns left
+  // out have no time left, so no block.
+  ? [...visitsByAct(V.value.run, visits.value.filter(v => !(props.leave?.town && v.town)), TL.value).entries()].map(([act, list]) => ({ act, visits: list }))
   : [])
-const steps = computed(() => liveTick() >= 0 && tl.value ? stepRows(props.run, tl.value, props.cmp, cmpTl.value, TL.value) : [])
+const steps = computed(() => liveTick() >= 0 && V.value.tl ? stepRows(V.value.run, V.value.tl, C.value?.run ?? null, C.value?.tl ?? null, TL.value) : [])
 const stepActs = computed(() => {
   const out: Array<{ act: number, rows: StepRow[] }> = []
   for (const r of steps.value) {
@@ -216,8 +235,8 @@ function actSec (run: CampaignRun, act: number): number | null {
   return R.value.segmentMs(run, act)
 }
 function actDelta (act: number): number | null {
-  const mine = actSec(props.run, act)
-  const theirs = props.cmp ? actSec(props.cmp, act) : null
+  const mine = actSec(V.value.run, act)
+  const theirs = C.value ? actSec(C.value.run, act) : null
   return mine != null && theirs != null ? mine - theirs : null
 }
 function zoneDelta (z: ZoneSum): number | null { return z.cmpSec == null ? null : (z.sec - z.cmpSec) * 1000 }
@@ -233,11 +252,11 @@ function toneOf (v: number | null) { return v == null ? 'w-faint' : v <= 0 ? 'w-
 
 // Level over run time, this run and the one it's compared with.
 const chart = computed(() => {
-  if (liveTick() < 0 || !tl.value) return null
-  const mine = levelSteps(tl.value)
+  if (liveTick() < 0 || !V.value.tl) return null
+  const mine = levelSteps(V.value.tl)
   if (!mine.length) return null
-  const theirs = cmpTl.value ? levelSteps(cmpTl.value) : null
-  const ends = [runEnd.value ?? mine[mine.length - 1][0], theirs?.length ? (runEndSec(props.cmp!) ?? theirs[theirs.length - 1][0]) : 0]
+  const theirs = C.value?.tl ? levelSteps(C.value.tl) : null
+  const ends = [V.value.endSec ?? mine[mine.length - 1][0], theirs?.length ? (C.value!.endSec ?? theirs[theirs.length - 1][0]) : 0]
   const endSec = Math.max(1, ...ends)
   const top = Math.max(10, ...mine.map(s => s[1]), ...(theirs ?? []).map(s => s[1]))
   const maxLv = Math.ceil(top / 10) * 10
@@ -255,7 +274,7 @@ const chart = computed(() => {
     grid,
     // A line where each act or chapter after the first began (not the
     // split that finished the run).
-    acts: props.run.splits.filter(s => !(props.run.finished && s.act === props.run.act)).map(s => ({ x: X(s.totalMs / 1000) })),
+    acts: V.value.run.splits.filter(s => !(props.run.finished && s.act === props.run.act)).map(s => ({ x: X(s.totalMs / 1000) })),
     mine: path(mine, ends[0]),
     cmp: theirs?.length ? path(theirs, ends[1]) : null
   }
@@ -313,4 +332,6 @@ const chart = computed(() => {
 .act { color: var(--w-accent); }
 .now { background: var(--w-accent-soft); box-shadow: inset 2px 0 0 var(--w-accent); }
 .dead { color: var(--w-down); font-size: var(--w-fs-xs); }
+.leftOut { text-decoration: line-through; opacity: 0.6; cursor: help; }
+.tilde { margin-right: 2px; color: var(--w-faint); cursor: help; }
 </style>
