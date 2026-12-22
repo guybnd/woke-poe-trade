@@ -192,6 +192,22 @@ describe('rarity chip in PoE 2', () => {
     expect(rarityOption(filters)).toBe('magic')
   })
 
+  it('a white waystone keeps Any (bulk buys ignore rarity)', () => {
+    const w = parseItem(`Item Class: Waystones
+Rarity: Normal
+Waystone (Tier 16)
+--------
+Waystone Tier: 16
+--------
+Item Level: 82
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.`)
+    expect(hasRarityChip(w)).toBe(true)
+    const { presets, active } = createPresets(w, OPTS)
+    for (const p of presets) expect(rarityOption(p.filters), p.id).toBe('nonunique')
+    expect(presets.find(p => p.id === active)).toBeTruthy()
+  })
+
   it('a magic tablet opens on Magic, a rare one on Any, as gear does', () => {
     expect(rarityOption(active(fixture('poe2/TabletMagic.txt')).filters)).toBe('magic')
     const rare = active(fixture('poe2/TabletRareRemnant.txt'))

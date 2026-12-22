@@ -382,7 +382,7 @@ export function createFilters (
       value: 'magic',
       disabled: true
     }
-  } else if (item.rarity === ItemRarity.Normal && hasRarityChip(item)) {
+  } else if (item.rarity === ItemRarity.Normal && hasRarityChip(item) && !KEEP_ANY_WHITE.has(item.category!)) {
     // woke (Guy's pick B, 2026-12-21): a white base is priced against white
     // bases. Crafted rares and junk magic copies of the same base would bury
     // it (a white ilvl 86 Helical Ring: 2 div rares first, the white at 22 div).
@@ -691,6 +691,18 @@ const RARITY_CHIP_ITEM = new Set<string>([
 ])
 // A Voidstone carries no rolled mods to search by.
 RARITY_CHIP_ITEM.delete(ItemCategory.Voidstone)
+
+// White maps, waystones, charts, heist contracts and flask-like items still open
+// on Any: they sell in bulk or by base with no regard to rarity, so a white-only
+// search would be thin. The chip steps to Normal when wanted. White tablets do
+// open on Normal (Guy, 22 Dec), as white gear does.
+const KEEP_ANY_WHITE = new Set<string>([
+  ItemCategory.Map,
+  ItemCategory.Chart,
+  ItemCategory.HeistContract,
+  ItemCategory.HeistBlueprint,
+  ...MAGIC_ONLY_OR_UNIQUE_ITEM
+])
 
 export function hasRarityChip (item: ParsedItem): boolean {
   return item.category != null && RARITY_CHIP_ITEM.has(item.category) && (

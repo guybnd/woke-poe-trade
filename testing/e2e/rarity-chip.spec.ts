@@ -151,7 +151,7 @@ test('PoE 2 white base: opens on Normal, one white listed offers any rarity', as
 // waystones, charms, relics, flasks and maps get the chip too.
 test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, Any', async ({ overlay }) => {
   const trade = await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }, { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }] })
-  await overlay.boot()
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem(poe2Item('TabletNormal'))
   const panel = overlay.widget('price-check')
   const chip = panel.locator('[data-rarity-chip]')
@@ -172,7 +172,7 @@ test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, An
 
 test('PoE 2 charm: the chip skips Rare (charms are never rare)', async ({ overlay }) => {
   await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }] })
-  await overlay.boot()
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem(poe2Item('CharmQuality'))
   const chip = overlay.widget('price-check').locator('[data-rarity-chip]')
   await expect(chip.locator('span.shown')).toHaveText('Any')
