@@ -594,6 +594,33 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(await store.moveLog.loadDay('Allflame', today)).toHaveLength(1)
   })
 
+  it('Apply now on Moving soon moves it at once, logs it as yours, and Undo puts it back', async () => {
+    const { store } = await ownOpened(false)
+    P.lookup.value = prices({ 'Orb of Annulment': 0.5 })
+    await settled()
+    const soon = store.priceSoon.value.filter(m => m.name === 'Orb of Annulment')
+    expect(soon).toHaveLength(1)
+    const held = store.stepHold.value!.p[soon[0].key]
+    const before = where('Orb of Annulment')
+    store.answerPrices(soon, 'apply')
+    await settled()
+    await settled()
+    expect(store.priceSoon.value.some(m => m.name === 'Orb of Annulment')).toBe(false)
+    expect(store.stepHold.value!.p[soon[0].key]).toBe(0.5)
+    // Written to the game's file, nothing left unsaved.
+    expect(where('Orb of Annulment')).not.toBe(before)
+    expect(store.dirty.value).toBe(false)
+    const today = dayOf(Date.now())
+    expect(await store.moveLog.loadDay('Allflame', today)).toEqual([expect.objectContaining({ n: 'Orb of Annulment', a: held, b: 0.5, w: 'you' })])
+    store.undoPrices()
+    await settled()
+    await settled()
+    expect(store.stepHold.value!.p[soon[0].key]).toBe(held)
+    expect(where('Orb of Annulment')).toBe(before)
+    expect(store.priceSoon.value.some(m => m.name === 'Orb of Annulment')).toBe(true)
+    expect(await store.moveLog.loadDay('Allflame', today)).toEqual([])
+  })
+
   it('logs your Keep and your Apply, not Let it move', async () => {
     const { store } = await ownOpened(true)
     P.lookup.value = prices({ 'Orb of Annulment': 500 })

@@ -454,7 +454,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Apply and Keep go in the log; Ask me later and Let it move don't.
     // Undo takes them back out.
     if (how === 'apply' || how === 'keep') {
-      const rows = new Map(priceReview.value.map(r => [r.key, r]))
+      // A waiting move, or one from Moving soon applied before its price held.
+      const rows = new Map<string, Pick<StepMove, 'key' | 'name' | 'cat' | 'from' | 'to' | 'ref' | 'live'>>([...priceSoon.value, ...priceReview.value].map(r => [r.key, r]))
       const now = Date.now()
       const list = moves.flatMap(m => { const r = rows.get(m.key); return r ? [logged({ ...r, live: m.live }, how === 'apply' ? 'you' : 'kept', now)] : [] })
       undoLogs.set(priceUndo.value[priceUndo.value.length - 1], list)
