@@ -27,6 +27,8 @@ import { affixTable, idGroups, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
 import { baseRankTable, loadBaseRanks } from './base-ranks'
 import { defaultsStamp } from './defaults-stamp'
+import { autoNote } from './auto-note'
+import type { AutoWhy } from './auto-note'
 import { gemLinesOf } from './gem-classes'
 import type { FilterDoc, Visibility } from './parse'
 import { addEdit, blocksOf, nextEditId, readStyle } from './edits'
@@ -296,6 +298,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // A saved filter waiting for you to press Reload now.
   const pendingReload = ref(false)
   let remindedOfReload = false
+  // Why the file was written by itself since the game last loaded it (new
+  // prices, an app update...), for the dock's Reload note and the town reminder.
+  const autoWhy = ref<AutoWhy[]>([])
+  let remindedOfAuto = false
   function holdReload () {
     pendingReload.value = true
     remindedOfReload = false
@@ -333,6 +339,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
           if (pendingReload.value && !remindedOfReload) {
             remindedOfReload = true
             toast(`Loot filter saved. ${reloadHint()}`)
+          } else if (netWaitsForReload.value && cfg().reloadViaChat && !remindedOfAuto) {
+            // Written by itself (Guy 2026-12-22: "when am I supposed to get a
+            // prompt?"): once, until the game loads it.
+            remindedOfAuto = true
+            toast(`${autoNote(autoWhy.value)} ${reloadHint()}`)
           }
         }, RELOAD_AFTER_LOAD_MS)
       }
@@ -995,6 +1006,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const sentOver = ref<string | null>(null)
   // Our copy exists, so /itemfilter has something to load.
   const outputSaved = computed(() => lastSaved.value != null || files.value.some(f => !f.online && f.name === outputName(cfg())))
+  // An update's new defaults held back by changes of yours (Guy's pick N1):
+  // the dock says so until you save or undo them.
+  const updateWaits = computed(() => Boolean(doc.value) && baseText.value != null && outputSaved.value &&
+    baseRankTable().r1.length > 0 && defaultsSig() !== cfg().savedDefaultsSig && (dirty.value || userDirty()))
 
   // woke: the filter the game judges drops by. That's the file in the game
   // folder as of the last reload, not `doc`: your unsaved edits and new prices
@@ -1175,7 +1190,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const savedHash = cfg().savedSourceHash
       // Only about the same source: opening another filter isn't a change to it.
       sourceChanged.value = savedHash != null && savedHash.startsWith(`${cfg().sourceName}|`) && savedHash !== sourceStamp(text)
-      if (sourceChanged.value && outputSaved.value && mayAutoSave()) save({ noReload: true }).catch(() => {})
+      if (sourceChanged.value && outputSaved.value && mayAutoSave()) save({ noReload: true, why: 'source' }).catch(() => {})
     } catch (e) {
       if (seq !== loadSeq) return
       error.value = `Can't open ${cfg().sourceName}: ${(e as Error).message}`
@@ -1305,13 +1320,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   let saveQueue: Promise<unknown> = Promise.resolve()
   // follow: a write of rules that follow prices by themselves (the Loot
   // tab's steps, cluster prices), which never read as unsaved.
-  function save (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean } = {}): Promise<boolean> {
+  // why: what a write nobody asked for brings (the dock's Reload note says it).
+  function save (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean, why?: AutoWhy } = {}): Promise<boolean> {
     const run = saveQueue.then(() => saveNow(opts))
     saveQueue = run.catch(() => {})
     return run
   }
 
-  async function saveNow (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean }): Promise<boolean> {
+  async function saveNow (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean, why?: AutoWhy }): Promise<boolean> {
     if (!doc.value || baseText.value == null) return false
     // Queued behind other saves: look again now it's this one's turn.
     if (opts.noReload && ((!dirty.value && !sourceChanged.value && !opts.follow) || !mayAutoSave())) return false
@@ -1389,8 +1405,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       pushHistory(written.edits, written.moves)
       cfg().lastVersion = written.version
       lastSaved.value = Date.now()
-      if (opts.noReload) netWaitsForReload.value = true
-      else {
+      if (opts.noReload) {
+        if (!netWaitsForReload.value) { remindedOfAuto = false; autoWhy.value = [] }
+        netWaitsForReload.value = true
+        if (opts.why && !autoWhy.value.includes(opts.why)) autoWhy.value = [...autoWhy.value, opts.why]
+      } else {
         netWaitsForReload.value = false
         if (cfg().reloadViaChat) {
           if (unlisted.value === name.toLowerCase() && res?.created) toast(NEW_FILE_NOTE, { ms: 15000 })
@@ -1506,7 +1525,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!cfg().safetyNet.on || !netPrices() || baseText.value == null) return
     if (!outputSaved.value || !dirty.value || !mayAutoSave()) return
     // Nobody pressed anything, so nothing gets typed into chat for this.
-    save({ noReload: true }).catch(() => {})
+    save({ noReload: true, why: 'net' }).catch(() => {})
   }, { flush: 'post' })
 
   // Cluster prices from poe.ninja: like the net, they reach the file by
@@ -1522,7 +1541,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // on guesses, or on today's prices with no hold (or review) applied.
     if (!cfg().presets.currency.on || !lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
-    save({ noReload: true, follow: true }).catch(() => {})
+    save({ noReload: true, follow: true, why: 'prices' }).catch(() => {})
   }, { flush: 'post' })
 
   // An update shipped new defaults (base ranks, tuning): they reach the file
@@ -1536,13 +1555,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!baseRankTable().r1.length || defaultsSig() === cfg().savedDefaultsSig) return
     if (cfg().presets.currency.on && (!lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value)) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
-    save({ noReload: true, follow: true }).catch(() => {})
+    save({ noReload: true, follow: true, why: 'update' }).catch(() => {})
   }, { flush: 'post' })
 
   watch(clusterSig, (sig) => {
     if (!sig || sig === (cfg().savedClusterSig ?? '') || baseText.value == null) return
     if (!outputSaved.value || dirty.value || !mayAutoSave()) return
-    save({ noReload: true, follow: true }).catch(() => {})
+    save({ noReload: true, follow: true, why: 'cluster' }).catch(() => {})
   }, { flush: 'post' })
   // poe.ninja updates hourly; so do these while the editor's filter is loaded.
   const clusterTimer = setInterval(() => { if (baseText.value != null) loadClusterPrices(prices.currentLeague.value) }, 30 * 60 * 1000)
@@ -1626,6 +1645,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     safetyStackCount,
     netWithoutPrices,
     netWaitsForReload,
+    autoWhy,
+    updateWaits,
     sourceChanged,
     pricesStale,
     pricesTooOld,

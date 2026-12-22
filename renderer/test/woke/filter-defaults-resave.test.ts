@@ -216,6 +216,21 @@ function cases () {
     expect(store.dirty.value).toBe(false)
   })
 
+  it('no update note without an update, or without changes of yours', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    expect(first.updateWaits.value).toBe(false)
+    first.edit(pickEdit(first))
+    await settled()
+    // An unsaved change alone: no update is waiting.
+    expect(first.updateWaits.value).toBe(false)
+  })
+
   it('waits while you have unsaved changes', async () => {
     host.files.set('NeverSink.filter', SOURCE)
     const config = widget({ sourceName: 'NeverSink.filter' })
@@ -251,11 +266,17 @@ function cases () {
     await first.load()
     await settled()
     expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
+    // The dock says so (Guy's pick N1) until the change goes.
+    expect(first.updateWaits.value).toBe(true)
     first.undoStep()
     await settled()
     expect(first.dirty.value).toBe(false)
     expect(host.writes.slice(writes).filter(w => w.name === OUTPUT).length).toBe(1)
     expect(config.savedDefaultsSig).not.toBe('older-version')
+    expect(first.updateWaits.value).toBe(false)
+    // The Reload note names why the file changed.
+    expect(first.netWaitsForReload.value).toBe(true)
+    expect(first.autoWhy.value).toEqual(['update'])
   })
 }
 

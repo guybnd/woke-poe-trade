@@ -22,6 +22,8 @@ import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filt
 import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture } from '../../helpers/game-data'
+import { readStyle } from '@/web/woke/loot-filter/edits'
+import { LINEAGE_EDGE } from '@/web/woke/loot-filter/gem-classes'
 
 const DATA = path.join(__dirname, '../../../public/data/poe2')
 const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
@@ -135,7 +137,39 @@ describe('PoE 2 lineage supports', () => {
     expect(step("Ahn's Citadel")).toBeLessThanOrEqual(4)
     expect(step("Darktongue's Reproach")).toBeLessThanOrEqual(step("Ahn's Citadel"))
     expect(step("Darktongue's Reproach")).toBeLessThan(4)
-    expect(step("Darktongue's Reproach")).toBeGreaterThanOrEqual(2)
+    // Never under Decent (Guy's pick F2), even at a fraction of a chaos.
+    expect(step("Darktongue's Reproach")).toBeGreaterThanOrEqual(3)
+    expect(step("Arjun's Medal")).toBe(3)
+  })
+
+  it('never under Decent, at any strictness, priced or not (pick F2)', () => {
+    for (const level of ['1-REGULAR', '3-STRICT', '5-UBER-STRICT']) {
+      const doc = compose(level).doc
+      for (const name of ["Arjun's Medal", "Darktongue's Reproach", "Brutus' Brain"]) {
+        const m = at(doc, gemCopy(name))
+        const s = Number(/s(\d)/.exec(m.final?.block.tier ?? '')?.[1] ?? -1)
+        expect([level, name, m.visibility, s >= 3]).toEqual([level, name, 'Show', true])
+      }
+    }
+  })
+
+  it('a gold edge and a star on the map on every step, Tink too (pick B + note)', () => {
+    const doc = compose('3-STRICT').doc
+    const gold = [...LINEAGE_EDGE, 255]
+    for (const name of ["Uul-Netol's Embrace", "Uhtred's Rite", "Arjun's Medal"]) {
+      const look = readStyle(at(doc, gemCopy(name)).final!.block.actions)
+      expect([name, look.border, look.icon?.shape]).toEqual([name, gold, 'Star'])
+    }
+    // Tink keeps red text on white.
+    const tink = readStyle(at(doc, gemCopy("Uul-Netol's Embrace")).final!.block.actions)
+    expect(tink.text?.slice(0, 3)).toEqual([255, 0, 0])
+    // An uncut support gem keeps the plain gem look.
+    const uncut = at(doc, ['Item Class: Support Gems', 'Rarity: Gem', 'Uncut Support Gem', '--------', 'Level: 5', '--------'].join('\n'))
+    if (uncut.final) {
+      const u = readStyle(uncut.final.block.actions)
+      expect(u.border).not.toEqual(gold)
+      expect(u.icon?.shape).not.toBe('Star')
+    }
   })
 
   it('shows one with no price (Always by default), never hidden at Uber strict', () => {

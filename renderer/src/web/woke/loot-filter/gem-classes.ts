@@ -39,8 +39,14 @@ export const GEM_LOOK: Record<string, { text: [number, number, number], color: s
   gemskill2: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
   gemspirit2: { text: [110, 210, 255], color: 'Cyan', shape: 'Triangle' },
   gemsup2: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
-  gemlineage2: { text: [60, 230, 230], color: 'Cyan', shape: 'Triangle' }
+  // Lineage supports (Guy's picks 2026-12-22, B + note): gem cyan, a star on
+  // the map and a gold edge (LINEAGE_EDGE), so one never reads as a cheap gem.
+  gemlineage2: { text: [60, 230, 230], color: 'Cyan', shape: 'Star' }
 }
+export const LINEAGE_CAT = 'gemlineage2'
+export const LINEAGE_EDGE: [number, number, number] = [240, 170, 50]
+// At least Decent until you set a price (Guy's pick F2).
+export const LINEAGE_FLOOR = 3
 
 // PoE 2's uncut gems are everyone's levelling and crafting: Always by default.
 export const GEM_MODES: Record<string, SectionMode> = { gemexc: 'always', gemawk: 'always', gemtrans: 'always', gemskill2: 'always', gemspirit2: 'always', gemsup2: 'always', gemlineage2: 'always' }

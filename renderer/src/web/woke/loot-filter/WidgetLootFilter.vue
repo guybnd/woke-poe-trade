@@ -25,7 +25,7 @@
             </div>
           </template>
           <div v-if="reloadWaiting" :class="$style.reload">
-            <div class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : 'Safety net updated.' }} The game still uses your old filter.</div>
+            <div class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" @click="store.reloadInGame(true)">Reload now</WButton>
               <span v-if="config.reloadHotkey" class="flex items-center gap-1 text-xs w-dim">or press <WKbd :keys="config.reloadHotkey" /></span>
@@ -39,6 +39,9 @@
           </div>
           <div v-if="noAppNote" class="w-actions" data-filter-noapp-back>
             <WButton size="sm" variant="primary" @click="switchBack">Switch back</WButton>
+          </div>
+          <div v-if="updateNoteShown" class="w-actions" data-filter-update-waits>
+            <WButton size="sm" variant="primary" @click="openUnsaved">Open editor</WButton>
           </div>
           <div v-if="dismissable.length" class="w-actions">
             <WButton v-if="seeable.length" size="sm" variant="primary" @click="seeNotice">{{ noticeAction(seeable[0]) }}</WButton>
@@ -114,6 +117,7 @@ import type { LootFilterWidget } from './widget'
 import type { Anchor } from '@/web/overlay/widgets'
 import { activeGame } from '../game'
 import { lootGame } from './loot-game'
+import { autoNote } from './auto-note'
 
 const props = defineProps<{
   config: LootFilterWidget
@@ -416,6 +420,8 @@ const allNotes = computed<Notice[]>(() => {
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
+  // Guy's pick N1: an update's changes wait for yours, until you save or undo.
+  if (store.updateWaits.value) out.push({ id: 'update-waits', value: 1, passing: true, tab: 'changes', text: 'An update changed your filter. Save your changes to put it in game.' })
   if (store.sourceChanged.value) out.push({ id: 'source-changed', value: 1, passing: true, tab: 'changes', text: 'The filter you started from has changed. Save to bring your copy up to date.' })
   return out
 })
@@ -431,6 +437,14 @@ const OWN_BUTTONS = ['prices-file', 'noapp']
 const seeable = computed(() => dismissable.value.filter(n => !OWN_BUTTONS.includes(n.id)))
 const noAppNote = computed(() => dockNotes.value.some(n => n.id === 'noapp'))
 const fileNoteShown = computed(() => dockNotes.value.some(n => n.id === 'prices-file'))
+const updateNoteShown = computed(() => dockNotes.value.some(n => n.id === 'update-waits'))
+// The editor on your unsaved changes.
+function openUnsaved () {
+  openTab.value = { tab: 'changes' }
+  mode.value = 'editor'
+  showWithOverlay(wm, props.config.wmId)
+  ensureLoaded()
+}
 
 // ---- the saved file's prices (WOKEPOET-861) ----
 // Guy: on startup, when the saved filter's prices are over 3 days old, suggest
