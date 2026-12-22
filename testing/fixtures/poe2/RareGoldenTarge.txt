@@ -1,4 +1,4 @@
-Item Class: Shields
+Item Class: Targes
 Rarity: Rare
 Brood Ward
 Golden Targe

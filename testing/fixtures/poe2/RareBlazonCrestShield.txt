@@ -1,4 +1,4 @@
-Item Class: Shields
+Item Class: Crest Shields
 Rarity: Rare
 Soul Bastion
 Blazon Crest Shield
