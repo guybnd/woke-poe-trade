@@ -46,6 +46,8 @@ export interface PinInputs {
   step: string | null
   // The current step's first hint line ("Usually ↗"), if it has one.
   hint?: string | null
+  // The ± and boss countdown are rough: marked ~.
+  approx?: boolean
 }
 
 // The next boss of the current act, and how long your best run still had
@@ -60,6 +62,9 @@ export function nextBoss (run: CampaignRun, cmp: CampaignRun | null, now: number
 
 export function pinnedReadouts (input: PinInputs): Readout[] {
   const { run, now } = input
+  // Raced against (or timed as) a run that still has time in that was to be
+  // left out: its ± and boss countdown are rough (Guy's Fix, 20 Dec).
+  const approx = input.approx ? '~' : ''
   const out: Readout[] = []
   const add = (id: PinId, text: string, tone: ReadoutTone = null) => { out.push({ id, text, tone, ...(MIN_CH[id] ? { minCh: MIN_CH[id] } : {}) }) }
   for (const { id, needsTimer } of PIN_OPTIONS) {
@@ -69,13 +74,13 @@ export function pinnedReadouts (input: PinInputs): Readout[] {
     else if (id === 'act') {
       if (input.actMs != null) add(id, `act ${formatClock(input.actMs)}`, 'dim')
     } else if (id === 'delta') {
-      if (input.delta != null) add(id, formatDelta(input.delta), input.delta <= 0 ? 'up' : 'down')
+      if (input.delta != null) add(id, approx + formatDelta(input.delta), input.delta <= 0 ? 'up' : 'down')
     } else if (id === 'boss') {
       const boss = input.bosses ? nextBoss(run!, input.cmp, now) : null
       if (boss) {
         if (boss.leftMs == null) add(id, boss.label, 'dim')
-        else if (boss.leftMs >= 0) add(id, `${boss.label} ${formatClock(boss.leftMs)}`, 'dim')
-        else add(id, `${boss.label} +${formatClock(-boss.leftMs)}`, 'down')
+        else if (boss.leftMs >= 0) add(id, `${boss.label} ${approx}${formatClock(boss.leftMs)}`, 'dim')
+        else add(id, `${boss.label} ${approx}+${formatClock(-boss.leftMs)}`, 'down')
       }
     } else if (id === 'zone') add(id, `zone ${formatClock(runElapsed(run!, now) - run!.zoneSinceMs)}`, 'dim')
     else if (id === 'level') {

@@ -93,6 +93,13 @@ describe('campaign next boss', () => {
     expect(out.tone).toBe('down')
   })
 
+  it('marks the ± and boss countdown ~ when racing a run timed before town and AFK were kept', () => {
+    const cmp = run({ marks: [{ id: 'kaom', totalMs: 700_000 }] })
+    const out = pinnedReadouts(inputs({ pins: ['delta', 'boss'], delta: -65_000, cmp, approx: true }))
+    expect(out.map(o => o.text)).toEqual(['~−1:05', 'Kaom ~1:40'])
+    expect(pinnedReadouts(inputs({ pins: ['delta'], delta: -65_000 }))[0].text).toBe('−1:05')
+  })
+
   it('leaves the pin out when boss times are switched off', () => {
     expect(pinnedReadouts(inputs({ pins: ['boss'], bosses: false }))).toEqual([])
   })
