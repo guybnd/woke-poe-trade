@@ -1,6 +1,6 @@
 // Asking for sockets or links an item hasn't got (Guy's picks A + A, 22 Dec):
 // PoE 2 gets a Sockets box on all gear (0 and off when it has none), PoE 1 a
-// Links box on gear with 2+ sockets (off under 5). Real copies in testing/fixtures.
+// Links box on body armour and two-handers with 2+ sockets (off under 5). Real copies in testing/fixtures.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
@@ -19,7 +19,7 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import { maxLinks, socketCount } from '@/web/price-check/filters/create-item-filters'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
-import { corruptedForSockets, socketBoxFilter, socketBoxRow } from '@/web/price-check/filters/socket-box'
+import { socketBoxFilter, socketBoxRow } from '@/web/price-check/filters/socket-box'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
@@ -52,9 +52,9 @@ describe('PoE 1 Links box', () => {
     expect(socketCount('A A')).toBe(0)
   })
 
-  it('a 4-link Hale Negator gets the Links box at 4, off, and raising it searches 6 links', () => {
-    const { filters, stats } = check(fixture('items/unique-hale-negator.txt'))
-    expect(filters.linkedSockets).toEqual({ value: 4, disabled: true })
+  it('a 3-link Carcass Jack gets the Links box at 3, off, and raising it searches 6 links', () => {
+    const { filters, stats } = check(fixture('items/unique-carcass-jack-foulborn.txt'))
+    expect(filters.linkedSockets).toEqual({ value: 3, disabled: true })
     // Off: no links in the search.
     const off = req(createTradeRequest(filters, stats))
     expect(off.query.filters?.socket_filters).toBeUndefined()
@@ -64,13 +64,17 @@ describe('PoE 1 Links box', () => {
     expect(on.query.filters?.socket_filters?.filters.links).toEqual({ min: 6 })
   })
 
+  it('a 4-link helmet gets no Links box: helmets can\'t be 5-linked', () => {
+    expect(check(fixture('items/unique-hale-negator.txt')).filters.linkedSockets).toBeUndefined()
+  })
+
   it('5 and 6 links stay on as before', () => {
     const { filters } = check(fixture('items/unique-carcass-jack-6l.txt'))
     expect(filters.linkedSockets).toEqual({ value: 6, disabled: false })
   })
 
   it('one socket gets no Links box', () => {
-    const text = fixture('items/unique-hale-negator.txt').replace(/^Sockets: .*$/m, 'Sockets: B ')
+    const text = fixture('items/unique-carcass-jack-foulborn.txt').replace(/^Sockets: .*$/m, 'Sockets: B ')
     expect(check(text).filters.linkedSockets).toBeUndefined()
   })
 })
@@ -89,7 +93,7 @@ describe('PoE 2 Sockets box', () => {
     await Data.init('en')
   })
 
-  it('a unique focus with no sockets gets the row at 0, off; set to 2 it searches 2 sockets and leaves Not', () => {
+  it('a unique focus with no sockets gets the row at 0, off; set to 2 it searches 2 sockets, Corrupted untouched', () => {
     const { item, filters, stats } = check(fixture('poe2/UniqueItem.txt'))
     expect(item.runeSockets).toBeUndefined()
     const row = socketBoxRow(stats)!
@@ -106,26 +110,12 @@ describe('PoE 2 Sockets box', () => {
     const on = req(toPoe2Request(createTradeRequest(filters, stats)))
     expect(on.query.filters?.equipment_filters?.filters.rune_sockets).toEqual({ min: 2 })
 
-    // A focus holds one uncorrupted: two can only be found corrupted.
-    filters.corrupted = { search: 'not-corrupted' }
-    expect(corruptedForSockets(filters, row, 1)).toBe('any')
-    box.value = 1
-    expect(corruptedForSockets(filters, row, 1)).toBeUndefined()
+    expect(filters.corrupted?.search).toBe('not-corrupted')
   })
 
   it('a tower shield with two sockets keeps its row at 2, ticked (more than one-handed gear holds)', () => {
     const row = socketBoxRow(check(fixture('poe2/ExceptionalShield.txt')).stats)!
     expect([row.roll!.min, row.disabled]).toEqual([2, false])
-  })
-
-  it('an uncorrupted armour with 3 sockets keeps Corrupted on Not at its own count', () => {
-    const { item, filters, stats } = check(fixture('poe2/ArmourHighValueRareItem.txt'))
-    const row = socketBoxRow(stats)!
-    expect([item.runeSockets, row.roll!.min, row.disabled]).toEqual([3, 3, false])
-    filters.corrupted = { search: 'not-corrupted' }
-    expect(corruptedForSockets(filters, row, 2, item.runeSockets)).toBeUndefined()
-    row.roll!.min = 4
-    expect(corruptedForSockets(filters, row, 2, item.runeSockets)).toBe('any')
   })
 
   it('jewellery gets no Sockets box', () => {

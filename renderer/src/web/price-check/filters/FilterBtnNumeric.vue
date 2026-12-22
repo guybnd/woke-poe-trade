@@ -13,7 +13,8 @@
     @dragstart.prevent>
     <button type="button" class="w-poe-nlab" :aria-pressed="!filter.disabled"
       @pointerdown="pressLabel"
-      @click="toggleFromLabel">{{ label }}</button>
+      :aria-label="icon ? label : undefined"
+      @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" title="" /><template v-else>{{ label }}</template></button>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="Less" @click="nudge('min', -1)">‹</button>
     <input class="w-poe-ninp" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -49,7 +50,7 @@
     role="button" tabindex="0" :aria-pressed="!filter.disabled"
     @keydown.enter.space="handleKey"
     @click="handleClick">
-    <span :class="$style.label">{{ label }}</span>
+    <span :class="$style.label" :aria-label="icon ? label : undefined"><w-icon v-if="icon" :item="icon" size="sm" title="" /><template v-else>{{ label }}</template></span>
     <div :class="$style.values">
     <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -76,8 +77,10 @@
 import { defineComponent, PropType, computed, ref, watch } from 'vue'
 import { FilterNumeric } from './interfaces'
 import { clampToLimit, filterCeiling } from './numeric-limits'
+import { WIcon } from '@/web/woke/ui'
 
 export default defineComponent({
+  components: { WIcon },
   emits: [], // mutates filter
   props: {
     filter: {
@@ -87,6 +90,11 @@ export default defineComponent({
     name: {
       type: String,
       required: true
+    },
+    // woke: an item's art in place of the name (the name stays its label for screen readers).
+    icon: {
+      type: String,
+      default: undefined
     },
     // Highest value the game has for this filter. Stock and the like have none.
     limit: {

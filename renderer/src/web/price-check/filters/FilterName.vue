@@ -99,7 +99,7 @@
       <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-        :filter="socketBox" name="Sockets" /></span>
+        :filter="socketBox" name="Sockets" icon="Artificer's Orb" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
@@ -132,7 +132,7 @@ import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
-import { corruptedForSockets, socketBoxFilter, socketBoxRow, socketMin, usualRuneSockets } from './socket-box'
+import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
 
@@ -293,13 +293,12 @@ export default defineComponent({
     // changes from elsewhere (another item, a premium read), so the box shows it.
     const socketRow = computed(() => socketBoxRow(props.stats))
     let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
-    // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
+    // The box's own edits: remembered, so the box isn't made anew mid-typing.
+    // Corrupted is never changed here: exceptional bases hold more sockets
+    // uncorrupted (Guy, 22 Dec).
     function socketsChanged () {
       const row = socketRow.value
-      if (!row) return
-      if (boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
-      const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item), props.item.runeSockets ?? 0)
-      if (next) props.filters.corrupted!.search = next
+      if (row && boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
     }
     const socketBox = computed(() => {
       const row = socketRow.value
@@ -311,10 +310,7 @@ export default defineComponent({
       boxCache = made
       return made.box
     })
-    const socketBoxTitle = computed(() => {
-      const usual = usualRuneSockets(props.item)
-      return `Augmentable sockets, for runes and soul cores. This base holds ${usual} without corruption; more is only found corrupted.\nClick to turn on or off. Scroll or type to change it.`
-    })
+    const socketBoxTitle = 'Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.'
 
     return {
       socketBox,
