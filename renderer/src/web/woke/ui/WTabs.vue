@@ -39,7 +39,7 @@ function pick (value: string) {
   const to = props.options.findIndex(o => o.value === value)
   emit('update:modelValue', value)
   if (from < 0 || to < 0 || from === to) return
-  void nextTick(() => {
+  nextTick(() => {
     if (props.modelValue === value && bar.value) slidePage(bar.value, Math.sign(to - from))
   })
 }
@@ -59,7 +59,7 @@ function place () {
   marker.value = { transform: `translate(${x}px, ${y}px) scaleX(${w / 100})` }
   if (!glide.value) requestAnimationFrame(() => { glide.value = true })
 }
-watch(() => [props.modelValue, props.options.map(o => o.value + o.label + (o.count ?? '')).join('|')], () => { void nextTick(place) })
+watch(() => [props.modelValue, props.options.map(o => o.value + o.label + (o.count ?? '')).join('|')], () => { nextTick(place) })
 let sizes: ResizeObserver | null = null
 onMounted(() => {
   place()

@@ -30,11 +30,10 @@ function store (): Record<string, number> {
 function remember (key: string, h: number) {
   const all = store()
   if (all[key] === h) return
-  delete all[key]
-  all[key] = h
-  const keys = Object.keys(all)
-  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_KEYS))) delete all[k]
-  try { localStorage.setItem(STORE, JSON.stringify(all)) } catch {}
+  // Newest last, so the oldest go first past MAX_KEYS.
+  const rest = Object.entries(all).filter(([k]) => k !== key)
+  heights = Object.fromEntries([...rest.slice(Math.max(0, rest.length - MAX_KEYS + 1)), [key, h]])
+  try { localStorage.setItem(STORE, JSON.stringify(heights)) } catch {}
 }
 
 /** For tests: forget every held height. */

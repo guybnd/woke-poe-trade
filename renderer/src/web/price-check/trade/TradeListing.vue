@@ -1111,7 +1111,7 @@ export default defineComponent({
     const listBody = shallowRef<HTMLElement | null>(null)
     watch(tableLoading, (now, was) => {
       if (!was || now) return
-      void nextTick(() => {
+      nextTick(() => {
         const body = listBody.value
         if (body) settleRows(body.querySelectorAll(':scope > tr:not(.w-pc-yours):not(.w-pc-local-hint)'), new WeakSet(), { ms: 140, stagger: 20, cap: 12, rise: 4 })
       })

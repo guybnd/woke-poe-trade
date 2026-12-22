@@ -80,7 +80,7 @@ export function glideFold (head: Element) {
   // After the click's own handler (this runs last, on the window) and Vue's
   // update, before the browser paints the new layout.
   window.addEventListener('click', () => {
-    void nextTick(() => {
+    nextTick(() => {
       for (const c of chain) {
         if (!c.el.isConnected) return
         const h = c.el.getBoundingClientRect().height

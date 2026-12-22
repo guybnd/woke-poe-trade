@@ -1492,7 +1492,7 @@ watch(listEl, (list) => {
   if (list) for (const r of list.children) shownRows.add(r)
 }, { flush: 'post' })
 watch(sections, () => {
-  void nextTick(() => {
+  nextTick(() => {
     const list = listEl.value
     if (!list) return
     if (list !== settledList) { settledList = list; for (const r of list.children) shownRows.add(r); return }
