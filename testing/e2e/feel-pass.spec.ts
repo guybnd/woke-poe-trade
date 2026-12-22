@@ -167,19 +167,18 @@ for (const game of ['poe1', 'poe2'] as const) {
 
 // The backdrop behind open windows (Guy, 22 Dec): it used to snap on and off.
 // Now it fades in with the window and out with it, while the game gets its
-// focus back at once.
+// focus back at once. Checked by the transition the page starts (a snap starts
+// none); sampling frames can't tell, since a busy frame hides the in-between ones.
 const BACKDROP = () => {
-  const w = window as unknown as { __bd?: { start: () => void, stop: () => number[] } }
-  let on = false
-  let log: number[] = []
-  function tick () {
-    if (!on) return
-    const el = document.querySelector('.w-backdrop')
-    const o = el ? Math.round(parseFloat(getComputedStyle(el).opacity) * 100) / 100 : -1
-    if (log[log.length - 1] !== o) log.push(o)
-    requestAnimationFrame(tick)
-  }
-  w.__bd = { start () { log = []; on = true; requestAnimationFrame(tick) }, stop () { on = false; return log } }
+  const w = window as unknown as { __bd?: { start: () => void, stop: () => Array<{ ms: number, to: string }> } }
+  let log: Array<{ ms: number, to: string }> = []
+  document.addEventListener('transitionrun', (e) => {
+    const el = e.target as HTMLElement
+    if (!el.classList?.contains('w-backdrop') || e.propertyName !== 'opacity') return
+    const cs = getComputedStyle(el)
+    log.push({ ms: Math.round(parseFloat(cs.transitionDuration) * 1000), to: el.hasAttribute('data-on') ? 'on' : 'off' })
+  }, true)
+  w.__bd = { start () { log = [] }, stop () { return log } }
 }
 
 for (const game of ['poe1', 'poe2'] as const) {
@@ -198,20 +197,18 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(bd).not.toHaveAttribute('data-on', '')
     await overlay.motionDone()
     const run = () => page.evaluate(() => (window as unknown as { __bd: { start: () => void } }).__bd.start())
-    const stop = () => page.evaluate(() => (window as unknown as { __bd: { stop: () => number[] } }).__bd.stop())
+    const stop = () => page.evaluate(() => (window as unknown as { __bd: { stop: () => Array<{ ms: number, to: string }> } }).__bd.stop())
 
-    await run()
     await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
     await expect(page.locator('#price-window')).toBeVisible()
+    await run()
     // The mouse goes into the window: the overlay takes the clicks, and its backdrop shows.
     fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: false, overlay: true, usingHotkey: false } })
     await expect(bd).toHaveAttribute('data-on', '')
     await overlay.motionDone()
+    expect(await bd.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
     const opening = await stop()
-    // eslint-disable-next-line no-console
-    if (process.env.FEEL_LOG) console.log(game, 'open', JSON.stringify(opening))
-    expect(opening.at(-1), JSON.stringify(opening)).toBe(1)
-    expect(opening.some(o => o > 0.05 && o < 0.95), `faded in, not snapped: ${JSON.stringify(opening)}`).toBe(true)
+    expect(opening, 'faded in, not snapped').toEqual([{ ms: 140, to: 'on' }])
     // The default look is a vignette: dark edges, clear middle.
     expect(await bd.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
 
@@ -221,10 +218,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(bd).not.toHaveAttribute('data-on', '')
     await expect(page.locator('#price-window')).toBeHidden()
     await overlay.motionDone()
-    const closing = await stop()
-    // eslint-disable-next-line no-console
-    if (process.env.FEEL_LOG) console.log(game, 'close', JSON.stringify(closing))
-    expect(closing.at(-1), JSON.stringify(closing)).toBe(0)
-    expect(closing.some(o => o > 0.05 && o < 0.95), `faded out, not snapped: ${JSON.stringify(closing)}`).toBe(true)
+    expect(await bd.evaluate(el => getComputedStyle(el).opacity)).toBe('0')
+    expect(await stop(), 'faded out, not snapped').toEqual([{ ms: 120, to: 'off' }])
   })
 }
