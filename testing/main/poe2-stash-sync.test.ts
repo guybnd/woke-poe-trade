@@ -9,7 +9,7 @@ import os from 'os'
 import path from 'path'
 import {
   AUTO_EVERY_MS, CATEGORIES, FETCH_LIMITS, MANUAL_GAP_MS, MAX_FETCHES, Poe2StashSync, SEARCH_LIMITS,
-  EXCLUSIONS, cleanExclusions, entersHubArea, mergeItems, parseFetch, parseSearch, searchBody, splitBucket, startBucket
+  EXCLUSIONS, changedWindow, cleanExclusions, entersHubArea, mergeItems, parseFetch, parseSearch, searchBody, splitBucket, startBucket
 } from '../../main/src/woke/personal/poe2-stash-sync'
 import type { Bucket, Poe2StashItem, Poe2StashProgress, Poe2StashReply } from '../../main/src/woke/personal/poe2-stash-sync'
 import { RateLimiter } from '../../main/src/woke/personal/rate-limit'
@@ -70,25 +70,28 @@ describe('searches', () => {
     const subs = splitBucket({ category: 'gem', sale: 'unpriced' })
     expect(subs.map(b => b.category)).toEqual(['gem.activegem', 'gem.supportgem', 'gem.metagem'])
     expect(splitBucket(subs[0]).map(b => b.rarity)).toEqual(['normal', 'magic', 'rare', 'unique'])
-    // Unpriced: nothing left to split by.
-    expect(splitBucket({ ...subs[0], rarity: 'normal' })).toEqual([])
+    // Unpriced: item level bands (the last resort, below).
+    expect(splitBucket({ ...subs[0], rarity: 'normal' })[0].ilvl).toEqual({ min: 1, max: 64 })
     const buy = { category: 'gem.activegem', sub: true, sale: 'buyout' as const, rarity: 'normal' }
     const bands = splitBucket(buy)
     expect(bands[0].price).toEqual({ min: 0, max: 1 })
     expect(bands.at(-1)!.price).toEqual({ min: 5000 })
     expect(splitBucket({ ...buy, price: { min: 1, max: 9 } }).map(b => b.price)).toEqual([{ min: 1, max: 3 }, { min: 3, max: 9 }])
-    // Many items at one price: no further.
-    expect(splitBucket({ ...buy, price: { min: 1, max: 1.01 } })).toEqual([])
+    // Many items at one price: on to item level.
+    expect(splitBucket({ ...buy, price: { min: 1, max: 1.01 } })[0].ilvl).toEqual({ min: 1, max: 64 })
     // Currency has no rarity: straight to price bands.
     expect(splitBucket({ category: 'currency.omen', sub: true, sale: 'buyout' })[0].price).toEqual({ min: 0, max: 1 })
-    expect(splitBucket({ category: 'currency.omen', sub: true, sale: 'unpriced' })).toEqual([])
+    expect(splitBucket({ category: 'currency.omen', sub: true, sale: 'unpriced' })[0].stack).toEqual({ min: 1, max: 1 })
   })
 })
 
 // A fake trade site: a stash of `count` unpriced or priced-with-info
 // accessories over 3 sub-categories and 4 rarities, search replies honouring
 // the filters, fetch replies built from a real item.
-interface SiteItem { id: string, sub: string, rarity: string, sale: string, tab: string, price?: number }
+// stack: a stack size (currency; gear has none); ilvl: 80 unless set;
+// changedAt: when the site last indexed it again (a stack spent or added to).
+interface SiteItem { id: string, sub: string, rarity: string, sale: string, tab: string, price?: number, stack?: number, ilvl?: number, changedAt?: number }
+const HOURS: Record<string, number> = { '1hour': 1, '3hours': 3, '12hours': 12, '1day': 24, '3days': 72, '1week': 168, '2weeks': 336, '1month': 720, '2months': 1440 }
 interface Site { items: SiteItem[] }
 const SUBS = ['accessory.ring', 'accessory.amulet', 'accessory.belt']
 const RARITY = ['normal', 'magic', 'rare', 'unique']
@@ -119,7 +122,10 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
         category: q.query.filters.type_filters?.filters.category?.option,
         sale: q.query.filters.trade_filters.filters.sale_type?.option,
         rarity: q.query.filters.type_filters?.filters.rarity?.option,
-        price: q.query.filters.trade_filters.filters.price
+        price: q.query.filters.trade_filters.filters.price,
+        stack: q.query.filters.misc_filters?.filters.stack_size,
+        ilvl: q.query.filters.type_filters?.filters.ilvl,
+        indexed: q.query.filters.trade_filters.filters.indexed?.option
       }
       posts.push(b)
       postTimes.push(t)
@@ -129,6 +135,9 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
         if (!b.sale ? i.sale !== 'buyout' : b.sale !== 'any' && b.sale !== i.sale) return false
         if (b.price && (i.price == null || i.price < b.price.min || (b.price.max != null && i.price > b.price.max))) return false
         if (b.rarity && b.rarity !== i.rarity) return false
+        const within = (v: number | undefined, r?: { min: number, max?: number }) => !r || (v != null && v >= r.min && (r.max == null || v <= r.max))
+        if (!within(i.stack, b.stack) || !within(i.ilvl ?? 80, b.ilvl)) return false
+        if (b.indexed && !(i.changedAt != null && i.changedAt >= t - HOURS[b.indexed] * 3_600_000)) return false
         return true
       })
       return reply(200, JSON.stringify({ id: `q${posts.length}`, total: match.length, result: match.slice(0, 100).map(i => i.id) }))
@@ -142,7 +151,7 @@ function setup (site: Site, opts: { busy?: () => number, failAt?: number, status
         const it = site.items.find(i => i.id === id)!
         // The item's rarity as the site sends it (frameType 3: unique).
         const frameType = it.rarity === 'unique' ? 3 : it.rarity === 'rare' ? 2 : it.rarity === 'magic' ? 1 : 0
-        return { ...TEMPLATE, id, item: { ...TEMPLATE.item, frameType }, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 }, ...(it.price != null ? { price: { type: '~b/o', amount: it.price, currency: 'exalted' } } : {}) } }
+        return { ...TEMPLATE, id, item: { ...TEMPLATE.item, frameType, ...(it.stack != null ? { stackSize: it.stack } : {}), ilvl: it.ilvl ?? 80 }, listing: { ...TEMPLATE.listing, stash: { name: it.tab, x: 1, y: 2 }, ...(it.price != null ? { price: { type: '~b/o', amount: it.price, currency: 'exalted' } } : {}) } }
       })
       return reply(200, JSON.stringify({ result }))
     },
@@ -698,5 +707,130 @@ describe('trade call tag', () => {
     t.ended('fetch', 200, {}, t.started(), { tool: 'price-check', type: 'Skill gems' })
     t.ended('search', 200, {}, t.started())
     expect(seen).toEqual([{ tool: 'price-check', type: 'Skill gems' }, { tool: 'other', type: null }])
+  })
+})
+
+// Net worth said 87 Divine Orbs for a player holding 40 (22 Dec): every
+// spent, merged or moved stack since 17 Dec was still counted, because one
+// over-full bucket kept the whole listing from ever ending complete, and a
+// stack that changed size under its old id wasn't read again for a day.
+describe('spent and changed stacks', () => {
+  const orb = (id: string, stack: number, extra: Partial<SiteItem> = {}): SiteItem => ({ id, sub: 'currency', rarity: '', sale: 'unpriced', tab: '$CUR', stack, ...extra })
+  const ring = (id: string): SiteItem => ({ id, sub: 'accessory.ring', rarity: 'normal', sale: 'unpriced', tab: 'Rings' })
+  const later = (a: ReturnType<typeof setup>, site: Site, ms = 60 * 60 * 1000) => {
+    const b = setup(site)
+    fs.cpSync(a.dir, b.dir, { recursive: true })
+    b.advance(a.now() - b.now() + ms)
+    return b
+  }
+  const fetchedIds = (x: ReturnType<typeof setup>) => x.gets.flatMap(u => decodeURIComponent(u.split('/fetch/')[1].split('?')[0]).split(','))
+
+  it('drops a spent stack while another category is too full to list whole', async () => {
+    const site: Site = { items: [...Array.from({ length: 150 }, (_, i) => ring(`ring${i}`)), orb('whet-a', 5), orb('divine', 87), orb('chaos', 275)] }
+    const one = setup(site)
+    const r1 = await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r1.unseen).toBe(50)
+    expect(r1.items.filter(i => i.category === 'currency')).toHaveLength(3)
+    // The whetstones merged into a new stack, the old id gone.
+    site.items = site.items.filter(i => i.id !== 'whet-a')
+    site.items.push(orb('whet-b', 23))
+    const two = later(one, site)
+    const r2 = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r2.items.map(i => i.id)).not.toContain('whet-a')
+    expect(r2.items.map(i => i.id)).toContain('whet-b')
+    // The rings that couldn't all be listed stay as they were.
+    expect(r2.items.filter(i => i.category === 'accessory')).toHaveLength(100)
+    expect(r2.listedAt).toBeNull()
+  })
+
+  it('reads a stack again when the site indexed it since the last sync (87 Divine Orbs, 47 spent)', async () => {
+    const site: Site = { items: [orb('divine', 87), orb('chaos', 275), ...Array.from({ length: 30 }, (_, i) => ring(`ring${i}`))] }
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const two = later(one, site, 2 * 60 * 60 * 1000)
+    site.items[0].stack = 40
+    site.items[0].changedAt = two.now() - 30 * 60 * 1000
+    const r = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.items.find(i => i.id === 'divine')!.stack).toBe(40)
+    // A search for what changed in each category held, the shortest window past the gap.
+    expect(two.posts.filter(p => p.indexed).map(p => [p.category, p.indexed])).toEqual([['accessory', '3hours'], ['currency', '3hours']])
+    // Only stacks read again: no ring.
+    expect(fetchedIds(two).filter(id => id.startsWith('ring'))).toEqual([])
+    expect(fetchedIds(two)[0]).toBe('divine')
+  })
+
+  it('reads stacks again in turn even when the site gives no new indexed time', async () => {
+    const site: Site = { items: Array.from({ length: 150 }, (_, i) => orb(`o${i}`, 2 + (i % 40))) }
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    site.items[149].stack = 1
+    const two = later(one, site)
+    await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // STACK_READS a sync, oldest read first: 100 of the 150.
+    expect(fetchedIds(two)).toHaveLength(100)
+    const three = later(two, site)
+    const r = await three.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.items.find(i => i.id === 'o149')!.stack).toBe(1)
+  })
+
+  it('lists more than 100 unpriced currency stacks whole by stack size', async () => {
+    const sizes = [1, 1, 2, 3, 4, 6, 8, 12, 15, 25, 40, 60, 120, 1000]
+    const site: Site = { items: Array.from({ length: 260 }, (_, i) => orb(`c${i}`, sizes[i % sizes.length])) }
+    const one = setup(site)
+    const r = await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.unseen).toBe(0)
+    expect(r.items).toHaveLength(260)
+    expect(r.listedAt).not.toBeNull()
+    expect(one.posts.some(p => p.stack)).toBe(true)
+  })
+
+  it('lists more than 100 unpriced magic tablets whole by item level', async () => {
+    const levels = [65, 73, 76, 80, 81, 81, 82, 82]
+    const site: Site = { items: Array.from({ length: 190 }, (_, i) => ({ id: `t${i}`, sub: 'map.tablet', rarity: 'magic', sale: 'unpriced', tab: '1', ilvl: levels[i % levels.length] })) }
+    const one = setup(site)
+    const r = await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.unseen).toBe(0)
+    expect(r.items).toHaveLength(190)
+    expect(r.listedAt).not.toBeNull()
+  })
+
+  it('drops nothing of a category whose listing was cut short', async () => {
+    const site: Site = { items: [orb('a', 3), orb('b', 4)] }
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    site.items.pop()
+    // The first search of the next sync answers 429.
+    const two = setup(site, { failAt: 1 })
+    fs.cpSync(one.dir, two.dir, { recursive: true })
+    two.advance(one.now() - two.now() + 60 * 60 * 1000)
+    const r = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.error?.kind).toBe('rate-limited')
+    expect(r.items.map(i => i.id).sort()).toEqual(['a', 'b'])
+  })
+})
+
+describe('last-resort splits and the changed search', () => {
+  it('splits currency by stack size and the rest by item level, in whole-number bands', () => {
+    const cur = splitBucket({ category: 'currency', sale: 'unpriced' })
+    expect(cur.map(b => b.stack)).toEqual([{ min: 1, max: 1 }, { min: 2, max: 4 }, { min: 5, max: 9 }, { min: 10, max: 19 }, { min: 20, max: 49 }, { min: 50, max: 99 }, { min: 100, max: 999 }, { min: 1000 }])
+    expect(splitBucket(cur[1]).map(b => b.stack)).toEqual([{ min: 2, max: 3 }, { min: 4, max: 4 }])
+    expect(splitBucket(cur[0])).toEqual([])
+    const tab = splitBucket({ category: 'map.tablet', sub: true, sale: 'unpriced', rarity: 'magic' })
+    expect(tab[0].ilvl).toEqual({ min: 1, max: 64 })
+    expect(tab.at(-1)!.ilvl).toEqual({ min: 84, max: 100 })
+    // Many buyouts at one price: on to item level.
+    expect(splitBucket({ category: 'gem.activegem', sub: true, sale: 'buyout', rarity: 'normal', price: { min: 1, max: 1.01 } })[0].ilvl).toEqual({ min: 1, max: 64 })
+    const q = JSON.parse(searchBody('a', { category: 'currency', sale: 'unpriced', stack: { min: 2, max: 4 } })) as any
+    expect(q.query.filters.misc_filters.filters.stack_size).toEqual({ min: 2, max: 4 })
+    const t = JSON.parse(searchBody('a', { category: 'map.tablet', ilvl: { min: 80, max: 81 } })) as any
+    expect(t.query.filters.type_filters.filters.ilvl).toEqual({ min: 80, max: 81 })
+    expect((JSON.parse(searchBody('a', { indexed: '3hours' })) as any).query.filters.trade_filters.filters.indexed).toEqual({ option: '3hours' })
+  })
+
+  it('picks the shortest indexed window past the gap and the site lag', () => {
+    expect(changedWindow(30 * 60 * 1000)).toBe('1hour')
+    expect(changedWindow(50 * 60 * 1000)).toBe('3hours')
+    expect(changedWindow(2 * 24 * 3600e3)).toBe('3days')
+    expect(changedWindow(90 * 24 * 3600e3)).toBeNull()
   })
 })
