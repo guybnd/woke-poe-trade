@@ -23,7 +23,7 @@ jobs:
           testing/package-lock.json
     - uses: ./.github/actions/fake-game-setup
     - name: Run the tour
-      run: npx playwright test e2e/ui-tour.spec.ts --workers 3 --retries 0 --trace off --reporter=list || true
+      run: npx playwright test e2e/ui-tour.spec.ts --workers 3 --retries 0 --trace off --reporter=list -g "setup|rail" || true
       working-directory: ./testing
       env:
         WOKE_UI_TOUR: '1'

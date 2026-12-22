@@ -169,7 +169,8 @@ async function inventory (overlay: Overlay, rec: Rec, label: string) {
 test('p1 first run setup', async ({ overlay }) => {
   await setup(overlay)
   await overlay.boot({ firstRun: true, overlayActive: true })
-  await backdrop(overlay)
+  await overlay.page.goto(`${overlay.app.url}#setup`)
+  await overlay.page.reload()
   const rec = new Rec(overlay, 'p1-setup')
   await rec.start()
   await wait(overlay, 1200)
@@ -252,32 +253,41 @@ test('p1 ctrl space', async ({ overlay }) => {
   await rec.stop()
 })
 
+const TOOLS = ['Market', 'Map mods', 'Loot filter', 'Campaign', 'PoB builds', 'Trades', 'Craft', 'League mechanics', 'Session analytics', 'Regex library']
+
 async function railTour (overlay: Overlay, prefix: string) {
   const rec = new Rec(overlay, `${prefix}-rail`)
   await rec.start()
-  await rec.step('overlay key', () => overlay.pressHotkey('Shift + Space'))
+  await rec.step('overlay key', () => overlay.pressHotkey('Ctrl + Shift + Alt + Space'))
   await wait(overlay, 1500)
   await rec.still('overlay')
-  const inv = await inventory(overlay, rec, 'overlay')
-  // Every rail button in the menu widget, opened one at a time.
   const rail = overlay.widget('menu')
-  const names = await rail.locator('button').evaluateAll(els => els.map(el => (el.getAttribute('aria-label') || el.getAttribute('title') || (el as HTMLElement).innerText || '').trim()).filter(Boolean))
-  fs.writeFileSync(path.join(rec.dir, 'rail.json'), JSON.stringify({ names, inv }, null, 1))
   let i = 0
-  for (const n of names.slice(0, 14)) {
+  for (const n of TOOLS) {
     i++
-    await rec.step(`open ${n}`, () => rail.getByRole('button', { name: n, exact: true }).first().click({ timeout: 2500 }))
-    await wait(overlay, 1400)
-    await rec.still(`${String(i).padStart(2, '0')}-${n}`)
-    // A second tab inside, if the window has tabs.
+    const tag = `${String(i).padStart(2, '0')}-${n}`
+    await rec.step(`menu for ${n}`, () => rail.getByRole('button', { name: 'All tools', exact: true }).first().click({ timeout: 2500 }))
+    await wait(overlay, 500)
+    await rec.step(`open ${n}`, () => overlay.page.locator('[role="menu"], [data-w-popup]').getByText(n, { exact: true }).first().click({ timeout: 2500 }))
+    await wait(overlay, 1800)
+    await rec.still(tag)
     await rec.step(`tab in ${n}`, async () => {
-      const tabs = overlay.page.locator('[data-w-panel] [role="tab"]:visible')
-      if (await tabs.count() > 1) { await tabs.nth(1).click({ timeout: 1500 }); await wait(overlay, 900); await rec.still(`${String(i).padStart(2, '0')}-${n}-tab2`) }
+      const tabs = overlay.page.locator('[role="tab"]:visible')
+      if (await tabs.count() > 1) { await tabs.nth(1).click({ timeout: 1500 }); await wait(overlay, 1200); await rec.still(`${tag}-tab2`); await tabs.nth(0).click({ timeout: 1500 }); await wait(overlay, 900) }
     })
-    await rec.step(`close ${n}`, () => rail.getByRole('button', { name: n, exact: true }).first().click({ timeout: 2500 }))
-    await wait(overlay, 600)
+    await rec.step(`fold in ${n}`, async () => {
+      const fold = overlay.page.locator('[data-w-panel] [aria-expanded="false"]:visible').first()
+      if (await fold.count()) { await fold.click({ timeout: 1500 }); await wait(overlay, 900); await rec.still(`${tag}-fold`) }
+    })
+    await rec.step(`close ${n}`, async () => {
+      const close = overlay.page.locator('[data-w-panel]:visible').getByRole('button', { name: /^Close/ }).first()
+      if (await close.count()) await close.click({ timeout: 1500 })
+      else await overlay.page.keyboard.press('Escape')
+    })
+    await wait(overlay, 700)
   }
-  await rec.step('overlay key off', () => overlay.pressHotkey('Shift + Space'))
+  await inventory(overlay, rec, 'end')
+  await rec.step('overlay key off', () => overlay.pressHotkey('Ctrl + Shift + Alt + Space'))
   await wait(overlay, 1000)
   await rec.still('off')
   await rec.stop()
