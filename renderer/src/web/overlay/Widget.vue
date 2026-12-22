@@ -23,8 +23,7 @@
 import { defineComponent, PropType, computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { Widget, Anchor, WidgetManager } from './interfaces'
 import { useI18n } from 'vue-i18n'
-import { snapMove, snapTargets, clearGuides, clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/snap'
-import type { SnapTargets } from '@/web/woke/ui/snap'
+import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { openMenu, toast } from '@/web/woke/ui/layer'
 import type { MenuEntry } from '@/web/woke/ui/layer'
 import { fitOffset } from '@/web/woke/ui/panel-fit'
@@ -407,7 +406,6 @@ export default defineComponent({
       const startY = props.config.anchor.y + fitShift.value.y / window.innerHeight * 100
       const restoreWebviews = releaseWebviewsForDrag()
       let dragged = false
-      let targets: SnapTargets | undefined
       let last: MouseEvent | null = null
       let frame = 0
       let offset = { dx: 0, dy: 0 }
@@ -426,11 +424,8 @@ export default defineComponent({
         if (!ev) return
         const dx = ev.clientX - e.clientX
         const dy = ev.clientY - e.clientY
-        // Snaps to screen edges and other panels (Alt moves freely), then
-        // keeps it on screen (see clampDrag).
-        targets ??= snapTargets(el)
-        const s = snapMove(rect, dx, dy, el, ev.altKey, targets)
-        offset = clampDrag(rect, s.dx, s.dy, window.innerWidth, window.innerHeight)
+        // Kept on screen (see clampDrag).
+        offset = clampDrag(rect, dx, dy, window.innerWidth, window.innerHeight)
         el.style.translate = `${offset.dx}px ${offset.dy}px`
       }
       function onMove (ev: MouseEvent) {
@@ -475,7 +470,6 @@ export default defineComponent({
           if (!isMoving.value) delete el.dataset.wLifted
           swallowNextClick()
         }
-        clearGuides()
         // Stays where it was dropped, even partly off screen: a big panel can be
         // pushed aside (see clampDrag), and it comes back the next time it opens.
         fitHeld = false

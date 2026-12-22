@@ -124,7 +124,7 @@ import { shortLeagueName } from '@/web/background/league-name'
 import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
 import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
-import { clampDrag, clearGuides, releaseWebviewsForDrag, snapEdge, snapMove, swallowNextClick } from '@/web/woke/ui/snap'
+import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { poeOn } from '@/web/woke/price-insight/window-style'
 import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
@@ -556,7 +556,6 @@ export default defineComponent({
         restoreWebviews()
         document.removeEventListener('mousemove', onMove)
         document.removeEventListener('mouseup', onUp)
-        clearGuides()
         onEnd?.()
       }
       document.addEventListener('mousemove', onMove)
@@ -577,16 +576,31 @@ export default defineComponent({
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
       let dragged = false
+      let last: MouseEvent | null = null
+      let frame = 0
+      let offset = { dx: 0, dy: 0 }
+      // While dragging, the window is only shifted on screen (CSS translate, at
+      // most once a frame), and its spot is saved on release: saving it on every
+      // mouse move laid the whole check out again each time.
+      function place () {
+        frame = 0
+        if (!last) return
+        offset = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
+        el!.style.translate = `${offset.dx}px ${offset.dy}px`
+      }
       trackMouse((ev) => {
-        const dx = ev.clientX - e.clientX
-        const dy = ev.clientY - e.clientY
-        if (!dragged && Math.hypot(dx, dy) < DRAG_START_PX) return
+        if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
         dragged = true
-        const s = snapMove(rect, dx, dy, el, ev.altKey)
-        const c = clampDrag(rect, s.dx, s.dy, window.innerWidth, window.innerHeight)
-        props.config.wokeWindow = movedPosition(startPos, rect, c.dx, c.dy, screenSize())
+        last = ev
+        if (!frame) frame = requestAnimationFrame(place)
       }, () => {
-        if (dragged) swallowNextClick()
+        if (!dragged) return
+        if (frame) cancelAnimationFrame(frame)
+        place()
+        props.config.wokeWindow = movedPosition(startPos, rect, offset.dx, offset.dy, screenSize())
+        // The new spot is drawn on the same frame the shift goes.
+        el.style.removeProperty('translate')
+        swallowNextClick()
       })
     }
 
@@ -603,8 +617,8 @@ export default defineComponent({
       const startPos = props.config.wokeWindow
       resizing.value = true
       trackMouse((ev) => {
-        const dw = x ? snapEdge('x', rect.right + ev.clientX - e.clientX, el, ev.altKey) - rect.right : null
-        const dh = y ? snapEdge('y', rect.bottom + ev.clientY - e.clientY, el, ev.altKey) - rect.bottom : null
+        const dw = x ? ev.clientX - e.clientX : null
+        const dh = y ? ev.clientY - e.clientY : null
         props.config.wokeWindow = resizedPosition(startPos, rect, dw, dh, screenSize())
       }, () => { resizing.value = false; swallowNextClick() })
     }

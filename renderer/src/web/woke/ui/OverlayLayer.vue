@@ -49,9 +49,6 @@
     </template>
   </div>
 
-  <div v-for="(g, i) in guides" :key="`g${i}`" :class="[$style.guide, g.axis === 'x' ? $style.gx : $style.gy]"
-    :style="g.axis === 'x' ? { left: `${g.at}px` } : { top: `${g.at}px` }" />
-
   <!-- A note slides in from the side and fades out (pick B, 22 Dec). -->
   <TransitionGroup name="w-toast" @before-leave="quietLeaving"><ToastRow v-for="t in list" :key="t.id" :toast="t" /></TransitionGroup>
 </template>
@@ -70,12 +67,10 @@ function quietLeaving (el: Element) {
 import ToastRow from './ToastRow.vue'
 import { closeMenu, menuRefreshed, menuRefreshing, menuState, toasts, undoToast, type MenuEntry, type MenuItemAction } from './layer'
 import { autoIcon, headingIcon } from './menu-icons'
-import { snapGuides } from './snap'
 import { Host } from '@/web/background/IPC'
 
 const menu = menuState
 const list = toasts
-const guides = snapGuides
 const menuEl = ref<HTMLElement | null>(null)
 const hl = ref(-1)
 const size = ref({ w: 0, h: 0 })
@@ -271,7 +266,4 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 }
 .hic { font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-frame-hi, var(--w-accent)); }
 .heading.first { margin-top: 0; border-top: 0; }
-.guide { position: fixed; z-index: 999; pointer-events: none; }
-.gx { top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--w-info); }
-.gy { left: 0; right: 0; height: 0; border-top: 1px dashed var(--w-info); }
 </style>

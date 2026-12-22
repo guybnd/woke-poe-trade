@@ -53,7 +53,7 @@
 // "/" jumps to the first search field, Esc leaves a field.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots } from 'vue'
 import { usePanelHold } from './panel-hold'
-import { snapEdge, clearGuides, releaseWebviewsForDrag } from './snap'
+import { releaseWebviewsForDrag } from './drag'
 import { anchorShare, edgeSlack, heightCap, resizeAxis, unzoom } from './panel-fit'
 import type { Box, ResizeSide } from './panel-fit'
 import WIcon from './WIcon.vue'
@@ -251,9 +251,7 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
   const yEdge = vSide === 'start' ? r.top : r.bottom
   const xFixed = hSide === 'start' ? r.right : r.left
   const yFixed = vSide === 'start' ? r.bottom : r.top
-  // Neighbours in the widget move along with this panel, so they aren't snap
-  // targets: their edge sits on this one and would hold it in place.
-  const snapSelf = cfg.element ?? el
+  // Neighbours in the widget: they hold the far edge (edgeSlack).
   const others: Box[] = cfg.element
     ? [...cfg.element.querySelectorAll('[data-w-panel]')].filter(p => p !== el)
         .map(p => p.getBoundingClientRect()).filter(p => p.width && p.height)
@@ -268,7 +266,7 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
     }
     const next = { ...(cfg!.wokeSizes?.[props.sizeKey] ?? {}) }
     if (hSide) {
-      const edge = snapEdge('x', xEdge + ev.clientX - e.clientX, snapSelf, ev.altKey)
+      const edge = xEdge + ev.clientX - e.clientX
       const share = anchorShare(anchor().pos, 'x')
       // A centred window that can't move grows on both sides: its edge moves
       // half as far as it grows, so it grows twice the drag to stay under the
@@ -288,7 +286,7 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
       if (movable) anchor().x = startX + a.shift / W * 100
     }
     if (vSide) {
-      const edge = snapEdge('y', yEdge + ev.clientY - e.clientY, snapSelf, ev.altKey)
+      const edge = yEdge + ev.clientY - e.clientY
       const a = resizeAxis({
         side: vSide,
         delta: edge - yEdge,
@@ -316,7 +314,6 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
     restoreWebviews()
     document.removeEventListener('mousemove', onMove)
     document.removeEventListener('mouseup', onUp)
-    clearGuides()
     stopResize?.()
   }
   document.addEventListener('mousemove', onMove)
@@ -342,7 +339,6 @@ const helpKeys = computed<HelpKey[]>(() => {
   const out = [...(props.keys ?? [])]
   if (minimizesFromHead.value) out.push({ keys: 'Double-click', label: 'The title: minimize' })
   else if (canResize.value && saved.value) out.push({ keys: 'Double-click', label: 'The title: back to its size' })
-  if (canResize.value) out.push({ keys: 'Alt', label: 'Hold while dragging an edge: no snapping' })
   return out
 })
 
