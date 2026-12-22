@@ -219,7 +219,7 @@ describe('parseMarkup', () => {
     const tips = JSON.parse(readFileSync('public/data/tips/items.json', 'utf8')) as Record<string, unknown>
     const bases = JSON.parse(readFileSync('public/data/tips/bases.json', 'utf8')) as Record<string, unknown>
     const items = readFileSync('public/data/en/items.ndjson', 'utf8').trim().split('\n').map(l => JSON.parse(l) as { name: string, namespace: string, craftable?: unknown })
-    // A Viscera and its parts (craftable) have their own tooltip.
+    // Craftable items are left out here: the Viscera parts are checked in build-base-tips.test.ts; "Viscera" alone is the trade category.
     // Items no longer in the game files have no text to read.
     const retired = new Set(['Coin of Knowledge', 'Coin of Power', 'Coin of Skill', "Maven's Chisel of Scarabs", 'Skittering Delirium Orb'])
     const bare = items.filter(i => i.namespace === 'ITEM' && !i.craftable && i.name !== 'Viscera' && !retired.has(i.name) && !tips[i.name] && !bases[i.name]).map(i => i.name)

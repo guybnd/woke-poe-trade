@@ -9,7 +9,7 @@ import * as parser from '../../../scripts/game-data/stat-descriptions.mjs'
 import * as text from '../../../scripts/game-data/stat-text.mjs'
 import { baseTip, itemTip, type TipBase, type TipItem, type TipLine } from '@/web/woke/ui/tooltip/tip-content'
 
-const { baseTips, unlink } = script as any
+const { baseTips, unlink, visceraTips, visceraMarkup } = script as any
 const { parseStatDescriptions } = parser as any
 const { wordings } = text as any
 
@@ -81,6 +81,49 @@ describe('baseTips', () => {
   })
 })
 
+// 3.30 Viscera: slot from the base's tag, versions from VisceraMod<file><tier>.
+describe('visceraTips', () => {
+  const words = wordings([parseStatDescriptions([
+    'description', '\t1 cold_resistance_%', '\t1', '\t\t# "+{0}% to Cold Resistance"', '',
+    'description', '\t1 life_%', '\t1', '\t\t# "{0}% more Maximum Life"', ''
+  ].join('\n'))])
+  const t = {
+    bases: [
+      { Id: 'Metadata/Items/Viscera/VisceraBrutus', ItemClassesKey: 0, TagsKeys: [1] },
+      { Id: 'Metadata/Items/Viscera/VisceraCovenQueen', ItemClassesKey: 0, TagsKeys: [1] },
+      { Id: 'Metadata/Items/Currency/CurrencyRerollRare', ItemClassesKey: 1, TagsKeys: [] }
+    ],
+    classes: [{ Id: 'Viscera' }, { Id: 'StackableCurrency' }],
+    tags: [{ Id: 'default' }, { Id: 'viscera_head' }],
+    stats: [{ Id: 'cold_resistance_%' }, { Id: 'life_%' }],
+    mods: [
+      { Id: 'VisceraModBrutusHigh', StatsKey1: 0, Stat1Min: 30, Stat1Max: 40 },
+      { Id: 'VisceraModBrutusLow', StatsKey1: 0, Stat1Min: 10, Stat1Max: 15 },
+      { Id: 'VisceraModBrutusMed', StatsKey1: 0, Stat1Min: 20, Stat1Max: 25 },
+      { Id: 'VisceraModBrutusQueen', StatsKey1: 1, Stat1Min: 5, Stat1Max: 7 }
+    ]
+  }
+  const byBase = visceraTips(t, words)
+
+  it('reads the slot and the versions, Lesser to Greater', () => {
+    expect(byBase.get(0)).toEqual({ slot: 'Head', tiers: [
+      { label: 'Lesser', lines: ['+(10-15)% to Cold Resistance'] },
+      { label: 'Standard', lines: ['+(20-25)% to Cold Resistance'] },
+      { label: 'Greater', lines: ['+(30-40)% to Cold Resistance'] }
+    ] })
+  })
+
+  it('gives a <Boss>Queen mod to the Coven Queen\'s Crown, named for the boss', () => {
+    expect(byBase.get(1)).toEqual({ slot: 'Head', tiers: [{ label: 'Brutus', lines: ['(5-7)% more Maximum Life'] }] })
+  })
+
+  it('writes one version plain, several each under its name', () => {
+    expect(visceraMarkup({ slot: 'Torso', tiers: [{ label: 'Lesser', lines: ['a'] }] })).toBe('<default>{Torso}\n<augmented>{a}')
+    expect(visceraMarkup({ slot: 'Torso', tiers: [{ label: 'Lesser', lines: ['extra (-6--4)%'] }, { label: 'Greater', lines: ['b\nc'] }] }))
+      .toBe('<default>{Torso}\n<default>{Lesser: }<augmented>{extra -(6-4)%}\n<default>{Greater: }<augmented>{b}\n<augmented>{c}')
+  })
+})
+
 // The built files, as the tooltips show them (PoE 1: data/tips is PoE 1's only).
 describe('tips/items.json and bases.json from the game', () => {
   const read = (f: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data/tips', f), 'utf8'))
@@ -111,7 +154,21 @@ describe('tips/items.json and bases.json from the game', () => {
     expect(items['Prime Chaotic Resonator'].n).toBe(10)
   })
 
+  it('gives every Viscera its slot, versions and use (Guy, 22 Dec: name-only tooltips)', () => {
+    const viscera = readFileSync(join(__dirname, '../../public/data/en/items.ndjson'), 'utf8').split('\n').filter(Boolean)
+      .map(l => JSON.parse(l)).filter(i => i.craftable?.category === 'Viscera').map(i => i.name as string)
+    expect(viscera.length).toBeGreaterThan(150)
+    expect(viscera.filter(n => !/^<default>\{(Head|Torso|Upper Limb|Lower Limb)\}\n<(augmented|default)>/.test(items[n]?.d ?? ''))).toEqual([])
+    expect(viscera.filter(n => items[n].u !== 'Take this to the Wickerman in a town or hideout to attach it.')).toEqual([])
+    // The game's copy of a Ghostly Claw (testing/fixtures/items/viscera-ghostly-claw.txt).
+    expect(flat(itemTip('Ghostly Claw', items['Ghostly Claw'], 'item').sections))
+      .toEqual(expect.arrayContaining(['Upper Limb', 'Standard: (8-12)% chance to gain Elusive on Kill']))
+    expect(items["Coven Queen's Crown"].d).toContain('<default>{Brutus: }<augmented>{(5-7)% more Maximum Life}')
+    expect(Object.values(items).filter(i => /\{Queen: \}/.test(i.d ?? ''))).toEqual([])
+  })
+
   it('shows no "Disabled" reward on a retired card, and no stats card for Viscera parts', () => {
+    expect(bases['Ghostly Claw']).toBeUndefined()
     expect(Object.values(items).filter(i => i.d === 'Disabled')).toEqual([])
     expect(items['Buried Treasure'].d).toBeUndefined()
     expect(bases['Arachnid Egg Sac']).toBeUndefined()
