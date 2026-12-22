@@ -1,0 +1,1 @@
+- Windows move and resize freely, with no snapping to the screen edges or other windows, and a dragged price check follows the mouse without redrawing itself on every move.

@@ -124,7 +124,7 @@ import { shortLeagueName } from '@/web/background/league-name'
 import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
 import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
-import { clampDrag, clearGuides, releaseWebviewsForDrag, snapEdge, snapMove, swallowNextClick } from '@/web/woke/ui/snap'
+import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { poeOn } from '@/web/woke/price-insight/window-style'
 import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
@@ -552,15 +552,18 @@ export default defineComponent({
 
     function trackMouse (onMove: (ev: MouseEvent) => void, onEnd?: () => void) {
       const restoreWebviews = releaseWebviewsForDrag()
+      // The window losing focus mid-drag (Alt+Tab, the game taking over) can
+      // swallow the mouseup: the drag ends there too.
       function onUp () {
         restoreWebviews()
         document.removeEventListener('mousemove', onMove)
         document.removeEventListener('mouseup', onUp)
-        clearGuides()
+        window.removeEventListener('blur', onUp)
         onEnd?.()
       }
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)
+      window.addEventListener('blur', onUp)
     }
 
     // By the title bar: its text still opens the league picker when clicked.
@@ -577,16 +580,34 @@ export default defineComponent({
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
       let dragged = false
+      let last: MouseEvent | null = null
+      let frame = 0
+      let moved = startPos
+      // While dragging, the window is only shifted on screen (CSS translate, at
+      // most once a frame), and its spot is saved on release: saving it on every
+      // mouse move laid the whole check out again each time. The shift is to the
+      // spot that will be saved, with its limits, so nothing jumps on release.
+      function place () {
+        frame = 0
+        if (!last) return
+        const c = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
+        const screen = screenSize()
+        moved = movedPosition(startPos, rect, c.dx, c.dy, screen)
+        el!.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
+      }
       trackMouse((ev) => {
-        const dx = ev.clientX - e.clientX
-        const dy = ev.clientY - e.clientY
-        if (!dragged && Math.hypot(dx, dy) < DRAG_START_PX) return
+        if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
         dragged = true
-        const s = snapMove(rect, dx, dy, el, ev.altKey)
-        const c = clampDrag(rect, s.dx, s.dy, window.innerWidth, window.innerHeight)
-        props.config.wokeWindow = movedPosition(startPos, rect, c.dx, c.dy, screenSize())
+        last = ev
+        if (!frame) frame = requestAnimationFrame(place)
       }, () => {
-        if (dragged) swallowNextClick()
+        if (!dragged) return
+        if (frame) cancelAnimationFrame(frame)
+        place()
+        props.config.wokeWindow = moved
+        // The new spot is drawn on the same frame the shift goes.
+        el.style.removeProperty('translate')
+        swallowNextClick()
       })
     }
 
@@ -603,8 +624,8 @@ export default defineComponent({
       const startPos = props.config.wokeWindow
       resizing.value = true
       trackMouse((ev) => {
-        const dw = x ? snapEdge('x', rect.right + ev.clientX - e.clientX, el, ev.altKey) - rect.right : null
-        const dh = y ? snapEdge('y', rect.bottom + ev.clientY - e.clientY, el, ev.altKey) - rect.bottom : null
+        const dw = x ? ev.clientX - e.clientX : null
+        const dh = y ? ev.clientY - e.clientY : null
         props.config.wokeWindow = resizedPosition(startPos, rect, dw, dh, screenSize())
       }, () => { resizing.value = false; swallowNextClick() })
     }

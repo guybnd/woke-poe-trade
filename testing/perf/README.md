@@ -10,6 +10,7 @@
 | In a map (mouse still, then moving at 125 Hz) | timer callbacks, animation frames, messages between app and overlay, layouts, style recalcs, overlay main-thread time | count (time for CPU) |
 | Opening the overlay (Shift+Space) | main-thread work, style + layout | time |
 | Price check | item text → panel drawn (median of 5) | time |
+| Dragging a window (price check, 150 mouse moves) | layouts, messages between app and overlay (a drag only shifts the window; its spot is saved on release), main-thread time | count (time for CPU) |
 | Memory | OCR workers loaded before any scan, overlay JS heap after GC, DOM nodes, event listeners | count / size |
 
 Counts and sizes are the same on any machine, so going over `budgets.json`

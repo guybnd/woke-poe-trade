@@ -29,6 +29,7 @@ const RENDERER_DIST = path.resolve(here, '../../renderer/dist')
 
 const WINDOW_MS = 10_000
 const MOUSE_HZ = 125
+const DRAG_MOVES = 150
 
 interface Metric {
   value: number
@@ -183,6 +184,38 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
   details.nodesByWidget = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^="widget-"]')]
     .map(el => [el.id, el.getElementsByTagName('*').length])))
   record('memory.listeners', 'Event listeners', m.JSEventListeners, '', 'count')
+
+  // ---- dragging a window (Guy, 22 Dec: drags felt choppy) ---- (after memory, which it would change)
+  // The price check moved by its title: the window should only shift on
+  // screen while it moves (no layout, no message to the app per mouse move)
+  // and save its spot on release.
+  {
+    await overlay.copyItem('items/rare-ring.txt')
+    const pc = overlay.widget('price-check')
+    await expect(pc).toContainText('Ring')
+    const box = (await pc.locator('[data-price-title]').first().boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 12, y + 6)
+    await page.waitForTimeout(200)
+    await resetProbe(page)
+    const before = await cdpMetrics(cdp)
+    for (let i = 0; i < DRAG_MOVES; i++) {
+      await page.mouse.move(Math.round(x + 12 + 220 * Math.sin(i / 20)), Math.round(y + 6 + 100 * Math.sin(i / 31)))
+    }
+    const after = await cdpMetrics(cdp)
+    const probe = await readProbe(page)
+    await page.mouse.up()
+    const d = (name: string) => (after[name] ?? 0) - (before[name] ?? 0)
+    record('drag.layouts', `Drag a window (${DRAG_MOVES} mouse moves): layouts`, d('LayoutCount'), '', 'count')
+    record('drag.messages', `Drag a window (${DRAG_MOVES} mouse moves): messages app ↔ overlay`, total(probe.sent) + total(probe.received), '', 'count')
+    record('drag.work', `Drag a window (${DRAG_MOVES} mouse moves): main thread work`, d('TaskDuration') * 1000, 'ms', 'time')
+    details.drag = probe
+    await overlay.pressHotkey('Escape').catch(() => {})
+    fakeApp.focusGame(true)
+  }
 
   report()
 })

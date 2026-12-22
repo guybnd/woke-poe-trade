@@ -20,7 +20,6 @@ export const GESTURES: Array<[string, string]> = [
   ['Click a dashed number', 'Your own price or count (Net worth, decks)'],
   ['Wheel over a number', 'Step it up or down'],
   ['Double-click a title', 'Minimize, or back to its size'],
-  ['Alt while resizing', 'No snapping'],
   ['Right-click a dock icon', 'Its menu'],
   ['Wheel over a dock icon', 'Change what it shows'],
   ['Drag a popup', 'With the overlay open; its spot is kept'],

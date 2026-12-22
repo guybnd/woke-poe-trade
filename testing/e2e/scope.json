@@ -1443,6 +1443,11 @@
   "wickerman-window.spec.ts": [
    "renderer/src/web/woke/wickerman/"
   ],
+  "window-drag.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/"
+  ],
   "window-keys.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
