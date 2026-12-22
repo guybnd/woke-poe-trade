@@ -1,0 +1,36 @@
+name: UI tour (probe)
+
+# Throwaway: records the UI tour (testing/e2e/ui-tour.spec.ts) on a fresh
+# profile and uploads the frames. Only runs on the ui-tour-probe branch.
+on:
+  push:
+    branches:
+      - 'ui-tour-probe'
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          renderer/package-lock.json
+          main/package-lock.json
+          testing/package-lock.json
+    - uses: ./.github/actions/fake-game-setup
+    - name: Run the tour
+      run: npx playwright test e2e/ui-tour.spec.ts --workers 3 --retries 0 --trace off --reporter=list || true
+      working-directory: ./testing
+      env:
+        WOKE_UI_TOUR: '1'
+        WOKE_UI_TOUR_OUT: ${{ github.workspace }}/ui-tour-out
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: ${{ !cancelled() }}
+      with:
+        name: ui-tour
+        path: ui-tour-out
+        retention-days: 5
