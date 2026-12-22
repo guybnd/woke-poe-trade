@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 105,
+  "version": 106,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -62,7 +62,7 @@
     "poe2/mod-tiers.json": "cde4d7e6b51cbfda6f435058a1c5dbd2d21b3c3ac52bb9533b2d6dd19823c1d7",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",
     "poe2/trials.json": "5a00c77016775a6923392b2e7a199dac01bb49f3a39df9f744f90fa5edeeae89",
-    "poe2/uniques.json": "0765f051dda27bfa0e76b2af2671c6e724ae5ee60a7291c6ec8963fdbbef150f",
+    "poe2/uniques.json": "795d77d7f29bd3d1e1c05734e24ed2de187757a7b64babb6bcd050bce14d8fe2",
     "poe2/waystone-mods.json": "723ab5d180b208aefcb890ded9ea8e06a1ab0fef2819ee2ee0b720024578b050",
     "poe2/day1-prices.json": "e06dcc37ca2632592f2b29299e6beefd379a05c821d03075db5924ac690d0cb9",
     "poe2/exchange-groups.json": "5adf961c0a9c5695bac2944e6f5644f6cf568b6ab3303368603a9fc243d7731f",

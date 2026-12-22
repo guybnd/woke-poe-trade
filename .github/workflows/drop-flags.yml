@@ -52,7 +52,8 @@ jobs:
         FILES="renderer/public/data/tips/drops.json renderer/public/data/poe2/uniques.json"
         # The date alone changed: nothing to commit.
         if git diff --quiet -I '"fetched"' -- $FILES; then echo "No change."; exit 0; fi
-        git add $FILES
+        (cd renderer && node src/assets/bump-data-version.mjs)
+        git add $FILES renderer/public/data/data-version.json
         MSG="Unique drop flags from the wikis"
         if [ "$BRANCH" = "$DEFAULT" ]; then
           NEW="drop-flags-$(date -u +%Y%m%d)-${{ github.run_number }}"

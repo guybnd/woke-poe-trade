@@ -240,8 +240,8 @@ export function withDropFlags (current, built) {
   for (const [name, row] of Object.entries(current)) {
     const fresh = built[name]
     if (!fresh) { out[name] = row; continue }
-    const { removed, variants, ...rest } = row
-    for (const k of DROP_KEYS) delete rest[k]
+    const { removed, variants, ...other } = row
+    const rest = Object.fromEntries(Object.entries(other).filter(([k]) => !DROP_KEYS.includes(k)))
     for (const k of DROP_KEYS) if (fresh[k] !== undefined) rest[k] = fresh[k]
     if (removed || fresh.removed) rest.removed = true
     if (variants) rest.variants = variants
