@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed rounded-full" :style="{
+  <div data-check-circle class="fixed rounded-full" :style="{
       top: relativePos.top,
       left: relativePos.left,
       width: '5rem',

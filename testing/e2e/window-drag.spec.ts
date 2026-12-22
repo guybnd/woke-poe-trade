@@ -77,12 +77,8 @@ for (const game of ['poe1', 'poe2'] as const) {
 for (const game of ['poe1', 'poe2'] as const) {
   for (const side of ['stash', 'inventory'] as const) {
     test(`${game}: a price check from the ${side} drags to every screen edge, the circle stays put`, async ({ overlay }) => {
-      if (game === 'poe2') {
-        await routePoe2(overlay)
-        await overlay.boot({ game: 'poe2', patch: poe2League })
-      } else {
-        await overlay.boot()
-      }
+      if (game === 'poe2') await routePoe2(overlay)
+      const config = await overlay.boot(game === 'poe2' ? { game: 'poe2', patch: poe2League } : {})
       const page = overlay.page
       const view = page.viewportSize()!
       await overlay.moveMouse(side === 'stash' ? Math.round(view.width * 0.2) : Math.round(view.width * 0.85), Math.round(view.height * 0.6))
@@ -91,8 +87,10 @@ for (const game of ['poe1', 'poe2'] as const) {
       await expect(overlay.widget('price-check')).toContainText('Ring')
       const card = page.getByText(/^Uniques on /).first()
       await expect(card).toBeVisible()
-      // The circle marking where the item was checked.
-      const circle = page.locator('#price-window .fixed.rounded-full').first()
+      // The circle marking where the item was checked shows while the overlay
+      // has the mouse, as it does while dragging.
+      await overlay.pressHotkey(config.overlayKey)
+      const circle = page.locator('[data-check-circle]')
       await expect(circle).toBeVisible()
       const circleAt = (await circle.boundingBox())!
 
