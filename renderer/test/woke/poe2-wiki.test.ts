@@ -134,7 +134,7 @@ describe('PoE 2 wiki script', () => {
       B: { base: 'Lapis Amulet', explicit: ['x'] },
       C: { base: 'Plate Belt' }
     }
-    const out = withDropFlags(current, built) as Record<string, unknown>
+    const out = withDropFlags(current, built) as Record<string, Record<string, unknown>>
     expect(out.A).toEqual({ base: 'Lamellar Mail', explicit: ['old mod'], flavour: ['f'], restricted: true, drop: 'Drops from Eldra.', from: ['Eldra'] })
     expect(Object.keys(out.A)).toEqual(['base', 'explicit', 'flavour', 'restricted', 'drop', 'from'])
     expect(out.B).toEqual({ base: 'Lapis Amulet' })
