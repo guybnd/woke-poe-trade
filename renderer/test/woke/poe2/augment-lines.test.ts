@@ -192,6 +192,13 @@ describe('PoE 2: Augment lines', () => {
       expect(unknown.ids.rune!.some(id => off.has(id))).toBe(false)
       // On a weapon the cold line is back.
       expect(augmentIdsOffItem(ItemCategory.OneHandedMace).has(COLD_HIT)).toBe(false)
+      // Uniques whose sockets count as other gear (live trade: Atziri's
+      // Splendours carry helmet and boots soul core lines).
+      const splendour = { category: ItemCategory.BodyArmour, rawText: 'This item gains bonuses from Socketed Soul Cores as though it was also Gloves' }
+      expect(augmentClasses(splendour)).toEqual(['Body Armour', 'Gloves'])
+      const random = { category: ItemCategory.BodyArmour, rawText: 'This item gains bonuses from Socketed Soul Cores as though it was also a <Random socketable equipment type>' }
+      expect(augmentIdsOffItem(random).size).toBe(0)
+      expect(augmentClasses({ category: ItemCategory.Helmet, rawText: 'This item gains bonuses from Socketed Items as though it was a Body Armour' })).toEqual(['Helmet', 'Body Armour'])
       // Gear the rune data barely covers (traps, rings) leaves nothing out.
       expect(augmentIdsOffItem(ItemCategory.Trap).size).toBe(0)
       expect(augmentIdsOffItem(ItemCategory.Ring).size).toBe(0)

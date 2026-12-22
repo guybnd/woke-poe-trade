@@ -13,7 +13,7 @@ export interface Socketable { name: string, icon?: string, augment?: Augment[] }
 /** What the price check knows of the item: its class, and its base for a shield's kind. */
 // (Items carry their data line's tags, which BaseType doesn't type.)
 type Tagged = { tags?: readonly string[] }
-export interface AugmentItem { category?: ItemCategory, info?: { namespace?: string, unique?: { base: string } }, uniqueBase?: object }
+export interface AugmentItem { category?: ItemCategory, info?: { namespace?: string, unique?: { base: string } }, uniqueBase?: object, rawText?: string }
 
 export interface RuneLine {
   rune: string
@@ -70,10 +70,21 @@ function baseTags (item: AugmentItem): readonly string[] | undefined {
  * The class names an augment line can name for this item: its class, and for a
  * shield its kind. With no base to read, every kind, so no line is hidden wrongly.
  */
+// Uniques whose sockets count as other gear: The Bringer of Rain ("as though it
+// was a Body Armour"), Atziri's Splendour and Darkness Enthroned (a random
+// kind, so any line; trade lists Splendours with helmet and boots lines).
+const AS_THOUGH = /bonuses from Socketed [^\n]*as though it was (?:also )?(?:an? )?([^\n]+)/i
+
 export function augmentClasses (item: AugmentItem | ItemCategory | undefined): string[] | undefined {
   const it: AugmentItem = typeof item === 'object' ? item : { category: item }
   const cls = augmentClass(it.category)
   if (!cls) return undefined
+  const as = it.rawText ? AS_THOUGH.exec(it.rawText) : null
+  if (as) {
+    const other = as[1].trim().replace(/\.$/, '')
+    // A named kind adds that kind's lines; anything else (a random kind) means every line.
+    return /^(Body Armour|Helmet|Gloves|Boots|Shield|Focus|Buckler)$/.test(other) ? [cls, other] : undefined
+  }
   return cls === 'Shield' ? [cls, ...shieldKind(baseTags(it))] : [cls]
 }
 
