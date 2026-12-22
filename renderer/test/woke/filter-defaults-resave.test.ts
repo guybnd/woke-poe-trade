@@ -235,6 +235,29 @@ function cases () {
     expect([...store.autoWhy.value].sort()).toEqual(['cluster', 'update'])
   })
 
+  it('the update note\'s Save + reload writes your changes and the update together', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    first.edit(pickEdit(first))
+    config.savedDefaultsSig = 'older-version'
+    await first.load()
+    await settled()
+    expect(first.updateWaits.value).toBe(true)
+    const writes = host.writes.length
+    // What the note's button does.
+    await first.save({ reloadNow: true })
+    await settled()
+    expect(host.writes.slice(writes).filter(w => w.name === OUTPUT).length).toBe(1)
+    expect(first.updateWaits.value).toBe(false)
+    expect(first.dirty.value).toBe(false)
+    expect(config.savedDefaultsSig).not.toBe('older-version')
+  })
+
   it('no update note without an update, or without changes of yours', async () => {
     host.files.set('NeverSink.filter', SOURCE)
     const config = widget({ sourceName: 'NeverSink.filter' })
