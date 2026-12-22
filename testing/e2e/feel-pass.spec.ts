@@ -59,6 +59,9 @@ function expectOnePiece (frames: Array<{ t: number, h: number, o: number }>) {
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the price check shows in one piece and fades shut`, async ({ overlay }) => {
+    // A fresh profile, settled after start, as a player meets it: there the
+    // title bar used to show a tenth of a second before the body.
+    overlay.appDefaults = true
     await overlay.page.addInitScript(FRAMES)
     if (game === 'poe2') {
       await routePoe2(overlay)
@@ -66,7 +69,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     } else {
       await overlay.boot()
     }
+    await overlay.page.waitForTimeout(1500)
     const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
+    // eslint-disable-next-line no-console
+    if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
     expectOnePiece(frames)
     await expect(overlay.page.locator('#price-window')).toBeVisible()
 
