@@ -7,15 +7,15 @@ import type { TipLine, TipModel } from './tip-content'
 
 // An item class as the game writes it ("Body Armours", "Staves") to one item type.
 const KIND: Record<string, string> = {
-  Staves: 'Staff',
-  Warstaves: 'Staff',
-  Quarterstaves: 'Quarterstaff',
-  Foci: 'Focus',
-  Focus: 'Focus',
+  'Staves': 'Staff',
+  'Warstaves': 'Staff',
+  'Quarterstaves': 'Quarterstaff',
+  'Foci': 'Focus',
+  'Focus': 'Focus',
   'Rune Daggers': 'Dagger',
   'Thrusting One Hand Swords': 'Thrusting One Hand Sword',
-  Boots: 'Boots',
-  Gloves: 'Gloves'
+  'Boots': 'Boots',
+  'Gloves': 'Gloves'
 }
 export const gearKind = (itemClass: string): string => KIND[itemClass] ?? itemClass.replace(/s$/, '')
 
@@ -44,8 +44,8 @@ const EQUIPMENT = [...WEAPONS, ...ARMOUR, 'Quiver', 'Amulet', 'Ring', 'Belt']
 // The groups a tag can name, by the item types in them. PoE 1's essence words
 // come from essence-tip.ts slotLabel; PoE 2's from the game's own text.
 const GROUPS: Record<string, string[]> = {
-  Weapon: WEAPONS,
-  Weapons: WEAPONS,
+  'Weapon': WEAPONS,
+  'Weapons': WEAPONS,
   'Martial Weapon': [...ONE_MELEE, ...TWO_MELEE, ...RANGED],
   'Melee Weapon': [...ONE_MELEE, ...TWO_MELEE],
   'One Handed Melee Weapon': ONE_MELEE,
@@ -53,12 +53,12 @@ const GROUPS: Record<string, string[]> = {
   'Caster Weapon': CASTER,
   'One-hand weapons': ['Claw', 'Dagger', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Sceptre', 'Thrusting One Hand Sword', 'Wand'],
   'Two-hand weapons': ['Bow', 'Staff', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword'],
-  Mace: ['One Hand Mace', 'Two Hand Mace'],
-  Sword: ['One Hand Sword', 'Two Hand Sword', 'Thrusting One Hand Sword'],
-  Axe: ['One Hand Axe', 'Two Hand Axe'],
-  Shield: SHIELD,
-  Armour: ARMOUR,
-  Equipment: EQUIPMENT,
+  'Mace': ['One Hand Mace', 'Two Hand Mace'],
+  'Sword': ['One Hand Sword', 'Two Hand Sword', 'Thrusting One Hand Sword'],
+  'Axe': ['One Hand Axe', 'Two Hand Axe'],
+  'Shield': SHIELD,
+  'Armour': ARMOUR,
+  'Equipment': EQUIPMENT,
   'All Equipment': EQUIPMENT
 }
 // Jewellery: PoE 1's essences count belts in it, PoE 2's text names Belt beside it.
