@@ -20,9 +20,10 @@
     </instant-ninja-card>
     <template v-else>
     <!-- The circle on the checked item: outside the window, so it stays on the
-      item while the window is dragged (Guy, 22 Dec). Before the window, so it
-      is drawn under it; zoomed like the window's body, so it keeps its size. -->
-    <div v-if="showCheckPos" class="absolute" :class="$style.zoomed">
+      item while the window is dragged (Guy, 22 Dec). Under the window, the side
+      cards and the trade site, as before (z-index -1); zoomed like the window's
+      body, so it keeps its size. -->
+    <div v-if="showCheckPos" class="absolute" style="z-index: -1;" :class="$style.zoomed">
       <check-position-circle :position="checkPosition" />
     </div>
     <div v-if="!isBrowserShown" class="layout-column shrink-0"
