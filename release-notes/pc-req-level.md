@@ -1,2 +1,2 @@
 - Price check: the iLvl chip on gear also filters by level requirement. Click its label to step off, iLvl, "Req ≤" (items that need that level or lower), off. In PoE 1 and PoE 2.
-- Price check: the number boxes (links or sockets, iLvl, quality) moved up beside the item's name, so the header no longer drops them onto a third row.
+- Price check: a shorter header. The number boxes (links or sockets, iLvl, quality) are slim and stacked at the right, beside the name and switches, and poe.ninja's mark is in the title bar.

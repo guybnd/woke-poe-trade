@@ -47,6 +47,8 @@
           <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
           <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
           <price-style-menu :style="craftText ? { marginLeft: '0' } : undefined" />
+          <!-- woke (Guy, 22 Dec): poe.ninja's mark for the checked item (FilterName teleports it here). -->
+          <span data-pc-title-ninja class="flex items-center" />
         </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">

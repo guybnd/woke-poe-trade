@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name and poe.ninja's
-       mark, then the search's switches, quiet facts about the item, and its numbers at the right. -->
+  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name, then the search's
+       switches and quiet facts about the item. Its numbers stack at the right, beside both. -->
   <div class="filter-name" :class="{ 'w-poe-head': poe }">
     <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
@@ -14,54 +14,12 @@
         <!-- woke: this magic item started on its base type by the remembered choice (price-insight/magic-base.ts). -->
         <button v-if="magicPinned" type="button" class="filter-name-pin" data-magic-base-pin
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
-        <span v-if="baseName" class="filter-name-base">{{ baseName }}</span>
+        <span v-if="baseName" class="filter-name-base" :title="baseName">{{ baseName }}</span>
       </div>
-      <!-- woke (Guy's pick A, 22 Dec): the number boxes ride the name's row, before poe.ninja's mark;
-           with a long name they wrap under it, right-aligned. -->
-      <div class="filter-name-tiles">
-        <!-- woke: right-click Links to show or hide the socket colour tiles. -->
-        <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
-          :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
-          :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
-          @contextmenu="toggleColourTiles">
-          <!-- woke: three small socket dots say the colours are a right-click away (hidden-features audit F10). -->
-          <span v-if="item.sockets?.colours && !filters.socketColours" class="filter-name-dots" aria-hidden="true"><i class="r" /><i class="g" /><i class="b" /></span>
-          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
-            :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
-        </span>
-        <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B). -->
-        <template v-if="filters.socketColours">
-          <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
-            <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-              :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
-          </span>
-        </template>
-        <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
-          :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
-        <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
-          :filter="filters.areaLevel" :name="t('item.area_level')" />
-        <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
-          :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
-        <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
-        <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
-          :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-          :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
-        <!-- woke (Guy, Dec 22, pick C): one level chip. With both sides, its label steps off, item level
-             (at least), level requirement (at most), off; with one side it switches on and off. -->
-        <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
-          :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
-          :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
-          :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
-        <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
-          :filter="filters.stackSize" :name="t('item.stock')" />
-        <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
-          :filter="filters.whiteSockets" :name="t('item.white_sockets')" />
-        <filter-btn-numeric :chip="poe" v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
-          :filter="filters.gemLevel" :name="t('item.gem_level')" />
-        <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
-          :filter="filters.quality" :name="t('item.quality')" />
-      </div>
-      <span class="filter-name-ninja"><slot name="ninja" /></span>
+      <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
+      <Teleport defer to="#price-window [data-pc-title-ninja]">
+        <span class="filter-name-ninja"><slot name="ninja" /></span>
+      </Teleport>
     </div>
     <div class="filter-name-line2">
       <div class="filter-name-chips">
@@ -117,6 +75,51 @@
       <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a
            line of their own (Guy's compact pick A, Dec 12). -->
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
+    </div>
+    <!-- woke (Guy's pick C, 22 Dec): the numbers in one column of slim chips at the right,
+         three of them as tall as the name and switch lines; a fourth starts a second column. -->
+    <div class="filter-name-tiles">
+      <!-- woke: right-click Links to show or hide the socket colour tiles. -->
+      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
+        :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
+        :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
+        @contextmenu="toggleColourTiles">
+        <!-- woke: three small socket dots say the colours are a right-click away (hidden-features audit F10). -->
+        <span v-if="item.sockets?.colours && !filters.socketColours" class="filter-name-dots" aria-hidden="true"><i class="r" /><i class="g" /><i class="b" /></span>
+        <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
+          :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
+      </span>
+      <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B). -->
+      <template v-if="filters.socketColours">
+        <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
+          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+            :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
+        </span>
+      </template>
+      <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
+        :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
+      <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
+        :filter="filters.areaLevel" :name="t('item.area_level')" />
+      <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
+        :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
+      <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
+      <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
+        :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+        :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
+      <!-- woke (Guy, Dec 22, pick C): one level chip. With both sides, its label steps off, item level
+           (at least), level requirement (at most), off; with one side it switches on and off. -->
+      <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
+        :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
+        :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
+        :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
+      <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
+        :filter="filters.stackSize" :name="t('item.stock')" />
+      <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
+        :filter="filters.whiteSockets" :name="t('item.white_sockets')" />
+      <filter-btn-numeric :chip="poe" v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
+        :filter="filters.gemLevel" :name="t('item.gem_level')" />
+      <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
+        :filter="filters.quality" :name="t('item.quality')" />
     </div>
   </div>
 </template>
@@ -399,24 +402,24 @@ export default defineComponent({
 
 <style lang="postcss">
 .filter-name {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
   margin-bottom: 0.5rem;
 }
-/* Line 1: the name, and poe.ninja's mark at the far right. */
+.filter-name > * { grid-column: 1 / -1; }
+.filter-name > .filter-name-line1 { grid-column: 1; grid-row: 1; }
+.filter-name > .filter-name-line2 { grid-column: 1; grid-row: 2; }
+/* Line 1: the name. */
 .filter-name-line1 {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 8px;
   min-width: 0;
 }
-/* The boxes take the room after the name; the mark sits right after them. */
-.filter-name-line1 > .filter-name-tiles:not(:empty) + .filter-name-ninja { margin-left: 0; }
 .filter-name-ninja { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
 .filter-name-ninja:not(:has(> :not(span:empty))) { display: none; }
-/* Line 2: what the search asks for. Switches on the left, numbers on the right. */
+/* Line 2: the search's switches, then the facts. */
 .filter-name-line2 {
   display: flex;
   flex-wrap: wrap;
@@ -477,7 +480,10 @@ export default defineComponent({
 }
 .filter-name-pin:hover { color: var(--w-fg); }
 .filter-name-base {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: calc(12px * var(--w-text-scale, 1));
   color: var(--w-dim);
 }
@@ -572,14 +578,35 @@ export default defineComponent({
 #price-window.w-poe .filter-name-scol.b .w-poe-nlab { color: #6f9cf0; }
 #price-window.w-poe .filter-name-scol.w .w-poe-nlab { color: #ece8de; }
 .filter-name-tiles {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
+  gap: 2px 4px;
   min-width: 0;
+}
+/* Three or more fill the height of the two lines; fewer keep their size, centred. */
+.filter-name-tiles:has(> :nth-child(3)) { align-self: stretch; grid-template-rows: repeat(3, 1fr); align-items: stretch; }
+.filter-name-tiles > span { display: flex; }
+/* Slim, so three fit beside the two lines (FilterBtnNumeric's own chip is 24px). */
+#price-window .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: calc(17px * var(--w-text-scale, 1));
+  justify-content: space-between;
+  font-size: calc(11px * var(--w-text-scale, 1));
+}
+#price-window .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
+#price-window .filter-name-tiles input,
+#price-window .filter-name-tiles .w-poe-arr { height: calc(15px * var(--w-text-scale, 1)); line-height: 1; }
+/* poe.ninja's mark in the title bar: the bar's button padding would squash it. */
+#price-window [data-pc-title-ninja] button {
+  width: calc(20px * var(--w-text-scale, 1));
+  height: calc(20px * var(--w-text-scale, 1));
+  padding: 0;
 }
 .filter-name-tiles:empty { display: none; }
 
