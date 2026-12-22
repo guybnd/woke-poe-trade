@@ -164,3 +164,63 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(h0).toBeGreaterThan(1080 * 0.6)
   })
 }
+
+// The backdrop behind open windows (Guy, 22 Dec): it used to snap on and off.
+// Now it fades in with the window and out with it, while the game gets its
+// focus back at once.
+const BACKDROP = () => {
+  const w = window as unknown as { __bd?: { start: () => void, stop: () => number[] } }
+  let on = false
+  let log: number[] = []
+  function tick () {
+    if (!on) return
+    const el = document.querySelector('.w-backdrop')
+    const o = el ? Math.round(parseFloat(getComputedStyle(el).opacity) * 100) / 100 : -1
+    if (log[log.length - 1] !== o) log.push(o)
+    requestAnimationFrame(tick)
+  }
+  w.__bd = { start () { log = []; on = true; requestAnimationFrame(tick) }, stop () { on = false; return log } }
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the backdrop fades in with the price check and out when the game takes focus back`, async ({ overlay, fakeApp }) => {
+    overlay.appDefaults = true
+    await overlay.page.addInitScript(BACKDROP)
+    if (game === 'poe2') {
+      await routePoe2(overlay)
+      await overlay.boot({ game: 'poe2', patch: poe2League })
+    } else {
+      await overlay.boot()
+    }
+    const page = overlay.page
+    const bd = page.locator('.w-backdrop')
+    await expect(bd).not.toHaveAttribute('data-on', '')
+    const run = () => page.evaluate(() => (window as unknown as { __bd: { start: () => void } }).__bd.start())
+    const stop = () => page.evaluate(() => (window as unknown as { __bd: { stop: () => number[] } }).__bd.stop())
+
+    await run()
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
+    await expect(page.locator('#price-window')).toBeVisible()
+    await expect(bd).toHaveAttribute('data-on', '')
+    await overlay.motionDone()
+    const opening = await stop()
+    // eslint-disable-next-line no-console
+    if (process.env.FEEL_LOG) console.log(game, 'open', JSON.stringify(opening))
+    expect(opening.at(-1), JSON.stringify(opening)).toBe(1)
+    expect(opening.some(o => o > 0.05 && o < 0.95), `faded in, not snapped: ${JSON.stringify(opening)}`).toBe(true)
+    // The default look is a vignette: dark edges, clear middle.
+    expect(await bd.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
+
+    // A click on the game: focus goes back to it, and the backdrop fades out.
+    await run()
+    fakeApp.focusGame(true)
+    await expect(bd).not.toHaveAttribute('data-on', '')
+    await expect(page.locator('#price-window')).toBeHidden()
+    await overlay.motionDone()
+    const closing = await stop()
+    // eslint-disable-next-line no-console
+    if (process.env.FEEL_LOG) console.log(game, 'close', JSON.stringify(closing))
+    expect(closing.at(-1), JSON.stringify(closing)).toBe(0)
+    expect(closing.some(o => o > 0.05 && o < 0.95), `faded out, not snapped: ${JSON.stringify(closing)}`).toBe(true)
+  })
+}

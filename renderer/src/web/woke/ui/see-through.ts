@@ -33,3 +33,20 @@ export function backdropColour (pct: number): string {
   const p = Math.min(MAX_BACKDROP, Math.max(0, Math.round(pct)))
   return p === 0 ? NO_BACKDROP : `rgba(0, 0, 0, ${p / 100})`
 }
+
+// How the backdrop looks (Guy's pick, 22 Dec overlay background page). The
+// slider's strength (the colour's alpha) sets how dark it gets; the look sets
+// where. Tune the shapes here.
+export type BackdropLook = 'flat' | 'dim' | 'vignette'
+export const BACKDROP_LOOK: BackdropLook = 'vignette'
+
+const shade = (a: number) => `rgba(0, 0, 0, ${Math.min(0.9, Math.round(a * 1000) / 1000)})`
+
+export function backdropPaint (colour: string, look: BackdropLook = BACKDROP_LOOK): string {
+  const s = backdropPercent(colour) / 100
+  if (s <= 0) return 'none'
+  if (look === 'flat') return colour
+  if (look === 'dim') return shade(s * 1.5)
+  // Clear in the middle where the character is, darker towards the edges.
+  return `radial-gradient(ellipse 72% 72% at 50% 52%, rgba(0, 0, 0, 0) 34%, ${shade(s * 2.1)} 68%, ${shade(s * 4.1)} 100%)`
+}

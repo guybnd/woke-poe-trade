@@ -3,8 +3,10 @@
     :style="{ '--game-panel': poePanelWidth.toFixed(4) + 'px' }">
     <!-- <div style="border: 4px solid red; top: 0; left: 0; height: 100%; width: 100%; position: absolute;"></div> -->
     <div style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
-      :style="{ background: overlayBackground }"
       @click="handleBackgroundClick"></div>
+    <!-- woke: the backdrop fades in and out with the window instead of snapping (Guy, 22 Dec);
+         its own layer, so clicks on the dark area work as before. -->
+    <div class="w-backdrop" :data-on="backdropOn ? '' : undefined" :style="{ background: backdropLook }"></div>
     <!-- woke: a window fades shut in --w-dur-out instead of popping (pick B, 22 Dec). Opening
          keeps each panel's own rise (.w-enter), which replays when it shows again. -->
     <template v-for="widget of widgets" :key="widget.wmId">
@@ -50,6 +52,7 @@ import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
 import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
+import { backdropPaint, backdropPercent } from '@/web/woke/ui/see-through'
 import { keepZorderUnderCap } from './zorder'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
@@ -327,6 +330,11 @@ export default defineComponent({
       return AppConfig().overlayBackground
     })
 
+    const backdropOn = computed(() => overlayBackground.value != null && backdropPercent(overlayBackground.value) > 0)
+    // Keeps the last look while it fades out, after the colour is already gone.
+    const backdropLook = shallowRef('none')
+    watch(overlayBackground, (c) => { if (c != null) backdropLook.value = backdropPaint(c) }, { immediate: true })
+
     function isVisible (wmId: Widget['wmId']): boolean {
       return visibilityState.value
         .find(_ => _.wmId === wmId)!
@@ -353,7 +361,8 @@ export default defineComponent({
     return {
       t,
       poePanelWidth,
-      overlayBackground,
+      backdropOn,
+      backdropLook,
       // woke: widgets of switched-off modules stay in config but aren't mounted
       widgets: computed(() => AppConfig().widgets.filter(w => isWidgetTypeOn(AppConfig(), w.wmType))),
       handleBackgroundClick,
