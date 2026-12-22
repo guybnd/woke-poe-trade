@@ -148,7 +148,7 @@
         <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
         <span class="grow" />
         <button v-if="canUndoSoon" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply now (Ctrl + Z)" data-price-soon-undo @click.stop="undo" @keydown.stop><i class="fas fa-undo" /> Undo</button>
-        <button v-if="soonSure.length" type="button" :class="$style.foldBtn" class="w-focusable" :title="`Move every item in this list to today's price now, without waiting for it to hold${soonSure.length < soon.length ? '. Prices that need a second look (few listings or a 10x jump) stay: apply those one by one.' : ''}`" data-price-soon-apply-all @click.stop="applySoon(soonSure)" @keydown.stop>Apply all {{ soonSure.length }} now</button>
+        <button v-if="soonSure.length" type="button" :class="$style.foldBtn" class="w-focusable" :title="soonSure.length < soon.length ? 'Move these now; second-look prices stay for one by one' : 'Move every item here to today\'s price now'" data-price-soon-apply-all @click.stop="applySoon(soonSure)" @keydown.stop>Apply all {{ soonSure.length }} now</button>
       </div>
       <template v-if="isOpen('soon')">
         <div :class="[$style.logRow, $style.colHead]" class="text-xs" data-price-soon-head>
