@@ -80,7 +80,9 @@ function loadOwnTables2 (): Promise<void> {
   loading ??= Promise.all([import('./own-lists2'), import('./own-rules'), import('@/assets/data'), import('../app/live-data')]).then(async ([l2, o, data, live]) => {
     const items = [...data.ITEMS_ITERATOR('"namespace":"')] as unknown as Parameters<typeof l2.ownTables2>[0]
     const day1 = await fetch(live.dataFileUrl('poe2/day1-prices.json')).then(r => r.ok ? r.json() : null).catch(() => null) as { items?: Parameters<typeof l2.ownTables2>[1], divineChaos?: number } | null
-    ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null)
+    // The gem lines tell lineage supports (own-lists2.ts isLineage2).
+    const text = await import('@/assets/data/poe2/wiki').then(w => w.loadPoe2ItemText()).catch(() => null)
+    ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null, text ? name => text.gem(name) : undefined)
     // The item data wasn't in yet: try again next time.
     if (!ownTables.value) loading = null
   }).catch(() => { loading = null })

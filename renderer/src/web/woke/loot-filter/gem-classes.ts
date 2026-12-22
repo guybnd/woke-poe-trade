@@ -21,7 +21,9 @@ export const GEM_CATEGORIES: LootCategory[] = [
   // PoE 2's (own-lists2.ts): uncut gems, by kind.
   { id: 'gemskill2', name: 'Uncut skill gems', art: 'Uncut Skill Gem' },
   { id: 'gemspirit2', name: 'Uncut spirit gems', art: 'Uncut Spirit Gem' },
-  { id: 'gemsup2', name: 'Uncut support gems', art: 'Uncut Support Gem' }
+  { id: 'gemsup2', name: 'Uncut support gems', art: 'Uncut Support Gem' },
+  // PoE 2's lineage supports, priced by name (own-lists2.ts isLineage2).
+  { id: 'gemlineage2', name: 'Lineage supports', art: "Uul-Netol's Embrace" }
 ]
 export const GEM_IDS = new Set(GEM_CATEGORIES.map(x => x.id))
 
@@ -36,11 +38,12 @@ export const GEM_LOOK: Record<string, { text: [number, number, number], color: s
   gemskill: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
   gemskill2: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
   gemspirit2: { text: [110, 210, 255], color: 'Cyan', shape: 'Triangle' },
-  gemsup2: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' }
+  gemsup2: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
+  gemlineage2: { text: [60, 230, 230], color: 'Cyan', shape: 'Triangle' }
 }
 
 // PoE 2's uncut gems are everyone's levelling and crafting: Always by default.
-export const GEM_MODES: Record<string, SectionMode> = { gemexc: 'always', gemawk: 'always', gemtrans: 'always', gemskill2: 'always', gemspirit2: 'always', gemsup2: 'always' }
+export const GEM_MODES: Record<string, SectionMode> = { gemexc: 'always', gemawk: 'always', gemtrans: 'always', gemskill2: 'always', gemspirit2: 'always', gemsup2: 'always', gemlineage2: 'always' }
 
 export interface GemLine { name: string, variant: string, chaos: number, thin: boolean }
 export interface GemBand { level: number, quality: number, corrupted: boolean }

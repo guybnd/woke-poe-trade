@@ -11,6 +11,8 @@ export interface Poe2DataItem {
   // The game's base tags: they tell a shield's 1.0 class.
   tags?: string[]
   craftable?: { category?: string }
+  // The trade site's art URL: its path names the art file (lineage supports' sit in Lineage/).
+  icon?: string
   unique?: { base: string }
   map?: { tier: number }
 }
