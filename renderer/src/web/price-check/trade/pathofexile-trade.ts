@@ -154,6 +154,11 @@ export interface TradeRequest {
           }
         }
       }
+      req_filters?: {
+        filters: {
+          lvl?: FilterRange
+        }
+      }
       misc_filters?: {
         filters: {
           ilvl?: FilterRange
@@ -426,6 +431,10 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
   }
   if (filters.quality && !filters.quality.disabled) {
     propSet(query.filters, 'misc_filters.filters.quality.min', filters.quality.value)
+  }
+
+  if (filters.requiredLevel && !filters.requiredLevel.disabled) {
+    propSet(query.filters, 'req_filters.filters.lvl.max', filters.requiredLevel.value)
   }
 
   if (filters.itemLevel && !filters.itemLevel.disabled) {

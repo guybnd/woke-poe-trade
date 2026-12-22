@@ -437,6 +437,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-scrying-orb': { check: { name: 'Scrying Orb', text: SCRYING_ORB }, spot: 'ninja-price' },
   'price-check-magic-base': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'magic-base' },
   'price-check-magic-base-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'magic-base' },
+  // The level requirement chip, on the same rings.
+  'price-check-req-level': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'req-level' },
+  'price-check-req-level-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'req-level' },
   // PoE 2: a Mageblood with Topaz and Bismuth twice each: the Mageblood lookup.
   'price-check-mageblood-lookup-poe2': { check: { name: 'Mageblood', text: MAGEBLOOD_POE2 }, spot: 'mageblood-lookup' },
   // A Thread of Hope, and PoE 2's Prism of Belief: the item picker in place of their rows.

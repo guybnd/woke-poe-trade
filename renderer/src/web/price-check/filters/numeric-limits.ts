@@ -7,6 +7,7 @@ export const NUMERIC_LIMITS = {
   mapTier: 17,
   areaLevel: 86,
   itemLevel: 100,
+  requiredLevel: 100,
   gemLevel: 21,
   quality: 30
 } as const

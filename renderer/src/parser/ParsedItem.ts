@@ -29,6 +29,8 @@ export interface SocketColours { r: number, g: number, b: number, w: number }
 export interface ParsedItem {
   rarity?: ItemRarity
   itemLevel?: number
+  /** The character level the item needs ("Requirements: Level: 68" in PoE 1, "Requires: Level 65, ..." in PoE 2 and newer PoE 1). */
+  requiredLevel?: number
 
   armourAR?: number
   armourEV?: number

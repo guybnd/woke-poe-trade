@@ -102,6 +102,10 @@
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
+      <!-- woke (Guy, Dec 22): level requirement, searched as at most this. -->
+      <span v-if="filters.requiredLevel" data-goto-spot="req-level"
+        title="Level requirement: finds items that need this level or lower, so a character of this level can wear them"><filter-btn-numeric :chip="poe"
+        :limit="NUMERIC_LIMITS.requiredLevel" :filter="filters.requiredLevel" name="Req ≤" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
         :filter="filters.stackSize" :name="t('item.stock')" />
       <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"

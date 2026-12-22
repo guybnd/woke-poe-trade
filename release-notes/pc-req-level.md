@@ -1,0 +1,1 @@
+- Price check: a "Req ≤" chip on gear searches by level requirement (items that need that level or lower), in PoE 1 and PoE 2. Off until you click it.

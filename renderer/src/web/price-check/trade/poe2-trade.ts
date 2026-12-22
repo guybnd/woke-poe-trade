@@ -39,6 +39,7 @@ const MOVES: Record<string, Record<string, [group: string, key: string]>> = {
     gem_sockets: ['misc_filters', 'gem_sockets'],
     sanctified: ['misc_filters', 'sanctified']
   },
+  req_filters: { lvl: ['req_filters', 'lvl'] },
   equipment_filters: { spirit: ['equipment_filters', 'spirit'], rune_sockets: ['equipment_filters', 'rune_sockets'] },
   map_filters: {
     map_tier: ['map_filters', 'map_tier'],

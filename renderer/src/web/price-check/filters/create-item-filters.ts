@@ -452,6 +452,12 @@ export function createFilters (
     }))
   }
 
+  // woke (Guy, 2026-12-22): a rare's level requirement, to find what a levelling
+  // character can wear. Off at first; a unique's is the same on every copy.
+  if (item.requiredLevel && item.rarity !== ItemRarity.Unique && item.category !== ItemCategory.Gem) {
+    filters.requiredLevel = { value: item.requiredLevel, disabled: true }
+  }
+
   if (item.itemLevel) {
     if (
       item.rarity !== ItemRarity.Unique &&

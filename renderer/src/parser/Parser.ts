@@ -82,6 +82,7 @@ const parsers: ParserStep[] = [
   parseMercenaryGems,
   parseMercenaryGems,
   parseMercenaryGems,
+  parseRequirements,
   parseModifiers, // enchant
   parseModifiers, // scourge
   parseModifiers, // implicit
@@ -591,6 +592,27 @@ function parseItemLevel (section: string[], item: ParsedItem) {
       item.itemLevel = Number(line.slice(prefix.length))
       return 'SECTION_PARSED'
     }
+  }
+  return 'SECTION_SKIPPED'
+}
+
+// woke: the level an item needs. PoE 1 copies it as a section of its own,
+// "Requirements:" then "Level: 68"; PoE 2 (and newer PoE 1 copies) on one line,
+// "Requires: Level 65, 121 (unmet) Str". English copies only. Runs after every
+// other section step, so it only takes the section nothing else wanted.
+const REQUIRED_LEVEL = /^(?:Requires: )?Level:? (\d+)/
+function parseRequirements (section: string[], item: ParsedItem) {
+  if (section[0] === 'Requirements:') {
+    for (const line of section.slice(1)) {
+      const m = REQUIRED_LEVEL.exec(line)
+      if (m) item.requiredLevel = Number(m[1])
+    }
+    return 'SECTION_PARSED'
+  }
+  if (section.length === 1 && section[0].startsWith('Requires: ')) {
+    const m = REQUIRED_LEVEL.exec(section[0])
+    if (m) item.requiredLevel = Number(m[1])
+    return 'SECTION_PARSED'
   }
   return 'SECTION_SKIPPED'
 }
