@@ -35,7 +35,9 @@ test('PoE 2 Screamcatcher: sections start folded, open on a click and stay open 
   await expect(panel.locator('[data-fold="rune"]')).toHaveAttribute('aria-expanded', 'false')
   await expect(panel.locator('[data-fold="mods"]')).toHaveAttribute('aria-expanded', 'true')
   await expect(panel.getByText('Grants Skill: Eternal Screams')).toHaveCount(0)
-  await expect(panel.locator('[data-fold="item"]')).toHaveAttribute('aria-expanded', 'false')
+  // Its sockets were the item section's only row: now the Sockets box by iLvl (Guy's pick A, 22 Dec).
+  await expect(panel.locator('[data-fold="item"]')).toHaveCount(0)
+  await expect(panel.locator('[data-socket-box] input')).toHaveValue('2')
   // The item level chip, off, beside the other chips.
   await expect(panel.getByText('iLvl').first()).toBeVisible()
   await overlay.snap('poe2 screamcatcher folded')
