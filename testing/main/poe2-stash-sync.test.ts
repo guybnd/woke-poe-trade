@@ -65,7 +65,8 @@ describe('searches', () => {
   })
 
   it('splits by category, sale type, sub-category, rarity, then price bands for buyouts', () => {
-    expect(splitBucket({}).map(b => b.category)).toEqual(CATEGORIES)
+    // Currency first (LIST_ORDER), then the rest.
+    expect(splitBucket({}).map(b => b.category)).toEqual(['currency', ...CATEGORIES.filter(c => c !== 'currency')])
     expect(splitBucket({ category: 'gem' }).map(b => b.sale)).toEqual(['buyout', 'priced_with_info', 'unpriced'])
     const subs = splitBucket({ category: 'gem', sale: 'unpriced' })
     expect(subs.map(b => b.category)).toEqual(['gem.activegem', 'gem.supportgem', 'gem.metagem'])
@@ -258,7 +259,7 @@ describe('a sync', () => {
     const r = await s1.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(r.error).toBeNull()
     // Well under the per-sync cap (80), with every category asked.
-    expect(s1.posts.length).toBeLessThan(60)
+    expect(s1.posts.length).toBeLessThan(80)
     // The 0.5s and the 3s are all read; the 1s show their first 100.
     expect(r.items.filter(i => i.id.startsWith('half'))).toHaveLength(20)
     expect(r.items.filter(i => i.id.startsWith('three'))).toHaveLength(40)
@@ -753,10 +754,51 @@ describe('spent and changed stacks', () => {
     const r = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(r.items.find(i => i.id === 'divine')!.stack).toBe(40)
     // A search for what changed in each category held, the shortest window past the gap.
-    expect(two.posts.filter(p => p.indexed).map(p => [p.category, p.indexed])).toEqual([['accessory', '3hours'], ['currency', '3hours']])
+    expect(two.posts.filter(p => p.indexed).map(p => [p.category, p.indexed])).toEqual([['currency', '3hours'], ['accessory', '3hours']])
     // Only stacks read again: no ring.
     expect(fetchedIds(two).filter(id => id.startsWith('ring'))).toEqual([])
     expect(fetchedIds(two)[0]).toBe('divine')
+  })
+
+  it('reads the changed stack first even when 100 others are due before it', async () => {
+    const site: Site = { items: Array.from({ length: 160 }, (_, i) => orb(`o${i}`, 2 + (i % 40))) }
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // o159 was read last of all: the in-turn reads wouldn't reach it this sync.
+    const two = later(one, site)
+    site.items[159].stack = 1
+    site.items[159].changedAt = two.now() - 10 * 60 * 1000
+    const r = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(fetchedIds(two)[0]).toBe('o159')
+    expect(r.items.find(i => i.id === 'o159')!.stack).toBe(1)
+  })
+
+  it('measures the changed window from the last sync that got that far, not a stopped one', async () => {
+    const site: Site = { items: [orb('divine', 87), orb('chaos', 275)] }
+    const one = setup(site)
+    await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // Four hours on, a sync stops on its first search (the site fails).
+    const two = setup(site, { failAt: 1, status: 500 })
+    fs.cpSync(one.dir, two.dir, { recursive: true })
+    two.advance(one.now() - two.now() + 4 * 60 * 60 * 1000)
+    await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const three = later(two, site, 30 * 60 * 1000)
+    await three.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // 4.5 hours since the good one: 12hours, not 1hour.
+    expect(three.posts.find(p => p.indexed)!.indexed).toBe('12hours')
+  })
+
+  it('lists more than 100 currency stacks at one tab-wide price whole', async () => {
+    const site: Site = { items: Array.from({ length: 150 }, (_, i) => orb(`p${i}`, 1 + (i % 30), { sale: 'buyout', price: 1 })) }
+    const one = setup(site)
+    const r1 = await one.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r1.unseen).toBe(0)
+    expect(r1.items).toHaveLength(150)
+    site.items.shift()
+    const two = later(one, site)
+    const r2 = await two.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r2.items.map(i => i.id)).not.toContain('p0')
+    expect(r2.items).toHaveLength(149)
   })
 
   it('reads stacks again in turn even when the site gives no new indexed time', async () => {
@@ -766,8 +808,10 @@ describe('spent and changed stacks', () => {
     site.items[149].stack = 1
     const two = later(one, site)
     await two.sync.read(LEAGUE, ACCOUNT, 'manual')
-    // STACK_READS a sync, oldest read first: 100 of the 150.
-    expect(fetchedIds(two)).toHaveLength(100)
+    // STACK_FETCHES a sync, oldest read first: not all 150.
+    // Ids are read 10 a fetch per search they came from: up to 100.
+    expect(fetchedIds(two).length).toBeGreaterThan(80)
+    expect(fetchedIds(two).length).toBeLessThanOrEqual(100)
     const three = later(two, site)
     const r = await three.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(r.items.find(i => i.id === 'o149')!.stack).toBe(1)

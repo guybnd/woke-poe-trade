@@ -50,6 +50,9 @@ export interface Poe2StashCache {
   listed: number | null
   // Last sync's end.
   readAt: number | null
+  // The start of the last sync that searched for changed items (or read
+  // everything new): the next one asks for what changed since then.
+  changedFrom?: number | null
 }
 
 export interface Poe2SyncError {
@@ -137,8 +140,28 @@ export const REFRESH_MS = 24 * 60 * 60 * 1000
 export const isListedItem = (i: Pick<Poe2StashItem, 'ask'>): boolean => i.ask != null
 // Currency and other stacks: spent or added to without a new id.
 export const isStackItem = (i: Pick<Poe2StashItem, 'stack' | 'category'>): boolean => i.stack > 1 || i.category === 'currency'
-// Stacks read again a sync at most (10 fetches), besides the changed ones.
-export const STACK_READS = 100
+// Fetches a sync for reading stacks again in turn, besides the changed ones.
+export const STACK_FETCHES = 10
+// Searches for changed items allowed past MAX_SEARCHES (one per category held).
+const CHANGED_SEARCHES = 10
+// The first items, in order, that fit in `max` fetches when read 10 at a
+// time per search they came from.
+export function capFetches<T> (items: T[], query: (i: T) => string, max: number): T[] {
+  const per = new Map<string, number>()
+  let fetches = 0
+  const out: T[] = []
+  for (const i of items) {
+    const q = query(i)
+    const n = per.get(q) ?? 0
+    if (n % FETCH_IDS === 0) {
+      if (fetches >= max) continue
+      fetches++
+    }
+    per.set(q, n + 1)
+    out.push(i)
+  }
+  return out
+}
 // The trade site's "indexed within" choices, and the search for what changed
 // since the last sync: the shortest that covers the gap, plus the site's lag.
 export const INDEXED_WINDOWS: Array<[string, number]> = [['1hour', 1], ['3hours', 3], ['12hours', 12], ['1day', 24], ['3days', 72], ['1week', 168], ['2weeks', 336], ['1month', 720], ['2months', 1440]]
@@ -175,6 +198,9 @@ export const FETCH_LIMITS: LimiterOptions = {
 
 // The PoE 2 trade site's item categories (its /api/trade2/data/filters).
 export const CATEGORIES = ['weapon', 'armour', 'accessory', 'gem', 'jewel', 'flask', 'map', 'card', 'sanctum.relic', 'currency']
+// The order they are listed in: currency first, so a search cap reached on
+// an over-full gear bucket never leaves the stacks that change most unlisted.
+export const LIST_ORDER = ['currency', ...CATEGORIES.filter(c => c !== 'currency')]
 // What each top category is called (the exclusion picker).
 export const CATEGORY_LABELS: Record<string, string> = {
   weapon: 'Weapons',
@@ -289,7 +315,7 @@ function lastSplit (b: Bucket): Bucket[] {
 // price filter includes both ends, so a round price sits in two bands, and
 // visit() stops a band that didn't shrink.
 export function splitBucket (b: Bucket): Bucket[] {
-  if (!b.category) return CATEGORIES.map(category => ({ category }))
+  if (!b.category) return LIST_ORDER.map(category => ({ category }))
   if (!b.sale) return (['buyout', 'priced_with_info', 'unpriced'] as const).map(sale => ({ ...b, sale }))
   if (!b.sub && SUB_CATEGORIES[b.category]) return SUB_CATEGORIES[b.category].map(category => ({ ...b, category, sub: true }))
   if (!b.rarity && !isCurrency(b)) return RARITIES.map(rarity => ({ ...b, rarity }))
@@ -624,6 +650,8 @@ export class Poe2StashSync {
     const catDone = new Set<string>()
     const catShort = new Set<string>()
     let saved = false
+    const startedAt = this.deps.now()
+    let changedDone = false
     const searchUrl = `${POE_SITE}/api/trade2/search/poe2/${encodeURIComponent(league)}`
     const excluded = cleanExclusions(this.deps.exclude?.())
     const requests: Record<string, { searches: number, fetches: number }> = {}
@@ -651,6 +679,7 @@ export class Poe2StashSync {
       if (whole) cache.listedAt = this.deps.now()
       if (rootTotal != null && complete) cache.listed = rootTotal
       cache.readAt = this.deps.now()
+      if (changedDone) cache.changedFrom = startedAt
       await queued(async () => { await writeAtomic(this.file(league), JSON.stringify(cache)) })
     }
     const wholeCategories = () => {
@@ -705,7 +734,8 @@ export class Poe2StashSync {
         // splitBucket ends it too; this only saves searches.
         const same = b.price != null && !b.stack && !b.ilvl && parentTotal != null && s.total >= parentTotal
         const flatNow = same ? flat + 1 : 0
-        const parts = flatNow >= 3 ? [] : splitBucket(b).filter(p => !p.category || !excluded.includes(p.category))
+        // Price bands that stopped shrinking go on by stack size or item level.
+        const parts = (flatNow >= 3 ? lastSplit(b) : splitBucket(b)).filter(p => !p.category || !excluded.includes(p.category))
         if (parts.length) {
           for (const p of parts) await visit(p, s.total, flatNow)
           // A small stash's first search lists every id: any no category
@@ -734,15 +764,21 @@ export class Poe2StashSync {
         // Left-out categories are never asked for: the rest one by one, and
         // their own totals (exact, apart) stand for the whole.
         let total = 0
-        for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
+        for (const category of LIST_ORDER) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
         rootTotal = complete ? total : null
       }
       // Items read before that changed since the last sync (a stack spent or
       // added to keeps its id): a search for what the site indexed again
       // since then, in each category you have items in, read first.
-      const window = old?.readAt ? changedWindow(this.deps.now() - old.readAt) : null
+      // Measured from the last sync that got this far (a sync stopped before
+      // it leaves the window where it was), from its start.
+      const since = old?.changedFrom ?? old?.readAt ?? null
+      const window = since != null ? changedWindow(this.deps.now() - since) : null
       const held = new Set([...known.values()].filter(i => i.category && !leftOut(i, excluded)).map(i => i.category!))
-      for (const category of window ? CATEGORIES.filter(c => held.has(c) && !excluded.includes(c)) : []) {
+      const asks = window ? LIST_ORDER.filter(c => held.has(c) && !excluded.includes(c)) : []
+      // Past the search cap: skipped, and the window stays where it was.
+      const capped = searches + asks.length > MAX_SEARCHES + CHANGED_SEARCHES
+      for (const category of capped ? [] : asks) {
         const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, { ...startBucket(category, excluded), indexed: window! })), category)
         searches++
         count(category, 'searches')
@@ -750,13 +786,14 @@ export class Poe2StashSync {
         if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
         await readIds(s.result.filter(id => seen.has(id) && known.has(id) && !fresh.has(id)), s.id, category)
       }
+      changedDone = !capped
       // Calls left: read again your priced items (every sync), then stacks
-      // (oldest read first, STACK_READS a sync, in case the site's indexed
+      // (oldest read first, STACK_FETCHES a sync, in case the site's indexed
       // time missed a change), then what was read a day or more back.
       const now = this.deps.now()
       const due = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && !fresh.has(i.id))
       const listed = due.filter(isListedItem)
-      const stacks = due.filter(i => !isListedItem(i) && isStackItem(i)).sort((a, b) => a.readAt - b.readAt).slice(0, STACK_READS)
+      const stacks = capFetches(due.filter(i => !isListedItem(i) && isStackItem(i)).sort((a, b) => a.readAt - b.readAt), i => seen.get(i.id)!, STACK_FETCHES)
       const picked = new Set([...listed, ...stacks].map(i => i.id))
       const old24 = due.filter(i => !picked.has(i.id) && now - i.readAt > REFRESH_MS).sort((a, b) => a.readAt - b.readAt)
       const byQuery = new Map<string, string[]>()
