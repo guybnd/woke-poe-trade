@@ -68,3 +68,63 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(landed.y).toBeLessThan(view.height)
   })
 }
+
+// Guy, 22 Dec: with the side cards moving along, the window stopped about a
+// tenth of the screen from where it started, and the white circle (where the
+// item was checked) slid with it. The window reaches every edge, the circle
+// stays on the item, and the side card keeps beside the window. Both games,
+// checked from an item on the left (stash) and on the right (inventory).
+for (const game of ['poe1', 'poe2'] as const) {
+  for (const side of ['stash', 'inventory'] as const) {
+    test(`${game}: a price check from the ${side} drags to every screen edge, the circle stays put`, async ({ overlay }) => {
+      if (game === 'poe2') {
+        await routePoe2(overlay)
+        await overlay.boot({ game: 'poe2', patch: poe2League })
+      } else {
+        await overlay.boot()
+      }
+      const page = overlay.page
+      const view = page.viewportSize()!
+      await overlay.moveMouse(side === 'stash' ? Math.round(view.width * 0.2) : Math.round(view.width * 0.85), Math.round(view.height * 0.6))
+      await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
+      const win = page.locator('#price-window')
+      await expect(overlay.widget('price-check')).toContainText('Ring')
+      const card = page.getByText(/^Uniques on /).first()
+      await expect(card).toBeVisible()
+      // The circle marking where the item was checked.
+      const circle = page.locator('#price-window .fixed.rounded-full').first()
+      await expect(circle).toBeVisible()
+      const circleAt = (await circle.boundingBox())!
+
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
+      for (const [cx, cy] of corners) {
+        const t = (await page.locator('[data-price-title]').first().boundingBox())!
+        const x = t.x + t.width / 2
+        const y = t.y + t.height / 2
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + cx * 20, y + cy * 20)
+        await page.mouse.move(x + cx * view.width, y + cy * view.height, { steps: 12 })
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const w = (await win.boundingBox())!
+        const where = `${game} ${side} corner ${cx},${cy} mid-drag ${JSON.stringify(w)}`
+        if (cx < 0) expect(w.x, where).toBeLessThan(1.5)
+        else expect(w.x + w.width, where).toBeGreaterThan(view.width - 1.5)
+        if (cy < 0) expect(w.y, where).toBeLessThan(1.5)
+        else expect(w.y + w.height, where).toBeGreaterThan(view.height - 40)
+        const c = (await circle.boundingBox())!
+        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved`).toBeLessThan(1.5)
+        const s = (await card.boundingBox())!
+        // Beside the window: touching its left or right edge.
+        expect(Math.min(Math.abs(s.x - (w.x + w.width)), Math.abs(s.x + s.width - w.x)), `${where}: side card beside`).toBeLessThan(40)
+        await page.mouse.up()
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const landed = (await win.boundingBox())!
+        expect(Math.abs(landed.x - w.x), `${where}: landed x`).toBeLessThan(1.5)
+        expect(Math.abs(landed.y - w.y), `${where}: landed y`).toBeLessThan(1.5)
+        const c2 = (await circle.boundingBox())!
+        expect(Math.abs(c2.x - circleAt.x) + Math.abs(c2.y - circleAt.y), `${where}: circle after drop`).toBeLessThan(1.5)
+      }
+    })
+  }
+}
