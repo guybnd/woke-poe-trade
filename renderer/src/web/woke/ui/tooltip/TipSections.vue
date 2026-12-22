@@ -9,7 +9,7 @@
         @click="tabAt = n"
       >{{ t.name }}</button>
     </div>
-    <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l" :class="{ [$style.slotRow]: slotted(line) }" :data-tip-slot-row="slotted(line) || undefined">
+    <div v-for="(line, l) in (model.tabs?.at === s ? model.tabs.list[tabAt]?.lines ?? lines : lines.map(onTab))" :key="l" :class="{ [$style.slotRow]: slotted(line), [$style.slotOn]: slotted(line) && line[0].focus }" :data-tip-slot-row="slotted(line) || undefined" :data-tip-slot-on="slotted(line) && line[0].focus || undefined">
       <!-- An essence's or rune's gear group: its tags in a centred column, what it does left-aligned beside them. -->
       <template v-if="slotted(line)"><span :class="$style.slotTags" :data-tip-tags="line[0].text"><span v-for="([label, art], k) in line[0].tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span :class="$style.slotText"><span v-for="(p, i) in line.slice(1)" :key="i" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value'" :text="p.text" :live="live" /><template v-else>{{ p.text }}</template></span><span v-if="line[0].affix" :class="$style.affix" :data-tip-affix="line[0].affix" :title="AFFIX[line[0].affix]">{{ AFFIX[line[0].affix] }}</span></span></template>
       <template v-for="(p, i) in (slotted(line) ? [] : line)" :key="i"><span v-if="p.tags" :class="$style.tags" :data-tip-tags="p.text"><span v-for="([label, art], k) in p.tags" :key="k" :class="$style.tag"><WIcon v-if="art" :item="art" :title="label" size="sm" />{{ label }}</span></span><span v-else v-item-tip="itemLinks && p.item ? { name: p.item } : null" :class="$style[`t-${p.tone}`]"><KwText v-if="p.tone !== 'value' && !p.item" :text="p.text" :live="live" :plain="p.tone === 'flavour'" /><template v-else>{{ p.text }}</template></span></template>
@@ -90,6 +90,9 @@ function onTab (line: TipLine): TipLine {
 .slots > div:not(.slotRow), .slots > .tabs { grid-column: 1 / -1; }
 .slotRow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 0; }
 .slotRow + .slotRow { background: linear-gradient(90deg, transparent, rgba(var(--tip-rgb, 200, 200, 200), 0.22) 15%, rgba(var(--tip-rgb, 200, 200, 200), 0.22) 85%, transparent) top / 100% 1px no-repeat; }
+/* The Craft window's item type (gear-focus.ts): its row first and lit gold, the others as ever (Guy's pick C, 2026-12-22). */
+.slotOn { background: rgba(227, 183, 95, 0.14) !important; box-shadow: inset 3px 0 0 var(--w-accent, #e3b75f); border-radius: 2px; }
+.slotOn .tag { color: var(--tt-tag-on, #ffe2a0); border-color: var(--w-accent, #e3b75f); background: rgba(227, 183, 95, 0.18); }
 .slotTags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
 .slotTags .tag { margin: 0; }
 .slotText { text-align: left; }

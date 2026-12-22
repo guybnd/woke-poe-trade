@@ -1,0 +1,1 @@
+- Craft: hovering an essence, alloy, rune or other material that does something different per item type puts the line for the item you're crafting first, lit gold, and says so when nothing in it applies. Both games.

@@ -6,6 +6,7 @@
 // name. The text loads from public/data/tips on the first hover.
 import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
+import { focusGear } from './gear-focus'
 import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, parseGemVariant, randomDropsFirst, tieredMapBase } from './tip-content'
@@ -546,6 +547,9 @@ function enter (el: HTMLElement) {
       if (mine !== seq || !el.isConnected) return
       const note = ref.note ? [ref.note.split('\n').map(text => [{ text, tone: 'dim' as const }])] : []
       if (model && note.length) model = { ...model, sections: [...model.sections, ...note] }
+      // Inside the Craft window: the lines for the item being crafted first and lit (gear-focus.ts).
+      const gear = el.closest('[data-tip-gear]')?.getAttribute('data-tip-gear')
+      if (model && gear) model = focusGear(model, gear, isPoe2Data() ? 'poe2' : 'poe1')
       if (model) showTipAt(el, { kind: 'lookup', model, market, uniques, effects }, opts)
       else if (ref.fallback) showTipAt(el, ref.fallback, opts)
       // No text for it, but a price or the caller's note is still worth showing.
