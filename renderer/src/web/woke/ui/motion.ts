@@ -35,7 +35,8 @@ function canAnimate (el: Element | null | undefined): el is HTMLElement {
 // each sibling marked data-tab-still stays put. The parent clips sideways for
 // the slide, so no scrollbar flickers in.
 export function slidePage (bar: HTMLElement, dir: number) {
-  if (!canAnimate(bar) || !dir) return
+  // Without the graphics card the page just shows (ui/draw-mode.ts).
+  if (!canAnimate(bar) || !dir || document.documentElement.dataset.wokeDraw === 'cpu') return
   let from: Element = bar
   for (let up = 0; up < 3 && !from.nextElementSibling; up++) {
     const parent = from.parentElement

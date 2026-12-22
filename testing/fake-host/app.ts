@@ -73,6 +73,8 @@ export class FakeApp {
   clientLogPath: string
   logWatcher: GameLogWatcher | null = null
   overlayWindow: OverlayWindow | null = null
+  // What the 'draw-mode' op answers: false is a start without the graphics card.
+  gpuDrawing = true
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
@@ -341,6 +343,9 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   // The real app registers this in initSetup (setup.ts), which needs Electron windows.
   registerWokeHandler('update-check', async () => await fakeUpdater.checkNow())
   registerWokeHandler('game', async () => ({ game: activeGame(), choice: 'auto' }))
+  // Drawn with the graphics card unless a test says otherwise (app.gpuDrawing),
+  // so the motion tests see every motion.
+  registerWokeHandler('draw-mode', async () => ({ gpu: app.gpuDrawing }))
 
   const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
   app.overlayWindow = overlay

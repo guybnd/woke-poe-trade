@@ -207,6 +207,9 @@
   .w-toast-enter-active, .w-toast-leave-active, .w-tab-lit { transition: none !important; }
   .w-hold-gap::after { animation: none; }
 }
+/* Drawing without the graphics card: no layer motions (ui/draw-mode.ts). */
+:root[data-woke-draw="cpu"] .w-tab-lit { transition: none !important; }
+:root[data-woke-draw="cpu"] .w-hold-gap::after { animation: none; }
 
 :root[data-woke-theme="native"] {
   --w-panel-base: rgba(14, 11, 8, 0.96);

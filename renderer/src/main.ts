@@ -10,6 +10,7 @@ import { checkLiveDataNow, rescheduleLiveDataChecks, startLiveDataChecks, useDow
 import { useLeagues } from './web/background/Leagues'
 import { loadPersonal, tidyPersonal } from './web/woke/personal'
 import { activeGame, loadGame } from './web/woke/game'
+import { loadDrawMode } from './web/woke/ui/draw-mode'
 import './web/woke/tab-bar/news-files'
 import { swapPobGameFields, type GameFieldsWidget } from './web/woke/pob-builds/game-fields'
 import { swapLootFilterGameFields, type LootGameFieldsWidget } from './web/woke/loot-filter/game-fields'
@@ -30,7 +31,8 @@ const isSetupWindow = window.location.hash === '#setup'
   await Promise.all([
     perfTimeAsync('Startup: load settings', initConfig()),
     // Net worth picks its PoE 2 window by the game, so the game comes first.
-    loadGame().then(() => isSetupWindow ? undefined : loadPersonal())
+    loadGame().then(() => isSetupWindow ? undefined : loadPersonal()),
+    loadDrawMode()
   ])
   tidyPersonal(AppConfig())
   // woke: PoB builds keeps its folder and per-build settings per game, on
