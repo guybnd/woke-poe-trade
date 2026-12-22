@@ -789,12 +789,17 @@ function run (p: Promise<unknown>) {
   display: block;
   height: 10px;
   border-radius: var(--w-r-sm);
-  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
-  background-size: 200% 100%;
+  position: relative; overflow: hidden; background: var(--w-panel-2);
+}
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.bar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
   animation: shimmer 1.4s linear infinite;
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+@keyframes shimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bar::after { animation: none; transform: translateX(-50%); } }
 .phStat { display: flex; flex-direction: column; gap: 4px; width: 3rem; }
 .phStat .bar { height: 12px; }
 .phStat .barSm { height: 7px; width: 60%; }

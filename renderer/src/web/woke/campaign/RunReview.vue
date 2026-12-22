@@ -285,11 +285,17 @@ const chart = computed(() => {
 .stripTime { color: var(--w-dim); }
 .skelBar {
   height: 9px; border-radius: var(--w-r-sm);
-  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
-  background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+  position: relative; overflow: hidden; background: var(--w-panel-2);
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .skelBar { animation: none; } }
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.skelBar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .skelBar::after { animation: none; transform: translateX(-50%); } }
 .hoverLine { font-size: var(--w-fs-xs); color: var(--w-dim); min-height: 1.4em; padding-top: 2px; display: flex; align-items: center; gap: 8px; }
 .idle { color: var(--w-faint); opacity: 0.6; font-size: 0.9em; }
 .chart { display: block; width: 100%; height: auto; padding: 6px var(--w-pad) 0; box-sizing: border-box; }

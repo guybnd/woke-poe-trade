@@ -2,7 +2,7 @@
 // walking and most conditions; PoE 2 adds its own keys (WaystoneTier, rune
 // Sockets by count, base defences) and drops PoE 1's socket colours and links.
 import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
-import { bool, evalBlockWith, evalCondition, numeric, walkBlocks } from '../match'
+import { bool, evalBlockWith, evalCondition, matchItemWith, numeric } from '../match'
 import type { BlockMatch, MatchResult, Tri } from '../match'
 import { itemFacts, waystoneTierOf } from '../item-facts'
 import type { ItemFacts } from '../item-facts'
@@ -70,7 +70,10 @@ export function evalBlock2 (block: FilterBlock, item: ItemFacts2): BlockMatch {
   return evalBlockWith(block, c => evalCondition2(c, item))
 }
 
-// Walks the filter as the game does (PoE 1's walker, every condition checked).
+// Walks the filter as the game does (PoE 1's walker). A settled doc (the
+// store's finished filter) walks only the rules that could take the item, as
+// PoE 1's matchItem does: Guy's own PoE 2 filter has ~4500 rules, and walking
+// them all for every item the safety net prices froze the overlay for seconds.
 export function matchItem2 (doc: FilterDoc, item: ItemFacts2): MatchResult {
-  return walkBlocks(doc.blocks, block => evalBlock2(block, item))
+  return matchItemWith(doc, item, c => evalCondition2(c, item))
 }
