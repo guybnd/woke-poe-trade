@@ -250,7 +250,9 @@ export class FakeApp {
   async signOut () {
     site.reply = null
     site.requests.length = 0
-    await runWokeHandler('personal-set', { on: false })
+    // Only when on: a test that never turned it on is left exactly as it was.
+    const state = await runWokeHandler('personal-flag', undefined) as { on?: boolean } | undefined
+    if (state?.on) await runWokeHandler('personal-set', { on: false })
   }
 
   // OCR workers (opencv + tesseract, 100-200 MB each) loaded right now.
