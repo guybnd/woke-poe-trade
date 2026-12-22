@@ -1,0 +1,1 @@
+- PoE 2 loot filter: lineage support gems get their own Lineage supports section on the price ladder, so a valuable one shows loud instead of as a plain gem. Ones with no price yet still show.

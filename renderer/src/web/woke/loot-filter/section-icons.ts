@@ -61,6 +61,7 @@ export const SECTION_ICONS: Readonly<Record<string, SectionIcon>> = {
   gemskill2: { item: 'Uncut Skill Gem', fa: 'fas fa-gem' },
   gemspirit2: { item: 'Uncut Spirit Gem', fa: 'fas fa-gem' },
   gemsup2: { item: 'Uncut Support Gem', fa: 'fas fa-gem' },
+  gemlineage2: { item: "Uul-Netol's Embrace", fa: 'fas fa-gem' },
   jewels2: { item: 'Sapphire', fa: 'fas fa-circle' },
   relics2: { item: 'Urn Relic', fa: 'fas fa-book' },
   catalysts2: { item: 'Flesh Catalyst', fa: 'fas fa-vial' },

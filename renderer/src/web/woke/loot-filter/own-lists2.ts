@@ -83,12 +83,46 @@ export function category2 (cat: string, name: string): string | null {
   return null
 }
 
+// What the game data (item-text.json) says of a gem.
+export interface GemText2 { tags?: string[], tier?: number | null }
+
+// Lineage supports (Seraph's Heart, Uul-Netol's Embrace...) drop from bosses
+// and league content, and some sell for many divines. They had no row, so one
+// fell to the filter's plain gem rule and looked like trash (Guy 2026-12-22,
+// a 4 div one). The game data tags most "Lineage"; a few it doesn't tag
+// (Lundara's Gale, Zarokh's Revolt) are supports no uncut gem cuts (no tier)
+// whose art sits in Lineage/ or whose name is a person's ("Silas' Hunger").
+// Supports with such names that an uncut gem cuts (Master's Will) aren't.
+// Without the game data, the art alone.
+const LINEAGE_NAME = /^\p{Lu}[\p{L}-]*'s? /u
+function lineageArt (icon: string | undefined): boolean {
+  const m = /\/image\/([^/]+)\//.exec(icon ?? '')
+  if (!m) return false
+  try {
+    return /\/Lineage\//.test(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))
+  } catch { return false }
+}
+export function isLineage2 (it: Poe2DataItem, gem?: (name: string) => GemText2 | undefined): boolean {
+  if (it.namespace !== 'GEM' || it.craftable?.category !== 'Support Skill Gem') return false
+  const g = gem?.(it.name)
+  if (g?.tags?.includes('Lineage')) return true
+  if (g) return g.tier == null && (lineageArt(it.icon) || LINEAGE_NAME.test(it.name))
+  return lineageArt(it.icon)
+}
+
 // Every PoE 2 item the Loot tab lists, as [name, class, type] rows.
-export function listRows2 (items: Iterable<Poe2DataItem>): ListRow[] {
+// `gem`: the game data's gem lines, to tell lineage supports.
+export function listRows2 (items: Iterable<Poe2DataItem>, gem?: (name: string) => GemText2 | undefined): ListRow[] {
   const out: ListRow[] = []
   const seen = new Set<string>()
   for (const it of items) {
-    if (it.namespace !== 'ITEM' || !it.name || seen.has(it.name)) continue
+    if (!it.name || seen.has(it.name)) continue
+    if (isLineage2(it, gem)) {
+      seen.add(it.name)
+      out.push([it.name, 'Support Gems', P2_TYPE + 'gemlineage2'])
+      continue
+    }
+    if (it.namespace !== 'ITEM') continue
     const cat = it.craftable?.category ?? ''
     const id = category2(cat, it.name)
     const cls = classOf2(cat, it.name)
@@ -133,8 +167,8 @@ export function guesses2 (rows: readonly Day1Row[], divineChaos: number | null |
 export const typeOf2 = (_name: string, _cls: string, art: string): string | null => isP2Type(art) ? art : null
 
 // PoE 2's tables, from the item data and the day-one table.
-export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly Day1Row[], rules: OwnTables['rules'], divineChaos: number | null = null): OwnTables | null {
-  const lists = listRows2(items)
+export function ownTables2 (items: readonly Poe2DataItem[], day1Rows: readonly Day1Row[], rules: OwnTables['rules'], divineChaos: number | null = null, gem?: (name: string) => GemText2 | undefined): OwnTables | null {
+  const lists = listRows2(items, gem)
   if (!lists.length) return null
   const bases = uniqueBases2(items)
   const { guesses, day1 } = guesses2(day1Rows, divineChaos)
