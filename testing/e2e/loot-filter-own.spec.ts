@@ -489,12 +489,12 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
   await expect(page.getByRole('tab', { name: /^NeverSink/ })).toHaveCount(0)
   // Our own filter's window: Loot, Gear, Style, Prices (Review price moves),
   // Preview, Legend and History, no file tabs.
-  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Prices/, /^Preview/, /^Legend/, /^History/])
+  await expect(page.getByRole('tab')).toHaveText([/^Loot/, /^Gear/, /^Style/, /^Price updates/, /^Preview/, /^Legend/, /^History/])
   // Review price moves: off by default; on, the list of moves to answer.
-  await page.getByRole('tab', { name: /^Prices/ }).click()
-  await expect(page.locator('[data-price-review]')).toContainText('moves by itself')
+  await page.getByRole('tab', { name: /^Price updates/ }).click()
+  await expect(page.locator('[data-price-review]')).toContainText('How your filter follows poe.ninja prices')
   await page.locator('[data-price-review-mode="all"]').click()
-  await expect(page.locator('[data-price-review]')).toContainText('No price moves are waiting')
+  await expect(page.locator('[data-price-review]')).toContainText('Nothing is waiting for you')
   await overlay.snap('prices tab, review price moves')
   await page.locator('[data-price-review-mode="off"]').click()
   await page.getByRole('tab', { name: /^Loot/ }).click()

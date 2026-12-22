@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
+import { dayOf } from '@/web/woke/loot-filter/move-log'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
@@ -186,6 +187,11 @@ describe('PoE 2: review price moves', () => {
     expect(store.reviewCount.value).toBe(0)
     expect(where('Orb of Annulment')).not.toBe(before)
     expect(store.dirty.value).toBe(false)
+    // The Price updates tab's log: PoE 2's own file, your Apply.
+    const today = dayOf(Date.now())
+    expect(await store.moveLog.loadDay('Allflame', today)).toEqual([expect.objectContaining({ n: 'Orb of Annulment', a: 1, b: 500, w: 'you' })])
+    expect(host.docs.has(`loot-filter-poe2/move-log-${today}`)).toBe(true)
+    expect(host.docs.has(`loot-filter/move-log-${today}`)).toBe(false)
   })
 
   it('without review, the move reaches the file by itself once it applies', async () => {
@@ -205,5 +211,7 @@ describe('PoE 2: review price moves', () => {
     expect(store.priceReview.value).toEqual([])
     expect(where('Orb of Annulment')).not.toBe(before)
     expect(store.dirty.value).toBe(false)
+    const day = await store.moveLog.loadDay('Allflame', dayOf(Date.now()))
+    expect(day).toEqual([expect.objectContaining({ n: 'Orb of Annulment', a: 1, b: 8, w: 'auto' })])
   })
 })

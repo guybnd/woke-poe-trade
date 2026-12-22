@@ -22,6 +22,29 @@ const T0 = Date.UTC(2026, 11, 1, 10)
 const starts = stepStarts(cfg, 'cards')
 const line = starts[2]
 
+describe('sticky steps: Moving soon and the log (Price updates tab)', () => {
+  it('a held move is listed with when it moves, then reported once it moves', () => {
+    const hold0 = run(line * 0.9, null, T0).next
+    const r1 = run(line * 1.25, hold0, T0 + 3_600_000)
+    expect(r1.moved).toEqual([])
+    expect(r1.soon).toEqual([expect.objectContaining({ name: 'The Apothecary', ref: line * 0.9, live: line * 1.25, at: T0 + 3_600_000 + HOLD_MS })])
+    expect(r1.soon[0].to).toBeGreaterThan(r1.soon[0].from)
+    const r2 = run(line * 1.3, r1.next, T0 + 3_600_000 + HOLD_MS)
+    expect(r2.soon).toEqual([])
+    expect(r2.moved).toEqual([expect.objectContaining({ ref: line * 0.9, live: line * 1.3, at: T0 + 3_600_000 + HOLD_MS })])
+    // Nothing more to report once it took the price.
+    const r3 = run(line * 1.3, r2.next, T0 + 3_600_000 + HOLD_MS + 60_000)
+    expect(r3.moved).toEqual([])
+  })
+
+  it('a move within one step is no move', () => {
+    const a = run(line * 1.5, null, T0).next
+    const b = run(line * 2, a, T0 + 3_600_000)
+    expect(b.moved).toEqual([])
+    expect(b.soon).toEqual([])
+  })
+})
+
 describe('sticky steps', () => {
   it('first sight takes the price as it is', () => {
     const r = run(line * 1.5, null, T0)
