@@ -43,12 +43,13 @@
         <!-- woke: the divine rate, the same chip in both games, in the player's unit (pick 5 A, DivRateChip.vue). -->
         <div-rate-chip />
         <template #end>
+          <!-- woke (Guy, 22 Dec): poe.ninja's mark for the checked item (FilterName teleports it here).
+               First, so Craft and the look menu stay put when it comes in. -->
+          <span data-pc-title-ninja class="flex items-center ml-auto" />
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
           <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
-          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
-          <price-style-menu :style="craftText ? { marginLeft: '0' } : undefined" />
-          <!-- woke (Guy, 22 Dec): poe.ninja's mark for the checked item (FilterName teleports it here). -->
-          <span data-pc-title-ninja class="flex items-center" />
+          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap" :title="craftTitle" @click="craftIt"><i class="fas fa-hammer" /> Craft</button>
+          <price-style-menu :style="{ marginLeft: '0' }" />
         </template>
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">

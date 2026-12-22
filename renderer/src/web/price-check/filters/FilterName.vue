@@ -563,7 +563,8 @@ export default defineComponent({
 }
 .filter-name-links, .filter-name-scol { display: inline-flex; }
 .filter-name-links { position: relative; }
-.filter-name-dots { position: absolute; top: 2px; right: 3px; display: flex; gap: 1px; pointer-events: none; }
+.filter-name-dots { position: absolute; top: 50%; left: 6px; transform: translateY(-50%); display: flex; gap: 1px; pointer-events: none; }
+#price-window .filter-name-tiles > .filter-name-links:has(> .filter-name-dots) > [data-own-wheel] { padding-left: 21px; }
 .filter-name-dots i { width: 3px; height: 3px; border-radius: 50%; }
 .filter-name-dots .r { background: #e0645c; }
 .filter-name-dots .g { background: #7fc94f; }
@@ -591,23 +592,40 @@ export default defineComponent({
 /* Three or more fill the height of the two lines; fewer keep their size, centred. */
 .filter-name-tiles:has(> :nth-child(3)) { align-self: stretch; grid-template-rows: repeat(3, 1fr); align-items: stretch; }
 .filter-name-tiles > span { display: flex; }
-/* Slim, so three fit beside the two lines (FilterBtnNumeric's own chip is 24px). */
-#price-window .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) {
+/* No switches or facts: the numbers sit beside the name alone. */
+.filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles { grid-row: 1; }
+/* The socket colours, two by two at the left of the column, so the name keeps its room. */
+.filter-name-tiles > .filter-name-scol.r { grid-area: 1 / 1; }
+.filter-name-tiles > .filter-name-scol.g { grid-area: 2 / 1; }
+.filter-name-tiles > .filter-name-scol.b { grid-area: 1 / 2; }
+.filter-name-tiles > .filter-name-scol.w { grid-area: 2 / 2; }
+.filter-name-tiles:has(> .filter-name-scol) > :not(.filter-name-scol) { grid-column: 3; }
+#price-window .filter-name > .filter-name-tiles > .filter-name-scol .w-poe-arr { display: none; }
+/* Slim, so three fit beside the two lines (FilterBtnNumeric's own chip is 24px).
+   Both classes are named so these beat poe-mode.css's chip, which loads later. */
+#price-window .filter-name > .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) {
   flex: 1 1 auto;
   height: auto;
   min-height: calc(17px * var(--w-text-scale, 1));
   justify-content: space-between;
   font-size: calc(12px * var(--w-text-scale, 1));
 }
-#price-window .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
-#price-window .filter-name-tiles input,
-#price-window .filter-name-tiles .w-poe-arr { height: calc(15px * var(--w-text-scale, 1)); line-height: 1; }
-/* poe.ninja's mark in the title bar: the bar's button padding would squash it. */
+#price-window .filter-name > .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
+#price-window .filter-name > .filter-name-tiles input[type="number"],
+#price-window .filter-name > .filter-name-tiles .w-poe-arr {
+  height: calc(15px * var(--w-text-scale, 1));
+  font-size: calc(12px * var(--w-text-scale, 1));
+  line-height: 1;
+}
+/* poe.ninja's mark in the title bar: the bar's button padding would squash it. Over the
+   centred league name, so a long one never takes its clicks. */
+[data-pc-title-ninja] { position: relative; }
 #price-window [data-pc-title-ninja] button {
   width: calc(20px * var(--w-text-scale, 1));
   height: calc(20px * var(--w-text-scale, 1));
   padding: 0;
 }
+#price-window [data-pc-title-ninja] button:hover { background: var(--w-panel-3); }
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */

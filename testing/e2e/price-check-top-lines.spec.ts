@@ -32,9 +32,10 @@ const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles
 // Three slim boxes in one column, right of the name and switches, inside the height of those two
 // lines: no third row (Guy: "3 high, filling the two row height").
 async function numbersBesideLines (panel: Locator) {
-  const { boxes, lines } = await panel.locator('.filter-name').evaluate(head => {
+  const { title, boxes, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
+      title: rect(head.querySelector('.filter-name-title')!),
       boxes: [...head.querySelectorAll('.filter-name-tiles > *')].map(rect),
       lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
     }
@@ -45,6 +46,8 @@ async function numbersBesideLines (panel: Locator) {
     if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
     for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
   }
+  // They fit in the lines' own height: taller boxes would stretch the name's line.
+  expect((lines[0].bottom - lines[0].y) - (title.bottom - title.y)).toBeLessThanOrEqual(2)
   expect(Math.abs(boxes[0].y - lines[0].y)).toBeLessThanOrEqual(3)
   expect(Math.abs(boxes[2].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
 }
