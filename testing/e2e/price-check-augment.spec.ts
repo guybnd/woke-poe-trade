@@ -98,8 +98,7 @@ test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
 
 // Explicit mods the item's kind doesn't roll go last, under "Not usually on
 // this item" (Guy, 2026-12-22): a body armour's "fire" lists Fire Resistance
-// first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden. A
-// unique keeps the plain order.
+// first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
 test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade2')
   await overlay.boot({ game: 'poe2', patch: lines })
@@ -119,12 +118,6 @@ test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not us
   // Picking a line from under the divider still adds it.
   await win.locator('[data-add-usual="no"]').first().click()
   await expect(win.locator('[data-added-mod]')).toHaveCount(1)
-
-  await overlay.copyItem('poe2/SvalinnTowerShield.txt')
-  await win.getByRole('button', { name: 'Search', exact: true }).waitFor()
-  await box.click()
-  await box.fill('fire')
-  await expect(options.first()).toBeVisible()
-  await expect(win.locator('[data-add-unusual]')).toHaveCount(0)
+  // A unique keeping the plain order is covered in explicit-pools.test.ts.
   expect(overlay.errors).toEqual([])
 })
