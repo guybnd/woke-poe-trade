@@ -31,7 +31,7 @@ import { FRAGMENT_CATEGORIES, FRAGMENT_IDS, FRAGMENT_LOOK, FRAGMENT_MODES, fragm
 import { CARD_CATEGORIES, CARD_IDS, CARD_LOOK } from './card-classes'
 import type { CardFacts } from './card-classes'
 import { FOULBORN_PREFIX, FOULBORN_TYPE, REPLICA_GUESS, REPLICA_PREFIX, REPLICA_TYPE, SIXLINK_CAT, SIXLINK_LOOK, SPECIAL_ROLLS, UNIQUE_CATEGORIES, UNIQUE_CLS, UNIQUE_IDS, UNIQUE_LOOK, UNIQUE_MODES, chaseLookOf, foulCategoryOf, foulGuess, uniqueCategoryOf, uniqueGuess } from './unique-classes'
-import { GEM_CATEGORIES, GEM_IDS, GEM_LOOK, GEM_MODES, gemBand, gemCategoryOf } from './gem-classes'
+import { GEM_CATEGORIES, GEM_IDS, GEM_LOOK, GEM_MODES, LINEAGE_CAT, LINEAGE_EDGE, LINEAGE_FLOOR, gemBand, gemCategoryOf } from './gem-classes'
 import { CHRONICLE, LEAGUE_CATEGORIES, LEAGUE_IDS, LEAGUE_LOOK, LEAGUE_MODES, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, corpseGuess, wombgiftGuess } from './league-classes'
 import { CLUSTER_BASE_TYPE, CLUSTER_ROWS, CLUSTER_SIZES, JEWEL_CATEGORIES, JEWEL_IDS, JEWEL_LOOK, JEWEL_MODES, JEWEL_ROWS, JEWEL_ROWS2, JEWEL_TYPE, clusterEnchantRows, clusterFloor, clusterSizeOf } from './jewel-classes'
 import { FLASK_CATEGORIES, FLASK_IDS, FLASK_LOOK, FLASK_PAGE, FLASK_ROWS, FLASK_RULE_TYPE } from './flask-classes'
@@ -461,6 +461,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // PoE 2's gems, jewels and relics don't stack either.
         full: card ? cards?.get(name)?.stack ?? 10 : (frags && !thread) || (p2 && P2_SINGLE.has(kindOf(categoryOf(name, b.type)))) ? 1 : fullStack(name),
         ...((card ? STACK_CARDS : STACK_SINGLES).has(name) ? { floor: 1 as CStep, floorTo: STACK_CARDS_TO } : {}),
+        ...(p2 && categoryOf(name, b.type) === LINEAGE_CAT ? { floor: LINEAGE_FLOOR as CStep } : {}),
         // A plain tablet's row leaves unique ones to Unique tablets' rows.
         ...(p2 && categoryOf(name, b.type) === 'tablets2' ? { conds: [NOT_UNIQUE] } : {})
       })
@@ -1609,7 +1610,8 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
     color: own?.icon?.color ?? strict?.color ?? d.color,
-    shape: own?.icon?.shape ?? strict?.shape ?? d.shape
+    // Lineage supports keep their star on Classic too.
+    shape: own?.icon?.shape ?? (cat === LINEAGE_CAT ? d.shape : strict?.shape ?? d.shape)
   }
 }
 
@@ -1734,6 +1736,9 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   // edge, ground, sound and beam on every step from Small to Big; its text
   // colour and map icon tint the steps above. Tink stays Tink. An item's own
   // look still goes on top of this.
+  // Lineage supports: a gold edge on every step, Tink too (Guy's note on
+  // pick B: "special color border like gold/unique").
+  if (cat === LINEAGE_CAT) out.border = col(LINEAGE_EDGE)
   const sec = c.cats[cat]
   if (sec && step < 5) {
     if (sec.fontSize != null) out.fontSize = sec.fontSize
