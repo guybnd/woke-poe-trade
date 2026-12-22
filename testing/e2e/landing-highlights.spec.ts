@@ -6,12 +6,11 @@
 // Each shot is written to docs/public/shots/<name>.webp at double resolution, so the page
 // can show it at 1280x720 and stay sharp.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText } from './harness'
+import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir } from './harness'
 import { Clip, around } from './clip'
 import type { Rect } from './clip'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
@@ -327,7 +326,7 @@ const BOOTS = ['Item Class: Boots', 'Rarity: Rare', 'Sol League', 'Wyvernscale B
 const lootFilter = (folder: string) => ({ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' })
 
 test('filter: Alt+F from the item to its rule', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
     await overlay.boot({ widgets: [lootFilter(folder)] })
@@ -528,7 +527,7 @@ function grownBuildsDir () {
   const other = new Set([...picks.slice(0, 3), notables[Math.floor(notables.length / 18)][0], notables[Math.floor(notables.length / 3)][0]].flatMap(pathTo))
   const showcase = fs.readFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), 'utf8')
     .replace('<Spec title="Endgame">', `<Spec title="Endgame" nodes="${[...other].join(',')}">`)
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-landing-pob-'))
+  const dir = tempDir('woke-landing-pob-')
   fs.writeFileSync(path.join(dir, 'Loadouts.xml'), xml)
   fs.writeFileSync(path.join(dir, 'Showcase.xml'), showcase)
   return dir
@@ -910,7 +909,7 @@ async function livePrices (overlay: Overlay) {
 }
 
 test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
     await livePrices(overlay)
@@ -1475,7 +1474,7 @@ async function groundLabel (overlay: Overlay, at: Rect) {
 }
 
 test('filter: Alt+F on an unidentified unique, every unique it can be', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     await liveNinja(overlay.page)
     await overlay.boot({ widgets: [ownFilter(folder)] })
@@ -1505,7 +1504,7 @@ async function ownEditor (overlay: Overlay, fakeApp: FakeApp, folder: string) {
 }
 
 test('filter: the Loot tab, one Strictness for every drop', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     const win = await ownEditor(overlay, fakeApp, folder)
     await overlay.page.mouse.move(1900, 1060)
@@ -1514,7 +1513,7 @@ test('filter: the Loot tab, one Strictness for every drop', async ({ overlay, fa
 })
 
 test('filter: currency by today\'s price', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     const win = await ownEditor(overlay, fakeApp, folder)
     await overlay.page.locator('[data-loot-class="currency"]').click()
@@ -1525,7 +1524,7 @@ test('filter: currency by today\'s price', async ({ overlay, fakeApp }) => {
 })
 
 test('filter: the Gear page, bases ranked by slot', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     const win = await ownEditor(overlay, fakeApp, folder)
     await overlay.page.getByRole('tab', { name: /^Gear/ }).click()
@@ -1919,7 +1918,7 @@ test.describe('clips', () => {
   // worth next to nothing, so it goes to Always hide; Save, and the label pops
   // off the ground.
   test('clip: filter, hide a cheap unique from the ground', async ({ overlay, fakeApp }) => {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+    const folder = tempDir('woke-filters-')
     try {
       await liveNinja(overlay.page)
       await overlay.boot({ widgets: [ownFilter(folder)] })

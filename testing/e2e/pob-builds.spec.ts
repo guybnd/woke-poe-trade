@@ -1,8 +1,7 @@
 // The build detail panel looks like the game: gem colours, item art, tooltips.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
@@ -415,7 +414,7 @@ test('the Gear tab says what each stage costs', async ({ overlay }) => {
 })
 
 test("a build that can't be read says so inside the detail, with Try again", async ({ overlay }) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-pob-'))
+  const dir = tempDir('woke-pob-')
   try {
     const file = path.join(dir, 'Showcase.xml')
     fs.copyFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'), file)

@@ -4,10 +4,9 @@
 // wheel doesn't scroll the panel behind it.
 import type { Locator, Page } from '@playwright/test'
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -99,7 +98,7 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
 })
 
 test('loot filter: the wheel steps a rule\'s number box without a click', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'),
     zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }] })

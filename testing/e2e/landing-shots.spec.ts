@@ -8,10 +8,9 @@
 // Each shot is written to docs/public/shots/<name>.webp at double resolution, so the page
 // can show it at 1280x720 and stay sharp.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { localIcons } from './profit-showcase'
 
@@ -193,7 +192,7 @@ for (const [tab, name, ready] of [
   ['Prices', 'tour-filter-prices', /would move|to move/]
 ] as const) {
   test(`tour: the loot filter editor, ${tab} tab`, async ({ overlay }) => {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+    const folder = tempDir('woke-filters-')
     try {
       await openFilter(overlay, folder, tab === 'Prices')
       await overlay.page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()

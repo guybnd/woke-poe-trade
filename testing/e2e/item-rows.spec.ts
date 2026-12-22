@@ -2,10 +2,9 @@
 // each list. One shared row gives every list the tooltip and the item menu;
 // the left-click stays each list's own.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Locator, Page } from '@playwright/test'
 
 const tooltip = (page: Page) => page.getByRole('tooltip')
@@ -57,7 +56,7 @@ test('Search: a base\'s uniques show their tooltip and menu, a click opens the u
 })
 
 test('Alt + F: the uniques a base can drop as', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({
     widgets: [{

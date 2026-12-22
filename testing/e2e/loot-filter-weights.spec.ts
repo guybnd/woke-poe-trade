@@ -1,11 +1,10 @@
 // The loot filter editor on a NeverSink filter in a temp filter folder.
 // The price check side of the filter, profiles, Base ranks, Currency and Rare weights, the Loot legend.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
 import type { Locator } from '@playwright/test'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import { filterFolder, lootFilter, openEditor, kaomFilter, ownRule } from './loot-filter-kit'
 
 // Each test boots its own overlay: the file's tests can spread over workers.
@@ -143,7 +142,7 @@ test('profiles: copy the filter as a named profile that saves to its own file, a
 
 test('Base ranks: the paper doll, rank filters, bulk picks, keys, a drag and families', async ({ overlay, fakeApp }) => {
   // A real NeverSink file: the sample has no gear ranks.
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -201,7 +200,7 @@ test('Base ranks: the paper doll, rank filters, bulk picks, keys, a drag and fam
 
 
 test('Currency weights: Alt + F on currency: the rule path picks the level, Show it, a typed price, the ruler and a needle you drag for the bias', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   const page = overlay.page
@@ -358,7 +357,7 @@ test('Currency weights: Alt + F on currency: the rule path picks the level, Show
 // never cancelled out. The card counted changes that weren't there, and its
 // Undo put the bias back on instead of taking back the price.
 test('Currency weights: Alt + F, a bias reset straight before a typed price still cancels out', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   const page = overlay.page
@@ -402,7 +401,7 @@ test('Currency weights: Alt + F, a bias reset straight before a typed price stil
 // on the item did nothing (the item had no way to say "by price" over its
 // section). It now sets the item to go by its price.
 test('Currency weights: Alt + F, By price estimate on an item beats the section Always show', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
   const page = overlay.page
@@ -424,7 +423,7 @@ test('Currency weights: Alt + F, By price estimate on an item beats the section 
 // Full section looks (Guy 2026-11-30): with the rule path on the section, the
 // palette edits the section's look in place, for every item in it.
 test('Currency weights: Alt + F, the look box on a section edits the section look', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   const page = overlay.page
@@ -476,7 +475,7 @@ async function expectTiled (ruler: Locator) {
 // had no width. Each now keeps its own slot, greyed, and its on/off dot turns
 // it back on (this ruler's line goes down to it); off again is Strictness.
 test('Currency weights: at Uber plus, Small and Normal stay on the ruler and turn back on', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/6-UBER-PLUS-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -528,7 +527,7 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
 
 test('Currency weights: Go to rule on an Alt + F card opens that item on its own Loot page', async ({ overlay, fakeApp }) => {
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   const page = overlay.page
@@ -553,7 +552,7 @@ test('Currency weights: Go to rule on an Alt + F card opens that item on its own
 
 test('Rare weights: Alt + F on an unidentified rare opens the Score card, and the redesigned tab', async ({ overlay, fakeApp }) => {
   // NeverSink's real Strict filter (its tiered gear and exotic lists).
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
   const page = overlay.page
@@ -694,7 +693,7 @@ test('Rare weights: Alt + F on an unidentified rare opens the Score card, and th
 
 
 test('Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
   const page = overlay.page
@@ -714,7 +713,7 @@ test('Rare weights: an identified rare counts its base rank (Guy, 2026-11-29)', 
 
 
 test('Rare weights: Alt + F on a utility flask opens the same score card', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
   const page = overlay.page
@@ -733,7 +732,7 @@ test('Rare weights: Alt + F on a utility flask opens the same score card', async
 // The Legend (Guy 2026-11-29, idea 7): a Loot page header opens every
 // class's looks from Small to Tink, and each section header has its strip.
 test('Loot legend: the page header opens it, section headers show their ladder', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)

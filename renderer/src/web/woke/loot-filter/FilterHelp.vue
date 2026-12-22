@@ -13,7 +13,7 @@
     <div :class="$style.tiles">
       <div v-for="t in HELP_TILES" :key="t.id" :class="$style.tile" :data-help-tile="t.id">
         <b :class="$style.name">{{ t.name }}</b>
-        <div v-if="t.picture === 'steps'" :class="$style.pic" aria-hidden="true">
+        <div v-if="t.picture === 'steps'" :class="$style.pic" aria-hidden="true" data-layout-ok="a picture of the steps: the game's labels at their relative sizes, the smallest under 11px by design">
           <LabelPreview v-for="s in PICTURE_STEPS" :key="s" :text="CSTEP_NAMES[s]" :actions="[]" :style-override="currencyFullLook(s, 'orbs', config.presets.currency)" visibility="Show" :extras="false" :scale="0.5" />
         </div>
         <div v-else-if="t.picture === 'mode'" :class="$style.pic" aria-hidden="true">

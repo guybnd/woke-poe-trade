@@ -3,9 +3,7 @@
 // drop. Setting the drop moves the score; the base rank is the player's.
 // PoE 1 offers links and quality, PoE 2 an extra socket chip instead.
 import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import { test, expect } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter } from './loot-filter-kit'
 import { poe2League, poe2Item, routePoe2 } from './poe2-world'
@@ -62,7 +60,7 @@ async function tryUnid (overlay: Overlay, game: 'poe1' | 'poe2', shot: string) {
 }
 
 test('Alt+F rare as unidentified in PoE 1: links, quality, the rank', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true }, weights: { on: true } } }] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')

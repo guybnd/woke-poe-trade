@@ -1,10 +1,9 @@
 // The loot filter editor on a NeverSink filter in a temp filter folder.
 // Preview, style pickers, rules, history, the rule list, search and the first Alt + F cards.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import { filterFolder, lootFilter, openEditor } from './loot-filter-kit'
 
 // Each test boots its own overlay: the file's tests can spread over workers.
@@ -234,7 +233,7 @@ test('history: a change shows before and after, a dot resets it, Ctrl + Z and th
 
 
 test('history: a Loot tab change says what moved and on which item, and opens to every value', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -304,7 +303,7 @@ test('rules: pick several chips, move them together, hide them together, and see
 
 
 test('rule list: drill down, back up, filter, switch, pin', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -363,7 +362,7 @@ test('rule list: drill down, back up, filter, switch, pin', async ({ overlay, fa
 
 
 test('rule list: the keys move one row and keep working after each level', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -399,7 +398,7 @@ test('rule list: the keys move one row and keep working after each level', async
 
 
 test('rule list: an up row heads every folder, and the mouse back and forward buttons retrace folders', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -597,7 +596,7 @@ test('Alt + F: Whole tier lists its items, picked ones move together, and the lo
 
 test('Alt + F on a unique: a verdict line, plain value tiers, special rules folded', async ({ overlay, fakeApp }) => {
   // NeverSink's real Strict filter.
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), safetyNet: { on: false, minChaos: 20 } }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
@@ -619,7 +618,7 @@ test('Alt + F on a unique: a verdict line, plain value tiers, special rules fold
 
 
 test('Alt + F on a unique off the value ladder: its own tier leads, keys 2 and 3 step aside', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), safetyNet: { on: false, minChaos: 20 } }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')

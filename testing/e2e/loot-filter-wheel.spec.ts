@@ -3,10 +3,9 @@
 // Enter). Over a number not clicked into, the wheel scrolls the page and
 // leaves the number alone. PoE 1 and PoE 2 (its own item level bands).
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -59,7 +58,7 @@ async function wheelSaves (overlay: Overlay, label: string, game: string) {
 }
 
 test('PoE 1 Rare gear: a wheel step on a clicked-into points number saves without Enter; hovered, the page scrolls', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
   await openEditor(overlay, fakeApp)

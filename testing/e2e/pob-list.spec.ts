@@ -2,12 +2,11 @@
 // in the app (files stay as they are), a new file goes after the ordered ones,
 // and renaming a folder renames it on disk.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 
 function buildsFolder (files: string[]): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-pob-'))
+  const dir = tempDir('woke-pob-')
   const xml = fs.readFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'))
   for (const f of files) {
     fs.mkdirSync(path.join(dir, path.dirname(f)), { recursive: true })

@@ -19,7 +19,7 @@
       <template v-for="sec in sections" :key="sec.key">
         <div :class="$style.head" role="row">
           <span role="columnheader"><i :class="sec.icon" aria-hidden="true" /> {{ sec.label }}</span>
-          <span v-for="c in sec.cols" :key="c" role="columnheader" class="w-faint">{{ c }}</span>
+          <span v-for="c in sec.cols" :key="c" role="columnheader" class="w-faint" :class="$style.colName" :title="c">{{ c }}</span>
         </div>
         <div v-for="r in sec.rows" :key="r.key" :class="$style.row" role="row">
           <span role="rowheader" :class="$style.rowName">{{ r.label }}</span>
@@ -29,7 +29,8 @@
               <span v-if="cell.icon" :class="$style.icon" :style="{ color: cell.icon }" aria-hidden="true">⬢</span>
             </span>
             <span v-if="cell?.borrowed" :class="$style.borrow" :title="cell.note" data-no-item-tip="a note on the label beside it"><i class="fas fa-shuffle" aria-hidden="true" /></span>
-            <span v-else class="w-faint" title="No base has this rank">–</span>
+            <!-- Only where no base has the rank: it paired with "borrowed" and put a dash after every label. -->
+            <span v-if="!cell" class="w-faint" title="No base has this rank">–</span>
           </span>
         </div>
       </template>
@@ -151,14 +152,19 @@ const sections = computed(() => {
 .gt { opacity: 0.5; font-size: 0.8em; }
 .key { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: var(--w-r-sm); background: rgba(255, 255, 255, 0.05); }
 .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.grid { display: grid; grid-template-columns: max-content repeat(7, max-content); gap: 4px 8px; align-items: center; overflow-x: auto; font-size: var(--w-fs-xs); }
+/* The look columns give way in a narrow window (the Gear tab beside its drops
+   rail): a name ends in "…" (its item tooltip has it whole) instead of the
+   right-hand columns going off behind a sideways scrollbar. */
+.grid { display: grid; grid-template-columns: max-content repeat(7, minmax(0, max-content)); gap: 4px 8px; align-items: center; font-size: var(--w-fs-xs); }
 .head, .row { display: contents; }
 .head > span { padding-top: 6px; }
 .head > span:first-child, .rowName { grid-column: 1; }
 .head > span:first-child { font-weight: 600; }
 .rowName { color: var(--w-dim); }
-.cell { display: inline-flex; align-items: center; }
-.lab { display: inline-flex; align-items: center; gap: 3px; }
+.colName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell { display: inline-flex; align-items: center; min-width: 0; }
+.lab { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+.icon, .borrow { flex: none; }
 .icon { font-size: 0.9em; }
 .borrow { margin-left: 3px; font-size: 0.8em; opacity: 0.6; }
 </style>

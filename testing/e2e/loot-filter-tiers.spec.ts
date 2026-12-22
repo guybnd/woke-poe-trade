@@ -1,10 +1,9 @@
 // The loot filter editor on a NeverSink filter in a temp filter folder.
 // Prices, the dock card and icon, stack sizes, the ladder, Not moved and window sizes.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import { filterFolder, lootFilter, openEditor, despotAxeWorthIt, ORPHAN_EDIT, buildGap, tabGap } from './loot-filter-kit'
 
 // Each test boots its own overlay: the file's tests can spread over workers.
@@ -13,7 +12,7 @@ test.describe.configure({ mode: 'parallel' })
 test('prices: a hidden valuable unique lists what else would show, and Show it does what it says', async ({ overlay, fakeApp }) => {
   // A long walk through the editor: under full-suite load it can outlast the default.
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), [
     '# NeverSink test',
     'Hide # $type->uniques $tier->hideable',
@@ -115,7 +114,7 @@ test('dock icon: a click goes straight to the first notice\'s tab', async ({ ove
 
 test('dock card: click or scroll a strictness, then reload from there', async ({ overlay, fakeApp }) => {
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(folder, 'NeverSink.filter'))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], ownBase: true, neversink: { on: true, version: null, prevVersion: null, style: '', level: 2, latest: null, latestChanges: '', checkedAt: null } }] })
   const page = overlay.page
@@ -186,7 +185,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
 
 
 test('stack sizes: type a number or drag a line, the bar follows and the file changes', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -246,7 +245,7 @@ test('stack sizes: type a number or drag a line, the bar follows and the file ch
 
 
 test('a short panel scrolls its columns: nothing runs under the footer', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -269,7 +268,7 @@ test('a short panel scrolls its columns: nothing runs under the footer', async (
 
 test('a save nobody asked to reload waits on the dock icon, and one key sends it once', async ({ overlay, fakeApp }) => {
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), [
     '# NeverSink test',
     'Hide # $type->uniques $tier->hideable',
@@ -345,7 +344,7 @@ test('back from a rule returns to the same pile, by button and by the mouse back
 
 
 test('ladder: maps read by tier, border rules are marks, a band changes all its tiers', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '6-UBER-PLUS-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -370,7 +369,7 @@ test('ladder: maps read by tier, border rules are marks, a band changes all its 
 
 
 test('ladder: show from a tier in one pick, and Maps to hide are plain switches', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
@@ -423,7 +422,7 @@ test('Alt + F: Show this rule in the editor lands on its tier row', async ({ ove
 
 
 test('a whole-class rule (tinctures) lists its bases, and one can be hidden on its own', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   // Regular: its item level 82+ tincture rule is on (Uber Plus Strict comments it out).
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [lootFilter(folder)] })
@@ -446,7 +445,7 @@ test('a whole-class rule (tinctures) lists its bases, and one can be hidden on i
 
 
 test('prices: Apply only stages the moves; Save + reload writes them once', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
   await openEditor(overlay, fakeApp)
@@ -501,7 +500,7 @@ test('a window never resized keeps a short tab short', async ({ overlay, fakeApp
 
 
 test('prices: kept items list under Not moved, unlock in bulk, and both steps undo', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
   await openEditor(overlay, fakeApp)
@@ -546,7 +545,7 @@ test('prices: kept items list under Not moved, unlock in bulk, and both steps un
 
 
 test('prices: a would-move row can go to any tier, not just the one its price says', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), reloadWhenSafe: false }] })
   await openEditor(overlay, fakeApp)

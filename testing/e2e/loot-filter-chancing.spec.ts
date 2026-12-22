@@ -4,11 +4,10 @@
 // own tick, every name with its item tooltip (tip-audit gate). What's new's
 // Show me opens the page.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -21,7 +20,7 @@ const FLAT = [0, 0, 0, 0, 0, 0, 0]
 const WEAPONS = JSON.stringify({ type: 'UniqueWeapon', lines: [{ name: 'Soul Taker', variant: 'Siege Axe', chaos: 2000, graph: FLAT }] })
 
 function neverSinkFolder (): string {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   return folder
 }

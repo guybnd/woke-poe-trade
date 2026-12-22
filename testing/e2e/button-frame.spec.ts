@@ -5,10 +5,9 @@
 // art itself; this spec shows the buttons in the Loot filter editor, with a
 // close-up of each, for the before/after.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -46,7 +45,7 @@ async function closeUps (page: Page, game: string) {
 }
 
 test('PoE 1 framed buttons: the whole frame at both ends', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })

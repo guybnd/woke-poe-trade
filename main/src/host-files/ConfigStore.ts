@@ -158,8 +158,13 @@ export class ConfigStore {
   private writing: Promise<void> = Promise.resolve()
 
   // Everything asked for so far is on disk. For quitting.
+  // A save that comes in while waiting queues a new write: wait for that one too.
   async flushed (): Promise<void> {
-    await this.writing
+    let last: Promise<void>
+    do {
+      last = this.writing
+      await last
+    } while (last !== this.writing)
   }
 
   private save (contents: string, tmp: boolean) {

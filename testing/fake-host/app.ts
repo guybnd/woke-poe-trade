@@ -12,7 +12,7 @@ import { game } from './game'
 import nodeGypBuild from './stubs/node-gyp-build.cjs'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from 'uiohook-napi'
-import { startServer, eventPipe, httpRoutes, startConfigOver } from '../../main/src/server'
+import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -234,7 +234,13 @@ export class FakeApp {
     return this.received.filter(e => e.name === 'CLIENT->MAIN::save-config').pop()?.payload.contents ?? null
   }
 
-  writeConfig (config: unknown) {
+  // After every save the overlay asked for is on disk: the store writes a save to a
+  // temp file and renames it over config.json, and one still on its way (the
+  // default-settings capture's, under load) landed over this file and the test
+  // booted with default settings (the pinned price check flake: no window, the
+  // instant card the test had switched off).
+  async writeConfig (config: unknown) {
+    await configFlushed()
     fs.mkdirSync(path.dirname(this.configPath()), { recursive: true })
     fs.writeFileSync(this.configPath(), JSON.stringify(config, null, 2))
     startConfigOver()

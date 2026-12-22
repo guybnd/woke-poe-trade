@@ -141,7 +141,9 @@ export class OverlayWindow {
         setTimeout(() => { this.window?.loadURL(url).catch(() => {}) }, 1000)
       })
       this.window.loadURL(url)
-      this.window.webContents.openDevTools({ mode: 'detach', activate: false })
+      // A detached DevTools window only when asked for (WOKE_DEVTOOLS=1): on its own it
+      // sat over the game. The debug port (127.0.0.1:9333) works without it.
+      if (process.env.WOKE_DEVTOOLS === '1') this.window.webContents.openDevTools({ mode: 'detach', activate: false })
     } else {
       this.window.loadURL(url)
     }

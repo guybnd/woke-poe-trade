@@ -3,9 +3,8 @@
 // with Apply and Undo, and the three modes. The filter's saved prices are
 // seeded far from poe.ninja's so moves wait, in PoE 1 and PoE 2.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
@@ -258,7 +257,7 @@ async function reviewMoves (overlay: Overlay, label: string) {
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
   seed(fakeApp.opts.userData, 'loot-filter', 'Testleague', 'orbs', { 'Divine Orb': 2, 'Orb of Annulment': 2, 'Exalted Orb': 40, 'Vaal Orb': 3 },
     uniqueKeys(['Leather Belt', 'Heavy Belt', 'Despot Axe', 'Onyx Amulet', 'Varnished Coat', 'Simple Robe'], ['Headhunter', 'Mageblood', 'Kingmaker'], 0.3))
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, review: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -283,7 +282,7 @@ test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
 // so What's new's Show me lands on it in Automatic too and flashes the mode
 // switch (it opened the Loot tab unless the mode was Review all).
 test('PoE 1 What\'s new: Show me on Review price moves opens the Prices tab in Automatic', async ({ overlay }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-filter-price-review'], widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   const icon = overlay.dockIcon('whats-new')
   await icon.click()

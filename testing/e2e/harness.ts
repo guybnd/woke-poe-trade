@@ -275,7 +275,7 @@ export class Overlay {
       await this.page.goto('about:blank')
       await this.app.settled(300, 5000)
     }
-    this.app.writeConfig(config)
+    await this.app.writeConfig(config)
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
@@ -477,6 +477,14 @@ function layoutBaseline () {
   return baseline
 }
 
+// A temp folder for a test or a spec file, removed when its worker ends.
+const madeDirs: string[] = []
+export function tempDir (prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+  madeDirs.push(dir)
+  return dir
+}
+
 export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean }>({
   // `test.use({ ownApp: true })`: the file's tests get a worker (so a fake
   // app) of their own, for a spec that leaves main-side state behind (a
@@ -489,6 +497,11 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
     const app = await loadFakeApp().startFakeApp({ userData, httpFixtures: path.join(FIXTURES, 'http') })
     await use(app)
+    // The worker is done: its app's folder (with its OCR copy) and the folders
+    // its tests made with tempDir go, or a test box's temp space fills up.
+    for (const dir of [userData, ...madeDirs.splice(0)]) {
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) } catch {}
+    }
   }, { scope: 'worker' }],
 
   overlay: async ({ page, fakeApp }, use, testInfo) => {
