@@ -112,7 +112,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const cancel = (await box.getByRole('button', { name: /^Cancel\b/ }).boundingBox())!
     const ok = (await box.getByRole('button', { name: /^Save\b/ }).boundingBox())!
     const chip = (await state.boundingBox())!
-    expect(Math.abs(ok.y - cancel.y), 'Cancel and Save on one line').toBeLessThan(2)
+    expect(Math.abs((ok.y + ok.height / 2) - (cancel.y + cancel.height / 2)), 'Cancel and Save on one line').toBeLessThan(2)
     expect(chip.y + chip.height, 'the chip above the buttons').toBeLessThanOrEqual(cancel.y)
     await overlay.snap(`${game} save box, saved already`)
   })
