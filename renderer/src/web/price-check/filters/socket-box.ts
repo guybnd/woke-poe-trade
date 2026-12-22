@@ -30,7 +30,7 @@ const SOCKET_GEAR = new Set<ItemCategory | undefined>([
   ItemCategory.Bow, ItemCategory.Crossbow, ItemCategory.Claw, ItemCategory.Dagger, ItemCategory.Flail,
   ItemCategory.Spear, ItemCategory.Sceptre, ItemCategory.Wand, ItemCategory.Staff, ItemCategory.Warstaff,
   ItemCategory.Talisman, ItemCategory.OneHandedAxe, ItemCategory.OneHandedMace, ItemCategory.OneHandedSword,
-  ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword
+  ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword, ItemCategory.Trap
 ])
 export function takesRuneSockets (item: Pick<ParsedItem, 'category'>): boolean {
   return SOCKET_GEAR.has(item.category)
@@ -40,20 +40,22 @@ export function usualRuneSockets (item: Pick<ParsedItem, 'category'>): number {
   return TWO_SOCKET_CLASSES.has(item.category) ? 2 : 1
 }
 
-/** The row as the number box's filter: its min and its switch. No max box. */
-export function socketBoxFilter (row: StatFilter): FilterNumeric {
+/** The row as the number box's filter: its min and its switch. No max box.
+ *  `changed` runs after the box itself changes the row (never on a change
+ *  made elsewhere, such as a premium read). */
+export function socketBoxFilter (row: StatFilter, changed: () => void = () => {}): FilterNumeric {
   return {
     get value () { return row.roll?.min ?? 0 },
-    set value (v: number) { if (row.roll) row.roll.min = v },
+    set value (v: number) { if (row.roll) row.roll.min = v; changed() },
     get disabled () { return row.disabled },
-    set disabled (v: boolean) { row.disabled = v }
+    set disabled (v: boolean) { row.disabled = v; changed() }
   }
 }
 
-/** More sockets than the base holds uncorrupted can only be found corrupted:
- *  a search on Not would find nothing, so it moves to Any. */
-export function corruptedForSockets (filters: ItemFilters, row: StatFilter, usual: number): CorruptedSearch | undefined {
+/** More sockets than the base holds uncorrupted (and than this copy has) can
+ *  only be found corrupted: a search on Not would find nothing, so it moves to Any. */
+export function corruptedForSockets (filters: ItemFilters, row: StatFilter, usual: number, own = 0): CorruptedSearch | undefined {
   const c = filters.corrupted
-  if (!c || row.disabled || (row.roll?.min ?? 0) <= usual) return undefined
+  if (!c || row.disabled || (row.roll?.min ?? 0) <= Math.max(usual, own)) return undefined
   return c.search === 'not-corrupted' ? 'any' : undefined
 }

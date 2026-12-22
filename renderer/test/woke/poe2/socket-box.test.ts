@@ -48,6 +48,8 @@ describe('PoE 1 Links box', () => {
     expect([socketCount('R-G B'), maxLinks('R-G B')]).toEqual([3, 2])
     expect([socketCount('R G B'), maxLinks('R G B')]).toEqual([3, 1])
     expect(maxLinks('R-R G-G-G-B')).toBe(4)
+    // Abyssal sockets take no links: no Links box on Bubonic Trail.
+    expect(socketCount('A A')).toBe(0)
   })
 
   it('a 4-link Hale Negator gets the Links box at 4, off, and raising it searches 6 links', () => {
@@ -95,9 +97,11 @@ describe('PoE 2 Sockets box', () => {
     const off = req(toPoe2Request(createTradeRequest(filters, stats)))
     expect(off.query.filters?.equipment_filters?.filters.rune_sockets).toBeUndefined()
 
-    const box = socketBoxFilter(row)
+    let changes = 0
+    const box = socketBoxFilter(row, () => { changes++ })
     box.value = 2
     box.disabled = false
+    expect(changes).toBe(2)
     expect([row.roll!.min, row.disabled]).toEqual([2, false])
     const on = req(toPoe2Request(createTradeRequest(filters, stats)))
     expect(on.query.filters?.equipment_filters?.filters.rune_sockets).toEqual({ min: 2 })
@@ -112,6 +116,16 @@ describe('PoE 2 Sockets box', () => {
   it('a tower shield with two sockets keeps its row at 2, ticked (more than one-handed gear holds)', () => {
     const row = socketBoxRow(check(fixture('poe2/ExceptionalShield.txt')).stats)!
     expect([row.roll!.min, row.disabled]).toEqual([2, false])
+  })
+
+  it('an uncorrupted armour with 3 sockets keeps Corrupted on Not at its own count', () => {
+    const { item, filters, stats } = check(fixture('poe2/ArmourHighValueRareItem.txt'))
+    const row = socketBoxRow(stats)!
+    expect([item.runeSockets, row.roll!.min, row.disabled]).toEqual([3, 3, false])
+    filters.corrupted = { search: 'not-corrupted' }
+    expect(corruptedForSockets(filters, row, 2, item.runeSockets)).toBeUndefined()
+    row.roll!.min = 4
+    expect(corruptedForSockets(filters, row, 2, item.runeSockets)).toBe('any')
   })
 
   it('jewellery gets no Sockets box', () => {

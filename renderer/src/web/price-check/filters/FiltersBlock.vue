@@ -6,7 +6,7 @@
         :model-value="activePreset" :options="presetOptions"
         @update:model-value="selectPreset" />
       <!-- woke: one box for every row. Unticks all; again brings back the picks it cleared. Never searches. -->
-      <button v-if="stats.length" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
+      <button v-if="stats.some(s => !isSocketBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
         :class="[$style.allBox, { [$style.allOn]: allState !== 'none' }]" data-all-box
         :title="(allState !== 'none') ? 'Untick every mod. Searches only when you press Search.' : 'Tick the mods back. Searches only when you press Search.'"
         aria-label="All mods"
@@ -222,7 +222,7 @@ export default defineComponent({
     let clearedLookup = false
     function toggleAll () {
       const list = toRaw(props.stats)
-      const ticked = props.stats.filter(isTicked)
+      const ticked = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s))
       if (ticked.length || lookupOn()) {
         clearedPicks.set(list, ticked)
         ticked.forEach(s => { setTicked(s, false) })
@@ -243,7 +243,7 @@ export default defineComponent({
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
       const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
-      const on = props.stats.filter(isTicked).length + lookups().filter(l => !l.disabled).length
+      const on = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s)).length + lookups().filter(l => !l.disabled).length
       if (!on) return 'none'
       return shown.every(isTicked) && lookups().every(l => !l.disabled) ? 'all' : 'mixed'
     })
@@ -558,6 +558,7 @@ export default defineComponent({
       noTradeList,
       canAddMods,
       isMap,
+      isSocketBoxRow,
       hasStats: computed(() =>
         props.stats.length ||
         (canAddMods.value && !props.onStrip) ||

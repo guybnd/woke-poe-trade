@@ -13,8 +13,9 @@ import { isCorpse } from '@/web/woke/shared/corpses'
 const SOCKETS_LOCKED = 'Sockets cannot be modified'
 
 // "R-G B": three sockets; the largest linked group is two.
+// Only gem sockets (R G B W): abyssal (A) and delve (D) sockets take no links.
 export function socketCount (layout: string): number {
-  return layout.split(/[ -]/).filter(Boolean).length
+  return layout.split(/[ -]/).filter(s => /^[RGBW]$/.test(s)).length
 }
 export function maxLinks (layout: string): number {
   return Math.max(0, ...layout.trim().split(/ +/).map(g => g.split('-').filter(Boolean).length))

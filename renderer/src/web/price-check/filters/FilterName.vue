@@ -116,7 +116,7 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed, ref, watch } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -128,7 +128,7 @@ import { NUMERIC_LIMITS } from './numeric-limits'
 import { socketColourFilters, hasRarityChip } from './create-item-filters'
 import FilterBtnLogical from './FilterBtnLogical.vue'
 import { poeOn } from '@/web/woke/price-insight/window-style'
-import type { FilterOrGroup } from './interfaces'
+import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
@@ -288,25 +288,31 @@ export default defineComponent({
       return ({ normal: ItemRarity.Normal, magic: ItemRarity.Magic, rare: ItemRarity.Rare } as Record<string, ItemRarity>)[r.value] ?? props.item.rarity
     })
 
-    // PoE 2's Sockets box: a new filter object each time the row changes, so the
-    // box shows a value set from elsewhere (a premium read).
+    // PoE 2's Sockets box. Its filter object is kept while the box itself
+    // edits the row (so typing isn't reset), and made anew when the row
+    // changes from elsewhere (another item, a premium read), so the box shows it.
     const socketRow = computed(() => socketBoxRow(props.stats))
+    let boxCache: { row: StatFilter, box: FilterNumeric, min?: number, disabled: boolean } | null = null
+    // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
+    function socketsChanged () {
+      const row = socketRow.value
+      if (!row) return
+      if (boxCache?.row === row) { boxCache.min = row.roll?.min; boxCache.disabled = row.disabled }
+      const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item), props.item.runeSockets ?? 0)
+      if (next) props.filters.corrupted!.search = next
+    }
     const socketBox = computed(() => {
       const row = socketRow.value
       if (!row) return null
-      // Read here so the box is rebuilt when either changes.
-      return (row.roll?.min ?? 0) >= 0 && typeof row.disabled === 'boolean' ? socketBoxFilter(row) : null
+      const min = row.roll?.min
+      const disabled = row.disabled
+      if (boxCache && boxCache.row === row && boxCache.min === min && boxCache.disabled === disabled) return boxCache.box
+      boxCache = { row, box: socketBoxFilter(row, socketsChanged), min, disabled }
+      return boxCache.box
     })
     const socketBoxTitle = computed(() => {
       const usual = usualRuneSockets(props.item)
       return `Augmentable sockets, for runes and soul cores. This base holds ${usual} without corruption; more is only found corrupted.\nClick to turn on or off. Scroll or type to change it.`
-    })
-    // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
-    watch(() => [socketRow.value?.roll?.min, socketRow.value?.disabled] as const, () => {
-      const row = socketRow.value
-      if (!row) return
-      const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item))
-      if (next) props.filters.corrupted!.search = next
     })
 
     return {
