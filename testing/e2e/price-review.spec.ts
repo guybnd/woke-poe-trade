@@ -259,6 +259,30 @@ async function reviewMoves (overlay: Overlay, label: string) {
   // The Keeps undone above left nothing in the log.
   await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you kept it' })).toHaveCount(0)
   await overlay.snap(`${label} price updates tab, recent moves`)
+  // Guy 22 Dec: biggest step first, column headers sort (a second click turns
+  // it round), a ✓ applies one now, Apply all now applies the rest, Undo.
+  const soonRows = page.locator('[data-price-soon-row]')
+  const n = await soonRows.count()
+  expect(n).toBeGreaterThan(1)
+  const names = async () => (await soonRows.locator('[data-item-row]').allInnerTexts()).map(t => t.trim())
+  await page.locator('[data-price-soon-sort="name"]').click()
+  const az = await names()
+  expect(az).toEqual([...az].sort((x, y) => x.localeCompare(y)))
+  await page.locator('[data-price-soon-sort="name"]').click()
+  expect(await names()).toEqual([...az].reverse())
+  await page.locator('[data-price-soon-sort="step"]').click()
+  await expect(page.locator('[data-price-row-week]').first()).toBeVisible()
+  const first = (await names())[0]
+  await soonRows.first().locator('[data-price-soon-apply]').click()
+  await expect(soonRows).toHaveCount(n - 1)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: first }).filter({ hasText: 'you applied' })).toHaveCount(1)
+  await page.locator('[data-price-soon-undo]').click()
+  await expect(soonRows).toHaveCount(n)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(0)
+  await page.locator('[data-price-soon-apply-all]').click()
+  await expect(soonRows).toHaveCount(0)
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(n)
+  await overlay.snap(`${label} price updates tab, applied now`)
 }
 
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
