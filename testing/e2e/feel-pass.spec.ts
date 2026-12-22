@@ -195,7 +195,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const page = overlay.page
     const bd = page.locator('.w-backdrop')
     // The page starts as if the overlay were open; playing, it isn't.
-    fakeApp.focusGame(true)
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
     await expect(bd).not.toHaveAttribute('data-on', '')
     await overlay.motionDone()
     const run = () => page.evaluate(() => (window as unknown as { __bd: { start: () => void } }).__bd.start())
