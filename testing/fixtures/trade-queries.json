@@ -1463,7 +1463,7 @@
     "type_filters": {
      "filters": {
       "rarity": {
-       "option": "nonunique"
+       "option": "magic"
       },
       "category": {
        "option": "flask"
@@ -1517,7 +1517,7 @@
     "type_filters": {
      "filters": {
       "rarity": {
-       "option": "nonunique"
+       "option": "magic"
       },
       "category": {
        "option": "flask"

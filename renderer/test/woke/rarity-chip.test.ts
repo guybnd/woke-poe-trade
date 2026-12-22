@@ -1,21 +1,26 @@
 // The rarity chip on gear: Any / Normal / Magic / Rare, to hunt white and magic bases.
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import * as Data from '@/assets/data'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
 vi.mock('@/web/Config', () => ({
-  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '' }),
-  poeWebApi: () => 'www.pathofexile.com'
+  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
+  poeWebApi: () => 'www.pathofexile.com',
+  pushHostConfig: () => {}
 }))
 
 /* eslint-disable import-x/first */
 import { createFilters, hasRarityChip } from '@/web/price-check/filters/create-item-filters'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { nextRarity, rarityStep, magicAffixClash, normalModClash } from '@/web/price-check/filters/rarity-chip'
+import { nextRarity, rarityStep, rarityStepsFor, magicAffixClash, normalModClash } from '@/web/price-check/filters/rarity-chip'
+import { stepRarityChip } from '@/web/woke/price-insight/white-route'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { applyBasePreset } from '@/web/woke/price-insight/base-preset'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import { useGameReader } from '@/parser/Parser'
+import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
@@ -25,13 +30,44 @@ const rarityOption = (filters: ReturnType<typeof createFilters>) =>
 describe('Rarity chip', () => {
   beforeAll(loadGameData)
 
-  it('is on rare gear, jewellery and jewels, not on uniques, flasks or maps', () => {
+  it('is on rare gear, jewellery, jewels, flasks and maps, not on uniques', () => {
     expect(hasRarityChip(parseItem(fixture('items/rare-body-armour-es.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/rare-ring.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/rare-cluster-large.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/unique-kaoms-heart.txt')))).toBe(false)
-    expect(hasRarityChip(parseItem(fixture('items/magic-flask.txt')))).toBe(false)
-    expect(hasRarityChip(parseItem(fixture('items/map-rare-t16.txt')))).toBe(false)
+    // Guy, 22 Dec: rolled items other than gear get the chip too.
+    expect(hasRarityChip(parseItem(fixture('items/magic-flask.txt')))).toBe(true)
+    expect(hasRarityChip(parseItem(fixture('items/map-rare-t16.txt')))).toBe(true)
+    expect(hasRarityChip(parseItem(fixture('items/unique-mageblood-4-flasks.txt')))).toBe(false)
+  })
+
+  it('a flask steps Any, Normal, Magic (flasks are never rare); a map steps to Rare too', () => {
+    const flask = parseItem(fixture('items/magic-flask.txt'))
+    expect(rarityStepsFor(flask).map(s => s.value)).toEqual(['nonunique', 'normal', 'magic'])
+    const filters = createFilters(flask, { ...OPTS, exact: true })
+    // A magic flask prices on the exact path, which keeps Any.
+    expect(rarityOption(filters)).toBe('nonunique')
+    nextRarity(filters.rarity!, rarityStepsFor(flask))
+    nextRarity(filters.rarity!, rarityStepsFor(flask))
+    expect(rarityOption(filters)).toBe('magic')
+    nextRarity(filters.rarity!, rarityStepsFor(flask))
+    expect(rarityOption(filters)).toBe('nonunique')
+    const map = parseItem(fixture('items/map-rare-t16.txt'))
+    expect(rarityStepsFor(map).map(s => s.value)).toEqual(['nonunique', 'normal', 'magic', 'rare'])
+  })
+
+  it('stepping a map to Normal only sets the rarity (no Base step: maps have no base search)', () => {
+    const map = parseItem(fixture('items/map-rare-t16.txt'))
+    const filters = createFilters(map, { ...OPTS, exact: true })
+    const stats = initUiModFilters(map, { searchStatRange: 10 })
+    const ticked = (s: typeof stats) => s.filter((f): f is StatFilter => !f.group && !f.disabled).length
+    const before = ticked(stats)
+    stepRarityChip(map, filters, stats)
+    expect(rarityOption(filters)).toBe('normal')
+    expect(ticked(stats)).toBe(before)
+    stepRarityChip(map, filters, stats)
+    stepRarityChip(map, filters, stats)
+    expect(rarityOption(filters)).toBe('rare')
   })
 
   it('steps Any, Normal, Magic, Rare, Any and searches that rarity', () => {
@@ -122,5 +158,70 @@ describe('rarity chip icons (Guy, 21 Dec)', () => {
       expect(poe1).toContain(`"name":"${rarityStepIcon(s.value, false)}"`)
       expect(poe2).toContain(`"name":"${rarityStepIcon(s.value, true)}"`)
     }
+  })
+})
+
+// Guy, 22 Dec: "searching tablets, I can't search a normal rarity". Tablets,
+// waystones, charms and relics had a rarity filter (any non-unique) but no chip.
+describe('rarity chip in PoE 2', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+    useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
+    usePoe2PriceRows((await import('@/web/price-check/filters/poe2/rows')).POE2_PRICE_ROWS)
+  })
+  afterAll(async () => {
+    usePoe2PriceRows(null)
+    useGameReader(null)
+    Data.useGameData('poe1')
+    await Data.init('en')
+  })
+  const active = (text: string) => {
+    const item = parseItem(text)
+    const { presets, active } = createPresets(item, OPTS)
+    return { item, filters: presets.find(p => p.id === active)!.filters }
+  }
+
+  it('a normal tablet gets the chip and opens on Normal: white tablets priced against white tablets', () => {
+    const { item, filters } = active(fixture('poe2/TabletNormal.txt'))
+    expect(item.category).toBe('TowerAugment')
+    expect(hasRarityChip(item)).toBe(true)
+    expect(rarityOption(filters)).toBe('normal')
+    expect(rarityStepsFor(item).map(s => s.label)).toEqual(['Any', 'Normal', 'Magic', 'Rare'])
+    nextRarity(filters.rarity!, rarityStepsFor(item))
+    expect(rarityOption(filters)).toBe('magic')
+  })
+
+  it('a white waystone keeps Any (bulk buys ignore rarity)', () => {
+    const w = parseItem(`Item Class: Waystones
+Rarity: Normal
+Waystone (Tier 16)
+--------
+Waystone Tier: 16
+--------
+Item Level: 82
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.`)
+    expect(hasRarityChip(w)).toBe(true)
+    const { presets, active } = createPresets(w, OPTS)
+    for (const p of presets) expect(rarityOption(p.filters), p.id).toBe('nonunique')
+    expect(presets.find(p => p.id === active)).toBeTruthy()
+  })
+
+  it('a magic tablet opens on Magic, a rare one on Any, as gear does', () => {
+    expect(rarityOption(active(fixture('poe2/TabletMagic.txt')).filters)).toBe('magic')
+    const rare = active(fixture('poe2/TabletRareRemnant.txt'))
+    expect(hasRarityChip(rare.item)).toBe(true)
+    expect(rarityOption(rare.filters)).toBe('nonunique')
+  })
+
+  it('waystones, charms, relics and jewels get the chip; charms and relics have no Rare step', () => {
+    for (const f of ['WaystoneMagic', 'RareWaystoneT15Corrupted', 'CharmQuality', 'MagicRelic', 'RareRubyJewel']) {
+      expect(hasRarityChip(parseItem(fixture(`poe2/${f}.txt`))), f).toBe(true)
+    }
+    expect(rarityStepsFor(parseItem(fixture('poe2/CharmQuality.txt'))).map(s => s.value)).toEqual(['nonunique', 'normal', 'magic'])
+    expect(rarityStepsFor(parseItem(fixture('poe2/MagicRelic.txt'))).map(s => s.value)).toEqual(['nonunique', 'normal', 'magic'])
+    expect(rarityStepsFor(parseItem(fixture('poe2/WaystoneMagic.txt'))).map(s => s.value)).toEqual(['nonunique', 'normal', 'magic', 'rare'])
+    expect(hasRarityChip(parseItem(fixture('poe2/UniqueRelic.txt')))).toBe(false)
   })
 })

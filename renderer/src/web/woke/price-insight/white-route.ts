@@ -8,7 +8,7 @@
 import { toRaw } from 'vue'
 import { ItemRarity, type ParsedItem } from '@/parser'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
-import { RARITY_STEPS, rarityStep } from '@/web/price-check/filters/rarity-chip'
+import { nextRarityStep, rarityStep, rarityStepsFor } from '@/web/price-check/filters/rarity-chip'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import { ModifierType } from '@/parser/modifiers'
 import { rawClone } from '@/web/woke/raw-clone'
@@ -35,8 +35,7 @@ export function isWhiteRoute (filters: ItemFilters): boolean {
 export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[]) {
   if (!filters.rarity) return
   const from = rarityStep(filters.rarity)
-  const at = RARITY_STEPS.findIndex(step => step.value === from)
-  const to = RARITY_STEPS[(at + 1) % RARITY_STEPS.length].value
+  const to = nextRarityStep(from, rarityStepsFor(item))
   const key = toRaw(filters)
 
   if (to === 'normal' && item.rarity !== ItemRarity.Normal) {
