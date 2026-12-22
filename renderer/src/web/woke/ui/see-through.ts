@@ -37,6 +37,9 @@ export function backdropColour (pct: number): string {
 // How the backdrop looks (Guy's pick, 22 Dec overlay background page). The
 // slider's strength (the colour's alpha) sets how dark it gets; the look sets
 // where. Tune the shapes here.
+// The least a pixel can show (alpha 1 of 255): still takes the click on a see-through window.
+export const CLICK_FLOOR = 'rgba(0, 0, 0, 0.004)'
+
 export type BackdropLook = 'flat' | 'dim' | 'vignette'
 export const BACKDROP_LOOK: BackdropLook = 'vignette'
 

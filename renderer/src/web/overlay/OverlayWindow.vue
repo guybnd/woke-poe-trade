@@ -2,7 +2,11 @@
   <div id="overlay-window" class="overflow-hidden relative w-full h-full"
     :style="{ '--game-panel': poePanelWidth.toFixed(4) + 'px' }">
     <!-- <div style="border: 4px solid red; top: 0; left: 0; height: 100%; width: 100%; position: absolute;"></div> -->
+    <!-- The click layer keeps a 1/255 tint while there's a backdrop: without the GPU, Windows sends
+         clicks on fully clear pixels to the game, and the vignette's middle (or its first faded-in
+         frames) is clear. With the backdrop off it stays clear, as before, so clicks go to the game. -->
     <div style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
+      :style="{ background: backdropWanted ? CLICK_FLOOR : undefined }"
       @click="handleBackgroundClick"></div>
     <!-- woke: the backdrop fades in and out with the window instead of snapping (Guy, 22 Dec);
          its own layer, so clicks on the dark area work as before. -->
@@ -52,7 +56,7 @@ import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
 import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
-import { backdropPaint, backdropPercent } from '@/web/woke/ui/see-through'
+import { backdropPaint, backdropPercent, CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { keepZorderUnderCap } from './zorder'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
@@ -374,7 +378,9 @@ export default defineComponent({
       t,
       poePanelWidth,
       backdropOn,
+      backdropWanted,
       backdropLook,
+      CLICK_FLOOR,
       // woke: widgets of switched-off modules stay in config but aren't mounted
       widgets: computed(() => AppConfig().widgets.filter(w => isWidgetTypeOn(AppConfig(), w.wmType))),
       handleBackgroundClick,

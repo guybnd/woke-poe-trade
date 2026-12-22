@@ -211,6 +211,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(opening, 'faded in, not snapped').toEqual([{ ms: 140, to: 'on' }])
     // The default look is a vignette: dark edges, clear middle.
     expect(await bd.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
+    // ...and the click layer under it keeps a faint tint, so a click on the clear middle
+    // still reaches the overlay (a fully clear pixel would pass it to the game).
+    const clickLayer = page.locator('#overlay-window > div').first()
+    expect(await clickLayer.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0.004)')
 
     // A click on the game: focus goes back to it (main says so at once), and the backdrop fades out.
     await run()
@@ -220,5 +224,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.motionDone()
     expect(await bd.evaluate(el => getComputedStyle(el).opacity)).toBe('0')
     expect(await stop(), 'faded out, not snapped').toEqual([{ ms: 120, to: 'off' }])
+    // Back in the game, the click layer is clear again: clicks go to the game.
+    expect(await clickLayer.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
   })
 }
