@@ -44,7 +44,7 @@ export const TIPS = {
   skill: (name: string, level: number) => `The skill this base grants: ${name}, level ${level}. Searched at this level or higher.`,
   spirit: "Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it.",
   runeSockets: 'Augmentable sockets, for runes and soul cores.',
-  extraSockets: (usual: number) => `More augmentable sockets than this base has without corruption (${usual}). Ticked for you.`,
+  extraSockets: (usual: number) => `More augmentable sockets than this base usually has (${usual}). Ticked for you.`,
   gemSockets: 'Support gem sockets on this skill gem.',
   rune: 'From a socketed rune or soul core. Searched as an augment.',
   desecrated: 'Desecrated modifier',
