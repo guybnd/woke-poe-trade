@@ -683,8 +683,12 @@ const BASE_CONDS = (): FilterCondition[] => [
 // Whether a rule's conditions settle an item having these: 'yes' (always),
 // 'no' (never) or '?' (can't tell).
 const eqOp = (o: string) => o === '' || o === '=' || o === '=='
-function implies (r: FilterCondition, x: FilterCondition): boolean {
-  if (eqOp(r.op) && eqOp(x.op)) return r.values.every(v => x.values.includes(v))
+// `inX`: whether x's list has a value (a set per list for one compile: the
+// exotic base lists run to hundreds of names, asked thousands of times).
+type InList = (x: FilterCondition, v: string) => boolean
+const inPlain: InList = (x, v) => x.values.includes(v)
+function implies (r: FilterCondition, x: FilterCondition, inX: InList): boolean {
+  if (eqOp(r.op) && eqOp(x.op)) return r.values.every(v => inX(x, v))
   if (x.op === '>=') {
     const n = Number(x.values[0])
     if (r.op === '>=') return Number(r.values[0]) >= n
@@ -692,18 +696,18 @@ function implies (r: FilterCondition, x: FilterCondition): boolean {
   }
   return false
 }
-function clashes (r: FilterCondition, x: FilterCondition): boolean {
-  if (eqOp(r.op) && eqOp(x.op)) return !r.values.some(v => x.values.includes(v))
+function clashes (r: FilterCondition, x: FilterCondition, inX: InList): boolean {
+  if (eqOp(r.op) && eqOp(x.op)) return !r.values.some(v => inX(x, v))
   if (x.op === '>=' && eqOp(r.op)) return r.values.every(v => Number(v) < Number(x.values[0]))
   if (eqOp(x.op) && r.op === '>=') return x.values.every(v => Number(v) < Number(r.values[0]))
   return false
 }
-function know (rule: FilterCondition[], alt: FilterCondition[]): 'yes' | 'no' | '?' {
+function know (rule: FilterCondition[], alt: FilterCondition[], inX: InList = inPlain): 'yes' | 'no' | '?' {
   let all = true
   for (const x of alt) {
     const same = rule.filter(r => r.key === x.key)
-    if (same.some(r => clashes(r, x))) return 'no'
-    if (!same.some(r => implies(r, x))) all = false
+    if (same.some(r => clashes(r, x, inX))) return 'no'
+    if (!same.some(r => implies(r, x, inX))) all = false
   }
   return all ? 'yes' : '?'
 }
@@ -712,6 +716,15 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const w = gameOff(wIn.off).length || sizeFree(wIn) ? { ...wIn, mult: liveMult(wIn), always: [...livePins(wIn)] } : wIn
   const m = w.mult
   const up = upMarks(m)
+  const listSets = new WeakMap<readonly string[], Set<string>>()
+  // A list set is made once per list: lookAlts is asked once per look key
+  // and channel, so its lists are the same arrays all through the compile.
+  const inX: InList = (x, v) => {
+    if (x.values.length < 16) return x.values.includes(v)
+    let set = listSets.get(x.values)
+    if (!set) listSets.set(x.values, set = new Set(x.values))
+    return set.has(v)
+  }
   const iv = ilvlSteps()
   const ILVL: Array<[number, WeightKey]> = [[iv.i86, 'i86'], [iv.i83, 'i83'], [iv.i75, 'i75'], [iv.i68, 'i68']]
   // Drop tier and item level, for one rarity's tier rows (best first).
@@ -745,6 +758,13 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const look = withTop(w.look)
   const named = (r: string) => bases.filter(b => b.rank === r).map(b => b.name)
   const exotic: ExoticLists = { x1: named('x1'), x2: named('x2'), r1: named('r1'), r2: named('r2'), r3: named('r3'), rj: named('rj') }
+  const altsSeen = new Map<string, Alt[]>()
+  const altsFor = (k: Exclude<LookKey, 'score'>, ch: LookChannel, ranked: boolean): Alt[] => {
+    const key = `${k}|${ch}|${ranked ? 1 : 0}`
+    let alts = altsSeen.get(key)
+    if (!alts) altsSeen.set(key, alts = lookAlts(k, ch, exotic, ranked))
+    return alts
+  }
   // Where the step rules paint a channel themselves ('score' on its list),
   // rows ranked above it: an item that has one gets that colour instead. A
   // rule that can't tell is split: first the ones that have it, then the rest.
@@ -759,8 +779,8 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
     const rule = [...BASE_CONDS(), ...conds]
     for (const k of list.slice(0, list.indexOf('score'))) {
       if (k === 'score') break
-      for (const alt of [...lookAlts(k, ch, exotic, false)].reverse()) {
-        const got = know(rule, alt.conds)
+      for (const alt of [...altsFor(k, ch, false)].reverse()) {
+        const got = know(rule, alt.conds, inX)
         if (got === 'no') continue
         if (got === 'yes') return [...out, ...tail(conds, alt.rgb, k === 'exotop')]
         out.push(...tail([...conds, ...alt.conds], alt.rgb, k === 'exotop'))
@@ -849,9 +869,9 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
     if (scoreOwns(list, ch)) continue
     for (const k of [...list].reverse()) {
       if (k === 'score') continue
-      for (const alt of lookAlts(k, ch, exotic)) {
+      for (const alt of altsFor(k, ch, true)) {
         for (const scope of SCOPES(ids.length > 0)) {
-          if (know([...BASE_CONDS(), ...scope], alt.conds) === 'no') continue
+          if (know([...BASE_CONDS(), ...scope], alt.conds, inX) === 'no') continue
           const conds = [...BASE_CONDS(), ...scope, ...alt.conds].map(x => ({ ...x, values: [...x.values] }))
           chars += 160 + alt.conds.reduce((n, x) => n + x.values.reduce((q, v) => q + v.length + 3, 0), 0)
           blocks.push({
