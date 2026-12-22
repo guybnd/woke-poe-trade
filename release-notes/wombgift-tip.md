@@ -1,0 +1,1 @@
+- Ctrl+Space (PoE 2): Wombgifts' tooltips and cards now show the game's text (what each grows into on the Genesis Tree and how to use it). An item poe.ninja doesn't list now says "Not listed" instead of "No price"; Enter still price checks it on the trade site.

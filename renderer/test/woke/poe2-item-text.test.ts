@@ -11,7 +11,7 @@ const { poe2ItemText, mergeItemText, plain } = itemText as any
 const rows = (list: Array<Record<string, unknown>>) => list.map((r, i) => ({ _index: i, ...r }))
 const TABLES: Record<string, unknown[]> = {
   ItemClasses: rows([{ Id: 'Active Skill Gem' }, { Id: 'Support Skill Gem' }, { Id: 'StackableCurrency' }, { Id: 'SoulCore' }, { Id: 'Body Armour' },
-    { Id: 'One Hand Sword', Name: 'One Hand Swords' }, { Id: 'TrapTool', Name: 'Traps' }, { Id: 'UtilityFlask', Name: 'Charms' }, { Id: 'LifeFlask', Name: 'Life Flasks' }]),
+    { Id: 'One Hand Sword', Name: 'One Hand Swords' }, { Id: 'TrapTool', Name: 'Traps' }, { Id: 'UtilityFlask', Name: 'Charms' }, { Id: 'LifeFlask', Name: 'Life Flasks' }, { Id: 'BrequelFruit' }]),
   BaseItemTypes: rows([
     { Id: 'Metadata/Items/Gem/SkillGemSpark', Name: 'Spark', ItemClass: 0 },
     { Id: 'Metadata/Items/Gem/SupportGemLineage', Name: 'Atziri\'s Communion', ItemClass: 1 },
@@ -26,8 +26,12 @@ const TABLES: Record<string, unknown[]> = {
     { Id: 'Metadata/Items/Weapons/TwoHandWeapons/Traps/FourTrap1', Name: 'Basket Trap', ItemClass: 6 },
     { Id: 'Metadata/Items/Flasks/FourCharm4', Name: 'Dousing Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 32, Implicit_Mods: [0] },
     { Id: 'Metadata/Items/Flasks/FourCharm7', Name: 'Ruby Charm', ItemClass: 7, Width: 1, Height: 1, DropLevel: 33, Implicit_Mods: [] },
-    { Id: 'Metadata/Items/Flasks/FourFlaskLife9', Name: 'Ultimate Life Flask', ItemClass: 8, Width: 1, Height: 2, DropLevel: 60, Implicit_Mods: [] }
+    { Id: 'Metadata/Items/Flasks/FourFlaskLife9', Name: 'Ultimate Life Flask', ItemClass: 8, Width: 1, Height: 2, DropLevel: 60, Implicit_Mods: [] },
+    { Id: 'Metadata/Items/Currency/BreachFruit3', Name: 'Banded Wombgift', ItemClass: 9 }
   ]),
+  // A Wombgift's text: its reward type's (no CurrencyItems row), 1.0.0.5.3's.
+  BrequelFruitTypes: rows([{ BaseItemType: 14, Reward: 0 }]),
+  BrequelFruitRewardTypes: rows([{ Description: 'Can grow into a Belt on the Genesis Tree', PCPrompt: 'Place this item into the belt womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.' }]),
   // 1.0's flask tables (a real run's values): a charm's buff is a flag
   // (immunity) or stats; a life flask recovers over RecoveryTime tenths of a second.
   Flasks: rows([
@@ -136,6 +140,10 @@ describe('poe2ItemText', async () => {
     expect(unworded).toEqual(['Legacy of Bluetongue (One Hand Swords): hidden_flag'])
   })
 
+  it('reads a Wombgift\'s text from its reward type', () => {
+    expect(stackables['Banded Wombgift']).toEqual({ class: 'BrequelFruit', text: 'Can grow into a Belt on the Genesis Tree', help: 'Place this item into the belt womb on the Genesis Tree. Right click to retrieve from the Genesis Tree.' })
+  })
+
   it('gives a trap the skill it grants, and nothing to one that grants none', () => {
     expect(stackables['Urn Trap']).toEqual({ class: 'TrapTool', stats: ['Grants Skill: Release Toxins'], text: 'Releases a cloud of Poisonous gas when a Trap is Triggered.' })
     expect(stackables['Basket Trap']).toEqual({ class: 'TrapTool' })
@@ -143,7 +151,7 @@ describe('poe2ItemText', async () => {
 
   it('leaves out other classes and hidden names', () => {
     expect(Object.keys(gems)).toEqual(["Atziri's Communion", 'Release Toxins', 'Spark'])
-    expect(Object.keys(stackables)).toEqual(['Adept Rune', 'Basket Trap', 'Exalted Orb', 'Legacy of Bluetongue', 'Urn Trap'])
+    expect(Object.keys(stackables)).toEqual(['Adept Rune', 'Banded Wombgift', 'Basket Trap', 'Exalted Orb', 'Legacy of Bluetongue', 'Urn Trap'])
   })
 
   it('refuses PoE 1', async () => {
