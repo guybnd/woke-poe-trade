@@ -795,5 +795,17 @@
     "lich[].lines[]: string",
     "lich[]: object",
     "patch: string"
+  ],
+  "renderer/public/data/poe2/explicit-pools.json": [
+    ".: object",
+    "built: string",
+    "kinds.*.cls: string",
+    "kinds.*.ids: array",
+    "kinds.*.ids[]: number",
+    "kinds.*.tag: string",
+    "kinds.*: object",
+    "kinds: object",
+    "source: string",
+    "v: number"
   ]
 }

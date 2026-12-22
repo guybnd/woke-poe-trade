@@ -115,6 +115,7 @@ export const FILES = {
       return { 'gear pages': byKey(j.classes), 'gear mods': idList(mods) }
     }
   },
+  [`${P2}/explicit-pools.json`]: { maps: ['kinds'], ids: j => ({ 'explicit pools': Object.fromEntries(Object.entries(j.kinds).map(([k, v]) => [k, `${v.cls} ${v.tag}: ${v.ids.length}`])) }) },
   [`${P2}/waystone-mods.json`]: { maps: [], ids: j => ({ 'waystone mods': byField(j.waystone, joinLines), 'tablet mods': byField(j.tablet, o => `${o.name ?? ''}: ${joinLines(o)}`) }) },
   [`${P2}/maps.json`]: { maps: [], ids: j => ({ 'endgame maps': byField(j.maps, o => `${o.name}: ${(o.bosses ?? []).join(', ')}`) }) },
   [`${P2}/corruption.json`]: { maps: [], ids: j => ({ 'vaal orb enchantments': byField(j.enchants, o => `${o.text} (${Object.keys(o.on).join(', ')})`) }) },
