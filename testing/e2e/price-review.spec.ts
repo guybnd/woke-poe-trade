@@ -214,7 +214,7 @@ async function chipEmpties (overlay: Overlay, count: number) {
 
 async function reviewMoves (overlay: Overlay, label: string) {
   const page = overlay.page
-  await page.getByRole('tab', { name: /^Prices/ }).click()
+  await page.getByRole('tab', { name: /^Price updates/ }).click()
   await page.locator('[data-price-review-mode="all"]').click()
   const rows = page.locator('[data-price-review-row]')
   await expect(rows.first()).toBeVisible({ timeout: 20_000 })
@@ -251,7 +251,14 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(second).toBeVisible()
   await overlay.snap(`${label} prices tab, review drops only`)
   await page.locator('[data-price-review-mode="off"]').click()
-  await expect(page.locator('[data-price-review]')).toContainText('moves by itself')
+  await expect(page.locator('[data-price-review]')).toContainText('How your filter follows poe.ninja prices')
+  // Automatic (Guy's picks 2026-12-22): what moved by itself is under Recent
+  // moves (today open), and what waits out its day under Moving soon.
+  await expect(page.locator('[data-price-log-row], [data-price-soon-row]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-price-log-row] [data-item-row], [data-price-soon-row] [data-item-row]').first()).toBeVisible()
+  // The Keeps undone above left nothing in the log.
+  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you kept it' })).toHaveCount(0)
+  await overlay.snap(`${label} price updates tab, recent moves`)
 }
 
 test('PoE 1 Prices tab: moves waiting, ticked, applied, undone, snoozed', async ({ overlay, fakeApp }) => {
@@ -289,7 +296,7 @@ test('PoE 1 What\'s new: Show me on Review price moves opens the Prices tab in A
   await overlay.page.mouse.move(5, 5)
   await icon.locator('[data-whats-new-line]').getByRole('button', { name: 'Show me' }).click()
   const page = overlay.page
-  await expect(page.getByRole('tab', { name: /^Prices/, selected: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('tab', { name: /^Price updates/, selected: true })).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-price-review-mode="off"]')).toBeVisible()
   await expect(page.locator('[data-goto-spot="price-review"]')).toHaveAttribute('data-goto-flashed', '')
   await overlay.snap('poe1 what\'s new show me, prices tab in Automatic')

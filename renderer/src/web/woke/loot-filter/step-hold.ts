@@ -129,6 +129,23 @@ export interface PriceReview {
   doubt?: true
 }
 
+// A price move the last build made by itself (the item now shows at
+// another step), or one about to: what the Price updates tab logs and lists
+// under Moving soon. `at`: when it moved, or when it will if the price
+// stays past the step's line.
+export interface StepMove {
+  key: string
+  name: string
+  cat: string
+  ref: number
+  live: number
+  from: number
+  to: number
+  at: number
+  item?: CurrencyItem
+  doubt?: true
+}
+
 // How long "Ask me later" waits.
 export const SNOOZE_MS = 24 * 3_600_000
 
@@ -199,7 +216,7 @@ function othersOf (hold: StepHold | null, league: string): Record<string, League
 // (`o`) for when you're back. Entries for items not priced in this build (a
 // price gone thin for a while, a list not loaded yet) are carried over
 // untouched, so they keep their hold.
-export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false, doubtful?: (it: CurrencyItem) => boolean): { items: CurrencyItem[], next: StepHold, review: PriceReview[] } {
+export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksFor: StepsOf, hold: StepHold | null, league: string, now: number, review: ReviewMode = false, doubtful?: (it: CurrencyItem) => boolean): { items: CurrencyItem[], next: StepHold, review: PriceReview[], moved: StepMove[], soon: StepMove[] } {
   const prev = leagueHold(hold, league)
   const others = othersOf(hold, league)
   // Your Keeps stay while review is off, for when it's back on.
@@ -213,6 +230,8 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
   }
   const seen = new Set<string>()
   const listed: PriceReview[] = []
+  const moved: StepMove[] = []
+  const soon: StepMove[] = []
   const out = items.map(it => {
     if (!holdable(it)) return it
     const mult = multOf(cfg.items, it.name)
@@ -224,8 +243,16 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     const take = (ref: number) => { next.p[key] = ref; return it }
     if (was == null || !(was > 0) || was === live) return take(live)
     const doubt = bigJump({ ref: was, live }) || (doubtful?.(it) ?? false)
+    const one = (chaos: number) => oneStep(stacksFor({ ...it, chaos: chaos * mult }, cfg))
+    const row = (at: number): StepMove | null => {
+      const from = one(was)
+      const to = one(live)
+      return from === to ? null : { key, name: it.name, cat: it.cat, ref: was, live, from, to, at, item: it, ...(doubt ? { doubt: true as const } : {}) }
+    }
+    // Takes today's price where the item showed at the old one's step: a
+    // move the build made by itself.
+    const moves = () => { const m = row(now); if (m) moved.push(m); return take(live) }
     if (review) {
-      const one = (chaos: number) => oneStep(stacksFor({ ...it, chaos: chaos * mult }, cfg))
       const from = one(was)
       const to = one(live)
       // One of it still shows at the same step (only stacks move), or a rise
@@ -270,7 +297,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
         return { ...it, chaos: was * mult, held: { live, review: true as const } }
       }
     }
-    if (!doubt && !bigDrop({ ref: was, live }) && (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was)) return take(live)
+    if (!doubt && !bigDrop({ ref: was, live }) && (live >= was * HOLD_JUMP || live * HOLD_JUMP <= was)) return moves()
     const steps = (chaos: number) => JSON.stringify(stacksFor({ ...it, chaos: chaos * mult }, cfg))
     const old = steps(was)
     // Same steps now: today's price shows. The reference only follows it
@@ -283,13 +310,17 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     const held = (since?: number): CurrencyItem => {
       next.p[key] = was
       next.h![key] = 1
-      if (since != null) next.s[key] = up ? since : -since
+      if (since != null) {
+        next.s[key] = up ? since : -since
+        const m = row(since + (doubt ? DOUBT_MS : HOLD_MS))
+        if (m) soon.push(m)
+      }
       return { ...it, chaos: was * mult, held: { live, ...(since != null ? { since } : {}), ...(doubt ? { doubt: true as const } : {}) } }
     }
     if (!cleared) return held()
     const mark = prev?.s[key]
     const since = mark != null && (mark > 0) === up ? Math.abs(mark) : now
-    return now - since >= (doubt ? DOUBT_MS : HOLD_MS) ? take(live) : held(since)
+    return now - since >= (doubt ? DOUBT_MS : HOLD_MS) ? moves() : held(since)
   })
   for (const [key, since] of Object.entries(prev?.s ?? {})) if (!seen.has(key)) next.s[key] = since
   if (review) {
@@ -299,7 +330,7 @@ export function holdSteps (items: CurrencyItem[], cfg: CurrencySettings, stacksF
     carry(prev?.kf, next.kf!)
     for (const [key, until] of Object.entries(prev?.z ?? {})) if (!seen.has(key) && until > now) next.z![key] = until
   }
-  return { items: out, next, review: listed }
+  return { items: out, next, review: listed, moved, soon }
 }
 
 export type ReviewAnswer = 'apply' | 'keep' | 'unkeep' | 'snooze'

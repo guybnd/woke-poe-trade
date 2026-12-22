@@ -1,8 +1,7 @@
 <template>
   <div :class="$style.wrap" class="w-scroll" :style="{ '--bar-h': `${barH}px` }" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
     <div :class="$style.head">
-      <span class="text-sm">Price moves</span>
-      <WSegmented :model-value="mode" :options="MODES" data-goto-spot="price-review" @update:model-value="setMode" />
+      <span :class="$style.title">How your filter follows poe.ninja prices</span>
       <span class="grow" />
       <span class="w-dim text-xs w-num">
         <template v-if="updatedAt">prices from {{ agoPhrase(updatedAt) }}</template>
@@ -10,16 +9,19 @@
       </span>
     </div>
 
-    <div v-if="mode === 'off'" :class="$style.note" class="text-sm w-dim">
-      Automatic: when poe.ninja's price moves an item to another step on the Loot tab, it moves by itself once the price has held past the step's line for a day.
-      Review shows each move here first, to Apply, Keep or ask about tomorrow. Review drops only lets rises move by themselves.
+    <!-- The three ways the filter follows prices, each saying what it does (Guy's pick layout=A, 2026-12-22). -->
+    <div :class="$style.modes" role="radiogroup" aria-label="How prices update" data-goto-spot="price-review">
+      <button v-for="o in MODES" :key="o.value" type="button" role="radio" :aria-checked="mode === o.value" :class="[$style.mode, { [$style.modeOn]: mode === o.value }]" class="w-focusable" :title="o.title" v-bind="o.attrs" @click="setMode(o.value)">
+        <span :class="$style.modeName">{{ o.label }}</span>
+        <span :class="$style.modeHint">{{ o.hint }}</span>
+      </button>
     </div>
 
-    <template v-else>
+    <template v-if="mode !== 'off'">
       <div :ref="barRef" :class="$style.bar" data-price-review-bar>
         <!-- In a box of its own: a 16px box beside 24px buttons isn't a second line of buttons (layout gate). -->
         <span :class="$style.tickBox"><button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.all.value, [$style.mixed]: picks.some.value }]" :aria-checked="picks.some.value ? 'mixed' : picks.all.value" :disabled="!listed.length" aria-label="Tick every move listed" title="Tick all or none" data-price-review-tick-all @click="picks.allOrNone" /></span>
-        <span class="text-sm"><b>{{ waiting.length ? countOf(waiting.length, 'item') : 'Nothing' }}</b> {{ waiting.length ? 'would move' : 'waiting' }}<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
+        <span class="text-sm"><b>{{ waiting.length || 'Nothing' }}</b> waiting for you<template v-if="picks.picked.value.length"> · <b>{{ picks.picked.value.length }}</b> ticked</template></span>
         <button v-if="listed.length" type="button" :class="$style.select" class="w-focusable text-xs" aria-haspopup="menu" title="Tick a whole list at once" data-price-review-select @click="selectMenu">Select <i class="fas fa-caret-down" /></button>
         <!-- A plain help icon, not another coin next to the tick boxes. -->
         <i v-if="listed.length" class="fas fa-question-circle" :class="$style.help" role="img" tabindex="0" :aria-label="helpPlain(TICK_HELP)" data-price-review-help
@@ -37,7 +39,7 @@
       </div>
 
       <div v-if="!waiting.length" :class="$style.note" class="text-sm w-dim">
-        No price moves are waiting. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer.
+        Nothing is waiting for you. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer.
       </div>
 
       <!-- Each fold in its own box, so its header sticks under the bar only while its rows scroll by (Guy's pick head=A). -->
@@ -136,18 +138,66 @@
         </template>
       </template>
     </template>
+
+    <!-- Moving soon: past the step's line, moves by itself once the price holds (Guy's pick layout=A). -->
+    <template v-if="soon.length">
+      <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('soon')" data-price-soon-fold @click="toggle('soon')" @keydown.enter.prevent="toggle('soon')" @keydown.space.prevent="toggle('soon')">
+        <i class="fas text-xs" :class="isOpen('soon') ? 'fa-chevron-down' : 'fa-chevron-right'" />
+        <span>Moving soon</span>
+        <span :class="$style.count">{{ soon.length }}</span>
+        <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+      </div>
+      <template v-if="isOpen('soon')">
+        <div v-for="m in soon" :key="m.key" :class="$style.logRow" data-price-soon-row>
+          <WItemRow :item="soonTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': m.item?.type === 'uniques' }">{{ m.name }}</span></WItemRow>
+          <span :class="$style.steps"><StepTag :step="m.from" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /><span class="w-faint">→</span><StepTag :step="m.to" :cat="m.cat" :c="config.presets.currency" :conds="m.item?.conds" /></span>
+          <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.ref)" /> <span class="w-faint">→</span> <WPriceText :class="m.to > m.from ? $style.up : $style.down" :text="priceText(m.live)" /></span>
+          <span class="text-xs w-num" :class="$style.soonAt" :title="`Moves ${untilText(m.at)} if poe.ninja's price stays past the step's line${m.doubt ? ' (3 days: few listings or a 10x rise)' : ''}`">{{ inText(m.at) }}</span>
+        </div>
+      </template>
+    </template>
+
+    <!-- Recent moves by day: counts from a small index; a day's moves load when opened (Guy's picks layout=A, log=A, back=A). -->
+    <div :class="$style.logHead" class="text-sm" data-goto-spot="price-log">Recent moves</div>
+    <div v-if="!days.length" :class="$style.note" class="text-sm w-dim" data-price-log-empty>
+      No moves logged yet. From now on, each item that moves to another step by its price, and each one you keep, is listed here by day.
+    </div>
+    <template v-for="d in days" :key="d.day">
+      <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="!!openDays[d.day]" :data-price-log-day="d.day" @click="toggleDay(d.day)" @keydown.enter.prevent="toggleDay(d.day)" @keydown.space.prevent="toggleDay(d.day)">
+        <i class="fas text-xs" :class="openDays[d.day] ? 'fa-chevron-down' : 'fa-chevron-right'" />
+        <span>{{ dayLabel(d.day) }}</span>
+        <span class="text-xs w-dim" :class="$style.hint" data-price-log-count>
+          <template v-if="d.count[0]"><span :class="$style.up">{{ d.count[0] }} up</span></template><template v-if="d.count[0] && d.count[1]"> · </template><template v-if="d.count[1]"><span :class="$style.down">{{ d.count[1] }} down</span></template><template v-if="d.count[2]">{{ d.count[0] || d.count[1] ? ' · ' : '' }}{{ d.count[2] }} kept</template>
+        </span>
+      </div>
+      <template v-if="openDays[d.day]">
+        <div v-if="!dayRows[d.day]" :class="$style.note" class="text-xs w-dim">Loading...</div>
+        <div v-for="(m, i) in dayRows[d.day] ?? []" :key="`${m.k}|${m.at}|${i}`" :class="[$style.logRow, { [$style.keptRow]: m.w === 'kept' }]" data-price-log-row>
+          <WItemRow :item="logTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc">{{ m.n }}</span></WItemRow>
+          <span :class="$style.steps">
+            <StepTag :step="m.f" :cat="m.c" :c="config.presets.currency" />
+            <template v-if="m.w === 'kept'"><span class="text-xs w-dim">stayed</span></template>
+            <template v-else><span class="w-faint">→</span><StepTag :step="m.t" :cat="m.c" :c="config.presets.currency" /></template>
+          </span>
+          <span class="w-num text-sm" :class="$style.logPrice"><WPriceText :text="priceText(m.a)" /> <span class="w-faint">→</span> <WPriceText :class="m.t > m.f ? $style.up : $style.down" :text="priceText(m.b)" /></span>
+          <span class="text-xs" :class="[$style.who, { [$style.whoYou]: m.w !== 'auto' }]" :title="timeText(m.at)" data-price-log-who>{{ WHO[m.w] }}</span>
+        </div>
+      </template>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, reactive, ref, useCssModule, watch } from 'vue'
 import type { FunctionalComponent } from 'vue'
-import { WButton, WChip, WItemRow, WPriceText, WSegmented, agoPhrase, openMenu, vItemTip } from '../ui'
+import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import type { PriceReview, ReviewAnswer } from './step-hold'
+import type { PriceReview, ReviewAnswer, StepMove } from './step-hold'
+import { dayOf } from './move-log'
+import type { DayCount, LoggedMove } from './move-log'
 import { ALL_CATEGORIES, currencyFullLook } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings } from './currency-settings'
@@ -164,9 +214,9 @@ import type { MoveTrust, NinjaFind } from './price-review'
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
 
 const MODES = [
-  { value: 'off', label: 'Automatic', title: 'Prices move items by themselves (sticky steps)', attrs: { 'data-price-review-mode': 'off' } },
-  { value: 'drops', label: 'Review drops', title: 'Rises move by themselves; drops wait here for you', attrs: { 'data-price-review-mode': 'drops' } },
-  { value: 'all', label: 'Review all', title: 'Every move waits here for Apply, Keep or Tomorrow', attrs: { 'data-price-review-mode': 'all' } }
+  { value: 'off', label: 'Automatic', hint: 'Moves an item once its new price has held a day.', title: 'Prices move items by themselves once past the step\'s line for a day (3 days for a doubtful price)', attrs: { 'data-price-review-mode': 'off' } },
+  { value: 'drops', label: 'Ask about drops', hint: 'Rises move by themselves. Drops wait for you.', title: 'Rises move by themselves; drops wait here for Apply, Keep or Tomorrow', attrs: { 'data-price-review-mode': 'drops' } },
+  { value: 'all', label: 'Ask about every move', hint: 'Nothing moves until you Apply it.', title: 'Every move waits here for Apply, Keep or Tomorrow', attrs: { 'data-price-review-mode': 'all' } }
 ]
 const mode = computed(() => props.config.presets.currency.review === 'drops' ? 'drops' : props.config.presets.currency.review === true ? 'all' : 'off')
 function setMode (v: string) {
@@ -232,7 +282,59 @@ const groups = computed(() => {
     ...(down.length ? [{ id: 'down', label: 'Going down', hint: 'read these: a drop can hide an item', rows: down }] : [])
   ]
 })
-const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true })
+const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true, soon: true })
+
+// Moving soon: what moves next first.
+const soon = computed(() => [...props.store.priceSoon.value].sort((a, b) => a.at - b.at || b.live - a.live))
+const soonTips = computed(() => {
+  const breakdown = props.store.prices.breakdown.value
+  const min = props.config.safetyNet.minChaos
+  return new Map(props.store.priceSoon.value.map(m => [m.key, m.item ? lootTipRef(m.item, breakdown, min) : { name: m.name }]))
+})
+const soonTip = (m: StepMove) => soonTips.value.get(m.key) ?? { name: m.name }
+// "in 21 h", "in 40 min".
+function inText (at: number) {
+  const ms = Math.max(0, at - Date.now())
+  return ms < 3_600_000 ? `in ${Math.max(1, Math.round(ms / 60_000))} min` : `in ${Math.round(ms / 3_600_000)} h`
+}
+
+// Recent moves, by day. The index lists the days; a day's file is read when
+// you open it.
+const log = props.store.moveLog
+const league = computed(() => props.store.stepHold.value?.league ?? null)
+const days = computed<Array<{ day: string, count: DayCount }>>(() => { void log.index.value; return log.daysOf(league.value) })
+const openDays = reactive<Record<string, boolean>>({})
+const dayRows = reactive<Record<string, LoggedMove[] | undefined>>({})
+async function readDay (day: string) {
+  const at = league.value
+  if (!at) return
+  const rows = await log.loadDay(at, day)
+  if (league.value === at) dayRows[day] = rows
+}
+function toggleDay (day: string) {
+  openDays[day] = !openDays[day]
+  if (openDays[day]) void readDay(day)
+}
+// Today opens by itself; an open day reads again when new moves come in.
+let opened = false
+watch(days, list => {
+  if (!opened && list.length) {
+    opened = true
+    if (list[0].day === dayOf(Date.now())) { openDays[list[0].day] = true }
+  }
+  for (const d of list) if (openDays[d.day]) void readDay(d.day)
+}, { immediate: true })
+void log.loadIndex()
+const WHO: Record<LoggedMove['w'], string> = { auto: 'by itself', you: 'you applied', kept: 'you kept it' }
+const logTip = (m: LoggedMove) => ({ name: m.n })
+function dayLabel (day: string) {
+  const today = dayOf(Date.now())
+  if (day === today) return 'Today'
+  if (day === dayOf(Date.now() - 86_400_000)) return 'Yesterday'
+  const [y, mo, d] = day.split('-').map(Number)
+  return new Date(y, mo - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+const timeText = (at: number) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
 // Every row listed, folded or not: what the ticked count, Apply and a fold's
@@ -321,7 +423,6 @@ const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
 // (Guy's pick unit=A).
 const divine = computed(() => lootDivine(props.store.prices.divine?.value))
 const priceText = (v: number) => lootPriceDiv(v, divine.value)
-const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Why a price needs a second look, on the row's ! (Guy's pick reason=B):
 // "3 listings on poe.ninja", and the price it had.
 function whyHelp (m: PriceReview): string {
@@ -679,4 +780,62 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 .apply { color: var(--w-accent); }
 .up { color: var(--w-up); }
 .down { color: var(--w-down); }
+.title {
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: calc(15px * var(--w-text-scale, 1));
+  color: var(--w-gold);
+}
+/* The three ways prices update, side by side, the picked one lit (Guy's pick layout=A). */
+.modes {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px var(--w-pad);
+  border-bottom: 1px solid var(--w-line-soft);
+}
+.mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  text-align: left;
+  border: 1px solid var(--w-line-strong);
+  border-radius: 2px;
+  background: var(--w-chip-ground, transparent);
+  color: var(--w-text);
+  cursor: pointer;
+  min-width: 0;
+}
+.mode:hover { border-color: var(--w-frame-hi, var(--w-accent)); }
+.modeOn { border-color: var(--w-accent); background: var(--w-chip-on, color-mix(in srgb, var(--w-accent) 12%, transparent)); }
+.modeName {
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: calc(14px * var(--w-text-scale, 1));
+  color: var(--w-gold);
+}
+.modeOn .modeName { color: var(--w-gold-hi); }
+.modeHint { font-size: calc(11px * var(--w-text-scale, 1)); color: var(--w-dim); line-height: 1.3; }
+.logHead {
+  padding: 10px var(--w-pad) 4px;
+  font-family: FontinSmallCaps, Georgia, serif;
+  font-size: calc(15px * var(--w-text-scale, 1));
+  color: var(--w-gold);
+}
+/* A logged or coming move: name, step labels, old → new, who or when. */
+.logRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(150px * var(--w-text-scale, 1)) calc(150px * var(--w-text-scale, 1)) calc(76px * var(--w-text-scale, 1));
+  align-items: center;
+  column-gap: 8px;
+  min-height: calc(28px * var(--w-text-scale, 1));
+  padding: 0 var(--w-pad);
+  border-bottom: 1px solid var(--w-line-soft);
+  min-width: 0;
+}
+.logPrice { text-align: right; white-space: nowrap; }
+.soonAt { text-align: right; color: var(--w-warn, #e8b46e); white-space: nowrap; }
+.who { text-align: right; color: var(--w-dim); white-space: nowrap; }
+.whoYou { color: var(--w-accent); }
+.keptRow { opacity: 0.8; }
 </style>

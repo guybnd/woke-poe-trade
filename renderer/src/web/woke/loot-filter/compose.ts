@@ -41,7 +41,7 @@ import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
 import type { CurrencyItem, CurrencySettings } from './currency-weights'
 import { holdSteps } from './step-hold'
-import type { PriceReview, ReviewMode, StepHold } from './step-hold'
+import type { PriceReview, ReviewMode, StepHold, StepMove } from './step-hold'
 import type { BaseRow } from './weights'
 import { keepPoe2Conditions } from './game-conditions'
 import { chancingBlocks, chancingShown, retireNeverSinkChancing } from './chancing'
@@ -151,6 +151,9 @@ export interface Composed {
   stepHold: StepHold | null
   // Review mode: the price moves waiting for you, and the ones you kept.
   priceReview: PriceReview[]
+  // Moves the build made by itself, and the ones about to (step-hold.ts).
+  priceMoved: StepMove[]
+  priceSoon: StepMove[]
 }
 
 // One name the game doesn't know in a BaseType list and it refuses the whole
@@ -211,11 +214,15 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   const cur = { ...migrated.currency, items: { ...migrated.currency.items, ...specialCaseEdits(cfg.presets.weights, migrated.currency.items, level) } }
   let stepHold: StepHold | null = null
   let priceReview: PriceReview[] = []
+  let priceMoved: StepMove[] = []
+  let priceSoon: StepMove[] = []
   const sh = cfg.stepHold
   const adjust = sh ? (items: CurrencyItem[], eff: CurrencySettings) => {
     const r = holdSteps(items, eff, stacksFor, sh.hold, sh.league, sh.now, sh.review ?? false, sh.doubt)
     stepHold = r.next
     priceReview = r.review
+    priceMoved = r.moved
+    priceSoon = r.soon
     return r.items
   } : undefined
   const currency = applyCurrency(next, cur, cfg.prices.loot ?? cfg.prices.lookup, cfg.cards, cfg.gems, cfg.own, cfg.clusterPrices, adjust)
@@ -361,7 +368,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
-  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: cfg.lootSig ? lootSigOf(currency?.blocks ?? [], chancing) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview }
+  return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, movesFit, outOfPlace, presetChanges, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), gearBlocks: gear.blocks, gearReplaced: gear.replaced, clusterSig, lootSig: cfg.lootSig ? lootSigOf(currency?.blocks ?? [], chancing) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items ?? [], stepHold, priceReview, priceMoved, priceSoon }
 }
 
 // Each special row's step from its points on the Gear line at this level.

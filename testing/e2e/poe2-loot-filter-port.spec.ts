@@ -24,9 +24,9 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await expect(page.locator('[data-loot-class="lifemana"]')).toHaveCount(1)
   await expect(page.getByRole('tab', { name: /^Gear/ })).toHaveCount(1)
   // Review price moves runs in PoE 2 too, priced in exalts.
-  await page.getByRole('tab', { name: /^Prices/ }).click()
+  await page.getByRole('tab', { name: /^Price updates/ }).click()
   await page.locator('[data-price-review-mode="all"]').click()
-  await expect(page.locator('[data-price-review]')).toContainText('No price moves are waiting')
+  await expect(page.locator('[data-price-review]')).toContainText('Nothing is waiting for you')
   await overlay.snap('poe2 prices tab, review price moves')
   await page.locator('[data-price-review-mode="off"]').click()
   await page.getByRole('tab', { name: /^Loot/ }).click()

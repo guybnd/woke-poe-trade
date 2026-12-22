@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
+import { dayOf } from '@/web/woke/loot-filter/move-log'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
@@ -573,6 +574,57 @@ describe('own filter: Loot steps follow prices into the file', () => {
     await settled()
     await settled()
     expect(where('Orb of Annulment')).not.toBe(before)
+  })
+
+  // The Price updates tab's log (move-log.ts, Guy's picks 2026-12-22).
+  it('logs a move it made by itself, by day, in its own file', async () => {
+    const { store } = await ownOpened(false)
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    await settled()
+    const today = dayOf(Date.now())
+    const day = await store.moveLog.loadDay('Allflame', today)
+    expect(day).toEqual([expect.objectContaining({ n: 'Orb of Annulment', a: 1, b: 8, w: 'auto' })])
+    expect(day[0].t).toBeGreaterThan(day[0].f)
+    expect(store.moveLog.daysOf('Allflame')).toEqual([{ day: today, count: [1, 0, 0] }])
+    expect(host.docs.get(`loot-filter/move-log-${today}`)).toEqual({ Allflame: [expect.objectContaining({ n: 'Orb of Annulment' })] })
+    // The same price again moves nothing more.
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    expect(await store.moveLog.loadDay('Allflame', today)).toHaveLength(1)
+  })
+
+  it('logs your Keep and your Apply, not Let it move', async () => {
+    const { store } = await ownOpened(true)
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    store.answerPrices(store.priceReview.value, 'keep')
+    await settled()
+    store.answerPrices(store.priceReview.value, 'unkeep')
+    await settled()
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    const today = dayOf(Date.now())
+    const day = await store.moveLog.loadDay('Allflame', today)
+    // Newest first, and the Apply isn't logged a second time as a move by itself.
+    expect(day.map(m => m.w)).toEqual(['you', 'kept'])
+    expect(day[0]).toEqual(expect.objectContaining({ n: 'Orb of Annulment', a: 1, b: 500 }))
+    expect(store.moveLog.daysOf('Allflame')).toEqual([{ day: today, count: [1, 0, 1] }])
+  })
+
+  it('Undo takes the answer back out of the log', async () => {
+    const { store } = await ownOpened(true)
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    store.answerPrices(store.priceReview.value, 'keep')
+    await settled()
+    const today = dayOf(Date.now())
+    expect((await store.moveLog.loadDay('Allflame', today)).map(m => m.w)).toEqual(['kept'])
+    store.undoPrices()
+    await settled()
+    expect(await store.moveLog.loadDay('Allflame', today)).toEqual([])
+    expect(store.moveLog.daysOf('Allflame')).toEqual([])
   })
 
   it('Undo puts your last answer back, and Tomorrow takes it off the count', async () => {

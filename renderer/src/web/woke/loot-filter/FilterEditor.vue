@@ -584,7 +584,7 @@ const tabOptions = computed(() => [
   { value: 'weights', label: 'Gear', title: isPoe2Loot() ? 'Rare gear, charms and flasks by a score you tune, and base ranks' : 'Rare gear, flasks and tinctures by a score you tune, base ranks and special gear' },
   { value: 'style', label: 'Style', title: 'The look and sound of the whole filter' },
   ...(ours.value
-    ? [{ value: 'prices', label: 'Prices', count: props.store.reviewCount.value || undefined, title: 'Review price moves: see what the market moved and Apply or Keep it' }]
+    ? [{ value: 'prices', label: 'Price updates', count: props.store.reviewCount.value || undefined, title: 'How your filter follows poe.ninja prices: by itself or asking you first, and what moved each day' }]
     : [
         { value: 'rules', label: 'Rules', title: 'This filter file\'s own rules' },
         { value: 'gear', label: 'Drop tiers', count: props.config.presets.gear.on ? '✓' : undefined, title: 'Which magic and rare gear shows, by rank, rarity and drop tier' },

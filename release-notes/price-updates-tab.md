@@ -1,0 +1,1 @@
+- Loot filter: the Prices tab is now Price updates. It says how your filter follows poe.ninja (Automatic, Ask about drops, Ask about every move), lists what moves next under Moving soon, and keeps a log of every price move by day (by itself, applied or kept), in both games. A day loads only when you open it.

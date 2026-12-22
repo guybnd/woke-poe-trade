@@ -54,7 +54,9 @@ import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
 import { answerReview, lastUndo, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
-import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold } from './step-hold'
+import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold, StepMove } from './step-hold'
+import { useMoveLog } from './move-log'
+import type { LoggedMove } from './move-log'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
@@ -434,6 +436,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // what you kept, as the last build of the written filter found them.
   const priceReview = shallowRef<PriceReview[]>([])
   const reviewCount = computed(() => cfg().presets.currency.review ? priceReview.value.filter(m => !m.kept && m.snoozed == null).length : 0)
+  // What moves next by itself, as the last build of the written filter found
+  // it, and the log of what moved (move-log.ts, Guy's picks 2026-12-22).
+  const priceSoon = shallowRef<StepMove[]>([])
+  const moveLog = useMoveLog(() => gameCollection('loot-filter'), hostRequest as unknown as (op: string, args: Record<string, unknown>) => Promise<unknown>)
+  const logged = (m: Pick<StepMove, 'key' | 'name' | 'cat' | 'from' | 'to' | 'ref' | 'live'>, w: LoggedMove['w'], at: number): LoggedMove =>
+    ({ k: m.key, n: m.name, c: m.cat, f: m.from, t: m.to, a: m.ref, b: m.live, w, at })
+  // What each answer put in the log, for its Undo.
+  const undoLogs = new WeakMap<ReviewUndo, LoggedMove[]>()
   // Your answers, newest last, for Undo on the Prices tab.
   const priceUndo = shallowRef<ReviewUndo[]>([])
   // Apply, Keep, Let it move or Ask me later. The filter then follows like
@@ -441,6 +451,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function answerPrices (moves: ReadonlyArray<Pick<PriceReview, 'key' | 'live'>>, how: ReviewAnswer) {
     if (!stepHold.value || !moves.length) return
     priceUndo.value = [...priceUndo.value.filter(u => u.league === stepHold.value!.league).slice(-19), reviewUndo(stepHold.value, moves.map(m => m.key))]
+    // Apply and Keep go in the log; Ask me later and Let it move don't.
+    // Undo takes them back out.
+    if (how === 'apply' || how === 'keep') {
+      const rows = new Map(priceReview.value.map(r => [r.key, r]))
+      const now = Date.now()
+      const list = moves.flatMap(m => { const r = rows.get(m.key); return r ? [logged({ ...r, live: m.live }, how === 'apply' ? 'you' : 'kept', now)] : [] })
+      undoLogs.set(priceUndo.value[priceUndo.value.length - 1], list)
+      void moveLog.append(stepHold.value.league, list)
+    }
     saveStepHold(answerReview(stepHold.value, moves, how))
     if (baseText.value != null) rebuild()
   }
@@ -451,6 +470,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (at < 0 || !stepHold.value) return
     const last = priceUndo.value[at]
     priceUndo.value = priceUndo.value.filter((_, i) => i !== at)
+    const logs = undoLogs.get(last)
+    if (logs) { undoLogs.delete(last); void moveLog.remove(last.league, logs) }
     saveStepHold(undoReview(stepHold.value, last))
     if (baseText.value != null) rebuild()
   }
@@ -506,8 +527,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       lootSig: opts.save === true
     })
     if (opts.save) {
+      // Logged before the hold is saved: the next build no longer sees them as moves.
+      if (c.stepHold && c.priceMoved.length) moveLog.append(c.stepHold.league, c.priceMoved.map(m => logged(m, 'auto', m.at)))
       saveStepHold(c.stepHold)
       priceReview.value = c.priceReview
+      priceSoon.value = c.priceSoon
       // Built with sticky steps (and review) and our own lists in: a file the
       // Loot tab may write by itself. Before that, startup or a league switch.
       lootReady.value = holdOn && (cfg().ownBase !== true || ownTables.value != null)
@@ -1668,6 +1692,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     applyPrices,
     stepHold,
     priceReview,
+    priceSoon,
+    moveLog,
     reviewCount,
     answerPrices,
     priceUndo,
