@@ -3,6 +3,8 @@
 // rares of the same base would bury a valuable white's price.
 import type { FilterOrGroup, ItemFilters, StatFilter } from './interfaces'
 import { ModifierType } from '@/parser/modifiers'
+import { MAGIC_ONLY_OR_UNIQUE_ITEM } from '@/parser/meta'
+import type { ParsedItem } from '@/parser'
 
 type ParsedModifier = StatFilter['sources'][number]['modifier']
 
@@ -14,6 +16,15 @@ export const RARITY_STEPS: Array<{ value: RarityStep, label: string, what: strin
   { value: 'magic', label: 'Magic', what: 'magic items only' },
   { value: 'rare', label: 'Rare', what: 'rare items only' }
 ]
+
+type Step = typeof RARITY_STEPS[number]
+const NO_RARE = RARITY_STEPS.filter(step => step.value !== 'rare')
+
+// The steps an item's chip offers: flasks, charms, relics and tinctures are
+// never rare, so their chip skips Rare.
+export function rarityStepsFor (item: Pick<ParsedItem, 'category'>): Step[] {
+  return item.category && MAGIC_ONLY_OR_UNIQUE_ITEM.has(item.category) ? NO_RARE : RARITY_STEPS
+}
 
 // The chip's orb shows the step (Guy, 21 Dec): Chaos for Any, Scouring for Normal,
 // Alteration for Magic, Alchemy for Rare. PoE 2 has no Scouring or Alteration:
@@ -35,9 +46,13 @@ export function rarityStep (rarity: NonNullable<ItemFilters['rarity']>): RarityS
   return (rarity.value === 'normal' || rarity.value === 'magic' || rarity.value === 'rare') ? rarity.value : 'nonunique'
 }
 
-export function nextRarity (rarity: NonNullable<ItemFilters['rarity']>) {
-  const at = RARITY_STEPS.findIndex(step => step.value === rarityStep(rarity))
-  rarity.value = RARITY_STEPS[(at + 1) % RARITY_STEPS.length].value
+export function nextRarityStep (from: RarityStep, steps: Step[] = RARITY_STEPS): RarityStep {
+  const at = steps.findIndex(step => step.value === from)
+  return steps[(at + 1) % steps.length].value
+}
+
+export function nextRarity (rarity: NonNullable<ItemFilters['rarity']>, steps: Step[] = RARITY_STEPS) {
+  rarity.value = nextRarityStep(rarityStep(rarity), steps)
   rarity.disabled = false
 }
 

@@ -1,0 +1,1 @@
+- Price check: the rarity chip (Any, Normal, Magic, Rare) now shows on tablets, waystones, maps, flasks, charms, relics, tinctures and heist items, not only gear and jewels. A white tablet opens on Normal and a magic one on Magic, so each is priced against its own kind. Flasks, charms, relics and tinctures skip Rare, since they are never rare.

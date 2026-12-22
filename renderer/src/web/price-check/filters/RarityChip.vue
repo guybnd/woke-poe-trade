@@ -1,5 +1,6 @@
 <template>
   <!-- woke: gear steps its rarity: Any, Normal (white bases), Magic (bases to craft or recombine), Rare.
+       Maps, waystones, tablets, flasks, charms and relics step the same way (no Rare where none exist).
        Every label stays in the grid cell, so the chip keeps its width under the mouse.
        On a magic or rare item, Normal prices its base as a white (white-route.ts, Guy's pick C1). -->
   <button type="button" data-rarity-chip data-caption="Rarity" data-goto-spot="rarity-chip"
@@ -8,7 +9,7 @@
     @click="step">
     <w-icon :item="icon" size="sm" title="" />
     <span class="filter-name-corrupted-labels">
-      <span v-for="step of RARITY_STEPS" :key="step.value"
+      <span v-for="step of steps" :key="step.value"
         :class="{ shown: step.value === now }">{{ step.label }}</span>
     </span>
   </button>
@@ -18,9 +19,10 @@
 import { computed } from 'vue'
 import { WIcon } from '@/web/woke/ui'
 import type { FilterOrGroup, ItemFilters } from './interfaces'
-import { RARITY_STEPS, rarityStep, rarityStepIcon, magicAffixClash, normalModClash } from './rarity-chip'
+import { rarityStepsFor, rarityStep, rarityStepIcon, magicAffixClash, normalModClash } from './rarity-chip'
 import { stepRarityChip } from '@/web/woke/price-insight/white-route'
 import { ItemRarity, type ParsedItem } from '@/parser'
+import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import { isPoe2Data } from '@/assets/data'
 
 const props = defineProps<{
@@ -34,17 +36,25 @@ function step () {
   stepRarityChip(props.item, props.filters, props.stats ?? [])
 }
 
+const steps = computed(() => rarityStepsFor(props.item))
 const now = computed(() => rarityStep(props.rarity))
 const icon = computed(() => rarityStepIcon(now.value, isPoe2Data()))
 const clash = computed(() => now.value === 'magic' ? magicAffixClash(props.stats) : now.value === 'normal' ? normalModClash(props.stats) : null)
 const title = computed(() => {
-  const step = RARITY_STEPS.find(s => s.value === now.value)!
-  // PoE 2 has no Recombinator: magic bases are for crafting.
-  const magic = isPoe2Data() ? 'bases to craft' : 'bases to craft or recombine'
-  // On a magic or rare item, Normal prices this base as a white.
-  const normal = props.item.rarity === ItemRarity.Normal ? 'white bases' : 'this base as a white: mods off, item level and influence on'
-  const base = `Rarity filter: searching ${step.what}. Click to change: Any, Normal (${normal}), Magic (${magic}), Rare.`
-  return clash.value ? `${clash.value} ${base}` : base
+  const step = steps.value.find(s => s.value === now.value) ?? steps.value[0]
+  const pick = steps.value.map(s => s.label).join(', ')
+  const base = `Rarity filter: searching ${step.what}. Click to change: `
+  let text: string
+  if (isValuableBasetype(props.item)) {
+    // PoE 2 has no Recombinator: magic bases are for crafting.
+    const magic = isPoe2Data() ? 'bases to craft' : 'bases to craft or recombine'
+    // On a magic or rare item, Normal prices this base as a white.
+    const normal = props.item.rarity === ItemRarity.Normal ? 'white bases' : 'this base as a white: mods off, item level and influence on'
+    text = `${base}Any, Normal (${normal}), Magic (${magic}), Rare.`
+  } else {
+    text = `${base}${pick}.`
+  }
+  return clash.value ? `${clash.value} ${text}` : text
 })
 </script>
 
