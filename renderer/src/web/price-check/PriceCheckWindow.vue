@@ -90,7 +90,7 @@
         'flex-row': clickPosition === 'stash',
         'flex-row-reverse': clickPosition === 'inventory'
       }">
-        <div v-if="item?.isOk()" ref="sideEl" class="layout-column">
+        <div v-if="item?.isOk()" class="layout-column" :class="$style.dragSide">
           <related-items class="pointer-events-auto"
             :item="item.value" :click-position="clickPosition" @check="checkRelated" />
           <beast-altar v-if="isBeast" :item="item.value" @check="checkRelated" />
@@ -242,7 +242,6 @@ export default defineComponent({
 
     // woke: the window shows in one piece once its parts have drawn (one-piece.ts, pick B).
     const pieceEl = shallowRef<HTMLElement | null>(null)
-    const sideEl = shallowRef<HTMLElement | null>(null)
     const { settling, start: settleThenShow, cancel: stopSettling } = useOnePiece(pieceEl)
 
     MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
@@ -584,9 +583,10 @@ export default defineComponent({
       // that kept the window from reaching the screen edges in game (Guy, 22 Dec).
       // The cards' column and the circle on the checked item sit under UI size
       // zoom, which scales their shift, so theirs is divided by it. The circle
-      // is moved back the other way: it stays on the item.
-      const side = sideEl.value
-      const circle = el.querySelector<HTMLElement>('[data-check-circle]')
+      // is moved back the other way: it stays on the item. Both read the shift
+      // from variables on the check, so a card or circle drawn again mid-drag
+      // (the circle comes and goes with the overlay's focus) keeps it.
+      const piece = pieceEl.value
       const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
@@ -607,8 +607,8 @@ export default defineComponent({
         const tx = moved.x / 100 * screen.w - rect.left
         const ty = moved.y / 100 * screen.h - rect.top
         el!.style.translate = `${tx}px ${ty}px`
-        if (side) side.style.translate = `${tx / zoom}px ${ty / zoom}px`
-        if (circle) circle.style.translate = `${-tx / zoom}px ${-ty / zoom}px`
+        piece?.style.setProperty('--w-drag-side', `${tx / zoom}px ${ty / zoom}px`)
+        piece?.style.setProperty('--w-drag-back', `${-tx / zoom}px ${-ty / zoom}px`)
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -621,7 +621,9 @@ export default defineComponent({
         place()
         props.config.wokeWindow = moved
         // The new spot is drawn on the same frame the shift goes.
-        for (const m of [el, side, circle]) m?.style.removeProperty('translate')
+        el.style.removeProperty('translate')
+        piece?.style.removeProperty('--w-drag-side')
+        piece?.style.removeProperty('--w-drag-back')
         swallowNextClick()
       })
     }
@@ -743,7 +745,6 @@ export default defineComponent({
 
     return {
       pieceEl,
-      sideEl,
       settling,
       buildError,
       craftText,
@@ -801,6 +802,8 @@ export default defineComponent({
 .movable :global([data-price-title-text]) { cursor: move; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
+/* Mid-drag shift of the side cards (startMove). */
+.dragSide { translate: var(--w-drag-side, none); }
 .pin { opacity: .6; }
 .pin:hover { opacity: 1; }
 .pin[data-on] { opacity: 1; color: var(--w-accent, #e3b75f); }
