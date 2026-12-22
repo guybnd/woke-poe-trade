@@ -100,14 +100,13 @@
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
-      <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
-        :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
-      <!-- woke (Guy, Dec 22): level requirement, searched as at most this. -->
-      <span v-if="filters.requiredLevel" data-goto-spot="req-level"
-        title="Level requirement: finds items that need this level or lower, so a character of this level can wear them"><filter-btn-numeric v-if="!filters.requiredLevel.disabled" :chip="poe"
-        :limit="NUMERIC_LIMITS.requiredLevel" :filter="filters.requiredLevel" name="Req ≤" /><!-- Off: one plain button, not the
-        number chip's dozen listeners on every rare (perf budget); a click turns it on. --><button v-else type="button"
-        class="filter-name-corrupted" data-req-level-off @click="filters.requiredLevel.disabled = false">Req ≤ {{ filters.requiredLevel.value }}</button></span>
+      <!-- woke (Guy, Dec 22): one level chip. Click the label turns it on or off, as every chip;
+           right-click switches what it filters: item level (at least) or level requirement (at most). -->
+      <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
+        :title="levelTitle" :data-tip-keys="levelSwaps ? 'Right-click' : undefined"
+        @contextmenu="swapLevel"><filter-btn-numeric :key="levelKind" :chip="poe"
+        :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
+        :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : t('trade_result.item_level')" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
         :filter="filters.stackSize" :name="t('item.stock')" />
       <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
@@ -141,6 +140,9 @@ import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
+
+// The level chip's side picked last (FilterName's swapLevel), for the overlay's run.
+let lastLevelKind: 'ilvl' | 'req' = 'ilvl'
 
 export default defineComponent({
   name: 'FilterName',
@@ -261,6 +263,42 @@ export default defineComponent({
       { search: 'not-corrupted', label: 'Not' }
     ]
     // Any linked item: right-click Links shows its colour tiles, off; again hides them unless one is on.
+    // The level chip: item level or level requirement, one at a time. The side
+    // picked last stays for the next item while the overlay runs.
+    const levelPick = ref<'ilvl' | 'req'>(lastLevelKind)
+    const levelKind = computed<'ilvl' | 'req'>(() => {
+      const { itemLevel, requiredLevel } = props.filters
+      if (itemLevel && requiredLevel) {
+        // A chip that starts on (Base item, veiled) shows, whichever side was last.
+        if (!itemLevel.disabled) return 'ilvl'
+        if (!requiredLevel.disabled) return 'req'
+        return levelPick.value
+      }
+      return requiredLevel ? 'req' : 'ilvl'
+    })
+    const levelFilter = computed(() => levelKind.value === 'req' ? props.filters.requiredLevel : props.filters.itemLevel)
+    const levelSwaps = computed(() => Boolean(props.filters.itemLevel && props.filters.requiredLevel))
+    const levelTitle = computed(() => {
+      const now = levelKind.value === 'req'
+        ? 'Level requirement: items that need this level or lower.'
+        : 'Item level: items of this level or higher.'
+      if (!levelSwaps.value) return now
+      return `${now}\nRight-click: filter by ${levelKind.value === 'req' ? 'item level' : 'level requirement'} instead.`
+    })
+    function swapLevel (e: MouseEvent) {
+      const { itemLevel, requiredLevel } = props.filters
+      if (!itemLevel || !requiredLevel) return
+      e.preventDefault()
+      e.stopPropagation()
+      const next = levelKind.value === 'req' ? 'ilvl' : 'req'
+      const from = next === 'ilvl' ? requiredLevel : itemLevel
+      const to = next === 'ilvl' ? itemLevel : requiredLevel
+      // The chip keeps its on or off: on, it now filters the other way.
+      to.disabled = from.disabled
+      from.disabled = true
+      levelPick.value = lastLevelKind = next
+    }
+
     function toggleColourTiles (e: MouseEvent) {
       // Anywhere on the tile, the number too: copy / paste of a link count isn't worth a dead spot.
       e.preventDefault()
@@ -335,6 +373,11 @@ export default defineComponent({
       titleRarity,
       SOCKET_COLOURS,
       toggleColourTiles,
+      levelKind,
+      levelFilter,
+      levelSwaps,
+      levelTitle,
+      swapLevel,
       clusterSize,
       NUMERIC_LIMITS,
       label,
