@@ -64,6 +64,8 @@ test('the palette drags by its search bar and keeps the spot', async ({ overlay 
   const panel = palette.locator('[data-w-panel]')
   const box = palette.getByRole('textbox', { name: 'Search', exact: true })
   await expect(box).toBeVisible()
+  // Measured once it has risen into place (it opens with a short rise).
+  await overlay.motionDone()
   const before = (await panel.boundingBox())!
   // The bar's own edge, left of the magnifier: not the input or a button.
   const bar = (await palette.locator('[data-search-palette] [data-widget-drag]').boundingBox())!
@@ -72,6 +74,7 @@ test('the palette drags by its search bar and keeps the spot', async ({ overlay 
   await page.mouse.down()
   await page.mouse.move(bar.x + 4 - 300, bar.y + bar.height / 2 + 150, { steps: 8 })
   await page.mouse.up()
+  await overlay.motionDone()
   const after = (await panel.boundingBox())!
   expect(Math.abs(after.x - (before.x - 300))).toBeLessThan(12)
   expect(Math.abs(after.y - (before.y + 150))).toBeLessThan(12)
@@ -82,6 +85,7 @@ test('the palette drags by its search bar and keeps the spot', async ({ overlay 
   await expect(panel).toBeHidden()
   await overlay.pressHotkey(SEARCH_KEY)
   await expect(panel).toBeVisible()
+  await overlay.motionDone()
   const again = (await panel.boundingBox())!
   expect(Math.abs(again.x - after.x)).toBeLessThan(4)
   expect(Math.abs(again.y - after.y)).toBeLessThan(4)
