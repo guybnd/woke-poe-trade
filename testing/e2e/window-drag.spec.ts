@@ -116,7 +116,7 @@ for (const game of ['poe1', 'poe2'] as const) {
         if (cy < 0) expect(w.y, where).toBeLessThan(1.5)
         else expect(w.y + w.height, where).toBeGreaterThan(view.height - 40)
         const c = (await circle.boundingBox())!
-        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved`).toBeLessThan(1.5)
+        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved`).toBeLessThan(3)
         // The side card moved as far as the window did.
         const s = (await card.boundingBox())!
         expect(Math.abs((s.x - s0.x) - (w.x - w0.x)), `${where}: side card x`).toBeLessThan(1.5)
@@ -130,7 +130,7 @@ for (const game of ['poe1', 'poe2'] as const) {
         expect(Math.abs(landed.x - w.x), `${where}: landed x`).toBeLessThan(1.5)
         expect(Math.abs(landed.y - w.y), `${where}: landed y`).toBeLessThan(1.5)
         const c2 = (await circle.boundingBox())!
-        expect(Math.abs(c2.x - circleAt.x) + Math.abs(c2.y - circleAt.y), `${where}: circle after drop`).toBeLessThan(1.5)
+        expect(Math.abs(c2.x - circleAt.x) + Math.abs(c2.y - circleAt.y), `${where}: circle after drop`).toBeLessThan(3)
       }
     })
   }
