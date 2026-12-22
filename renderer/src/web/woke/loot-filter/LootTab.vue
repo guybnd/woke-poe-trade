@@ -59,7 +59,7 @@ import PresetsTab from './PresetsTab.vue'
 import ChancingTab from './ChancingTab.vue'
 import OwnRulesPage from './OwnRulesPage.vue'
 import AlwaysOnPage from './AlwaysOnPage.vue'
-import { alwaysLists, mineCount } from './always-on'
+import { alwaysOf, mineCount } from './always-on'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
@@ -177,7 +177,7 @@ function stateOf (id: ClassId): string {
 }
 
 // The Always on row's count: what you set yourself there.
-const mine = computed(() => mineCount(alwaysLists(props.config.presets.currency, props.store.currencyItems.value)))
+const mine = computed(() => mineCount(alwaysOf(props.store, props.config).value))
 const sel = ref<ClassId>('currency')
 provide('lootOpenAlways', () => { sel.value = 'always'; focusItem.value = null })
 const focusItem = ref<string | null>(null)

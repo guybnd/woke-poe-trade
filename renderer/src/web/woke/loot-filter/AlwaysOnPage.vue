@@ -70,7 +70,7 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { LootKind } from './currency-weights'
 import { CSTEP_NAMES } from './currency-settings'
-import { alwaysCount, alwaysLists, byPage, isSection, isStepRow, mineIn, resetAlways, setItemStep, setSectionMode } from './always-on'
+import { alwaysCount, alwaysOf, byPage, isSection, isStepRow, mineIn, resetAlways, setItemStep, setSectionMode } from './always-on'
 import type { AlwaysReason, AlwaysRow } from './always-on'
 
 const props = defineProps<{
@@ -101,7 +101,7 @@ const REASON: Record<AlwaysReason, { icon: string, word: string }> = {
 // An item row's step choices: Hidden to Tink, each in its step's colour.
 const STEP_OPTIONS = CSTEP_NAMES.map((label, i) => ({ value: String(i), label, dot: STEP_CSS[i], ...(i === 0 ? { icon: 'fas fa-eye-slash', hollow: true } : {}) }))
 const c = computed(() => props.config.presets.currency)
-const lists = computed(() => alwaysLists(c.value, props.store.currencyItems.value))
+const lists = computed(() => alwaysOf(props.store, props.config).value)
 const tab = ref<'shown' | 'hidden'>('shown')
 const only = ref(false)
 const query = ref('')

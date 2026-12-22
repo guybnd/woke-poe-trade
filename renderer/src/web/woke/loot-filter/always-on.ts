@@ -3,6 +3,8 @@
 // show (a step, a Collecting star or a supply stack set by hand, a floor
 // like 6-links at Big), and on its second tab what's hidden by hand.
 // Shown by page with a reason icon per row (Guy's tidy-up C, 2026-11-30).
+import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
 import { ALL_CATEGORIES, CSTEP_NAMES, kindOf, sectionMode } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, LootKind } from './currency-weights'
 
@@ -110,6 +112,19 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
     shown: groups([['sections', 'Sections set Always', sections('always')], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
     hidden: groups([['sections', 'Sections set Hide', sections('off')], ['own', 'Rows you hid', hid]])
   }
+}
+
+// The lists for a store's settings, worked out once for the places that count
+// them as the Loot tab opens (the rail, the page, the Strictness slider).
+type Lists = ReturnType<typeof alwaysLists>
+interface AlwaysConfig { presets: { currency: CurrencySettings } }
+const kept = new WeakMap<object, { config: AlwaysConfig, lists: ComputedRef<Lists> }>()
+export function alwaysOf (store: { currencyItems: { value: readonly CurrencyItem[] } }, config: AlwaysConfig): ComputedRef<Lists> {
+  const last = kept.get(store)
+  if (last?.config === config) return last.lists
+  const lists = computed(() => alwaysLists(config.presets.currency, store.currencyItems.value))
+  kept.set(store, { config, lists })
+  return lists
 }
 
 // The rail's page order, for the page's groups.

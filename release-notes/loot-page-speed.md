@@ -1,0 +1,1 @@
+- Loot filter editor: the Loot page opens quicker. It keeps its item list between visits instead of working out every row again each time you switch to it, in PoE 1 and PoE 2.

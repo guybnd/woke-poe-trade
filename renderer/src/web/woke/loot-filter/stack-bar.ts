@@ -31,7 +31,12 @@ export function segWidths (segs: readonly StackSeg[]): number[] {
   return segs.map(s => len(s) / sum * 100)
 }
 
-const range = (s: StackSeg) => s.from === s.to ? `${s.from}` : `${s.from}–${s.to.toLocaleString()}`
+// A pile count as toLocaleString writes it. One formatter for all: the Loot
+// page writes a thousand of these each time it opens.
+const COUNT = new Intl.NumberFormat()
+export const grouped = (n: number) => COUNT.format(n)
+
+const range = (s: StackSeg) => s.from === s.to ? `${s.from}` : `${s.from}–${grouped(s.to)}`
 // `under`: what a pile under the min price does ('hidden', or 'Faint' while
 // Faint is on); `why` replaces it when a rule hides every pile (an Off).
 export function segText (s: StackSeg, names: readonly string[], under = 'hidden', why = ''): string {

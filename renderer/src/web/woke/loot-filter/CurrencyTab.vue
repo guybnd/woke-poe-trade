@@ -196,7 +196,7 @@
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
               <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
               <span v-if="r.note" :class="$style.stackNote">{{ r.note }}</span>
-              <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ Math.floor(r.it.full).toLocaleString() }}</span>
+              <span v-else-if="r.it.full >= 2" :class="$style.stackNote">1–{{ grouped(Math.floor(r.it.full)) }}</span>
             </span>
             <span v-else :class="$style.pills">
               <span v-for="p in r.pills" :key="p.text" :class="$style.pill" :style="{ background: STEP_CSS[p.step], color: p.step >= 3 ? '#140f08' : '#efe4cc' }">{{ p.text }}</span>
@@ -246,7 +246,6 @@ import { closeOnHide } from './close-on-hide'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
 import CurrencyPile from './CurrencyPile.vue'
 import { lootTipRef } from './base-tip'
-import { clusterPricesFor } from './cluster-ninja'
 import MapsPile from './MapsPile.vue'
 import { jewelPile } from './jewel-pile'
 import { leaguePile } from './league-pile'
@@ -269,20 +268,20 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
 import { MAP_STYLES, PALETTES } from './currency-weights'
-import { heldTitle, withHold } from './step-hold'
-import { cycleEdit, pinEdit, pinnable, pinnedOf, rowState, withoutOff } from './row-pin'
+import { heldTitle } from './step-hold'
+import { cycleEdit, pinEdit } from './row-pin'
 import type { RowState } from './row-pin'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
-import { segText, segWidths, stackSegs } from './stack-bar'
-import { alwaysLists } from './always-on'
+import { alwaysOf } from './always-on'
+import { lootPage } from './loot-page'
+import type { LootRow as Row } from './loot-page'
+import { grouped, segText } from './stack-bar'
 import { tuning } from './tuning'
-import { rulerSmallMult, stepDown, withEdit, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, CURRENCY_TYPE, LINE_MAX, LINE_MIN, catMult, currencyItems, defaultCurrency, offSteps, pileSteps, stacksFor, stepOfPile, levelOf, strictMult, scaled, faintLook, faintOn, forcedHidden, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
+import { rulerSmallMult, stepDown, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, LINE_MAX, LINE_MIN, catMult, defaultCurrency, levelOf, strictMult, scaled, faintLook, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
-import { cardFacts, loadCardFacts } from './card-facts'
-import { loadOwnTables, ownTables } from './own-lists'
-import { gemBand, gemLinesOf } from './gem-classes'
+import { gemBand } from './gem-classes'
 // Normal maps' Show it help (kept in this file: help-format reads it here).
 const NORMAL_MAP_HELP = `Normal maps' Show it:
 - **From tier**: the tier slider decides (Loot › Maps).
@@ -330,7 +329,7 @@ const c = computed(() => props.config.presets.currency)
 const showExceptional = computed(() => props.kind === 'uniques' && isPoe2Loot())
 // Pages and sections whose steps or ruler win over All loot (Guy's K2): said
 // on the All loot line, a click opens Always on.
-const ownAll = computed(() => alwaysLists(c.value, props.store.currencyItems.value).shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
+const ownAll = computed(() => alwaysOf(props.store, props.config).value.shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 const STEP_CSS = LOOT_STEP_CSS
 
@@ -361,21 +360,14 @@ function setShown (i: number, shown: number) {
   c.value.from = from
 }
 
-// The items as the filter lists them, with prices before any of yours; while
-// off, read from the filter as it is.
-const baseItems = computed<CurrencyItem[]>(() => {
-  const doc = props.store.doc.value
-  const lookup = props.store.prices.lootLookup.value
-  if (!doc || !lookup) return []
-  if (props.kind === 'cards') loadCardFacts()
-  loadOwnTables()
-  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.kind === 'gems' ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, props.kind === 'jewels' ? clusterPricesFor(props.store.prices.currentLeague.value) : null), props.store.stepHold.value, props.store.prices.doubt).filter(it => props.onlyCat ? it.cat === props.onlyCat : kindOf(it.cat) === props.kind)
-})
+// The page's items, with prices before any of yours, and rows (kept between visits).
+const page = computed(() => lootPage(props.store, props.config, props.kind, props.onlyCat))
+const baseItems = computed(() => page.value.base.value)
 // The row editor is the Alt+F card's body (lazy, like the card).
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
 const baseByName = computed(() => new Map(baseItems.value.map(i => [i.name, i])))
 // With your own prices on top.
-const items = computed<CurrencyItem[]>(() => baseItems.value.map(it => withEdit(it, c.value.items[it.name])))
+const items = computed(() => page.value.items.value)
 // Pages whose ground drops real items of every kind (a row name isn't a label).
 const PILES: Partial<Record<LootKind, { pile?: (seed: number) => MapDrop[], hint?: string }>> = {
   maps: {},
@@ -412,55 +404,12 @@ function setCatMode (cat: string, v: string) {
   c.value.catMode = next
 }
 // Faint (Guy's T1): on below a Strictness you choose.
-const faintActive = computed(() => faintOn(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
+const faintActive = computed(() => page.value.faintActive.value)
 const faintSample = computed(() => faintLook(catColour(sampleCat.value, c.value).rgb))
 
-interface Pill { step: CStep, text: string }
-function pillsOf (stacks: Array<number | null>, edit: ItemEdit | undefined, it: CurrencyItem, off: number[]): Pill[] {
-  const under = forcedHidden(it, c.value) || !faintActive.value ? 'Hidden' : 'Faint'
-  if (stacks.every(k => k == null)) return [{ step: 0, text: edit?.step === 0 ? 'Hidden, set by you' : sectionMode(c.value, it.cat) === 'off' && under === 'Hidden' ? 'Hidden, section off' : `${under} at any stack` }]
-  if (edit?.step != null) return [{ step: edit.step, text: `${CSTEP_NAMES[edit.step]} at any stack, set by you` }]
-  const fx = fixedOf(it, edit, sectionMode(c.value, it.cat))
-  if (fx != null) return [{ step: fx, text: CSTEP_NAMES[fx] }]
-  const out: Pill[] = []
-  if (stacks[0] != null && stacks[0] > 1) out.push({ step: 0, text: stacks[0] === 2 ? `${under} at 1` : `${under} 1–${stacks[0] - 1}` })
-  stacks.forEach((k, i) => {
-    if (k == null) return
-    const next = stacks.slice(i + 1).find(v => v != null)
-    if (next === k) return
-    const from = k === 1 ? 'any' : `${k.toLocaleString()}+`
-    // A step turned off: those piles hide.
-    if (off.includes(i + 1)) out.push({ step: 0, text: `Hidden ${from} (${CSTEP_NAMES[i + 1]} off)` })
-    else out.push({ step: (i + 1) as CStep, text: `${CSTEP_NAMES[i + 1]} ${from}` })
-  })
-  return out
-}
-
-const rows = computed(() => items.value
-  .map(it => {
-    const stacks = stacksFor(it, eff.value)
-    const edit = c.value.items[it.name]
-    const off = offSteps(it, eff.value)
-    const pills = pillsOf(stacks, edit, it, off)
-    // The stack bar (Guy's C3): gold keeps its size chips; a step or Off set
-    // by hand keeps its words beside the bar.
-    const segs = it.type === 'gold' ? null : stackSegs(stacks, off, it.full)
-    // Words beside the bar when a rule, not the price, decides: a step or
-    // Off set by hand, a section off, a row's set step (jewels, special gear).
-    const ruled = stacks.every(k => k == null) && /set by you|section off/.test(pills[0]?.text ?? '')
-    const hand = edit?.step != null || ruled || fixedOf(it, edit, sectionMode(c.value, it.cat)) != null
-    const faint = faintActive.value && !forcedHidden(it, c.value)
-    const shows = pileSteps(stacks, off).some(([, , hidden]) => !hidden)
-    return { it, one: stepOfPile(stacks, 1, off), shows, never: !shows && !faint && !pinnedOf(edit), pinned: pinnedOf(edit), state: rowState(edit), onlyPin: pinnedOf(edit) && Object.keys(edit ?? {}).length === 1, pinnable: pinnable(edit, { gold: it.type === 'gold', fixed: fixedOf(it, withoutOff(edit), sectionMode(c.value, it.cat)) != null }), under: faint ? 'Faint' : 'hidden', why: ruled ? pills[0].text : '', pills, segs, widths: segs ? segWidths(segs) : null, note: hand ? pills[0].text : '', edited: edit != null, bias: biasText(edit?.mult) }
-  })
-  .sort((x, y) => y.it.chaos - x.it.chaos || x.it.name.localeCompare(y.it.name)))
+const rows = computed(() => page.value.rows.value)
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
 const editedCount = computed(() => rows.value.filter(r => r.edited).length)
-// An item's own Price bias as the Alt+F card words it ("+25%"), or ''.
-function biasText (m: number | undefined) {
-  const p = m == null ? 100 : Math.round(m * 100)
-  return p === 100 ? '' : `${p}%`
-}
 
 // On the Loot tab the editor's toolbar search filters this page (Guy's pick
 // A, WOKEPOET-1093); elsewhere (Equipment's Special gear) the page keeps its own box.
@@ -492,7 +441,6 @@ const groups = computed(() => CATS.value.map(cat => {
   return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs, steps: stepsOf(all), sample: normalSample(all) }
 }).filter(g => g.rows.length))
 
-type Row = (typeof rows.value)[number]
 // Guy's D1 (2026-11-30): rows run priciest first, so a line goes above the
 // first row where one of an item no longer reaches a step, with that step and
 // the price it starts at. Rows a rule decides (a step by hand, a set step)
@@ -626,7 +574,7 @@ const mult = computed(() => startCapped(props.store.liveCurrency.value, props.st
 const slotWeightText = (it: CurrencyItem) => { const w = slotWeight(it); return Number.isInteger(w) ? String(w) : w.toFixed(1) }
 const stepDiv = (i: number) => c.value.slotV === 1 ? (i ? 1 : slotMult(liveLevel.value)) : mult.value
 // League start mode's cap on (store.liveCurrency).
-const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
+const eff = computed(() => page.value.eff.value)
 const liveLevel = computed(() => shownLevel(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null))
 // PoE 2's pages sample their own sections.
 const SAMPLE_CATS2: Partial<Record<LootKind, string[]>> = { jewels: ['jewels2'], league: ['relics2', 'logbook2'], gems: ['gemskill2', 'gemspirit2', 'gemsup2', 'gemlineage2'] }

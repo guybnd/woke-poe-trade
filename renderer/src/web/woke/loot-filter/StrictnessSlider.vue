@@ -35,7 +35,7 @@
 // multiplier the Gear line follows too (store.lineLevel).
 import { computed, inject, ref } from 'vue'
 import { WButton, toast } from '../ui'
-import { alwaysLists, mineCount } from './always-on'
+import { alwaysOf, mineCount } from './always-on'
 import { runNotes } from './run-notes'
 import StrictnessMenu from './StrictnessMenu.vue'
 import type { LootFilterStore } from './store'
@@ -70,7 +70,7 @@ const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 // Leaves out custom steps (the Loot tab's sliders chip counts those): Strictness still moves them.
 const mine = computed(() => {
   if (!c.value.on) return 0
-  const l = alwaysLists(c.value, props.store.currencyItems.value)
+  const l = alwaysOf(props.store, props.config).value
   return mineCount(l) - (l.shown.find(g => g.id === 'ownsteps')?.rows.filter(r => r.mine).length ?? 0)
 })
 // League start mode (league-start.ts): on in a new league's first days.

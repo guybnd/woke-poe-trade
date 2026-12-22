@@ -47,6 +47,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { WIcon } from '../ui'
 import type { RulerSeg } from './price-scale'
+import { onceFontIn } from './fonts-in'
 import { droppedTitle, joinEdge, thinJoins } from './ruler-joins'
 
 // A needle: a spot on the track, with a plain label, or (Alt+F) the item's
@@ -102,10 +103,11 @@ onMounted(() => {
   ro = new ResizeObserver(() => { width.value = el.clientWidth })
   ro.observe(el)
   width.value = el.clientWidth
+  // Once the label font has loaded, measure again.
+  const cs = getComputedStyle(el)
+  onceFontIn(`${cs.fontSize} ${cs.fontFamily}`, () => { fontsIn.value++ })
 })
-// Once the label font has loaded, measure again.
 const fontsIn = ref(0)
-if (typeof document !== 'undefined') document.fonts?.ready.then(() => { fontsIn.value++ }).catch(() => {})
 onBeforeUnmount(() => ro?.disconnect())
 let ctx: CanvasRenderingContext2D | null = null
 function textPx (t: string): number {
