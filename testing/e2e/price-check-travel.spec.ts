@@ -71,6 +71,8 @@ test('hovering a buyout row slides its door out to "Travel" without moving anyth
   const label = door.locator('.w-pc-travel-label')
   const count = bulkRow.locator('.w-pc-count-n')
   await expect(label).toBeHidden()
+  // The rows have fallen into place.
+  await overlay.motionDone()
   const before = { door: await door.boundingBox(), count: await count.boundingBox(), row: await bulkRow.boundingBox() }
 
   // Hover the row's price, away from the door.
@@ -146,6 +148,7 @@ test('in demand and a rate limit show on the door, the Listed time stays', async
   const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').first()
   const door = row.locator('.w-pc-travel')
   await expect(door).toHaveAttribute('data-travel-door', 'idle')
+  await overlay.motionDone()
   const before = await door.boundingBox()
   const listed = await row.locator('[data-seller-hover]').innerText()
 
