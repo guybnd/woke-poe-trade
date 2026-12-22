@@ -33,6 +33,8 @@ export interface AddHit {
   kind: AddedModKind
   /** Found by a rune's or soul core's name: what it gives on this gear. */
   rune?: RuneLine
+  /** An explicit or fractured line outside the item's mod pool: listed last, under "Not usually on this item". */
+  unusual?: true
 }
 
 export interface AddEntry {
@@ -93,7 +95,17 @@ function words (query: string): string[] {
 const runeOff = (e: AddEntry, off: ReadonlySet<string> | undefined) => !!off?.size && !!e.ids.rune?.length && e.ids.rune.every(id => off.has(id))
 const kindsOf = (e: AddEntry, off: ReadonlySet<string> | undefined) => (Object.keys(e.ids) as AddedModKind[]).filter(k => k !== 'rune' || !runeOff(e, off))
 
-export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>): AddHit[] {
+// pool: the trade stat numbers the item's prefixes and suffixes can carry
+// (explicit-pools.ts). An explicit or fractured line with none of them goes
+// last, marked unusual: never hidden, as the pool can miss a source.
+const POOLED: ReadonlyArray<AddedModKind> = ['explicit', 'fractured']
+export function isUnusual (e: AddEntry, kind: AddedModKind, pool: ReadonlySet<number> | undefined): boolean {
+  if (!pool || !POOLED.includes(kind)) return false
+  const ids = e.ids[kind]
+  return !!ids?.length && !ids.some(id => pool.has(Number(id.slice(id.lastIndexOf('_') + 1))))
+}
+
+export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>, pool?: ReadonlySet<number>): AddHit[] {
   const ws = words(query)
   if (!ws.length) return []
   // A rune's or soul core's name ("iron rune") first: its line on this gear, as an Augment row.
@@ -119,15 +131,17 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   hits.sort((a, b) => a.score - b.score || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
     a.e.ref.length - b.e.ref.length || a.e.ref.localeCompare(b.e.ref))
   const out: AddHit[] = byName.slice(0, limit)
+  const last: AddHit[] = []
   for (const { e } of hits) {
+    if (out.length >= limit) break
     const own = kindsOf(e, off)
     const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => own.includes(k)) : [filter]
     for (const kind of kinds) {
-      if (out.length >= limit) return out
-      out.push({ entry: e, kind })
+      if (isUnusual(e, kind, pool)) last.push({ entry: e, kind, unusual: true })
+      else if (out.length < limit) out.push({ entry: e, kind })
     }
   }
-  return out
+  return [...out, ...last].slice(0, limit)
 }
 
 function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly RuneLine[]): AddHit[] {

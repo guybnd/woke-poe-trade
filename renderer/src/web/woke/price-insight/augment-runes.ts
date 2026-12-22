@@ -56,7 +56,7 @@ function shieldKind (tags: readonly string[] | undefined): string[] {
   return ['Tower Shield']
 }
 
-function baseTags (item: AugmentItem): readonly string[] | undefined {
+export function baseTags (item: AugmentItem): readonly string[] | undefined {
   const own = (b: object | undefined) => (b as Tagged | undefined)?.tags
   if (own(item.uniqueBase)) return own(item.uniqueBase)
   if (item.info?.namespace === 'UNIQUE') {

@@ -1,0 +1,39 @@
+// PoE 2: the explicit trade stats each kind of gear can carry (data/poe2/
+// explicit-pools.json, built from the game's mods by mod id and stat hash,
+// scripts/build-poe2-explicit-pools.mjs). "Add a mod" lists explicit and
+// fractured lines outside the item's pool last, under "Not usually on this
+// item" (Guy, 2026-12-22): nothing is hidden, a gap only moves a line down.
+// Uniques keep the plain order: their mods are their own.
+// PoE 1 has no file: the list is unchanged there.
+import type { ItemCategory } from '@/parser'
+import { dataFileUrl } from '@/web/woke/app/live-data'
+import { augmentClass, baseTags, type AugmentItem } from './augment-runes'
+
+export interface ExplicitPoolsFile {
+  v: number
+  kinds: Record<string, { cls: string, tag: string, ids: number[] }>
+}
+
+let loading: Promise<ExplicitPoolsFile> | null = null
+export const loadExplicitPools = () => (loading ??= fetch(dataFileUrl('poe2/explicit-pools.json'))
+  .then(r => { if (!r.ok) throw new Error(`explicit-pools.json: ${r.status}`); return r.json() as Promise<ExplicitPoolsFile> })
+  .catch(e => { loading = null; throw e }))
+
+/**
+ * The trade stat numbers this item's prefixes and suffixes can carry, or
+ * undefined when the list keeps its plain order: a unique, gear the file has
+ * no kind for, or no category.
+ */
+export function explicitPool (file: ExplicitPoolsFile, item: AugmentItem | ItemCategory | undefined): Set<number> | undefined {
+  const it: AugmentItem = typeof item === 'object' ? item : { category: item }
+  if (it.info?.namespace === 'UNIQUE') return undefined
+  const cls = augmentClass(it.category)
+  if (!cls) return undefined
+  const kinds = Object.values(file.kinds).filter(k => k.cls === cls)
+  if (!kinds.length) return undefined
+  const tags = baseTags(it)
+  // The kinds the base's tags pick; with no base to read, every kind of the class.
+  const fit = tags ? kinds.filter(k => !k.tag || k.tag.split(',').every(t => tags.includes(t))) : kinds
+  if (!fit.length) return undefined
+  return new Set(fit.flatMap(k => k.ids))
+}

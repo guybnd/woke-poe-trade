@@ -16,13 +16,17 @@
           :data-add-kind="k.kind"
           @click="pickKind(k.kind)">{{ k.label }}</button>
       </div>
-      <div v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref + '|' + (h.rune ? h.rune.rune : '')" role="option" :aria-selected="i === sel"
+      <template v-for="(h, i) in results" :key="h.kind + '|' + h.entry.ref + '|' + (h.rune ? h.rune.rune : '')">
+      <div v-if="h.unusual && !results[i - 1]?.unusual" class="w-add-sep" data-add-unusual
+        title="Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them.">Not usually on this item</div>
+      <div role="option" :aria-selected="i === sel"
         class="w-add-opt" :class="[`w-poe-k-${h.kind}`, { sel: i === sel }]"
-        :data-add-rune="h.rune ? h.rune.rune : undefined"
+        :data-add-rune="h.rune ? h.rune.rune : undefined" :data-add-usual="h.unusual ? 'no' : undefined"
         @mouseenter="sel = i" @click="pick(h)"><img v-if="h.rune && h.rune.icon" class="w-add-opt-icon" :src="h.rune.icon" alt="" /><span
           v-if="h.rune" class="w-add-opt-text"><span class="w-add-opt-rune" v-item-tip="{ name: h.rune.rune }">{{ h.rune.rune }}</span> · {{ h.rune.line }}</span><span
           v-else class="w-add-opt-text">{{ h.entry.ref }}</span><span
           class="w-add-opt-kind">{{ kindOf(h.kind).label.toLowerCase() }}</span></div>
+      </template>
       <div v-if="!results.length" class="w-add-none">No {{ kind === 'all' ? '' : kindOf(kind).label.toLowerCase() + ' ' }}mod matches</div>
       <div class="w-add-foot"><span>Tab kind</span><span>↑↓ pick</span><span>Enter add</span></div>
     </div>
@@ -30,12 +34,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
 import { augmentIdsOffItem, runeLines, type AugmentItem } from '@/web/woke/price-insight/augment-runes'
+import { explicitPool, loadExplicitPools, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 
 // All first and by default (Guy's call): every match, its kind on the line.
 // category: the item's, so a rune's name finds the line it gives on this gear;
@@ -67,9 +72,14 @@ const open = computed(() => focused.value && query.value.trim() !== '')
 const poe2Gear = computed(() => open.value && !props.map && isPoe2Data())
 const runes = computed(() => poe2Gear.value ? runeLines(props.item ?? props.category) : [])
 const off = computed(() => poe2Gear.value ? augmentIdsOffItem(props.item ?? props.category) : undefined)
+// PoE 2: explicit lines outside the item's mod pool go last (explicit-pools.ts),
+// once the file is read (on the first open; until then the plain order).
+const pools = shallowRef<ExplicitPoolsFile | null>(null)
+watch(poe2Gear, on => { if (on && !pools.value) loadExplicitPools().then(f => { pools.value = f }, e => console.warn('[add-mod]', e)) })
+const pool = computed(() => (poe2Gear.value && pools.value) ? explicitPool(pools.value, props.item ?? props.category) : undefined)
 const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value, off.value))
 const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
-const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value) : [])
+const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value, pool.value) : [])
 watch([query, kind], () => { sel.value = 0 })
 
 function kindOf (k: AddFilter) {

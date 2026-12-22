@@ -286,7 +286,7 @@ const pool = () => {
  * @param {(kind: string) => Map<string, number | null> | null} [weights]
  *   mod id (or "name|level") -> weight, or null when poe2db can't say; the
  *   whole map null when there's no page. A mod not in the map has no weight.
- * @returns {{ texts: string[], words: string[], classes: Record<string, any>, guessed: number, missing: string[] }}
+ * @returns {{ texts: string[], words: string[], classes: Record<string, any>, guessed: number, missing: string[], modIds: Record<string, string[]> }}
  */
 export function buildPoe2ModTiers (raw, weights = () => null) {
   // A gem's quality wording ("...Efficiency", not "...Efficiency of Skills") is never a mod's.
@@ -318,6 +318,9 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
   const ladder = r => ladders.get(r)
 
   const classes = {}
+  // Every mod id each kind can take, from any of the lists below (the explicit
+  // pools build, build-poe2-explicit-pools.mjs, reads them).
+  const modIds = {}
   let guessed = 0
   const missing = []
   for (const [kind, def] of Object.entries(KINDS)) {
@@ -370,21 +373,23 @@ export function buildPoe2ModTiers (raw, weights = () => null) {
     const desecrated = all.filter(m => m.domain === DESECRATED_DOMAIN && affix(m) && rolls(m)).map(m => row(m)).filter(Boolean)
     addTiers(desecrated, ladder, wording)
     const pools = []
+    const poolIds = []
     for (const [tag, p] of Object.entries(POOLS)) {
       if (!p.classes.includes(def.cls)) continue
       const own = all.filter(m => domains.has(m.domain) && affix(m) && m.spawn.some(w => w.tag === tag && w.weight > 0) && fitsDefences(m.id, def.tag)).map(m => row(m)).filter(Boolean)
       addTiers(own, ladder, wording)
-      for (const r of own) pools.push([...r, words.id(p.name)])
+      for (const r of own) { pools.push([...r, words.id(p.name)]); poolIds.push(ids.get(r)) }
     }
     for (const [tag, p] of Object.entries(GENESIS)) {
       if (!p.classes.includes(def.cls)) continue
       const own = all.filter(m => domains.has(m.domain) && affix(m) && !m.essenceOnly && !rolls(m) && tagSets.some(t => spawn(m, new Set([...t.tags, tag])) > 0)).map(m => row(m)).filter(Boolean)
       addTiers(own, ladder, wording)
-      for (const r of own) pools.push([...r, words.id(p.name)])
+      for (const r of own) { pools.push([...r, words.id(p.name)]); poolIds.push(ids.get(r)) }
     }
+    modIds[kind] = [...new Set([...[...mods, ...essence, ...alloy, ...desecrated].map(r => ids.get(r)), ...poolIds])]
     classes[kind] = { cls: def.cls, tag: def.tag ?? '', mods, essence, desecrated, ...(pools.length ? { pools } : {}), ...(alloy.length ? { alloy } : {}) }
   }
-  return { texts: texts.list, words: words.list, classes, guessed, missing }
+  return { texts: texts.list, words: words.list, classes, guessed, missing, modIds }
 }
 
 // poe2db's weights for one kind: its page's mods by id (where the link still
