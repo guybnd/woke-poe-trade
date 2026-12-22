@@ -138,7 +138,8 @@ describe('PoE 2 wiki script', () => {
     expect(out.A).toEqual({ base: 'Lamellar Mail', explicit: ['old mod'], flavour: ['f'], restricted: true, drop: 'Drops from Eldra.', from: ['Eldra'] })
     expect(Object.keys(out.A)).toEqual(['base', 'explicit', 'flavour', 'restricted', 'drop', 'from'])
     expect(out.B).toEqual({ base: 'Lapis Amulet' })
-    expect(out.C).toEqual({ base: 'Plate Belt', variants: [{ base: 'Plate Belt' }] })
+    // Out of the game stays out, whatever the wiki says now.
+    expect(out.C).toEqual({ base: 'Plate Belt', removed: true, variants: [{ base: 'Plate Belt' }] })
     // Not on the wiki this time: kept as it was.
     expect(out.D).toBe(current.D)
   })

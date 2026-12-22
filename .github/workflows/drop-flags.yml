@@ -55,7 +55,7 @@ jobs:
         git add $FILES
         MSG="Unique drop flags from the wikis"
         if [ "$BRANCH" = "$DEFAULT" ]; then
-          NEW="drop-flags-$(date -u +%Y%m%d)"
+          NEW="drop-flags-$(date -u +%Y%m%d)-${{ github.run_number }}"
           git checkout -b "$NEW"
           git commit -m "$MSG"
           git push origin "HEAD:$NEW"

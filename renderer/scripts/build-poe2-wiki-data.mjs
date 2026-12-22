@@ -228,19 +228,22 @@ export function keepInGame (uniques, previous, inGame) {
   return kept
 }
 
-// The drop fields of each unique (and whether it's still in the game), from
-// a fresh build, onto the current file's entries; mods, flavour text and
-// variants stay as they are. A unique the fresh build lacks keeps its old
-// fields. Key order as buildUniques writes it.
-const DROP_KEYS = ['noDrop', 'restricted', 'drop', 'from', 'removed']
+// The drop fields of each unique, from a fresh build, onto the current file's
+// entries; mods, flavour text and variants stay as they are. A unique the
+// fresh build lacks keeps its old fields. `removed` is only ever added: the
+// wiki calling a unique in the game again (Echo of Kalandra, Dec 2026) isn't
+// enough to bring back one the trade site no longer lists. Key order as
+// buildUniques writes it.
+const DROP_KEYS = ['noDrop', 'restricted', 'drop', 'from']
 export function withDropFlags (current, built) {
   const out = {}
   for (const [name, row] of Object.entries(current)) {
     const fresh = built[name]
     if (!fresh) { out[name] = row; continue }
-    const { variants, ...rest } = row
+    const { removed, variants, ...rest } = row
     for (const k of DROP_KEYS) delete rest[k]
     for (const k of DROP_KEYS) if (fresh[k] !== undefined) rest[k] = fresh[k]
+    if (removed || fresh.removed) rest.removed = true
     if (variants) rest.variants = variants
     out[name] = rest
   }
@@ -526,7 +529,7 @@ async function main () {
     const file = JSON.parse(readFileSync(uniquesFile, 'utf8'))
     const { uniques: current, ...oldHead } = file
     const next = withDropFlags(current, built)
-    const changed = Object.keys(next).filter(n => DROP_KEYS.some(k => JSON.stringify(next[n][k]) !== JSON.stringify(current[n][k])))
+    const changed = Object.keys(next).filter(n => [...DROP_KEYS, 'removed'].some(k => JSON.stringify(next[n][k]) !== JSON.stringify(current[n][k])))
     console.log(`drop fields changed (${changed.length}): ${changed.join(', ')}`)
     if (changed.length) writeFileSync(uniquesFile, `{\n${writeKeyed({ ...oldHead, fetched: date }, 'uniques', next)}\n}\n`)
     return

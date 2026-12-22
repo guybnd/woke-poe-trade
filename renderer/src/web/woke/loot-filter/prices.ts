@@ -114,9 +114,13 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   // it, so the filter isn't written once with boss bases as world drops; a
   // failed load counts every one.
   const restricted = shallowRef<((name: string) => boolean) | null>(null)
+  const noDrop = shallowRef<((name: string) => boolean) | null>(null)
   const restrictedReady = shallowRef(false)
   import('@/assets/data/poe2/wiki')
-    .then(m => m.loadPoe2Uniques().then(u => { restricted.value = (name: string) => m.notWorldDrop(u.get(name)) }))
+    .then(m => m.loadPoe2Uniques().then(u => {
+      restricted.value = (name: string) => Boolean(u.get(name)?.restricted)
+      noDrop.value = (name: string) => m.neverDrops(u.get(name))
+    }))
     .catch(() => {})
     .finally(() => { restrictedReady.value = true })
   const both = computed(() => {
@@ -132,6 +136,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
       unique: (name, base) => chaos(ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })),
       uniquesOn: base => bases.get(base) ?? [],
       restricted: restricted.value ?? undefined,
+      noDrop: noDrop.value ?? undefined,
       notAvg: new Set(notAvg()),
       bossIn: new Set(bossIn())
     })
