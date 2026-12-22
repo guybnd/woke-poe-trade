@@ -60,7 +60,9 @@ async function expectTilesInside (page: Page, atLeast: number) {
 async function searchNow (page: Page, panel: ReturnType<Page['locator']>, searches: any[]) {
   const before = searches.length
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await search.isVisible()) await search.click()
+  // Pressed without moving the mouse: coming onto the Search row searches at
+  // once (hover to search), and the results can replace the button mid-click.
+  if (await search.isVisible()) await search.dispatchEvent('click')
   await expect.poll(() => searches.length).toBeGreaterThan(before)
   return searches.at(-1).query.filters.socket_filters?.filters.sockets
 }

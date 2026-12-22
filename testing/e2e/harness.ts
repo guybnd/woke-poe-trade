@@ -524,6 +524,8 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
           'new layout faults: fix them, or mark a deliberate one with data-layout-ok="<why>" (testing/e2e/layout-audit.ts)').toEqual([])
       }
     }
+    // Last, after the page's checks: the next test on this worker starts signed out.
+    await fakeApp.signOut()
   }
 })
 

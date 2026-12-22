@@ -32,7 +32,11 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(pin).toHaveAttribute('aria-pressed', 'true')
 
     // The game takes focus (a whisper, a hideout load) and the mouse leaves the window: it stays.
+    // Main's mouse too: it starts each test in the middle of the screen, which the
+    // PoE 2 ring's window can reach (its bottom edge is near y 540), and over the
+    // window it rightly stays solid.
     await page.mouse.move(2, 2)
+    await overlay.moveMouse(2, 2)
     fakeApp.sendToOverlay(gameFocus)
     fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::hide-exclusive-widget', payload: undefined })
     await expect(panel).toBeVisible()

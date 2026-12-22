@@ -89,6 +89,13 @@ export function registerWokeHandler<K extends WokeOp> (op: K, handler: WokeHandl
   (handlers as Record<K, WokeHandler<K>>)[op] = handler
 }
 
+// The fake app (testing/fake-host) runs a handler as the overlay would, to
+// end each test with the stash reader off and signed out.
+export async function runWokeHandler<K extends WokeOp> (op: K, args: Parameters<WokeHandler<K>>[0]): Promise<unknown> {
+  const handler = handlers[op] as ((args: unknown) => Promise<unknown>) | undefined
+  return handler ? await handler(args) : undefined
+}
+
 const TRIM_AFTER_START_MS = 60_000
 
 export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameWindow, gameLog: GameLogWatcher): void {
