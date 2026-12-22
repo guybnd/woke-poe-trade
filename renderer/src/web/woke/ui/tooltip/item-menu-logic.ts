@@ -225,12 +225,15 @@ export function poe2UniqueModLines (u: Poe2UniqueInfo | undefined, base: string 
   if (!u) return null
   const versions = [u, ...(u.variants ?? [])]
   // The wiki can name a base the item data has since renamed: one version only.
-  const v = versions.find(v => v.base === base) ?? (versions.length === 1 && base ? { ...u, base } : undefined)
-  if (!v) return null
-  const keep = (lines?: string[]) => (lines ?? []).filter(l => !/[<>]|\(Hidden\)/.test(l))
-  const implicits = keep(v.implicit)
-  const explicits = keep(v.explicit)
-  return implicits.length || explicits.length ? { base: v.base, implicits, explicits } : null
+  const onBase = versions.length === 1 && base ? [{ ...u, base }] : versions.filter(v => v.base === base)
+  if (!onBase.length || !base) return null
+  // Versions on one base (Guiding Palm's Cold, Fire and Lightning): only the
+  // lines every one has, so none is claimed that the item may not have.
+  const keep = (pick: (v: typeof onBase[number]) => string[] | undefined) =>
+    (pick(onBase[0]) ?? []).filter(l => !/[<>]|\(Hidden\)/.test(l) && onBase.every(v => pick(v)?.includes(l)))
+  const implicits = keep(v => v.implicit)
+  const explicits = keep(v => v.explicit)
+  return implicits.length || explicits.length ? { base, implicits, explicits } : null
 }
 
 // A range "(75-100)" as the game's advanced copy writes a roll: "75(75-100)".

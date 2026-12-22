@@ -98,7 +98,10 @@ describe('PoE 2: a unique priced by name', () => {
         withMods++
         for (const preset of createPresets(item, OPTS).presets) {
           for (const s of preset.stats) {
-            if (!s.group) expect(s.disabled, `${name}: ${s.text}`).toBe(true)
+            if (s.group) continue
+            expect(s.disabled, `${name}: ${s.text}`).toBe(true)
+            const b = s.roll?.bounds
+            if (b) expect(b.min < 0 && b.max > 0, `${name}: ${s.text}`).toBe(false)
           }
         }
       }
@@ -128,6 +131,18 @@ describe('PoE 2: a unique priced by name', () => {
     expect(lines('Ruby')).not.toEqual(lines('Emerald'))
     expect(lines('Ruby')?.length).toBeGreaterThan(0)
     expect(poe2UniqueModLines(U['Grand Spectrum'], 'Diamond')).toBeNull()
+  })
+
+  it('keeps only the lines every version on one base has (Guiding Palm, Byrnabas, Ungil\'s Harmony)', () => {
+    for (const name of ['Guiding Palm', 'Byrnabas', "Ungil's Harmony"]) {
+      const u = U[name]
+      const lines = poe2UniqueModLines(u, u.base)!
+      for (const v of u.variants!.filter(v => v.base === u.base)) {
+        for (const l of lines.explicits) expect(v.explicit, `${name}: ${l}`).toContain(l)
+      }
+    }
+    expect(poe2UniqueModLines(U['Guiding Palm'], 'Shrine Sceptre')!.explicits.some(l => /Cold|Fire|Lightning/.test(l))).toBe(false)
+    expect(poe2UniqueModLines(U.Byrnabas, 'Wide Belt')!.explicits.some(l => /Resistance/.test(l))).toBe(false)
   })
 
   it('takes the one version\'s mods when the data names an older base (Silks of Veneration)', () => {
