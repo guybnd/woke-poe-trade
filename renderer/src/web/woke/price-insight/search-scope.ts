@@ -23,7 +23,6 @@ export function isBlankRareSearch (item: ParsedItem, filters: ItemFilters, stats
     filters.areaLevel != null ||
     filters.sentinelCharge != null ||
     (filters.itemLevel && !filters.itemLevel.disabled) ||
-    (filters.requiredLevel && !filters.requiredLevel.disabled) ||
     (filters.linkedSockets && !filters.linkedSockets.disabled) ||
     socketColoursOn(filters) ||
     (filters.quality && !filters.quality.disabled) ||
