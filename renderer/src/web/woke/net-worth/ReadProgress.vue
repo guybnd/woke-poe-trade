@@ -31,7 +31,8 @@ const pct = computed(() => props.total ? Math.max(4, Math.min(100, (props.done ?
 .thin .bar { height: 2px; }
 .bar i { display: block; height: 100%; background: var(--w-gold); box-shadow: 0 0 6px color-mix(in srgb, var(--w-gold-hi) 60%, transparent); transition: width .3s; }
 /* No count yet: a short lit piece slides across. */
-.bar i.busy { position: absolute; width: 30%; }
+.bar i.busy { position: absolute; left: 0; width: 30%; }
 @media (prefers-reduced-motion: no-preference) { .bar i.busy { animation: slide 1.2s ease-in-out infinite; } }
-@keyframes slide { from { left: -30%; } to { left: 100%; } }
+/* From left -30% to 100%, as a transform (in its own width: 30%): no relayout a frame. */
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(333.3333%); } }
 </style>

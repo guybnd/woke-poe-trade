@@ -523,7 +523,9 @@ defineExpose({ el: root })
   background: var(--w-accent);
   animation: busy 1.3s ease-in-out infinite;
 }
-@keyframes busy { from { left: -35%; } to { left: 100%; } }
+/* From just off the left edge to just past the right (left -35% to 100%), as
+   a transform (in its own width: 35%) so it moves without a relayout a frame. */
+@keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(285.7143%); } }
 @media (prefers-reduced-motion: reduce) { .busy { animation: none; left: 0; width: 100%; opacity: 0.5; } }
 .tabs { padding: 8px 8px 0; background: rgba(0, 0, 0, 0.18); }
 :global([data-woke-theme="modern"]) .tabs { padding-top: 4px; background: none; border-bottom: 1px solid var(--w-line); }

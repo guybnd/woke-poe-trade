@@ -160,12 +160,17 @@ function openTrade (rs: TempleRoom[]) {
 /* A loading price: a short shimmer bar where the price lands (WSkeleton's look). */
 .sk {
   flex: none; width: 30px; height: 10px; border-radius: var(--w-r-sm);
-  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
-  background-size: 200% 100%;
+  position: relative; overflow: hidden; background: var(--w-panel-2);
+}
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.sk::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
   animation: shimmer 1.4s linear infinite;
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+@keyframes shimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sk::after { animation: none; transform: translateX(-50%); } }
 .name { flex: 1; min-width: 0; cursor: default; }
 .ico { flex: none; width: 22px; height: 20px; display: inline-grid; place-items: center; border-radius: var(--w-r-sm); color: var(--w-gold); font-size: var(--w-fs-xs); }
 .ico:hover { background: var(--w-hover, rgba(255, 255, 255, .08)); }

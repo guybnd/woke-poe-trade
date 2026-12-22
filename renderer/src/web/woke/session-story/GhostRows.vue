@@ -68,12 +68,17 @@ const WIDTHS = [58, 44, 51, 36, 62]
 .bar { display: inline-block; height: 9px; border-radius: var(--w-r-sm); background: var(--w-panel-3); }
 .shimmer { opacity: 1; }
 .shimmer .bar {
-  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
-  background-size: 200% 100%;
+  position: relative; overflow: hidden; background: var(--w-panel-2);
+}
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.shimmer .bar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
   animation: ghostShimmer 1.4s linear infinite;
 }
-@keyframes ghostShimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .shimmer .bar { animation: none; } }
+@keyframes ghostShimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .shimmer .bar::after { animation: none; transform: translateX(-50%); } }
 .day { display: flex; align-items: center; gap: 8px; padding: 4px 0 5px; border-bottom: 1px solid var(--w-line-strong); }
 .mapRow { display: grid; grid-template-columns: 3rem minmax(0, 1fr) 1.75rem 3.25rem; gap: 8px; align-items: center; height: var(--w-row-h, 28px); }
 .night { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-top: 1px solid var(--w-line-soft); }

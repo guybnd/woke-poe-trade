@@ -25,6 +25,7 @@ import type { Move2, Poe2LootState, Vis2 } from './edits'
 import { canTakeItems, homeStepIn, readSections, stepKey } from './sections'
 import type { Section2, Step2 } from './sections'
 import { matchItem2 } from './match'
+import { settleDoc } from '../match'
 import type { ItemFacts2 } from './match'
 import type { MatchResult } from '../match'
 import { LEVELS_COUNT } from './levels'
@@ -82,7 +83,9 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
   })
   const doc = computed<FilterDoc | null>(() => {
     if (!source.value) return null
-    return applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })), net.value)
+    // Settled so matchItem2 walks it by index: every price check chip,
+    // preview row and Alt+F card matches against this doc.
+    return settleDoc(applyEdits2(source.value, { ...state(), vis: withStart(state().vis) }, buildBlocks.value.map(b => ({ ...b })), net.value))
   })
   const namesSig = computed(() => source.value ? droppedNames(source.value) : '')
   const sections = computed<Section2[]>(() => doc.value ? readSections(doc.value) : [])

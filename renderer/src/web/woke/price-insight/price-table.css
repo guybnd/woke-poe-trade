@@ -207,9 +207,16 @@
 }
 
 /* Loading rows, in the final layout so nothing jumps. */
-.w-pc-skel { display: block; height: 9px; border-radius: var(--w-r-sm); background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)); background-size: 200% 100%; animation: w-pc-shimmer 1.4s linear infinite; }
-@keyframes w-pc-shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .w-pc-skel { animation: none; } }
+.w-pc-skel { display: block; height: 9px; border-radius: var(--w-r-sm); position: relative; overflow: hidden; background: var(--w-panel-2); }
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.w-pc-skel::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
+  animation: w-pc-shimmer 1.4s linear infinite;
+}
+@keyframes w-pc-shimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .w-pc-skel::after { animation: none; transform: translateX(-50%); } }
 
 .w-pc-foot { padding: 5px 0 0; color: var(--w-faint); font-family: var(--w-body); font-size: var(--w-fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
 .w-pc-foot-more { color: var(--w-accent); text-decoration: underline; text-underline-offset: 2px; }

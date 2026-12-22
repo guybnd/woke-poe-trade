@@ -9,6 +9,7 @@ import type { FilterBlock, FilterDoc } from '../parse'
 import { SAFETY_RULE_TYPE, safetyBlocks } from '../safety'
 import type { NetList } from '../safety'
 import { matchItem2 } from './match'
+import { settleDoc } from '../match'
 import { OWN_REST_TYPE } from '../own-base'
 import type { ItemFacts2 } from './match'
 import { sweepSamples } from './shadow/sweep'
@@ -83,7 +84,10 @@ export function safetyNet2 (doc: FilterDoc, input: Safety2Input | null): NetList
   const { prices, lists } = input
   if (!prices.divine || !(prices.divine > 0)) return out
   const line = input.line.minDiv * prices.divine
-  const walked: FilterDoc = doc.blocks.some(b => b.type === SAFETY_RULE_TYPE) ? { ...doc, blocks: doc.blocks.filter(b => b.type !== SAFETY_RULE_TYPE) } : doc
+  // A copy of its own, indexed for this walk (settleDoc): nothing changes it
+  // while the net runs, and it's dropped after. Each price walked all ~4500
+  // rules of Guy's own filter, about 3 s a rebuild, three rebuilds at launch.
+  const walked: FilterDoc = settleDoc({ ...doc, blocks: doc.blocks.filter(b => b.type !== SAFETY_RULE_TYPE) })
   const stacks: Record<string, string[]> = {}
   for (const s of netSamples(lists)) {
     if (s.key.startsWith('item|') && s.priceName && s.facts.itemClass !== 'Waystones') {

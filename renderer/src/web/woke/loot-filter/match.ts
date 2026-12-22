@@ -453,6 +453,19 @@ export function matchItem (doc: FilterDoc, item: ItemFacts, opts: { brief?: bool
   })
 }
 
+// matchItem with another game's conditions (PoE 2's matchItem2): the same
+// index for settled docs, and the same brief check first. `evalOne` must
+// answer Class, Rarity and exact BaseType lists as evalCondition does, which
+// is what the index relies on to skip blocks.
+export function matchItemWith (doc: FilterDoc, item: ItemFacts, evalOne: (c: FilterCondition) => Tri): MatchResult {
+  return walkBlocks(walkFor(doc, item), block => {
+    for (const c of block.conditions) {
+      if (evalOne(c) === false) return { block, result: false, conditions: [] }
+    }
+    return evalBlockWith(block, evalOne)
+  })
+}
+
 // Walks blocks as the game does: the first block that takes the item wins,
 // Continue blocks on the way add their look. `check` gives each block's match.
 // Shared with PoE 2's matcher (poe2/match.ts).

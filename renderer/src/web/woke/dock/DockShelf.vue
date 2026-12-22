@@ -23,7 +23,7 @@
       <span :class="$style.text"><span :class="$style.main">{{ l.msg.text }}</span></span>
       <span v-if="left(l.msg)" class="w-num" :class="$style.secs" title="Goes in" data-shelf-secs>{{ left(l.msg) }}</span>
       <ShelfHit><button type="button" class="w-icon-btn" :class="$style.close" title="Close" aria-label="Close this message" data-shelf-close @click="close(l.owner, l.msg)"><i class="fas fa-times text-xs" /></button></ShelfHit>
-      <i v-if="Number.isFinite(l.msg.until)" :class="$style.bar" :style="barStyle(l.msg)" />
+      <i v-if="Number.isFinite(l.msg.until)" v-drain="l.msg" :class="$style.bar" />
     </div>
     <ShelfHit v-if="view.more"><button type="button" :class="$style.more" data-shelf-more @click="open = true">+{{ view.more }} more</button></ShelfHit>
     <ShelfHit v-else-if="open && view.lines.length > SHELF_SHOWN"><button type="button" :class="$style.more" @click="open = false">Show fewer</button></ShelfHit>
@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
+import type { Directive } from 'vue'
 import type { DockEntry } from './dock'
 import { dockArt, dockConfig, dockIcon } from './dock'
 import { SHELF_SHOWN, countdownText, liveMessages, shelfAlignEnd, shelfLines, shelfSide } from './shelf'
@@ -100,10 +101,24 @@ function art (e: DockEntry): string | null {
 function left (m: DockMessage): string | null {
   return countdownText(m, now.value)
 }
-// The countdown bar: the share of its time left, eased between ticks.
-function barStyle (m: DockMessage) {
-  const rest = Math.max(0, m.until - now.value)
-  return { width: `${Math.min(100, rest / m.ms * 100)}%` }
+// The countdown bar: drains from the share of its time left to nothing, as
+// one animation on its own layer (it used to set a width every tick and ease
+// to it, a relayout every frame for the message's 30 s). Started again only
+// when the message's end moves (the same message put again).
+type DrainEl = HTMLElement & { drainFor?: string, drain?: Animation }
+const vDrain: Directive<DrainEl, DockMessage> = {
+  mounted: (el, { value }) => { drain(el, value) },
+  updated: (el, { value }) => { drain(el, value) }
+}
+function drain (el: DrainEl, m: DockMessage) {
+  const key = `${m.until}:${m.ms}`
+  if (el.drainFor === key) return
+  el.drainFor = key
+  el.drain?.cancel()
+  if (typeof el.animate !== 'function') return
+  const rest = Math.max(0, m.until - Date.now())
+  const from = Math.min(1, rest / m.ms)
+  el.drain = el.animate([{ transform: `scaleX(${from})` }, { transform: 'scaleX(0)' }], { duration: rest, easing: 'linear', fill: 'forwards' })
 }
 function close (owner: DockEntry, m: DockMessage) {
   owner.closed = [...owner.closed.slice(-19), { key: m.key, text: m.text }]
@@ -152,7 +167,7 @@ function openCard (e: DockEntry) {
 .ask { color: var(--w-dim); white-space: nowrap; }
 .askBtn { padding: 0 6px; white-space: nowrap; }
 /* The countdown, draining along the line's foot. */
-.bar { position: absolute; left: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--w-accent) 60%, transparent); transition: width 0.5s linear; }
+.bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; transform-origin: left; background: color-mix(in srgb, var(--w-accent) 60%, transparent); }
 .more { padding: 2px 8px 3px 4px; text-align: left; color: var(--w-accent); cursor: pointer; }
 .more:hover { text-decoration: underline; }
 /* Art set: the same smoked plate as the slots. */

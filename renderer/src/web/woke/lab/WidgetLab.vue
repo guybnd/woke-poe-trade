@@ -343,11 +343,17 @@ const dockMenu = computed<DockMenuAction[]>(() => labDiff.value
 .cardImg { display: block; width: 100%; height: auto; background: #000; }
 .cardSkel {
   height: 12rem; margin: 0 var(--w-pad) 6px; border-radius: var(--w-r-sm);
-  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2));
-  background-size: 200% 100%; animation: labShimmer 1.4s linear infinite;
+  position: relative; overflow: hidden; background: var(--w-panel-2);
 }
-@keyframes labShimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .cardSkel { animation: none; } }
+/* The sweep moves on its own layer (transform), so the bar isn't repainted
+   every frame: a 4x-wide strip of 2x-wide gradient tiles slides one tile. */
+.cardSkel::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 400%;
+  background: linear-gradient(90deg, var(--w-panel-2), var(--w-panel-3), var(--w-panel-2)) 0 0 / 50% 100% repeat-x;
+  animation: labShimmer 1.4s linear infinite;
+}
+@keyframes labShimmer { from { transform: translateX(-50%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cardSkel::after { animation: none; transform: translateX(-50%); } }
 
 .zoomChip { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; }
 .glyph { display: inline-flex; }
