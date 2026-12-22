@@ -192,6 +192,9 @@ describe('PoE 2: Augment lines', () => {
       expect(unknown.ids.rune!.some(id => off.has(id))).toBe(false)
       // On a weapon the cold line is back.
       expect(augmentIdsOffItem(ItemCategory.OneHandedMace).has(COLD_HIT)).toBe(false)
+      // Gear the rune data barely covers (traps, rings) leaves nothing out.
+      expect(augmentIdsOffItem(ItemCategory.Trap).size).toBe(0)
+      expect(augmentIdsOffItem(ItemCategory.Ring).size).toBe(0)
     })
   })
 })

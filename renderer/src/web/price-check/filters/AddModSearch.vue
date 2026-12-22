@@ -114,6 +114,8 @@ function onKey (e: KeyboardEvent) {
 
 function pick (hit: AddHit) {
   query.value = ''
-  emit('add', hit)
+  // A line with several rune ids searches only the ones a rune gives here.
+  const runeIds = hit.kind === 'rune' && off.value?.size ? hit.entry.ids.rune?.filter(id => !off.value!.has(id)) : undefined
+  emit('add', runeIds?.length ? { ...hit, entry: { ...hit.entry, ids: { ...hit.entry.ids, rune: runeIds } } } : hit)
 }
 </script>

@@ -101,12 +101,18 @@ export function runeLines (item: AugmentItem | ItemCategory | undefined, all: re
  * The rune.stat ids no known rune, soul core or idol gives on this gear while
  * one gives them on other gear: Add a mod leaves their Augment copy out here.
  * A line no socketable in the data gives (an older rune, a unique's own) is
- * never in it: unknown is shown, never hidden. Empty with no category.
+ * never in it: unknown is shown, never hidden. Empty with no category, and
+ * for gear outside FILTERED.
  */
+// The classes the game's "All Equipment" lines name: gear whose rune data is
+// whole. Elsewhere (traps, jewellery, quivers, charms, jewels) the data has
+// few or no lines, so nothing is left out there.
+const FILTERED = new Set(['Bow', 'Claw', 'Crossbow', 'Dagger', 'Flail', 'One Hand Axe', 'One Hand Mace', 'One Hand Sword', 'Spear', 'Talisman', 'Two Hand Axe', 'Two Hand Mace', 'Two Hand Sword', 'Warstaff', 'Staff', 'Wand', 'Helmet', 'Body Armour', 'Boots', 'Gloves', 'Buckler', 'Focus', 'Shield', 'Sceptre'])
+
 export function augmentIdsOffItem (item: AugmentItem | ItemCategory | undefined, all: readonly Socketable[] = socketables()): Set<string> {
   const out = new Set<string>()
   const classes = augmentClasses(item)
-  if (!classes) return out
+  if (!classes || !FILTERED.has(classes[0])) return out
   const fits = new Set<string>()
   for (const s of all) {
     for (const a of s.augment ?? []) {
