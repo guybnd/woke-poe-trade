@@ -8,7 +8,7 @@
       <i v-if="opt.icon" :class="[opt.icon, $style.icon]" aria-hidden="true" />{{ opt.label }}<WKbd v-if="opt.keys" :keys="opt.keys" :class="$style.keys" /><span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
     <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked (pick C, 22 Dec). -->
-    <span class="w-tab-marker" :data-glide="glide ? '' : undefined" :style="marker ?? undefined" aria-hidden="true" />
+    <span class="w-tab-lit" :data-glide="glide ? '' : undefined" :style="marker ?? undefined" aria-hidden="true" />
   </div>
 </template>
 

@@ -201,7 +201,7 @@
 :root[data-woke-density="compact"] { --w-row-h: calc(24px * var(--w-text-scale, 1)); --w-ctl-h: calc(24px * var(--w-text-scale, 1)); }
 @media (prefers-reduced-motion: reduce) {
   :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
-  .w-toast-enter-active, .w-toast-leave-active, .w-tab-marker { transition: none !important; }
+  .w-toast-enter-active, .w-toast-leave-active, .w-tab-lit { transition: none !important; }
   .w-hold-gap::after { animation: none; }
 }
 
@@ -380,13 +380,16 @@ body {
 .w-hold-gap::after {
   content: '';
   display: block;
-  height: var(--w-hold-gap, 0px);
+  height: calc(var(--w-hold-gap, 0px) - 2px);
   margin: 0 var(--w-pad);
   background: repeating-linear-gradient(to bottom, transparent 0, transparent 9px, var(--w-line-soft) 9px, var(--w-line-soft) 19px, transparent 19px, transparent var(--w-row-h));
   -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent 85%);
   pointer-events: none;
   animation: w-hold-in 160ms linear 140ms backwards;
 }
+/* While it fills, the content is shorter than the window: no scrollbar may
+ * blink in and narrow it (rows would wrap for a moment). */
+.w-hold-gap { overflow-y: hidden !important; }
 @keyframes w-hold-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Done/undo notes (ToastRow): in from the side, out with a fade. */

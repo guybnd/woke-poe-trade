@@ -65,10 +65,11 @@ export function usePanelHold (opts: {
       bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)
     }
     const pad = parseFloat(getComputedStyle(body).paddingBottom) || 0
-    // A scrolling body is as tall as its content, up to the window's cap.
-    const scrolled = body.scrollHeight > body.clientHeight + 1 ? body.scrollHeight - body.clientHeight : 0
+    // Children's offsets ignore scrolling, so a scrolling body's content
+    // counts in full (the window's max-height caps the hold anyway). Never
+    // scrollHeight: that counts the placeholder rows too.
     const after = root.offsetHeight - (body.offsetTop + body.offsetHeight)
-    return Math.ceil(bottom + pad + scrolled + after)
+    return Math.ceil(bottom + pad + after)
   }
 
   function clear () {

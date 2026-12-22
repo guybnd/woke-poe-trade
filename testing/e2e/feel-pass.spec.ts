@@ -89,7 +89,7 @@ test('tool tabs: the page slides in from the tab\'s side, the lit bar glides, an
   const panel = overlay.widget('woke-map-mods')
   const maps = panel.getByRole('tab', { name: /^Maps/ })
   await expect(maps).toHaveAttribute('aria-selected', 'true')
-  const marker = panel.locator('.w-tab-marker')
+  const marker = panel.locator('.w-tab-lit')
   await expect(panel.locator('[role="tablist"][data-w-marker]')).toHaveCount(1)
   const before = await marker.evaluate(el => getComputedStyle(el).transform)
 
