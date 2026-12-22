@@ -129,7 +129,10 @@
 
   /* Motion (P15): quick fade + short rise in, faster out */
   --w-dur-in: 120ms;
-  --w-dur-out: 80ms;
+  --w-dur-out: 120ms;
+  /* The backdrop behind open windows (OverlayWindow .w-backdrop): fades, never snaps. */
+  --w-dur-bg-in: 140ms;
+  --w-dur-bg-out: 120ms;
   --w-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --w-rise: 6px;
   /* Guy's feel picks (22 Dec): a row's hover light fades, a pressed button sinks. */
@@ -200,7 +203,7 @@
 
 :root[data-woke-density="compact"] { --w-row-h: calc(24px * var(--w-text-scale, 1)); --w-ctl-h: calc(24px * var(--w-text-scale, 1)); }
 @media (prefers-reduced-motion: reduce) {
-  :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
+  :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-dur-bg-in: 0ms; --w-dur-bg-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
   .w-toast-enter-active, .w-toast-leave-active, .w-tab-lit { transition: none !important; }
   .w-hold-gap::after { animation: none; }
 }
@@ -373,6 +376,10 @@ body {
  * absolutely placed windows, and a transform on it would move them. */
 .w-close-leave-active { transition: opacity var(--w-dur-out) linear; pointer-events: none; }
 .w-close-leave-to { opacity: 0; }
+/* The backdrop (overlay background): one full-screen layer that fades with the
+ * windows, opacity only. Clicks go to the layer under it (OverlayWindow). */
+.w-backdrop { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--w-dur-bg-out) linear; }
+.w-backdrop[data-on] { opacity: 1; transition: opacity var(--w-dur-bg-in) var(--w-ease); }
 /* A tool window holding its last height while it fills (panel-hold.ts): faint
  * placeholder rows where its content hasn't drawn yet. Static (no shimmer: the
  * overlay draws without the GPU), and only after a moment, so a window that

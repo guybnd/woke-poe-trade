@@ -176,3 +176,67 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(h0).toBeGreaterThan(1080 * 0.6)
   })
 }
+
+// The backdrop behind open windows (Guy, 22 Dec): it used to snap on and off.
+// Now it fades in with the window and out with it, while the game gets its
+// focus back at once. Checked by the transition the page starts (a snap starts
+// none); sampling frames can't tell, since a busy frame hides the in-between ones.
+const BACKDROP = () => {
+  const w = window as unknown as { __bd?: { start: () => void, stop: () => Array<{ ms: number, to: string }> } }
+  let log: Array<{ ms: number, to: string }> = []
+  document.addEventListener('transitionrun', (e) => {
+    const el = e.target as HTMLElement
+    if (!el.classList?.contains('w-backdrop') || e.propertyName !== 'opacity') return
+    const cs = getComputedStyle(el)
+    log.push({ ms: Math.round(parseFloat(cs.transitionDuration) * 1000), to: el.hasAttribute('data-on') ? 'on' : 'off' })
+  }, true)
+  w.__bd = { start () { log = [] }, stop () { return log } }
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the backdrop fades in with the price check and out when the game takes focus back`, async ({ overlay, fakeApp }) => {
+    await overlay.page.addInitScript(BACKDROP)
+    if (game === 'poe2') {
+      await routePoe2(overlay)
+      await overlay.boot({ game: 'poe2', patch: poe2League })
+    } else {
+      await overlay.boot()
+    }
+    const page = overlay.page
+    const bd = page.locator('.w-backdrop')
+    // The page starts as if the overlay were open; playing, it isn't.
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
+    await expect(bd).not.toHaveAttribute('data-on', '')
+    await overlay.motionDone()
+    const run = () => page.evaluate(() => (window as unknown as { __bd: { start: () => void } }).__bd.start())
+    const stop = () => page.evaluate(() => (window as unknown as { __bd: { stop: () => Array<{ ms: number, to: string }> } }).__bd.stop())
+
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
+    await expect(page.locator('#price-window')).toBeVisible()
+    await run()
+    // The mouse goes into the window: the overlay takes the clicks, and its backdrop shows.
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: false, overlay: true, usingHotkey: false } })
+    await expect(bd).toHaveAttribute('data-on', '')
+    await overlay.motionDone()
+    expect(await bd.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    const opening = await stop()
+    expect(opening, 'faded in, not snapped').toEqual([{ ms: 140, to: 'on' }])
+    // The default look is a vignette: dark edges, clear middle.
+    expect(await bd.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
+    // ...and the click layer under it keeps a faint tint, so a click on the clear middle
+    // still reaches the overlay (a fully clear pixel would pass it to the game).
+    const clickLayer = page.locator('#overlay-window > div').first()
+    expect(await clickLayer.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0.004)')
+
+    // A click on the game: focus goes back to it (main says so at once), and the backdrop fades out.
+    await run()
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
+    await expect(bd).not.toHaveAttribute('data-on', '')
+    await expect(page.locator('#price-window')).toBeHidden()
+    await overlay.motionDone()
+    expect(await bd.evaluate(el => getComputedStyle(el).opacity)).toBe('0')
+    expect(await stop(), 'faded out, not snapped').toEqual([{ ms: 120, to: 'off' }])
+    // Back in the game, the click layer is clear again: clicks go to the game.
+    expect(await clickLayer.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+  })
+}
