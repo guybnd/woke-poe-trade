@@ -41,6 +41,28 @@ import { keepZorderUnderCap } from './overlay/zorder'
 import { PRICE_PIN_TARGET } from './price-check/pin'
 
 const _config = shallowRef<Config | null>(null)
+// woke: dev server only (Vite drops it from the packaged build). Twice on
+// 22 Dec 2026 a fresh dev start loaded this module a second time, as
+// Config.ts?t=..., without reloading the page: panels loaded after that read
+// the new copy's empty settings and the overlay stayed blank ("reading
+// 'widgets'"). A second copy in the same page now reloads it, and the fresh
+// page starts with one copy again. At most once in 30 s, so a page that loads
+// two copies on every start can't reload forever.
+if (import.meta.hot) {
+  const page = window as unknown as { __wokeConfigUrl?: string }
+  if (page.__wokeConfigUrl && page.__wokeConfigUrl !== import.meta.url) {
+    const KEY = 'woke-config-copy-reload'
+    const last = Number(sessionStorage.getItem(KEY) ?? 0)
+    if (Date.now() - last > 30_000) {
+      sessionStorage.setItem(KEY, String(Date.now()))
+      console.warn(`[config] second copy of Config.ts (${import.meta.url}), reloading the page`)
+      location.reload()
+    } else {
+      console.error(`[config] second copy of Config.ts again (${import.meta.url}) right after a reload: not reloading again`)
+    }
+  }
+  page.__wokeConfigUrl ??= import.meta.url
+}
 // The last saved settings as JSON: comparing text is far cheaper than a deep
 // compare of the ~1 MB object.
 let _lastSavedText: string | null = null
