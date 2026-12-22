@@ -42,7 +42,8 @@ export interface AppPrefs {
   // black with it (upstream issue #818). The tray icon's checkbox switches it.
   gpuDrawing: boolean
   // The player set gpuDrawing themselves. Older files saved every key, so a
-  // false there is the old default, not a choice, and reads as the new one.
+  // saved value there (true or false) is an old default, not a choice, and
+  // reads as the current one.
   gpuDrawingChosen: boolean
   // Start elevated (a UAC prompt each launch). Offered only when Path of Exile
   // runs as admin (run-as-admin.ts). Off by default.

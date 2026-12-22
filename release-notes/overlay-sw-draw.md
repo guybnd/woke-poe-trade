@@ -1,1 +1,1 @@
-- The overlay draws without the graphics card again by default, so windows move at your monitor's full rate while the game runs (about 30 fps before). Settings › Install, or the tray icon, turns it back on.
+- The overlay draws without the graphics card again by default, so windows move at your monitor's full rate while the game runs (it could drop to about 30 fps before). Settings › Install, or the tray icon, turns it back on.
