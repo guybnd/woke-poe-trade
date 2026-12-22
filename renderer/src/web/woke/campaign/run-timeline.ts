@@ -5,7 +5,7 @@
 // Pure functions here; WidgetRunTimer records and RunReview shows.
 
 import type { CampaignRun } from './run-timer'
-import { POE1_TIMELINE } from './run-timer'
+import { LOG_OPENING, POE1_TIMELINE, afkLine } from './run-timer'
 import { isTownLike, parseLogLine, slainName } from './log-parse'
 import { formatClock } from '../ui/format'
 
@@ -19,7 +19,8 @@ export const MAX_STEPS = 4000
 //   [t, 'z', zone]  entered zones[zone]
 //   [t, 'l', level] the run's character reached level
 //   [t, 'd']        the run's character died
-export type TimelineEvent = [number, 'z', number] | [number, 'l', number] | [number, 'd']
+//   [t, 'a', 1 | 0] AFK mode on / off
+export type TimelineEvent = [number, 'z', number] | [number, 'l', number] | [number, 'd'] | [number, 'a', 0 | 1]
 
 export interface RunTimeline {
   v: 1
@@ -37,6 +38,9 @@ export interface RunTimeline {
   // Rebuilt from Client.txt after the run: run times are estimated between
   // the act splits, and there are no step times.
   rebuilt?: boolean
+  // AFK on and off are recorded (timelines from before that have no 'a'
+  // steps, so their AFK time is unknown).
+  afk?: true
 }
 
 // What differs between the games' timelines: PoE 1's in run-timer.ts, PoE 2's
@@ -56,7 +60,7 @@ export interface TimelineRules {
 }
 
 export function newTimeline (runId: number): RunTimeline {
-  return { v: 1, runId, zones: [], ev: [], lastAt: 0 }
+  return { v: 1, runId, zones: [], ev: [], lastAt: 0, afk: true }
 }
 
 // A timeline read back from disk, or null if it isn't one.
@@ -83,7 +87,8 @@ export type TimelineInput =
   { kind: 'area', areaId: string } |
   { kind: 'zone', name: string } |
   { kind: 'level', level: number } |
-  { kind: 'death' }
+  { kind: 'death' } |
+  { kind: 'afk', on: boolean }
 
 // Adds one step at run time `runMs`, from a log line written at `at`.
 // Returns true when the timeline changed.
@@ -96,7 +101,13 @@ export function recordStep (tl: RunTimeline, input: TimelineInput, runMs: number
   if (input.kind === 'area') e = [t, 'z', zoneIndex(tl, input.areaId)]
   else if (input.kind === 'level') e = [t, 'l', input.level]
   else if (input.kind === 'death') e = [t, 'd']
-  else {
+  else if (input.kind === 'afk') {
+    // Only a change: the game says ON again if you were already away.
+    const last = [...tl.ev].reverse().find(x => x[1] === 'a')
+    const on = input.on ? 1 : 0
+    if ((last?.[2] ?? 0) === on) return false
+    e = [t, 'a', on]
+  } else {
     // The zone's name follows its area line.
     const last = [...tl.ev].reverse().find(x => x[1] === 'z') as [number, 'z', number] | undefined
     if (!last) return false
@@ -204,6 +215,11 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
         recordStep(tl, { kind: 'level', level: ev.level }, runMs(at), at)
       }
     } else if (run.charName && slainName(line) === run.charName) recordStep(tl, { kind: 'death' }, runMs(at), at)
+    else if (!ev) {
+      // AFK ends with the game: the next start never says it's off.
+      const afk = line.includes(LOG_OPENING) ? false : afkLine(line)
+      if (afk != null) recordStep(tl, { kind: 'afk', on: afk }, runMs(at), at)
+    }
   }
   return tl
 }
@@ -241,7 +257,7 @@ export function zoneVisits (tl: RunTimeline, endSec: number | null, rules: Timel
       level = e[2]
       const cur = out[out.length - 1]
       if (cur) cur.levelsUp++
-    } else {
+    } else if (e[1] === 'd') {
       const cur = out[out.length - 1]
       if (cur) cur.deaths++
     }
@@ -398,4 +414,120 @@ export function idleSummary (visits: ZoneVisit[] | null, deaths: number | null):
   if (town > 0) parts.push(`${formatClock(town * 1000)} in town`)
   if (deaths) parts.push(`☠ ${deaths}`)
   return parts.join(' · ')
+}
+
+// ---- leaving town and AFK time out ----
+
+export type Span = [number, number]
+
+function merge (spans: Span[]): Span[] {
+  const out: Span[] = []
+  for (const sp of [...spans].filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1]
+    if (last && sp[0] <= last[1]) last[1] = Math.max(last[1], sp[1])
+    else out.push([sp[0], sp[1]])
+  }
+  return out
+}
+
+// Run seconds spent in towns and hideouts (merged, in order).
+export function townSpans (tl: RunTimeline, endSec: number | null, rules: TimelineRules = POE1_TIMELINE): Span[] {
+  return merge(zoneVisits(tl, endSec, rules).filter(v => v.town && !v.end && v.dur).map(v => [v.t, v.t + (v.dur ?? 0)]))
+}
+
+// Run seconds AFK mode was on. An AFK still on runs to `endSec`.
+export function afkSpans (tl: RunTimeline, endSec: number | null): Span[] {
+  const out: Span[] = []
+  let on: number | null = null
+  for (const e of tl.ev) {
+    if (e[1] !== 'a') continue
+    if (e[2] && on == null) on = e[0]
+    else if (!e[2] && on != null) { out.push([on, e[0]]); on = null }
+  }
+  if (on != null && endSec != null) out.push([on, endSec])
+  return merge(out)
+}
+
+// Seconds of `spans` before run time `t`.
+export function spanBefore (spans: Span[], t: number): number {
+  let n = 0
+  for (const [a, b] of spans) {
+    if (a >= t) break
+    n += Math.min(b, t) - a
+  }
+  return n
+}
+
+function overlap (a: Span[], b: Span[]): Span[] {
+  const out: Span[] = []
+  for (const x of a) for (const y of b) { const lo = Math.max(x[0], y[0]); const hi = Math.min(x[1], y[1]); if (hi > lo) out.push([lo, hi]) }
+  return merge(out)
+}
+
+// What to leave out (the Splits tab's switches).
+export interface LeaveSpans { town: boolean, afk: boolean }
+
+export function leaveSpans (tl: RunTimeline, endSec: number | null, o: LeaveSpans, rules: TimelineRules = POE1_TIMELINE): Span[] {
+  return merge([...(o.town ? townSpans(tl, endSec, rules) : []), ...(o.afk ? afkSpans(tl, endSec) : [])])
+}
+
+// A run and its timeline with the time in `spans` taken out: every step,
+// split and the end move earlier by the time left out before them, so the
+// bars, chart, zone times and act times all leave it out.
+export function cutTimeline (run: CampaignRun, tl: RunTimeline, endSec: number | null, spans: Span[]): { run: CampaignRun, tl: RunTimeline, endSec: number | null } {
+  if (!spans.length) return { run, tl, endSec }
+  const f = (t: number) => t - spanBefore(spans, t)
+  const fMs = (ms: number) => Math.round(f(ms / 1000) * 1000)
+  return {
+    tl: {
+      ...tl,
+      ev: tl.ev.map(e => [f(e[0]), ...e.slice(1)] as TimelineEvent),
+      steps: tl.steps?.map(s => [f(s[0]), s[1], s[2]])
+    },
+    run: {
+      ...run,
+      elapsedMs: fMs(run.elapsedMs),
+      splits: run.splits.map(s => ({ ...s, totalMs: fMs(s.totalMs) })),
+      marks: run.marks?.map(m => ({ ...m, totalMs: fMs(m.totalMs) }))
+    },
+    endSec: endSec == null ? null : f(endSec)
+  }
+}
+
+// Town and AFK time for a run timed before they were kept, from its
+// timeline: each split and mark gets the time before it, as if kept live.
+// AFK stays unknown (afkUnknown) when the timeline didn't record it.
+// True when it changed the run.
+export function backfillAway (run: CampaignRun, tl: RunTimeline, rules: TimelineRules = POE1_TIMELINE): boolean {
+  if (!tl.ev.some(e => e[1] === 'z')) return false
+  const end = runEndSec(run) ?? Math.round(run.elapsedMs / 1000)
+  const town = townSpans(tl, end, rules)
+  const afk = tl.afk ? afkSpans(tl, end) : []
+  const both = overlap(town, afk)
+  const at = (spans: Span[], ms: number) => Math.round(spanBefore(spans, ms / 1000) * 1000)
+  let changed = false
+  for (const s of run.splits) {
+    if (s.townMs != null && s.afkMs != null) continue
+    s.townMs = at(town, s.totalMs)
+    s.afkMs = at(afk, s.totalMs)
+    s.bothMs = at(both, s.totalMs)
+    changed = true
+  }
+  for (const m of run.marks ?? []) {
+    if (m.townMs != null) continue
+    m.townMs = at(town, m.totalMs)
+    m.afkMs = at(afk, m.totalMs)
+    m.bothMs = at(both, m.totalMs)
+    changed = true
+  }
+  if (run.finished) {
+    // The clock's own totals (kept since before for town; AFK from here).
+    if (run.afkMs == null || (!run.afkMs && afk.length)) { run.afkMs = at(afk, end * 1000); changed = true }
+    if (run.bothMs == null || (!run.bothMs && both.length)) { run.bothMs = at(both, end * 1000); changed = true }
+  }
+  if (!tl.afk && !run.afkUnknown) { run.afkUnknown = true; changed = true }
+  // A timeline rebuilt from Client.txt spreads breaks over the act they were
+  // in (often onto a town), so its town time is an estimate: marked ~.
+  if (tl.rebuilt && !run.awayEstimated) { run.awayEstimated = true; changed = true }
+  return changed
 }

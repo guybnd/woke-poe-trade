@@ -122,3 +122,65 @@ for (const game of ['poe1', 'poe2'] as const) {
     }).toBe(true)
   })
 }
+
+// A run timed before town time was kept, with its zones in Client.txt: 3-8
+// minutes in town in a 20 minute, two-act run.
+const stamp = (t: number) => {
+  const d = new Date(t)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} 1 abc`
+}
+// PoE 2 names the zone in a SCENE line, PoE 1 in "You have entered".
+const enter = (game: 'poe1' | 'poe2', t: number, id: string, name: string) => [
+  `${stamp(t)} [DEBUG Client 1] Generating level 10 area "${id}" with seed 1`,
+  game === 'poe2' ? `${stamp(t + 1000)} [INFO Client 1] [SCENE] Set Source [${name}]` : `${stamp(t + 1000)} [INFO Client 1] : You have entered ${name}.`
+]
+const OLD = {
+  poe1: { acts: [1, 2], zones: [['1_1_1', 'The Twilight Strand'], ['1_1_town', "Lioneye's Watch"], ['1_1_2', 'The Coast'], ['1_2_1', 'The Southern Forest']] },
+  poe2: { acts: [1, 2], zones: [['G1_1', 'The Riverbank'], ['G1_town', 'Clearfell Encampment'], ['G1_2', 'Clearfell'], ['G2_1', 'Vastiri Outskirts']] }
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the Town switch reaches Timeline and fills in runs timed before it`, async ({ overlay }) => {
+    const t0 = T0 + (game === 'poe1' ? 101 : 202) // own ids: tests in a worker share the timeline folder
+    const old = {
+      ...finished(t0, OLD[game].acts, false),
+      startedAt: t0,
+      elapsedMs: 20 * MIN,
+      splits: [{ act: 1, totalMs: 10 * MIN, level: null }, { act: 2, totalMs: 20 * MIN, level: null }],
+      act: 2,
+      endedAt: t0 + 20 * MIN
+    }
+    const z = OLD[game].zones
+    const store = { run: null, history: [old], compareTo: null, lastLogAt: t0 + 60 * MIN, timelineTrash: [] }
+    await overlay.boot({
+      game,
+      widgets: [{ ...RUN_TIMER, expanded: true, ...(game === 'poe1' ? store : { poe2: store }) }],
+      overlayActive: true,
+      logBefore: [
+        ...enter(game, t0, z[0][0], z[0][1]), ...enter(game, t0 + 3 * MIN, z[1][0], z[1][1]),
+        ...enter(game, t0 + 8 * MIN, z[2][0], z[2][1]), ...enter(game, t0 + 10 * MIN, z[3][0], z[3][1])
+      ]
+    })
+    const panel = overlay.widget('woke-run-timer')
+    await panel.getByText('Past runs').click()
+    await panel.locator('.w-row', { hasText: 'whekq' }).first().click()
+    await expect(panel).toContainText(z[1][1])
+    await expect(panel.locator('[data-review-total]')).toHaveText('20:00')
+    // Town off: out of the run time, act times and zone list, here too.
+    const chips = panel.getByTestId('run-timer-leave')
+    await chips.locator('[data-leave="town"]').click()
+    await expect(chips.locator('[data-leave="town"]')).toHaveAttribute('aria-pressed', 'false')
+    await expect(panel.locator('[data-review-total]')).toHaveText('15:00')
+    await expect(panel.locator('.w-row', { hasText: 'Act 1' }).first()).toContainText('5:00')
+    await expect(panel.locator('.w-row', { hasText: z[1][1] })).toHaveCount(0)
+    await overlay.snap(`${game} timeline town switch off`)
+    // On Splits: the run got its town time from that timeline (saved when it
+    // was rebuilt), so the Splits switch cuts it too. Rebuilt: an estimate, said so.
+    await panel.getByRole('tab', { name: 'Splits' }).click()
+    const st = () => { const w = overlay.savedWidget('woke-run-timer'); return game === 'poe1' ? w : w?.poe2 }
+    await expect.poll(() => st()?.history?.[0]?.splits?.map((x: { townMs?: number }) => x.townMs), { timeout: 15_000 }).toEqual([5 * MIN, 5 * MIN])
+    await expect(panel.getByTestId('run-timer-leave-note')).toContainText('estimate')
+    expect(st()?.history?.[0]?.awayEstimated).toBe(true)
+  })
+}

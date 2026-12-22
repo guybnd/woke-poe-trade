@@ -1,0 +1,1 @@
+- Run timer: the Town & hideout and AFK switches now also apply to the Timeline tab (act bars, level graph, zone list and totals). They also work on runs timed before the switches existed, using each run's saved timeline, and they look clearly different when on or off.
