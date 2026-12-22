@@ -12,6 +12,12 @@ import { isCorpse } from '@/web/woke/shared/corpses'
 // The unique line that locks an item's sockets (Skin of the Loyal / Lords).
 const SOCKETS_LOCKED = 'Sockets cannot be modified'
 
+// The gear that can have 5 or 6 links: body armour and two-handed weapons.
+const FIVE_LINK_GEAR = new Set<ItemCategory | undefined>([
+  ItemCategory.BodyArmour, ItemCategory.Bow, ItemCategory.Staff, ItemCategory.Warstaff,
+  ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword
+])
+
 // "R-G B": three sockets; the largest linked group is two.
 // Only gem sockets (R G B W): abyssal (A) and delve (D) sockets take no links.
 export function socketCount (layout: string): number {
@@ -327,9 +333,9 @@ export function createFilters (
       value: item.sockets.linked,
       disabled: false
     }
-  } else if (item.sockets?.layout && socketCount(item.sockets.layout) >= 2) {
+  } else if (item.sockets?.layout && FIVE_LINK_GEAR.has(item.category) && socketCount(item.sockets.layout) >= 2) {
     // woke: under 5 links the box shows the item's own links, off, so a 4-link
-    // can ask for 6 (Guy's pick A, 22 Dec).
+    // can ask for 6 (Guy's pick A, 22 Dec), on gear that can be 5+ linked only.
     filters.linkedSockets = {
       value: maxLinks(item.sockets.layout),
       disabled: true

@@ -1223,9 +1223,10 @@ function setKeys () {
 
 // Kept apart from the prices, so switching a tool doesn't rebuild them.
 const lookupTools = computed(() => new Set(wm.widgets.value.filter(w => isWidgetTypeOn(AppConfig(), w.wmType)).map(w => w.wmType)))
+// Re-read every 30 s, so countdowns tick while the palette is open.
+const lookupCtx = () => ({ ...lookupContext.value, tools: lookupTools.value, now: nowMinute.value })
 function lookupCards (q: string): LookupCard[] {
-  // Re-read every 30 s, so countdowns tick while the palette is open.
-  const ctx = { ...lookupContext.value, tools: lookupTools.value, now: nowMinute.value }
+  const ctx = lookupCtx()
   return lookups.value.flatMap(l => l(q, ctx))
 }
 // One section per card group, in the order they came; `only` keeps those
@@ -1288,8 +1289,17 @@ function toggleHelp () {
 }
 
 // An example's real answer: "1 mirror in div" shows today's divines.
+// The first answer in lookup order, as lookupCards would list it: stops at
+// the lookup that answers (the calculator, first), so the empty box doesn't
+// run every lookup for each example (Ctrl+Space's first open: 180 ms in
+// PoE 1, 430 ms in PoE 2).
 function liveAnswer (q: string): string | null {
-  return lookupCards(q).find(c => c.group === 'Answer')?.name ?? null
+  const ctx = lookupCtx()
+  for (const l of lookups.value) {
+    const card = l(q, ctx).find(c => c.group === 'Answer')
+    if (card) return card.name
+  }
+  return null
 }
 
 // ---- results ----

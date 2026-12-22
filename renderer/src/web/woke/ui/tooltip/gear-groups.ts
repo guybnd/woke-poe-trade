@@ -46,6 +46,10 @@ const ART2: Record<string, string> = {
   'Helmet': 'Rusted Greathelm',
   'Shield': 'Splintered Tower Shield',
   'Buckler': 'Wooden Buckler',
+  // PoE 2 1.0's shield kinds ("Bucklers and Targes:", "Tower and Crest Shields:").
+  'Targe': 'Polished Targe',
+  'Tower': 'Splintered Tower Shield',
+  'Crest Shield': 'Blazon Crest Shield',
   'Amulet': 'Crimson Amulet',
   'Ring': 'Iron Ring'
 }
@@ -95,7 +99,8 @@ const SPLIT = /, | or | and /
 
 /** A PoE 2 group run's tags, each with its art. */
 export function poe2Tags (run: string): GearTag[] {
-  return run.split(SPLIT).map(w => [w, ART2[single(w)]])
+  // "Tower and Crest Shields": the first tag reads Tower Shields (Guy, 22 Dec), not Tower.
+  return run.split(SPLIT).map(w => [w === 'Tower' ? 'Tower Shields' : w, ART2[single(w)]])
 }
 
 /** PoE 1's essence group words ("Boots, Gloves, Helmet") as tags. */

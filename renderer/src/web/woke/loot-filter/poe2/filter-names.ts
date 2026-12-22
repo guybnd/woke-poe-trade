@@ -80,11 +80,25 @@ function lowerNames (set: ReadonlySet<string>): string[] {
   return out
 }
 
+// Each "contains" answer per list, worked out once: a filter asks the same
+// few hundred texts across thousands of rules, each a scan of every name.
+const containsSeen = new WeakMap<ReadonlySet<string>, Map<string, boolean>>()
+function contains (set: ReadonlySet<string>, v: string): boolean {
+  let seen = containsSeen.get(set)
+  if (!seen) containsSeen.set(set, seen = new Map())
+  let hit = seen.get(v)
+  if (hit === undefined) {
+    const text = v.toLowerCase()
+    seen.set(v, hit = lowerNames(set).some(n => n.includes(text)))
+  }
+  return hit
+}
+
 const isExact = (op: string) => op === '==' || op === '!='
 function has (key: string, op: string, v: string, names: FilterNames): boolean {
   const set = key === 'Class' ? names.classes : names.bases
   // "==" names one exactly; anything else finds names that contain the text.
-  return SPECIAL(v) || (isExact(op) ? set.has(v) : lowerNames(set).some(n => n.includes(v.toLowerCase())))
+  return SPECIAL(v) || (isExact(op) ? set.has(v) : contains(set, v))
 }
 
 // What to write for a name: itself, its new names, or nothing.
@@ -129,13 +143,15 @@ function plan (doc: FilterDoc, names: FilterNames | null): { fixes: Fix[], gone:
     const conditions: FilterCondition[] = []
     for (const c of block.conditions) {
       if (c.key !== 'BaseType' && c.key !== 'Class') { conditions.push(c); continue }
-      const values: string[] = []
+      // A set, in first-seen order: PoE 2 lists run to hundreds of names.
+      const kept = new Set<string>()
       for (const v of c.values) {
         const now = namesNow(c.key, c.op, v, names)
         all[c.key].add(v)
         if (!now.includes(v)) gone[c.key].add(v)
-        for (const n of now) if (!values.includes(n)) values.push(n)
+        for (const n of now) kept.add(n)
       }
+      const values = [...kept]
       if (values.length === c.values.length && values.every((v, i) => v === c.values[i])) { conditions.push(c); continue }
       changed = true
       if (values.length) conditions.push({ ...c, values })

@@ -1,10 +1,11 @@
 // woke: PoE 2's augmentable sockets as a box beside iLvl and Quality (Guy's pick A,
 // 22 Dec): on every piece of gear, at 0 and off on gear with no sockets, so a
-// search can ask for sockets the item hasn't got. The box drives the
+// search can ask for sockets the item hasn't got. It leaves Corrupted alone:
+// exceptional bases hold more sockets uncorrupted. The box drives the
 // "Augmentable Sockets" stat row (poe2/rows.ts), which the search and the
 // premium reads already use; the row itself isn't listed or chipped.
 import { ItemCategory, type ParsedItem } from '@/parser'
-import type { CorruptedSearch, FilterNumeric, FilterOrGroup, ItemFilters, StatFilter } from './interfaces'
+import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 
 export const SOCKET_BOX_ID = 'item.rune_sockets'
 
@@ -56,12 +57,4 @@ export function socketBoxFilter (row: StatFilter, changed: () => void = () => {}
     get disabled () { return row.disabled },
     set disabled (v: boolean) { row.disabled = v; changed() }
   }
-}
-
-/** More sockets than the base holds uncorrupted (and than this copy has) can
- *  only be found corrupted: a search on Not would find nothing, so it moves to Any. */
-export function corruptedForSockets (filters: ItemFilters, row: StatFilter, usual: number, own = 0): CorruptedSearch | undefined {
-  const c = filters.corrupted
-  if (!c || row.disabled || socketMin(row) <= Math.max(usual, own)) return undefined
-  return c.search === 'not-corrupted' ? 'any' : undefined
 }

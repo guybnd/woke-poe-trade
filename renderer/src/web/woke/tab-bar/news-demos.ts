@@ -341,25 +341,40 @@ Item Level: 81
 { Unique Modifier — Mana }
 40% increased Mana Regeneration Rate`
 
-// A PoE 1 4-link helmet: its Links box at 4, off (fixture items/unique-hale-negator.txt).
-const FOUR_LINK_HELMET = `Item Class: Helmets
+// A PoE 1 3-link body armour: its Links box at 3, off (fixture items/unique-carcass-jack-foulborn.txt).
+const THREE_LINK_CHEST = `Item Class: Body Armours
 Rarity: Unique
-Hale Negator
-Mind Cage
+Foulborn Carcass Jack
+Varnished Coat
 --------
-Energy Shield: 152
+Evasion Rating: 812 (augmented)
+Energy Shield: 168 (augmented)
 --------
 Requirements:
-Level: 65
-Int: 138
+Level: 62
+Dex: 96
+Int: 96
 --------
-Sockets: B-B-B-B 
+Sockets: B-G-B
 --------
 Item Level: 84
 --------
-Has 2 Abyssal Sockets
+{ Unique Modifier — Defences, Evasion, Energy Shield }
+140(120-150)% increased Evasion and Energy Shield
+{ Unique Modifier — Life }
++62(50-70) to maximum Life
+{ Unique Modifier — Elemental, Fire, Cold, Lightning, Resistance }
++11(9-12)% to all Elemental Resistances
+{ Foulborn Unique Modifier — Gem }
+Socketed Gems are Supported by Level 20 Intensify
+{ Unique Modifier — Damage }
+45(40-50)% increased Area Damage
+{ Unique Modifier }
+Extra gore
 --------
-+1 to Maximum Power Charges`
+"...The discomfort shown by the others is amusing, but none
+can deny that my work has made quite the splash..."
+- Maligaro's Journal`
 
 const MAGIC_RING_POE2 = `Item Class: Rings
 Rarity: Magic
@@ -529,9 +544,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // PoE 2: a bow with its prefixes full and two suffixes open.
   'price-check-affix-sides-poe2': { check: { name: 'Rider Bow', rarity: 'rare', base: 'Rider Bow', text: RARE_BOW_POE2 }, spot: 'empty-chip' },
   // PoE 2: its sockets and rune as chips beside the armour number.
-  // An item with no sockets: the Sockets box (PoE 2), and a 4-link's Links box (PoE 1).
+  // An item with no sockets: the Sockets box (PoE 2), and a 3-link chest's Links box (PoE 1).
   'price-check-socket-box-poe2': { check: { name: 'The Eternal Spark', rarity: 'unique', base: 'Crystal Focus', text: NO_SOCKETS_POE2 }, spot: 'socket-box' },
-  'price-check-links-box': { check: { name: 'Hale Negator', rarity: 'unique', base: 'Mind Cage', text: FOUR_LINK_HELMET }, spot: 'links-box' },
+  'price-check-links-box': { check: { name: 'Foulborn Carcass Jack', rarity: 'unique', base: 'Varnished Coat', text: THREE_LINK_CHEST }, spot: 'links-box' },
   'price-check-item-chips-poe2': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
   // The same armour: its Greater Iron Rune chip, which right-click Exclude it leaves out.
   'price-check-augment-lines': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
@@ -555,7 +570,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse; a NeverSink update needs a new release.
-const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log', 'craft-row-remove-mod', 'craft-jewels', 'craft-liquid-emotions', 'craft-anoint', 'craft-alloys', 'craft-genesis'])
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'search-recent-save', 'search-type-to-open', 'item-menu-more', 'pob-filter-poe2', 'loot-filter-poe2-altf-why', 'loot-filter-poe2-altf-rank', 'loot-filter-poe2-altf-keys', 'loot-filter-poe2-ns-auto', 'loot-filter-altf-try-unid', 'craft-simulate', 'craft-runes-bones', 'craft-slam', 'craft-divine', 'craft-edit-mods', 'craft-uniques', 'craft-special-corruption', 'craft-from-price-check', 'craft-from-search', 'craft-forgemarks', 'craft-essence-groups', 'craft-stacked-lists', 'craft-rune-pools', 'craft-item-setup', 'craft-roll-bars', 'craft-quality', 'craft-essence-grid', 'craft-log', 'craft-row-remove-mod', 'craft-jewels', 'craft-liquid-emotions', 'craft-anoint', 'craft-alloys', 'craft-genesis', 'craft-tip-focus'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set(['watchers-eye-finder', 'soul-cores-tool', 'craft-tool', 'runeshape-scan-tool'])
