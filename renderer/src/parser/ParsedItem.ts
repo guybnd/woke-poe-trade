@@ -103,6 +103,9 @@ export interface ParsedItem {
   isVeiled?: boolean
   // woke: no copy: the mods come from data at the lowest roll (a unique priced by name).
   rollsFromData?: boolean
+  // woke: a rolled unique priced by name, identified because its Unidentified
+  // chip was unticked: the chip shows unticked, and ticking it goes back.
+  unidUnticked?: boolean
   isFoil?: boolean
   isFoulborn?: boolean
   // 3.30's Fated mark: the copy puts "Fated " before the base ("Fated Lathi").
