@@ -46,6 +46,10 @@ const ART2: Record<string, string> = {
   'Helmet': 'Rusted Greathelm',
   'Shield': 'Splintered Tower Shield',
   'Buckler': 'Wooden Buckler',
+  // PoE 2 1.0's shield kinds ("Bucklers and Targes:", "Tower and Crest Shields:").
+  'Targe': 'Polished Targe',
+  'Tower': 'Splintered Tower Shield',
+  'Crest Shield': 'Blazon Crest Shield',
   'Amulet': 'Crimson Amulet',
   'Ring': 'Iron Ring'
 }
