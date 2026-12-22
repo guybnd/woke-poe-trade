@@ -22,6 +22,11 @@
 // for PoE 2, so boss names come from their pages).
 //
 //   npm run poe2-wiki-data            (add --fresh to skip the cache, --item-text for item-text.json)
+//   npm run poe2-wiki-data -- --drops-only
+//     only each unique's drop fields (restricted, noDrop, drop, from) in
+//     uniques.json, the rest left as it is. The weekly Drop flags workflow
+//     runs it, so a unique the wiki marks restricted (a Warlord's drop, which
+//     a Chance Orb can't make) leaves the chancing list without a full rebuild.
 //
 // Requests go one at a time, RATE_MS apart, and are cached for a day in
 // .poe2-wiki-cache/ (delete it, or pass --fresh, to read the wiki again).
@@ -221,6 +226,25 @@ export function keepInGame (uniques, previous, inGame) {
     if (!uniques[name] && inGame.has(name)) { uniques[name] = row; kept.push(name) }
   }
   return kept
+}
+
+// The drop fields of each unique (and whether it's still in the game), from
+// a fresh build, onto the current file's entries; mods, flavour text and
+// variants stay as they are. A unique the fresh build lacks keeps its old
+// fields. Key order as buildUniques writes it.
+const DROP_KEYS = ['noDrop', 'restricted', 'drop', 'from', 'removed']
+export function withDropFlags (current, built) {
+  const out = {}
+  for (const [name, row] of Object.entries(current)) {
+    const fresh = built[name]
+    if (!fresh) { out[name] = row; continue }
+    const { variants, ...rest } = row
+    for (const k of DROP_KEYS) delete rest[k]
+    for (const k of DROP_KEYS) if (fresh[k] !== undefined) rest[k] = fresh[k]
+    if (variants) rest.variants = variants
+    out[name] = rest
+  }
+  return out
 }
 
 function inGameUniques () {
@@ -498,6 +522,15 @@ async function main () {
   })
   const built = buildUniques(itemRows)
   const uniquesFile = join(OUT, 'uniques.json')
+  if (process.argv.includes('--drops-only')) {
+    const file = JSON.parse(readFileSync(uniquesFile, 'utf8'))
+    const { uniques: current, ...oldHead } = file
+    const next = withDropFlags(current, built)
+    const changed = Object.keys(next).filter(n => DROP_KEYS.some(k => JSON.stringify(next[n][k]) !== JSON.stringify(current[n][k])))
+    console.log(`drop fields changed (${changed.length}): ${changed.join(', ')}`)
+    if (changed.length) writeFileSync(uniquesFile, `{\n${writeKeyed({ ...oldHead, fetched: date }, 'uniques', next)}\n}\n`)
+    return
+  }
   const previous = existsSync(uniquesFile) ? JSON.parse(readFileSync(uniquesFile, 'utf8')).uniques : {}
   const inGame = inGameUniques()
   const kept = keepInGame(built, previous, inGame)

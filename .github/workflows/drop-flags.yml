@@ -1,0 +1,69 @@
+name: Drop flags
+
+# Which uniques only a boss, league mechanic or vendor gives (the wikis'
+# "restricted" and "drop disabled" flags), for both games: PoE 1's
+# renderer/public/data/tips/drops.json (scripts/build-drop-data.mjs) and the
+# drop fields of PoE 2's renderer/public/data/poe2/uniques.json
+# (build-poe2-wiki-data.mjs --drops-only, mods left as they are). The
+# chancing list, the Loot tab's unique averages and the Alt+F "can be" list
+# all read them: a unique the wiki marks restricted after the last build
+# (The Fallen Formation, a Warlord's drop, Dec 2026) otherwise stays on the
+# chancing list though a Chance Orb can't make it.
+# Runs every Monday and by hand (Actions > Drop flags > Run workflow). On
+# master it opens a pull request, since master takes no pushes; on a branch it
+# commits there. Players get the data without a release once it merges.
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: drop-flags-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: ${{ github.ref_name }}
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Read the PoE 1 wiki
+      run: node renderer/scripts/build-drop-data.mjs
+    - name: Read the PoE 2 wiki
+      run: node renderer/scripts/build-poe2-wiki-data.mjs --drops-only --fresh
+    - name: Commit the flags
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BRANCH: ${{ github.ref_name }}
+        DEFAULT: ${{ github.event.repository.default_branch }}
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        FILES="renderer/public/data/tips/drops.json renderer/public/data/poe2/uniques.json"
+        # The date alone changed: nothing to commit.
+        if git diff --quiet -I '"fetched"' -- $FILES; then echo "No change."; exit 0; fi
+        git add $FILES
+        MSG="Unique drop flags from the wikis"
+        if [ "$BRANCH" = "$DEFAULT" ]; then
+          NEW="drop-flags-$(date -u +%Y%m%d)"
+          git checkout -b "$NEW"
+          git commit -m "$MSG"
+          git push origin "HEAD:$NEW"
+          gh pr create --base "$DEFAULT" --head "$NEW" --title "$MSG" --body "The wikis changed which uniques only a boss, league mechanic or vendor gives (.github/workflows/drop-flags.yml). These leave or join the chancing list and the Loot tab's unique averages. Check each changed unique's wiki page says it can or cannot be chanced before merging."
+          gh workflow run test.yml --ref "$NEW"
+        else
+          git commit -m "$MSG"
+          git push origin "HEAD:$BRANCH"
+          # A push by this workflow doesn't start the tests on its own.
+          gh workflow run test.yml --ref "$BRANCH"
+        fi

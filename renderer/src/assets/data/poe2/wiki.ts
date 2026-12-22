@@ -163,6 +163,12 @@ function loader<F, T> (file: string, wrap: (f: F) => T): () => Promise<T> {
 }
 const RETRY_MS = 60_000
 
+// A unique no monster drops at random, so a Chance Orb can't make it either
+// (the wiki: "It cannot be chanced"): restricted to a boss, Trial or league
+// mechanic, never dropping, or out of the game. A unique the file lacks
+// counts as a world drop.
+export const notWorldDrop = (u: Poe2UniqueInfo | undefined) => Boolean(u && (u.restricted || u.noDrop || u.removed))
+
 // Each fetched once. Rejects in PoE 1, and on a failed fetch (tried again a
 // minute later).
 export const loadPoe2Uniques = loader('uniques.json', (f: Poe2UniqueFile) => new Poe2Uniques(f))

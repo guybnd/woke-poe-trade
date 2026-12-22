@@ -2,8 +2,8 @@
 // loaded only in PoE 2.
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
-import { loadPoe2Bosses, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
-import { buildBosses, buildGems, buildStackables, buildUniques, linkedPages, monsterBox, plainText } from '../../scripts/build-poe2-wiki-data.mjs'
+import { loadPoe2Bosses, loadPoe2ItemText, loadPoe2Uniques, notWorldDrop } from '@/assets/data/poe2/wiki'
+import { buildBosses, buildGems, buildStackables, buildUniques, linkedPages, monsterBox, plainText, withDropFlags } from '../../scripts/build-poe2-wiki-data.mjs'
 
 describe('PoE 2 wiki data', () => {
   afterEach(() => { Data.useGameData('poe1') })
@@ -32,6 +32,20 @@ describe('PoE 2 wiki data', () => {
       expect(JSON.stringify(row), name).not.toMatch(/\[\[|\{\{|<\/?(span|br|em|div)\b|&[a-z]+;|&#\d+;/i)
     }
     expect(await loadPoe2Uniques()).toBe(u)
+  })
+
+  // The wiki: "It cannot be chanced" (Guy 2026-12-22: The Fallen Formation
+  // was on the chancing list). A Warlord's unique, one that never drops, one
+  // out of the game: none is a world drop. One the wiki says can drop
+  // anywhere (Vile Communion, "It can be chanced") is.
+  it('marks the uniques a Chance Orb can\'t make', async () => {
+    Data.useGameData('poe2')
+    const u = await loadPoe2Uniques()
+    expect(u.get('The Fallen Formation')).toMatchObject({ base: 'Lamellar Mail', restricted: true, from: ['Eldra, Warlord of Rathmire'] })
+    expect(u.get('The Sands of Time')).toMatchObject({ base: 'Chronal Sceptre', restricted: true })
+    for (const name of ['The Fallen Formation', 'The Sands of Time', 'The Dancing Dervish', 'Blessed Bonds', 'Ab Aeterno']) expect(notWorldDrop(u.get(name)), name).toBe(true)
+    for (const name of ['Vile Communion', 'Nighthowl', 'Original Sin', 'Killjoy']) expect(notWorldDrop(u.get(name)), name).toBe(false)
+    expect(notWorldDrop(undefined)).toBe(false)
   })
 
   it('gems and stackables for Ctrl+Space', async () => {
@@ -106,6 +120,27 @@ describe('PoE 2 wiki script', () => {
     expect(out.areas.G1_5).toEqual({ name: 'The Red Vale', bosses: ['The Rust King'], bossCount: 1 })
     expect(out.areas.Old).toBeUndefined()
     expect(out.bosses['No box']).toBeUndefined()
+  })
+
+  it('--drops-only takes the drop fields from a fresh build and leaves mods as they are', () => {
+    const current = {
+      A: { base: 'Lamellar Mail', explicit: ['old mod'], flavour: ['f'] },
+      B: { base: 'Lapis Amulet', restricted: true, drop: 'Drops from X.', from: ['X'] },
+      C: { base: 'Plate Belt', noDrop: true, removed: true, variants: [{ base: 'Plate Belt' }] },
+      D: { base: 'Gold Ring', restricted: true }
+    }
+    const built = {
+      A: { base: 'Lamellar Mail', explicit: ['new mod'], restricted: true, drop: 'Drops from Eldra.', from: ['Eldra'] },
+      B: { base: 'Lapis Amulet', explicit: ['x'] },
+      C: { base: 'Plate Belt' }
+    }
+    const out = withDropFlags(current, built)
+    expect(out.A).toEqual({ base: 'Lamellar Mail', explicit: ['old mod'], flavour: ['f'], restricted: true, drop: 'Drops from Eldra.', from: ['Eldra'] })
+    expect(Object.keys(out.A)).toEqual(['base', 'explicit', 'flavour', 'restricted', 'drop', 'from'])
+    expect(out.B).toEqual({ base: 'Lapis Amulet' })
+    expect(out.C).toEqual({ base: 'Plate Belt', variants: [{ base: 'Plate Belt' }] })
+    // Not on the wiki this time: kept as it was.
+    expect(out.D).toBe(current.D)
   })
 
   it('keeps the first live row of a unique, other live versions as variants', () => {

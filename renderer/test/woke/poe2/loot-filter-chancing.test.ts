@@ -12,6 +12,7 @@ import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { CHANCING_TYPE, chanceBase, chanceBases } from '@/web/woke/loot-filter/chancing'
+import { notWorldDrop, type Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { lootDivine, lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -23,8 +24,9 @@ import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 const DATA = path.join(__dirname, '../../../public/data/poe2')
 const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
 const DAY1 = JSON.parse(fs.readFileSync(path.join(DATA, 'day1-prices.json'), 'utf8')) as { divineChaos: number, items: Array<[string, string, string, number]> }
-const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, { base: string, restricted?: true }> }
-const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
+const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, Poe2UniqueInfo> }
+// The store's rule (prices.ts): restricted, never drops, or out of the game.
+const restricted = (name: string) => notWorldDrop(UNIQUES.uniques[name])
 
 let own: OwnTables
 beforeAll(async () => {
@@ -61,6 +63,24 @@ describe('chancing bases (PoE 2, real data)', () => {
     expect(c.uniques.map(u => u.name)).not.toContain('Veilpiercer')
     expect(c.uniques[0]).toMatchObject({ name: 'Original Sin', share: 1 / world.length })
     expect(c.avg).toBeCloseTo(world.reduce((n, u) => n + (PRICE_EX[u] ?? 1), 0) / world.length)
+  })
+
+  // Guy 2026-12-22: "fallen formation cannot be chanced". A base whose only
+  // uniques a Chance Orb can't make leaves the list; one with another world
+  // unique stays, priced on that one only.
+  it('leaves out uniques a Chance Orb can\'t make, and bases with nothing else', () => {
+    const dear = lookups2({ exalt: EXALT, item: () => null, unique: () => 5000, uniquesOn: b => own.bases?.().get(b) ?? [], restricted }).loot
+    const list = chanceBases(dear, own.bases!().keys())
+    const byBase = new Map(list.map(c => [c.base, c.uniques.map(u => u.name)]))
+    expect(own.bases!().get('Lamellar Mail')).toContain('The Fallen Formation')
+    expect(byBase.has('Lamellar Mail')).toBe(false)
+    expect(byBase.has('Chronal Sceptre')).toBe(false)
+    expect(byBase.has('Scimitar')).toBe(false)
+    expect(byBase.get('Linen Wraps')).toEqual(['Killjoy'])
+    expect(byBase.get('Shrine Sceptre')).not.toContain('Guiding Palm')
+    // No unique on the list is one the wiki says can't be chanced.
+    const bad = list.flatMap(c => c.uniques.map(u => u.name)).filter(n => notWorldDrop(UNIQUES.uniques[n]))
+    expect(bad).toEqual([])
   })
 
   it('leaves out Runemastered and Runeforged bases, however dear their uniques (Guy 2026-12-18)', () => {
