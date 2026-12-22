@@ -220,6 +220,7 @@ const STEPS = [
     files: [`${P2}/mod-tiers.json`],
     run: () => node('scripts/build-poe2-mod-tiers.mjs', flag('--cached') ? [] : ['--fresh'])
   },
+  { id: 'explicit-pools', files: [`${P2}/explicit-pools.json`], run: () => node('scripts/build-poe2-explicit-pools.mjs') },
   { id: 'forgemarks', files: [`${P2}/forgemarks.json`], run: () => node('scripts/build-poe2-forgemarks.mjs') },
   { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
   { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },

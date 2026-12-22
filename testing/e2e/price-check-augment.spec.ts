@@ -89,7 +89,35 @@ test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
   await box.fill('rarity')
   await expect(win.locator('[data-add-kind="explicit"]')).toBeVisible()
   await expect(win.locator('[data-add-kind="rune"]')).toHaveCount(0)
+  // PoE 1 keeps its plain order: no "Not usually on this item".
+  await expect(win.locator('[data-add-unusual]')).toHaveCount(0)
   await box.fill('iron rune')
   await expect(win.locator('[data-add-rune]')).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+})
+
+// Explicit mods the item's kind doesn't roll go last, under "Not usually on
+// this item" (Guy, 2026-12-22): a body armour's "fire" lists Fire Resistance
+// first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
+test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item', async ({ overlay }) => {
+  await fakeTrade(overlay.page, 'trade2')
+  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
+  const win = overlay.page.locator('#price-window')
+  await win.getByRole('button', { name: 'Search', exact: true }).waitFor()
+  const box = win.getByRole('combobox', { name: 'Add a mod to search for' })
+  await box.click()
+  await box.fill('fire')
+  await win.locator('[data-add-kind="explicit"]').click()
+  const sep = win.locator('[data-add-unusual]')
+  await expect(sep).toHaveText('Not usually on this item')
+  const options = win.getByRole('option')
+  await expect(options.first()).not.toHaveAttribute('data-add-usual', 'no')
+  await expect(win.locator('[data-add-usual="no"]').first()).toBeVisible()
+  await overlay.snap('poe2 add a mod not usually on this item')
+  // Picking a line from under the divider still adds it.
+  await win.locator('[data-add-usual="no"]').first().click()
+  await expect(win.locator('[data-added-mod]')).toHaveCount(1)
+  // A unique keeping the plain order is covered in explicit-pools.test.ts.
   expect(overlay.errors).toEqual([])
 })

@@ -118,17 +118,23 @@ const ALWAYS_CORRUPTED = new Set(['Cortex', 'Replica Cortex'])
 // them as stat rows, at the bottom of each roll range: the price check can
 // then filter by them though no rolls were copied. Every row starts unticked
 // (`rollsFromData`), as a low roll could look like a best one.
-export function virtualUnique (info: BaseType, mods?: UniqueModLines | null): ParsedItem {
-  const item = virtualUniqueItem(info, mods)
+//
+// `identified`: a rolled unique as an identified copy (its Unidentified chip
+// unticked, rolled-unique-swap.ts): its fixed mods as rows, the rolled ones
+// for its picker or Add a mod.
+export function virtualUnique (info: BaseType, mods?: UniqueModLines | null, identified = false): ParsedItem {
+  const item = virtualUniqueItem(info, mods, identified)
   if (ALWAYS_CORRUPTED.has(info.refName)) item.isCorrupted = true
+  if (identified && VARIABLE_ITEMS.has(info.refName)) item.unidUnticked = true
   return item
 }
 
-function virtualUniqueItem (info: BaseType, mods?: UniqueModLines | null): ParsedItem {
+function virtualUniqueItem (info: BaseType, mods: UniqueModLines | null | undefined, identified: boolean): ParsedItem {
   const uniqueBase = info.unique ? ITEM_BY_REF('ITEM', info.unique.base)?.[0] : undefined
   // A rolled unique (Watcher's Eye, Forbidden Flame, Mageblood...) is priced as
-  // it drops: unidentified, with no mods. The price check's Unidentified chip turns it off.
-  if (VARIABLE_ITEMS.has(info.refName)) {
+  // it drops: unidentified, with no mods. Unticking the price check's
+  // Unidentified chip swaps in the identified one (rolled-unique-swap.ts).
+  if (VARIABLE_ITEMS.has(info.refName) && !identified) {
     return createVirtualItem({ rarity: ItemRarity.Unique, info, uniqueBase, category: uniqueBase?.craftable?.category, isUnidentified: true })
   }
   // The data has one base's mods for a unique on several (Grand Spectrum).

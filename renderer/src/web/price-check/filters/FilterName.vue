@@ -55,7 +55,7 @@
           title="Sanctified: on, only sanctified items. Off, any."
           :filter="filters.sanctified" text="Sanctified" />
         <filter-btn-logical v-if="filters.unidentified"
-          :filter="filters.unidentified" :text="t('item.unidentified')" />
+          :filter="filters.unidentified" :text="t('item.unidentified')" @click="unidClicked" />
         <filter-btn-logical v-if="filters.veiled"
           :filter="filters.veiled" :text="t('item.veiled')" />
         <filter-btn-logical v-if="filters.foil"
@@ -116,7 +116,7 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, computed, inject, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -312,7 +312,13 @@ export default defineComponent({
     })
     const socketBoxTitle = 'Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.'
 
+    // woke: the Unidentified chip's click, once the chip has toggled: a rolled
+    // unique priced by name swaps copies (CheckedItem.vue).
+    const unidSwap = inject<(() => void) | null>('price-check-unid-clicked', null)
+    const unidClicked = () => { if (unidSwap) nextTick(unidSwap) }
+
     return {
+      unidClicked,
       socketBox,
       socketBoxTitle,
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).

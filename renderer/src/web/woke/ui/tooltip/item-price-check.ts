@@ -6,7 +6,7 @@ import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { hideTip } from './tooltip'
 import { infoOf, kindOf, poe2UniqueModLines, priceCheckInput } from './item-menu-logic'
-import type { ItemMenuRef, PriceCheckInput } from './item-menu-logic'
+import type { ItemMenuRef, PriceCheckInput, UniqueModLines } from './item-menu-logic'
 
 // `info`: the data item when the caller already knows it (a unique on one of
 // several bases); otherwise it's looked up by name.
@@ -28,7 +28,7 @@ export async function priceCheckRequest (ref: ItemMenuRef, info?: BaseType): Pro
   // woke: PoE 1's mods are the tooltip data's, PoE 2's data/poe2/uniques.json's.
   if (!ref.text && r.kind === 'unique' && r.english && r.info) {
     try {
-      const mods = isPoe2Data() ? await loadPoe2Mods(r.info) : await (await import('./item-tip')).loadUniqueMods(r.info.refName, ref.variant)
+      const mods = await loadUniqueModLines(r.info, ref.variant)
       const withMods = priceCheckInput(ref, r.kind, r.info, r.english, mods)
       if (withMods) return withMods
     } catch {}
@@ -36,7 +36,10 @@ export async function priceCheckRequest (ref: ItemMenuRef, info?: BaseType): Pro
   return priceCheckInput(ref, r.kind, r.info, r.english)
 }
 
-async function loadPoe2Mods (info: BaseType) {
+// A unique's mod lines from data: PoE 1's tooltip data, PoE 2's
+// data/poe2/uniques.json. Rejects when the file can't load.
+export async function loadUniqueModLines (info: BaseType, variant?: string): Promise<UniqueModLines | null> {
+  if (!isPoe2Data()) return (await import('./item-tip')).loadUniqueMods(info.refName, variant)
   const { loadPoe2Uniques } = await import('@/assets/data/poe2/wiki')
   return poe2UniqueModLines((await loadPoe2Uniques()).get(info.refName), info.unique?.base)
 }
