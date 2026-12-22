@@ -116,6 +116,8 @@ export function initSetup (appUpdater: AppUpdater) {
     return res.canceled ? null : res.filePaths[0] ?? null
   })
   registerWokeHandler('setup-prefs', async () => prefsView())
+  // main.ts only turns the graphics card off outside macOS.
+  registerWokeHandler('draw-mode', async () => ({ gpu: process.platform === 'darwin' || GPU_AT_START }))
   registerWokeHandler('setup-prefs-set', async (patch: Partial<AppPrefs> & { openAtLogin?: boolean }) => {
     // The stash reader switches only through personal-set, which starts and
     // stops it too. Starting as admin only from its own popup and the tray.

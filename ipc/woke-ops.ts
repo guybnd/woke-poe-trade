@@ -233,6 +233,8 @@ export interface WokeOps {
   'setup-game-logs': Op<{ game?: 'poe1' | 'poe2', quick?: boolean } | NoArgs, WokeFoundLog[]>
   'setup-browse-log': Op<NoArgs, string | null>
   'setup-prefs': Op<NoArgs, Json>
+  // Whether this start draws with the graphics card (renderer ui/draw-mode.ts).
+  'draw-mode': Op<NoArgs, { gpu: boolean }>
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>

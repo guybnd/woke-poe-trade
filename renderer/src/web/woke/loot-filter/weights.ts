@@ -458,15 +458,30 @@ export function tierKept (it: Pick<WeightItem, 'rarity' | 'tier'>, level: number
   const r = it.rarity ?? 'Rare'
   return level != null && level <= tuning().tierKeptUntil && r !== 'Normal' && it.tier >= TIER_KEPT_FROM[r]
 }
-export function stepFor (it: WeightItem, w: Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }): Step {
-  const step = stepOf(weightOf(it, liveMult(w)), w.need, w.loud)
-  if (step === 0 && it.rarity === 'Rare' && w.level != null && w.level <= rareKeptUntil()) return 1
-  if (step === 0 && tierKept(it, w.level)) return 1
-  if (step === 0 && it.rarity !== 'Rare' && w.level === 0 && tuning().softShowsAll) return 1
+type StepSettings = Pick<WeightSettings, 'mult' | 'need' | 'always' | 'loud' | 'level'> & { off?: readonly WeightKey[] }
+export function stepFor (it: WeightItem, w: StepSettings): Step {
+  return stepper(w)(it)
+}
+// stepFor for many items at the same settings: the multipliers, marks and pins
+// worked out once. Per item, copying every multiplier out of the settings cost
+// the Gear page about 80 ms each time it opened (2026-12-23).
+export function stepper (w: StepSettings): (it: WeightItem) => Step {
+  const mult = { ...liveMult(w) }
+  const up = upMarks(mult)
+  const need = w.need
+  const loud = [...w.loud]
+  const rareKept = w.level != null && w.level <= rareKeptUntil()
+  const softAll = w.level === 0 && tuning().softShowsAll
   const pins = pinnedKeys(w)
-  if (step > 0 || !pins.length) return step
-  const has = new Set(termsOf(it))
-  return pins.some(k => has.has(k)) ? 1 : 0
+  return it => {
+    const step = stepOf(weightOf(it, mult, up), need, loud)
+    if (step === 0 && it.rarity === 'Rare' && rareKept) return 1
+    if (step === 0 && tierKept(it, w.level)) return 1
+    if (step === 0 && it.rarity !== 'Rare' && softAll) return 1
+    if (step > 0 || !pins.length) return step
+    const has = termsOf(it)
+    return pins.some(k => has.includes(k)) ? 1 : 0
+  }
 }
 
 // The look the filter gives this item at this step: the step's loudness and
@@ -500,9 +515,8 @@ export function upMarks (m: Record<WeightKey, number>): WeightKey[] {
 }
 
 // The multipliers that count for this rare, in table order.
-export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>): WeightKey[] {
+export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>, up: readonly WeightKey[] = upMarks(mult)): WeightKey[] {
   const all = termsOf(it)
-  const up = upMarks(mult)
   const plain = it.corruption === 'no' && !it.mirrored
   const ups = plain ? all.filter(k => up.includes(k)) : []
   const best = ups.length ? ups.reduce((x, k) => mult[k] > mult[x] ? k : x) : null
@@ -513,8 +527,8 @@ export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>): 
   return out
 }
 
-export function weightOf (it: WeightItem, mult: Record<WeightKey, number>): number {
-  return countedTerms(it, mult).reduce((w, k) => w * mult[k], 1)
+export function weightOf (it: WeightItem, mult: Record<WeightKey, number>, up?: readonly WeightKey[]): number {
+  return countedTerms(it, mult, up).reduce((w, k) => w * mult[k], 1)
 }
 
 // An identified rare (Guy, 2026-11-29): its base rank adds to its mods, as a

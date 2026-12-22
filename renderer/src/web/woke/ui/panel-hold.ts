@@ -54,6 +54,11 @@ export function usePanelHold (opts: {
   let lastNatural = -1
   let shown = false
   let sizes: ResizeObserver | null = null
+  // The height last measured, and for which window and tab. Measured where
+  // the layout is fresh anyway (the resize callbacks), so a tab switch needn't
+  // lay out the page it's leaving: that cost the loot filter's Gear page up to
+  // 70 ms a switch (2026-12-23).
+  let seen: { key: string, h: number } | null = null
 
   // The window's height without the hold: its content's bottom, plus what
   // comes after the body (footer, frame).
@@ -91,6 +96,12 @@ export function usePanelHold (opts: {
     const h = natural()
     if (key && h) remember(key, h)
   }
+  // Leaving a tab: keep what it last measured, without measuring it again.
+  function leave (key: string | null) {
+    heldKey = null
+    clear()
+    if (key && seen?.key === key) remember(key, seen.h)
+  }
 
   // Placeholder rows fill what the content doesn't, and the hold ends once
   // the content has stopped changing.
@@ -100,6 +111,7 @@ export function usePanelHold (opts: {
     const root = opts.root.value
     const h = natural()
     if (!body || !root || h == null) return
+    seen = { key: heldKey, h }
     const held = parseFloat(root.style.minHeight) || 0
     const gap = Math.max(0, Math.floor(held - h))
     if (gap > 8 && !opts.fill?.()) {
@@ -127,7 +139,9 @@ export function usePanelHold (opts: {
       const cap = parseFloat(getComputedStyle(root).maxHeight)
       root.style.minHeight = `${Number.isFinite(cap) ? Math.min(h, cap) : h}px`
     }
-    track()
+    // Measured once the new page is in (next frame, or when the body's child
+    // list or a size changes): measuring here would lay out the page being left.
+    requestAnimationFrame(track)
     capTimer = window.setTimeout(release, MAX_HOLD_MS)
   }
 
@@ -140,7 +154,7 @@ export function usePanelHold (opts: {
       if (heldKey || !shown) return
       const key = opts.key()
       const h = natural()
-      if (key && h) remember(key, h)
+      if (key && h) { seen = { key, h }; remember(key, h) }
     }, SETTLE_MS)
   }
 
@@ -148,8 +162,7 @@ export function usePanelHold (opts: {
   watch(() => opts.key(), (key, was) => {
     if (key === was) return
     clearTimeout(noteTimer)
-    if (heldKey) release()
-    else if (was && shown) { const h = natural(); if (h) remember(was, h) }
+    if (heldKey || (was && shown)) leave(was ?? null)
     if (key && shown) hold()
   }, { flush: 'pre' })
 
@@ -166,7 +179,12 @@ export function usePanelHold (opts: {
         return
       }
       if (heldKey) track()
-      else if (visible) noteLater()
+      else if (visible) {
+        const key = opts.key()
+        const h = natural()
+        if (key && h) seen = { key, h }
+        noteLater()
+      }
     })
     sizes.observe(root)
     if (opts.body.value) sizes.observe(opts.body.value)

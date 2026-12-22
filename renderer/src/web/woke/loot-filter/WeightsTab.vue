@@ -229,7 +229,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepFor, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -288,8 +288,12 @@ const pileWeights = computed(() => pile.value.map(p => weightOf(p.it, live.value
 const pileSteps = computed(() => {
   const out = [0, 0, 0, 0, 0]
   const { need, loud } = view.value
-  if (!drag.value) for (const p of pile.value) out[stepFor(p.it, wl.value)]++
-  else for (const x of pileWeights.value) out[stepOf(x, need, loud)]++
+  if (drag.value) {
+    for (const x of pileWeights.value) out[stepOf(x, need, loud)]++
+  } else {
+    const step = stepper(wl.value)
+    for (const p of pile.value) out[step(p.it)]++
+  }
   return out
 })
 const pct = (n: number) => pile.value.length ? `${(100 * n / pile.value.length).toFixed(n && n * 1000 < pile.value.length ? 1 : 0)}%` : ''
@@ -349,6 +353,7 @@ async function pasteFromClipboard () {
 const samples = computed(() => {
   if (!props.store.doc.value) return []
   const m = live.value
+  const step = stepper(wl.value)
   return drops.value.flatMap(d => {
     const { row, it, label } = d
     const spec = { label }
@@ -368,7 +373,7 @@ const samples = computed(() => {
       terms,
       facts,
       pts: points(weight),
-      step: stepFor(it, wl.value)
+      step: step(it)
     }]
   })
 })
