@@ -172,7 +172,20 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
   const drawn = timings.find(t => t.name === 'Item text → price-check drawn')
   record('priceCheck.drawn', 'Price check: item text → panel drawn (median)', drawn?.median ?? NaN, 'ms', 'time')
 
-  // ---- dragging a window (Guy, 22 Dec: drags felt choppy) ----
+  // ---- memory ----
+  fakeApp.focusGame(true)
+  await page.waitForTimeout(500)
+  // Map scan, essence scan and death recap load theirs on first use.
+  record('memory.ocrWorkers', 'OCR workers loaded (no scan used yet)', fakeApp.ocrWorkers(), '', 'count')
+  record('memory.heap', 'Overlay JS heap after GC', await heapAfterGc(cdp), 'MB', 'size')
+  const m = await cdpMetrics(cdp)
+  record('memory.nodes', 'DOM nodes', m.Nodes, '', 'count')
+  // Which widgets hold them (shown or not).
+  details.nodesByWidget = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^="widget-"]')]
+    .map(el => [el.id, el.getElementsByTagName('*').length])))
+  record('memory.listeners', 'Event listeners', m.JSEventListeners, '', 'count')
+
+  // ---- dragging a window (Guy, 22 Dec: drags felt choppy) ---- (after memory, which it would change)
   // The price check moved by its title: the window should only shift on
   // screen while it moves (no layout, no message to the app per mouse move)
   // and save its spot on release.
@@ -203,19 +216,6 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
     await overlay.pressHotkey('Escape').catch(() => {})
     fakeApp.focusGame(true)
   }
-
-  // ---- memory ----
-  fakeApp.focusGame(true)
-  await page.waitForTimeout(500)
-  // Map scan, essence scan and death recap load theirs on first use.
-  record('memory.ocrWorkers', 'OCR workers loaded (no scan used yet)', fakeApp.ocrWorkers(), '', 'count')
-  record('memory.heap', 'Overlay JS heap after GC', await heapAfterGc(cdp), 'MB', 'size')
-  const m = await cdpMetrics(cdp)
-  record('memory.nodes', 'DOM nodes', m.Nodes, '', 'count')
-  // Which widgets hold them (shown or not).
-  details.nodesByWidget = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[id^="widget-"]')]
-    .map(el => [el.id, el.getElementsByTagName('*').length])))
-  record('memory.listeners', 'Event listeners', m.JSEventListeners, '', 'count')
 
   report()
 })
