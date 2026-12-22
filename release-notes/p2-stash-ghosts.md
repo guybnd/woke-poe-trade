@@ -1,0 +1,1 @@
+- PoE 2 Net worth: stash sync no longer keeps counting stacks you spent, merged or moved, and reads a stack again when its size changes, so currency counts and totals match your stash. The first sync after updating drops the old stacks at once, so Since last sync shows one large drop.

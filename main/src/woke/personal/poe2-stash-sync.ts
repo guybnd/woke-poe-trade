@@ -50,6 +50,9 @@ export interface Poe2StashCache {
   listed: number | null
   // Last sync's end.
   readAt: number | null
+  // The start of the last sync that searched for changed items (or read
+  // everything new): the next one asks for what changed since then.
+  changedFrom?: number | null
 }
 
 export interface Poe2SyncError {
@@ -135,6 +138,38 @@ export const REFRESH_MS = 24 * 60 * 60 * 1000
 // under the same fetch limiter and MAX_FETCHES. A note put on an item read
 // before waits for REFRESH_MS (nothing tells it apart without a fetch).
 export const isListedItem = (i: Pick<Poe2StashItem, 'ask'>): boolean => i.ask != null
+// Currency and other stacks: spent or added to without a new id.
+export const isStackItem = (i: Pick<Poe2StashItem, 'stack' | 'category'>): boolean => i.stack > 1 || i.category === 'currency'
+// Fetches a sync for reading stacks again in turn, besides the changed ones.
+export const STACK_FETCHES = 10
+// Searches for changed items allowed past MAX_SEARCHES (one per category held).
+const CHANGED_SEARCHES = 10
+// The first items, in order, that fit in `max` fetches when read 10 at a
+// time per search they came from.
+export function capFetches<T> (items: T[], query: (i: T) => string, max: number): T[] {
+  const per = new Map<string, number>()
+  let fetches = 0
+  const out: T[] = []
+  for (const i of items) {
+    const q = query(i)
+    const n = per.get(q) ?? 0
+    if (n % FETCH_IDS === 0) {
+      if (fetches >= max) continue
+      fetches++
+    }
+    per.set(q, n + 1)
+    out.push(i)
+  }
+  return out
+}
+// The trade site's "indexed within" choices, and the search for what changed
+// since the last sync: the shortest that covers the gap, plus the site's lag.
+export const INDEXED_WINDOWS: Array<[string, number]> = [['1hour', 1], ['3hours', 3], ['12hours', 12], ['1day', 24], ['3days', 72], ['1week', 168], ['2weeks', 336], ['1month', 720], ['2months', 1440]]
+const INDEX_LAG_MS = 20 * 60 * 1000
+export function changedWindow (sinceMs: number): string | null {
+  const h = (sinceMs + INDEX_LAG_MS) / 3_600_000
+  return INDEXED_WINDOWS.find(([, hours]) => hours >= h)?.[0] ?? null
+}
 
 // A third of each window the site sent when this was written; the replies'
 // own headers replace these after the first call.
@@ -163,6 +198,9 @@ export const FETCH_LIMITS: LimiterOptions = {
 
 // The PoE 2 trade site's item categories (its /api/trade2/data/filters).
 export const CATEGORIES = ['weapon', 'armour', 'accessory', 'gem', 'jewel', 'flask', 'map', 'card', 'sanctum.relic', 'currency']
+// The order they are listed in: currency first, so a search cap reached on
+// an over-full gear bucket never leaves the stacks that change most unlisted.
+export const LIST_ORDER = ['currency', ...CATEGORIES.filter(c => c !== 'currency')]
 // What each top category is called (the exclusion picker).
 export const CATEGORY_LABELS: Record<string, string> = {
   weapon: 'Weapons',
@@ -206,6 +244,13 @@ export const SUB_CATEGORIES: Record<string, string[]> = {
 const RARITIES = ['normal', 'magic', 'rare', 'unique']
 // Price bands, in exalted orb equivalent (the site's default unit).
 export const PRICE_CUTS = [0, 1, 3, 10, 30, 100, 300, 1000, 5000]
+// When kinds and prices are used up (an unpriced bucket, or many at one
+// price): currency splits by stack size, everything else by item level, each
+// band halved again while it holds more than 100. Whole numbers, both ends
+// included, so bands never overlap.
+export const STACK_CUTS = [1, 2, 5, 10, 20, 50, 100, 1000]
+export const ILVL_CUTS = [1, 65, 75, 80, 81, 82, 84]
+const ILVL_TOP = 100
 
 // buyout: the site's default sale type (buyout or fixed price), the only one
 // its price filter can split.
@@ -217,22 +262,52 @@ export interface Bucket {
   sale?: SaleType
   price?: { min: number, max?: number }
   rarity?: string
+  stack?: { min: number, max?: number }
+  ilvl?: { min: number, max?: number }
+  // Only what the site indexed within this (INDEXED_WINDOWS): what changed.
+  indexed?: string
 }
 
 export function searchBody (account: string, b: Bucket): string {
   const trade: Record<string, unknown> = { account: { input: account } }
   // Left out: buyout or fixed price only.
   if (b.sale !== 'buyout') trade.sale_type = { option: b.sale ?? 'any' }
+  if (b.indexed) trade.indexed = { option: b.indexed }
   if (b.price) trade.price = b.price.max == null ? { min: b.price.min } : { min: b.price.min, max: b.price.max }
   const type: Record<string, unknown> = {}
   if (b.category) type.category = { option: b.category }
   if (b.rarity) type.rarity = { option: b.rarity }
+  if (b.ilvl) type.ilvl = range(b.ilvl)
   const filters: Record<string, unknown> = { trade_filters: { filters: trade } }
   if (Object.keys(type).length) filters.type_filters = { filters: type }
+  if (b.stack) filters.misc_filters = { filters: { stack_size: range(b.stack) } }
   return JSON.stringify({ query: { status: { option: 'any' }, filters }, sort: { price: 'asc' } })
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
+const range = (r: { min: number, max?: number }) => r.max == null ? { min: r.min } : { min: r.min, max: r.max }
+
+const bands = (cuts: number[], top?: number) => cuts.map((min, i) => i + 1 < cuts.length ? { min, max: cuts[i + 1] - 1 } : top == null ? { min } : { min, max: top })
+// A whole-number band in two; none: one value already.
+function halve (r: { min: number, max?: number }): Array<{ min: number, max?: number }> {
+  if (r.max == null) return [{ min: r.min, max: r.min * 4 - 1 }, { min: r.min * 4 }]
+  if (r.max <= r.min) return []
+  const mid = Math.floor((r.min + r.max) / 2)
+  return [{ min: r.min, max: mid }, { min: mid + 1, max: r.max }]
+}
+const isCurrency = (b: Bucket) => b.category === 'currency' || !!b.category?.startsWith('currency.')
+
+// The last resort for a bucket of more than PAGE: stack size (currency) or
+// item level (the rest). Items without one (a stack size on gear) fall out
+// of every band: the listing then counts them as unseen, never as gone.
+function lastSplit (b: Bucket): Bucket[] {
+  if (isCurrency(b)) {
+    if (!b.stack) return bands(STACK_CUTS).map(stack => ({ ...b, stack }))
+    return halve(b.stack).map(stack => ({ ...b, stack }))
+  }
+  if (!b.ilvl) return bands(ILVL_CUTS, ILVL_TOP).map(ilvl => ({ ...b, ilvl }))
+  return halve(b.ilvl).map(ilvl => ({ ...b, ilvl }))
+}
 
 // The buckets a bucket of more than PAGE items splits into; none: it can't
 // split further (its first PAGE ids are all it shows). Kinds first (category,
@@ -240,16 +315,16 @@ const round = (n: number) => Math.round(n * 100) / 100
 // price filter includes both ends, so a round price sits in two bands, and
 // visit() stops a band that didn't shrink.
 export function splitBucket (b: Bucket): Bucket[] {
-  if (!b.category) return CATEGORIES.map(category => ({ category }))
+  if (!b.category) return LIST_ORDER.map(category => ({ category }))
   if (!b.sale) return (['buyout', 'priced_with_info', 'unpriced'] as const).map(sale => ({ ...b, sale }))
   if (!b.sub && SUB_CATEGORIES[b.category]) return SUB_CATEGORIES[b.category].map(category => ({ ...b, category, sub: true }))
-  if (!b.rarity && b.category !== 'currency' && !b.category.startsWith('currency.')) return RARITIES.map(rarity => ({ ...b, rarity }))
-  if (b.sale !== 'buyout') return []
+  if (!b.rarity && !isCurrency(b)) return RARITIES.map(rarity => ({ ...b, rarity }))
+  if (b.sale !== 'buyout' || b.stack || b.ilvl) return lastSplit(b)
   if (!b.price) return PRICE_CUTS.map((min, i) => ({ ...b, price: i + 1 < PRICE_CUTS.length ? { min, max: PRICE_CUTS[i + 1] } : { min } }))
   const { min, max } = b.price
   const mid = round(max == null ? Math.max(1, min) * 4 : min > 0 ? Math.sqrt(min * max) : max / 2)
   // Narrow enough: many items at one price.
-  if (max != null && (max - min < 0.02 || mid <= min || mid >= max)) return []
+  if (max != null && (max - min < 0.02 || mid <= min || mid >= max)) return lastSplit(b)
   return [{ ...b, price: { min, max: mid } }, { ...b, price: max == null ? { min: mid } : { min: mid, max } }]
 }
 
@@ -265,7 +340,8 @@ export function topCategory (b: Bucket): string | undefined {
 }
 
 export function describeBucket (b: Bucket): string {
-  const parts = [b.category ?? 'all', b.sale ?? '', b.price ? `${b.price.min}-${b.price.max ?? ''}ex` : '', b.rarity ?? '']
+  const parts = [b.category ?? 'all', b.sale ?? '', b.price ? `${b.price.min}-${b.price.max ?? ''}ex` : '', b.rarity ?? '',
+    b.stack ? `stack ${b.stack.min}-${b.stack.max ?? ''}` : '', b.ilvl ? `ilvl ${b.ilvl.min}-${b.ilvl.max ?? ''}` : '']
   return parts.filter(Boolean).join(' ')
 }
 
@@ -565,7 +641,17 @@ export class Poe2StashSync {
     let unseen = 0
     let rootTotal = null as number | null
     let complete = true as boolean
+    // Per top category: the site's count, whether its listing ran to the end,
+    // and whether any bucket under it showed less than it held. A category
+    // listed whole drops its items the site no longer lists, even while
+    // another category can't be (one over-full bucket used to keep every
+    // spent or moved stack for good).
+    const catTotal = new Map<string, number>()
+    const catDone = new Set<string>()
+    const catShort = new Set<string>()
     let saved = false
+    const startedAt = this.deps.now()
+    let changedDone = false
     const searchUrl = `${POE_SITE}/api/trade2/search/poe2/${encodeURIComponent(league)}`
     const excluded = cleanExclusions(this.deps.exclude?.())
     const requests: Record<string, { searches: number, fetches: number }> = {}
@@ -587,10 +673,24 @@ export class Poe2StashSync {
       const keep = whole ? new Map<string, unknown>(seen) : null
       if (keep) for (const i of cache.items) if (leftOut(i, excluded)) keep.set(i.id, true)
       cache.items = mergeItems(cache.items, fresh, keep)
+      const listedWhole = wholeCategories()
+      // Left-out kinds (rare gear under a uniques-only search) weren't asked for: kept.
+      if (listedWhole.size) cache.items = cache.items.filter(i => seen.has(i.id) || !i.category || !listedWhole.has(i.category) || leftOut(i, excluded))
       if (whole) cache.listedAt = this.deps.now()
       if (rootTotal != null && complete) cache.listed = rootTotal
       cache.readAt = this.deps.now()
+      if (changedDone) cache.changedFrom = startedAt
       await queued(async () => { await writeAtomic(this.file(league), JSON.stringify(cache)) })
+    }
+    const wholeCategories = () => {
+      const out = new Set<string>()
+      for (const [cat, total] of catTotal) {
+        if (!catDone.has(cat) || catShort.has(cat)) continue
+        let n = 0
+        for (const c of catOf.values()) if (c === cat) n++
+        if (n >= total) out.add(cat)
+      }
+      return out
     }
     const waiting = () => [...seen.keys()].filter(id => !known.has(id) && !fresh.has(id)).length
 
@@ -611,14 +711,19 @@ export class Poe2StashSync {
     }
 
     const visit = async (b: Bucket, parentTotal: number | null = null, flat = 0): Promise<number> => {
-      if (searches >= MAX_SEARCHES) { complete = false; return 0 }
       const cat = topCategory(b)
+      if (searches >= MAX_SEARCHES) { complete = false; if (cat) catShort.add(cat); return 0 }
       const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, b)), cat)
       searches++
       count(cat ?? 'all', 'searches')
       const s = parseSearch(r.body)
       if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
       if (!b.category) rootTotal = s.total
+      // A top category's own first search: its count, and its listing done
+      // once every bucket under it was asked.
+      const top = cat != null && b.category === cat && !b.sale && !b.sub
+      if (top) catTotal.set(cat, s.total)
+      const done = () => { if (top) catDone.add(cat); return s.total }
       this.progress(league, { phase: 'listing', progress: { done: searches, total: Math.max(searches, 1 + CATEGORIES.length) }, requests })
       // The first search is always split by category, small stashes too, so
       // every item is read under its category (left-out categories, request
@@ -627,9 +732,10 @@ export class Poe2StashSync {
         // Price bands that kept every item three halvings running: they sit
         // at one price (a round ask in two bands). The narrow check in
         // splitBucket ends it too; this only saves searches.
-        const same = b.price != null && parentTotal != null && s.total >= parentTotal
+        const same = b.price != null && !b.stack && !b.ilvl && parentTotal != null && s.total >= parentTotal
         const flatNow = same ? flat + 1 : 0
-        const parts = flatNow >= 3 ? [] : splitBucket(b).filter(p => !p.category || !excluded.includes(p.category))
+        // Price bands that stopped shrinking go on by stack size or item level.
+        const parts = (flatNow >= 3 ? lastSplit(b) : splitBucket(b)).filter(p => !p.category || !excluded.includes(p.category))
         if (parts.length) {
           for (const p of parts) await visit(p, s.total, flatNow)
           // A small stash's first search lists every id: any no category
@@ -639,15 +745,16 @@ export class Poe2StashSync {
             for (const id of left) { seen.set(id, s.id); catOf.set(id, undefined) }
             await readIds(left.filter(id => !known.has(id) && !fresh.has(id)), s.id, undefined)
           }
-          return s.total
+          return done()
         }
         unseen += s.total - s.result.length
+        if (cat) catShort.add(cat)
         this.deps.log?.(`info [poe2-stash] ${describeBucket(b)}: ${s.total} items, ${s.result.length} seen`)
       }
       for (const id of s.result) if (!seen.has(id)) { seen.set(id, s.id); catOf.set(id, cat) }
       // Read this bucket's new items now, while its search is fresh.
       await readIds(s.result.filter(id => !known.has(id) && !fresh.has(id)), s.id, cat)
-      return s.total
+      return done()
     }
 
     let error: Poe2SyncError | null = null
@@ -657,20 +764,44 @@ export class Poe2StashSync {
         // Left-out categories are never asked for: the rest one by one, and
         // their own totals (exact, apart) stand for the whole.
         let total = 0
-        for (const category of CATEGORIES) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
+        for (const category of LIST_ORDER) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
         rootTotal = complete ? total : null
       }
-      // Calls left: read again your priced items (every sync), then what was
-      // read longest ago, a day or more back.
+      // Items read before that changed since the last sync (a stack spent or
+      // added to keeps its id): a search for what the site indexed again
+      // since then, in each category you have items in, read first.
+      // Measured from the last sync that got this far (a sync stopped before
+      // it leaves the window where it was), from its start.
+      const since = old?.changedFrom ?? old?.readAt ?? null
+      const window = since != null ? changedWindow(this.deps.now() - since) : null
+      const held = new Set([...known.values()].filter(i => i.category && !leftOut(i, excluded)).map(i => i.category!))
+      const asks = window ? LIST_ORDER.filter(c => held.has(c) && !excluded.includes(c)) : []
+      // Past the search cap: skipped, and the window stays where it was.
+      const capped = searches + asks.length > MAX_SEARCHES + CHANGED_SEARCHES
+      for (const category of capped ? [] : asks) {
+        const r = await this.call(this.search, async () => await this.deps.post(searchUrl, searchBody(account, { ...startBucket(category, excluded), indexed: window! })), category)
+        searches++
+        count(category, 'searches')
+        const s = parseSearch(r.body)
+        if (!s) throw new Stop({ kind: 'failed', message: "The trade site's reply wasn't a search." })
+        await readIds(s.result.filter(id => seen.has(id) && known.has(id) && !fresh.has(id)), s.id, category)
+      }
+      changedDone = !capped
+      // Calls left: read again your priced items (every sync), then stacks
+      // (oldest read first, STACK_FETCHES a sync, in case the site's indexed
+      // time missed a change), then what was read a day or more back.
       const now = this.deps.now()
-      const stale = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && !fresh.has(i.id) && (isListedItem(i) || now - i.readAt > REFRESH_MS))
-        .sort((a, b) => Number(isListedItem(b)) - Number(isListedItem(a)) || a.readAt - b.readAt)
+      const due = [...seen.keys()].map(id => known.get(id)).filter((i): i is Poe2StashItem => !!i && !fresh.has(i.id))
+      const listed = due.filter(isListedItem)
+      const stacks = capFetches(due.filter(i => !isListedItem(i) && isStackItem(i)).sort((a, b) => a.readAt - b.readAt), i => seen.get(i.id)!, STACK_FETCHES)
+      const picked = new Set([...listed, ...stacks].map(i => i.id))
+      const old24 = due.filter(i => !picked.has(i.id) && now - i.readAt > REFRESH_MS).sort((a, b) => a.readAt - b.readAt)
       const byQuery = new Map<string, string[]>()
-      for (const i of stale) {
+      for (const i of [...listed, ...stacks, ...old24]) {
         const q = seen.get(i.id)!
         byQuery.set(q, [...byQuery.get(q) ?? [], i.id])
       }
-      for (const [q, ids] of byQuery) await readIds(ids, q, catOf.get(ids[0]) ?? known.get(ids[0])?.category)
+      for (const [q, ids] of byQuery) await readIds(ids.filter(id => !fresh.has(id)), q, catOf.get(ids[0]) ?? known.get(ids[0])?.category)
     } catch (e) {
       complete = false
       error = e instanceof Stop ? e.error : { kind: 'failed', message: e instanceof Error ? e.message : String(e) }
