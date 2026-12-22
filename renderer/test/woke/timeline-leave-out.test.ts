@@ -25,15 +25,16 @@ const afk = (on: boolean) => ({ kind: 'afk' as const, on })
 // `extra`: more steps (AFK) slotted in at their times, as the log has them.
 function act1 (extra: Array<[number, Parameters<typeof recordStep>[1]]> = []): RunTimeline {
   const tl = newTimeline(1)
-  feed(tl, [...extra, 
+  const steps: Array<[number, Parameters<typeof recordStep>[1]]> = [...extra,
     [0, area('1_1_1')], [2, zone('The Twilight Strand')],
     [80, area('1_1_town')], [81, zone("Lioneye's Watch")],
     [128, area('1_1_2')], [129, zone('The Coast')],
-    [187, area('1_1_2a')], [188, zone('The Tidal Island')], [275, { kind: 'death' }],
+    [187, area('1_1_2a')], [188, zone('The Tidal Island')], [275, { kind: 'death' as const }],
     [324, area('1_1_town')], [325, zone("Lioneye's Watch")],
     [407, area('1_1_2')], [408, zone('The Coast')],
     [500, area('1_2_1')], [501, zone('The Southern Forest')]
-  ].sort((a, b) => a[0] - b[0]))
+  ]
+  feed(tl, steps.sort((a, b) => a[0] - b[0]))
   return tl
 }
 // Timed before the update: no town or AFK stamps on its split.
