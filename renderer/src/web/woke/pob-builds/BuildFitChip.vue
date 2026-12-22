@@ -1,7 +1,7 @@
 <template>
-  <span v-for="f in fits" :key="f.label" :class="$style.chip" :title="f.title">
+  <span v-for="f in fits" :key="f.label" :class="$style.chip" :title="`${f.label}. ${f.title}`" data-build-fit>
     <i class="fas fa-user-check" :class="$style.icon" />
-    {{ f.label }}
+    <span data-build-fit-word>{{ f.label }}</span>
   </span>
   <!-- A small icon among the price check's item facts (the line under the switches). -->
   <span v-if="swap" :class="$style.swap" class="w-swap-icon" role="button" tabindex="0" data-swap-chip

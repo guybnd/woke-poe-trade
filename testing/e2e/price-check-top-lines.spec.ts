@@ -123,6 +123,15 @@ for (const style of ['standard', 'poe'] as const) {
     const { l1, l2 } = await linesInOrder(panel)
     await expect(l1).toContainText('Mageblood')
     await expect(l2).toContainText('Not Catalysed')
+    // The filter's verdict ends the line at the right, level with the switches (Guy, 23 Dec).
+    const end = await l2.evaluate(el => {
+      const mid = (r: DOMRect) => r.y + r.height / 2
+      const chip = el.querySelector('[data-corrupted-chip]')!.getBoundingClientRect()
+      const facts = [...el.querySelectorAll('.filter-name-facts > *')].map(f => f.getBoundingClientRect()).filter(r => r.width > 0)
+      return { gap: el.getBoundingClientRect().right - Math.max(...facts.map(r => r.right)), off: Math.max(...facts.map(r => Math.abs(mid(r) - mid(chip)))) }
+    })
+    expect(Math.abs(end.gap)).toBeLessThanOrEqual(1)
+    expect(end.off).toBeLessThanOrEqual(2)
     // In the title bar, out of the header (Guy, 22 Dec).
     const mark = panel.locator('[data-price-title]').getByTestId('price-ninja-chip')
     await expect(mark).toBeVisible()

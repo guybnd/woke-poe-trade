@@ -427,20 +427,31 @@ export default defineComponent({
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px 8px;
   min-width: 0;
+  container-type: inline-size;
+}
+/* Beside two or more switches in a narrow window, In your build keeps its icon (the words are on
+   its hover), so the facts stay on the switches' line. */
+@container (max-width: 420px) {
+  .filter-name-chips:has(> :nth-child(2)) + .filter-name-facts [data-build-fit-word] { display: none; }
 }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
-/* Facts about the item, small and quiet, after the switches; gone when there are none. */
+/* Facts about the item (In your build, Filter), small and quiet, at the right end of the switches'
+   line, against the number boxes (Guy, 23 Dec); gone when there are none. */
 .filter-name-facts {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
   min-width: 0;
 }
 .filter-name-facts:empty { display: none; }
+/* Evenly spaced: the chips' own left margins are for the lines they used to follow text on. */
+.filter-name > .filter-name-line2 > .filter-name-facts > * { margin-left: 0; }
 .filter-name-versions { min-width: 0; }
 .filter-name-versions:not(:has(> *)) { display: none; }
 /* With the colour tiles out, the influences keep only their icon, so the switches stay on one line. */

@@ -60,6 +60,21 @@ test('a gear row opens the price check on that item, with its stats and resistan
   await expect(panel).toContainText('total Elemental Resistance')
   await overlay.page.waitForTimeout(500)
   await overlay.snap('price check from build')
+  // The build's facts end the switches' line at the right, level with them: no third row (Guy, 23 Dec).
+  const fit = panel.locator('.filter-name-facts [data-build-fit]')
+  await expect(fit).toBeVisible()
+  await expect(fit).toHaveAttribute('title', /^Your base · /)
+  const line = await panel.locator('.filter-name-line2').evaluate(el => {
+    const mid = (e: Element) => { const r = e.getBoundingClientRect(); return r.y + r.height / 2 }
+    const facts = [...el.querySelectorAll('.filter-name-facts > *')].filter(f => f.getBoundingClientRect().width > 0)
+    const chip = mid(el.querySelector('[data-corrupted-chip]')!)
+    return {
+      gap: el.getBoundingClientRect().right - Math.max(...facts.map(f => f.getBoundingClientRect().right)),
+      off: Math.max(...[...facts, ...el.querySelectorAll('.filter-name-chips > *')].map(f => Math.abs(mid(f) - chip)))
+    }
+  })
+  expect(Math.abs(line.gap)).toBeLessThanOrEqual(1)
+  expect(line.off).toBeLessThanOrEqual(3)
 })
 
 test('the tooltip goes away when the overlay closes', async ({ overlay }) => {
