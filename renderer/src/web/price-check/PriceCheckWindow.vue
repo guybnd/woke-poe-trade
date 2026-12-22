@@ -90,7 +90,7 @@
         'flex-row': clickPosition === 'stash',
         'flex-row-reverse': clickPosition === 'inventory'
       }">
-        <div v-if="item?.isOk()" class="layout-column">
+        <div v-if="item?.isOk()" ref="sideEl" class="layout-column">
           <related-items class="pointer-events-auto"
             :item="item.value" :click-position="clickPosition" @check="checkRelated" />
           <beast-altar v-if="isBeast" :item="item.value" @check="checkRelated" />
@@ -242,6 +242,7 @@ export default defineComponent({
 
     // woke: the window shows in one piece once its parts have drawn (one-piece.ts, pick B).
     const pieceEl = shallowRef<HTMLElement | null>(null)
+    const sideEl = shallowRef<HTMLElement | null>(null)
     const { settling, start: settleThenShow, cancel: stopSettling } = useOnePiece(pieceEl)
 
     MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
@@ -577,10 +578,16 @@ export default defineComponent({
       if (button && !button.hasAttribute('data-price-title-text')) return
       e.preventDefault()
 
-      // The whole check moves: the window and the cards beside it (Uniques on
-      // this base, related cards). Shifting only the window left those behind
-      // until the drop, where they jumped to it (Guy, 22 Dec: not fully smooth).
-      const piece = pieceEl.value ?? el
+      // The window and the cards beside it (Uniques on this base, related cards)
+      // move together: shifting only the window left the cards behind until the
+      // drop, where they jumped to it. Not the whole full-screen check: shifting
+      // that kept the window from reaching the screen edges in game (Guy, 22 Dec).
+      // The cards' column and the circle on the checked item sit under UI size
+      // zoom, which scales their shift, so theirs is divided by it. The circle
+      // is moved back the other way: it stays on the item.
+      const side = sideEl.value
+      const circle = el.querySelector<HTMLElement>('[data-check-circle]')
+      const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
       let dragged = false
@@ -597,7 +604,11 @@ export default defineComponent({
         const c = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
         const screen = screenSize()
         moved = movedPosition(startPos, rect, c.dx, c.dy, screen)
-        piece.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
+        const tx = moved.x / 100 * screen.w - rect.left
+        const ty = moved.y / 100 * screen.h - rect.top
+        el!.style.translate = `${tx}px ${ty}px`
+        if (side) side.style.translate = `${tx / zoom}px ${ty / zoom}px`
+        if (circle) circle.style.translate = `${-tx / zoom}px ${-ty / zoom}px`
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -610,7 +621,7 @@ export default defineComponent({
         place()
         props.config.wokeWindow = moved
         // The new spot is drawn on the same frame the shift goes.
-        piece.style.removeProperty('translate')
+        for (const m of [el, side, circle]) m?.style.removeProperty('translate')
         swallowNextClick()
       })
     }
@@ -732,6 +743,7 @@ export default defineComponent({
 
     return {
       pieceEl,
+      sideEl,
       settling,
       buildError,
       craftText,
