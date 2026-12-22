@@ -21,13 +21,15 @@ import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
 
-const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[] }))
+const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[], version: { value: '1.330.46' } }))
 
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
 vi.mock('@/web/background/IPC', () => ({
   MainProcess: {
     sendEvent: (e: { payload: { text: string } }) => { sent.chat.push(e.payload.text) },
-    onEvent: () => ({ abort () {} })
+    onEvent: () => ({ abort () {} }),
+    // The running app's version (IPC.ts): an update changes it.
+    version: sent.version
   },
   Host: {}
 }))
@@ -68,6 +70,7 @@ beforeEach(() => {
   sent.host = host
   sent.chat = []
   sent.toasts = []
+  sent.version.value = '1.330.46'
   P.lookup.value = (_, base) => ({ 'House of Mirrors': 1000, 'The Doctor': 900 } as Record<string, number>)[base] != null ? { chaos: 900, thin: false } : null
   P.updatedAt.value = Date.now()
 })
@@ -122,6 +125,66 @@ function cases () {
     const { config, wrote } = await savedThenReopened('older-version')
     expect(wrote.length).toBe(1)
     expect(config.savedDefaultsSig).not.toBe('older-version')
+  })
+
+  it('an app update writes the file once by itself, then leaves it', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    const before = config.savedDefaultsSig
+    // Restarted on the next release: same defaults, new version.
+    sent.version.value = '1.330.47'
+    const reopen = async () => {
+      const writes = host.writes.length
+      const store = make(() => config)
+      await store.listFiles()
+      await store.load()
+      await settled()
+      return host.writes.slice(writes).filter(w => w.name === OUTPUT)
+    }
+    expect((await reopen()).length).toBe(1)
+    expect(config.savedDefaultsSig).not.toBe(before)
+    expect(await reopen()).toEqual([])
+  })
+
+  it('an app update never writes while you have unsaved changes', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    const saved = host.files.get(OUTPUT)
+    first.edit(pickEdit(first))
+    expect(first.dirty.value).toBe(true)
+    sent.version.value = '1.330.47'
+    const writes = host.writes.length
+    // Restarted on the new release with the change still unsaved.
+    const store = make(() => config)
+    await store.listFiles()
+    await store.load()
+    await settled()
+    expect(store.userDirty()).toBe(true)
+    expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
+    expect(host.files.get(OUTPUT)).toBe(saved)
+  })
+
+  it('the version IPC shows before the main process answers counts as none', async () => {
+    sent.version.value = '0.0.00000'
+    const { wrote } = await savedThenReopened(undefined).then(async ({ config }) => {
+      const writes = host.writes.length
+      const store = make(() => config)
+      await store.listFiles()
+      await store.load()
+      await settled()
+      return { wrote: host.writes.slice(writes).filter(w => w.name === OUTPUT) }
+    })
+    expect(wrote).toEqual([])
   })
 
   it('a config from before the stamp existed takes today\'s defaults once', async () => {
@@ -181,6 +244,9 @@ describe('new shipped defaults reach the file by themselves: PoE 1', () => {
     const a = defaultsStamp(t, h)
     expect(defaultsStamp({ ...t, r1: [], r2: ['Gold Ring'] }, h)).not.toBe(a)
     expect(defaultsStamp(t, h)).toBe(a)
+    const id = (x: string) => x
+    expect(defaultsStamp(t, id, '1.330.47')).not.toBe(defaultsStamp(t, id, '1.330.46'))
+    expect(defaultsStamp(t, h, '')).toBe(a)
     expect(DEFAULTS_V).toBeGreaterThan(0)
   })
 })
