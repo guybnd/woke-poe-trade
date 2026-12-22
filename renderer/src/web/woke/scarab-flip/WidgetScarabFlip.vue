@@ -260,7 +260,7 @@ import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import WSortHead from '../ui/WSortHead.vue'
 import { copyText } from '../ui/copy'
-import { formatPrice, formatSigned } from '../ui/format'
+import { formatChaos, formatPrice, formatSigned, worthADivine } from '../ui/format'
 import { usePriceText } from '../shared/price'
 import { gameIcon, moduleIcon } from '../ui/game-icons'
 import { useMarketCollector } from '../market/collector'
@@ -284,7 +284,7 @@ import { tattooProfitEach, tribeIconItem } from './tattoos'
 import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { activeGame } from '../game'
-import { exaltChaos, exaltRateRaw } from '../ui/small-unit'
+import { divineChaos, exaltChaos, exaltRateRaw, inDivines } from '../ui/small-unit'
 import SellForList from './SellForList.vue'
 import { unitWord } from './sell-for'
 import type { SmallId } from './sell-for'
@@ -770,10 +770,14 @@ function rowMenu (e: MouseEvent, name: string) {
 
 function capitalize (s: string) { return s[0].toUpperCase() + s.slice(1) }
 const { fmt, divine } = usePriceText(snapshot)
-// One unit down every column (yours, small-unit.ts).
+// Yours (small-unit.ts), divines from one up.
 function amount (chaos: number) { return formatPrice(chaos) }
-// "0.3–4 c": the unit once, after the top end.
-function spanText (low: number, high: number) { return `${amount(low).replace(/ \S+$/, '')}–${amount(high)}` }
+// "0.3–4 c", "0.4–2 div": both ends in the top end's unit, written once after it.
+function spanText (low: number, high: number) {
+  const d = divineChaos.value
+  const u = d && (inDivines(d) || worthADivine(Math.abs(high), d)) ? 'div' : 'chaos'
+  return `${formatChaos(low, d, u).replace(/ \S+$/, '')}–${formatChaos(high, d, u)}`
+}
 function pct (p: number) {
   const v = p * 100
   return `${v < 1 ? Number(v.toFixed(2)) : Math.round(v)}%`

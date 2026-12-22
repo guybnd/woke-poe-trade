@@ -151,7 +151,7 @@
                 </button>
               </span>
               <span class="grow" />
-              <WPrice :chaos="price(action.name)" />
+              <WPrice :chaos="price(action.name)" :unit="action.name === 'Divine Orb' ? 'chaos' : 'auto'" />
               <span v-if="action.op === 'forgemark'" class="w-dim" :class="$style.small" data-craft-use-hint>Click a modifier on the item</span>
               <button v-else class="w-btn w-btn--primary" :disabled="!canUse" data-craft-use @mouseenter="useHover = true" @mouseleave="useHover = false" @click="use()">Use</button>
             </div>
@@ -214,7 +214,7 @@
                 @click="go(i)">
                 <WIcon v-if="s.used" :item="s.used" size="sm" fallback="fas fa-circle" title="" /><i v-else :class="i ? 'fas fa-pen' : 'fas fa-flag'" />
                 <span class="grow min-w-0"><CraftText :text="i ? s.note : 'Your item'" /></span>
-                <WPrice v-if="s.used" :chaos="s.uses ? recipeCost(s.uses, price) : price(s.used)" />
+                <WPrice v-if="s.used" :chaos="s.uses ? recipeCost(s.uses, price) : price(s.used)" :unit="!s.uses && s.used === 'Divine Orb' ? 'chaos' : 'auto'" />
               </button>
             </template>
           </div>
