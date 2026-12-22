@@ -203,6 +203,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await run()
     await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
     await expect(page.locator('#price-window')).toBeVisible()
+    // The mouse goes into the window: the overlay takes the clicks, and its backdrop shows.
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: false, overlay: true, usingHotkey: false } })
     await expect(bd).toHaveAttribute('data-on', '')
     await overlay.motionDone()
     const opening = await stop()
@@ -213,9 +215,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     // The default look is a vignette: dark edges, clear middle.
     expect(await bd.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
 
-    // A click on the game: focus goes back to it, and the backdrop fades out.
+    // A click on the game: focus goes back to it (main says so at once), and the backdrop fades out.
     await run()
-    fakeApp.focusGame(true)
+    fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
     await expect(bd).not.toHaveAttribute('data-on', '')
     await expect(page.locator('#price-window')).toBeHidden()
     await overlay.motionDone()
