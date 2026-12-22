@@ -40,12 +40,18 @@ export function usualRuneSockets (item: Pick<ParsedItem, 'category'>): number {
   return TWO_SOCKET_CLASSES.has(item.category) ? 2 : 1
 }
 
+/** The row's min; an emptied box reads 0. */
+export function socketMin (row: StatFilter): number {
+  const min = row.roll?.min
+  return typeof min === 'number' ? min : 0
+}
+
 /** The row as the number box's filter: its min and its switch. No max box.
  *  `changed` runs after the box itself changes the row (never on a change
  *  made elsewhere, such as a premium read). */
 export function socketBoxFilter (row: StatFilter, changed: () => void = () => {}): FilterNumeric {
   return {
-    get value () { return row.roll?.min ?? 0 },
+    get value () { return socketMin(row) },
     set value (v: number) { if (row.roll) row.roll.min = v; changed() },
     get disabled () { return row.disabled },
     set disabled (v: boolean) { row.disabled = v; changed() }
@@ -56,6 +62,6 @@ export function socketBoxFilter (row: StatFilter, changed: () => void = () => {}
  *  only be found corrupted: a search on Not would find nothing, so it moves to Any. */
 export function corruptedForSockets (filters: ItemFilters, row: StatFilter, usual: number, own = 0): CorruptedSearch | undefined {
   const c = filters.corrupted
-  if (!c || row.disabled || (row.roll?.min ?? 0) <= Math.max(usual, own)) return undefined
+  if (!c || row.disabled || socketMin(row) <= Math.max(usual, own)) return undefined
   return c.search === 'not-corrupted' ? 'any' : undefined
 }

@@ -132,7 +132,7 @@ import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
-import { corruptedForSockets, socketBoxFilter, socketBoxRow, usualRuneSockets } from './socket-box'
+import { corruptedForSockets, socketBoxFilter, socketBoxRow, socketMin, usualRuneSockets } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
 
@@ -292,23 +292,24 @@ export default defineComponent({
     // edits the row (so typing isn't reset), and made anew when the row
     // changes from elsewhere (another item, a premium read), so the box shows it.
     const socketRow = computed(() => socketBoxRow(props.stats))
-    let boxCache: { row: StatFilter, box: FilterNumeric, min?: number, disabled: boolean } | null = null
+    let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
     // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
     function socketsChanged () {
       const row = socketRow.value
       if (!row) return
-      if (boxCache?.row === row) { boxCache.min = row.roll?.min; boxCache.disabled = row.disabled }
+      if (boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
       const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item), props.item.runeSockets ?? 0)
       if (next) props.filters.corrupted!.search = next
     }
     const socketBox = computed(() => {
       const row = socketRow.value
       if (!row) return null
-      const min = row.roll?.min
+      const min = socketMin(row)
       const disabled = row.disabled
       if (boxCache && boxCache.row === row && boxCache.min === min && boxCache.disabled === disabled) return boxCache.box
-      boxCache = { row, box: socketBoxFilter(row, socketsChanged), min, disabled }
-      return boxCache.box
+      const made = { row, box: socketBoxFilter(row, socketsChanged), min, disabled }
+      boxCache = made
+      return made.box
     })
     const socketBoxTitle = computed(() => {
       const usual = usualRuneSockets(props.item)
