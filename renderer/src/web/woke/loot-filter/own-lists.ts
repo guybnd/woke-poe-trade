@@ -83,8 +83,9 @@ function loadOwnTables2 (): Promise<void> {
     // The gem lines tell lineage supports (own-lists2.ts isLineage2).
     const text = await import('@/assets/data/poe2/wiki').then(w => w.loadPoe2ItemText()).catch(() => null)
     ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null, text ? name => text.gem(name) : undefined)
-    // The item data wasn't in yet: try again next time.
-    if (!ownTables.value) loading = null
+    // The item data wasn't in yet, or the gem lines didn't load (lineage
+    // supports then go by their art alone): try again next time.
+    if (!ownTables.value || !text) loading = null
   }).catch(() => { loading = null })
   return loading
 }
