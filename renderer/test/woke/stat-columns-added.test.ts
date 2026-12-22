@@ -146,6 +146,41 @@ describe('PoE 1: added mods get a column', () => {
     expect(pickAddedColumns(off.filters, off.stats)).toHaveLength(0)
   })
 
+  // From the separate bug review.
+  it('scourge lines don\'t add into an explicit column', () => {
+    const s = setup('items/rare-ring.txt')
+    add(s, '#% increased Attack Speed', 'explicit')
+    const col = addedColumn(s)
+    expect(read(s, col, { explicitMods: ['7% increased Attack Speed'], scourgeMods: ['5% increased Attack Speed'] } as ListingItem)).toBe(7)
+  })
+
+  it('Yours is only the item\'s number of the same kind', () => {
+    const s = setup('items/rare-ring.txt')
+    // The ring's Fire and Cold res is an implicit: added as explicit, Yours has none.
+    add(s, '+#% to Fire and Cold Resistances', 'explicit')
+    expect(addedColumn(s).yours).toBeNull()
+    const imp = setup('items/rare-ring.txt')
+    add(imp, '+#% to Fire and Cold Resistances', 'implicit')
+    expect(addedColumn(imp).yours).toBe(14)
+  })
+
+  it('a stat with decimals keeps them with a whole-number range', () => {
+    const s = setup('items/rare-ring.txt')
+    add(s, 'Regenerate #% of Life per second', 'explicit', 1)
+    const col = addedColumn(s)
+    expect(col.dp).toBe(true)
+    const v = read(s, col, { explicitMods: ['Regenerate 1.6% of Life per second'] } as ListingItem)
+    expect(formatStatValue(v, col)).toBe('1.6')
+  })
+
+  it('the same mod twice gets two columns with their own keys', () => {
+    const s = setup('items/rare-ring.txt')
+    add(s, '#% increased Attack Speed', 'explicit')
+    add(s, '#% increased Attack Speed', 'explicit')
+    const keys = pickAddedColumns(s.filters, s.stats, s.item).map(c => c.key)
+    expect(new Set(keys).size).toBe(2)
+  })
+
   it('the Yours cell shows a dash for a mod the item hasn\'t got', () => {
     const s = setup('items/rare-ring.txt')
     add(s, '#% increased Attack Speed', 'explicit')

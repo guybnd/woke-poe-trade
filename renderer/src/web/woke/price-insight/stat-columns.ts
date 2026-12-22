@@ -1,6 +1,6 @@
 // A results column for each stat ticked in the filters, read from what the trade
 // site already sends with every listing. Pure functions, no Vue.
-import { pseudoStatByRef } from '@/assets/data'
+import { pseudoStatByRef, STAT_BY_REF_V2 } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
 import { linesToStatStrings, tryParseTranslation } from '@/parser/stat-translations'
 import type { ItemCategory, ParsedItem } from '@/parser'
@@ -183,7 +183,9 @@ function columnSource (filter: StatFilter): ColumnSource | null {
     kind: 'mod',
     refs: pick ? pick.keys.map(k => k.ref) : [filter.statRef],
     // A swap pick's other elements are other stats: matched by their wording.
-    ids: pick ? [] : filter.tradeId.map(statNumber),
+    // Only plain stat numbers with no search hint: a {div_by_N} id counts scaled, and
+    // other ids (effect_*, timeless) may not be what a listing's hash names.
+    ids: pick || !filter.tradeId.every(t => /^[a-z]+\.stat_\d+$/.test(t)) ? [] : filter.tradeId.map(statNumber),
     // An id can start with a search hint such as {empty}: the domain comes after it.
     domains: filter.tradeId.map(tradeId => tradeId.replace(/^{[^}]*}/, '').split('.')[0]),
     negated: filter.roll?.isNegated ?? false,
@@ -238,6 +240,12 @@ const ADDED_KIND_WORDS: Record<AddedModKind, string> = {
 }
 
 // An added mod as the row the column reads: the same sources a ticked row has.
+function statDp (ref: string): boolean {
+  const found = STAT_BY_REF_V2(ref)
+  if (!found) return false
+  return 'stats' in found ? found.stats.some(st => st.dp) : Boolean(found.dp)
+}
+
 function addedAsFilter (mod: AddedMod): StatFilter {
   const min = typeof mod.min === 'number' ? mod.min : undefined
   const max = typeof mod.max === 'number' ? mod.max : undefined
@@ -253,8 +261,8 @@ function addedAsFilter (mod: AddedMod): StatFilter {
       min,
       max,
       default: { min: 0, max: 0 },
-      // Decimals when the range asked for has them; whole numbers read as before.
-      dp: [min, max].some(n => n != null && !Number.isInteger(n)),
+      // Decimals when the stat has them, or the range asked for does.
+      dp: statDp(mod.statRef) || [min, max].some(n => n != null && !Number.isInteger(n)),
       isNegated: false,
       better: 1
     }
@@ -264,12 +272,15 @@ function addedAsFilter (mod: AddedMod): StatFilter {
 // Your item's own number for an added mod it has anyway, else none: its row's
 // number, or (with no row for it, as under a total) its own lines added up.
 function ownNumber (mod: AddedMod, stats: readonly FilterOrGroup[], item?: Pick<ParsedItem, 'statsByType'>): number | null {
+  // A row of the same kind: an explicit row isn't the item's implicit, nor a pseudo total.
+  const kinds: string[] = mod.kind === 'explicit' ? ['explicit', 'fractured'] : [mod.kind]
   for (const row of stats) {
     if (row.group != null || !row.roll || row.statRef !== mod.statRef) continue
+    const domain = (row.tradeId[0] ?? '').replace(/^{[^}]*}/, '').split('.')[0]
+    if (!kinds.includes(domain)) continue
     return row.roll.value
   }
   if (mod.kind === 'pseudo' || !item) return null
-  const kinds: string[] = mod.kind === 'explicit' ? ['explicit', 'fractured'] : [mod.kind]
   const values = item.statsByType
     .filter(calc => calc.stat.ref === mod.statRef && kinds.includes(calc.type))
     .flatMap(calc => calc.sources.map(src => src.contributes?.value ?? src.stat.roll?.value))
@@ -295,7 +306,7 @@ export function pickAddedColumns (filters: Pick<ItemFilters, 'addedMods' | 'adde
   if (!mods.length) return []
   const groups: AddedGroup[] = addedGroupsOf(filters)
   const columns: StatColumn[] = []
-  for (const mod of mods) {
+  for (const [index, mod] of mods.entries()) {
     if (mod.disabled || !mod.tradeId.length) continue
     const group = groups.find(g => g.id === groupOfMod(mod, groups))
     if (!group || group.type === 'not') continue
@@ -303,11 +314,13 @@ export function pickAddedColumns (filters: Pick<ItemFilters, 'addedMods' | 'adde
     const source = columnSource(row)
     if (!source) continue
     const id = mod.tradeId[0]
+    const own = ownNumber(mod, stats, item)
     columns.push({
-      key: `added|${group.id}|${mod.kind}|${mod.statRef}`,
+      // The index: the same mod can sit in a group twice.
+      key: `added|${index}|${group.id}|${mod.kind}|${mod.statRef}`,
       label: PROPERTIES[id]?.label ?? statColumnLabel(mod.statRef),
       title: `${mod.statRef}\nAdded mod (${ADDED_KIND_WORDS[mod.kind] ?? mod.kind}), ${rangeText(mod)}`,
-      yours: ownNumber(mod, stats, item),
+      yours: own == null ? null : roundRoll(own, row.roll!.dp),
       better: 1,
       dp: row.roll!.dp,
       source
@@ -375,10 +388,11 @@ function parsePseudoLine (mod: ListingMod, out: ListingStat[]) {
   const hash = typeof mod === 'string' ? undefined : mod.hash
   const nums = text.match(/-?\d+(?:\.\d+)?/g)?.map(Number)
   if (!nums?.length) return
-  const ref = text.replace(/-?\d+(?:\.\d+)?/g, '#')
+  // Signs aside: "-15% total" is the "+#% total" stat; PoE 2's refs have no "+".
+  const ref = text.replace(/[+-]?\d+(?:\.\d+)?/g, '#')
   const pseudoId = hash?.startsWith('stat.pseudo.')
     ? hash.slice('stat.'.length)
-    : pseudoStatByRef(ref)?.trade.ids.pseudo?.[0]
+    : [ref, ref.replace(/^#/, '+#')].map(r => pseudoStatByRef(r)?.trade.ids.pseudo?.[0]).find(Boolean)
   if (!pseudoId) return
   out.push({ ref, domain: 'pseudo', value: nums.reduce((a, b) => a + b, 0) / nums.length, pseudoId })
 }
@@ -407,7 +421,7 @@ function listingStats (item: ListingItem, category: ItemCategory | undefined): L
 export function listingExplicitStats (item: ListingItem | undefined, category: ItemCategory | undefined): Array<{ ref: string, value: number }> {
   if (!item) return []
   return listingStats(item, category)
-    .filter(stat => !['implicit', 'enchant', 'rune', 'pseudo'].includes(stat.domain))
+    .filter(stat => !['implicit', 'enchant', 'rune', 'pseudo', 'scourge'].includes(stat.domain))
     .map(({ ref, value }) => ({ ref, value }))
 }
 
@@ -418,7 +432,7 @@ function domainMatches (domains: string[], domain: string): boolean {
   if (domains.includes(domain)) return true
   // A pseudo counts the mod wherever it is on the item.
   if (domains.includes('pseudo')) return true
-  return domains.includes('explicit') && !['implicit', 'enchant', 'crafted', 'rune'].includes(domain)
+  return domains.includes('explicit') && !['implicit', 'enchant', 'crafted', 'rune', 'scourge'].includes(domain)
 }
 
 // The listing's line is the searched stat: by its stat number when the listing names it, else by its wording.
