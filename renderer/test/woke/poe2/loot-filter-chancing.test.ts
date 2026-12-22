@@ -12,6 +12,7 @@ import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { CHANCING_TYPE, chanceBase, chanceBases } from '@/web/woke/loot-filter/chancing'
+import { neverDrops, notWorldDrop, type Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { lootDivine, lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -23,8 +24,11 @@ import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 const DATA = path.join(__dirname, '../../../public/data/poe2')
 const NAMES = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
 const DAY1 = JSON.parse(fs.readFileSync(path.join(DATA, 'day1-prices.json'), 'utf8')) as { divineChaos: number, items: Array<[string, string, string, number]> }
-const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, { base: string, restricted?: true }> }
+const UNIQUES = JSON.parse(fs.readFileSync(path.join(DATA, 'uniques.json'), 'utf8')) as { uniques: Record<string, Poe2UniqueInfo> }
+// The store's two rules (prices.ts): a boss's (restricted), or never drops
+// (no drop, or out of the game).
 const restricted = (name: string) => Boolean(UNIQUES.uniques[name]?.restricted)
+const noDrop = (name: string) => neverDrops(UNIQUES.uniques[name])
 
 let own: OwnTables
 beforeAll(async () => {
@@ -48,7 +52,8 @@ function loot () {
     item: () => null,
     unique: n => PRICE_EX[n] ?? 1,
     uniquesOn: b => own.bases?.().get(b) ?? [],
-    restricted
+    restricted,
+    noDrop
   }).loot
 }
 
@@ -63,11 +68,37 @@ describe('chancing bases (PoE 2, real data)', () => {
     expect(c.avg).toBeCloseTo(world.reduce((n, u) => n + (PRICE_EX[u] ?? 1), 0) / world.length)
   })
 
+  // Guy 2026-12-22: "fallen formation cannot be chanced". A base whose only
+  // uniques a Chance Orb can't make leaves the list; one with another world
+  // unique stays, priced on that one only.
+  it('leaves out uniques a Chance Orb can\'t make, and bases with nothing else', () => {
+    const dear = lookups2({ exalt: EXALT, item: () => null, unique: () => 5000, uniquesOn: b => own.bases?.().get(b) ?? [], restricted, noDrop }).loot
+    const list = chanceBases(dear, own.bases!().keys())
+    const byBase = new Map(list.map(c => [c.base, c.uniques.map(u => u.name)]))
+    expect(own.bases!().get('Lamellar Mail')).toContain('The Fallen Formation')
+    expect(byBase.has('Lamellar Mail')).toBe(false)
+    expect(byBase.has('Chronal Sceptre')).toBe(false)
+    expect(byBase.has('Scimitar')).toBe(false)
+    expect(byBase.get('Linen Wraps')).toEqual(['Killjoy'])
+    // A never-drop unique is listed as can't drop, not as a boss's: the base
+    // stays a plain unique base on the Loot tab.
+    const wraps = dear({ unique: true, type: 'uniques' } as never, 'Linen Wraps')!
+    expect(wraps.boss).toBeUndefined()
+    expect(wraps.drop!.uniques.find(u => u.name === 'Blessed Bonds')).toMatchObject({ noDrop: true, counted: false })
+    expect(wraps.drop!.uniques.find(u => u.name === 'Blessed Bonds')?.boss).toBeUndefined()
+    // The Fallen Formation stays a boss's unique (Eldra).
+    expect(dear({ unique: true, type: 'uniques' } as never, 'Lamellar Mail')).toMatchObject({ noWorld: true })
+    expect(byBase.get('Shrine Sceptre')).not.toContain('Guiding Palm')
+    // No unique on the list is one the wiki says can't be chanced.
+    const bad = list.flatMap(c => c.uniques.map(u => u.name)).filter(n => notWorldDrop(UNIQUES.uniques[n]))
+    expect(bad).toEqual([])
+  })
+
   it('leaves out Runemastered and Runeforged bases, however dear their uniques (Guy 2026-12-18)', () => {
     const bases = [...own.bases!().keys()]
     const runic = bases.filter(b => /^(Runemastered|Runeforged) /.test(b))
     expect(runic.length).toBeGreaterThan(0)
-    const dear = lookups2({ exalt: EXALT, item: () => null, unique: () => 5000, uniquesOn: b => own.bases?.().get(b) ?? [], restricted }).loot
+    const dear = lookups2({ exalt: EXALT, item: () => null, unique: () => 5000, uniquesOn: b => own.bases?.().get(b) ?? [], restricted, noDrop }).loot
     const list = chanceBases(dear, bases).map(c => c.base)
     expect(list.length).toBeGreaterThan(0)
     expect(list.filter(b => runic.includes(b))).toEqual([])

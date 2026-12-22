@@ -25,6 +25,9 @@ export interface Prices2Source {
   uniquesOn: (base: string) => readonly string[]
   // Drops only from a boss, Trial or league mechanic (the wiki), not the world.
   restricted?: (name: string) => boolean
+  // Never drops at all (a vendor recipe, a bug, out of the game): no world
+  // drop either, listed as can't-drop like PoE 1's noDrop, not as a boss's.
+  noDrop?: (name: string) => boolean
   // Uniques you left out of the average (PoE 1's notAvg).
   notAvg?: ReadonlySet<string>
   // Boss uniques you count in the average anyway (PoE 1's bossIn).
@@ -41,6 +44,7 @@ export type Breakdown2 = (group: EconomyGroup, base: string) => Array<{ name: st
 
 export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: PriceLookup, breakdown: Breakdown2 } {
   const restricted = src.restricted ?? (() => false)
+  const neverDrops = src.noDrop ?? (() => false)
   const notAvg = src.notAvg ?? new Set<string>()
   const bossIn = src.bossIn ?? new Set<string>()
   const mythic = src.mythic ?? POE2_MYTHIC
@@ -66,7 +70,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
   function lootUnique (base: string): PricePoint | null {
     const names = src.uniquesOn(base)
     if (!names.length) return null
-    const world = names.filter(n => !restricted(n))
+    const world = names.filter(n => !restricted(n) && !neverDrops(n))
     const all = uniques(base)
     const ticked = names.filter(n => restricted(n) && bossIn.has(n))
     // Chases go by name, priced or not (a Mythic poe.ninja hasn't listed yet
@@ -87,7 +91,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
         drop: {
           of: chase.length,
           chase,
-          uniques: listed.map((x): DropUnique => ({ name: x.n, chaos: x.ex, tier: null, counted: false, chase: chaseNames.includes(x.n), out: false, boss: true }))
+          uniques: listed.map((x): DropUnique => ({ name: x.n, chaos: x.ex, tier: null, counted: false, chase: chaseNames.includes(x.n), out: false, ...(neverDrops(x.n) && !restricted(x.n) ? { noDrop: true } : { boss: true }) }))
         }
       }
     }
@@ -105,7 +109,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
       counted: counted.includes(x),
       chase: chaseNames.includes(x.n),
       out: pool.includes(x) && !priced.includes(x),
-      ...(restricted(x.n) ? { boss: true, ...(ticked.includes(x.n) ? { bossIn: true } : {}) } : {})
+      ...(restricted(x.n) ? { boss: true, ...(ticked.includes(x.n) ? { bossIn: true } : {}) } : neverDrops(x.n) ? { noDrop: true } : {})
     }))
     if (!counted.length) return chase.length ? { chaos: 0, thin: true, ...boss, drop: { of: 0, chase, uniques: uniquesOut } } : null
     const avg = counted.reduce((n, x) => n + x.ex, 0) / counted.length

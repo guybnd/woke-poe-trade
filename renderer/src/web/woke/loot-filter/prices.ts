@@ -108,14 +108,19 @@ export const PRICES_KEEPALIVE_MS = 10 * 60 * 1000
 function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const ninja = usePoeninja()
   const leagues = useLeagues()
-  // The wiki's drop text: a unique that only a boss, Trial or league mechanic
-  // drops ("restricted"). The prices wait for it, so the filter isn't written
-  // once with boss bases as world drops; a failed load counts every one.
+  // The wiki's drop data: a unique that only a boss, Trial or league mechanic
+  // drops ("restricted"), never drops, or is out of the game is no world
+  // drop, so a Chance Orb can't make it (notWorldDrop). The prices wait for
+  // it, so the filter isn't written once with boss bases as world drops; a
+  // failed load counts every one.
   const restricted = shallowRef<((name: string) => boolean) | null>(null)
+  const noDrop = shallowRef<((name: string) => boolean) | null>(null)
   const restrictedReady = shallowRef(false)
   import('@/assets/data/poe2/wiki')
-    .then(m => m.loadPoe2Uniques())
-    .then(u => { restricted.value = (name: string) => Boolean(u.get(name)?.restricted) })
+    .then(m => m.loadPoe2Uniques().then(u => {
+      restricted.value = (name: string) => Boolean(u.get(name)?.restricted)
+      noDrop.value = (name: string) => m.neverDrops(u.get(name))
+    }))
     .catch(() => {})
     .finally(() => { restrictedReady.value = true })
   const both = computed(() => {
@@ -131,6 +136,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
       unique: (name, base) => chaos(ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: base }) ?? ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })),
       uniquesOn: base => bases.get(base) ?? [],
       restricted: restricted.value ?? undefined,
+      noDrop: noDrop.value ?? undefined,
       notAvg: new Set(notAvg()),
       bossIn: new Set(bossIn())
     })
