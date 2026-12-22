@@ -151,14 +151,18 @@ const sections = computed(() => {
 .gt { opacity: 0.5; font-size: 0.8em; }
 .key { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: var(--w-r-sm); background: rgba(255, 255, 255, 0.05); }
 .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.grid { display: grid; grid-template-columns: max-content repeat(7, max-content); gap: 4px 8px; align-items: center; overflow-x: auto; font-size: var(--w-fs-xs); }
+/* The look columns give way in a narrow window (the Gear tab beside its drops
+   rail): a name ends in "…" (its item tooltip has it whole) instead of the
+   right-hand columns going off behind a sideways scrollbar. */
+.grid { display: grid; grid-template-columns: max-content repeat(7, minmax(0, max-content)); gap: 4px 8px; align-items: center; font-size: var(--w-fs-xs); }
 .head, .row { display: contents; }
 .head > span { padding-top: 6px; }
 .head > span:first-child, .rowName { grid-column: 1; }
 .head > span:first-child { font-weight: 600; }
 .rowName { color: var(--w-dim); }
-.cell { display: inline-flex; align-items: center; }
-.lab { display: inline-flex; align-items: center; gap: 3px; }
+.cell { display: inline-flex; align-items: center; min-width: 0; }
+.lab { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+.icon, .borrow { flex: none; }
 .icon { font-size: 0.9em; }
 .borrow { margin-left: 3px; font-size: 0.8em; opacity: 0.6; }
 </style>

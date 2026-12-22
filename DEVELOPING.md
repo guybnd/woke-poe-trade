@@ -55,8 +55,8 @@ woke-dev packaged     # stop the dev copy and start the packaged build
   start keeps a copy in `<folder>\.woke-dev\config-backups`. Branches from before
   this change don't save. A plain `npm run dev` never saves. Theme, scale and
   other browser-stored preferences are separate for dev and packaged.
-- A DevTools
-  window opens alongside the overlay.
+- No DevTools window opens unless `WOKE_DEVTOOLS=1` is set (it sat over the
+  game). The debug port below still works without it.
 - The overlay can be inspected on the debug port `127.0.0.1:9333`.
 - Follow master: every start also starts a detached follower. While the dev copy
   runs on `master`, it fetches `origin/master` each minute and, when master

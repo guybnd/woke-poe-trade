@@ -1,9 +1,8 @@
 // Window keys: Esc closes Settings, and the loot filter editor's Ctrl + Z /
 // Ctrl + Y step its changes back and forth while it's up.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 
 test('Esc closes Settings', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true })
@@ -17,7 +16,7 @@ test('Esc closes Settings', async ({ overlay }) => {
 })
 
 test('loot filter: Ctrl + Z and Ctrl + Y step a change back and forth', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(folder, 'NeverSink.filter'))
   await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')

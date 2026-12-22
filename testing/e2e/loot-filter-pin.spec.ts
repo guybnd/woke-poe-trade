@@ -2,10 +2,9 @@
 // small stacks hide gets a pin beside its pencil and a click on its striped
 // piece; either keeps every stack showing, at least Small. In both games.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
@@ -86,7 +85,7 @@ async function showMePin (overlay: Overlay, game: string) {
 }
 
 test('PoE 1 Loot tab: the pin keeps every stack of a cheap item showing', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -103,7 +102,7 @@ test('PoE 2 Loot tab: the pin keeps every stack of a cheap currency showing', as
 })
 
 test('PoE 1 What\'s new: Show me on the pin line flashes the pin of the row it opens', async ({ overlay }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-always-show-pin'], widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await showMePin(overlay, 'poe1')

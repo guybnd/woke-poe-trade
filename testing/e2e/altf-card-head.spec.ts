@@ -3,10 +3,8 @@
 // "Uniques › Uniques"), the (i) icons behind one switch in the title, a knob
 // on the needle you drag for the price bias, and the Can be list's art.
 import fs from 'fs'
-import os from 'os'
-import path from 'path'
 import type { Locator } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, tempDir } from './harness'
 import { lootFilter } from './loot-filter-kit'
 import { poe2League, poe2Item, routePoe2 } from './poe2-world'
 import type { Overlay } from './harness'
@@ -38,7 +36,7 @@ async function helpSwitch (panel: Locator) {
 }
 
 test('Alt+F head in PoE 1: unique art, one path, help behind a switch', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     await overlay.boot({ widgets: [ownFilter(folder)] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
@@ -108,7 +106,7 @@ async function rankFromRare (overlay: Overlay, itemName: string, shot: string) {
 const MACE = 'Item Class: One Hand Maces\nRarity: Rare\nHate Knell\nFlanged Mace\n--------\nOne Hand Mace\nPhysical Damage: 30-60\n--------\nRequirements:\nLevel: 47\nStr: 107\n--------\nItem Level: 84\n--------\n+20 to Strength\n'
 
 test('Alt+F rare card in PoE 1: an identified rare changes its base rank', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   try {
     await overlay.boot({ widgets: [{ ...ownFilter(folder), presets: { currency: { on: true }, weights: { on: true } } }] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')

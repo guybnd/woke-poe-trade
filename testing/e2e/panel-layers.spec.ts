@@ -4,12 +4,11 @@
 // will-change while dragging. With the loot filter editor that meant about 50
 // layers and drags dropping to 12 fps.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 
 test('an opened panel keeps no live animation, and a drag moves it without promoting it to a layer', async ({ overlay, fakeApp }) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const dir = tempDir('woke-filters-')
   fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(dir, 'NeverSink.filter'))
   await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder: dir, sourceName: 'NeverSink.filter' }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')

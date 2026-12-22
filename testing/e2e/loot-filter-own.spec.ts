@@ -1,10 +1,9 @@
 // The loot filter editor on a NeverSink filter in a temp filter folder.
 // The Currency weights categories, Always on, our own filter and the tutorial.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 
 // Each test boots its own overlay: the file's tests can spread over workers.
@@ -13,7 +12,7 @@ test.describe.configure({ mode: 'parallel' })
 // Guy 2026-12-19: "why i cant press on small on gold to enable it". From Very
 // strict up Strictness squeezes gold's Small out; its switch turns it on again.
 test('Gold: Small squeezed out by Very strict turns on from the ruler', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/4-VERY-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true, tuning: 'woke' } } }] })
   await openEditor(overlay, fakeApp)
@@ -37,7 +36,7 @@ test('Gold: Small squeezed out by Very strict turns on from the ruler', async ({
 test('Currency weights: categories fold open, an item opens its editor, and the ground pile opens an item', async ({ overlay, fakeApp }) => {
   // A long walk through the whole Loot tab; it ran near the 45 s limit on CI.
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -430,7 +429,7 @@ test('Currency weights: categories fold open, an item opens its editor, and the 
 // The Always on page (Guy's A1, 2026-11-29): what Strictness and prices don't
 // decide, in one list, with Reset on what you set.
 test('Always on: lists Always sections and rows you set, and Reset takes one back', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true, items: { 'Divine Orb': { step: 5 }, 'Portal Scroll': { step: 0 } }, catMode: { tattoos: 'off' } } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
@@ -479,7 +478,7 @@ test('Always on: lists Always sections and rows you set, and Reset takes one bac
 // NeverSink retired (Guy's full cut, 2026-11-28): with no filter file at all,
 // our own filter loads, strictness works on it, and a save writes our file.
 test('our own filter: no file needed, strictness on the Loot tab, saved as our file', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
@@ -571,7 +570,7 @@ test('our own filter: no file needed, strictness on the Loot tab, saved as our f
 // label and a search pick open the item's own Loot row, as Alt+F's Go to rule
 // does, never the old tier editor.
 test('our own filter: a Preview label or a search pick opens its Loot row, not the old tier editor', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
@@ -604,7 +603,7 @@ test('our own filter: a Preview label or a search pick opens its Loot row, not t
 // the Loot card, never the old card with tier keys 1-5. It follows the Maps
 // slider until its row is set by hand.
 test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot card', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   const page = overlay.page
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
@@ -655,7 +654,7 @@ test('our own filter: Alt + F on a normal T16 map opens its tier row on the Loot
 
 
 test('tutorial: the first window shows a six-card tour, ? explains each part with Show me, and the first Alt + F has three cards', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ tips: true, widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page

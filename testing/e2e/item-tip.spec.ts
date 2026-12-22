@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { test, expect } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 
 type Row = [type: string, name: string, variant: string, chaos: number, graph: Array<number | null>, shows: string]
@@ -121,7 +121,7 @@ test('hovering a market row shows the item at the cursor, with its price', async
 })
 
 test('a base in a unique tier lists the uniques it can drop as, with their prices', async ({ overlay, fakeApp }) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const dir = tempDir('woke-filters-')
   const gz = fs.readFileSync(fileURLToPath(new URL('../fixtures/filters/neversink/1-REGULAR.filter.gz', import.meta.url)))
   fs.writeFileSync(path.join(dir, 'NeverSink.filter'), zlib.gunzipSync(gz))
   await overlay.boot({

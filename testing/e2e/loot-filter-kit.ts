@@ -1,15 +1,14 @@
 // What the loot filter specs (loot-filter-*.spec.ts) share: a NeverSink filter
 // in a temp filter folder, the widget, and the editor's hotkey.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { expect, FIXTURES } from './harness'
+import { expect, FIXTURES, tempDir } from './harness'
 import type { FakeApp, Overlay } from './harness'
 
 export const FILTER = process.env.WOKE_FILTER_FIXTURE ?? path.join(FIXTURES, 'filters', 'neversink-sample.filter')
 
 export function filterFolder (): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const dir = tempDir('woke-filters-')
   fs.copyFileSync(FILTER, path.join(dir, 'NeverSink.filter'))
   return dir
 }
@@ -57,7 +56,7 @@ export const tabGap = (page: Overlay['page'], inTab: string) => page.getByText(i
 
 // A filter with Kaom's Heart's rule shown or hidden.
 export function kaomFilter (hidden: boolean) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   fs.writeFileSync(path.join(folder, 'NeverSink.filter'), [
     '# NeverSink test',
     'Show # $type->currency $tier->t1',

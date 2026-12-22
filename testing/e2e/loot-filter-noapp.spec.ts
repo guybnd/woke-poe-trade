@@ -2,9 +2,8 @@
 // filter one Strictness looser to a file of its own, in PoE 1 (PoE 2 now runs the same editor); and in
 // PoE 1 the dock card offers Rebuild when the saved file's prices are days old.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect } from './harness'
+import { test, expect, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 
 test.describe.configure({ mode: 'parallel' })
@@ -12,7 +11,7 @@ test.describe.configure({ mode: 'parallel' })
 const MARK = '# WOKE-NO-APP-COPY'
 
 test('PoE 1: No-app copy writes our filter one looser to its own file', async ({ overlay, fakeApp }) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, neversink: { on: false, version: null, prevVersion: null, style: '', level: 3, latest: null, latestChanges: '', checkedAt: null }, presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
@@ -39,7 +38,7 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
 test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ overlay, fakeApp }) => {
   // The dock card waits 30 s for prices to settle after a start.
   test.slow()
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const folder = tempDir('woke-filters-')
   // An earlier save: the file is there, and the config says when its prices were from.
   fs.writeFileSync(path.join(folder, 'Loot filter (woke).filter'), '# WOKE-LOOT-FILTER-EDITOR\nShow\n')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', savedPricesAt: Date.now() - 5 * 86400000, safetyNet: { on: false, minChaos: 20 }, presets: { currency: { on: true } } }] })

@@ -2,13 +2,12 @@
 // level): listed by size with the numbers in boxes, editable in the row and
 // in the side panel, and the change reaches the saved filter.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 
 function filterFolder (): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-filters-'))
+  const dir = tempDir('woke-filters-')
   const text = zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz')))
   fs.writeFileSync(path.join(dir, 'NeverSink.filter'), text)
   return dir

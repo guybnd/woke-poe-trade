@@ -4,9 +4,8 @@
 // of checks, run on each list with the same items:
 //   A, B, C at the top; Box with D; Box/Inner with E.
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Locator } from '@playwright/test'
 import type { Overlay } from './harness'
 
@@ -70,7 +69,7 @@ const LISTS: ListUnderTest[] = [
     // Files on disk: a build is its file; the order is kept in the app.
     name: 'PoB builds',
     async open (overlay) {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-pob-'))
+      const dir = tempDir('woke-pob-')
       const xml = fs.readFileSync(path.join(FIXTURES, 'pob', 'Showcase.xml'))
       for (const s of SEED) {
         fs.mkdirSync(path.join(dir, s.folder), { recursive: true })
