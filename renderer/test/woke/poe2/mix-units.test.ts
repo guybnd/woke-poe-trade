@@ -2,7 +2,7 @@
 // exalts, 1c and up in chaos, a divine and up in divines. Exalted and Divines
 // keep one unit; PoE 1 has no exalt rate and is unchanged.
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatChaos, formatPrice, formatPriceSmall } from '@/web/woke/ui/format'
+import { formatChaos, formatPrice } from '@/web/woke/ui/format'
 import { exaltFor, setDivineRate, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'
 import { lootGame, lootFromShown, lootIn, lootPriceText, lootToShown, lootUnit } from '@/web/woke/loot-filter/loot-game'
 
@@ -20,8 +20,7 @@ describe('PoE 2, Chaos picked', () => {
     expect(formatPrice(0.1)).toBe('1.4 ex')
     expect(formatPrice(2.5)).toBe('2.5 c')
     expect(formatPrice(40)).toBe('2.1 div')
-    // A column keeps chaos; an Exalted Orb's own price (exaltFor: 0) stays chaos.
-    expect(formatPriceSmall(0.1)).toBe('0.1 c')
+    // An Exalted Orb's own price (exaltFor: 0) stays chaos.
     expect(formatChaos(EX, DIV, 'auto', exaltFor('Exalted Orb'))).toBe('0.07 c')
     // Anything else worth one exalt reads 1 ex; a loss reads the same way.
     expect(formatPrice(EX)).toBe('1 ex')

@@ -41,7 +41,7 @@
 import { computed, ref } from 'vue'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { WChip, WPriceText, vItemTip } from '../ui'
-import { formatAmount, formatPriceSmall } from '../ui/format'
+import { formatAmount, formatPrice } from '../ui/format'
 import { inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { baseIcon } from './label-style'
@@ -104,7 +104,7 @@ function onFamDrag (ev: DragEvent, bases: string[]) {
 
 // A Divine Orb is never priced in itself: in chaos even with Divines picked.
 const priceText = (chaos: number, name?: string) => name === 'Divine Orb' ? `${formatAmount(chaos)} c`
-  : !inDivines() && toSmall(chaos) < 0.1 ? `<0.1${smallSuffix()}` : formatPriceSmall(chaos)
+  : !inDivines() && toSmall(chaos) < 0.1 ? `<0.1${smallSuffix()}` : formatPrice(chaos)
 </script>
 
 <style module>

@@ -46,9 +46,11 @@ const rate = computed(() => priceUnit.value === 'chaos' ? (props.unit === 'auto'
 const small = computed<'chaos' | 'ex'>(() => (rate.value ?? 0) > 0 ? 'ex' : 'chaos')
 // The price and the divine in the small unit.
 const amount = computed(() => props.chaos == null ? null : small.value === 'ex' ? props.chaos / rate.value! : props.chaos)
-// Divines picked: every price reads in divines, with poe.ninja's rate when none is passed.
+// Divines picked: every price reads in divines. Either way poe.ninja's rate
+// stands in when none is passed, so a price worth a divine or more reads in
+// divines on every screen (Guy 2026-12-22), not "25,298 ex".
 const allDiv = computed(() => priceUnit.value === 'div' && !!(props.divine || divineChaos.value))
-const divine = computed(() => props.divine || (allDiv.value ? divineChaos.value : null))
+const divine = computed(() => props.divine || divineChaos.value || null)
 const divineAmount = computed(() => !divine.value ? null : small.value === 'ex' ? divine.value / rate.value! : divine.value)
 
 const useDivine = computed(() => {

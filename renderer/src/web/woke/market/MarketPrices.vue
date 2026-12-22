@@ -139,6 +139,7 @@ import { usePatchMarks } from '../shared/use-patch-marks'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
 import { priceUnit } from '../ui/small-unit'
+import { worthADivine } from '../ui/format'
 import { useCollectorState } from './collector'
 
 // The Market window's Prices tab: poe.ninja's categories, like its economy pages.
@@ -377,7 +378,10 @@ function sortBy (sort: MarketSort) {
 // Under 1c it is 'auto', so WPrice's bulk shows "1 div / N" as poe.ninja does.
 function mainUnit (r: MarketRow): 'chaos' | 'div' | 'auto' {
   if (r.chaos < (exaltFor(r) || 1) && divine.value) return 'auto'
-  return unit.value === 'div' && divine.value && r.name !== 'Divine Orb' ? 'div' : 'chaos'
+  // Divines from one up, whatever the pick (Guy 2026-12-22); the small unit
+  // stays beside it, faint (subUnit).
+  if (!divine.value || r.name === 'Divine Orb') return 'chaos'
+  return unit.value === 'div' || worthADivine(r.chaos, divine.value) ? 'div' : 'chaos'
 }
 function subUnit (r: MarketRow): 'chaos' | 'div' | null {
   if (!divine.value || r.name === 'Divine Orb' || r.chaos < divine.value) return null

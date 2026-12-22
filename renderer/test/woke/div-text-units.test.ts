@@ -4,7 +4,7 @@
 // dimmed price beside a trade listing, in PoE 1 and PoE 2.
 import { afterEach, describe, expect, it } from 'vitest'
 import { setDivineRate, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'
-import { formatPrice, formatPriceSmall } from '@/web/woke/ui/format'
+import { formatPrice } from '@/web/woke/ui/format'
 import { cheapUnit, ninjaPrice, ninjaTotal } from '@/web/woke/price-insight/ninja-first'
 import { rangeText } from '@/web/woke/price-insight/unid-compare'
 import { yourUnitText } from '@/web/woke/price-insight/insight'
@@ -21,7 +21,7 @@ function poe1 (pick: 'chaos' | 'div') { setDivineRate(DIV1); setExaltRate(undefi
 
 afterEach(() => { setSmallUnitPick('ex'); setDivineRate(undefined); setExaltRate(undefined) })
 
-describe('formatPrice and formatPriceSmall', () => {
+describe('formatPrice', () => {
   it('PoE 2: an Orb of Annulment in exalts, chaos or divines as picked', () => {
     poe2('ex')
     expect(formatPrice(ANNUL)).toBe('70 ex')
@@ -31,22 +31,19 @@ describe('formatPrice and formatPriceSmall', () => {
     expect(formatPrice(ANNUL)).toBe('0.3 div')
   })
 
-  it('PoE 2: divines from one up, unless the text keeps one unit down a column', () => {
+  it('PoE 2: divines from one up, lists too (no 550 ex)', () => {
     poe2('ex')
     expect(formatPrice(DIV2 * 2)).toBe('2 div')
-    expect(formatPriceSmall(DIV2 * 2)).toBe('550 ex')
     poe2('div')
-    expect(formatPriceSmall(ANNUL)).toBe('0.3 div')
+    expect(formatPrice(ANNUL)).toBe('0.3 div')
   })
 
   it('PoE 1: chaos, or divines when picked', () => {
     poe1('chaos')
     expect(formatPrice(54)).toBe('54 c')
     expect(formatPrice(360)).toBe('2 div')
-    expect(formatPriceSmall(360)).toBe('360 c')
     poe1('div')
     expect(formatPrice(54)).toBe('0.3 div')
-    expect(formatPriceSmall(54)).toBe('0.3 div')
   })
 })
 

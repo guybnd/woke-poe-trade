@@ -43,7 +43,7 @@
             @keydown.enter.prevent="savePrice" @keydown.esc.prevent="typing = false" @blur="savePrice">{{ openedUnit }}
         </template>
         <template v-else>
-          <button type="button" :class="$style.priceBtn" title="Click to type your own price" data-currency-card-price-edit @click="editPrice"><WPrice v-if="raw?.none && edit.price == null" :chaos="null" /><template v-else>~{{ chaosText(base) }} {{ it.uniques?.length ? 'avg' : 'each' }}</template> <i class="fas fa-pen" aria-hidden="true" /></button>
+          <button type="button" :class="$style.priceBtn" title="Click to type your own price" data-currency-card-price-edit @click="editPrice"><WPrice v-if="raw?.none && edit.price == null" :chaos="null" /><template v-else>~{{ chaosText(base, itemName) }} {{ it.uniques?.length ? 'avg' : 'each' }}</template> <i class="fas fa-pen" aria-hidden="true" /></button>
           <small class="w-faint">{{ priceFrom }}</small>
           <button v-if="edit.price != null" type="button" :class="$style.link" data-currency-card-price-reset @click="put({ price: undefined })">↺ {{ raw?.est ? 'guess' : 'poe.ninja' }}</button>
         </template>
@@ -406,7 +406,7 @@ const cardParts = computed<LabelPart[]>(() => {
   if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
   const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds, name: i.name })
   const step = CSTEP_NAMES[shown.value]
-  const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
+  const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value, itemName.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
   const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
   const out: LabelPart[] = [
     { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
@@ -528,8 +528,8 @@ const needles = computed<RulerNeedle[]>(() => {
   return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
 })
 // A price without its unit (the needle's icon says it, coinOf).
-const priceText = (v: number) => chaosText(v).replace(/ ?(c|ex|div)$/, '')
-const coinOf = (v: number) => ({ c: 'chaos', ex: 'exalted', div: 'divine' } as const)[lootUnit(v)]
+const priceText = (v: number) => chaosText(v, itemName.value).replace(/ ?(c|ex|div)$/, '')
+const coinOf = (v: number) => ({ c: 'chaos', ex: 'exalted', div: 'divine' } as const)[lootUnit(v, itemName.value)]
 // A price bias leaves a dashed mark where the pile sits at 100%.
 const ghostAt = computed(() => {
   const i = it.value
@@ -635,7 +635,7 @@ let opened = ''
 const openedUnit = ref<LootLabel>('c')
 function editPrice () {
   // Typed in the player's unit; kept in chaos (loot-game.ts).
-  openedUnit.value = lootUnit(base.value)
+  openedUnit.value = lootUnit(base.value, itemName.value)
   priceDraft.value = opened = openText(lootIn(base.value, openedUnit.value))
   typing.value = true
   nextTick(() => { priceEl.value?.focus(); priceEl.value?.select() })

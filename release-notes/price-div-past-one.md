@@ -1,0 +1,1 @@
+- Prices worth a divine or more now read in divines everywhere, in both games: the Loot tab (e.g. Lineage supports showed "25,298 ex", now "92 div"), Market prices, vault rewards, flip and boss lists, mod worth tags. Cheaper prices keep chaos or exalts.

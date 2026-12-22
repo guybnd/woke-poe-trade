@@ -5,7 +5,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { smallSuffix, toSmall } from '../ui/small-unit'
+import { formatAmount, worthADivine } from '../ui/format'
+import { divineChaos, inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import { ItemRarity, ParsedItem } from '@/parser'
 import { modWorth } from './check-state'
 import { priceView } from './view'
@@ -23,8 +24,10 @@ const band = computed(() => w.value ? worthBand(w.value) : 'adds')
 const text = computed(() => {
   const v = w.value!
   if (band.value === 'nothing') return '~0'
-  // In the small unit: chaos, or exalts in PoE 2.
+  // In the small unit: chaos, or exalts in PoE 2; divines from one up.
   if (v.chaos != null) {
+    const d = divineChaos.value
+    if (d && (inDivines() || worthADivine(v.chaos, d))) return `~${formatAmount(v.chaos / d)} div`
     const n = toSmall(v.chaos)
     return `~${n >= 10 ? Math.round(n) : n.toFixed(1)}${smallSuffix()}`
   }

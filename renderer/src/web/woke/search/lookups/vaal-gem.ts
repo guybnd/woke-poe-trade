@@ -4,13 +4,13 @@ import { matchRank } from '../search'
 import { listVersions } from '../../gem-versions/versions'
 import { vaalEv } from '../../gem-versions/vaal-ev'
 import type { Lookup, LookupCard, LookupContext } from './types'
-import { formatPriceSmall, formatSigned } from '../../ui/format'
+import { formatPrice, formatSigned } from '../../ui/format'
 
 const QUERY = /^(?:vaal(?:ing)?|corrupt)\s+(.{3,})$/i
 const SKIP = /^(it|orb|orbs|gem|gems)$/i
 
 function signed (n: number): string {
-  return formatSigned(n, x => formatPriceSmall(x))
+  return formatSigned(n, x => formatPrice(x))
 }
 
 // "Vaal Ice Nova (Ice Nova of Frostbolts)" is the Vaal form of "Ice Nova of Frostbolts".
