@@ -190,6 +190,7 @@ provide('wPanelTabs', (id: symbol, tab: string | null) => {
 usePanelHold({
   root,
   body: bodyEl,
+  fill: () => props.fill,
   key: () => cfg?.wmId != null && !sized.value && !minimized.value ? `${cfg.wmId}|${props.sizeKey}|${tabKey.value}` : null
 })
 

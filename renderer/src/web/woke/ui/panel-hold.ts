@@ -44,6 +44,9 @@ export function usePanelHold (opts: {
   body: Ref<HTMLElement | null>
   // The window and tab: null when this window doesn't hold (resized, minimized, not a tool).
   key: () => string | null
+  // A body whose content stretches to fill it (WPanel fill): held, but no
+  // placeholder rows, which would squeeze the content instead.
+  fill?: () => boolean
 }) {
   let heldKey: string | null = null
   let settleTimer = 0
@@ -99,7 +102,7 @@ export function usePanelHold (opts: {
     if (!body || !root || h == null) return
     const held = parseFloat(root.style.minHeight) || 0
     const gap = Math.max(0, Math.floor(held - h))
-    if (gap > 8) {
+    if (gap > 8 && !opts.fill?.()) {
       body.style.setProperty('--w-hold-gap', `${gap}px`)
       body.classList.add(GAP_CLASS)
     } else {
