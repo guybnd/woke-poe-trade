@@ -1,0 +1,1 @@
+- Price check: a Sockets box on all PoE 2 gear (even with no sockets) and a Links box on any PoE 1 item with 2 or more sockets, so you can search for more sockets or links than the item has.

@@ -12,6 +12,14 @@ import { isCorpse } from '@/web/woke/shared/corpses'
 // The unique line that locks an item's sockets (Skin of the Loyal / Lords).
 const SOCKETS_LOCKED = 'Sockets cannot be modified'
 
+// "R-G B": three sockets; the largest linked group is two.
+export function socketCount (layout: string): number {
+  return layout.split(/[ -]/).filter(Boolean).length
+}
+export function maxLinks (layout: string): number {
+  return Math.max(0, ...layout.trim().split(/ +/).map(g => g.split('-').filter(Boolean).length))
+}
+
 /** The R / G / B / W tiles at the item's own counts; `on` switches on each colour it has.
  *  A colour the item lacks waits at 1, dashed, so switching it on asks for one. */
 export function socketColourFilters (colours: SocketColours, on: boolean): NonNullable<ItemFilters['socketColours']> {
@@ -317,6 +325,13 @@ export function createFilters (
     filters.linkedSockets = {
       value: item.sockets.linked,
       disabled: false
+    }
+  } else if (item.sockets?.layout && socketCount(item.sockets.layout) >= 2) {
+    // woke: under 5 links the box shows the item's own links, off, so a 4-link
+    // can ask for 6 (Guy's pick A, 22 Dec).
+    filters.linkedSockets = {
+      value: maxLinks(item.sockets.layout),
+      disabled: true
     }
   }
 

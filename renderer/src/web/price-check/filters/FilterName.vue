@@ -74,7 +74,7 @@
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
-      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile
+      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
         :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
         :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
         @contextmenu="toggleColourTiles">
@@ -96,6 +96,10 @@
         :filter="filters.areaLevel" :name="t('item.area_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
         :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
+      <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
+      <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
+        :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+        :filter="socketBox" name="Sockets" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
@@ -112,7 +116,7 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -128,6 +132,7 @@ import type { FilterOrGroup } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
+import { corruptedForSockets, socketBoxFilter, socketBoxRow, usualRuneSockets } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
 
@@ -283,7 +288,30 @@ export default defineComponent({
       return ({ normal: ItemRarity.Normal, magic: ItemRarity.Magic, rare: ItemRarity.Rare } as Record<string, ItemRarity>)[r.value] ?? props.item.rarity
     })
 
+    // PoE 2's Sockets box: a new filter object each time the row changes, so the
+    // box shows a value set from elsewhere (a premium read).
+    const socketRow = computed(() => socketBoxRow(props.stats))
+    const socketBox = computed(() => {
+      const row = socketRow.value
+      if (!row) return null
+      // Read here so the box is rebuilt when either changes.
+      return (row.roll?.min ?? 0) >= 0 && typeof row.disabled === 'boolean' ? socketBoxFilter(row) : null
+    })
+    const socketBoxTitle = computed(() => {
+      const usual = usualRuneSockets(props.item)
+      return `Augmentable sockets, for runes and soul cores. This base holds ${usual} without corruption; more is only found corrupted.\nClick to turn on or off. Scroll or type to change it.`
+    })
+    // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
+    watch(() => [socketRow.value?.roll?.min, socketRow.value?.disabled] as const, () => {
+      const row = socketRow.value
+      if (!row) return
+      const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item))
+      if (next) props.filters.corrupted!.search = next
+    })
+
     return {
+      socketBox,
+      socketBoxTitle,
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
       poe2: isPoe2Data(),
       t,

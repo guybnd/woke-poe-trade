@@ -34,7 +34,7 @@ async function search (page: Page) {
   await button.click()
 }
 
-test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line', async ({ overlay }) => {
+test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows one line', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
   await overlay.boot({ game: 'poe2', patch: lines })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
@@ -42,21 +42,22 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   const top = win.locator('[data-pc-top]')
   await expect(top.locator('[data-stat-header] [data-cell="armour"]')).toBeVisible()
 
-  // Sockets and the rune: chips beside the numbers, not rows under headings.
-  const sockets = top.locator('[data-chip="item.rune_sockets"]')
-  await expect(sockets).toHaveText('3 sockets')
+  // The rune: a chip beside the numbers. Sockets: their own box beside iLvl (Guy's pick A, 22 Dec).
+  const sockets = win.locator('[data-socket-box]')
+  await expect(sockets.locator('input')).toHaveValue('3')
+  await expect(top.locator('[data-chip="item.rune_sockets"]')).toHaveCount(0)
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
   // The chips' words in full: on the number's line when they fit, else under it, never squeezed.
   await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-  expect(await sockets.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
-  // A third socket is one past the base, so it starts picked: lit, and a one-line row in the list.
-  await expect(sockets).toHaveAttribute('aria-pressed', 'true')
+  // A third socket is one past the base, so it starts picked: the box lit, and no row in the list.
+  const socketsOn = sockets.locator('.w-poe-nlab')
+  await expect(socketsOn).toHaveAttribute('aria-pressed', 'true')
   const socketRow = win.locator('form > .w-poe-row', { hasText: 'Augmentable Sockets' })
-  await expect(socketRow).toBeVisible()
+  await expect(socketRow).toHaveCount(0)
   await expect(win.locator('[data-side-head="prefix"]')).toBeVisible()
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
 
@@ -76,13 +77,12 @@ test('PoE 2 rare armour: sockets and rune as chips, no sections, rows one line',
   const after = (await row.boundingBox())!
   expect(after.height).toBe(box.height)
 
-  // A click unpicks it (no row), again picks it (its row comes back).
-  await sockets.click()
-  await expect(sockets).toHaveAttribute('aria-pressed', 'false')
+  // A click on its label unpicks it, again picks it; never a row.
+  await socketsOn.click()
+  await expect(socketsOn).toHaveAttribute('aria-pressed', 'false')
+  await socketsOn.click()
+  await expect(socketsOn).toHaveAttribute('aria-pressed', 'true')
   await expect(socketRow).toHaveCount(0)
-  await sockets.click()
-  await expect(sockets).toHaveAttribute('aria-pressed', 'true')
-  await expect(socketRow).toBeVisible()
   await overlay.snap('poe2 tidy chip picked')
   await search(overlay.page)
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('rune_sockets')

@@ -149,6 +149,7 @@ import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
+import { isSocketBoxRow } from './socket-box'
 import { augmentTip } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
@@ -234,7 +235,7 @@ export default defineComponent({
         const saved = clearedPicks.get(list)
         const back = saved
           ? saved.filter(s => props.stats.includes(s))
-          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s))
+          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s) && !isSocketBoxRow(s))
         back.filter(s => !isSplitTotal(s)).forEach(s => { setTicked(s, true) })
         clearedPicks.delete(list)
       }
@@ -318,7 +319,8 @@ export default defineComponent({
       return isHiddenFilter(s)
     }
     // An unticked open-affix row isn't listed: its side's heading chip stands for it.
-    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled)))
+    // PoE 2's sockets row is the Sockets box beside iLvl (socket-box.ts), not a row or chip.
+    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled) && !isSocketBoxRow(s)))
     const hiddenCount = computed(() => listed.value.filter(isHiddenRow).length)
     // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
     // as they search too), and not a header number left unpicked, which the header draws instead.
