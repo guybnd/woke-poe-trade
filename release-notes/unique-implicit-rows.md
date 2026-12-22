@@ -1,0 +1,1 @@
+- Price check, both games: a unique's base implicit that rolls (Astramentis' all Attributes) is now a row you can tick, instead of sitting under "hidden". It starts unticked; a fixed implicit every copy has stays hidden.

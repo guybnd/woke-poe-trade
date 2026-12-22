@@ -247,6 +247,12 @@ export function initUiModFilters (
   return [...ctx.filters, ...ctx.groups]
 }
 
+// woke: a roll whose range the copy or the data gives, with room to vary.
+function rollsVary (filter: StatFilter): boolean {
+  const b = filter.roll?.bounds
+  return b != null && b.min !== b.max
+}
+
 // woke (bug report, 2026-12-06): the trade site's pseudo totals add up every
 // mod, the fractured one too, and so does the number a player reads: a +47%
 // fractured fire res with 41% from the rest reads 88% total, not 41%. Each
@@ -741,9 +747,12 @@ function finalFilterTweaks (ctx: FiltersCreationContext) {
     } else if (filter.sources[0]?.stat.stat.jewelleryQuality) {
       filter.hidden = 'hide_jewellery_quality'
     } else if (filter.tag === FilterTag.Implicit) {
+      // woke: a base implicit that rolls (Astramentis' +(10-16) to all Attributes)
+      // is a row like the unique's own mods, unticked (Guy, 22 Dec 2026); only a
+      // fixed one stays hidden: every copy has it.
       if (item.rarity === ItemRarity.Unique && !item.isCorrupted && item.category !== ItemCategory.Jewel && !isCharmSlots(filter)) {
         // hide not Corrupted, Vestigial implicits etc., that were not consumed by pseudo stats
-        filter.hidden = 'hide_unique_base_implicit'
+        if (!rollsVary(filter)) filter.hidden = 'hide_unique_base_implicit'
         filter.disabled = true
       }
     } else if (
@@ -840,6 +849,9 @@ function tickUniqueStandouts (filters: StatFilter[], item: ParsedItem) {
       continue
     }
     if (!UNIQUE_ROLL_TAGS.has(filter.tag)) continue
+    // An uncorrupted unique's base implicit (Astramentis' all Attributes) is a
+    // row to tick by hand: a top roll of it isn't what the unique sells for.
+    if (filter.tag === FilterTag.Implicit && !item.isCorrupted) continue
     // Which mod the foulborn one replaced sets the price, so its other mods stay as set.
     if (item.isFoulborn && filter.tag === FilterTag.Explicit) continue
     if (UNIQUE_KEEP_IDS.has(filter.tradeId[0])) continue

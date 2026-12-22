@@ -31,9 +31,10 @@ test('Stone of Lazhwar in Conquerors: short title, every mod read', async ({ ove
   await expect(panel.getByText('Stone of Lazhwar').first()).toBeVisible()
   await expect(panel.getByText('Not recognized modifier')).toHaveCount(0)
   // Mods header counts the mods on show, also when none are searched (pick C); the
-  // other three lines sit behind "+3 hidden" (Guy's compact pick A, Dec 12).
-  await expect(panel.getByText(/^Mods \d+ of 2$/)).toBeVisible()
-  await expect(panel.locator('[data-hidden-toggle]')).toHaveText('+3 hidden')
+  // fixed lines sit behind "+2 hidden" (Guy's compact pick A, Dec 12). The rolled
+  // +(10-15) Intelligence implicit is a row of its own (Guy, Dec 22).
+  await expect(panel.getByText(/^Mods \d+ of 3$/)).toBeVisible()
+  await expect(panel.locator('[data-hidden-toggle]')).toHaveText('+2 hidden')
   await expect(panel.getByText('Stats ignored')).toHaveCount(0)
   await expect.poll(() => trade.searches.length).toBeGreaterThan(0)
   await overlay.snap('poe2 lazhwar conquerors')
