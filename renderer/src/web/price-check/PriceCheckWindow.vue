@@ -581,11 +581,10 @@ export default defineComponent({
       // move together: shifting only the window left the cards behind until the
       // drop, where they jumped to it. Not the whole full-screen check: shifting
       // that kept the window from reaching the screen edges in game (Guy, 22 Dec).
-      // The cards' column and the circle on the checked item sit under UI size
-      // zoom, which scales their shift, so theirs is divided by it. The circle
-      // is moved back the other way: it stays on the item. Both read the shift
-      // from variables on the check, so a card or circle drawn again mid-drag
-      // (the circle comes and goes with the overlay's focus) keeps it.
+      // The cards' column sits under UI size zoom, which scales its shift, so
+      // its shift is divided by it. It reads the shift from a variable on the
+      // check, so a card drawn again mid-drag keeps it. The circle on the
+      // checked item stays where it is (it isn't held by the window's shift).
       const piece = pieceEl.value
       const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
@@ -608,7 +607,6 @@ export default defineComponent({
         const ty = moved.y / 100 * screen.h - rect.top
         el!.style.translate = `${tx}px ${ty}px`
         piece?.style.setProperty('--w-drag-side', `${tx / zoom}px ${ty / zoom}px`)
-        piece?.style.setProperty('--w-drag-back', `${-tx / zoom}px ${-ty / zoom}px`)
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -623,7 +621,6 @@ export default defineComponent({
         // The new spot is drawn on the same frame the shift goes.
         el.style.removeProperty('translate')
         piece?.style.removeProperty('--w-drag-side')
-        piece?.style.removeProperty('--w-drag-back')
         swallowNextClick()
       })
     }

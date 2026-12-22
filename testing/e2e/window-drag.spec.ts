@@ -116,8 +116,7 @@ for (const game of ['poe1', 'poe2'] as const) {
         if (cy < 0) expect(w.y, where).toBeLessThan(1.5)
         else expect(w.y + w.height, where).toBeGreaterThan(view.height - 40)
         const c = (await circle.boundingBox())!
-        const dbg = await circle.evaluate(e => { const cs = getComputedStyle(e); const p = e.closest('[data-wm-type]') as HTMLElement; return JSON.stringify({ tr: cs.translate, pos: cs.position, l: cs.left, t: cs.top, vars: p?.style.cssText.slice(0, 200), n: document.querySelectorAll('[data-check-circle]').length }) })
-        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved ${JSON.stringify(circleAt)} -> ${JSON.stringify(c)} ${dbg}`).toBeLessThan(1.5)
+        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved`).toBeLessThan(1.5)
         // The side card moved as far as the window did.
         const s = (await card.boundingBox())!
         expect(Math.abs((s.x - s0.x) - (w.x - w0.x)), `${where}: side card x`).toBeLessThan(1.5)
