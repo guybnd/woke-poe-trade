@@ -459,6 +459,8 @@ export default defineComponent({
 .filter-name-versions:not(:has(> *)) { display: none; }
 /* With the colour tiles out, the influences keep only their icon, so the switches stay on one line. */
 .filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button > span { display: none; }
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-chips { column-gap: 4px; }
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button { padding-inline: 4px; }
 .filter-name-title {
   display: flex;
   flex: 0 1 auto;
@@ -647,6 +649,7 @@ export default defineComponent({
   padding: 0;
 }
 #price-window [data-pc-title-ninja] button:hover { background: var(--w-panel-3); }
+.filter-name-tiles .w-num-sign { font-family: var(--w-num); letter-spacing: 0; }
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */

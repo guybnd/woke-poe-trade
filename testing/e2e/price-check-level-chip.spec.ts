@@ -48,6 +48,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(label).toHaveAttribute('aria-pressed', 'false')
     // Each side says which way it filters: item level at least, requirement at most.
     await expect(label).toContainText('≥')
+    // The game font draws ≥ and ≤ as blanks: they need another.
+    expect(await label.locator('.w-num-sign').evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/fontin/i)
     await expect(chip).toHaveAttribute('title', /Click the label: off, item level, level requirement, off/)
 
     // First click: item level on, as before.

@@ -14,7 +14,7 @@
     <button type="button" class="w-poe-nlab" :aria-pressed="!filter.disabled"
       @pointerdown="pressLabel"
       :aria-label="icon ? label : undefined"
-      @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ label }}</template></button>
+      @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></button>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="Less" @click="nudge('min', -1)">‹</button>
     <input class="w-poe-ninp" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -50,7 +50,7 @@
     role="button" tabindex="0" :aria-pressed="!filter.disabled" :aria-label="icon ? label : undefined"
     @keydown.enter.space="handleKey"
     @click="handleClick">
-    <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ label }}</template></span>
+    <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></span>
     <div :class="$style.values">
     <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -210,6 +210,9 @@ export default defineComponent({
       },
       // Some of these strings are written for "Links: 6", and the value has its own line here.
       label: computed(() => props.name.replace(/[:：]\s*$/, '')),
+      // woke: the game font draws ≤ and ≥ as blanks, so they get the number font.
+      words: computed(() => props.name.replace(/[:：]\s*$/, '').replace(/[≤≥]$/, '')),
+      sign: computed(() => /[≤≥]$/.exec(props.name)?.[0]),
       inputMin,
       inputMax,
       dragging,
