@@ -231,11 +231,24 @@ function Backup-Config {
 
 function Start-Dev {
   $node = (Get-Command node.exe).Source
-  # The last run's logs stay as *.prev.log: a restart used to overwrite the
-  # only record of what Vite hot-updated before something went wrong.
+  # The last runs' logs are kept in $State\logs (newest 10 of each): a restart
+  # used to overwrite the only record of what happened before something went
+  # wrong. A log still held by a process that is just exiting gets 2 s.
+  $logDir = Join-Path $State 'logs'
+  New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   foreach ($log in 'vite', 'main') {
     $file = Join-Path $State "$log.log"
-    if (Test-Path $file) { Move-Item -Force $file (Join-Path $State "$log.prev.log") -ErrorAction SilentlyContinue }
+    if (-not (Test-Path $file)) { continue }
+    $dest = Join-Path $logDir "$log-$stamp.log"
+    $until = (Get-Date).AddSeconds(2)
+    while ($true) {
+      try { Move-Item -Force $file $dest -ErrorAction Stop; break } catch {
+        if ((Get-Date) -gt $until) { Write-Host "woke-dev: WARNING could not keep the last $log.log (still in use); this start overwrites it."; break }
+        Start-Sleep -Milliseconds 200
+      }
+    }
+    Get-ChildItem $logDir -Filter "$log-*.log" | Sort-Object Name -Descending | Select-Object -Skip 10 | Remove-Item -Force -ErrorAction SilentlyContinue
   }
   $viteCmd = "cmd.exe /s /c `"`"$node`" node_modules\vite\bin\vite.js --strictPort > `"$State\vite.log`" 2>&1`""
   Set-Content (Join-Path $State 'vite.pid') (Start-Detached $viteCmd (Join-Path $Repo 'renderer'))
@@ -255,6 +268,8 @@ function Start-Dev {
   # WOKE_DEV_BRANCH: shown in the tray tooltip.
   # WOKE_DEV_SAVE_CONFIG: save settings to the real config, as the packaged build does.
   # WOKE_DEV_EXTRA_ARGS: extra Chromium switches for a one-off experiment (unset normally).
+  # Space-separated, no quotes or spaces inside a switch. Read from the calling
+  # shell only: the master follower's restarts start without it.
   $extraArgs = if ($env:WOKE_DEV_EXTRA_ARGS) { " $($env:WOKE_DEV_EXTRA_ARGS)" } else { '' }
   $branch = Git rev-parse --abbrev-ref HEAD
   $mainCmd = "cmd.exe /s /c `"set `"WOKE_ELECTRON_ARGS=--remote-debugging-port=$DebugPort$extraArgs`" && set `"WOKE_DEV_BRANCH=$branch`" && set `"WOKE_DEV_SAVE_CONFIG=1`" && `"$node`" build\script.mjs > `"$State\main.log`" 2>&1`""
