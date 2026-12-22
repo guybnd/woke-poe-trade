@@ -14,7 +14,7 @@
     <button type="button" class="w-poe-nlab" :aria-pressed="!filter.disabled"
       @pointerdown="pressLabel"
       :aria-label="icon ? label : undefined"
-      @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ label }}</template></button>
+      @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></button>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="Less" @click="nudge('min', -1)">‹</button>
     <input class="w-poe-ninp" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -50,7 +50,7 @@
     role="button" tabindex="0" :aria-pressed="!filter.disabled" :aria-label="icon ? label : undefined"
     @keydown.enter.space="handleKey"
     @click="handleClick">
-    <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ label }}</template></span>
+    <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></span>
     <div :class="$style.values">
     <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -81,7 +81,8 @@ import { WIcon } from '@/web/woke/ui'
 
 export default defineComponent({
   components: { WIcon },
-  emits: [], // mutates filter
+  // Mutates filter; 'label' only for a label that cycles (labelCycles).
+  emits: ['label'],
   props: {
     filter: {
       type: Object as PropType<FilterNumeric>,
@@ -109,9 +110,14 @@ export default defineComponent({
     // woke: PoE mode's inline chip, dragged sideways.
     chip: {
       type: Boolean
+    },
+    // woke: the label (or the whole tile) emits 'label' with the state before the click,
+    // and the parent steps the filter: the level chip's off, item level, requirement.
+    labelCycles: {
+      type: Boolean
     }
   },
-  setup (props) {
+  setup (props, { emit }) {
     let ceiling = filterCeiling(props.limit, props.filter)
     watch(() => [props.filter, props.limit] as const, () => {
       ceiling = filterCeiling(props.limit, props.filter)
@@ -194,13 +200,19 @@ export default defineComponent({
 
     return {
       pressLabel () { labelWasDisabled = props.filter.disabled },
-      toggleFromLabel () {
-        const was = labelWasDisabled ?? props.filter.disabled
+      toggleFromLabel (e?: MouseEvent) {
+        // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
+        const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
         labelWasDisabled = null
+        // woke: the level chip's label steps its own cycle (FilterName's levelCycle).
+        if (props.labelCycles) { emit('label', was); return }
         props.filter.disabled = !was
       },
       // Some of these strings are written for "Links: 6", and the value has its own line here.
       label: computed(() => props.name.replace(/[:：]\s*$/, '')),
+      // woke: the game font draws ≤ and ≥ as blanks, so they get the number font.
+      words: computed(() => props.name.replace(/[:：]\s*$/, '').replace(/[≤≥]$/, '')),
+      sign: computed(() => /[≤≥]$/.exec(props.name)?.[0]),
       inputMin,
       inputMax,
       dragging,
@@ -270,11 +282,13 @@ export default defineComponent({
           return
         }
         if (e.target instanceof HTMLInputElement || !began || began.onInput) return
+        if (props.labelCycles) { emit('label', began.wasDisabled); return }
         props.filter.disabled = !began.wasDisabled
       },
       handleKey (e: KeyboardEvent) {
         if (e.target !== e.currentTarget) return
         e.preventDefault()
+        if (props.labelCycles) { emit('label', props.filter.disabled); return }
         props.filter.disabled = !props.filter.disabled
       },
       // A capped value that doesn't change the model (6, then typing 67) wouldn't redraw the box.

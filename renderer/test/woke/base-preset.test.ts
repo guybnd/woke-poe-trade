@@ -87,6 +87,17 @@ describe('Base step', () => {
     expect(flat(stats).every(f => f.disabled)).toBe(true)
   })
 
+  // The one level chip shows item level or the requirement, never both on (Guy's pick C, 22 Dec).
+  it('turns the level requirement off and back on with a second click', () => {
+    const { item, filters, stats } = setup(HUNTER_GLOVES)
+    filters.requiredLevel!.disabled = false
+    const snap = applyBasePreset(item, filters, stats)
+    expect(filters.requiredLevel).toMatchObject({ value: 66, disabled: true })
+    expect(filters.itemLevel?.disabled).toBe(false)
+    restoreBasePreset(filters, snap)
+    expect(filters.requiredLevel?.disabled).toBe(false)
+  })
+
   it('puts the old ticks back on a second click', () => {
     const { item, filters, stats } = setup(HUNTER_GLOVES)
     const before = baseSignature(filters, stats)

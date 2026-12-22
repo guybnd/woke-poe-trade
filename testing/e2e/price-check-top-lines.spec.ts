@@ -26,8 +26,41 @@ async function noPriceRow (panel: Locator) {
   await expect(panel.getByTitle('Show more detail and what drives the price')).toHaveCount(0)
 }
 
-// A number chip on line 2, by its label: its box holds the value.
-const num = (l2: Locator, label: string) => l2.locator('.filter-name-tiles').getByLabel(label, { exact: true })
+// A number chip, by its label: its box holds the value. The boxes stack at the right of both lines (Guy's pick C, 22 Dec).
+const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles').getByLabel(label, { exact: true })
+
+// Slim boxes in one column, right of the name and switches, inside the height of those two
+// lines: no third row (Guy: "3 high, filling the two row height").
+async function numbersBesideLines (panel: Locator, count: number) {
+  const { title, boxes, colours, lines } = await panel.locator('.filter-name').evaluate(head => {
+    const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
+    return {
+      title: rect(head.querySelector('.filter-name-title')!),
+      boxes: [...head.querySelectorAll('.filter-name-tiles > :not(.filter-name-scol)')].map(rect),
+      colours: [...head.querySelectorAll('.filter-name-tiles > .filter-name-scol')].map(rect),
+      lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
+    }
+  })
+  expect(boxes).toHaveLength(count)
+  for (const [i, b] of boxes.entries()) {
+    expect(Math.abs(b.x - boxes[0].x)).toBeLessThan(1)
+    if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
+    for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
+  }
+  // The colour tiles, when out, sit two by two between the lines and the column.
+  for (const c of colours) {
+    expect(c.right).toBeLessThanOrEqual(boxes[0].x)
+    expect(c.x).toBeGreaterThanOrEqual(lines[1].right)
+  }
+  // The switches stay on one line, so the header is two rows high.
+  const tops = await panel.locator('.filter-name-chips').evaluate(el => [...el.children].map(c => { const r = c.getBoundingClientRect(); return r.y + r.height / 2 }))
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4)
+  // They fit in the lines' own height: taller boxes would stretch the name's line.
+  expect((lines[0].bottom - lines[0].y) - (title.bottom - title.y)).toBeLessThanOrEqual(2)
+  if (count < 3) return
+  expect(Math.abs(boxes[0].y - lines[0].y)).toBeLessThanOrEqual(3)
+  expect(Math.abs(boxes[count - 1].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
+}
 
 // Each group sits on its own line, in order, and a line holds only its own group.
 async function linesInOrder (panel: Locator) {
@@ -54,16 +87,12 @@ for (const style of ['standard', 'poe'] as const) {
     const { l1, l2, facts } = await linesInOrder(panel)
     await expect(l1).toContainText('Carcass Jack')
     await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
-    await expect(num(l2, 'Links')).toHaveValue('6')
-    await expect(num(l2, 'Quality')).toHaveValue('20')
-    // The numbers sit right of the switches, on the same line.
-    const corr = (await l2.locator('[data-corrupted-chip]').boundingBox())!
-    const links = (await l2.locator('[data-links-tile]').boundingBox())!
-    expect(links.x).toBeGreaterThan(corr.x + corr.width)
-    expect(Math.abs((links.y + links.height / 2) - (corr.y + corr.height / 2))).toBeLessThan(8)
-    // Facts: the dust, and what 6-link copies sell for over a plain one.
+    await expect(num(panel, 'Links')).toHaveValue('6')
+    await expect(num(panel, 'Quality')).toHaveValue('20')
+    await numbersBesideLines(panel, 2)
+    // Facts: the dust; under both lines, what 6-link copies sell for over a plain one.
     await expect(facts).toContainText('30,350')
-    await expect(facts).toContainText(/6-link/i)
+    await expect(panel.locator('.filter-name-versions')).toContainText(/6-link/i)
     await noPriceRow(panel)
     await overlay.snap(`top lines poe1 ${style}`)
     expect(overlay.errors).toEqual([])
@@ -76,15 +105,16 @@ for (const style of ['standard', 'poe'] as const) {
     const { l1, l2 } = await linesInOrder(panel)
     await expect(l1).toContainText('Body Armour')
     await expect(l2).toContainText('Crusader')
-    await expect(num(l2, 'iLvl')).toHaveValue('86')
-    await expect(l2.locator('[data-links-tile]')).toBeVisible()
+    await expect(num(panel, 'iLvl ≥')).toHaveValue('86')
+    await expect(panel.locator('[data-links-tile]')).toBeVisible()
+    await numbersBesideLines(panel, 3)
     // No poe.ninja row for a rare and no search yet: the mark's place is empty, not a gap.
-    await expect(l1.locator('.filter-name-ninja')).toBeHidden()
+    await expect(panel.locator('.filter-name-ninja')).toBeHidden()
     await noPriceRow(panel)
     expect(overlay.errors).toEqual([])
   })
 
-  test(`PoE 2 (${style}): Mageblood: poe.ninja's mark on the name line, icon only, opens the chart under the name`, async ({ overlay }) => {
+  test(`PoE 2 (${style}): Mageblood: poe.ninja's mark in the title bar, icon only, opens the chart under the name`, async ({ overlay }) => {
     await routePoe2(overlay)
     await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
     await overlay.copyItem(poe2Item('UniqueMageblood'))
@@ -93,8 +123,28 @@ for (const style of ['standard', 'poe'] as const) {
     const { l1, l2 } = await linesInOrder(panel)
     await expect(l1).toContainText('Mageblood')
     await expect(l2).toContainText('Not Catalysed')
-    const mark = l1.getByTestId('price-ninja-chip')
+    // The filter's verdict ends the line at the right, level with the switches (Guy, 23 Dec).
+    const end = await l2.evaluate(el => {
+      const mid = (r: DOMRect) => r.y + r.height / 2
+      const chip = el.querySelector('[data-corrupted-chip]')!.getBoundingClientRect()
+      const facts = [...el.querySelectorAll('.filter-name-facts > *')].map(f => f.getBoundingClientRect()).filter(r => r.width > 0)
+      return { gap: el.getBoundingClientRect().right - Math.max(...facts.map(r => r.right)), off: Math.max(...facts.map(r => Math.abs(mid(r) - mid(chip)))) }
+    })
+    expect(Math.abs(end.gap)).toBeLessThanOrEqual(1)
+    expect(end.off).toBeLessThanOrEqual(2)
+    // In the title bar, out of the header (Guy, 22 Dec).
+    const mark = panel.locator('[data-price-title]').getByTestId('price-ninja-chip')
     await expect(mark).toBeVisible()
+    await expect(panel.locator('.filter-name').getByTestId('price-ninja-chip')).toHaveCount(0)
+    const bar = (await panel.locator('[data-price-title]').boundingBox())!
+    const at = (await mark.boundingBox())!
+    expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
+    expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
+    // Clear of the league's name and of Craft, which keeps only its icon beside the mark.
+    const word = await panel.locator('[data-price-title-text]').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
+    const craft = (await panel.getByTestId('price-window-craft').boundingBox())!
+    expect(at.x).toBeGreaterThanOrEqual(craft.x + craft.width - 0.5)
+    expect(craft.x).toBeGreaterThanOrEqual(word - 8)
     // Icon only: poe.ninja's face, nothing else; the price is in the hover.
     await expect(mark).toHaveText('')
     await expect(mark.locator('[data-ninja-face]')).toBeVisible()
@@ -117,8 +167,8 @@ for (const style of ['standard', 'poe'] as const) {
     const panel = overlay.widget('price-check')
     const { l2 } = await linesInOrder(panel)
     await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
-    const tier = l2.locator('.filter-name-tiles')
-    await expect(num(l2, 'Waystone Tier')).toHaveValue('15')
+    const tier = panel.locator('.filter-name-tiles')
+    await expect(num(panel, 'Waystone Tier')).toHaveValue('15')
     // A small chip, not the old 50px box.
     expect((await tier.boundingBox())!.height).toBeLessThan(34)
     await noPriceRow(panel)

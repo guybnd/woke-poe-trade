@@ -35,7 +35,7 @@ export interface BaseSnapshot {
   rows: Array<{ f: StatFilter, disabled: boolean, min: Roll['min'], max: Roll['max'] }>
 }
 
-const TOUCHED = ['searchRelaxed', 'itemLevel', 'influences', 'quality', 'rarity', 'linkedSockets',
+const TOUCHED = ['searchRelaxed', 'itemLevel', 'requiredLevel', 'influences', 'quality', 'rarity', 'linkedSockets',
   'whiteSockets', 'socketColours', 'addedMods', 'addedGroups'] as const
 
 export function rows (stats: FilterOrGroup[]): StatFilter[] {
@@ -54,6 +54,8 @@ export function applyBasePreset (item: ParsedItem, filters: ItemFilters, stats: 
     filters.itemLevel.value = Math.min(item.itemLevel, ILVL_CAP)
     filters.itemLevel.disabled = false
   }
+  // One level chip shows item level or the requirement: Base item asks for item level only.
+  if (filters.requiredLevel) filters.requiredLevel.disabled = true
   for (const inf of filters.influences ?? []) inf.disabled = false
   if (filters.quality) {
     const over = (item.quality ?? 0) > 20

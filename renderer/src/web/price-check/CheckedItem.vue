@@ -31,7 +31,7 @@
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
-      <woke-build-fit-chip :item="item" />
+      <template #build><woke-build-fit-chip :item="item" /></template>
       <woke-filter-verdict-chip :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
@@ -42,8 +42,10 @@
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
       <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
            copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <woke-unique-premiums v-if="item.rarity === 'Unique'" :item="item" :league="itemFilters.trade.league" :searched="searched"
-        :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
+      <template v-if="item.rarity === 'Unique'" #versions>
+        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
+          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
+      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->

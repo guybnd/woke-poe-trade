@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name and poe.ninja's
-       mark, then the search's switches, quiet facts about the item, and its numbers at the right. -->
+  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name, then the search's
+       switches and quiet facts about the item. Its numbers stack at the right, beside both. -->
   <div class="filter-name" :class="{ 'w-poe-head': poe }">
     <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
@@ -14,9 +14,14 @@
         <!-- woke: this magic item started on its base type by the remembered choice (price-insight/magic-base.ts). -->
         <button v-if="magicPinned" type="button" class="filter-name-pin" data-magic-base-pin
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
-        <span v-if="baseName" class="filter-name-base">{{ baseName }}</span>
+        <span v-if="baseName" class="filter-name-base" :title="baseName">{{ baseName }}</span>
       </div>
-      <span class="filter-name-ninja"><slot name="ninja" /></span>
+      <!-- woke (Guy, 23 Dec): In your build ends the name's line, stacked over the facts that end line 2. -->
+      <div class="filter-name-build"><slot name="build" /></div>
+      <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
+      <Teleport defer to="#price-window [data-pc-title-ninja]">
+        <span class="filter-name-ninja"><slot name="ninja" /></span>
+      </Teleport>
     </div>
     <div class="filter-name-line2">
       <div class="filter-name-chips">
@@ -44,8 +49,9 @@
           :filter="searchSub" :text="searchSub.name ?? searchSub.baseType!" />
         <!-- woke: a Valdo map's reward is on the Valdo strip (ValdoStrip.vue), not here too (Guy: "why twice?"). -->
         <template v-if="filters.influences">
-          <filter-btn-logical v-for="influence of filters.influences" :key="influence.value"
-            :filter="influence" :text="influence.value" :img="`/images/influence-${influence.value}.png`" />
+          <span v-for="influence of filters.influences" :key="influence.value" class="filter-name-influence" :title="influence.value">
+            <filter-btn-logical :filter="influence" :text="influence.value" :aria-label="influence.value" :img="`/images/influence-${influence.value}.png`" />
+          </span>
         </template>
         <!-- woke: gear steps its rarity: Any, Normal (white bases), Magic (bases to craft or recombine), Rare. -->
         <rarity-chip v-if="filters.rarity && rarityChip" :rarity="filters.rarity" :filters="filters" :item="item" :stats="stats" />
@@ -72,6 +78,9 @@
       <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a
            line of their own (Guy's compact pick A, Dec 12). -->
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
+    </div>
+    <!-- woke (Guy's pick C, 22 Dec): the numbers in one column of slim chips at the right,
+         three of them as tall as the name and switch lines; a fourth starts a second column. -->
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
       <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
@@ -100,8 +109,12 @@
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
-      <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
-        :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
+      <!-- woke (Guy, Dec 22, pick C): one level chip. With both sides, its label steps off, item level
+           (at least), level requirement (at most), off; with one side it switches on and off. -->
+      <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
+        :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
+        :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
+        :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
         :filter="filters.stackSize" :name="t('item.stock')" />
       <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
@@ -111,7 +124,8 @@
       <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
-    </div>
+    <!-- woke: a unique's versions need the window's whole width, so they sit under both lines and the numbers. -->
+    <div class="filter-name-versions"><slot name="versions" /></div>
   </div>
 </template>
 
@@ -255,6 +269,45 @@ export default defineComponent({
       { search: 'not-corrupted', label: 'Not' }
     ]
     // Any linked item: right-click Links shows its colour tiles, off; again hides them unless one is on.
+    // The level chip: item level or level requirement, one at a time.
+    const levelPick = ref<'ilvl' | 'req'>('ilvl')
+    const levelKind = computed<'ilvl' | 'req'>(() => {
+      const { itemLevel, requiredLevel } = props.filters
+      if (itemLevel && requiredLevel) {
+        // A side that's on shows (Base item turns iLvl on); off, the side picked last.
+        if (!itemLevel.disabled) return 'ilvl'
+        if (!requiredLevel.disabled) return 'req'
+        return levelPick.value
+      }
+      return requiredLevel ? 'req' : 'ilvl'
+    })
+    const levelFilter = computed(() => levelKind.value === 'req' ? props.filters.requiredLevel : props.filters.itemLevel)
+    const levelSwaps = computed(() => Boolean(props.filters.itemLevel && props.filters.requiredLevel))
+    const levelTitle = computed(() => {
+      const now = levelKind.value === 'req'
+        ? 'Level requirement: items that need this level or lower.'
+        : 'Item level: items of this level or higher.'
+      return levelSwaps.value ? `${now}\nClick the label: off, item level, level requirement, off.` : now
+    })
+    // A label click with both sides: off → item level → level requirement → off.
+    function levelCycle (wasDisabled: boolean) {
+      const { itemLevel, requiredLevel } = props.filters
+      if (!itemLevel || !requiredLevel) return
+      if (wasDisabled) {
+        requiredLevel.disabled = true
+        itemLevel.disabled = false
+      } else if (levelKind.value === 'ilvl') {
+        itemLevel.disabled = true
+        requiredLevel.disabled = false
+      } else {
+        requiredLevel.disabled = true
+        itemLevel.disabled = true
+        levelPick.value = 'ilvl'
+        return
+      }
+      levelPick.value = itemLevel.disabled ? 'req' : 'ilvl'
+    }
+
     function toggleColourTiles (e: MouseEvent) {
       // Anywhere on the tile, the number too: copy / paste of a link count isn't worth a dead spot.
       e.preventDefault()
@@ -329,6 +382,11 @@ export default defineComponent({
       titleRarity,
       SOCKET_COLOURS,
       toggleColourTiles,
+      levelKind,
+      levelFilter,
+      levelSwaps,
+      levelTitle,
+      levelCycle,
       clusterSize,
       NUMERIC_LIMITS,
       label,
@@ -349,12 +407,15 @@ export default defineComponent({
 
 <style lang="postcss">
 .filter-name {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
   margin-bottom: 0.5rem;
 }
-/* Line 1: the name, and poe.ninja's mark at the far right. */
+.filter-name > * { grid-column: 1 / -1; }
+.filter-name > .filter-name-line1 { grid-column: 1; grid-row: 1; }
+.filter-name > .filter-name-line2 { grid-column: 1; grid-row: 2; }
+/* Line 1: the name. */
 .filter-name-line1 {
   display: flex;
   align-items: center;
@@ -363,25 +424,43 @@ export default defineComponent({
 }
 .filter-name-ninja { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
 .filter-name-ninja:not(:has(> :not(span:empty))) { display: none; }
-/* Line 2: what the search asks for. Switches on the left, numbers on the right. */
+/* Line 2: the search's switches, then the facts. */
 .filter-name-line2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px 8px;
   min-width: 0;
 }
+/* In your build: at the right end of the name's line. Short of room its words shorten first
+   (they are on its hover), then the name. */
+.filter-name-build { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; flex: 0 1000 auto; }
+.filter-name-build:not(:has(> *)) { display: none; }
+.filter-name > .filter-name-line1 > .filter-name-build > * { margin-left: 0; flex: none; }
+.filter-name > .filter-name-line1 > .filter-name-build > [data-build-fit] { flex: 0 1 auto; min-width: calc(28px * var(--w-text-scale, 1)); overflow: hidden; }
+.filter-name-build [data-build-fit-word] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
-/* Facts about the item, small and quiet, after the switches; gone when there are none. */
+/* Facts about the item (Filter, dust), small and quiet, at the right end of the switches'
+   line, against the number boxes (Guy, 23 Dec); gone when there are none. */
 .filter-name-facts {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
   min-width: 0;
 }
 .filter-name-facts:empty { display: none; }
+/* Evenly spaced: the chips' own left margins are for the lines they used to follow text on. */
+.filter-name > .filter-name-line2 > .filter-name-facts > * { margin-left: 0; }
+.filter-name-versions { min-width: 0; }
+.filter-name-versions:not(:has(> *)) { display: none; }
+/* With the colour tiles out, the influences keep only their icon, so the switches stay on one line. */
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button > span { display: none; }
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-chips { column-gap: 4px; }
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button { padding-inline: 4px; }
 .filter-name-title {
   display: flex;
   flex: 0 1 auto;
@@ -424,7 +503,10 @@ export default defineComponent({
 }
 .filter-name-pin:hover { color: var(--w-fg); }
 .filter-name-base {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: calc(12px * var(--w-text-scale, 1));
   color: var(--w-dim);
 }
@@ -504,7 +586,8 @@ export default defineComponent({
 }
 .filter-name-links, .filter-name-scol { display: inline-flex; }
 .filter-name-links { position: relative; }
-.filter-name-dots { position: absolute; top: 2px; right: 3px; display: flex; gap: 1px; pointer-events: none; }
+.filter-name-dots { position: absolute; top: 50%; left: 6px; transform: translateY(-50%); display: flex; gap: 1px; pointer-events: none; }
+#price-window .filter-name-tiles > .filter-name-links:has(> .filter-name-dots) > [data-own-wheel] { padding-left: 21px; }
 .filter-name-dots i { width: 3px; height: 3px; border-radius: 50%; }
 .filter-name-dots .r { background: #e0645c; }
 .filter-name-dots .g { background: #7fc94f; }
@@ -519,15 +602,54 @@ export default defineComponent({
 #price-window.w-poe .filter-name-scol.b .w-poe-nlab { color: #6f9cf0; }
 #price-window.w-poe .filter-name-scol.w .w-poe-nlab { color: #ece8de; }
 .filter-name-tiles {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-left: auto;
+  gap: 2px 4px;
   min-width: 0;
 }
+/* Three or more fill the height of the two lines; fewer keep their size, centred. */
+.filter-name-tiles:has(> :nth-child(3)) { align-self: stretch; grid-template-rows: repeat(3, 1fr); align-items: stretch; }
+.filter-name-tiles > span { display: flex; }
+/* No switches or facts: the numbers sit beside the name alone. */
+.filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles { grid-row: 1; }
+/* The socket colours, two by two at the left of the column, so the name keeps its room. */
+.filter-name-tiles > .filter-name-scol.r { grid-area: 1 / 1; }
+.filter-name-tiles > .filter-name-scol.g { grid-area: 2 / 1; }
+.filter-name-tiles > .filter-name-scol.b { grid-area: 1 / 2; }
+.filter-name-tiles > .filter-name-scol.w { grid-area: 2 / 2; }
+.filter-name-tiles:has(> .filter-name-scol) > :not(.filter-name-scol) { grid-column: 3; }
+#price-window .filter-name > .filter-name-tiles > .filter-name-scol .w-poe-arr { display: none; }
+/* Slim, so three fit beside the two lines (FilterBtnNumeric's own chip is 24px).
+   Both classes are named so these beat poe-mode.css's chip, which loads later. */
+#price-window .filter-name > .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: calc(17px * var(--w-text-scale, 1));
+  justify-content: space-between;
+  font-size: calc(12px * var(--w-text-scale, 1));
+}
+#price-window .filter-name > .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
+#price-window .filter-name > .filter-name-tiles input[type="number"],
+#price-window .filter-name > .filter-name-tiles .w-poe-arr {
+  height: calc(15px * var(--w-text-scale, 1));
+  font-size: calc(12px * var(--w-text-scale, 1));
+  line-height: 1;
+}
+/* poe.ninja's mark in the title bar: the bar's button padding would squash it. Craft drops
+   its word beside it, so the two stay clear of the centred league name. */
+#price-window [data-price-title]:has([data-pc-title-ninja] button) [data-craft-word] { display: none; }
+#price-window [data-pc-title-ninja] button {
+  width: calc(20px * var(--w-text-scale, 1));
+  height: calc(20px * var(--w-text-scale, 1));
+  padding: 0;
+}
+#price-window [data-pc-title-ninja] button:hover { background: var(--w-panel-3); }
+.filter-name-tiles .w-num-sign { font-family: Inter, system-ui, sans-serif; letter-spacing: 0; }
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */

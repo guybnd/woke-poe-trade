@@ -48,6 +48,8 @@ export interface CreateOptions {
   useEn: boolean
 }
 
+const NO_REQ_LEVEL = new Set<ItemCategory>([ItemCategory.Gem, ItemCategory.Chart, ItemCategory.Viscera, ItemCategory.Charm, ItemCategory.SanctumRelic])
+
 export function createFilters (
   item: ParsedItem,
   opts: CreateOptions
@@ -450,6 +452,13 @@ export function createFilters (
       value: influence,
       disabled: !opts.exact
     }))
+  }
+
+  // woke (Guy, 2026-12-22): a rare's level requirement, to find what a levelling
+  // character can wear. Off at first; a unique's is the same on every copy, and
+  // a gem, chart, viscera, charm or relic isn't bought by what it needs.
+  if (item.requiredLevel && item.rarity !== ItemRarity.Unique && !NO_REQ_LEVEL.has(item.category!)) {
+    filters.requiredLevel = { value: item.requiredLevel, disabled: true }
   }
 
   if (item.itemLevel) {

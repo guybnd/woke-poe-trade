@@ -297,7 +297,7 @@ test('a price check right after closing the window draws no broken chart', async
   const chart = panel.locator('.apexcharts-canvas svg')
   // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
   await panel.getByTestId('ninja-verdict-live').click()
-  // The poe.ninja card starts folded onto the name row; open it to draw the chart.
+  // The poe.ninja card starts folded into the title bar; open it to draw the chart.
   await panel.getByTestId('price-trend-mark').click()
   await expect(chart).toBeVisible()
   await overlay.page.waitForTimeout(300)
@@ -404,7 +404,7 @@ test('filter tiles change by scrolling or dragging', async ({ overlay, page }) =
   const panel = overlay.widget('price-check')
   const value = panel.locator('.filter-name-tiles input').first()
   await expect(value).toHaveValue('84')
-  const tile = panel.locator('.filter-name-tiles > div').first()
+  const tile = panel.locator('.filter-name-tiles [data-own-wheel]').first()
   const box = (await tile.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + 8 // the label
@@ -447,10 +447,16 @@ test('filter tiles change by scrolling or dragging', async ({ overlay, page }) =
   await expect(tile).toHaveAttribute('class', atRest!)
   await value.blur()
 
-  // Clicking anywhere else in the box, label or edge, switches it off and on.
+  // Clicking anywhere else in the box, label or edge, steps it: item level, requirement, off, item level.
+  const kind = panel.locator('[data-level-chip]')
   await page.mouse.click(x, y)
-  await expect(tile).not.toHaveAttribute('class', atRest!)
+  await expect(kind).toHaveAttribute('data-level-kind', 'req')
+  await expect(tile).toHaveAttribute('class', atRest!)
   await page.mouse.click(box.x + 3, box.y + box.height - 3)
+  await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
+  await expect(tile).not.toHaveAttribute('class', atRest!)
+  await page.mouse.click(x, y)
+  await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
   await expect(tile).toHaveAttribute('class', atRest!)
 })
 
@@ -562,23 +568,18 @@ test('Settings > Price check > Listings switches Classic and Improved', async ({
   await expect.poll(() => overlay.page.evaluate(() => localStorage.getItem('woke.priceView'))).toBe('improved')
 })
 
-test('the poe.ninja card folds onto the name row and stays as left', async ({ overlay }) => {
+test('the poe.ninja card folds into the title bar and stays as left', async ({ overlay }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.widget('price-check')
   const chip = panel.getByTestId('price-trend-mark')
-  const fold = panel.getByTitle('Fold onto the name row')
+  const fold = panel.getByTitle('Fold into the title bar')
   // Before a search the poe.ninja verdict shows the price; the mark opens its 7-day card.
   await panel.getByTestId('ninja-verdict-live').click()
-  // Folded by default: poe.ninja's mark, icon only, sits on the name row (WOKEPOET-933, pick N1).
+  // Folded by default: poe.ninja's mark, icon only, sits in the title bar (Guy, 22 Dec).
   await expect(chip).toBeVisible()
   await expect(fold).toHaveCount(0)
-  // Polled: the exchange's verdict lands above both a moment later (no blank room is held for it now).
-  await expect.poll(async () => {
-    const title = (await panel.locator('.filter-name-title').boundingBox())!
-    const chipBox = (await chip.boundingBox())!
-    return Math.abs(chipBox.y - title.y)
-  }).toBeLessThan(8)
+  await expect(panel.locator('[data-price-title]').getByTestId('price-trend-mark')).toBeVisible()
 
   await chip.click()
   await expect(fold).toBeVisible()

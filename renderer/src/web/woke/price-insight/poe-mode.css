@@ -121,11 +121,7 @@
   border-bottom: 1px solid var(--w-chip-line);
 }
 #price-window.w-poe .w-poe-head .filter-name-label { font-family: var(--w-label); font-size: calc(19px * var(--w-text-scale, 1)); letter-spacing: .03em; }
-/* The numbers may shrink to the row and wrap inside it: with Links' colour tiles open they
-   are wider than the window, and a fixed-width row ran off its right edge. */
-#price-window.w-poe .w-poe-head .filter-name-tiles { max-width: 100%; }
-#price-window.w-poe .w-poe-head .filter-name-chips > *,
-#price-window.w-poe .w-poe-head .filter-name-tiles > * { min-height: calc(24px * var(--w-text-scale, 1)); }
+#price-window.w-poe .w-poe-head .filter-name-chips > * { min-height: calc(24px * var(--w-text-scale, 1)); }
 #price-window.w-poe .w-poe-head .filter-name-facts { font-family: var(--w-body); }
 
 /* Number chips: label switches, ‹ › fade in on hover (no layout shift). */

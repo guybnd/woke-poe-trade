@@ -28,7 +28,7 @@
         <span class="w-dim">{{ t(':graph_7d') }}</span>
         <span class="flex-1" />
         <a :class="$style.ninjaLink" :href="trend.url" target="_blank">Open on poe.ninja ↗</a>
-        <button type="button" class="w-icon-btn" title="Fold onto the name row" @click="ninjaCardOpen = false">
+        <button type="button" class="w-icon-btn" title="Fold into the title bar" @click="ninjaCardOpen = false">
           <i class="fas fa-chevron-up text-xs" />
         </button>
       </div>

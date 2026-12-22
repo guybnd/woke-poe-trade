@@ -90,6 +90,8 @@ export interface ItemFilters {
     disabled?: boolean
   }
   itemLevel?: FilterNumeric
+  /** woke: the level requirement, searched as at most this (items a character of that level can use). */
+  requiredLevel?: FilterNumeric
   stackSize?: FilterNumeric
   unidentified?: {
     value: true

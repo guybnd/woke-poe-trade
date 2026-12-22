@@ -108,7 +108,7 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
   expect(overlay.errors).toEqual([])
 })
 
-// poe.ninja's mark on the name line, icon only (WOKEPOET-933, Guy's pick N1): no price, line
+// poe.ninja's mark in the title bar, icon only (WOKEPOET-933, Guy's pick N1): no price, line
 // or change beside it; those are in its hover, and a click opens and shuts the chart under the name.
 async function sparkOnlyWhenShut (panel: Locator) {
   const chip = panel.getByTestId('price-ninja-chip')
@@ -116,9 +116,9 @@ async function sparkOnlyWhenShut (panel: Locator) {
   await expect(chip).toHaveText('')
   await expect(chip.locator('[data-ninja-face]')).toBeVisible()
   await expect(chip).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.+, (up|down) \d+% in 7 days\n/)
-  // It sits on the name's line.
+  // It sits in the window's title bar.
   const mid = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2 }
-  expect(Math.abs(await mid(chip) - await mid(panel.locator('.filter-name-title')))).toBeLessThan(8)
+  expect(Math.abs(await mid(chip) - await mid(panel.locator('[data-price-title]')))).toBeLessThan(8)
   await chip.click()
   const chart = panel.locator('svg[aria-label^="Price history"]')
   await expect(chart).toBeVisible({ timeout: 15_000 })
