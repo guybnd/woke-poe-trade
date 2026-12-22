@@ -107,6 +107,34 @@ describe('PoE 1: the Timeline without town time', () => {
     expect(tl.afk).toBe(true)
     expect(afkSpans(tl, 600)).toEqual([[46, 106]])
   })
+
+  it('ends AFK when the game closes (the next start never says it is off)', () => {
+    const t0 = new Date(2026, 11, 1, 17, 27, 0).getTime()
+    const at = (sec: number) => t0 + sec * S
+    const raw = [
+      { line: '2026/12/01 17:27:00 1 cffb06be [DEBUG Client 36128] Generating level 1 area "1_1_1" with seed 1', at: at(0) },
+      { line: '2026/12/01 17:27:46 1338742375 cffb06be [INFO Client 36128] : AFK mode is now ON. Autoreply "This player is AFK."', at: at(46) },
+      { line: '2026/12/01 17:29:00 ***** LOG FILE OPENING *****', at: at(120) },
+      { line: '2026/12/01 17:29:30 1 cffb06be [DEBUG Client 36128] Generating level 2 area "1_1_2" with seed 1', at: at(150) },
+      { line: '2026/12/01 17:31:46 1338742375 cffb06be [INFO Client 36128] : AFK mode is now ON. Autoreply "This player is AFK."', at: at(286) },
+      { line: '2026/12/01 17:32:00 1344215828 cffb06be [INFO Client 36128] : AFK mode is now OFF.', at: at(300) }
+    ]
+    const r = oldRun(t0, 500, 600)
+    r.startedAt = t0
+    r.endedAt = at(600)
+    const tl = rebuildTimeline(r, raw)
+    expect(afkSpans(tl, 600)).toEqual([[46, 120], [286, 300]])
+  })
+
+  it('marks town time from a rebuilt timeline as an estimate', () => {
+    const run = oldRun()
+    const tl = act1()
+    tl.rebuilt = true
+    backfillAway(run, tl)
+    expect(run.awayEstimated).toBe(true)
+    expect(isApprox(run, { town: true, afk: false })).toBe(true)
+    expect(isApprox(run, { town: false, afk: false })).toBe(false)
+  })
 })
 
 describe('older runs get their town time from their timeline', () => {

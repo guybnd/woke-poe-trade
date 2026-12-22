@@ -176,10 +176,11 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(panel.locator('.w-row', { hasText: z[1][1] })).toHaveCount(0)
     await overlay.snap(`${game} timeline town switch off`)
     // On Splits: the run got its town time from that timeline (saved when it
-    // was rebuilt), so the Splits switch cuts it too, and nothing is left ~.
+    // was rebuilt), so the Splits switch cuts it too. Rebuilt: an estimate, said so.
     await panel.getByRole('tab', { name: 'Splits' }).click()
     const st = () => { const w = overlay.savedWidget('woke-run-timer'); return game === 'poe1' ? w : w?.poe2 }
     await expect.poll(() => st()?.history?.[0]?.splits?.map((x: { townMs?: number }) => x.townMs), { timeout: 15_000 }).toEqual([5 * MIN, 5 * MIN])
-    await expect(panel.getByTestId('run-timer-leave-note')).toHaveCount(0)
+    await expect(panel.getByTestId('run-timer-leave-note')).toContainText('estimate')
+    expect(st()?.history?.[0]?.awayEstimated).toBe(true)
   })
 }

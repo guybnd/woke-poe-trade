@@ -5,7 +5,7 @@
 // Pure functions here; WidgetRunTimer records and RunReview shows.
 
 import type { CampaignRun } from './run-timer'
-import { POE1_TIMELINE, afkLine } from './run-timer'
+import { LOG_OPENING, POE1_TIMELINE, afkLine } from './run-timer'
 import { isTownLike, parseLogLine, slainName } from './log-parse'
 import { formatClock } from '../ui/format'
 
@@ -216,7 +216,8 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
       }
     } else if (run.charName && slainName(line) === run.charName) recordStep(tl, { kind: 'death' }, runMs(at), at)
     else if (!ev) {
-      const afk = afkLine(line)
+      // AFK ends with the game: the next start never says it's off.
+      const afk = line.includes(LOG_OPENING) ? false : afkLine(line)
       if (afk != null) recordStep(tl, { kind: 'afk', on: afk }, runMs(at), at)
     }
   }
@@ -525,5 +526,8 @@ export function backfillAway (run: CampaignRun, tl: RunTimeline, rules: Timeline
     if (run.bothMs == null || (!run.bothMs && both.length)) { run.bothMs = at(both, end * 1000); changed = true }
   }
   if (!tl.afk && !run.afkUnknown) { run.afkUnknown = true; changed = true }
+  // A timeline rebuilt from Client.txt spreads breaks over the act they were
+  // in (often onto a town), so its town time is an estimate: marked ~.
+  if (tl.rebuilt && !run.awayEstimated) { run.awayEstimated = true; changed = true }
   return changed
 }

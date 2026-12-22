@@ -106,6 +106,8 @@ export interface CampaignRun {
   // Timed before AFK was kept, and its timeline didn't record AFK either:
   // its AFK time is unknown (town time was filled in from its timeline).
   afkUnknown?: boolean
+  // Its town and AFK time came from a timeline rebuilt from Client.txt: an estimate.
+  awayEstimated?: boolean
   bothMs?: number
   bothSinceMs?: number | null
   // Paused because the game closed; the next area entered resumes it.
@@ -774,7 +776,7 @@ export function hasAway (run: CampaignRun): boolean {
 
 // Whether a run's times shown with `o` still hold time that was to be left out.
 export function isApprox (run: CampaignRun | null | undefined, o: LeaveOut): boolean {
-  return run != null && leaving(o) && (!hasAway(run) || (o.afk && run.afkUnknown === true))
+  return run != null && leaving(o) && (!hasAway(run) || run.awayEstimated === true || (o.afk && run.afkUnknown === true))
 }
 
 // The run as the Splits tab shows it: every split, mark and the clock without

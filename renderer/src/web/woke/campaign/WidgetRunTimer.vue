@@ -234,7 +234,7 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { useGoto } from '../tab-bar/goto'
 import { onStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
-import { deleteTimelines, loadTimeline, timelineRecorder } from './run-timeline-store'
+import { deleteTimelines, loadTimeline, rebuildFromLog, timelineMissing, timelineRecorder } from './run-timeline-store'
 import { backfillAway } from './run-timeline'
 import {
   POE1_TIMELINE, adjustedStore, afkLine, applyAfk, hasAway, isApprox, leaveOutOf,
@@ -428,7 +428,8 @@ const leaveNote = computed(() => {
   const o = leave.value
   if (!o.town && !o.afk) return ''
   const runs = [run.value, ...S.value.history].filter((r): r is CampaignRun => r != null)
-  if (runs.some(r => !hasAway(r))) return '~ Runs with no saved timeline keep their whole time: their town and AFK time is unknown.'
+  if (runs.some(r => !hasAway(r))) return '~ Runs with no timeline (Client.txt no longer has them) keep their whole time.'
+  if (runs.some(r => r.awayEstimated)) return '~ Town time for runs rebuilt from Client.txt is an estimate: breaks count where they happened.'
   if (o.afk && runs.some(r => r.afkUnknown)) return '~ AFK time wasn\'t kept before 21 Dec, so older runs (~) still have it in.'
   return ''
 })
@@ -443,16 +444,26 @@ async function fillAway () {
   const rules = R.value.timeline ?? POE1_TIMELINE
   const todo = [...(st.run ? [st.run] : []), ...st.history].filter(r => !filled.has(r.id) && !hasAway(r))
   let changed = false
+  const o = leave.value
   for (const r of todo) {
-    const tl = recorder.current(r.id) ?? await loadTimeline(r.id)
-    // No timeline yet: tried again later (opening a past run rebuilds it).
+    let tl = recorder.current(r.id) ?? await loadTimeline(r.id)
+    // A finished run with no timeline file: rebuilt from Client.txt (and
+    // saved), one at a time, only once a switch is in use.
+    if (!tl && r.finished && (o.town || o.afk) && await timelineMissing(r.id)) tl = await rebuildFromLog(r, rules)
+    // No answer yet (can't read it now): tried again later.
     if (!tl) continue
     filled.add(r.id)
     if (backfillAway(r, tl, rules)) changed = true
   }
   if (changed) { now.value = Date.now(); saveConfig() }
 }
-watch(() => [R.value.game, S.value.run?.id, S.value.history.length, tab.value, reviewId.value], () => { fillAway().catch(() => {}) }, { immediate: true })
+let filling = false
+async function fillOnce () {
+  if (filling) return
+  filling = true
+  try { await fillAway() } catch {} finally { filling = false }
+}
+watch(() => [R.value.game, S.value.run?.id, S.value.history.length, tab.value, reviewId.value, leave.value.town, leave.value.afk], () => { fillOnce().catch(() => {}) }, { immediate: true })
 const current = computed(() => rows.value.find(r => r.state === 'current'))
 const delta = computed(() => headlineDelta(rows.value))
 const paused = computed(() => !!run.value && !run.value.finished && run.value.runningSince == null)
@@ -576,7 +587,13 @@ function applyLines (lines: LogLine[]) {
   for (const { ev, at, line } of lines) {
     const prevAt = lastAt
     lastAt = at
-    if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) { changed = true; continue }
+    if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) {
+      // The timeline's AFK ends with the game too.
+      const r = st.run
+      if (r) recorder.record(r.id, { kind: 'afk', on: false }, r.elapsedMs, at)
+      changed = true
+      continue
+    }
     // AFK on and off: kept so the Splits tab can leave it out.
     const afk = ev ? null : afkLine(line)
     if (afk != null) {

@@ -115,7 +115,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { formatClock } from '../ui/format'
 import WEmpty from '../ui/WEmpty.vue'
 import WSegmented from '../ui/WSegmented.vue'
-import { POE1_TIMELINE, formatDelta, runRules as R } from './run-timer'
+import { POE1_TIMELINE, adjustRun, formatDelta, hasAway, runRules as R } from './run-timer'
 import type { CampaignRun, LeaveOut } from './run-timer'
 import { cutTimeline, deathCount, idleSummary, leaveSpans, levelSteps, runEndSec, stepRows, townSec, visitsByAct, zoneVisits, zonesByAct } from './run-timeline'
 import type { RunTimeline, StepRow, ZoneSum, ZoneVisit } from './run-timeline'
@@ -198,7 +198,8 @@ const date = computed(() => new Date(props.run.startedAt).toLocaleDateString(und
 // every step (both runs cut the same way, so they still compare).
 const NONE: LeaveOut = { town: false, afk: false }
 function cutOf (run: CampaignRun, t: RunTimeline | null, end: number | null) {
-  if (!t) return { run, tl: t, endSec: end }
+  // No timeline (Client.txt lost it): its kept town and AFK time, if any.
+  if (!t) return { run: hasAway(run) ? adjustRun(run, props.leave ?? NONE, 0) : run, tl: t, endSec: end }
   return cutTimeline(run, t, end, leaveSpans(t, end, props.leave ?? NONE, TL.value))
 }
 const V = computed(() => { liveTick(); return cutOf(props.run, tl.value, runEnd.value) })
