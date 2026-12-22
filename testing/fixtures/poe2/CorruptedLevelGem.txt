@@ -1,0 +1,36 @@
+Item Class: Skill Gems
+Rarity: Gem
+Falling Thunder
+--------
+Attack, Melee, Slam, Projectile, AoE, Lightning
+Level: 19 (augmented)
+18 Levels from Gem
++1 Level from Corruption (augmented)
+Quality: +18% (augmented)
+Cost: 70 Mana
+Attack Speed: 60% of base
+Attack Damage: 416%
+--------
+Requires: Level 78, 75 Dex, 75 Int
+Requires: Quarterstaff
+--------
+Sockets: G G 
+--------
+Suffuse your Quarterstaff with electrical energy, then Slam the ground to deal damage in a large cone in front of you. Consumes your Power Charges to fire Lightning Projectiles forwards from the impact.
+--------
+Melee
+--------
+Converts 60% of Physical damage to Lightning damage
+Cone length is 4 metres
+--------
+Projectile
+--------
+Converts 100% of Physical damage to Lightning damage
+Pierces all Targets
+77% more Damage per Power Charge Consumed
+100% more Damage if a Power Charge was Consumed
+Fires 3 Projectiles per Power Charge Consumed
+--------
+Skills can be managed in the Skills Panel.
+--------
+Twice Corrupted

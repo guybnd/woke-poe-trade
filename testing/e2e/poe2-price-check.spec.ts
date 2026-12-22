@@ -178,3 +178,37 @@ test('rows: a PoE 2 bow with three augment sockets shows a Sockets box, not its 
   await overlay.snap('poe2 augmentable sockets row')
   expect(overlay.errors).toEqual([])
 })
+
+// PoE 2 gems can take a level from corruption, which the trade site counts into
+// Gem Level and can't filter on. Each listing shows that part: "20 +1" is 19 + 1.
+test('gems: a listing\'s level from corruption shows beside its level', async ({ overlay }) => {
+  const props = (level: string, fromGem?: number) => [
+    { name: 'Level', values: [[level, fromGem ? 1 : 0]], type: 5, displayMode: 0 },
+    ...(fromGem ? [
+      { name: '', values: [[`${fromGem} Levels from Gem`, 0]], displayMode: 0 },
+      { name: '', values: [['+1 Level from Corruption', 1]], displayMode: 0 }
+    ] : []),
+    { name: '[Quality]', values: [['+20%', 1]], type: 6, displayMode: 0 }
+  ]
+  const gem = (level: string, fromGem?: number) => ({ typeLine: 'Falling Thunder', baseType: 'Falling Thunder', frameType: 4, corrupted: true, properties: props(level, fromGem) })
+  const trade = await routePoe2(overlay, {
+    listings: [
+      { amount: 3, currency: 'exalted', item: gem('20', 19) },
+      { amount: 5, currency: 'exalted', item: gem('20 (Max)') }
+    ]
+  })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('CorruptedLevelGem'))
+  const panel = overlay.widget('price-check')
+  await search(panel)
+  await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
+  // The search asks for the total level: the site counts corruption in.
+  expect(trade.searches[0].body.query.filters?.misc_filters?.filters?.gem_level).toEqual({ min: 19 })
+  const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
+  await expect(rows).toHaveCount(2, SLOW)
+  const mark = rows.first().locator('[data-corrupt-level]')
+  await expect(mark).toHaveText('+1')
+  await expect(mark).toHaveAttribute('title', '19 from the gem, +1 from corruption')
+  await expect(rows.last().locator('[data-corrupt-level]')).toHaveCount(0)
+  await overlay.snap('poe2 gem level from corruption')
+})
