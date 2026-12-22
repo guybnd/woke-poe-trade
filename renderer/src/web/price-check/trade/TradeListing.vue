@@ -286,6 +286,26 @@
             </tr>
           </template>
         </tbody>
+        <!-- woke: Load more (Guy, 22 Dec): under the last listing, on a click only. In the foot, so
+             tests and code counting the body's rows never count it. -->
+        <tfoot v-if="moreRow">
+          <tr class="w-pc-local-hint w-pc-more" data-load-more-row>
+            <td colspan="100" class="px-2">
+              <template v-if="morePages || loadingMore">
+                <button type="button" class="w-pc-bulk" data-load-more :disabled="loadingMore || moreWaitIn > 0"
+                  :title="moreTitle" @click="loadMoreRows"><i v-if="loadingMore" class="fas fa-spinner fa-spin mr-1" />{{ loadingMore ? 'Loading' : `Load ${moreBatch} more` }}<span v-if="moreWaitIn > 0" class="ml-1" data-load-more-wait>{{ moreWaitClock }}</span></button>
+                <span class="w-dim">{{ moreLeftText }}</span>
+              </template>
+              <template v-else>
+                <span class="w-dim" data-load-more-end>{{ moreEndText }}</span>
+                <button v-if="canPricier" type="button" class="w-pc-bulk" data-load-more-pricier :disabled="fetching"
+                  :title="pricierTitle" @click="pricier">Pricier<span v-if="pricierNote" class="ml-1">{{ pricierNote }}</span></button>
+                <button v-else type="button" class="w-pc-bulk" title="Open this search on the trade site" @click="openTradeLink">{{ t('Browser') }}</button>
+              </template>
+              <span v-if="moreFailed" class="w-warn">{{ moreFailed }}</span>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a rare
@@ -378,6 +398,8 @@ const COIN_WORD: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 
 // woke: a seller with several rows gets one of these, so their rows match at a glance.
 const SELLER_TONES = ['var(--w-info)', 'var(--w-mod-vestigial)', 'var(--w-mod-pseudo)', 'var(--w-mod-foulborn)']
 const API_FETCH_LIMIT = 100
+// woke: pages one Load more click adds (ten listings each).
+const MORE_PAGES = 2
 const MIN_NOT_GROUPED = 7
 const MIN_GROUPED = 10
 
@@ -464,6 +486,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   let fetched = 0
   let pages: Promise<void> = Promise.resolve()
   const morePages = shallowRef(false)
+  // woke: ids handed back but not loaded yet (the Load more row's count).
+  const leftToLoad = shallowRef(0)
+  // What the search the pages come from found and handed back (Pricier's once it ran).
+  const sourceFound = shallowRef<{ handed: number, total: number, inexact: boolean } | null>(null)
+  const foundOf = (r: SearchResult) => ({ handed: Math.min(r.result.length, API_FETCH_LIMIT), total: r.total, inexact: !!r.inexact })
+  function settleMore (src: SearchResult | null) {
+    morePages.value = src != null && canFetchMore(src)
+    leftToLoad.value = src ? Math.max(0, Math.min(src.result.length, API_FETCH_LIMIT) - fetched) : 0
+  }
 
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
     const ids = _searchResult.result.slice(fetched, fetched + 10)
@@ -482,13 +513,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   async function search (filters: ItemFilters, stats: FilterOrGroup[]) {
     searchId += 1
     const _searchId = searchId
+    const pageInFlight = fetching.value
     fetching.value = true
     morePages.value = false
+    leftToLoad.value = 0
     let done!: () => void
     pages = new Promise(resolve => { done = resolve })
     // What was on screen, put back if the trade site refuses this search for now. A page
     // still loading has counted its ids already; it won't arrive now, so it doesn't count.
-    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: fetching.value ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, item: shownItem, query: shownQuery }
+    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: pageInFlight ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, found: sourceFound.value, item: shownItem, query: shownQuery }
     let query = ''
     try { query = `${filters.trade.league}|${JSON.stringify(createTradeRequest(filters, stats))}` } catch { query = `failed:${searchId}` }
     const item = toRaw(itemOf())
@@ -499,6 +532,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       searchResult.value = null
       source = null
       sourceCapped.value = false
+      sourceFound.value = null
       const _fetchResults: PricingResult[] = shallowReactive([])
       fetchResults.value = _fetchResults
       fetched = 0
@@ -513,6 +547,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       shownItem = item
       shownQuery = query
       sourceCapped.value = _searchResult.total > _searchResult.result.length
+      sourceFound.value = foundOf(_searchResult)
       collapseMerchant = filters.trade.collapseMerchant
       const searchedCurrency = filters.trade.currency
 
@@ -529,12 +564,12 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
           : Promise.resolve()
         fetched = 20
         // woke: a failed second page leaves the first on screen. Loading further pages
-        // would leave a hole in the prices, so stop there.
+        // would leave a hole in the prices, so stop there; Load more asks for it again.
         const settled = await Promise.allSettled([r1, r2])
         const failed = settled.find((page): page is PromiseRejectedResult => page.status === 'rejected')
         if (failed) {
           if (!_fetchResults.length) throw failed.reason
-          if (_searchId === searchId) fetched = API_FETCH_LIMIT
+          if (_searchId === searchId) fetched = 10
           return
         }
       }
@@ -552,15 +587,16 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
           return fetchMore()
         }
       }
-      // A later page failing leaves what already loaded on screen.
+      // A later page failing leaves what already loaded on screen, and ends the opening fetch.
+      let halted = false
       await fetchMore().catch((err) => {
-        if (_searchId === searchId) fetched = API_FETCH_LIMIT
+        halted = true
         if (!_fetchResults.length) throw err
       })
       // woke: no chaos listing yet: cheaper ones may sort behind the divines (price-currency.ts).
       // Only while the fetch limit has room; a refused or failed page just ends the hunt.
       for (;;) {
-        if (_searchId !== searchId || fetched >= CHAOS_HUNT_LIMIT || !canFetchMore(_searchResult) ||
+        if (halted || _searchId !== searchId || fetched >= CHAOS_HUNT_LIMIT || !canFetchMore(_searchResult) ||
           !chaosMayHide(_fetchResults, searchedCurrency)) break
         try {
           preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }])
@@ -578,6 +614,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
             source = kept.source
             fetched = kept.fetched
             sourceCapped.value = kept.capped
+            sourceFound.value = kept.found
             shownItem = kept.item
             shownQuery = kept.query
             limitOld.value = kept.query !== query
@@ -589,16 +626,16 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     } finally {
       if (_searchId === searchId) {
         fetching.value = false
-        morePages.value = source != null && canFetchMore(source)
+        settleMore(source)
       }
       done()
     }
   }
 
-  // woke: on a click only (the Bulk toggle): pulls further pages of the same search,
-  // ten listings each, until enough() holds or the search runs out. Searches nothing new.
-  // Resolves with a note when the trade site stopped it, else null.
-  function loadMore (enough: () => boolean): Promise<string | null> {
+  // woke: on a click only (Bulk, the currency chip, Keep only, Load more): pulls further pages
+  // of the same search, ten listings each, until enough() holds, maxPages are in or the search
+  // runs out. Searches nothing new. Resolves with a note when the trade site stopped it, else null.
+  function loadMore (enough: () => boolean, maxPages = Infinity): Promise<string | null> {
     const _searchId = searchId
     const run = pages.then(async (): Promise<string | null> => {
       const _searchResult = source
@@ -606,7 +643,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       const into = fetchResults.value
       fetching.value = true
       try {
-        for (;;) {
+        for (let page = 0; page < maxPages; page++) {
           if (_searchId !== searchId || enough() || !canFetchMore(_searchResult)) break
           preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }])
           await fetchPage(_searchId, _searchResult, into)
@@ -617,7 +654,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
-          morePages.value = canFetchMore(_searchResult)
+          settleMore(_searchResult)
         }
       }
     })
@@ -645,6 +682,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }
         source = src
         sourceCapped.value = found.total > found.result.length
+        sourceFound.value = foundOf(found)
         fetched = 0
         if (!src.result.length) return 'none'
         // Two pages, as a search starts with; Bulk and the currency chip load more.
@@ -660,7 +698,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
-          morePages.value = source != null && canFetchMore(source)
+          settleMore(source)
         }
       }
     })
@@ -668,7 +706,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier }
+  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceFound, sourceCapped, search, loadMore, loadPricier }
 }
 
 export default defineComponent({
@@ -715,7 +753,7 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
+    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceFound, sourceCapped, search, loadMore, loadPricier } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
@@ -1071,6 +1109,50 @@ export default defineComponent({
       if (note) setTimeout(() => { if (pricierNote.value) pricierNote.value = '' }, 4000)
     }
 
+    // woke: Load more (Guy, 22 Dec: "if i scroll all the way down to a list why not offer to load
+    // more"). A row under the last listing loads the next 20 of the same search on a click only,
+    // as each page is a trade request. A trade wait shows on the button and counts down.
+    // Once all the ids the search handed back are in, the row says the site's 100 cap
+    // and offers Pricier, or the trade site, for the rest.
+    const loadingMore = shallowRef(false)
+    const moreNote = shallowRef<string | null>(null)
+    const { retryIn: moreWaitIn } = useRetryCountdown(moreNote)
+    const moreFailed = computed(() => moreNote.value != null && !isRateLimitError(moreNote.value) ? moreNote.value : null)
+    watch(searchResult, () => { moreNote.value = null })
+    async function loadMoreRows () {
+      if (loadingMore.value || fetching.value || moreWaitIn.value > 0) return
+      loadingMore.value = true
+      moreNote.value = null
+      const forSearch = searchResult.value
+      try {
+        const note = await loadMore(() => false, MORE_PAGES)
+        if (note && searchResult.value === forSearch) moreNote.value = note
+      } finally {
+        loadingMore.value = false
+      }
+    }
+    // The cheapest 100 are all in, and the search found more than that.
+    const moreCapped = computed(() => !morePages.value && sourceCapped.value)
+    const moreRow = computed(() => !!searchResult.value && !props.stale && !tableLoading.value &&
+      (loadingMore.value || (!fetching.value && rows.value.length > 0 && (morePages.value || moreCapped.value))))
+    const moreBatch = computed(() => Math.min(MORE_PAGES * 10, leftToLoad.value))
+    const moreTitle = computed(() => moreWaitIn.value > 0
+      ? 'The trade site asked Woke to slow down. Loading more is back when this reaches 0.'
+      : `Load the next ${moreBatch.value} listings of this search (${Math.ceil(moreBatch.value / 10)} trade ${moreBatch.value > 10 ? 'requests' : 'request'}). Searches nothing new.`)
+    const moreLeftText = computed(() => {
+      const found = sourceFound.value
+      if (!found) return ''
+      return sourceCapped.value
+        ? `${leftToLoad.value} more of the cheapest ${found.handed} the trade site hands back`
+        : `${leftToLoad.value} more to load`
+    })
+    // Said of the search's own counts, not the rows: a listing gone since the search is no pricier one.
+    const moreEndText = computed(() => {
+      const found = sourceFound.value
+      if (!found) return ''
+      return `The trade site hands back the cheapest ${found.handed} of the ${found.total}${found.inexact ? '+' : ''} it found, and they're all loaded.`
+    })
+
     const rows = computed(() => sortByValue(groupListings(tableListings.value, {
       now: nowMinute.value,
       merge: improved.value,
@@ -1389,6 +1471,18 @@ export default defineComponent({
       bulkSellers: computed(() => bulkSellerCount(currencyResults.value, sameKind)),
       canPricier,
       pricier,
+      leftToLoad,
+      morePages,
+      loadingMore,
+      moreWaitIn,
+      moreWaitClock: computed(() => waitClock(moreWaitIn.value)),
+      moreFailed,
+      moreRow,
+      moreBatch,
+      moreTitle,
+      moreLeftText,
+      moreEndText,
+      loadMoreRows,
       pricierNote,
       pricierTitle: computed(() => pricierFloor.value == null ? ''
         : `The trade site hands back the cheapest 100 at most, and this search found more. Search again from ${priceText(pricierFloor.value)} up and add those listings (one trade search).`),
