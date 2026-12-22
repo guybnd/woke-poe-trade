@@ -3,7 +3,7 @@
 // same objects while nothing moved, and exactly what a fresh page gives after
 // anything they come from has. Both games (here for the PoE 2 helpers).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, effectScope, reactive, ref, shallowRef, watchEffect } from 'vue'
 import { alwaysLists, alwaysOf } from '@/web/woke/loot-filter/always-on'
 import { currencyItems, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
 import type { LootKind } from '@/web/woke/loot-filter/currency-weights'
@@ -54,9 +54,9 @@ function setup (doc: FilterDoc) {
   }
 }
 
-function keeps (docOf: () => FilterDoc) {
+function keeps (docOf: (level: string) => FilterDoc) {
   it('gives the same rows on the next visit', () => {
-    const p = setup(docOf())
+    const p = setup(docOf('3-STRICT'))
     const first = p.rows()
     expect(first.length).toBeGreaterThan(20)
     expect(first[0].it.name).toBe('Divine Orb')
@@ -65,7 +65,7 @@ function keeps (docOf: () => FilterDoc) {
   })
 
   it('gives fresh rows after a price, an edit, a setting, a held step, a Strictness or the filter changed', () => {
-    const p = setup(docOf())
+    const p = setup(docOf('3-STRICT'))
     const cur = p.config.presets.currency
     const row = (name: string) => p.rows().find(r => r.it.name === name)!
     const moved = (what: string, change: () => void) => {
@@ -90,12 +90,42 @@ function keeps (docOf: () => FilterDoc) {
     expect(row('Orb of Annulment').why).toBe('Hidden, section off')
     moved('held step', () => { p.store.stepHold.value = { league: 'Test', p: { [`${cat}|Orb of Annulment`]: 77 }, s: { [`${cat}|Orb of Annulment`]: 1 }, h: { [`${cat}|Orb of Annulment`]: 1 } } })
     expect(row('Orb of Annulment').it.chaos).toBe(77)
-    moved('filter', () => { p.store.doc.value = null })
+    cur.items = {}
+    cur.line = defaultCurrency().line
+    moved('Strictness, with its filter', () => { p.store.doc.value = docOf('6-UBER-PLUS-STRICT') })
+    moved('no filter', () => { p.store.doc.value = null })
     expect(p.rows()).toEqual([])
   })
 
+  it('open, closed, changed, then open again: fresh rows, or the same ones when nothing changed', () => {
+    const p = setup(docOf('3-STRICT'))
+    // As a mounted page reads them: from an effect that ends when it closes.
+    const visit = () => {
+      const scope = effectScope()
+      let seen: ReturnType<typeof p.rows> = []
+      scope.run(() => { watchEffect(() => { seen = p.rows() }, { flush: 'sync' }) })
+      return { rows: () => seen, close: () => { scope.stop() } }
+    }
+    const a = visit()
+    const first = a.rows()
+    p.price('Exalted Orb', 9e6)
+    const live = a.rows()
+    expect(live).not.toBe(first)
+    a.close()
+    const b = visit()
+    expect(b.rows()).toBe(live)
+    b.close()
+    p.price('Exalted Orb', 2)
+    p.config.presets.currency.items['Divine Orb'] = { step: 0 }
+    const c = visit()
+    expect(c.rows()).not.toBe(live)
+    expect(c.rows()).toEqual(p.fresh())
+    expect(c.rows().find(r => r.it.name === 'Divine Orb')?.state).toBe('hidden')
+    c.close()
+  })
+
   it('keeps only the last page, and nothing once the game data is replaced', () => {
-    const p = setup(docOf())
+    const p = setup(docOf('3-STRICT'))
     const first = p.rows()
     expect(p.rows('fragments').some(r => r.it.name === 'Divine Orb')).toBe(false)
     const again = p.rows()
@@ -107,7 +137,7 @@ function keeps (docOf: () => FilterDoc) {
   })
 
   it('works the Always on lists out once, and again after a change', () => {
-    const p = setup(docOf())
+    const p = setup(docOf('3-STRICT'))
     const items = computed(() => currencyItems(p.store.doc.value!, p.store.prices.lootLookup.value, {}, null, null, ownTables.value))
     const store = { currencyItems: items }
     const lists = alwaysOf(store, p.config).value
@@ -121,13 +151,13 @@ function keeps (docOf: () => FilterDoc) {
 
 describe('the Loot page between visits, PoE 1', () => {
   beforeAll(async () => { await loadGameData(); lootGame.value = 'poe1'; await loadOwnTables() }, 120_000)
-  keeps(() => parseFilter(ownBaseText('3-STRICT')))
+  keeps(level => parseFilter(ownBaseText(level)))
 })
 
 describe('the Loot page between visits, PoE 2', () => {
   beforeAll(async () => { await setupPoe2Filter(); ownTables.value = poe2.own }, 120_000)
   afterAll(() => { teardownPoe2Filter(); ownTables.value = null })
-  keeps(() => poe2Filter('3-STRICT'))
+  keeps(level => poe2Filter(level))
 })
 
 it('writes stack sizes as toLocaleString does', () => {

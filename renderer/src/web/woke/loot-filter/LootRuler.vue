@@ -103,9 +103,13 @@ onMounted(() => {
   ro = new ResizeObserver(() => { width.value = el.clientWidth })
   ro.observe(el)
   width.value = el.clientWidth
-  // Once the label font has loaded, measure again.
-  const cs = getComputedStyle(el)
-  onceFontIn(`${cs.fontSize} ${cs.fontFamily}`, () => { fontsIn.value++ })
+  // Once the label fonts have loaded, measure again: the names' and the
+  // prices' under them, which can differ.
+  for (const f of [el, joinsEl.value]) {
+    if (!f) continue
+    const cs = getComputedStyle(f)
+    onceFontIn(`${cs.fontSize} ${cs.fontFamily}`, () => { fontsIn.value++ })
+  }
 })
 const fontsIn = ref(0)
 onBeforeUnmount(() => ro?.disconnect())
