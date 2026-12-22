@@ -108,9 +108,10 @@ test('tool tabs: the page slides in from the tab\'s side, the lit bar glides, an
 })
 
 test('a fold glides open', async ({ overlay }) => {
-  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-mechanics', wmWants: 'show' }] })
-  const panel = overlay.widget('woke-mechanics')
-  const head = panel.locator('[data-fold-head]').first()
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-map-mods')
+  // Map mods' Presets: opening it shows every preset, on more lines.
+  const head = panel.getByRole('button', { name: /^Presets/ })
   await expect(head).toBeVisible()
   const glided = overlay.page.waitForFunction(() => document.getAnimations().some(a => {
     const frames = (a.effect as KeyframeEffect | null)?.getKeyframes() ?? []
