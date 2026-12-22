@@ -19,6 +19,13 @@
       <beast-altar v-if="isBeast" :class="[$style.zoomed, $style.instantSide]" :item="item.value" @check="checkRelated" />
     </instant-ninja-card>
     <template v-else>
+    <!-- The circle on the checked item: outside the window, so it stays on the
+      item while the window is dragged (Guy, 22 Dec). Under the window, the side
+      cards and the trade site, as before (z-index -1); zoomed like the window's
+      body, so it keeps its size. -->
+    <div v-if="showCheckPos" class="absolute" style="z-index: -1;" :class="$style.zoomed">
+      <check-position-circle :position="checkPosition" />
+    </div>
     <div v-if="!isBrowserShown" class="layout-column shrink-0"
       :style="{ width: floating ? `${floating.gap}px` : 'var(--game-panel)' }">
     </div>
@@ -44,8 +51,6 @@
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
         <background-info />
-        <check-position-circle v-if="showCheckPos"
-          :position="checkPosition" style="z-index: -1;" />
         <!-- woke: an item the data doesn't have yet is searched by name. -->
         <!-- woke: a quest item: what it does and where it's from, not a price. -->
         <quest-item-check v-if="questName" :name="questName" :game="questGame" />
@@ -90,7 +95,7 @@
         'flex-row': clickPosition === 'stash',
         'flex-row-reverse': clickPosition === 'inventory'
       }">
-        <div v-if="item?.isOk()" class="layout-column">
+        <div v-if="item?.isOk()" class="layout-column" :class="$style.dragSide">
           <related-items class="pointer-events-auto"
             :item="item.value" :click-position="clickPosition" @check="checkRelated" />
           <beast-altar v-if="isBeast" :item="item.value" @check="checkRelated" />
@@ -577,10 +582,16 @@ export default defineComponent({
       if (button && !button.hasAttribute('data-price-title-text')) return
       e.preventDefault()
 
-      // The whole check moves: the window and the cards beside it (Uniques on
-      // this base, related cards). Shifting only the window left those behind
-      // until the drop, where they jumped to it (Guy, 22 Dec: not fully smooth).
-      const piece = pieceEl.value ?? el
+      // The window and the cards beside it (Uniques on this base, related cards)
+      // move together: shifting only the window left the cards behind until the
+      // drop, where they jumped to it. Not the whole full-screen check: shifting
+      // that kept the window from reaching the screen edges in game (Guy, 22 Dec).
+      // The cards' column sits under UI size zoom, which scales its shift, so
+      // its shift is divided by it. It reads the shift from a variable on the
+      // check, so a card drawn again mid-drag keeps it. The circle on the
+      // checked item sits outside the window and stays on the item.
+      const piece = pieceEl.value
+      const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
       const startPos = props.config.wokeWindow
       let dragged = false
@@ -597,7 +608,10 @@ export default defineComponent({
         const c = clampDrag(rect, last.clientX - e.clientX, last.clientY - e.clientY, window.innerWidth, window.innerHeight)
         const screen = screenSize()
         moved = movedPosition(startPos, rect, c.dx, c.dy, screen)
-        piece.style.translate = `${moved.x / 100 * screen.w - rect.left}px ${moved.y / 100 * screen.h - rect.top}px`
+        const tx = moved.x / 100 * screen.w - rect.left
+        const ty = moved.y / 100 * screen.h - rect.top
+        el!.style.translate = `${tx}px ${ty}px`
+        piece?.style.setProperty('--w-drag-side', `${tx / zoom}px ${ty / zoom}px`)
       }
       trackMouse((ev) => {
         if (!dragged && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < DRAG_START_PX) return
@@ -610,7 +624,8 @@ export default defineComponent({
         place()
         props.config.wokeWindow = moved
         // The new spot is drawn on the same frame the shift goes.
-        piece.style.removeProperty('translate')
+        el.style.removeProperty('translate')
+        piece?.style.removeProperty('--w-drag-side')
         swallowNextClick()
       })
     }
@@ -789,6 +804,8 @@ export default defineComponent({
 .movable :global([data-price-title-text]) { cursor: move; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
+/* Mid-drag shift of the side cards (startMove). */
+.dragSide { translate: var(--w-drag-side, none); }
 .pin { opacity: .6; }
 .pin:hover { opacity: 1; }
 .pin[data-on] { opacity: 1; color: var(--w-accent, #e3b75f); }

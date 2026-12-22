@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed rounded-full" :style="{
+  <div data-check-circle class="fixed rounded-full" :style="{
       top: relativePos.top,
       left: relativePos.left,
       width: '5rem',
@@ -24,7 +24,7 @@ const props = defineProps<{
   position: { x: number, y: number }
 }>()
 
-// woke: it sits in the price check's body, which UI size zooms; screen px
+// woke: it sits in a box UI size zooms, like the price check's body; screen px
 // are divided by the zoom so the circle stays on the cursor.
 const relativePos = computed(() => {
   const z = uiZoom()

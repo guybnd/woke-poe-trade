@@ -62,9 +62,76 @@ for (const game of ['poe1', 'poe2'] as const) {
     const landed = (await win.boundingBox())!
     expect(Math.abs(landed.x - drawn.x)).toBeLessThan(1.5)
     expect(Math.abs(landed.y - drawn.y)).toBeLessThan(1.5)
-    expect(await win.evaluate(el => (el.closest('[data-wm-type="price-check"]') as HTMLElement).style.translate)).toBe('')
+    expect(await win.evaluate(el => (el as HTMLElement).style.translate)).toBe('')
     const view = page.viewportSize()!
     expect(landed.x + landed.width).toBeLessThanOrEqual(view.width + 1)
     expect(landed.y).toBeLessThan(view.height)
   })
+}
+
+// Guy, 22 Dec: with the side cards moving along, the window stopped about a
+// tenth of the screen from where it started, and the white circle (where the
+// item was checked) slid with it. The window reaches every edge, the circle
+// stays on the item, and the side card keeps beside the window. Both games,
+// checked from an item on the left (stash) and on the right (inventory).
+for (const game of ['poe1', 'poe2'] as const) {
+  for (const side of ['stash', 'inventory'] as const) {
+    test(`${game}: a price check from the ${side} drags to every screen edge, the circle stays put`, async ({ overlay }) => {
+      if (game === 'poe2') await routePoe2(overlay)
+      // From the inventory at UI size 130: the side cards and the circle sit
+      // under its zoom.
+      if (side === 'inventory') await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
+      const config = await overlay.boot(game === 'poe2' ? { game: 'poe2', patch: poe2League } : {})
+      const page = overlay.page
+      const view = page.viewportSize()!
+      await overlay.moveMouse(side === 'stash' ? Math.round(view.width * 0.2) : Math.round(view.width * 0.85), Math.round(view.height * 0.6))
+      await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt')
+      const win = page.locator('#price-window')
+      await expect(overlay.widget('price-check')).toContainText('Ring')
+      const card = page.getByText(/^Uniques on /).first()
+      await expect(card).toBeVisible()
+      // The circle marking where the item was checked shows while the overlay
+      // has the mouse, as it does while dragging.
+      await overlay.pressHotkey(config.overlayKey)
+      const circle = page.locator('[data-check-circle]')
+      await expect(circle).toBeVisible()
+      const circleAt = (await circle.boundingBox())!
+
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
+      for (const [cx, cy] of corners) {
+        const t = (await page.locator('[data-price-title]').first().boundingBox())!
+        const x = t.x + t.width / 2
+        const y = t.y + t.height / 2
+        const w0 = (await win.boundingBox())!
+        const s0 = (await card.boundingBox())!
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + cx * 20, y + cy * 20)
+        await page.mouse.move(x + cx * view.width, y + cy * view.height, { steps: 12 })
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const w = (await win.boundingBox())!
+        const where = `${game} ${side} corner ${cx},${cy} mid-drag ${JSON.stringify(w)}`
+        if (cx < 0) expect(w.x, where).toBeLessThan(1.5)
+        else expect(w.x + w.width, where).toBeGreaterThan(view.width - 1.5)
+        if (cy < 0) expect(w.y, where).toBeLessThan(1.5)
+        else expect(w.y + w.height, where).toBeGreaterThan(view.height - 40)
+        const c = (await circle.boundingBox())!
+        expect(Math.abs(c.x - circleAt.x) + Math.abs(c.y - circleAt.y), `${where}: circle moved`).toBeLessThan(3)
+        // The side card moved as far as the window did.
+        const s = (await card.boundingBox())!
+        expect(Math.abs((s.x - s0.x) - (w.x - w0.x)), `${where}: side card x`).toBeLessThan(1.5)
+        expect(Math.abs((s.y - s0.y) - (w.y - w0.y)), `${where}: side card y`).toBeLessThan(1.5)
+        // Never the whole full-screen check: shifting that held the window back
+        // from the edges in game.
+        expect(await overlay.widget('price-check').evaluate(e => (e as HTMLElement).style.translate), where).toBe('')
+        await page.mouse.up()
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        const landed = (await win.boundingBox())!
+        expect(Math.abs(landed.x - w.x), `${where}: landed x`).toBeLessThan(1.5)
+        expect(Math.abs(landed.y - w.y), `${where}: landed y`).toBeLessThan(1.5)
+        const c2 = (await circle.boundingBox())!
+        expect(Math.abs(c2.x - circleAt.x) + Math.abs(c2.y - circleAt.y), `${where}: circle after drop`).toBeLessThan(3)
+      }
+    })
+  }
 }
