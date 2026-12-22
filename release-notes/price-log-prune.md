@@ -1,0 +1,1 @@
+- Loot filter Price updates: the log keeps the last 200 days per league and deletes older days' files instead of keeping them forever.
