@@ -272,9 +272,12 @@ function Start-Dev {
   # $State\extra-args.txt, so later starts (the master follower's too, which
   # start without it) keep the same switches. WOKE_DEV_EXTRA_ARGS=none clears it.
   $extraFile = Join-Path $State 'extra-args.txt'
-  if ($env:WOKE_DEV_EXTRA_ARGS -eq 'none') { Remove-Item $extraFile -Force -ErrorAction SilentlyContinue }
-  elseif ($env:WOKE_DEV_EXTRA_ARGS) { Set-Content $extraFile $env:WOKE_DEV_EXTRA_ARGS.Trim() }
-  $extra = if (Test-Path $extraFile) { ((Get-Content $extraFile -Raw) -replace '\s+', ' ').Trim() } else { '' }
+  # Trimmed: cmd's `set X=none && ...` leaves a trailing space.
+  $given = "$env:WOKE_DEV_EXTRA_ARGS".Trim()
+  if ($given -eq 'none') { Remove-Item $extraFile -Force -ErrorAction SilentlyContinue }
+  elseif ($given) { Set-Content $extraFile $given }
+  # "$(...)": an emptied file reads as nothing, not a crash.
+  $extra = if (Test-Path $extraFile) { ("$(Get-Content $extraFile -Raw)" -replace '\s+', ' ').Trim() } else { '' }
   if ($extra) { Write-Host "woke-dev: extra Chromium switches: $extra (WOKE_DEV_EXTRA_ARGS=none clears them)" }
   $extraArgs = if ($extra) { " $extra" } else { '' }
   $branch = Git rev-parse --abbrev-ref HEAD
