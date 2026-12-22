@@ -310,6 +310,11 @@ watch(weightedCount, async (n, was) => {
 .w-add-opt-icon { width: 1.5em; height: 1.5em; flex: none; align-self: center; object-fit: contain; }
 .w-add-opt-rune { color: var(--w-gold-hi, var(--w-fg)); }
 .w-add-opt.sel { background: linear-gradient(90deg, rgba(175, 140, 80, .28), rgba(175, 140, 80, .06)); }
+.w-add-sep {
+  padding: 4px 8px 2px; margin-top: 2px; border-top: 1px solid var(--w-line);
+  font-size: max(var(--w-fs-xs), .7em); color: var(--w-dim); text-transform: uppercase; letter-spacing: .04em;
+}
+.w-add-opt[data-add-usual="no"] .w-add-opt-text { opacity: .7; }
 .w-add-none { padding: 3px 8px; color: var(--w-dim); font-style: italic; }
 .w-add-foot {
   display: flex; gap: 12px; padding: 3px 8px 0;
