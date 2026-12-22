@@ -142,7 +142,8 @@ export type NameCheck = ((key: 'BaseType' | 'Class', value: string) => boolean) 
 // Names the filter itself uses, gear bases, and the game data's items and gems.
 // Before the game data has loaded, any base passes (nothing to check against).
 export function nameCheck (doc: FilterDoc | null): NameCheck {
-  const listed = { BaseType: new Set(knownValues(doc, 'BaseType')), Class: new Set(knownValues(doc, 'Class')) }
+  // Sets only: sorting ~10,000 names by locale cost more than the check.
+  const listed = { BaseType: knownSet(doc, 'BaseType'), Class: knownSet(doc, 'Class') }
   const game = gameNameCheck()
   return (key, value) => listed[key].has(value) || game(key, value) || (key === 'Class' && listed.Class.size === 0)
 }
@@ -265,11 +266,14 @@ export function ruleFor (rules: OwnRule[], tier: string | null): OwnRule | undef
 
 // Bases and classes the doc's own rules name: suggestions for the pickers.
 export function knownValues (doc: FilterDoc | null, key: 'Class' | 'BaseType'): string[] {
+  return [...knownSet(doc, key)].sort((a, z) => a.localeCompare(z))
+}
+function knownSet (doc: FilterDoc | null, key: 'Class' | 'BaseType'): Set<string> {
   const out = new Set<string>()
   if (doc) {
     for (const b of doc.blocks) {
       for (const c of b.conditions) if (c.key === key) for (const v of c.values) out.add(v)
     }
   }
-  return [...out].sort((a, z) => a.localeCompare(z))
+  return out
 }
