@@ -54,10 +54,10 @@ describe('craft tooltip: the crafted item type first', () => {
     }
     // "Tower and Crest Shields:" and "Bucklers and Targes:" are read as tags now.
     const lines = poe2SlotLines('Tower and Crest Shields: +25% of Armour also applies to Elemental Damage Bucklers and Targes: 15% increased Block chance', 'mod')
-    expect(lines.map(l => l[0].tags?.map(t => t[0]))).toEqual([['Tower', 'Crest Shields'], ['Bucklers', 'Targes']])
+    expect(lines.map(l => l[0].tags?.map(t => t[0]))).toEqual([['Tower Shields', 'Crest Shields'], ['Bucklers', 'Targes']])
     const m = focusGear({ name: 'x', frame: 'currency', sections: [lines] }, 'Targes', 'poe2')
-    expect(rows(m)).toEqual(['*Bucklers/Targes', 'Tower/Crest Shields'])
-    expect(rows(focusGear({ name: 'x', frame: 'currency', sections: [lines] }, 'Tower Shields', 'poe2'))[0]).toBe('*Tower/Crest Shields')
+    expect(rows(m)).toEqual(['*Bucklers/Targes', 'Tower Shields/Crest Shields'])
+    expect(rows(focusGear({ name: 'x', frame: 'currency', sections: [lines] }, 'Tower Shields', 'poe2'))[0]).toBe('*Tower Shields/Crest Shields')
   })
   it('no line for the item: all kept as they were, with one faint line saying so', () => {
     const before = poe2Tip('Runic Alloy')

@@ -99,7 +99,8 @@ const SPLIT = /, | or | and /
 
 /** A PoE 2 group run's tags, each with its art. */
 export function poe2Tags (run: string): GearTag[] {
-  return run.split(SPLIT).map(w => [w, ART2[single(w)]])
+  // "Tower and Crest Shields": the first tag reads Tower Shields (Guy, 22 Dec), not Tower.
+  return run.split(SPLIT).map(w => [w === 'Tower' ? 'Tower Shields' : w, ART2[single(w)]])
 }
 
 /** PoE 1's essence group words ("Boots, Gloves, Helmet") as tags. */
