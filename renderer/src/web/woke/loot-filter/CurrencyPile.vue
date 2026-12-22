@@ -24,6 +24,11 @@
   </div>
 </template>
 
+<script lang="ts">
+// The ground's width last time, so the next one lays its labels out once.
+let lastWidth = 700
+</script>
+
 <script setup lang="ts">
 // The tab's ground: about two dozen piles, cheap ones more often, laid out
 // like the Preview tab's shower, each in the look its step (or own look)
@@ -37,6 +42,7 @@ import { fitScale, labelBox, layoutLabels } from './shower'
 import type { Rect } from './shower'
 import { poeColour } from './colours'
 import { droppable } from './crafted2'
+import { onceFontIn } from './fonts-in'
 import { CSTEP_NAMES, catColour, currencyFullLook, faintLook, forcedHidden, offSteps, stacksFor, stepOfPile } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings } from './currency-weights'
 
@@ -102,10 +108,21 @@ const exampleOrder = computed(() => {
 })
 const examples = computed(() => {
   const out: Array<{ id: number, it: CurrencyItem, stack: number }> = []
-  const all = exampleOrder.value.map(it => ({ it, stacks: stacksFor(it, props.cfg) }))
+  // Each item's stacks only once a step's search gets to it.
+  const known = new Map<CurrencyItem, Array<number | null>>()
+  const stacksOf = (it: CurrencyItem) => {
+    let st = known.get(it)
+    if (!st) known.set(it, st = stacksFor(it, props.cfg))
+    return st
+  }
   for (let s = 1; s <= 5; s++) {
-    const c = all.find(c => c.stacks[s - 1] != null && stepOfPile(c.stacks, c.stacks[s - 1]!) === s)
-    if (c) out.push({ id: 1000 + s, it: c.it, stack: c.stacks[s - 1]! })
+    for (const it of exampleOrder.value) {
+      const st = stacksOf(it)
+      const stack = st[s - 1]
+      if (stack == null || stepOfPile(st, stack) !== s) continue
+      out.push({ id: 1000 + s, it, stack })
+      break
+    }
   }
   return out
 })
@@ -126,20 +143,21 @@ const hiddenCount = computed(() => drops.value.filter(d => d.step === 0 && !d.fa
 
 // The ground's width, measured so labels lay out to the real space.
 const groundEl = ref<HTMLElement | null>(null)
-const width = ref(700)
+const width = ref(lastWidth)
 let ro: ResizeObserver | null = null
 watch(groundEl, el => {
   ro?.disconnect()
   if (!el) return
-  ro = new ResizeObserver(() => { width.value = el.clientWidth || 700 })
+  const read = () => { width.value = lastWidth = el.clientWidth || 700 }
+  ro = new ResizeObserver(read)
   ro.observe(el)
-  width.value = el.clientWidth || 700
+  read()
 }, { immediate: true })
 onBeforeUnmount(() => ro?.disconnect())
 
 // Labels are re-measured once the label font has loaded.
 const fontsReady = ref(0)
-document.fonts?.ready.then(() => { fontsReady.value++ }).catch(() => {})
+onceFontIn('16px FontinSmallCaps', () => { fontsReady.value++ })
 const ctx = document.createElement('canvas').getContext('2d')
 function measure (text: string, px: number): number {
   if (!ctx) return text.length * px * 0.68
@@ -165,20 +183,23 @@ function keepInside (): void {
   if (!el) return
   const box = el.getBoundingClientRect()
   const room = box.width - 2
-  for (const d of el.querySelectorAll<HTMLElement>(':scope > [role="button"]')) {
-    d.style.transform = ''
-    const w = d.getBoundingClientRect().width
+  const labels = [...el.querySelectorAll<HTMLElement>(':scope > [role="button"]')]
+  for (const d of labels) if (d.style.transform) d.style.transform = ''
+  // Read every label before moving any, so the browser lays out once.
+  const at = labels.map(d => { const r = d.getBoundingClientRect(); return { d, x: r.left, w: r.width, left: d.offsetLeft } })
+  for (const { d, x, w, left } of at) {
     // Wider than the whole ground: shrink it to fit, from its left edge.
     if (w > room) { d.style.transformOrigin = 'left top'; d.style.transform = `scale(${room / w})` }
-    const over = d.getBoundingClientRect().right - (box.right - 1)
-    if (over > 0) d.style.left = `${Math.max(0, d.offsetLeft - Math.ceil(over))}px`
+    const over = x + Math.min(w, room) - (box.right - 1)
+    if (over > 0) d.style.left = `${Math.max(0, left - Math.ceil(over))}px`
   }
 }
 const labelRo = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(keepInside)
 watch(placed, () => nextTick(() => {
   labelRo?.disconnect()
   for (const d of groundEl.value?.querySelectorAll<HTMLElement>(':scope > [role="button"]') ?? []) labelRo?.observe(d)
-  keepInside()
+  // Watching a label calls keepInside once by itself, before it's drawn.
+  if (!labelRo) keepInside()
 }), { flush: 'post', immediate: true })
 onBeforeUnmount(() => labelRo?.disconnect())
 </script>
