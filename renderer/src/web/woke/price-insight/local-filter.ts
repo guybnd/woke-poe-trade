@@ -99,6 +99,8 @@ export function compareToSearched (
     if (query(filters, onlyThis) === live) continue
     const column = pickStatColumns([row])[0]
     if (!column || column.showOnly) return STALE
+    // Read only from the trade site's pseudo line, which a listing may not carry: search again.
+    if (column.source.kind === 'mod' && column.source.pseudoId) return STALE
     // Several ids are searched as "any one of them" at the range; a column adds them up.
     if (column.source.kind === 'mod' && !column.source.labels && row.tradeId.length > 1) return STALE
     // Newly ticked: if the search ignores its number ({empty} ids), only having the stat counts.

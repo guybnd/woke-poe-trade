@@ -1,9 +1,11 @@
 // A results column for each stat ticked in the filters, read from what the trade
 // site already sends with every listing. Pure functions, no Vue.
+import { pseudoStatByRef, STAT_BY_REF_V2 } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
 import { linesToStatStrings, tryParseTranslation } from '@/parser/stat-translations'
-import type { ItemCategory } from '@/parser'
-import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
+import type { ItemCategory, ParsedItem } from '@/parser'
+import type { AddedGroup, AddedMod, AddedModKind, FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
+import { addedGroupsOf, groupOfMod } from '@/web/price-check/filters/added-groups'
 import { pseudoRuleStats, ruleStatMatches } from '@/web/price-check/filters/pseudo'
 import { clusterResColumnStats } from '@/web/price-check/filters/pseudo/cluster-res'
 import { roundRoll } from '@/web/price-check/filters/util'
@@ -133,7 +135,8 @@ export interface StatColumn {
   label: string
   /** The filter's own wording, for the header's hover. */
   title: string
-  yours: number
+  /** Your item's number; null when it hasn't got the mod (an added mod). */
+  yours: number | null
   /** 1: a higher number is better. -1: a lower one is. 0: neither. */
   better: 1 | -1 | 0
   dp: boolean
@@ -142,10 +145,18 @@ export interface StatColumn {
   showOnly?: boolean
 }
 
+// pseudoId: a pseudo filter's trade id. A listing found by it carries the trade
+// site's own total in pseudoMods, read before adding the lines up here.
+// ids: the trade stat numbers ("stat_681332047") searched. A listing mod that
+// names its stat (its hash) must be one of them: the same wording can be a
+// local or a global stat, and only the searched one counts.
 type ColumnSource =
   | { kind: 'property', read: Reader }
-  | { kind: 'total', stats: Array<{ ref: string, multiplier?: number }>, negated: boolean }
-  | { kind: 'mod', refs: string[], domains: string[], negated: boolean, labels?: Record<string, string> }
+  | { kind: 'total', stats: Array<{ ref: string, multiplier?: number }>, negated: boolean, pseudoId?: string }
+  | { kind: 'mod', refs: string[], ids: string[], domains: string[], negated: boolean, labels?: Record<string, string>, pseudoId?: string }
+
+// "explicit.stat_1", "{empty}fractured.stat_1" → "stat_1".
+const statNumber = (tradeId: string) => tradeId.replace(/^{[^}]*}/, '').replace(/^[^.]*\./, '')
 
 function columnSource (filter: StatFilter): ColumnSource | null {
   const id = filter.tradeId[0]
@@ -161,13 +172,20 @@ function columnSource (filter: StatFilter): ColumnSource | null {
   if (clusterStats) return { kind: 'total', stats: clusterStats, negated: false }
   if (id.startsWith('pseudo.')) {
     const stats = pseudoRuleStats(filter.statRef)
-    return stats ? { kind: 'total', stats, negated: filter.roll?.isNegated ?? false } : null
+    const negated = filter.roll?.isNegated ?? false
+    if (stats) return { kind: 'total', stats, negated, pseudoId: id }
+    // A pseudo with no rule here (an added mod's "Pseudo" kind): the mod wherever it is on the listing.
+    return { kind: 'mod', refs: [filter.statRef], ids: [], domains: ['pseudo'], negated, pseudoId: id }
   }
   // A swap pick searches the mod as other elements too: read whichever the listing has.
   const pick = filter.swapPick
   return {
     kind: 'mod',
     refs: pick ? pick.keys.map(k => k.ref) : [filter.statRef],
+    // A swap pick's other elements are other stats: matched by their wording.
+    // Only plain stat numbers with no search hint: a {div_by_N} id counts scaled, and
+    // other ids (effect_*, timeless) may not be what a listing's hash names.
+    ids: pick || !filter.tradeId.every(t => /^[a-z]+\.stat_\d+$/.test(t)) ? [] : filter.tradeId.map(statNumber),
     // An id can start with a search hint such as {empty}: the domain comes after it.
     domains: filter.tradeId.map(tradeId => tradeId.replace(/^{[^}]*}/, '').split('.')[0]),
     negated: filter.roll?.isNegated ?? false,
@@ -211,10 +229,119 @@ export function pickStatColumns (stats: readonly FilterOrGroup[]): StatColumn[] 
   return columns
 }
 
+const ADDED_KIND_WORDS: Record<AddedModKind, string> = {
+  pseudo: 'pseudo total',
+  explicit: 'explicit',
+  implicit: 'implicit',
+  crafted: 'crafted',
+  fractured: 'fractured',
+  enchant: 'enchant',
+  rune: 'augment'
+}
+
+// An added mod as the row the column reads: the same sources a ticked row has.
+function statDp (ref: string): boolean {
+  const found = STAT_BY_REF_V2(ref)
+  if (!found) return false
+  return 'stats' in found ? found.stats.some(st => st.dp) : Boolean(found.dp)
+}
+
+function addedAsFilter (mod: AddedMod): StatFilter {
+  const min = typeof mod.min === 'number' ? mod.min : undefined
+  const max = typeof mod.max === 'number' ? mod.max : undefined
+  return {
+    tradeId: mod.tradeId,
+    statRef: mod.statRef,
+    text: mod.statRef,
+    tag: mod.kind as StatFilter['tag'],
+    sources: [],
+    disabled: mod.disabled,
+    roll: {
+      value: 0,
+      min,
+      max,
+      default: { min: 0, max: 0 },
+      // Decimals when the stat has them, or the range asked for does.
+      dp: statDp(mod.statRef) || [min, max].some(n => n != null && !Number.isInteger(n)),
+      isNegated: false,
+      better: 1
+    }
+  }
+}
+
+// Your item's own number for an added mod it has anyway, else none: its row's
+// number, or (with no row for it, as under a total) its own lines added up.
+function ownNumber (mod: AddedMod, stats: readonly FilterOrGroup[], item?: Pick<ParsedItem, 'statsByType'>): number | null {
+  // A row of the same kind: an explicit row isn't the item's implicit, nor a pseudo total.
+  const kinds: string[] = mod.kind === 'explicit' ? ['explicit', 'fractured'] : [mod.kind]
+  for (const row of stats) {
+    if (row.group != null || !row.roll || row.statRef !== mod.statRef) continue
+    const domain = (row.tradeId[0] ?? '').replace(/^{[^}]*}/, '').split('.')[0]
+    if (!kinds.includes(domain)) continue
+    return row.roll.value
+  }
+  if (mod.kind === 'pseudo' || !item) return null
+  const values = item.statsByType
+    .filter(calc => calc.stat.ref === mod.statRef && kinds.includes(calc.type))
+    .flatMap(calc => calc.sources.map(src => src.contributes?.value ?? src.stat.roll?.value))
+    .filter((v): v is number => typeof v === 'number')
+  return values.length ? values.reduce((a, b) => a + b, 0) : null
+}
+
+function rangeText (mod: AddedMod): string {
+  const min = typeof mod.min === 'number' ? mod.min : null
+  const max = typeof mod.max === 'number' ? mod.max : null
+  if (min != null && max != null) return `${min} to ${max}`
+  if (min != null) return `${min} or more`
+  if (max != null) return `${max} or less`
+  return 'any value'
+}
+
+/**
+ * A column for each mod added under the stats ("Add a mod to search for"), after the
+ * item's own. A Not group's mods get none: no listing has them.
+ */
+export function pickAddedColumns (filters: Pick<ItemFilters, 'addedMods' | 'addedGroups'>, stats: readonly FilterOrGroup[] = [], item?: Pick<ParsedItem, 'statsByType'>): StatColumn[] {
+  const mods = filters.addedMods ?? []
+  if (!mods.length) return []
+  const groups: AddedGroup[] = addedGroupsOf(filters)
+  const columns: StatColumn[] = []
+  for (const [index, mod] of mods.entries()) {
+    if (mod.disabled || !mod.tradeId.length) continue
+    const group = groups.find(g => g.id === groupOfMod(mod, groups))
+    if (!group || group.type === 'not') continue
+    const row = addedAsFilter(mod)
+    const source = columnSource(row)
+    if (!source) continue
+    const id = mod.tradeId[0]
+    const own = ownNumber(mod, stats, item)
+    columns.push({
+      // The index: the same mod can sit in a group twice.
+      key: `added|${index}|${group.id}|${mod.kind}|${mod.statRef}`,
+      label: PROPERTIES[id]?.label ?? statColumnLabel(mod.statRef),
+      title: `${mod.statRef}\nAdded mod (${ADDED_KIND_WORDS[mod.kind] ?? mod.kind}), ${rangeText(mod)}`,
+      yours: own == null ? null : roundRoll(own, row.roll!.dp),
+      better: 1,
+      dp: row.roll!.dp,
+      source
+    })
+  }
+  return columns
+}
+
+/** Every column the listings get: the item's ticked rows, then the added mods. */
+export function pickAllColumns (stats: readonly FilterOrGroup[], filters: Pick<ItemFilters, 'addedMods' | 'addedGroups'>, item?: Pick<ParsedItem, 'statsByType'>): StatColumn[] {
+  return [...pickStatColumns(stats), ...pickAddedColumns(filters, stats, item)]
+}
+
 interface ListingStat {
   ref: string
   domain: string
   value: number
+  /** The trade stat number the listing names for this line ("stat_681332047"), when it does. */
+  id?: string
+  /** A pseudo line: the trade site's own pseudo id ("pseudo.pseudo_total_life"). */
+  pseudoId?: string
 }
 
 const LISTS: Array<[keyof ListingItem, string]> = [
@@ -223,7 +350,10 @@ const LISTS: Array<[keyof ListingItem, string]> = [
   ['fracturedMods', 'fractured'],
   ['craftedMods', 'crafted'],
   ['explicitMods', 'explicit'],
-  ['utilityMods', 'explicit']
+  ['utilityMods', 'explicit'],
+  // PoE 2: what the socketed runes and soul cores give, searched by rune.* ids.
+  ['runeMods', 'rune'],
+  ['scourgeMods', 'scourge']
 ]
 
 const MOD_TYPES: Record<string, ModifierType> = {
@@ -231,12 +361,15 @@ const MOD_TYPES: Record<string, ModifierType> = {
   enchant: ModifierType.Enchant,
   fractured: ModifierType.Fractured,
   crafted: ModifierType.Crafted,
-  explicit: ModifierType.Explicit
+  explicit: ModifierType.Explicit,
+  scourge: ModifierType.Scourge,
+  rune: 'rune' as ModifierType
 }
 
-function parseStatLines (text: string, domain: string, category: ItemCategory | undefined, out: ListingStat[]) {
+function parseStatLines (text: string, domain: string, category: ItemCategory | undefined, out: ListingStat[], hash?: string) {
   const type = MOD_TYPES[domain] ?? ModifierType.Explicit
   const lines = linesToStatStrings(text.split('\n'), true)
+  const start = out.length
   let line = lines.next()
   while (!line.done) {
     const found = tryParseTranslation(line.value, type, category) ??
@@ -244,9 +377,26 @@ function parseStatLines (text: string, domain: string, category: ItemCategory | 
     if (found?.roll) out.push({ ref: found.stat.ref, domain, value: found.roll.value })
     line = lines.next(Boolean(found))
   }
+  // The listing's hash names one stat: only a line read as exactly one stat takes it.
+  if (hash && out.length === start + 1) out[start].id = statNumber(hash.replace(/^stat\./, ''))
 }
 
-// Each listing's mods only need parsing once, however often the table redraws.
+// A pseudo line ("+45% total to Fire Resistance"): its number, and which pseudo it is,
+// by the hash when sent, else by its wording with the numbers as #.
+function parsePseudoLine (mod: ListingMod, out: ListingStat[]) {
+  const text = modText(mod).trim()
+  const hash = typeof mod === 'string' ? undefined : mod.hash
+  const nums = text.match(/-?\d+(?:\.\d+)?/g)?.map(Number)
+  if (!nums?.length) return
+  // Signs aside: "-15% total" is the "+#% total" stat; PoE 2's refs have no "+".
+  const ref = text.replace(/[+-]?\d+(?:\.\d+)?/g, '#')
+  const pseudoId = hash?.startsWith('stat.pseudo.')
+    ? hash.slice('stat.'.length)
+    : [ref, ref.replace(/^#/, '+#')].map(r => pseudoStatByRef(r)?.trade.ids.pseudo?.[0]).find(Boolean)
+  if (!pseudoId) return
+  out.push({ ref, domain: 'pseudo', value: nums.reduce((a, b) => a + b, 0) / nums.length, pseudoId })
+}
+
 const parsed = new WeakMap<ListingItem, ListingStat[]>()
 
 function listingStats (item: ListingItem, category: ItemCategory | undefined): ListingStat[] {
@@ -259,9 +409,10 @@ function listingStats (item: ListingItem, category: ItemCategory | undefined): L
       // Only explicitMods mixes kinds. Elsewhere a mod's own domain can be a
       // mechanic like "eldritch", while its list says what the filters search.
       const domain = list === 'explicitMods' ? (modDomain(mod) || listDomain) : listDomain
-      if (text) parseStatLines(text, domain, category, stats)
+      if (text) parseStatLines(text, domain, category, stats, typeof mod === 'string' ? undefined : mod.hash)
     }
   }
+  for (const mod of item.pseudoMods ?? []) parsePseudoLine(mod, stats)
   parsed.set(item, stats)
   return stats
 }
@@ -270,14 +421,25 @@ function listingStats (item: ListingItem, category: ItemCategory | undefined): L
 export function listingExplicitStats (item: ListingItem | undefined, category: ItemCategory | undefined): Array<{ ref: string, value: number }> {
   if (!item) return []
   return listingStats(item, category)
-    .filter(stat => !['implicit', 'enchant'].includes(stat.domain))
+    .filter(stat => !['implicit', 'enchant', 'rune', 'pseudo', 'scourge'].includes(stat.domain))
     .map(({ ref, value }) => ({ ref, value }))
 }
 
 /** A fractured mod still counts as an explicit one on the trade site. */
 function domainMatches (domains: string[], domain: string): boolean {
+  // The trade site's pseudo lines are only read by their pseudo id.
+  if (domain === 'pseudo') return false
   if (domains.includes(domain)) return true
-  return domains.includes('explicit') && !['implicit', 'enchant', 'crafted'].includes(domain)
+  // A pseudo counts the mod wherever it is on the item.
+  if (domains.includes('pseudo')) return true
+  return domains.includes('explicit') && !['implicit', 'enchant', 'crafted', 'rune', 'scourge'].includes(domain)
+}
+
+// The listing's line is the searched stat: by its stat number when the listing names it, else by its wording.
+function modMatches (stat: ListingStat, source: Extract<ColumnSource, { kind: 'mod' }>): boolean {
+  if (!domainMatches(source.domains, stat.domain)) return false
+  if (stat.id && source.ids.length) return source.ids.includes(stat.id)
+  return source.refs.includes(stat.ref)
 }
 
 function sum (values: number[]): number | null {
@@ -290,6 +452,11 @@ export function listingStatValue (item: ListingItem | undefined, column: StatCol
   const { source } = column
   if (source.kind === 'property') return source.read(item) ?? null
   const stats = listingStats(item, category)
+  // The trade site's own total, when the search asked for it.
+  if (source.pseudoId) {
+    const own = stats.find(stat => stat.pseudoId === source.pseudoId)
+    if (own) return source.negated ? -own.value : own.value
+  }
   // A swap pick: the search wants any one element at the roll, so show the best one, not a sum.
   if (source.kind === 'mod' && source.labels) {
     const best = bestPicked(stats, source)
@@ -297,11 +464,11 @@ export function listingStatValue (item: ListingItem | undefined, column: StatCol
   }
   const total = source.kind === 'total'
     ? sum(stats.flatMap(stat => {
-        const info = source.stats.find(s => ruleStatMatches(s.ref, stat.ref))
+        const info = stat.domain === 'pseudo' ? undefined : source.stats.find(s => ruleStatMatches(s.ref, stat.ref))
         return info ? [stat.value * (info.multiplier ?? 1)] : []
       }))
     : sum(stats
-        .filter(stat => source.refs.includes(stat.ref) && domainMatches(source.domains, stat.domain))
+        .filter(stat => modMatches(stat, source))
         .map(stat => stat.value))
   // A "reduced" filter shows its number as positive, so the listing's must match.
   return (total != null && source.negated) ? -total : total
@@ -340,7 +507,7 @@ export interface StatTone {
 export const STAT_FULL_AT = 0.05
 
 export function statTone (value: number | null, column: StatColumn): StatTone | null {
-  if (value == null) return null
+  if (value == null || column.yours == null) return null
   // The filter's own rounding, or the same mods on a listing could look different.
   // `yours` went through it already, and a second pass can change the number.
   const diff = roundRoll(value, column.dp) - column.yours
