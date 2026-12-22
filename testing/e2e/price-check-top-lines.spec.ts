@@ -29,27 +29,37 @@ async function noPriceRow (panel: Locator) {
 // A number chip, by its label: its box holds the value. The boxes stack at the right of both lines (Guy's pick C, 22 Dec).
 const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles').getByLabel(label, { exact: true })
 
-// Three slim boxes in one column, right of the name and switches, inside the height of those two
+// Slim boxes in one column, right of the name and switches, inside the height of those two
 // lines: no third row (Guy: "3 high, filling the two row height").
-async function numbersBesideLines (panel: Locator) {
-  const { title, boxes, lines } = await panel.locator('.filter-name').evaluate(head => {
+async function numbersBesideLines (panel: Locator, count: number) {
+  const { title, boxes, colours, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
       title: rect(head.querySelector('.filter-name-title')!),
-      boxes: [...head.querySelectorAll('.filter-name-tiles > *')].map(rect),
+      boxes: [...head.querySelectorAll('.filter-name-tiles > :not(.filter-name-scol)')].map(rect),
+      colours: [...head.querySelectorAll('.filter-name-tiles > .filter-name-scol')].map(rect),
       lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
     }
   })
-  expect(boxes).toHaveLength(3)
+  expect(boxes).toHaveLength(count)
   for (const [i, b] of boxes.entries()) {
     expect(Math.abs(b.x - boxes[0].x)).toBeLessThan(1)
     if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
     for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
   }
+  // The colour tiles, when out, sit two by two between the lines and the column.
+  for (const c of colours) {
+    expect(c.right).toBeLessThanOrEqual(boxes[0].x)
+    expect(c.x).toBeGreaterThanOrEqual(lines[1].right)
+  }
+  // The switches stay on one line, so the header is two rows high.
+  const tops = await panel.locator('.filter-name-chips').evaluate(el => [...el.children].map(c => { const r = c.getBoundingClientRect(); return r.y + r.height / 2 }))
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4)
   // They fit in the lines' own height: taller boxes would stretch the name's line.
   expect((lines[0].bottom - lines[0].y) - (title.bottom - title.y)).toBeLessThanOrEqual(2)
+  if (count < 3) return
   expect(Math.abs(boxes[0].y - lines[0].y)).toBeLessThanOrEqual(3)
-  expect(Math.abs(boxes[2].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
+  expect(Math.abs(boxes[count - 1].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
 }
 
 // Each group sits on its own line, in order, and a line holds only its own group.
@@ -79,10 +89,10 @@ for (const style of ['standard', 'poe'] as const) {
     await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
     await expect(num(panel, 'Links')).toHaveValue('6')
     await expect(num(panel, 'Quality')).toHaveValue('20')
-    await numbersBesideLines(panel)
-    // Facts: the dust, and what 6-link copies sell for over a plain one.
+    await numbersBesideLines(panel, 2)
+    // Facts: the dust; under both lines, what 6-link copies sell for over a plain one.
     await expect(facts).toContainText('30,350')
-    await expect(facts).toContainText(/6-link/i)
+    await expect(panel.locator('.filter-name-versions')).toContainText(/6-link/i)
     await noPriceRow(panel)
     await overlay.snap(`top lines poe1 ${style}`)
     expect(overlay.errors).toEqual([])
@@ -97,7 +107,7 @@ for (const style of ['standard', 'poe'] as const) {
     await expect(l2).toContainText('Crusader')
     await expect(num(panel, 'iLvl ≥')).toHaveValue('86')
     await expect(panel.locator('[data-links-tile]')).toBeVisible()
-    await numbersBesideLines(panel)
+    await numbersBesideLines(panel, 3)
     // No poe.ninja row for a rare and no search yet: the mark's place is empty, not a gap.
     await expect(panel.locator('.filter-name-ninja')).toBeHidden()
     await noPriceRow(panel)
@@ -121,6 +131,11 @@ for (const style of ['standard', 'poe'] as const) {
     const at = (await mark.boundingBox())!
     expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
     expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
+    // Clear of the league's name and of Craft, which keeps only its icon beside the mark.
+    const word = await panel.locator('[data-price-title-text]').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
+    const craft = (await panel.getByTestId('price-window-craft').boundingBox())!
+    expect(at.x).toBeGreaterThanOrEqual(craft.x + craft.width - 0.5)
+    expect(craft.x).toBeGreaterThanOrEqual(word - 8)
     // Icon only: poe.ninja's face, nothing else; the price is in the hover.
     await expect(mark).toHaveText('')
     await expect(mark.locator('[data-ninja-face]')).toBeVisible()

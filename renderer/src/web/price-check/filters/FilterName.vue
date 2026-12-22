@@ -47,8 +47,9 @@
           :filter="searchSub" :text="searchSub.name ?? searchSub.baseType!" />
         <!-- woke: a Valdo map's reward is on the Valdo strip (ValdoStrip.vue), not here too (Guy: "why twice?"). -->
         <template v-if="filters.influences">
-          <filter-btn-logical v-for="influence of filters.influences" :key="influence.value"
-            :filter="influence" :text="influence.value" :img="`/images/influence-${influence.value}.png`" />
+          <span v-for="influence of filters.influences" :key="influence.value" class="filter-name-influence" :title="influence.value">
+            <filter-btn-logical :filter="influence" :text="influence.value" :aria-label="influence.value" :img="`/images/influence-${influence.value}.png`" />
+          </span>
         </template>
         <!-- woke: gear steps its rarity: Any, Normal (white bases), Magic (bases to craft or recombine), Rare. -->
         <rarity-chip v-if="filters.rarity && rarityChip" :rarity="filters.rarity" :filters="filters" :item="item" :stats="stats" />
@@ -121,6 +122,8 @@
       <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
+    <!-- woke: a unique's versions need the window's whole width, so they sit under both lines and the numbers. -->
+    <div class="filter-name-versions"><slot name="versions" /></div>
   </div>
 </template>
 
@@ -438,6 +441,10 @@ export default defineComponent({
   min-width: 0;
 }
 .filter-name-facts:empty { display: none; }
+.filter-name-versions { min-width: 0; }
+.filter-name-versions:not(:has(> *)) { display: none; }
+/* With the colour tiles out, the influences keep only their icon, so the switches stay on one line. */
+.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button > span { display: none; }
 .filter-name-title {
   display: flex;
   flex: 0 1 auto;
@@ -617,9 +624,9 @@ export default defineComponent({
   font-size: calc(12px * var(--w-text-scale, 1));
   line-height: 1;
 }
-/* poe.ninja's mark in the title bar: the bar's button padding would squash it. Over the
-   centred league name, so a long one never takes its clicks. */
-[data-pc-title-ninja] { position: relative; }
+/* poe.ninja's mark in the title bar: the bar's button padding would squash it. Craft drops
+   its word beside it, so the two stay clear of the centred league name. */
+#price-window [data-price-title]:has([data-pc-title-ninja] button) [data-craft-word] { display: none; }
 #price-window [data-pc-title-ninja] button {
   width: calc(20px * var(--w-text-scale, 1));
   height: calc(20px * var(--w-text-scale, 1));

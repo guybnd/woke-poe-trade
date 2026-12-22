@@ -42,8 +42,10 @@
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
       <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
            copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <woke-unique-premiums v-if="item.rarity === 'Unique'" :item="item" :league="itemFilters.trade.league" :searched="searched"
-        :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
+      <template v-if="item.rarity === 'Unique'" #versions>
+        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
+          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
+      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
