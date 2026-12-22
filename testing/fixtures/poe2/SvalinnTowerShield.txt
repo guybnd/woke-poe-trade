@@ -1,0 +1,22 @@
+Item Class: Tower Shields
+Rarity: Unique
+Svalinn
+Crucible Tower Shield
+--------
+Quality: +20% (augmented)
+Block chance: 26%
+Armour: 596 (augmented)
+--------
+Requires: Level 70, 121 Str
+--------
+Sockets: S S
+--------
+Item Level: 81
+--------
++63 to maximum Runic Ward
+243% increased Armour
+You take 7% of damage from Blocked Hits
+--------
+Corrupted
+--------
+Grants Skill: Level 18 Cast on Block

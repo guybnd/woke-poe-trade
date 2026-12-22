@@ -5721,6 +5721,102 @@
    }
   ]
  },
+ "RareBlazonCrestShield.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Blazon Crest Shield",
+   "refName": "Blazon Crest Shield",
+   "tradeTag": null
+  },
+  "category": "Shield",
+  "rarity": "Rare",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "armour.shield"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "ar": {
+         "min": 144
+        },
+        "es": {
+         "min": 48
+        },
+        "block": {
+         "min": 25
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "RareBuckler.txt": {
   "item": {
    "namespace": "ITEM",
@@ -6697,6 +6793,102 @@
        "filters": {
         "es": {
          "min": 185
+        }
+       }
+      }
+     }
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "RareGoldenTarge.txt": {
+  "item": {
+   "namespace": "ITEM",
+   "name": "Golden Targe",
+   "refName": "Golden Targe",
+   "tradeTag": null
+  },
+  "category": "Shield",
+  "rarity": "Rare",
+  "itemLevel": 80,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_prefix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      },
+      {
+       "type": "and",
+       "disabled": false,
+       "filters": [
+        {
+         "id": "pseudo.pseudo_number_of_empty_suffix_mods",
+         "value": {
+          "min": 1
+         },
+         "disabled": false
+        }
+       ]
+      }
+     ],
+     "filters": {
+      "type_filters": {
+       "filters": {
+        "rarity": {
+         "option": "nonunique"
+        },
+        "category": {
+         "option": "armour.shield"
+        }
+       }
+      },
+      "misc_filters": {
+       "filters": {
+        "corrupted": {
+         "option": "false"
+        },
+        "fractured_item": {
+         "option": "false"
+        },
+        "mirrored": {
+         "option": "false"
+        }
+       }
+      },
+      "equipment_filters": {
+       "filters": {
+        "ar": {
+         "min": 144
+        },
+        "ev": {
+         "min": 132
+        },
+        "block": {
+         "min": 25
         }
        }
       }
@@ -10752,6 +10944,48 @@
      },
      "name": "Stone of Lazhwar",
      "type": "Lapis Amulet"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
+ "SvalinnTowerShield.txt": {
+  "item": {
+   "namespace": "UNIQUE",
+   "name": "Svalinn",
+   "refName": "Svalinn",
+   "tradeTag": null
+  },
+  "category": "Shield",
+  "rarity": "Unique",
+  "itemLevel": 81,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "equipment_filters": {
+       "filters": {
+        "ar": {},
+        "block": {}
+       }
+      }
+     },
+     "name": "Svalinn",
+     "type": "Crucible Tower Shield"
     },
     "sort": {
      "price": "asc"

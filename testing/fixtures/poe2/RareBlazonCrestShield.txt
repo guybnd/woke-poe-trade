@@ -1,0 +1,18 @@
+Item Class: Shields
+Rarity: Rare
+Soul Bastion
+Blazon Crest Shield
+--------
+Block chance: 25%
+Armour: 120
+Energy Shield: 40
+--------
+Requires: Level 60, 50 Str, 50 Int
+--------
+Sockets: S S
+--------
+Item Level: 80
+--------
++80 to maximum Life
+--------
+Grants Skill: Raise Shield

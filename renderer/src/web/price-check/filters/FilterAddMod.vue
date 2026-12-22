@@ -36,7 +36,7 @@
             <i :class="mod.disabled ? 'far fa-square' : 'fas fa-check-square'" />
           </button>
           <span class="w-add-kind" :title="kindTitle(mod.kind)">{{ kindLabel(mod.kind) }}</span>
-          <span class="w-add-text" :class="`w-poe-k-${mod.kind}`" :title="mod.kind === 'rune' ? augmentTip(mod.statRef, category, g.type === 'not') : undefined">{{ mod.statRef }}</span>
+          <span class="w-add-text" :class="`w-poe-k-${mod.kind}`" :title="mod.kind === 'rune' ? augmentTip(mod.statRef, item ?? category, g.type === 'not') : undefined">{{ mod.statRef }}</span>
           <template v-if="isWeighted(g.type)">
             <span class="w-add-times">×</span>
             <input class="w-roll-input w-add-num w-add-weight" type="number" placeholder="1" aria-label="Weight"
@@ -52,13 +52,13 @@
         <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
           Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="groups.length > 1" :map="map" :category="category"
+        <AddModSearch v-if="groups.length > 1" :map="map" :category="category" :item="item"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
     <div class="w-add-main">
       <!-- With several groups each has its own add line (the first too), so this one goes. -->
-      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" :category="category" @add="add($event, groups[0])" />
+      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" :category="category" :item="item" @add="add($event, groups[0])" />
       <button type="button" class="w-add-newgroup" data-add-group
         title="Another group, like the trade site's: Not, Count, Weighted sum…"
         @click="newGroup">+ group</button>
@@ -72,13 +72,14 @@ import { STAT_BY_REF_V2 } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, ItemFilters } from './interfaces'
 import { ADD_KINDS, AddHit, addedModFrom } from '@/web/woke/price-insight/add-mod-search'
-import { augmentTip } from '@/web/woke/price-insight/augment-runes'
+import { augmentTip, type AugmentItem } from '@/web/woke/price-insight/augment-runes'
 import { GROUP_TYPES, addGroup, addedGroupsOf, addedShown, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
 import { hostRequest } from '@/web/woke/shared/host'
 import AddModSearch from './AddModSearch.vue'
 
 // category: the item's, to pick a stat's local or global version.
-const props = defineProps<{ filters: ItemFilters, map?: boolean, category?: ItemCategory }>()
+// item: its base too, so Augment lines fit a shield's kind (targe, tower, crest).
+const props = defineProps<{ filters: ItemFilters, map?: boolean, category?: ItemCategory, item?: AugmentItem }>()
 
 const root = shallowRef<HTMLElement>()
 const mods = computed(() => props.filters.addedMods ?? [])

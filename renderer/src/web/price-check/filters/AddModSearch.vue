@@ -35,11 +35,13 @@ import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import { STATS_ITERATOR, isPoe2Data } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { ADD_KINDS, MAP_ADD_KINDS, AddFilter, AddHit, kindCounts, searchAddIndex, sharedAddIndex } from '@/web/woke/price-insight/add-mod-search'
-import { runeLines } from '@/web/woke/price-insight/augment-runes'
+import { augmentIdsOffItem, runeLines, type AugmentItem } from '@/web/woke/price-insight/augment-runes'
 
 // All first and by default (Guy's call): every match, its kind on the line.
-// category: the item's, so a rune's name finds the line it gives on this gear.
-const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string, category?: ItemCategory }>(), {
+// category: the item's, so a rune's name finds the line it gives on this gear;
+// item: its base too, for a shield's kind. Augment lines no rune gives on this
+// gear are left out; lines no known rune gives anywhere stay.
+const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string, category?: ItemCategory, item?: AugmentItem }>(), {
   placeholder: 'Add a mod to search for…'
 })
 const emit = defineEmits<{ add: [hit: AddHit] }>()
@@ -62,10 +64,12 @@ const sel = ref(0)
 
 const open = computed(() => focused.value && query.value.trim() !== '')
 // Read on the first keystroke; none on a map or in PoE 1.
-const runes = computed(() => (open.value && !props.map && isPoe2Data()) ? runeLines(props.category) : [])
-const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value))
+const poe2Gear = computed(() => open.value && !props.map && isPoe2Data())
+const runes = computed(() => poe2Gear.value ? runeLines(props.item ?? props.category) : [])
+const off = computed(() => poe2Gear.value ? augmentIdsOffItem(props.item ?? props.category) : undefined)
+const counts = computed(() => kindCounts(open.value ? getIndex() : [], query.value, runes.value, off.value))
 const kind = computed<AddFilter>(() => counts.value[wanted.value] ? wanted.value : 'all')
-const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value) : [])
+const results = computed(() => open.value ? searchAddIndex(getIndex(), query.value, kind.value, 12, runes.value, off.value) : [])
 watch([query, kind], () => { sel.value = 0 })
 
 function kindOf (k: AddFilter) {
