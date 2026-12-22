@@ -5,13 +5,17 @@
     <div style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
       :style="{ background: overlayBackground }"
       @click="handleBackgroundClick"></div>
+    <!-- woke: a window fades shut in --w-dur-out instead of popping (pick B, 22 Dec). Opening
+         keeps each panel's own rise (.w-enter), which replays when it shows again. -->
     <template v-for="widget of widgets" :key="widget.wmId">
-      <component
-        v-show="isVisible(widget.wmId)"
-        :config="widget"
-        :id="`widget-${widget.wmId}`"
-        :data-wm-type="widget.wmType"
-        :is="registry.getWidgetComponent(widget.wmType)" />
+      <Transition name="w-close">
+        <component
+          v-show="isVisible(widget.wmId)"
+          :config="widget"
+          :id="`widget-${widget.wmId}`"
+          :data-wm-type="widget.wmType"
+          :is="registry.getWidgetComponent(widget.wmType)" />
+      </Transition>
     </template>
     <pre v-if="showLogs"
       class="widget-default-style p-4 mx-auto mt-6 overflow-hidden"
