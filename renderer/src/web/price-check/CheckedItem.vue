@@ -424,21 +424,20 @@ export default defineComponent({
     // item's error box instead (PriceCheckWindow's @build-error).
     const buildFailed = shallowRef(false)
 
-    // woke: a rolled unique priced by name opens unidentified; unticking its
-    // Unidentified chip swaps in an identified copy with its mods and picker,
-    // ticking it swaps back (price-insight/rolled-unique-swap.ts).
+    // woke: a rolled unique priced by name opens unidentified; a click on its
+    // Unidentified chip (FilterName) swaps in an identified copy with its mods
+    // and picker, another swaps back (price-insight/rolled-unique-swap.ts).
+    // Only the click: other code sets the chip too (a premium chip's variant).
     const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
     let swapHold = false
-    watch(() => {
-      const filters = presets.value?.presets.find(p => p.id === presets.value.active)?.filters
-      return [filters, filters?.unidentified?.disabled] as const
-    }, ([filters, off], before) => {
-      // Only the chip's own change: a new item brings new filters.
-      if (!before || filters !== before[0] || off === before[1] || !replaceItem) return
+    provide('price-check-unid-clicked', () => {
       const item = props.item
-      if (rolledSwap(item) !== (off ? 'identify' : 'unidentify')) return
+      const unid = itemFilters.value.unidentified
+      if (!unid || !replaceItem || rolledSwap(item) !== (unid.disabled ? 'identify' : 'unidentify')) return
+      const off = unid.disabled
       swapRolledUnique(item).then(other => {
-        if (!other || props.item !== item) return
+        // Moved on, or clicked back before the mods loaded.
+        if (!other || props.item !== item || itemFilters.value.unidentified?.disabled !== off) return
         swapHold = true
         replaceItem(other)
       }).catch(() => {})
@@ -478,6 +477,9 @@ export default defineComponent({
       // The fake-game test of the guard above (price-check-rows-error.spec.ts) sets this.
       if (localStorage.getItem('woke-test-break-rows') === '1') throw new Error('rows broken on purpose (test)')
       cancelSearchHover()
+      // Read once: a build that throws below mustn't hold a later item's search.
+      const held = swapHold
+      swapHold = false
       searched.value = null
       const prevCurrency = (presets.value != null) ? itemFilters.value.trade.currency : null
 
@@ -531,10 +533,7 @@ export default defineComponent({
 
       // woke: the other copy of a rolled unique, from its Unidentified chip:
       // you pick its mods first, so no search spent on the swap.
-      if (swapHold) {
-        swapHold = false
-        doSearch.value = false
-      }
+      if (held) doSearch.value = false
 
       tradeAPI.value = apiToSatisfySearch(props.item, itemStats.value, itemFilters.value)
 

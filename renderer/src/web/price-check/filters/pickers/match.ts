@@ -10,13 +10,14 @@ import type { PickOption } from './options'
 export interface PickMatch { option: PickOption, line?: string }
 
 export function matchOptions (options: readonly PickOption[], query: string): PickMatch[] {
-  const words = wordsOf(normText(query))
+  // A query of only symbols ("%") matches names as typed.
+  const words = wordsOf(normText(query)).length ? wordsOf(normText(query)) : query.toLowerCase().split(/\s+/).filter(Boolean)
   const byName: PickMatch[] = []
   const byLine: PickMatch[] = []
   const modWords = modQueryWords(query)
   for (const option of options) {
-    const name = normText(option.label)
-    const group = option.group ? normText(option.group) : ''
+    const name = `${normText(option.label)} ${option.label.toLowerCase()}`
+    const group = option.group ? `${normText(option.group)} ${option.group.toLowerCase()}` : ''
     if (words.every(w => name.includes(w) || group.includes(w))) {
       byName.push({ option })
       continue

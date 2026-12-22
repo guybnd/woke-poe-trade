@@ -53,11 +53,13 @@
           <div v-if="!list" :class="$style.loading">Loading the list…</div>
           <div v-else-if="!matches.length" :class="$style.loading">Nothing matches "{{ query }}".</div>
           <template v-for="({ option: o, line }, i) of matches" :key="o.key">
-            <div v-if="i === 0 || o.group !== matches[i - 1].option.group" v-show="o.group" :class="[$style.menuHead, { [$style.sigilHead]: desecrated }]">{{ o.group }}</div>
+            <!-- Name matches under their groups; effect matches after, under one head, each with its group in its line. -->
+            <div v-if="line ? i === 0 || !matches[i - 1].line : i === 0 || o.group !== matches[i - 1].option.group" v-show="line || o.group"
+              :class="[$style.menuHead, { [$style.sigilHead]: desecrated && !line }]">{{ line ? 'By what it does' : o.group }}</div>
             <button type="button" role="option" :aria-selected="i === active" :data-pick-option="o.key"
               :class="[$style.option, { [$style.active]: i === active }]"
               v-mod-tip="tipOf(o)" v-item-tip="gemTip(o)" :data-no-item-tip="o.gem ? undefined : 'a mod or notable, not an item: its lines show on hover'"
-              @mousedown.prevent="add(o.key)"><PickIcon :option="o" /><span :class="$style.optionText"><span :class="{ [$style.desecrated]: desecrated }">{{ o.label.replace(/\n/g, ' · ') }}</span><span v-if="line" :class="$style.why" data-pick-why>{{ line }}</span></span></button>
+              @mousedown.prevent="add(o.key)"><PickIcon :option="o" /><span :class="$style.optionText"><span :class="{ [$style.desecrated]: desecrated }">{{ o.label.replace(/\n/g, ' · ') }}</span><span v-if="line" :class="$style.why" data-pick-why>{{ o.group ? `${o.group} · ${line}` : line }}</span></span></button>
           </template>
           <div v-if="more" :class="$style.loading">{{ more }} more: type to narrow.</div>
         </div>
