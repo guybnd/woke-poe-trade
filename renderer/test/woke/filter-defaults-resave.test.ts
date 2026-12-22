@@ -233,6 +233,30 @@ function cases () {
     await settled()
     expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
   })
+
+  it('writes once you undo your unsaved changes', async () => {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    first.edit(pickEdit(first))
+    await settled()
+    expect(first.dirty.value).toBe(true)
+    // An update lands while the change is unsaved: nothing written yet.
+    config.savedDefaultsSig = 'older-version'
+    const writes = host.writes.length
+    await first.load()
+    await settled()
+    expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
+    first.undoStep()
+    await settled()
+    expect(first.dirty.value).toBe(false)
+    expect(host.writes.slice(writes).filter(w => w.name === OUTPUT).length).toBe(1)
+    expect(config.savedDefaultsSig).not.toBe('older-version')
+  })
 }
 
 describe('new shipped defaults reach the file by themselves: PoE 1', () => {
