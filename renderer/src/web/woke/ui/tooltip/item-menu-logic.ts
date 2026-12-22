@@ -9,6 +9,7 @@ import { ItemCategory } from '@/parser/meta'
 import { parseClipboard } from '@/parser/Parser'
 import { unlink } from './tip-content'
 import type { TipKind, TipUnique } from './tip-content'
+import type { Poe2UniqueInfo } from '@/assets/data/poe2/wiki'
 import { VARIABLE_ITEMS, uniqueBaseOf } from '../../shared/unid-prices'
 import { dataUniqueName, isFoulborn } from '../../shared/item-identity'
 
@@ -125,8 +126,8 @@ export function virtualUnique (info: BaseType, mods?: UniqueModLines | null): Pa
 
 function virtualUniqueItem (info: BaseType, mods?: UniqueModLines | null): ParsedItem {
   const uniqueBase = info.unique ? ITEM_BY_REF('ITEM', info.unique.base)?.[0] : undefined
-  // A rolled unique (Watcher's Eye, Forbidden Flame...) is priced as it drops:
-  // unidentified, with no mods. The price check's Unidentified chip turns it off.
+  // A rolled unique (Watcher's Eye, Forbidden Flame, Mageblood...) is priced as
+  // it drops: unidentified, with no mods. The price check's Unidentified chip turns it off.
   if (VARIABLE_ITEMS.has(info.refName)) {
     return createVirtualItem({ rarity: ItemRarity.Unique, info, uniqueBase, category: uniqueBase?.craftable?.category, isUnidentified: true })
   }
@@ -148,10 +149,23 @@ function parseUniqueMods (info: BaseType, uniqueBase: BaseType, mods: UniqueModL
     implicits: mods.implicits.filter(plainRange),
     explicits: mods.explicits.filter(plainRange)
   }
-  const first = read(lines)
   // One mod per line, in order, as the text was written.
-  const all = [...lines.implicits, ...lines.explicits]
-  if (!first || first.newMods.length !== all.length) return null
+  const readsWhole = (r: ParsedItem | null, l: UniqueModLines): r is ParsedItem =>
+    r != null && r.newMods.length === l.implicits.length + l.explicits.length
+  let first = read(lines)
+  if (!readsWhole(first, lines)) {
+    // A line the parser can't read (the data's wording, a hidden or random
+    // line) stays out; the others still become rows.
+    const alone = (implicit: boolean) => (line: string) => {
+      const one = { ...lines, implicits: implicit ? [line] : [], explicits: implicit ? [] : [line] }
+      return readsWhole(read(one), one)
+    }
+    const readable = { ...lines, implicits: lines.implicits.filter(alone(true)), explicits: lines.explicits.filter(alone(false)) }
+    if (!readable.implicits.length && !readable.explicits.length) return null
+    first = read(readable)
+    if (!readsWhole(first, readable)) return null
+    Object.assign(lines, readable)
+  }
   // A stat on more than one line is a choice the data lists in full (1 or 2
   // abyssal sockets, increased or reduced): the item has one of them, so the
   // sum would be wrong. A stat that isn't a roll (a jewel's seed) has no
@@ -201,6 +215,25 @@ export function uniqueModLines (tip: TipUnique | undefined, variant?: string): U
   const implicits = common(r => r.i).length > MOST_IMPLICITS ? [] : common(r => r.i)
   const explicits = common(r => r.e).length > MOST_EXPLICITS ? [] : common(r => r.e)
   return implicits.length || explicits.length ? { base: tip.b, implicits, explicits } : null
+}
+
+// A PoE 2 unique's mods from data/poe2/uniques.json, for the item data's base
+// `base` (Grand Spectrum's Ruby, Emerald and Sapphire each have their own).
+// A random line ("<Random Mage's Legacy modifier>") and a hidden one are not
+// on the item's copy: they stay out.
+export function poe2UniqueModLines (u: Poe2UniqueInfo | undefined, base: string | undefined): UniqueModLines | null {
+  if (!u) return null
+  const versions = [u, ...(u.variants ?? [])]
+  // The wiki can name a base the item data has since renamed: one version only.
+  const onBase = versions.length === 1 && base ? [{ ...u, base }] : versions.filter(v => v.base === base)
+  if (!onBase.length || !base) return null
+  // Versions on one base (Guiding Palm's Cold, Fire and Lightning): only the
+  // lines every one has, so none is claimed that the item may not have.
+  const keep = (pick: (v: typeof onBase[number]) => string[] | undefined) =>
+    (pick(onBase[0]) ?? []).filter(l => !/[<>]|\(Hidden\)/.test(l) && onBase.every(v => pick(v)?.includes(l)))
+  const implicits = keep(v => v.implicit)
+  const explicits = keep(v => v.explicit)
+  return implicits.length || explicits.length ? { base, implicits, explicits } : null
 }
 
 // A range "(75-100)" as the game's advanced copy writes a roll: "75(75-100)".
