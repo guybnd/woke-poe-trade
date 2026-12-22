@@ -51,7 +51,7 @@
         <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
           :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
           :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
-          :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : t('trade_result.item_level')" /></span>
+          :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
         <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
           :filter="filters.stackSize" :name="t('item.stock')" />
         <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"

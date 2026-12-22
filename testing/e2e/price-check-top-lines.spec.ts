@@ -78,7 +78,7 @@ for (const style of ['standard', 'poe'] as const) {
     const { l1, l2 } = await linesInOrder(panel)
     await expect(l1).toContainText('Body Armour')
     await expect(l2).toContainText('Crusader')
-    await expect(num(l1, 'iLvl')).toHaveValue('86')
+    await expect(num(l1, 'iLvl ≥')).toHaveValue('86')
     await expect(l1.locator('[data-links-tile]')).toBeVisible()
     // No poe.ninja row for a rare and no search yet: the mark's place is empty, not a gap.
     await expect(l1.locator('.filter-name-ninja')).toBeHidden()

@@ -46,6 +46,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
     await expect(chip.locator('input')).toHaveValue(ilvl)
     await expect(label).toHaveAttribute('aria-pressed', 'false')
+    // Each side says which way it filters: item level at least, requirement at most.
+    await expect(label).toContainText('≥')
     await expect(chip).toHaveAttribute('title', /Click the label: off, item level, level requirement, off/)
 
     // First click: item level on, as before.
