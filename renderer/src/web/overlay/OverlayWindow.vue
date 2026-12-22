@@ -330,7 +330,19 @@ export default defineComponent({
       return AppConfig().overlayBackground
     })
 
-    const backdropOn = computed(() => overlayBackground.value != null && backdropPercent(overlayBackground.value) > 0)
+    const backdropWanted = computed(() => overlayBackground.value != null && backdropPercent(overlayBackground.value) > 0)
+    // On: two frames later, so the fade starts after the frame that draws the
+    // opening window (a heavy one without the GPU would swallow the whole fade).
+    // Off: at once, the game already has its clicks back.
+    const backdropOn = shallowRef(false)
+    let backdropFrame = 0
+    watch(backdropWanted, (on) => {
+      cancelAnimationFrame(backdropFrame)
+      if (!on) { backdropOn.value = false; return }
+      backdropFrame = requestAnimationFrame(() => {
+        backdropFrame = requestAnimationFrame(() => { backdropOn.value = backdropWanted.value })
+      })
+    }, { immediate: true })
     // Keeps the last look while it fades out, after the colour is already gone.
     const backdropLook = shallowRef('none')
     watch(overlayBackground, (c) => { if (c != null) backdropLook.value = backdropPaint(c) }, { immediate: true })
