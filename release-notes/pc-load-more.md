@@ -1,0 +1,1 @@
+- Price check (PoE 1 and PoE 2): a Load more row under the last listing loads the next 20 of the same search on a click. Once the cheapest 100 the trade site hands back are in, it says so and offers Pricier. If the trade site asks for a wait, the button counts it down. The sticky Yours row is solid again: listings no longer show through it.
