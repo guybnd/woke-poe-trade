@@ -318,6 +318,49 @@ All Mage's Legacies have 25(25-50)% increased effect per duplicate Mage's Legacy
 Rivers of power coursed through their veins.
 Now, that power is yours, for good or ill.`
 
+// A PoE 2 unique focus with no sockets: its Sockets box at 0 (fixture poe2/UniqueItem.txt).
+const NO_SOCKETS_POE2 = `Item Class: Foci
+Rarity: Unique
+The Eternal Spark
+Crystal Focus
+--------
+Energy Shield: 44 (augmented)
+--------
+Requires: Level 26, 43 (augmented) Int
+--------
+Item Level: 81
+--------
+{ Unique Modifier — Defences }
+56(50-70)% increased Energy Shield
+{ Unique Modifier — Mana }
+40% increased Mana Regeneration Rate while stationary
+{ Unique Modifier — Elemental, Lightning, Resistance }
++26(20-30)% to Lightning Resistance
+{ Unique Modifier — Elemental, Lightning, Resistance }
++5% to Maximum Lightning Resistance
+{ Unique Modifier — Mana }
+40% increased Mana Regeneration Rate`
+
+// A PoE 1 4-link helmet: its Links box at 4, off (fixture items/unique-hale-negator.txt).
+const FOUR_LINK_HELMET = `Item Class: Helmets
+Rarity: Unique
+Hale Negator
+Mind Cage
+--------
+Energy Shield: 152
+--------
+Requirements:
+Level: 65
+Int: 138
+--------
+Sockets: B-B-B-B 
+--------
+Item Level: 84
+--------
+Has 2 Abyssal Sockets
+--------
++1 to Maximum Power Charges`
+
 const MAGIC_RING_POE2 = `Item Class: Rings
 Rarity: Magic
 Robust Topaz Ring of Expertise
@@ -486,6 +529,9 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   // PoE 2: a bow with its prefixes full and two suffixes open.
   'price-check-affix-sides-poe2': { check: { name: 'Rider Bow', rarity: 'rare', base: 'Rider Bow', text: RARE_BOW_POE2 }, spot: 'empty-chip' },
   // PoE 2: its sockets and rune as chips beside the armour number.
+  // An item with no sockets: the Sockets box (PoE 2), and a 4-link's Links box (PoE 1).
+  'price-check-socket-box-poe2': { check: { name: 'The Eternal Spark', rarity: 'unique', base: 'Crystal Focus', text: NO_SOCKETS_POE2 }, spot: 'socket-box' },
+  'price-check-links-box': { check: { name: 'Hale Negator', rarity: 'unique', base: 'Mind Cage', text: FOUR_LINK_HELMET }, spot: 'links-box' },
   'price-check-item-chips-poe2': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },
   // The same armour: its Greater Iron Rune chip, which right-click Exclude it leaves out.
   'price-check-augment-lines': { check: { name: 'Soldier Cuirass', rarity: 'rare', base: 'Soldier Cuirass', text: RUNE_ARMOUR_POE2 }, spot: 'item-chips' },

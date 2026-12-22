@@ -32,6 +32,9 @@ import { FilterTag, type FilterOrGroup, type FilterPreset, type InternalTradeId,
 import type { Poe2PriceRows, PresetOptions } from '../poe2-hooks'
 import type { TradeRequest } from '../../trade/pathofexile-trade'
 import { magebloodRequest, useMagebloodLookup } from './mageblood'
+import { takesRuneSockets, usualRuneSockets } from '../socket-box'
+
+export { usualRuneSockets }
 
 // trade2's stat groups our ModifierType has no name for.
 const SKILL = 'skill' as ModifierType
@@ -131,9 +134,12 @@ function topRows (item: ParsedItem, opts: PresetOptions, base: boolean): StatFil
   const ctx = ctxOf(item, opts)
   const rows: StatFilter[] = []
   if (item.spirit && !base) rows.push(spiritRow(item, ctx))
-  if (item.runeSockets) {
-    const extra = item.runeSockets > usualRuneSockets(item)
-    const f = numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', item.runeSockets, extra, TIPS.runeSockets)
+  // Gear with no sockets gets the row too, at 0 and off, so a search can ask
+  // for sockets the item hasn't got (Guy's pick A, 22 Dec): the Sockets box.
+  if (item.runeSockets || takesRuneSockets(item)) {
+    const n = item.runeSockets ?? 0
+    const extra = n > usualRuneSockets(item)
+    const f = numberRow(ctx, 'Augmentable Sockets: #', 'item.rune_sockets', n, extra, TIPS.runeSockets)
     if (extra) f.tip = TIPS.extraSockets(usualRuneSockets(item))
     rows.push(f)
   }
@@ -163,17 +169,6 @@ function markOrigins (stats: FilterOrGroup[]) {
       if (origin && f.sources.every(s => s.modifier.info.origin === origin)) f.origin = origin
     }
   }
-}
-
-// What a base can have without corruption: two on two-handed weapons and body
-// armour, one on the rest. A corrupted extra socket goes past it.
-const TWO_SOCKET_CLASSES = new Set<ItemCategory | undefined>([
-  ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword,
-  ItemCategory.Staff, ItemCategory.Warstaff, ItemCategory.Talisman, ItemCategory.Bow, ItemCategory.Crossbow,
-  ItemCategory.BodyArmour
-])
-export function usualRuneSockets (item: ParsedItem): number {
-  return TWO_SOCKET_CLASSES.has(item.category) ? 2 : 1
 }
 
 // A unique whose granted skill has a level: its level comes from item level.

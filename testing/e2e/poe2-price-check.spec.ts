@@ -163,13 +163,16 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
 })
 
 // PoE 2's own rows (Augmentable Sockets, Spirit, Gem Sockets) have no app string:
-// the row reads its own words, never the raw key "ITEM.RUNE_SOCKETS" (Guy, Dec 3).
-test('rows: a PoE 2 bow with three augment sockets reads "Augmentable Sockets", not its raw key', async ({ overlay }) => {
+// they read their own words, never the raw key "ITEM.RUNE_SOCKETS" (Guy, Dec 3).
+// Augmentable sockets are the Sockets box by iLvl (Guy's pick A, 22 Dec).
+test('rows: a PoE 2 bow with three augment sockets shows a Sockets box, not its raw key', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('BowThreeAugments'))
   const panel = overlay.widget('price-check')
-  await expect(panel).toContainText('Augmentable Sockets', SLOW)
+  const box = panel.locator('[data-socket-box]')
+  await expect(box.locator('input')).toHaveValue('3', SLOW)
+  await expect(box).toHaveAttribute('title', /Augmentable sockets/)
   const text = await panel.evaluate(el => el.textContent ?? '')
   expect(text).not.toMatch(/item\.(rune_sockets|gem_sockets|spirit)/i)
   await overlay.snap('poe2 augmentable sockets row')

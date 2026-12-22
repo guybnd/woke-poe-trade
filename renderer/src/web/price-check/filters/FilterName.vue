@@ -74,7 +74,7 @@
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
-      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile
+      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
         :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
         :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
         @contextmenu="toggleColourTiles">
@@ -96,6 +96,10 @@
         :filter="filters.areaLevel" :name="t('item.area_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
         :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
+      <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
+      <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
+        :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+        :filter="socketBox" name="Sockets" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.itemLevel" :limit="NUMERIC_LIMITS.itemLevel"
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
@@ -124,10 +128,11 @@ import { NUMERIC_LIMITS } from './numeric-limits'
 import { socketColourFilters, hasRarityChip } from './create-item-filters'
 import FilterBtnLogical from './FilterBtnLogical.vue'
 import { poeOn } from '@/web/woke/price-insight/window-style'
-import type { FilterOrGroup } from './interfaces'
+import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
+import { corruptedForSockets, socketBoxFilter, socketBoxRow, socketMin, usualRuneSockets } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
 
@@ -283,7 +288,37 @@ export default defineComponent({
       return ({ normal: ItemRarity.Normal, magic: ItemRarity.Magic, rare: ItemRarity.Rare } as Record<string, ItemRarity>)[r.value] ?? props.item.rarity
     })
 
+    // PoE 2's Sockets box. Its filter object is kept while the box itself
+    // edits the row (so typing isn't reset), and made anew when the row
+    // changes from elsewhere (another item, a premium read), so the box shows it.
+    const socketRow = computed(() => socketBoxRow(props.stats))
+    let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
+    // Asking for more sockets than the base holds uncorrupted: Corrupted moves off Not.
+    function socketsChanged () {
+      const row = socketRow.value
+      if (!row) return
+      if (boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
+      const next = corruptedForSockets(props.filters, row, usualRuneSockets(props.item), props.item.runeSockets ?? 0)
+      if (next) props.filters.corrupted!.search = next
+    }
+    const socketBox = computed(() => {
+      const row = socketRow.value
+      if (!row) return null
+      const min = socketMin(row)
+      const disabled = row.disabled
+      if (boxCache && boxCache.row === row && boxCache.min === min && boxCache.disabled === disabled) return boxCache.box
+      const made = { row, box: socketBoxFilter(row, socketsChanged), min, disabled }
+      boxCache = made
+      return made.box
+    })
+    const socketBoxTitle = computed(() => {
+      const usual = usualRuneSockets(props.item)
+      return `Augmentable sockets, for runes and soul cores. This base holds ${usual} without corruption; more is only found corrupted.\nClick to turn on or off. Scroll or type to change it.`
+    })
+
     return {
+      socketBox,
+      socketBoxTitle,
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
       poe2: isPoe2Data(),
       t,
