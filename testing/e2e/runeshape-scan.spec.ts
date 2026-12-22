@@ -242,7 +242,7 @@ test('PoE 2: Esc takes the marks down at once; a panel still open shows them aga
   })
   overlay.app.pressKey('Escape')
   await overlay.page.evaluate(() => Promise.race([
-    (window as unknown as { __marksGone: Promise<void> }).__marksGone,
+    (window as unknown as { __marksGone?: Promise<void> }).__marksGone ?? Promise.reject(new Error('the page lost its watch on the marks')),
     new Promise((_resolve, reject) => setTimeout(() => reject(new Error('the marks were still up 5 s after Esc')), 5000))
   ]))
   await expect(power.first()).toBeVisible({ timeout: 10_000 })
