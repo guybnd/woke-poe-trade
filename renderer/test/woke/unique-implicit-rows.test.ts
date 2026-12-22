@@ -81,6 +81,10 @@ describe('PoE 1: a unique\'s rolled base implicit', () => {
     expect(row.hidden).toBeUndefined()
     expect(row.disabled).toBe(true)
     expect(row.roll?.bounds).toEqual({ min: 10, max: 16 })
+    // A top roll too: the first search still finds every copy.
+    const [top] = implicitRows(copy(POE1_COPY.replace('+12(10-16)', '+16(10-16)')))
+    expect(top.hidden).toBeUndefined()
+    expect(top.disabled).toBe(true)
   })
 
   it('shows on a unique priced by name, and on every unique whose implicit rolls', () => {
@@ -115,6 +119,9 @@ describe('PoE 2: a unique\'s rolled base implicit', () => {
     expect(row.hidden).toBeUndefined()
     expect(row.disabled).toBe(true)
     expect(row.roll?.bounds).toEqual({ min: 5, max: 7 })
+    const [top] = implicitRows(copy(POE2_COPY.replace('+6(5-7)', '+7(5-7)')))
+    expect(top.hidden).toBeUndefined()
+    expect(top.disabled).toBe(true)
     const U = JSON.parse(readFileSync('public/data/poe2/uniques.json', 'utf8')).uniques
     const info = Data.ITEM_BY_REF('UNIQUE', 'Astramentis')![0]
     const [byName] = implicitRows(virtualUnique(info, poe2UniqueModLines(U.Astramentis, info.unique?.base)))

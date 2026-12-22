@@ -849,6 +849,9 @@ function tickUniqueStandouts (filters: StatFilter[], item: ParsedItem) {
       continue
     }
     if (!UNIQUE_ROLL_TAGS.has(filter.tag)) continue
+    // An uncorrupted unique's base implicit (Astramentis' all Attributes) is a
+    // row to tick by hand: a top roll of it isn't what the unique sells for.
+    if (filter.tag === FilterTag.Implicit && !item.isCorrupted) continue
     // Which mod the foulborn one replaced sets the price, so its other mods stay as set.
     if (item.isFoulborn && filter.tag === FilterTag.Explicit) continue
     if (UNIQUE_KEEP_IDS.has(filter.tradeId[0])) continue
