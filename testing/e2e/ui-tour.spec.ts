@@ -78,7 +78,7 @@ class Rec {
   private perf0 = 0
   readonly dir: string
   notes: string[] = []
-  constructor (private overlay: Overlay, readonly name: string) {
+  constructor (private overlay: Overlay, readonly name: string, private frames_ = true) {
     this.dir = path.join(OUT, name)
     fs.mkdirSync(this.dir, { recursive: true })
   }
@@ -93,7 +93,7 @@ class Rec {
     const s = await page.evaluate(() => (window as any).__uiProbe.start()) // eslint-disable-line @typescript-eslint/no-explicit-any
     this.wall0 = s.wall
     this.perf0 = s.t0
-    await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 })
+    if (this.frames_) await this.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 72, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 })
     this.mark('start')
   }
 
@@ -256,7 +256,7 @@ test('p1 ctrl space', async ({ overlay }) => {
 const TOOLS = ['Market', 'Map mods', 'Loot filter', 'Campaign', 'PoB builds', 'Trades', 'Craft', 'League mechanics', 'Session analytics', 'Regex library']
 
 async function railTour (overlay: Overlay, prefix: string) {
-  const rec = new Rec(overlay, `${prefix}-rail`)
+  const rec = new Rec(overlay, `${prefix}-rail`, false)
   await rec.start()
   await rec.step('overlay key', () => overlay.pressHotkey('Shift + Space'))
   await wait(overlay, 1500)
