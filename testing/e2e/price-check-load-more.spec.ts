@@ -77,8 +77,9 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   // The row sits in the table's foot, after the last listing, and loads nothing until clicked.
   const row = moreRow(panel)
   const button = row.locator('[data-load-more]')
-  await expect(button).toHaveText('Load 20 more', SLOW)
-  await expect(row).toContainText('80 more of the cheapest 100 the trade site hands back')
+  // Just the button (Guy: "too much slop text just say load more").
+  await expect(button).toHaveText('Load more', SLOW)
+  await expect(row).toHaveText('Load more')
   await expect(panel.locator('.w-pc-table tfoot [data-load-more-row]')).toHaveCount(1)
   expect(fetches).toHaveLength(2)
   // Scrolled to the end, as Guy was, with no listing tooltip open: the row and the solid Yours row show.
@@ -90,7 +91,6 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   expect(fetches).toHaveLength(4)
   // The new pages are the next ids, in order: nothing skipped or loaded twice.
   expect(fetches.flat()).toEqual(Array.from({ length: 40 }, (_, i) => `r${i}`))
-  await expect(row).toContainText('60 more of the cheapest 100')
 
   for (const shown of [60, 80, 100]) {
     await button.click()
@@ -99,7 +99,6 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   expect(fetches).toHaveLength(10)
   // All 100 in: the row says why there are no more here and offers Pricier for the rest.
   await expect(button).toHaveCount(0)
-  await expect(row.locator('[data-load-more-end]')).toHaveText('The trade site hands back the cheapest 100 of the 215 it found, and they\'re all loaded.')
   await expect(row.locator('[data-load-more-pricier]')).toBeVisible()
   await showEnd(overlay.page, row)
   await overlay.snap('price check load more end')
@@ -139,8 +138,8 @@ test('PoE 1: a page that failed to load is asked for again by Load more, with no
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '10', SLOW)
   const row = moreRow(panel)
-  await expect(row).toContainText('90 more of the cheapest 100', SLOW)
-  await expect(row.locator('[data-load-more-end]')).toHaveCount(0)
+  await expect(row.locator('[data-load-more]')).toBeVisible(SLOW)
+  await expect(row.locator('[data-load-more-pricier]')).toHaveCount(0)
   await row.locator('[data-load-more]').click()
   await expect(count).toHaveAttribute('data-shown', '30', SLOW)
   // The failed page's ids first, then the next: listings 0-29 in all, none twice.
@@ -182,13 +181,10 @@ test('PoE 2: Load more adds the next listings of a trade2 search and goes once a
   await expect(count).toHaveAttribute('data-found', '45')
   const row = moreRow(panel)
   const button = row.locator('[data-load-more]')
-  // Not capped: no word about the 100.
-  await expect(row).toContainText('25 more to load', SLOW)
-  await expect(row).not.toContainText('hands back')
+  await expect(button).toHaveText('Load more', SLOW)
   await button.click()
   await expect(count).toHaveAttribute('data-shown', '40', SLOW)
   expect(trade.fetches.every(ids => ids.every(id => id.startsWith('p2r')))).toBe(true)
-  await expect(button).toHaveText('Load 5 more')
   await showEnd(overlay.page, row)
   await overlay.snap('poe2 price check load more')
   await button.click()
