@@ -413,7 +413,7 @@ export default defineComponent({
   min-width: 0;
 }
 /* The boxes take the room after the name; the mark sits right after them. */
-.filter-name-line1 > .filter-name-tiles + .filter-name-ninja { margin-left: 0; }
+.filter-name-line1 > .filter-name-tiles:not(:empty) + .filter-name-ninja { margin-left: 0; }
 .filter-name-ninja { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
 .filter-name-ninja:not(:has(> :not(span:empty))) { display: none; }
 /* Line 2: what the search asks for. Switches on the left, numbers on the right. */

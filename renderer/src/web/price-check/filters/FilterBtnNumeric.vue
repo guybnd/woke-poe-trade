@@ -200,8 +200,9 @@ export default defineComponent({
 
     return {
       pressLabel () { labelWasDisabled = props.filter.disabled },
-      toggleFromLabel () {
-        const was = labelWasDisabled ?? props.filter.disabled
+      toggleFromLabel (e?: MouseEvent) {
+        // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
+        const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
         labelWasDisabled = null
         // woke: the level chip's label steps its own cycle (FilterName's levelCycle).
         if (props.labelCycles) { emit('label', was); return }
