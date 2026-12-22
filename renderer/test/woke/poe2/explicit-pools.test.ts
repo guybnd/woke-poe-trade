@@ -89,6 +89,17 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
     // No base to read: every body armour kind, so nothing is ordered down wrongly.
     expect(explicitPool(FILE, ItemCategory.BodyArmour)!.size).toBeGreaterThanOrEqual(explicitPool(FILE, parseItem(fixture('poe2/ArmourHighValueRareItem.txt')))!.size)
   })
+
+  // Live trade (2026-12-22): Grasping Mail listings carry ring mods (Adds
+  // Physical Damage to Attacks, Mana Regeneration, minion Life) from its
+  // "Can roll Ring Modifiers" implicit. A pool we can't name keeps the plain order.
+  it('a base that can roll ring modifiers adds the ring pool', () => {
+    const item = parseItem(fixture('poe2/RareGraspingMail.txt'))
+    const pool = explicitPool(FILE, item)!
+    for (const h of [3032590688, 789117908, 770672621, 1379411836]) expect(pool.has(h), String(h)).toBe(true)
+    for (const id of FILE.kinds.Body_Armours_str_dex_int.ids) expect(pool.has(id)).toBe(true)
+    expect(explicitPool(FILE, { ...item, rawText: item.rawText.replace('Ring Modifiers', 'Soul Modifiers') })).toBeUndefined()
+  })
 })
 
 describe('PoE 1: Add a mod keeps its order', () => {

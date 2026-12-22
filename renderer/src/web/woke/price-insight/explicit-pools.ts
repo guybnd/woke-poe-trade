@@ -3,7 +3,8 @@
 // scripts/build-poe2-explicit-pools.mjs). "Add a mod" lists explicit and
 // fractured lines outside the item's pool last, under "Not usually on this
 // item" (Guy, 2026-12-22): nothing is hidden, a gap only moves a line down.
-// Uniques keep the plain order: their mods are their own.
+// Uniques keep the plain order: their mods are their own. A base that "Can
+// roll Ring Modifiers" adds the Ring pool.
 // PoE 1 has no file: the list is unchanged there.
 import type { ItemCategory } from '@/parser'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
@@ -37,5 +38,15 @@ export function explicitPool (file: ExplicitPoolsFile, item: AugmentItem | ItemC
   // The kinds the base's tags pick; with no base to read, every kind of the class.
   const fit = tags ? kinds.filter(k => !k.tag || k.tag.split(',').every(t => tags.includes(t))) : kinds
   if (!fit.length) return undefined
+  // "Can roll Ring Modifiers" (Grasping Mail): the named class's mods roll
+  // too. A pool we can't name keeps the plain order.
+  for (const m of (it.rawText ?? '').matchAll(CAN_ROLL)) {
+    const name = m[1].toLowerCase()
+    const more = Object.values(file.kinds).filter(k => k.cls.toLowerCase() === name || `${k.cls.toLowerCase()}s` === name)
+    if (!more.length) return undefined
+    fit.push(...more)
+  }
   return new Set(fit.flatMap(k => k.ids))
 }
+
+const CAN_ROLL = /^Can roll (.+?) Modifiers\b/gim
