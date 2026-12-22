@@ -1,0 +1,1 @@
+- Loot filter: the dock note that says an update is waiting on your unsaved changes now has a Save + reload button.

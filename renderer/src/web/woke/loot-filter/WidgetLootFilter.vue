@@ -41,7 +41,9 @@
             <WButton size="sm" variant="primary" @click="switchBack">Switch back</WButton>
           </div>
           <div v-if="updateNoteShown" class="w-actions" data-filter-update-waits>
-            <WButton size="sm" variant="primary" @click="openUnsaved">Open editor</WButton>
+            <!-- Guy 2026-12-23: "why not give me a reload button here?" -->
+            <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-update-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}</WButton>
+            <WButton size="sm" variant="ghost" @click="openUnsaved">Open editor</WButton>
           </div>
           <div v-if="dismissable.length" class="w-actions">
             <WButton v-if="seeable.length" size="sm" variant="primary" @click="seeNotice">{{ noticeAction(seeable[0]) }}</WButton>
