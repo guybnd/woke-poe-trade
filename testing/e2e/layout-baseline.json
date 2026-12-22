@@ -64,6 +64,7 @@
   "tiny-text | woke-loot-filter | div.$catLook.$secPanel > div.$box.$secLookBox > div.$prev > span.$wrap > span.$label",
   "tiny-text | woke-loot-filter | div.$chart > div.$row > span.$cell > span.$wrap > span.$label",
   "tiny-text | woke-loot-filter | div.$list > div.$drop.$ghost > span.$dropLabel > span.$wrap > span.$label",
+  "tiny-text | woke-loot-filter | div.$row > span.$cell > span.$lab > span.$wrap > span.$label",
   "tiny-text | woke-loot-filter | div.$rowBody > div.$card > div.$verdict > span.$price > small.w-faint",
   "tiny-text | woke-loot-filter | div.$ruler > div.$ruler > div.$joins > span.$join > small",
   "tiny-text | woke-loot-filter | div.$wrap > div.$wrap.w-scroll.$main > div.$row > span.$wrap > span.$label",
