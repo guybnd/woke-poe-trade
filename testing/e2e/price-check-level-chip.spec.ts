@@ -1,6 +1,5 @@
-// One level chip on gear (Guy, 22 Dec): the label turns it on or off, as
-// before; right-click switches it between item level (at least) and level
-// requirement (at most). No second chip in the header.
+// One level chip on gear (Guy, 22 Dec, pick C): its label steps off, item
+// level (at least), level requirement (at most), off. No second chip.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 
@@ -34,39 +33,51 @@ for (const game of ['poe1', 'poe2'] as const) {
     ? { fixture: 'items/rare-sword-ele-chaos.txt', ilvl: '84', req: '68' }
     : { fixture: 'poe2/WandRareItem.txt', ilvl: '82', req: '90' }
 
-  test(`${game}: a rare's one level chip shows iLvl, right-click swaps to Req ≤ and back`, async ({ overlay }) => {
+  test(`${game}: a rare's one level chip: its label steps off, iLvl, Req ≤, off`, async ({ overlay }) => {
     const searches = await fakeTrade(overlay.page, game === 'poe2' ? 'trade2' : 'trade')
     await overlay.boot({ game, patch: poeLook })
     await overlay.copyItem(fixture)
     const win = overlay.page.locator('#price-window')
     const chip = win.locator('[data-level-chip]')
+    const label = chip.locator('.w-poe-nlab')
+    const ilvlAt = () => searches().at(-1)?.query?.filters?.[game === 'poe2' ? 'type_filters' : 'misc_filters']?.filters?.ilvl
+    const reqAt = () => searches().at(-1)?.query?.filters?.req_filters?.filters?.lvl
     await expect(chip).toHaveCount(1)
     await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
     await expect(chip.locator('input')).toHaveValue(ilvl)
-    await expect(chip.locator('.w-poe-nlab')).toHaveAttribute('aria-pressed', 'false')
-    await expect(chip).toHaveAttribute('title', /Right-click: filter by level requirement/)
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
+    await expect(chip).toHaveAttribute('title', /Click the label: off, item level, level requirement, off/)
 
-    // Right-click: the same chip, now the level requirement, still off.
-    await chip.click({ button: 'right' })
+    // First click: item level on, as before.
+    await label.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+    await expect(label).toHaveAttribute('aria-pressed', 'true')
+    await search(overlay.page)
+    await expect.poll(ilvlAt).toMatchObject({ min: Number(ilvl) })
+    expect(reqAt()).toBeUndefined()
+
+    // Second click: the same chip, now the level requirement, on; the search asks for that level or lower.
+    await label.click()
     await expect(chip).toHaveAttribute('data-level-kind', 'req')
     await expect(chip.locator('input')).toHaveValue(req)
-    await expect(chip.locator('.w-poe-nlab')).toContainText('Req')
-    await expect(chip.locator('.w-poe-nlab')).toHaveAttribute('aria-pressed', 'false')
-
-    // Its label turns it on; the search asks for that level or lower.
-    await chip.locator('.w-poe-nlab').click()
-    await expect(chip.locator('.w-poe-nlab')).toHaveAttribute('aria-pressed', 'true')
+    await expect(label).toContainText('Req')
+    await expect(label).toHaveAttribute('aria-pressed', 'true')
     await overlay.snap(`${game} level chip on Req`)
+    const before = searches().length
     await search(overlay.page)
-    await expect.poll(() => searches().at(-1)?.query?.filters?.req_filters?.filters?.lvl).toEqual({ max: Number(req) })
-    expect(searches().at(-1)?.query?.filters?.[game === 'poe2' ? 'type_filters' : 'misc_filters']?.filters?.ilvl).toBeUndefined()
+    await expect.poll(() => searches().length).toBeGreaterThan(before)
+    expect(reqAt()).toEqual({ max: Number(req) })
+    expect(ilvlAt()).toBeUndefined()
 
-    // Right-click again: item level, still on; the level cap goes.
-    await chip.click({ button: 'right' })
+    // Third click: off, back to iLvl.
+    await label.click()
     await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
-    await expect(chip.locator('.w-poe-nlab')).toHaveAttribute('aria-pressed', 'true')
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
+    const before2 = searches().length
     await search(overlay.page)
-    await expect.poll(() => searches().at(-1)?.query?.filters?.req_filters).toBeUndefined()
+    await expect.poll(() => searches().length).toBeGreaterThan(before2)
+    expect(reqAt()).toBeUndefined()
+    expect(ilvlAt()).toBeUndefined()
     expect(overlay.errors).toEqual([])
   })
 }

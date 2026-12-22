@@ -1,1 +1,2 @@
-- Price check: right-click the iLvl chip on gear to switch it to the level requirement ("Req ≤": items that need that level or lower), in PoE 1 and PoE 2. Right-click again for item level.
+- Price check: the iLvl chip on gear also filters by level requirement. Click its label to step off, iLvl, "Req ≤" (items that need that level or lower), off. In PoE 1 and PoE 2.
+- Price check: the number boxes (links or sockets, iLvl, quality) moved up beside the item's name, so the header no longer drops them onto a third row.

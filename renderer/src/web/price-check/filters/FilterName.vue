@@ -16,6 +16,51 @@
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
         <span v-if="baseName" class="filter-name-base">{{ baseName }}</span>
       </div>
+      <!-- woke (Guy's pick A, 22 Dec): the number boxes ride the name's row, before poe.ninja's mark;
+           with a long name they wrap under it, right-aligned. -->
+      <div class="filter-name-tiles">
+        <!-- woke: right-click Links to show or hide the socket colour tiles. -->
+        <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
+          :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
+          :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
+          @contextmenu="toggleColourTiles">
+          <!-- woke: three small socket dots say the colours are a right-click away (hidden-features audit F10). -->
+          <span v-if="item.sockets?.colours && !filters.socketColours" class="filter-name-dots" aria-hidden="true"><i class="r" /><i class="g" /><i class="b" /></span>
+          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
+            :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
+        </span>
+        <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B). -->
+        <template v-if="filters.socketColours">
+          <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
+            <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+              :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
+          </span>
+        </template>
+        <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
+          :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
+        <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
+          :filter="filters.areaLevel" :name="t('item.area_level')" />
+        <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
+          :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
+        <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
+        <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
+          :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+          :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
+        <!-- woke (Guy, Dec 22, pick C): one level chip. With both sides, its label steps off, item level
+             (at least), level requirement (at most), off; with one side it switches on and off. -->
+        <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
+          :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
+          :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
+          :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : t('trade_result.item_level')" /></span>
+        <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
+          :filter="filters.stackSize" :name="t('item.stock')" />
+        <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
+          :filter="filters.whiteSockets" :name="t('item.white_sockets')" />
+        <filter-btn-numeric :chip="poe" v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
+          :filter="filters.gemLevel" :name="t('item.gem_level')" />
+        <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
+          :filter="filters.quality" :name="t('item.quality')" />
+      </div>
       <span class="filter-name-ninja"><slot name="ninja" /></span>
     </div>
     <div class="filter-name-line2">
@@ -72,50 +117,6 @@
       <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a
            line of their own (Guy's compact pick A, Dec 12). -->
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
-    <div class="filter-name-tiles">
-      <!-- woke: right-click Links to show or hide the socket colour tiles. -->
-      <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
-        :title="item.sockets?.colours ? (filters.socketColours ? 'Socket colour tiles: show or hide' : 'Socket colour tiles') : undefined"
-        :data-tip-keys="item.sockets?.colours ? 'Right-click' : undefined"
-        @contextmenu="toggleColourTiles">
-        <!-- woke: three small socket dots say the colours are a right-click away (hidden-features audit F10). -->
-        <span v-if="item.sockets?.colours && !filters.socketColours" class="filter-name-dots" aria-hidden="true"><i class="r" /><i class="g" /><i class="b" /></span>
-        <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
-          :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
-      </span>
-      <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B). -->
-      <template v-if="filters.socketColours">
-        <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
-          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-            :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
-        </span>
-      </template>
-      <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
-        :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
-        :filter="filters.areaLevel" :name="t('item.area_level')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
-        :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
-      <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
-      <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
-        :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-        :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
-      <!-- woke (Guy, Dec 22): one level chip. Click the label turns it on or off, as every chip;
-           right-click switches what it filters: item level (at least) or level requirement (at most). -->
-      <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
-        :title="levelTitle" :data-tip-keys="levelSwaps ? 'Right-click' : undefined"
-        @contextmenu="swapLevel"><filter-btn-numeric :key="levelKind" :chip="poe"
-        :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
-        :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : t('trade_result.item_level')" /></span>
-      <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
-        :filter="filters.stackSize" :name="t('item.stock')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
-        :filter="filters.whiteSockets" :name="t('item.white_sockets')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
-        :filter="filters.gemLevel" :name="t('item.gem_level')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
-        :filter="filters.quality" :name="t('item.quality')" />
-    </div>
     </div>
   </div>
 </template>
@@ -140,9 +141,6 @@ import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
-
-// The level chip's side picked last (FilterName's swapLevel), for the overlay's run.
-let lastLevelKind: 'ilvl' | 'req' = 'ilvl'
 
 export default defineComponent({
   name: 'FilterName',
@@ -263,13 +261,12 @@ export default defineComponent({
       { search: 'not-corrupted', label: 'Not' }
     ]
     // Any linked item: right-click Links shows its colour tiles, off; again hides them unless one is on.
-    // The level chip: item level or level requirement, one at a time. The side
-    // picked last stays for the next item while the overlay runs.
-    const levelPick = ref<'ilvl' | 'req'>(lastLevelKind)
+    // The level chip: item level or level requirement, one at a time.
+    const levelPick = ref<'ilvl' | 'req'>('ilvl')
     const levelKind = computed<'ilvl' | 'req'>(() => {
       const { itemLevel, requiredLevel } = props.filters
       if (itemLevel && requiredLevel) {
-        // A chip that starts on (Base item, veiled) shows, whichever side was last.
+        // A side that's on shows (Base item turns iLvl on); off, the side picked last.
         if (!itemLevel.disabled) return 'ilvl'
         if (!requiredLevel.disabled) return 'req'
         return levelPick.value
@@ -282,21 +279,25 @@ export default defineComponent({
       const now = levelKind.value === 'req'
         ? 'Level requirement: items that need this level or lower.'
         : 'Item level: items of this level or higher.'
-      if (!levelSwaps.value) return now
-      return `${now}\nRight-click: filter by ${levelKind.value === 'req' ? 'item level' : 'level requirement'} instead.`
+      return levelSwaps.value ? `${now}\nClick the label: off, item level, level requirement, off.` : now
     })
-    function swapLevel (e: MouseEvent) {
+    // A label click with both sides: off → item level → level requirement → off.
+    function levelCycle (wasDisabled: boolean) {
       const { itemLevel, requiredLevel } = props.filters
       if (!itemLevel || !requiredLevel) return
-      e.preventDefault()
-      e.stopPropagation()
-      const next = levelKind.value === 'req' ? 'ilvl' : 'req'
-      const from = next === 'ilvl' ? requiredLevel : itemLevel
-      const to = next === 'ilvl' ? itemLevel : requiredLevel
-      // The chip keeps its on or off: on, it now filters the other way.
-      to.disabled = from.disabled
-      from.disabled = true
-      levelPick.value = lastLevelKind = next
+      if (wasDisabled) {
+        requiredLevel.disabled = true
+        itemLevel.disabled = false
+      } else if (levelKind.value === 'ilvl') {
+        itemLevel.disabled = true
+        requiredLevel.disabled = false
+      } else {
+        requiredLevel.disabled = true
+        itemLevel.disabled = true
+        levelPick.value = 'ilvl'
+        return
+      }
+      levelPick.value = itemLevel.disabled ? 'req' : 'ilvl'
     }
 
     function toggleColourTiles (e: MouseEvent) {
@@ -377,7 +378,7 @@ export default defineComponent({
       levelFilter,
       levelSwaps,
       levelTitle,
-      swapLevel,
+      levelCycle,
       clusterSize,
       NUMERIC_LIMITS,
       label,
@@ -406,10 +407,13 @@ export default defineComponent({
 /* Line 1: the name, and poe.ninja's mark at the far right. */
 .filter-name-line1 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   min-width: 0;
 }
+/* The boxes take the room after the name; the mark sits right after them. */
+.filter-name-line1 > .filter-name-tiles + .filter-name-ninja { margin-left: 0; }
 .filter-name-ninja { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
 .filter-name-ninja:not(:has(> :not(span:empty))) { display: none; }
 /* Line 2: what the search asks for. Switches on the left, numbers on the right. */
