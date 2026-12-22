@@ -14,12 +14,19 @@ describe('graphics-card drawing default', () => {
     process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-prefs-'))
   })
 
-  it('is on for a fresh install', async () => {
-    expect((await load()).appPrefs().gpuDrawing).toBe(true)
+  it('is off for a fresh install', async () => {
+    expect((await load()).appPrefs().gpuDrawing).toBe(false)
   })
 
-  it('turns on for an older file that only saved the old default', async () => {
+  it('turns off for a file that only holds an old default, either one', async () => {
+    write({ autoUpdate: true, gpuDrawing: true })
+    expect((await load()).appPrefs().gpuDrawing).toBe(false)
     write({ autoUpdate: true, gpuDrawing: false })
+    expect((await load()).appPrefs().gpuDrawing).toBe(false)
+  })
+
+  it('keeps on for a player who turned it on', async () => {
+    write({ gpuDrawing: true, gpuDrawingChosen: true })
     expect((await load()).appPrefs().gpuDrawing).toBe(true)
   })
 

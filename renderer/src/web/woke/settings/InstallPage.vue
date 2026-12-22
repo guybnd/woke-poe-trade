@@ -35,7 +35,7 @@
     </w-setting-section>
     <w-setting-section title="Drawing">
       <w-setting-row label="Use the graphics card" :show-hint="restartNeeded"
-        :hint="restartNeeded ? (prefs?.canRestart ? 'Takes effect after a restart.' : 'Takes effect when the development build restarts.') : 'Smoother dragging and scrolling of big windows, at some graphics memory. Turn it off from the tray icon if the game screen goes black.'">
+        :hint="restartNeeded ? (prefs?.canRestart ? 'Takes effect after a restart.' : 'Takes effect when the development build restarts.') : 'Off by default: with the game running it can slow the overlay to about 30 fps. Turn it on if your processor is slow.'">
         <w-toggle :model-value="!!prefs?.gpuDrawing" @update:model-value="set({ gpuDrawing: $event })" />
         <w-button v-if="restartNeeded && prefs?.canRestart" size="sm" @click="hostRequest('app-restart', null)">Restart now</w-button>
       </w-setting-row>

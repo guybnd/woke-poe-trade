@@ -33,14 +33,17 @@ export interface AppPrefs {
   poe2StashExcludeChosen: boolean
   // The Claude link (claude-link/index.ts) listens on 127.0.0.1. Off by default.
   claudeLink: boolean
-  // Draw the overlay with the graphics card (needs a restart). On by default
-  // since 1.330.10: drawing without it costs CPU time in proportion to the
-  // area that changes, so dragging a big panel on a big screen stutters. On
-  // some systems a GPU-drawn see-through window turned the whole game screen
-  // black (upstream issue #818); the tray icon's checkbox turns it off.
+  // Draw the overlay with the graphics card (needs a restart). Off by default
+  // again since 22 Dec 2026: with the game holding the graphics card, every
+  // GPU-drawn overlay frame waited ~31 ms to be shown (Guy's RTX 3090 at
+  // 2560x1440: 28 fps drags); drawn without it, the same drag ran at the
+  // monitor's 200 Hz for ~1 CPU core while moving, nothing when still. On
+  // between 1.330.10 and then; some systems also turned the whole game screen
+  // black with it (upstream issue #818). The tray icon's checkbox switches it.
   gpuDrawing: boolean
   // The player set gpuDrawing themselves. Older files saved every key, so a
-  // false there is the old default, not a choice, and reads as the new one.
+  // saved value there (true or false) is an old default, not a choice, and
+  // reads as the current one.
   gpuDrawingChosen: boolean
   // Start elevated (a UAC prompt each launch). Offered only when Path of Exile
   // runs as admin (run-as-admin.ts). Off by default.
@@ -59,7 +62,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: true, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: false, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
