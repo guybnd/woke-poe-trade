@@ -70,7 +70,7 @@ test("setup never saves its old copy over what the overlay saved meanwhile", asy
   await fakeApp.settled()
   const saved = fakeApp.readConfig()
   saved.woke.hideAllHotkey = 'Alt + J'
-  fakeApp.writeConfig(saved)
+  await fakeApp.writeConfig(saved)
   await page.getByRole('button', { name: /Tools/ }).click()
   await page.getByRole('radio', { name: 'Leveling' }).click()
   await page.getByRole('button', { name: 'Next' }).click()

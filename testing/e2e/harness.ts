@@ -275,7 +275,7 @@ export class Overlay {
       await this.page.goto('about:blank')
       await this.app.settled(300, 5000)
     }
-    this.app.writeConfig(config)
+    await this.app.writeConfig(config)
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
