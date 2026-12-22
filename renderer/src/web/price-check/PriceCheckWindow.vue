@@ -19,6 +19,12 @@
       <beast-altar v-if="isBeast" :class="[$style.zoomed, $style.instantSide]" :item="item.value" @check="checkRelated" />
     </instant-ninja-card>
     <template v-else>
+    <!-- The circle on the checked item: outside the window, so it stays on the
+      item while the window is dragged (Guy, 22 Dec). Before the window, so it
+      is drawn under it; zoomed like the window's body, so it keeps its size. -->
+    <div v-if="showCheckPos" class="absolute" :class="$style.zoomed">
+      <check-position-circle :position="checkPosition" />
+    </div>
     <div v-if="!isBrowserShown" class="layout-column shrink-0"
       :style="{ width: floating ? `${floating.gap}px` : 'var(--game-panel)' }">
     </div>
@@ -44,8 +50,6 @@
       </AppTitleBar>
       <div class="grow layout-column min-h-0 bg-gray-800" :class="$style.zoomed">
         <background-info />
-        <check-position-circle v-if="showCheckPos"
-          :position="checkPosition" style="z-index: -1;" />
         <!-- woke: an item the data doesn't have yet is searched by name. -->
         <!-- woke: a quest item: what it does and where it's from, not a price. -->
         <quest-item-check v-if="questName" :name="questName" :game="questGame" />
@@ -584,7 +588,7 @@ export default defineComponent({
       // The cards' column sits under UI size zoom, which scales its shift, so
       // its shift is divided by it. It reads the shift from a variable on the
       // check, so a card drawn again mid-drag keeps it. The circle on the
-      // checked item stays where it is (it isn't held by the window's shift).
+      // checked item sits outside the window and stays on the item.
       const piece = pieceEl.value
       const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
