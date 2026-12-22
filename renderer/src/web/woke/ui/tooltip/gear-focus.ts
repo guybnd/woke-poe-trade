@@ -24,6 +24,8 @@ export const gearKind = (itemClass: string): string => KIND[itemClass] ?? itemCl
 function word (label: string): string {
   const w = label.trim().replace(/^(One|Two)-handed /, '$1 Hand ')
   if (w === 'Rapier') return 'Thrusting One Hand Sword'
+  // PoE 2's "Tower and Crest Shields" splits into Tower and Crest Shields.
+  if (w === 'Tower') return 'Tower Shield'
   if (w in KIND) return KIND[w]
   if (w in GROUPS || w === 'Jewellery') return w
   return w.replace(/s$/, '')
@@ -34,7 +36,9 @@ const TWO_MELEE = ['Two Hand Mace', 'Two Hand Sword', 'Two Hand Axe', 'Quarterst
 const CASTER = ['Wand', 'Staff']
 const RANGED = ['Bow', 'Crossbow']
 const WEAPONS = [...ONE_MELEE, ...TWO_MELEE, ...CASTER, ...RANGED, 'Sceptre', 'Trap']
-const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', 'Shield', 'Buckler', 'Focus']
+// PoE 2 1.0 has no Shields class: Tower Shields, Targes and Crest Shields.
+const SHIELD = ['Shield', 'Tower Shield', 'Targe', 'Crest Shield']
+const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', ...SHIELD, 'Buckler', 'Focus']
 const EQUIPMENT = [...WEAPONS, ...ARMOUR, 'Quiver', 'Amulet', 'Ring', 'Belt']
 
 // The groups a tag can name, by the item types in them. PoE 1's essence words
@@ -52,6 +56,7 @@ const GROUPS: Record<string, string[]> = {
   Mace: ['One Hand Mace', 'Two Hand Mace'],
   Sword: ['One Hand Sword', 'Two Hand Sword', 'Thrusting One Hand Sword'],
   Axe: ['One Hand Axe', 'Two Hand Axe'],
+  Shield: SHIELD,
   Armour: ARMOUR,
   Equipment: EQUIPMENT,
   'All Equipment': EQUIPMENT
@@ -88,6 +93,7 @@ export function focusGear (model: TipModel, itemClass: string, game: 'poe1' | 'p
     let at = 0
     return lines.map(l => slotted(l) ? order[at++] : l)
   })
-  if (!any && last >= 0) sections[last] = [...sections[last], [{ text: `Nothing here for ${kind}`, tone: 'faint' }]]
+  // A section of its own after the lists, so it never reads as part of one ("Bonded:").
+  if (!any && last >= 0) sections.splice(last + 1, 0, [[{ text: `Nothing here for ${kind}`, tone: 'faint' }]])
   return { ...model, sections }
 }

@@ -47,12 +47,26 @@ describe('craft tooltip: the crafted item type first', () => {
     expect(tagFits('Jewellery', 'Belt', 'poe2')).toBe(false)
     expect(tagFits('One Hand Maces', gearKind('One Hand Maces'), 'poe2')).toBe(true)
   })
+  it('PoE 2 shields: 1.0 has Tower Shields, Targes and Crest Shields, each a shield and armour', () => {
+    for (const c of ['Tower Shields', 'Targes', 'Crest Shields']) {
+      expect(tagFits('Shields', gearKind(c), 'poe2'), c).toBe(true)
+      expect(tagFits('Armour', gearKind(c), 'poe2'), c).toBe(true)
+    }
+    // "Tower and Crest Shields:" and "Bucklers and Targes:" are read as tags now.
+    const lines = poe2SlotLines('Tower and Crest Shields: +25% of Armour also applies to Elemental Damage Bucklers and Targes: 15% increased Block chance', 'mod')
+    expect(lines.map(l => l[0].tags?.map(t => t[0]))).toEqual([['Tower', 'Crest Shields'], ['Bucklers', 'Targes']])
+    const m = focusGear({ name: 'x', frame: 'currency', sections: [lines] }, 'Targes', 'poe2')
+    expect(rows(m)).toEqual(['*Bucklers/Targes', 'Tower/Crest Shields'])
+    expect(rows(focusGear({ name: 'x', frame: 'currency', sections: [lines] }, 'Tower Shields', 'poe2'))[0]).toBe('*Tower/Crest Shields')
+  })
   it('no line for the item: all kept as they were, with one faint line saying so', () => {
     const before = poe2Tip('Runic Alloy')
     const m = focusGear(before, 'Body Armours', 'poe2')
     expect(rows(m)).toEqual(['Ring', 'Amulet', 'Belt'])
     expect(plain(m).at(-1)).toBe('Nothing here for Body Armour')
     expect(m.sections.flat().at(-1)![0].tone).toBe('faint')
+    // In a section of its own, never inside a list's block.
+    expect(m.sections.at(-1)).toHaveLength(1)
     // The model it was given is not changed (tooltips are cached).
     expect(rows(before)).toEqual(['Ring', 'Amulet', 'Belt'])
     expect(plain(before)).not.toContain('Nothing here for Body Armour')
@@ -64,7 +78,7 @@ describe('craft tooltip: the crafted item type first', () => {
   it('every item-type word in the real tooltips is understood, in both games', () => {
     // PoE 2: every tag of every item's text.
     const unknown = new Set<string>()
-    const known = (label: string, game: 'poe1' | 'poe2') => ['Belts', 'Body Armours', 'One Hand Maces', 'Two Hand Swords', 'Bows', 'Crossbows', 'Wands', 'Staves', 'Quarterstaves', 'Spears', 'Talismans', 'Flails', 'Daggers', 'Claws', 'Sceptres', 'Foci', 'Quivers', 'Shields', 'Bucklers', 'Helmets', 'Gloves', 'Boots', 'Rings', 'Amulets', 'Traps', 'One Hand Swords', 'One Hand Axes', 'Two Hand Axes', 'Two Hand Maces', 'Thrusting One Hand Swords', 'Warstaves', 'Rune Daggers']
+    const known = (label: string, game: 'poe1' | 'poe2') => ['Belts', 'Body Armours', 'One Hand Maces', 'Two Hand Swords', 'Bows', 'Crossbows', 'Wands', 'Staves', 'Quarterstaves', 'Spears', 'Talismans', 'Flails', 'Daggers', 'Claws', 'Sceptres', 'Foci', 'Quivers', 'Shields', 'Bucklers', 'Helmets', 'Gloves', 'Boots', 'Rings', 'Amulets', 'Traps', 'One Hand Swords', 'One Hand Axes', 'Two Hand Axes', 'Two Hand Maces', 'Thrusting One Hand Swords', 'Warstaves', 'Rune Daggers', 'Tower Shields', 'Targes', 'Crest Shields']
       .some(c => tagFits(label, gearKind(c), game))
     for (const v of [poe2Text.stackables, poe2Text.flasks].flatMap(g => Object.values<{ text?: string }>(g))) {
       if (!v.text) continue

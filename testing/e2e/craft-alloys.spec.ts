@@ -42,14 +42,14 @@ test('Alloys, poe1: a PoE 1 item has no alloy row', async ({ overlay }) => {
 
 // A material's tooltip in Craft puts the crafted item type's line first and lit
 // (gear-focus.ts, Guy's pick C, 22 Dec); the others stay as they are.
-test('Alloys, poe2: Runic Alloy on a ring, its Ring line first and lit', async ({ overlay }) => {
-  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+test('Alloys, poe2: Runic Alloy on an amulet, its Amulet line moves first and lit', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareAmuletInstilled.txt', 'poe2')
+  // The game lists Ring, Amulet, Belt: the amulet's line comes up from second.
   await win.locator('[data-craft-alloys] [data-craft-essence="Runic Alloy"]').hover()
   const tip = overlay.page.locator('[role="tooltip"]')
-  const rows = tip.locator('[data-tip-slot-row]')
-  await expect(rows).toHaveCount(3, SLOW)
-  await expect(rows.first()).toHaveAttribute('data-tip-slot-on', 'true')
-  await expect(rows.first().locator('[data-tip-tags]')).toContainText('Ring')
+  const tags = tip.locator('[data-tip-slot-row] [data-tip-tags]')
+  await expect(tags).toHaveText([/Amulet/, /Ring/, /Belt/], SLOW)
+  await expect(tip.locator('[data-tip-slot-row]').first()).toHaveAttribute('data-tip-slot-on', 'true')
   await expect(tip.locator('[data-tip-slot-on]')).toHaveCount(1)
   await overlay.snap('craft-alloy-tip-focus-poe2')
 })
