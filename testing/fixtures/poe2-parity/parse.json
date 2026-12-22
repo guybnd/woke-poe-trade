@@ -1110,6 +1110,48 @@
    }
   ]
  },
+ "CorruptedLevelGem.txt": {
+  "item": {
+   "namespace": "GEM",
+   "name": "Falling Thunder",
+   "refName": "Falling Thunder",
+   "tradeTag": null
+  },
+  "category": "Gem",
+  "rarity": null,
+  "itemLevel": null,
+  "mapTier": null,
+  "mods": [],
+  "unknown": [],
+  "searches": [
+   {
+    "query": {
+     "status": {
+      "option": "securable"
+     },
+     "stats": [
+      {
+       "type": "and",
+       "filters": []
+      }
+     ],
+     "filters": {
+      "misc_filters": {
+       "filters": {
+        "gem_level": {
+         "min": 19
+        }
+       }
+      }
+     },
+     "type": "Falling Thunder"
+    },
+    "sort": {
+     "price": "asc"
+    }
+   }
+  ]
+ },
  "DjinnBarya.txt": {
   "item": {
    "namespace": "ITEM",
