@@ -104,8 +104,10 @@
         :filter="filters.itemLevel" :name="t('trade_result.item_level')" />
       <!-- woke (Guy, Dec 22): level requirement, searched as at most this. -->
       <span v-if="filters.requiredLevel" data-goto-spot="req-level"
-        title="Level requirement: finds items that need this level or lower, so a character of this level can wear them"><filter-btn-numeric :chip="poe"
-        :limit="NUMERIC_LIMITS.requiredLevel" :filter="filters.requiredLevel" name="Req ≤" /></span>
+        title="Level requirement: finds items that need this level or lower, so a character of this level can wear them"><filter-btn-numeric v-if="!filters.requiredLevel.disabled" :chip="poe"
+        :limit="NUMERIC_LIMITS.requiredLevel" :filter="filters.requiredLevel" name="Req ≤" /><!-- Off: one plain button, not the
+        number chip's dozen listeners on every rare (perf budget); a click turns it on. --><button v-else type="button"
+        class="filter-name-corrupted" data-req-level-off @click="filters.requiredLevel.disabled = false">Req ≤ {{ filters.requiredLevel.value }}</button></span>
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
         :filter="filters.stackSize" :name="t('item.stock')" />
       <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
