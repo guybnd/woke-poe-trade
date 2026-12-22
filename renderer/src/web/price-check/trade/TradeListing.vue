@@ -124,7 +124,7 @@
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref="listBody">
           <tr v-if="shownColumns.length" class="w-pc-yours" title="Orange: their number is higher than yours. Blue: lower. The further from yours, the stronger the colour.">
             <td class="px-2 w-pc-yours-tag">Yours</td>
             <td />
@@ -310,7 +310,8 @@
 
 <script lang="ts">
 import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
-import { defineAsyncComponent, defineComponent, computed, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef, toRaw } from 'vue'
+import { defineAsyncComponent, defineComponent, computed, nextTick, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef, toRaw } from 'vue'
+import { settleRows } from '@/web/woke/ui/motion'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
 import { useElementSize } from '@vueuse/core'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
@@ -1106,6 +1107,15 @@ export default defineComponent({
 
     const tableLoading = computed(() => !slowdown.isReady.value || (fetching.value && !rows.value.length))
     const listSettled = computed(() => !tableLoading.value && !fetching.value)
+    // Listings that arrive fall into place, a little after each other (pick B, 22 Dec).
+    const listBody = shallowRef<HTMLElement | null>(null)
+    watch(tableLoading, (now, was) => {
+      if (!was || now) return
+      void nextTick(() => {
+        const body = listBody.value
+        if (body) settleRows(body.querySelectorAll(':scope > tr:not(.w-pc-yours):not(.w-pc-local-hint)'), new WeakSet(), { ms: 140, stagger: 20, cap: 12, rise: 4 })
+      })
+    })
 
     // woke: a filtered list this short suggests a search (Search glows).
     const valdoShort = computed(() => !props.narrow && valdoHiddenCount.value > 0 && !!searchResult.value && !tableLoading.value && fitCount.value < SHORT_LIST)
@@ -1254,6 +1264,7 @@ export default defineComponent({
 
     return {
       t,
+      listBody,
       sellerHover,
       litSeller,
       sellerRows,

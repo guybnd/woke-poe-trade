@@ -1,7 +1,7 @@
 <template>
-  <div
+  <div ref="pieceEl"
     style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
-    :style="[floating ? { paddingTop: `${floating.top}px` } : {}, pinFaded ? { opacity: PINNED_OPACITY } : {}]"
+    :style="[floating ? { paddingTop: `${floating.top}px` } : {}, pinFaded ? { opacity: PINNED_OPACITY } : {}, settling ? { opacity: 0 } : {}]"
     :data-price-pinned="pinned ? '' : undefined"
     class="flex grow h-full pointer-events-none" :class="{
     'flex-row': clickPosition === 'stash',
@@ -140,6 +140,7 @@ import { instantCardKind, chaosOrbRow } from '@/web/woke/price-insight/ninja-fir
 import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { useHoverZone } from '@/web/woke/shared/hover'
 import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
+import { useOnePiece } from './one-piece'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
@@ -239,6 +240,10 @@ export default defineComponent({
     const liveCheck = shallowRef(false)
     const checkPosition = shallowRef({ x: 1, y: 1 })
 
+    // woke: the window shows in one piece once its parts have drawn (one-piece.ts, pick B).
+    const pieceEl = shallowRef<HTMLElement | null>(null)
+    const { settling, start: settleThenShow, cancel: stopSettling } = useOnePiece(pieceEl)
+
     MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
       if (e.target !== 'price-check') return
 
@@ -267,6 +272,8 @@ export default defineComponent({
       if (Host.isElectron && !e.focusOverlay && !quick) {
         trackWindowArea(e.position)
       }
+      // The key again on the card's item stays where it is: only a new check waits to show whole.
+      if (!again) settleThenShow()
       wm.show(props.config.wmId)
       checkPosition.value = e.position
       advancedCheck.value = e.focusOverlay
@@ -380,7 +387,7 @@ export default defineComponent({
     function openWindow (live: boolean, byKey = false) {
       liveCheck.value = live
       // woke: the small card opened into the window counts as a check there.
-      if (instant.value != null) countPriceCheck()
+      if (instant.value != null) { countPriceCheck(); settleThenShow() }
       instant.value = null
       if (byKey && Host.isElectron && !advancedCheck.value) trackWindowArea(trackFrom)
     }
@@ -401,6 +408,7 @@ export default defineComponent({
 
     watch(() => props.config.wmWants, (state) => {
       if (state === 'hide') {
+        stopSettling()
         closeBrowser()
         // woke: hidden by any way, it's no longer pinned.
         setPinned(false)
@@ -698,6 +706,8 @@ export default defineComponent({
     }
 
     return {
+      pieceEl,
+      settling,
       buildError,
       craftText,
       craftTitle,

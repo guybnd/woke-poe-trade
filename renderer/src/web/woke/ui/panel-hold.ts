@@ -1,0 +1,170 @@
+// A tool window opens at the height it last had (Guy's pick B, 22 Dec).
+// Opening a tool, or switching its tab, used to make the window change size
+// over and over as each part drew in (up to 1.7 s after a tab switch), so its
+// bottom edge and whatever sat under it jumped. Now the window keeps the
+// height it had last time for that tool and tab while it fills, the empty
+// part shows faint placeholder rows (Guy's note: so it doesn't look
+// unfinished), and once its content stops changing it fits it exactly.
+//
+// Only for windows that size themselves: one the player resized keeps that
+// size anyway. Styles are set on the elements directly, before the browser
+// paints, so the first frame is already at the held height.
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import type { Ref } from 'vue'
+import { motionOff } from './motion'
+
+const STORE = 'woke.panel-heights'
+const MAX_KEYS = 300
+// Content unchanged this long: it has filled.
+const SETTLE_MS = 350
+// Never held longer than this.
+const MAX_HOLD_MS = 2000
+const GAP_CLASS = 'w-hold-gap'
+
+let heights: Record<string, number> | null = null
+function store (): Record<string, number> {
+  if (heights) return heights
+  try { heights = JSON.parse(localStorage.getItem(STORE) ?? '{}') ?? {} } catch { heights = {} }
+  return heights!
+}
+function remember (key: string, h: number) {
+  const all = store()
+  if (all[key] === h) return
+  delete all[key]
+  all[key] = h
+  const keys = Object.keys(all)
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_KEYS))) delete all[k]
+  try { localStorage.setItem(STORE, JSON.stringify(all)) } catch {}
+}
+
+/** For tests: forget every held height. */
+export function forgetPanelHeights () { heights = {} }
+
+export function usePanelHold (opts: {
+  root: Ref<HTMLElement | null>
+  body: Ref<HTMLElement | null>
+  // The window and tab: null when this window doesn't hold (resized, minimized, not a tool).
+  key: () => string | null
+}) {
+  let heldKey: string | null = null
+  let settleTimer = 0
+  let capTimer = 0
+  let lastNatural = -1
+  let shown = false
+  let sizes: ResizeObserver | null = null
+
+  // The window's height without the hold: its content's bottom, plus what
+  // comes after the body (footer, frame).
+  function natural (): number | null {
+    const root = opts.root.value
+    const body = opts.body.value
+    if (!root || !body || !root.offsetHeight) return null
+    let bottom = body.offsetTop
+    for (const kid of body.children) {
+      const el = kid as HTMLElement
+      if (el.offsetParent !== root || !el.offsetHeight) continue
+      bottom = Math.max(bottom, el.offsetTop + el.offsetHeight)
+    }
+    const pad = parseFloat(getComputedStyle(body).paddingBottom) || 0
+    // A scrolling body is as tall as its content, up to the window's cap.
+    const scrolled = body.scrollHeight > body.clientHeight + 1 ? body.scrollHeight - body.clientHeight : 0
+    const after = root.offsetHeight - (body.offsetTop + body.offsetHeight)
+    return Math.ceil(bottom + pad + scrolled + after)
+  }
+
+  function clear () {
+    clearTimeout(settleTimer)
+    clearTimeout(capTimer)
+    const root = opts.root.value
+    const body = opts.body.value
+    root?.style.removeProperty('min-height')
+    if (body) { body.classList.remove(GAP_CLASS); body.style.removeProperty('--w-hold-gap') }
+  }
+
+  function release () {
+    const key = heldKey
+    heldKey = null
+    clear()
+    const h = natural()
+    if (key && h) remember(key, h)
+  }
+
+  // Placeholder rows fill what the content doesn't, and the hold ends once
+  // the content has stopped changing.
+  function track () {
+    if (!heldKey) return
+    const body = opts.body.value
+    const root = opts.root.value
+    const h = natural()
+    if (!body || !root || h == null) return
+    const held = parseFloat(root.style.minHeight) || 0
+    const gap = Math.max(0, Math.floor(held - h))
+    if (gap > 8) {
+      body.style.setProperty('--w-hold-gap', `${gap}px`)
+      body.classList.add(GAP_CLASS)
+    } else {
+      body.classList.remove(GAP_CLASS)
+    }
+    if (h !== lastNatural) {
+      lastNatural = h
+      clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(release, SETTLE_MS)
+    }
+  }
+
+  function hold () {
+    if (heldKey) release()
+    const key = opts.key()
+    const root = opts.root.value
+    if (!key || !root || motionOff()) return
+    const h = store()[key]
+    heldKey = key
+    lastNatural = -1
+    if (h) {
+      const cap = parseFloat(getComputedStyle(root).maxHeight)
+      root.style.minHeight = `${Number.isFinite(cap) ? Math.min(h, cap) : h}px`
+    }
+    track()
+    capTimer = window.setTimeout(release, MAX_HOLD_MS)
+  }
+
+  // A tab switch: what the old tab measured is kept, then the new one holds.
+  watch(() => opts.key(), (key, was) => {
+    if (key === was) return
+    if (heldKey) release()
+    else if (was && shown) { const h = natural(); if (h) remember(was, h) }
+    if (key && shown) hold()
+  }, { flush: 'pre' })
+
+  onMounted(() => {
+    const root = opts.root.value
+    if (!root) return
+    // Opening: the window goes from no size (hidden) to a size.
+    sizes = new ResizeObserver(() => {
+      const visible = !!root.offsetHeight
+      if (visible && !shown) { shown = true; hold(); return }
+      if (!visible && shown) {
+        shown = false
+        if (heldKey) { heldKey = null; clear() }
+        return
+      }
+      if (heldKey) track()
+      else if (visible) { const key = opts.key(); const h = natural(); if (key && h) remember(key, h) }
+    })
+    sizes.observe(root)
+    if (opts.body.value) sizes.observe(opts.body.value)
+    for (const kid of opts.body.value?.children ?? []) sizes.observe(kid)
+    // Content swapped inside the body (a tab's page) is watched too.
+    const kids = new MutationObserver(() => {
+      for (const kid of opts.body.value?.children ?? []) sizes?.observe(kid)
+      if (heldKey) track()
+    })
+    if (opts.body.value) kids.observe(opts.body.value, { childList: true })
+    onBeforeUnmount(() => kids.disconnect())
+    if (root.offsetHeight) { shown = true; hold() }
+  })
+  onBeforeUnmount(() => {
+    sizes?.disconnect()
+    if (heldKey) release()
+  })
+}

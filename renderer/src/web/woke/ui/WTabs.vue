@@ -1,21 +1,25 @@
 <template>
-  <div :class="[$style.tabs, 'w-tabs']" role="tablist">
+  <div ref="bar" :class="[$style.tabs, 'w-tabs']" role="tablist" :data-w-marker="marker ? '' : undefined">
     <button v-for="opt in options" :key="opt.value" type="button" role="tab"
       :aria-selected="opt.value === modelValue" :data-tab="opt.value"
       :class="[$style.tab, { [$style.active]: opt.value === modelValue, [$style.tinted]: !!opt.colour }]"
       :style="opt.colour ? { '--tab-colour': opt.colour } : undefined" :title="opt.title" v-item-tip="opt.tip"
-      @click="emit('update:modelValue', opt.value)">
+      @click="pick(opt.value)">
       <i v-if="opt.icon" :class="[opt.icon, $style.icon]" aria-hidden="true" />{{ opt.label }}<WKbd v-if="opt.keys" :keys="opt.keys" :class="$style.keys" /><span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
+    <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked (pick C, 22 Dec). -->
+    <span class="w-tab-marker" :data-glide="glide ? '' : undefined" :style="marker ?? undefined" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import WKbd from './WKbd.vue'
+import { slidePage } from './motion'
 import { vItemTip } from './tooltip/item-tip'
 import type { ItemTipRef } from './tooltip/item-tip'
 
-defineProps<{
+const props = defineProps<{
   modelValue: string
   // colour: a stash tab's own colour, as a strip along its top. title: a hover
   // note. tip: a tab named after an item shows its item tooltip. icon: a small
@@ -26,6 +30,48 @@ defineProps<{
   badges?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
+
+const bar = shallowRef<HTMLElement | null>(null)
+
+// A click on another tab slides its page in from that tab's side (pick C, 22 Dec).
+function pick (value: string) {
+  const from = props.options.findIndex(o => o.value === props.modelValue)
+  const to = props.options.findIndex(o => o.value === value)
+  emit('update:modelValue', value)
+  if (from < 0 || to < 0 || from === to) return
+  void nextTick(() => {
+    if (props.modelValue === value && bar.value) slidePage(bar.value, Math.sign(to - from))
+  })
+}
+
+// ---- The gliding bar ----
+// Placed under the open tab by transform only: a 100px bar scaled to the
+// tab's width. The first placement doesn't glide.
+const marker = shallowRef<Record<string, string> | null>(null)
+const glide = shallowRef(false)
+function place () {
+  const el = bar.value
+  const tab = el?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+  if (!el || !tab || !tab.offsetWidth) { marker.value = null; return }
+  const x = tab.offsetLeft - 6
+  const y = tab.offsetTop + tab.offsetHeight - 1
+  const w = tab.offsetWidth + 12
+  marker.value = { transform: `translate(${x}px, ${y}px) scaleX(${w / 100})` }
+  if (!glide.value) requestAnimationFrame(() => { glide.value = true })
+}
+watch(() => [props.modelValue, props.options.map(o => o.value + o.label + (o.count ?? '')).join('|')], () => { void nextTick(place) })
+let sizes: ResizeObserver | null = null
+onMounted(() => {
+  place()
+  sizes = new ResizeObserver(() => place())
+  if (bar.value) sizes.observe(bar.value)
+})
+onBeforeUnmount(() => { sizes?.disconnect(); panelTabs?.(tabsId, null) })
+
+// The panel around this tab row keeps a height for each tab (WPanel's hold).
+const panelTabs = inject<((id: symbol, tab: string | null) => void) | null>('wPanelTabs', null)
+const tabsId = Symbol('tabs')
+watch(() => props.modelValue, v => panelTabs?.(tabsId, v), { immediate: true })
 </script>
 
 <style module>
@@ -34,6 +80,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 /* Boxed tabs on a baseline for the Modern look; the game looks restyle them as a
    lit underline (controls.css). Too many for the width wraps to a second row. */
 .tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;

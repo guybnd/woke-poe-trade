@@ -52,7 +52,8 @@
   <div v-for="(g, i) in guides" :key="`g${i}`" :class="[$style.guide, g.axis === 'x' ? $style.gx : $style.gy]"
     :style="g.axis === 'x' ? { left: `${g.at}px` } : { top: `${g.at}px` }" />
 
-  <ToastRow v-for="t in list" :key="t.id" :toast="t" />
+  <!-- A note slides in from the side and fades out (pick B, 22 Dec). -->
+  <TransitionGroup name="w-toast"><ToastRow v-for="t in list" :key="t.id" :toast="t" /></TransitionGroup>
 </template>
 
 <script setup lang="ts">

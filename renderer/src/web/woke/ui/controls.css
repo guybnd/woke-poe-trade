@@ -350,6 +350,23 @@ button.w-chip:hover { color: var(--w-fg); }
   background: linear-gradient(90deg, transparent, var(--w-tab-edge) 20%, var(--w-tab-hi) 50%, var(--w-tab-edge) 80%, transparent);
   box-shadow: 0 0 8px var(--w-tab-glow);
 }
+/* One lit bar for the row, gliding to the open tab (WTabs, pick C, 22 Dec). Until
+   it's placed, each open tab keeps its own ::after. */
+.w-tab-marker { display: none; }
+:root[data-woke-look="game"] .w-tabs[data-w-marker] > .w-tab-marker {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 2px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--w-tab-edge) 20%, var(--w-tab-hi) 50%, var(--w-tab-edge) 80%, transparent);
+  box-shadow: 0 0 8px var(--w-tab-glow);
+}
+:root[data-woke-look="game"] .w-tabs[data-w-marker] > .w-tab-marker[data-glide] { transition: transform 120ms var(--w-ease); }
+:root[data-woke-look="game"] .w-tabs[data-w-marker] > [role="tab"][aria-selected="true"]::after { display: none; }
 /* A tab with a colour of its own (a stash tab's) keeps it as a short line above its text. */
 :root[data-woke-look="game"] .w-tabs > [role="tab"][style*="--tab-colour"] {
   border: 0;

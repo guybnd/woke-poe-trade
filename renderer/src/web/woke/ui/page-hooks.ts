@@ -3,6 +3,9 @@
 // nothing to add per element.
 import { installNumberWheel } from './number-wheel'
 import { installTitleTips } from './title-tip'
+import { installFoldGlide } from './motion'
 
 installNumberWheel()
 installTitleTips()
+// Folds glide open and shut (pick B, 22 Dec).
+installFoldGlide()
