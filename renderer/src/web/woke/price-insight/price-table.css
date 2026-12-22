@@ -450,3 +450,6 @@
 .w-pc-wait-drain > i { display: block; height: 100%; background: var(--w-warn); transition: width 1s linear; }
 @media (prefers-reduced-motion: reduce) { .w-pc-wait-drain > i { transition: none; } }
 .w-pc-wait-old { color: var(--w-faint); font-size: var(--w-fs-xs); }
+/* PoE 2: the part of a gem's level that came from corruption ("20 +1" = 19 + 1),
+   in the Corrupted tag's red. */
+.w-pc-corrupt-lvl { color: var(--w-down); font-weight: 600; }

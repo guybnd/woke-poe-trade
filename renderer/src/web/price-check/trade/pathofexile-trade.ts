@@ -280,6 +280,16 @@ interface FetchResult {
   }
 }
 
+// PoE 2 gems list the corruption part of their level as its own nameless
+// property: { name: '', values: [['+1 Level from Corruption', 1]] }.
+export function corruptLevelOf (props?: Array<{ values: unknown[][] }>): number | undefined {
+  for (const prop of props ?? []) {
+    const m = /^\+(\d+) Levels? from Corruption$/.exec(String(prop.values?.[0]?.[0] ?? ''))
+    if (m) return Number(m[1])
+  }
+  return undefined
+}
+
 export interface PricingResult {
   id: string
   itemLevel?: string
@@ -288,6 +298,9 @@ export interface PricingResult {
   twiceCorrupted?: boolean
   quality?: string
   level?: string
+  // PoE 2: levels the gem got from corruption ("+1 Level from Corruption"),
+  // already counted in level. The trade site has no filter for it.
+  corruptLevel?: number
   relativeDate: string
   // woke: raw ISO time, used by the improved price view to spot stale listings
   indexedAt?: string
@@ -1028,6 +1041,7 @@ export async function requestResults (
       twiceCorrupted: result.item.doubleCorrupted === true,
       quality: result.item.properties?.find(prop => prop.type === 6)?.values[0][0],
       level: result.item.properties?.find(prop => prop.type === 5)?.values[0][0],
+      corruptLevel: corruptLevelOf(result.item.properties),
       relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',
       indexedAt: result.listing.indexed,
       tipItem: listingTipItem(result.item),

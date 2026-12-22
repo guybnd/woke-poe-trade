@@ -214,7 +214,8 @@
               </td>
               <td v-if="item.stackSize" class="px-2 text-right">{{ row.lead.stackSize }}</td>
               <td v-if="showItemLevel" class="px-2 whitespace-nowrap text-right">{{ row.lead.itemLevel }}</td>
-              <td v-if="item.category === 'Gem'" class="pl-2 whitespace-nowrap">{{ row.lead.level }}</td>
+              <td v-if="item.category === 'Gem'" class="pl-2 whitespace-nowrap">{{ row.lead.level }}<span v-if="row.lead.corruptLevel" class="w-pc-corrupt-lvl" data-corrupt-level
+                :title="`${Number.parseInt(row.lead.level ?? '0', 10) - row.lead.corruptLevel} from the gem, +${row.lead.corruptLevel} from corruption`"> +{{ row.lead.corruptLevel }}</span></td>
               <td v-if="showQuality" class="px-2 whitespace-nowrap text-blue-400 text-right">{{ row.lead.quality }}</td>
               <td v-if="showSockets && showColours" class="px-2 whitespace-nowrap w-pc-sockets" :title="socketSummary(row.lead.listedItem?.sockets).text"><span class="w-pc-sdots"><i v-for="(d, i) of socketDots(row.lead.listedItem?.sockets)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
               <td v-else-if="showSockets" class="px-2 whitespace-nowrap w-pc-sockets" :class="socketSummary(row.lead.listedItem?.sockets).tone">{{ socketSummary(row.lead.listedItem?.sockets).text }}</td>
@@ -1079,7 +1080,7 @@ export default defineComponent({
         const parts: unknown[] = [corruptKind(r)]
         if (props.item.stackSize) parts.push(r.stackSize)
         if (showItemLevel.value) parts.push(r.itemLevel)
-        if (props.item.category === 'Gem') parts.push(r.level)
+        if (props.item.category === 'Gem') parts.push(r.level, r.corruptLevel)
         // A beast's keep chance is its row's tag: keep and plain copies don't share one.
         if (isBeast.value) parts.push(beastKeep(r))
         if (showQuality.value) parts.push(r.quality)
