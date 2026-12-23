@@ -2,7 +2,8 @@
 // The rest cost memory and style work in every window, so a build keeps only the
 // icons whose name is written somewhere in our source: as `fa-name`, or as a
 // quoted word ('gem') for names put together in code. Dev keeps them all, so a
-// new icon shows without a restart.
+// new icon shows without a restart. The whole sheet imported by itself
+// (tab-bar/all-icons.ts) isn't touched.
 const fs = require('fs')
 const path = require('path')
 
@@ -10,7 +11,7 @@ const SOURCES = ['../src', '../../ipc', '../../main/src'].map(dir => path.join(_
 const ICON = /^\.fa-([a-z0-9-]+)$/
 
 function namesIn (text) {
-  return [...text.matchAll(/\bfa-([a-z0-9-]+)|(['"`])([a-z0-9-]+)\2/g)].map(m => m[1] ?? m[3])
+  return [...text.matchAll(/\bfa-([a-z0-9-]+)/g), ...text.matchAll(/(?<=['"`])([a-z0-9-]+)(?=['"`])/g)].map(m => m[1])
 }
 
 function namesInSource () {
@@ -33,7 +34,7 @@ function plugin (opts = {}) {
   return {
     postcssPlugin: 'woke-used-icons',
     Once (root) {
-      if (all) return
+      if (all || /all\.min\.css$/.test(root.source?.input.file ?? '')) return
       root.walkRules(rule => {
         // An icon's own rule: only its names, and only the character it draws.
         if (!rule.nodes.length || !rule.nodes.every(d => d.prop === '--fa' || d.prop === '--fa--fa')) return

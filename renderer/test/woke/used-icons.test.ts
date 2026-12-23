@@ -1,8 +1,10 @@
 // The build keeps only the icons our source names (scripts/postcss-used-icons.cjs).
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import path from 'node:path'
 import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
+import { namesOwnIcon } from '@/web/woke/tab-bar/all-icons'
 
 const plugin = createRequire(import.meta.url)('../../scripts/postcss-used-icons.cjs')
 const FA = fs.readFileSync('node_modules/@fortawesome/fontawesome-free/css/all.min.css', 'utf8')
@@ -13,7 +15,11 @@ describe('icons in the build', () => {
   it('every icon named in the source stays, and most others go', async () => {
     const all = icons(FA)
     const kept = icons(await trim(FA, { all: false }))
-    const named = [...plugin.namesInSource() as Set<string>].filter(n => all.has(n))
+    // Read apart from the plugin's own reading, which could miss the same ones.
+    const files = (fs.readdirSync('src', { recursive: true }) as string[]).filter(f => /\.(vue|ts|css)$/.test(f))
+    const text = files.map(f => fs.readFileSync(path.join('src', f), 'utf8')).join('\n')
+    const named = [...new Set(text.split('fa-').slice(1).map(s => /^[a-z0-9-]*/.exec(s)![0]))].filter(n => all.has(n))
+    expect(named).toEqual(expect.arrayContaining(['images', 'file-lines']))
     expect(named.length).toBeGreaterThan(250)
     expect(named.filter(n => !kept.has(n))).toEqual([])
     expect(all.size).toBeGreaterThan(2000)
@@ -21,7 +27,13 @@ describe('icons in the build', () => {
   })
 
   it('reads class names and quoted names', () => {
-    expect(plugin.namesIn('<i class="fas fa-cog" /> const ICONS = { gem: \'gem\', omen: "eye" }')).toEqual(['cog', 'gem', 'eye'])
+    expect(plugin.namesIn('<i class="fas fa-cog" /> const ICONS = { gem: \'gem\', omen: "eye", strip: \'fa-images\' }'))
+      .toEqual(expect.arrayContaining(['cog', 'gem', 'eye', 'images']))
+  })
+
+  it('a window title naming its own icon asks for the whole set, ours don\'t', () => {
+    expect(namesOwnIcon(['fa-cog', 'fa-search', undefined])).toBe(false)
+    expect(namesOwnIcon(['fa-cog', 'fa-dragon'])).toBe(true)
   })
 
   it('leaves the rules that aren\'t an icon', async () => {

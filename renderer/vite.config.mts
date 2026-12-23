@@ -31,7 +31,7 @@ function badUrlsPlugin (): Plugin {
   }
 }
 
-// After the minifier. An escape means the same letter in a string, a template and a regular expression.
+// An escape means the same letter in a string, a template and a regular expression.
 function escapeLettersPlugin (): Plugin {
   return {
     name: 'woke-escape-letters',
