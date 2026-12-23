@@ -135,6 +135,43 @@ Path of Exile is open), `pc-runner status` shows them. A PC that shuts down
 or sleeps with jobs queued for it leaves them waiting: cancel the run and
 start it again (`woke-check -Rerun`), and the next run picks GitHub's runners.
 
+## Runners on the devbox
+
+`scripts/devbox-runner/devbox-runner.sh` keeps GitHub Actions runners on the
+devbox (Linux): two that take test jobs (label `woke-devbox`, 6 CPUs and 5 GB
+each) and a small one (`woke-devbox-small`) for the jobs that only decide or add
+up. Together they never get more than 11 GB, and other work on the machine gets
+the CPU first. They start with the machine.
+
+The repo variable `WOKE_DEVBOX` says who gets the owner's runs of the Tests
+workflow. `devbox-runner.sh use <mode>` sets it, and `gh variable set
+WOKE_DEVBOX` does the same from any machine:
+
+| `WOKE_DEVBOX` | |
+| --- | --- |
+| `off` | GitHub's machines |
+| `spill` | the devbox, or GitHub's machines while another run's tests are on it |
+| `always` | the devbox only; runs wait for each other |
+
+**If the devbox goes down, set it to `off`**: until then new runs wait for it.
+Cancel the runs already waiting and start them again. "Windows package" needs
+Windows, so it always runs on GitHub's.
+
+Each runner is a container with nothing of the machine's in it: no sudo, no
+docker, none of its folders. This repo is public, so outsiders are kept out three
+times over:
+
+- GitHub holds every outside contributor's run until the owner approves it
+  (Settings > Actions > General). Never approve one that changes a workflow.
+- `test.yml` sends only the owner's own runs here. A fork can edit that.
+- The guard on the machine (`job-started.sh`) refuses any job that isn't the
+  owner's, from this repo, before its first step. `devbox-runner.sh build` checks
+  it (`guard-test.sh`), and `status` lists what it refused. A bot's pull request
+  is refused too: start the Tests workflow by hand on its branch.
+
+A Playwright update that needs new system packages, or a change to these files,
+needs `devbox-runner.sh update`.
+
 # How to build
 
 ```shell

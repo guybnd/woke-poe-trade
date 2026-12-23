@@ -2,8 +2,8 @@ name: Fake-game setup
 description: >
   Everything the fake-game jobs share: the installs (npm-deps, kept between
   runs), the overlay built, the OCR files and Chromium. Run after checkout
-  and setup-node. On a self-hosted runner (scripts/pc-runner.ps1, Windows)
-  the workspace keeps the installs, the overlay build and the OCR files, so
+  and setup-node. On a self-hosted runner (scripts/pc-runner.ps1,
+  scripts/devbox-runner) the workspace keeps the installs, the overlay build and the OCR files, so
   GitHub's cache is left to the hosted runners.
 runs:
   using: composite
@@ -54,7 +54,7 @@ runs:
   # Ubuntu's mirrors sometimes crawl (8.5 minutes for 22 MB), so Chromium's system
   # packages are kept between runs. Any that changed are downloaded as usual.
   - name: Cache Chromium's system packages
-    if: runner.os == 'Linux'
+    if: runner.os == 'Linux' && runner.environment == 'github-hosted'
     uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
     with:
       path: ~/apt-debs
@@ -68,7 +68,7 @@ runs:
       path: ~/.cache/ms-playwright
       key: ms-playwright-${{ runner.os }}-${{ hashFiles('testing/package-lock.json') }}
   - name: Install Chromium
-    if: runner.os == 'Linux'
+    if: runner.os == 'Linux' && runner.environment == 'github-hosted'
     shell: bash
     run: |
       mkdir -p ~/apt-debs
@@ -78,10 +78,10 @@ runs:
       cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2>/dev/null || true
       echo "Packages to keep: $(ls ~/apt-debs | wc -l)"
     working-directory: ./testing
-  # Windows needs no system packages; Chromium stays in the user's
-  # ms-playwright folder, so this is quick once it's there.
-  - name: Install Chromium (Windows)
-    if: runner.os == 'Windows'
+  # Windows needs no system packages and the devbox's image has them; Chromium
+  # stays in the user's ms-playwright folder, so this is quick once it's there.
+  - name: Install Chromium (self-hosted)
+    if: runner.environment == 'self-hosted'
     shell: bash
     run: npx playwright install chromium
     working-directory: ./testing
