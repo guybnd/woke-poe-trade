@@ -93,14 +93,14 @@ export async function latestNeverSink2 (): Promise<{ version: string, changes: s
 }
 
 // Downloads all strictness levels of a style into the cache. With `spare`, a
-// download that fails answers with what's on this PC instead: the newest copy
-// downloaded before, or the one that ships with the app.
+// download that fails answers with what's on this PC instead: the newer of
+// the last whole copy downloaded and the one that ships with the app.
 export async function downloadNeverSink2 (args: { style?: string, spare?: boolean }): Promise<{ version: string, spare?: true }> {
   const style = checkStyle(args?.style ?? '')
   try {
     return { version: await downloadStyle(style) }
   } catch (err) {
-    const version = args?.spare ? await cachedStyle(style) ?? await unpackSpare(style).catch(() => null) : null
+    const version = args?.spare ? await spareStyle(style) : null
     if (!version) throw err
     return { version, spare: true }
   }
@@ -131,10 +131,17 @@ async function cachedStyle (style: string): Promise<string | null> {
 
 // The copy shipped with the app (renderer/scripts/build-spare-filter2.mjs),
 // put in the cache like a download.
-async function unpackSpare (style: string): Promise<string> {
+async function spareStyle (style: string): Promise<string | null> {
+  const cached = await cachedStyle(style)
+  return await unpackSpare(style, cached).catch(() => cached)
+}
+
+// Unless `cached` is at least as new: then that one stands.
+async function unpackSpare (style: string, cached: string | null): Promise<string> {
   // The overlay's files sit in the packaged app's root; in dev they're the renderer's.
   const packed = await fs.readFile(path.join(app.getAppPath(), app.isPackaged ? '' : '../renderer/public', SPARE_FILE))
   const { version, styles } = JSON.parse((await promisify(brotliDecompress)(packed)).toString('utf8')) as { version: string, styles: Record<string, string[]> }
+  if (cached && compareVersions(cached, version) >= 0) return cached
   await store(checkVersion(version), style, styles[style])
   return version
 }

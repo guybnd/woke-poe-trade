@@ -70,7 +70,11 @@ describe('packed OCR files', () => {
   })
 })
 
-describe.runIf(process.platform === 'win32')('ocr download', () => {
+describe('ocr download', () => {
+  // The app only repairs on Windows; CI runs these on Linux.
+  const platform = process.platform
+  beforeEach(() => { Object.defineProperty(process, 'platform', { value: 'win32' }) })
+  afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }) })
   const RAW = 'https://raw.githubusercontent.com/guybnd/woke-poe-trade/'
   const packed = (name: string) => fs.readFileSync(path.join(PACKED_DIR, `${name}.br`))
   // GitHub, holding the packed files at the refs given.

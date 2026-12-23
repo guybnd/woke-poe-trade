@@ -52,6 +52,11 @@ const atlasTree = shallowRef<AtlasTreeModel | null>(null)
 // The data loaded but can't be drawn (its format changed): the editor says so.
 const atlasTreeError = shallowRef('')
 let loadingUrl: string | null = null
+// When the shipped tree was put up for a download that failed (0: it isn't
+// up). The next time the tree is asked for after a pause, the download is
+// tried again: the shipped one may be a league behind.
+let spareAt = 0
+const SPARE_RETRY_MS = 60_000
 
 // A tree that can't be drawn still leaves the notable list working. Its code
 // loads with the data, off the startup path.
@@ -68,8 +73,11 @@ async function readTree (json: unknown, url: string): Promise<AtlasTreeModel | n
 
 export function useAtlasData (url: string) {
   const target = url || DEFAULT_ATLAS_DATA_URL
-  if (loadingUrl !== target) {
+  const again = loadingUrl === target && spareAt > 0 && Date.now() - spareAt >= SPARE_RETRY_MS
+  if (loadingUrl !== target || again) {
     loadingUrl = target
+    // Up while the download runs: not asked for twice.
+    spareAt = again ? Date.now() : 0
     atlasDataError.value = ''
     // Off the startup path: reading the cache parses a large JSON.
     whenIdle(() => {
@@ -86,11 +94,14 @@ export function useAtlasData (url: string) {
 // the cache, so the next start downloads again. Only for GGG's own address: a
 // mistyped one in the settings still says it failed.
 async function showSpare (target: string): Promise<boolean> {
+  // Up already, and the download failed again: it stays.
+  if (spareAt && loadingUrl === target) { spareAt = Date.now(); return true }
   try {
     const { nodes, tree } = await (await import('./atlas-tree')).loadSpareTree()
     if (loadingUrl !== target) return true
     atlasData.value = nodes
     atlasTree.value = tree
+    spareAt = Date.now()
     return true
   } catch {
     return false
@@ -120,6 +131,7 @@ export function cachedAtlasData (): Map<number, AtlasNode> | null {
 let forceDownload = false
 export function retryAtlasData (url: string) {
   loadingUrl = null
+  spareAt = 0
   forceDownload = true
   atlasTreeError.value = ''
   return useAtlasData(url)
@@ -178,13 +190,14 @@ async function load (url: string) {
   }
   if (loadingUrl !== url) return
   // A download that can't be drawn (a changed format, a cut-off file) never
-  // replaces a cached tree that can; it isn't saved either.
-  if (shown && !tree && atlasTree.value) {
+  // replaces a cached or shipped tree that can; it isn't saved either.
+  if ((shown || spareAt) && !tree && atlasTree.value) {
     atlasTreeError.value = ''
     return
   }
   atlasData.value = parsed
   atlasTree.value = tree
+  spareAt = 0
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ url, json, at: Date.now(), sig }))
     localStorage.removeItem(CHECKED_KEY)

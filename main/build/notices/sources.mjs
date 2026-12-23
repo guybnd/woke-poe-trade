@@ -25,7 +25,7 @@ export const SOURCE_GROUPS = [
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', license: 'MIT', file: 'main/build/notices/texts/gemcheck.txt' },
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', license: 'MIT', file: 'main/build/notices/texts/poe-disenchant-tool.txt' },
       { name: 'Sidekick', url: 'https://github.com/Sidekick-Poe/Sidekick', license: 'MIT', file: 'main/build/notices/texts/sidekick.txt' },
-      { name: 'NeverSink filter and its alert sounds', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', license: 'MIT', file: 'renderer/public/sounds/neversink/LICENSE.txt' },
+      { name: 'NeverSink filters (PoE 1 and PoE 2) and alert sounds', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', license: 'MIT', file: 'renderer/public/sounds/neversink/LICENSE.txt' },
       { name: 'Path of Building Community (item and mod data)', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', license: 'MIT', file: 'main/build/notices/texts/path-of-building.txt' },
       { name: 'RePoE and repoe-fork (game data)', url: 'https://github.com/repoe-fork/repoe', license: 'MIT', file: 'main/build/notices/texts/repoe.txt' }
     ]

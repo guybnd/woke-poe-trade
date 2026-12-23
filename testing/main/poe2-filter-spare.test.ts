@@ -69,6 +69,16 @@ describe("PoE 2's filter download", () => {
     expect(await downloadNeverSink2({ style: '', spare: true })).toEqual({ version: '9.9.9', spare: true })
   })
 
+  it('GitHub gone: a copy older than the shipped one gives way to it', async () => {
+    github('0.0.1')
+    await downloadNeverSink2({ style: '' })
+    github(null)
+    const got = await downloadNeverSink2({ style: '', spare: true })
+    expect(got.spare).toBe(true)
+    expect(got.version).not.toBe('0.0.1')
+    expect(versionOf((await readNeverSink2({ version: got.version, style: '', level: 2 })).text)).toBe(got.version)
+  })
+
   it('an update you ask for still fails when GitHub does', async () => {
     github(null)
     await expect(downloadNeverSink2({ style: '' })).rejects.toThrow('404')

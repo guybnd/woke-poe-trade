@@ -150,7 +150,8 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
     }
     const got = await hostRequest('ns2-download', { style: ns.style, spare: true }, 120_000)
     ns.version = got.version
-    ns.latest = got.version
+    // A spare copy older than a version we know of leaves that update on offer.
+    if (!got.spare || !ns.latest || got.version.localeCompare(ns.latest, 'en', { numeric: true }) > 0) ns.latest = got.version
     // A spare copy (offline) may be old: look for a newer one on the next load.
     ns.checkedAt = got.spare ? null : Date.now()
     return (await hostRequest('ns2-read', { version: got.version, style: ns.style, level })).text

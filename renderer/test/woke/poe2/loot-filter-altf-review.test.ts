@@ -31,6 +31,7 @@ const host = vi.hoisted(() => ({
   events: [] as Array<{ name: string, payload: { action?: string, text?: string } }>,
   latest: 'v2',
   downloadFails: false,
+  latestFails: false,
   // An older copy the host answers a failed first download with.
   spare: null as string | null,
   unreadable: new Set<string>(),
@@ -51,7 +52,9 @@ vi.mock('@/web/woke/shared/host', () => ({
         if (host.downloadFails && host.spare && args.spare) return { version: host.spare, spare: true }
         if (host.downloadFails) throw new Error('offline')
         return { version: host.latest }
-      case 'ns2-latest': return { version: host.latest }
+      case 'ns2-latest':
+        if (host.latestFails) throw new Error('offline')
+        return { version: host.latest }
       case 'ns2-read':
         if (host.unreadable.has(String(args.version))) throw new Error('no such file')
         host.reads[String(args.version)] = (host.reads[String(args.version)] ?? 0) + 1
@@ -98,6 +101,7 @@ beforeEach(() => {
   host.events = []
   host.latest = 'v2'
   host.downloadFails = false
+  host.latestFails = false
   host.spare = null
   host.unreadable = new Set()
   host.writes = []
@@ -241,6 +245,19 @@ describe('NeverSink PoE 2 update by itself', () => {
     expect(state.ns.version).toBe('v0')
     // GitHub answers again: not held off for a day.
     expect(state.ns.latest).toBe('v2')
+    expect(store.updateWaiting.value).toBe(true)
+  })
+
+  it('another style picked offline takes an older copy, and the version you had stays on offer', async () => {
+    const { state, store } = await savedStore()
+    state.ns.latest = 'v1'
+    host.downloadFails = true
+    host.spare = 'v0'
+    // GitHub's version check fails too.
+    host.latestFails = true
+    await store.setStyle('ZEN')
+    expect(state.ns.version).toBe('v0')
+    expect(state.ns.latest).toBe('v1')
     expect(store.updateWaiting.value).toBe(true)
   })
 
