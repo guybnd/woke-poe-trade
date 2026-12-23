@@ -142,6 +142,10 @@ impl Panel {
             ("group", _) => self.group_step(text, cx),
             ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("search", _) => self.search(false, false, cx),
+            ("look" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
+            ("list" | "take", _) => self.unid_step(what, cx),
+            ("tour", _) => { self.start_tour(); cx.notify() }
+            ("next", _) => self.tour_next(cx),
             ("details", _) => { self.details = !self.details; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),

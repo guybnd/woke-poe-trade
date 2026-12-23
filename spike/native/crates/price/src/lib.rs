@@ -4,9 +4,12 @@
 pub mod actions;
 pub mod add;
 pub mod filters;
+pub mod frame;
 pub mod look;
+pub mod odd;
 pub mod tables;
 pub mod trade;
+pub mod unid;
 
 pub use filters::types::*;
 pub use filters::{Options, create_presets};

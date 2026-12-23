@@ -19,7 +19,7 @@ use woke_net::{Client, ClientOptions};
 use woke_panel::bulk_table::{Ask, BulkTable};
 use woke_panel::ninja::{About, InstantCard, Kept, NinjaMark, NinjaVerdict, Span, stack_value};
 use woke_panel::rate_chip::{Fit, RateChip};
-use woke_panel::{Kit, Market, Panel, Sources};
+use woke_panel::{Kit, Market, Odd, Panel, Sources};
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 use woke_ui::theme::*;
@@ -41,7 +41,7 @@ impl Clock for StillClock {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Site { Offers, Empty, Busy, Slow, SideFails, Saved }
+enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, /** Trade searches find listings. */ Listed, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked }
 
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
@@ -93,6 +93,16 @@ impl Saved {
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
+        if has("/search/") { return Some(json!({ "id": "S", "total": 1234, "result": (0..12).map(|i| format!("row{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
+        if has("/fetch/") {
+            // price, coin, hours ago
+            let rows = [(1.5, "divine", 0.2), (310., "chaos", 3.), (2., "divine", 30.), (355.5, "chaos", 200.), (2.25, "divine", 5.), (7., "exalted", 1.), (3., "divine", 60.), (3., "divine", 400.)];
+            let made = |(i, (amount, coin, hours)): (usize, &(f64, &str, f64))| json!({ "id": format!("row{i}"), "listing": {
+                "method": "psapi", "indexed": iso(self.now - hours * 3_600_000.), "whisper": format!("@Seller{i} Hi"), "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("Seller{i}"), "online": {} },
+                "price": { "type": "~price", "amount": amount, "currency": coin },
+            }, "item": { "name": "Doom Shell", "typeLine": "Astral Plate", "baseType": "Astral Plate", "frameType": 2, "ilvl": 80 + i, "identified": true, "explicitMods": [format!("+{} to maximum Life", 90 + i)] } });
+            return Some(json!({ "result": rows.iter().enumerate().map(made).collect::<Vec<_>>() }).to_string().into_bytes());
+        }
         if let Some(body) = &req.body {
             let have: Vec<String> = serde_json::from_str::<Value>(body).ok()?["query"]["have"].as_array()?.iter().filter_map(|h| h.as_str().map(String::from)).collect();
             return match self.site {
@@ -133,7 +143,12 @@ impl Transport for Saved {
             if self.site == Site::Slow { std::thread::sleep(Duration::from_secs(4)) }
             if self.site == Site::Busy { return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "42")]), body: b"{}".to_vec() }) }
         }
-        let headers = [("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:10:60"), ("X-Rate-Limit-Ip-State", "1:10:0")];
+        let (rules, state) = match self.site {
+            Site::Half | Site::Locked if req.path.contains("/search/") => ("15:60:60,60:300:1800", "3:60:0,31:300:0"),
+            Site::Locked if req.path.contains("/fetch/") => return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "130"), ("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "12:4:10,16:12:300"), ("X-Rate-Limit-Ip-State", "4:4:0,17:12:130")]), body: b"{}".to_vec() }),
+            _ => ("100:10:60", "1:10:0"),
+        };
+        let headers = [("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", rules), ("X-Rate-Limit-Ip-State", state)];
         Ok(match self.body(req) {
             Some(body) => Response { status: 200, headers: Headers::new(headers), body },
             None => Response { status: 404, ..Default::default() },
@@ -153,6 +168,12 @@ impl Shop {
         }
     }
     fn about(&self, site: Site, text: &str) -> About {
+        About {
+            item: Arc::new(parse(&self.data, text).unwrap_or_else(|_| panic!("can't read {text}"))), data: self.data.clone(), market: self.market(site),
+            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()),
+        }
+    }
+    fn market(&self, site: Site) -> Market {
         let clock = StillClock(self.now, Arc::default());
         let options = ClientOptions { poe2: self.data.is_poe2(), ..Default::default() };
         let client = Client::with(options, Box::new(Saved { fixtures: self.fixtures.clone(), site, now: self.now }), Box::new(clock));
@@ -162,10 +183,7 @@ impl Shop {
             if !prices.book().is_empty() { break }
             std::thread::sleep(Duration::from_millis(20));
         }
-        About {
-            item: Arc::new(parse(&self.data, text).unwrap_or_else(|_| panic!("can't read {text}"))), data: self.data.clone(), market: Market { client, prices: Arc::new(prices) },
-            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()),
-        }
+        Market { client, prices: Arc::new(prices) }
     }
     fn item(&self, name: &str) -> String {
         std::fs::read_to_string(self.fixtures.join(format!("items/{name}.txt"))).unwrap()
@@ -174,12 +192,13 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { View(AnyView), Window(AnyView), Stack(About, f64), Text(String) }
+enum Part { View(AnyView), Window(AnyView), Wide(AnyView, f32), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
             Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
+            Part::Wide(v, width) => div().w(px(*width)).h_full().child(v.clone()).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
         }).collect();
@@ -394,6 +413,78 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_market(market).with_prices(sources, cx));
             panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });
             (vec![Part::Window(panel.into())], false)
+        }));
+    }
+
+    // What is round a check, and checks that aren't one: (picture, PoE 2, item, answers, league, steps)
+    type Framed = (&'static str, bool, String, Site, &'static str, &'static [&'static str]);
+    let read = |path: &str| std::fs::read_to_string(one.fixtures.join(format!("{path}.txt"))).unwrap();
+    let (armour, poe2_rare) = (one.item("rare-body-armour-tiers"), read("poe2/HighDamageRareItem"));
+    let magic = "Item Class: Belts\r\nRarity: Magic\r\nStout Something of Nowhere\r\n--------\r\nItem Level: 80\r\n--------\r\n+20 to maximum Life\r\n";
+    let shaped = "Item Class: Amulets\r\nRarity: Unique\r\nOnyx Amulet\r\n--------\r\nRequirements:\r\nLevel: 20\r\n--------\r\nItem Level: 85\r\n--------\r\n+12 to all Attributes (implicit)\r\n--------\r\nUnidentified\r\n";
+    let framed: Vec<Framed> = vec![
+        ("frame-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search"]), ("frame-wide-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["wide", "search"]),
+        ("frame-short", false, own("Orb of Annulment", "14/20"), Site::Offers, "Covens", &["moved"]),
+        ("frame-look", false, armour.clone(), Site::Listed, "Covens", &["look"]), ("frame-look-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["look"]),
+        ("frame-league", false, armour.clone(), Site::Listed, "Hardcore Covens of the Long Name", &["league"]), ("frame-league-poe2", true, poe2_rare.clone(), Site::Listed, "Conquerors of Wraeclast", &["league"]),
+        ("frame-allowance", false, armour.clone(), Site::Half, "Covens", &["search", "allowance"]), ("frame-allowance-poe2", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search", "allowance"]),
+        ("frame-offer", false, armour.clone(), Site::Listed, "Standard", &["offer"]), ("frame-stale", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["stale"]),
+        ("frame-failed", false, armour.clone(), Site::Listed, "", &["failed"]), ("frame-loading", true, poe2_rare.clone(), Site::Listed, "", &["loading"]),
+        ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour, Site::Listed, "Covens", &["search", "tour", "later:next"]),
+        ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),
+        ("odd-quest", false, read("quest-items/baleful-gem"), Site::Empty, "Covens", &[]), ("odd-quest-poe2", true, read("quest-items/poe2-sacrificial-heart"), Site::Empty, "Forbidden Rites", &[]),
+        ("odd-quest-none", false, "Item Class: Quest Items\r\nRarity: Quest\r\nBrand New Relic\r\n--------\r\n".into(), Site::Empty, "Covens", &[]),
+        ("odd-quest-failed", true, read("quest-items/poe2-sacrificial-heart"), Site::Empty, "Forbidden Rites", &["later:failed-notes"]),
+        ("odd-new-unique", false, read("items-new-league/unique"), Site::Listed, "Covens", &[]), ("odd-new-unique-poe2", true, read("items-new-league/unique"), Site::Listed, "Forbidden Rites", &[]),
+        ("odd-new-gem", false, read("items-new-league/gem-transfigured"), Site::Listed, "Covens", &[]), ("odd-new-fails", false, read("items-new-league/unique"), Site::Busy, "Covens", &[]),
+        ("odd-unknown", false, magic.into(), Site::Empty, "Covens", &[]), ("odd-unreadable", true, "Not an item at all\r\nJust some words\r\n".into(), Site::Empty, "Forbidden Rites", &[]),
+        ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
+        ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
+        ("unid-influence", false, format!("{shaped}--------\r\nShaper Item\r\nElder Item\r\n"), Site::Listed, "Covens", &[]),
+        ("warrant", false, String::new(), Site::Listed, "Covens", &[]),
+    ];
+    for (name, poe2, text, site, league, steps) in framed {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        let width = if steps.contains(&"wide") { 640. } else { woke_panel::WIDTH };
+        add(name, (width + 40., 900.), 900, Box::new(move |w, cx| {
+            let market = shop.market(site);
+            let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
+            let kit = Arc::new(Kit::new(shop.data.clone(), tables, &shop.public.join("data"), &kept.join(if poe2 { "kit2" } else { "kit" })));
+            kit.read_unid_rules();
+            let sources = Sources {
+                history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([shop.league.into(), "Standard".into(), "Hardcore".into()]),
+            };
+            let item = if name == "warrant" { Ok(woke_core::ParsedItem::from_info(shop.data.items_by_ref(woke_core::Namespace::Item, "Mercenary Warrant").expect("warrant")[0].clone())) } else { parse(&shop.data, &text) };
+            println!("{name}: {:?}", item.as_ref().map(|i| i.info.name.clone()).map_err(|e| e.as_str()));
+            let item = match item {
+                Ok(item) if !league.is_empty() => item,
+                other => {
+                    let error = other.err().map(|e| e.as_str());
+                    let odd = cx.new(|cx| Odd::new(kit, &text, error, league.into(), Some(market), Some(&sources), cx));
+                    let o = odd.clone();
+                    odd.update(cx, |o, cx| for s in steps.iter().filter(|s| !s.starts_with("later:")) { o.show(s, cx) });
+                    cx.spawn(async move |cx| {
+                        cx.background_executor().timer(Duration::from_millis(500)).await;
+                        cx.update(|cx| o.update(cx, |o, cx| { println!("{name}: settled {}", o.settled()); for s in steps.iter().filter_map(|s| s.strip_prefix("later:")) { o.show(s, cx) } }));
+                    }).detach();
+                    return (vec![Part::Window(odd.into())], false);
+                }
+            };
+            let presets = create_presets(&shop.data, &kit.tables, &item, &Options::new(league)).unwrap();
+            let panel = cx.new(|cx| Panel::new(kit, Check { item: Arc::new(item), presets }, league.into(), cx).with_unid(cx).with_market(market).with_prices(sources, cx));
+            panel.update(cx, |p, cx| { if !name.starts_with("unid") && name != "warrant" { p.begin(cx) } for s in steps.iter().filter(|s| !s.starts_with("later:")) { p.show(s, w, cx) } });
+            let (p, win) = (panel.clone(), w.window_handle());
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                // Drawn once first: a step can go by where things stand.
+                let _ = win.update(cx, |_, w, cx| {
+                    for s in steps.iter().filter_map(|s| s.strip_prefix("later:")) {
+                        for _ in 0..2 { w.refresh(); w.draw(cx).clear(cx) }
+                        p.update(cx, |p, cx| p.show(s, w, cx));
+                    }
+                });
+            }).detach();
+            (vec![Part::Wide(panel.into(), width)], false)
         }));
     }
 
