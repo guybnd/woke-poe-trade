@@ -1,0 +1,1 @@
+- Price check: the tier of a total made of three mods (T1/2/2) no longer touches the text beside it, in PoE 1 and PoE 2.

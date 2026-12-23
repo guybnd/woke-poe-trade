@@ -1,6 +1,7 @@
 <template>
   <span v-if="w" :class="[$style.tag, $style[band]]" :title="title">{{ text }}</span>
-  <span v-else-if="item.rarity === ItemRarity.Rare" :class="$style.room" />
+  <!-- Room for a worth still to come. PoE 2 has none (CheckedItem). -->
+  <span v-else-if="item.rarity === ItemRarity.Rare && !isPoe2Data()" :class="$style.room" />
 </template>
 
 <script setup lang="ts">
@@ -8,6 +9,7 @@ import { computed } from 'vue'
 import { formatAmount, worthADivine } from '../ui/format'
 import { divineChaos, inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import { ItemRarity, ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import { modWorth } from './check-state'
 import { worthBand } from './mod-worth'
 

@@ -5,7 +5,8 @@
 // Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
 // Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
-import { test, expect, pressButton } from './harness'
+import { test, expect, fixtureText, pressButton } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -135,5 +136,32 @@ for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text:
     await expect(tip.locator('[data-mod-ladder]')).toHaveCount(0)
     await row.locator('.w-poe-tier').first().hover()
     await expect(tip.locator('[data-mod-ladder]')).toContainText('T1')
+  })
+}
+
+// A total of three mods has a wide tier ("T1/2/2"): it keeps clear of the text, and
+// the worth tag beside the boxes does too.
+// The PoE 1 ring without its implicit, so three mods are behind the total.
+const threeRes = () => fixtureText('items/rare-ring.txt').replace(/\{ Implicit[^\n]*\n[^\n]*\n-+\r?\n/, '')
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a total's wide tier doesn't touch its text`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : threeRes())
+    const row = overlay.page.locator('#price-window .w-poe-row').filter({ hasText: /total Elemental Resistance/i }).first()
+    await expect(row).toBeVisible({ timeout: 30_000 })
+    await expect(row.locator('.w-poe-tier')).toHaveText(/^T\d+\/\d+\/\d+$/)
+    const gaps = await row.evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el.querySelector('.w-pc-modtext')!)
+      const text = [...range.getClientRects()]
+      const tier = document.createRange()
+      tier.selectNodeContents(el.querySelector('.w-poe-tier')!)
+      const nums = el.querySelector('.w-roll-input')!.closest('.ml-auto')!.getBoundingClientRect()
+      return { left: Math.min(...text.map(r => r.left)) - tier.getBoundingClientRect().right, right: nums.left - Math.max(...text.map(r => r.right)) }
+    })
+    expect(gaps.left).toBeGreaterThanOrEqual(3)
+    expect(gaps.right).toBeGreaterThanOrEqual(3)
+    await overlay.snap(`${game} wide tier`)
   })
 }
