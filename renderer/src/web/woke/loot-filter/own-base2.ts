@@ -20,7 +20,7 @@ export const GEAR_CLASSES_2 = [
   'Traps', 'Tower Shields', 'Targes', 'Crest Shields'
 ]
 const FLASK_CLASSES = ['Life Flasks', 'Mana Flasks']
-const CURRENCY_LIKE = ['Stackable Currency', 'Omen', 'Map Fragments', 'Misc Map Items', 'Breachstones', 'Pinnacle Keys', 'Vault Keys', 'Expedition Logbooks', 'Tablet', 'Augment', 'Wombgifts', 'Delve Stackable Socketable Currency', 'Shards', 'Trial Coins', 'Inscribed Ultimatum']
+const CURRENCY_LIKE = ['Stackable Currency', 'Omen', 'Map Fragments', 'Misc Map Items', 'Breachstones', 'Pinnacle Keys', 'Vault Keys', 'Expedition Logbooks', 'Tablet', 'Augment', 'Wombgifts', 'Incubators', 'Delve Stackable Socketable Currency', 'Shards', 'Trial Coins', 'Inscribed Ultimatum']
 // Coin: Prospero's Coin (1.0's assassin coins).
 const OTHER_CLASSES = ['Charms', 'Jewels', 'Relics', 'Small Relics', 'Medium Relics', 'Large Relics', 'Sanctified Relics', 'Quest Items', 'Pieces', 'Atlas Upgrade Items', 'Incursion Items', 'Instance Local Items', 'Coin']
 const GEM_CLASSES = ['Uncut Skill Gems', 'Uncut Spirit Gems', 'Uncut Support Gems', 'Skill Gems', 'Support Gems']

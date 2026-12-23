@@ -53,6 +53,10 @@ export interface Poe2StashCache {
   // The start of the last sync that searched for changed items (or read
   // everything new): the next one asks for what changed since then.
   changedFrom?: number | null
+  // The categories left out when a sync last read everything it listed; null:
+  // none has yet, so what the next one reads may have been there all along.
+  // Files from before this lack it.
+  readOnce?: string[] | null
 }
 
 export interface Poe2SyncError {
@@ -403,6 +407,8 @@ class Stop extends Error {
 
 const SIGNED_OUT: Poe2SyncError = { kind: 'signed-out', message: 'Signed out of pathofexile.com. Sign in again in Settings › Game & league.' }
 const SLOW: Poe2SyncError = { kind: 'rate-limited', message: 'The trade site asked to slow down. The rest is read on the next sync.' }
+// The sync's own pacing (a share of the site's limit), with no "slow down" from the site.
+const PACED: Poe2SyncError = { kind: 'busy', message: 'Paused to leave room for price checks. The rest is read on the next sync.' }
 const OFF: Poe2SyncError = { kind: 'failed', message: 'PoE 2 stash sync is off.' }
 const PAUSED: Poe2SyncError = { kind: 'busy', message: 'Stash sync is paused, so price checks get the trade allowance. The rest is read on the next sync.' }
 
@@ -482,7 +488,8 @@ export class Poe2StashSync {
   async history (league: string, point?: unknown): Promise<Poe2History> {
     const file = path.join(this.dir(), `${leagueName(league)}.history.json`)
     return await queued(async () => {
-      const h = readHistory(await readJson(file), league)
+      // Strict: a file locked for a moment must not read as empty and be saved over.
+      const h = readHistory(await readJsonStrict<unknown>(file, null), league)
       const p = point === undefined ? null : cleanPoint(point)
       if (!p) return h
       const next = addPoint(h, p)
@@ -518,11 +525,13 @@ export class Poe2StashSync {
 
   // Sync now's cooldown: MANUAL_GAP_MS after the last sync of any league
   // started or ended, and not before the site's "slow down" ends.
-  private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }) {
-    return Math.max(Math.max(g.at, c?.readAt ?? 0) + MANUAL_GAP_MS, g.retryAt)
+  private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
+    // A time still to come was saved while the PC's clock was ahead: no sync is due to it.
+    const last = Math.max(0, ...[g.at, c?.readAt ?? 0].filter(t => t <= now))
+    return Math.max(last + MANUAL_GAP_MS, g.retryAt)
   }
   private nextSyncAt (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
-    const next = this.nextSync(c, g)
+    const next = this.nextSync(c, g, now)
     return next > now ? next : null
   }
 
@@ -551,7 +560,10 @@ export class Poe2StashSync {
       const now = this.deps.now()
       if (this.stopped || this.running) return null
       if (now < g.retryAt) return null
-      if (mode === 'manual' && now < this.nextSync(c, g)) return null
+      if (mode === 'manual' && now < this.nextSync(c, g, now)) return null
+      // After a restart: the hour runs from the last sync the file knows
+      // (nextSync: a time still to come doesn't count).
+      if (mode === 'auto' && !this.lastAuto && g.at <= now && now - g.at < AUTO_EVERY_MS) return null
       this.lastAuto = now
       this.cancelled = false
       this.runningLeague = league
@@ -587,7 +599,7 @@ export class Poe2StashSync {
       if (this.stopped || this.cancelled) throw new Stop(OFF)
       const now = this.deps.now()
       const limit = limiter.delay(now)
-      if (limit > MAX_WAIT_MS) throw new Stop({ ...SLOW, retryAt: now + limit })
+      if (limit > MAX_WAIT_MS) throw new Stop(limiter.blockedUntil > now ? { ...SLOW, retryAt: now + limit } : PACED)
       const busy = this.deps.busyFor?.() ?? 0
       if (busy > 0) {
         busySince ??= now
@@ -652,6 +664,9 @@ export class Poe2StashSync {
     let saved = false
     const startedAt = this.deps.now()
     let changedDone = false
+    // The listing ran to its end. A stop after it (reading priced items and
+    // stacks again) leaves nothing new unread.
+    let listingDone = false
     const searchUrl = `${POE_SITE}/api/trade2/search/poe2/${encodeURIComponent(league)}`
     const excluded = cleanExclusions(this.deps.exclude?.())
     const requests: Record<string, { searches: number, fetches: number }> = {}
@@ -680,6 +695,7 @@ export class Poe2StashSync {
       if (rootTotal != null && complete) cache.listed = rootTotal
       cache.readAt = this.deps.now()
       if (changedDone) cache.changedFrom = startedAt
+      cache.readOnce = listingDone && waiting() === 0 ? excluded : cache.readOnce ?? null
       await queued(async () => { await writeAtomic(this.file(league), JSON.stringify(cache)) })
     }
     const wholeCategories = () => {
@@ -767,6 +783,7 @@ export class Poe2StashSync {
         for (const category of LIST_ORDER) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
         rootTotal = complete ? total : null
       }
+      listingDone = true
       // Items read before that changed since the last sync (a stack spent or
       // added to keeps its id): a search for what the site indexed again
       // since then, in each category you have items in, read first.

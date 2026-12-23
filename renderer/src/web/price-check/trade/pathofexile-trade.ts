@@ -937,8 +937,7 @@ export function createTradeRequest (filters: ItemFilters, stats: FilterOrGroup[]
         value: groupRange(group),
         disabled: mods.every(mod => mod.disabled),
         filters: mods.flatMap(mod => everyTradeIdToQuery(addedModToFilter(mod)).map(q => weighted
-          // A stat the site stores the other way round counts against the sum, so its weight flips too.
-          ? { ...q, value: { ...q.value, weight: weightOf(mod) * (mod.tradeInvert ? -1 : 1) } }
+          ? { ...q, value: { ...q.value, weight: weightOf(mod) } }
           : q))
       })
     }
@@ -1120,7 +1119,7 @@ function weightedGroupToQuery (group: WeightedGroup): Pick<TradeStatGroup, 'valu
 
 type BareStatFilter = Pick<StatFilter, 'roll' | 'option' | 'disabled' | 'tradeId'>
 
-// woke: an added mod as a stat filter: its min and max are in the stat's own sense.
+// woke: an added mod as a stat filter: its min and max are in the trade site's own wording.
 function addedModToFilter (mod: AddedMod): BareStatFilter {
   return {
     tradeId: mod.tradeId,
@@ -1130,7 +1129,6 @@ function addedModToFilter (mod: AddedMod): BareStatFilter {
       min: mod.min,
       max: mod.max,
       default: { min: 0, max: 0 },
-      tradeInvert: mod.tradeInvert,
       dp: false,
       isNegated: false
     }

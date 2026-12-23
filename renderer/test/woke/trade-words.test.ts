@@ -1,57 +1,175 @@
-// Ctrl+Space's trade search from words (lookups/trade-words.ts), with each game's real stat data.
+// Ctrl+Space's trade search from words (lookups/trade-words.ts, poe2/trade-words.ts), with each game's real stat and item data.
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
-import { readTradeWords, tradeQueryOf, tradeWordsLookup } from '@/web/woke/search/lookups/trade-words'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { init, useGameData } from '@/assets/data'
+import { WEAPON } from '@/parser/meta'
+import type { ItemCategory } from '@/parser/meta'
+import { template } from '@/web/woke/craft/pool'
+import type { CraftModFile } from '@/web/woke/craft/pool'
+import { kindsOf } from '@/web/woke/search/lookups/gear-lists'
+import { CLASS_WORDS, parseClass } from '@/web/woke/search/lookups/unique-lists'
+import { forgetNames, namedItem, readTradeWords, STAT_WORDS, statTradeIds, tradeQueryOf, tradeWordsLookup } from '@/web/woke/search/lookups/trade-words'
+import type { ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
-const DATA = path.join(__dirname, '../../public/data')
-function stats (file: string) {
-  const by = new Map<string, string>()
-  for (const l of fs.readFileSync(path.join(DATA, file), 'utf8').split('\n')) {
-    if (!l) continue
-    const s = JSON.parse(l) as { ref: string, trade?: { ids?: { explicit?: string[] } } }
-    const id = s.trade?.ids?.explicit?.[0]
-    if (id && !by.has(s.ref)) by.set(s.ref, id)
-  }
-  return (ref: string) => by.get(ref)
-}
-const p2 = stats('poe2/en/stats.ndjson')
-const p1 = stats('en/stats.ndjson')
-const named = (t: string) => ({ 'headhunter': { name: 'Headhunter', unique: true }, 'gold ring': { name: 'Gold Ring', unique: false } } as Record<string, { name: string, unique: boolean }>)[t] ?? null
-const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: 100, now: 0, league: { name: 'Standard', startedAt: null } }
+// The trade site's address, which reads the app's settings.
+vi.mock('@/web/price-check/trade/common', () => ({ getTradeEndpoint: () => 'www.pathofexile.com' }))
 
-describe('trade from words', () => {
-  it('PoE 2: "ring 70 life 30 fire res" is a ring search with two stat minimums', () => {
-    const w = readTradeWords('ring 70 life 30 fire res', p2, named)
-    expect(w.item).toEqual({ category: 'accessory.ring', label: 'Rings' })
-    expect(w.stats).toEqual([
-      { id: p2('# to maximum Life'), min: 70, label: 'maximum Life' },
-      { id: p2('#% to Fire Resistance'), min: 30, label: 'Fire Resistance' }
-    ])
-    expect(w.unknown).toEqual([])
-  })
-  it('PoE 2: crit is "Critical Hit Chance"; PoE 1 finds its own wording', () => {
-    expect(readTradeWords('crossbow 30 crit', p2, named).stats[0].id).toBe(p2('#% increased Critical Hit Chance'))
-    expect(readTradeWords('bow 30 crit', p1, named).stats[0].id).toBeTruthy()
-  })
-  it('PoE 1: "boots 25 ms 40 cold res", a unique by name, and a base', () => {
-    const w = readTradeWords('boots 25 ms 40 cold res', p1, named)
+const DATA = path.join(__dirname, '../../public/data')
+const read = (f: string) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'))
+const id = (n: number) => `explicit.stat_${n}`
+const pools = read('poe2/explicit-pools.json') as ExplicitPoolsFile
+const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: 100, now: 0, league: { name: 'Standard', startedAt: null } }
+const load = (game: 'poe1' | 'poe2') => async () => { useGameData(game); await init('en'); forgetNames() }
+let poe2StatIds: typeof import('@/web/woke/search/poe2/trade-words')['poe2StatIds']
+beforeAll(async () => { ({ poe2StatIds } = await import('@/web/woke/search/poe2/trade-words')) })
+const ids = (w: ReturnType<typeof readTradeWords>[number]) => w.stats.map(s => s.ids)
+afterAll(load('poe1'))
+
+describe('PoE 1', () => {
+  beforeAll(load('poe1'))
+  const words = (q: string) => readTradeWords(q, statTradeIds, namedItem)
+
+  it('"boots 25 ms 40 cold res", a unique by name, and a base', () => {
+    const [w] = words('boots 25 ms 40 cold res')
     expect(w.item?.category).toBe('armour.boots')
     expect(w.stats.map(s => s.label)).toEqual(['Movement Speed', 'Cold Resistance'])
-    expect(readTradeWords('headhunter', p1, named).item).toEqual({ name: 'Headhunter', label: 'Headhunter' })
-    expect(readTradeWords('gold ring 30 life', p1, named).item).toEqual({ type: 'Gold Ring', label: 'Gold Ring' })
+    expect(words('headhunter')[0].item).toMatchObject({ name: 'Headhunter', classes: ['Belt'] })
+    expect(words('gold ring 30 life')[0].item).toMatchObject({ type: 'Gold Ring', classes: ['Ring'] })
+    expect(words('jack, the axe 100 phys')[0]).toMatchObject({ item: { name: 'Jack, the Axe' }, unknown: [] })
+  })
+  it.each([
+    ['helmet 60 es', 4052037485], ['boots 100 evasion', 53045048], ['boots 100 armour', 3484657501], ['bow 20 as', 210067635],
+    ['ring 30 es', 3489782002], ['gloves 10 as', 681332047], ['bow 30 crit', 2375316951], ['amulet 30 crit', 587431675],
+    ['vaal regalia 60 es', 4052037485], ['headhunter 30 es', 3489782002]
+  ])('"%s" searches the version that item has', (q, n) => {
+    const [w] = words(q)
+    expect({ ids: ids(w), unknown: w.unknown }).toEqual({ ids: [[id(n)]], unknown: [] })
+  })
+  it('no item named: either version will do', () => {
+    const [w] = words('60 es')
+    expect(ids(w)).toEqual([[id(3489782002), id(4052037485)]])
+    expect(tradeQueryOf(w).stats).toEqual([
+      { type: 'and', filters: [] },
+      { type: 'count', value: { min: 1 }, filters: [{ id: id(3489782002), value: { min: 60 } }, { id: id(4052037485), value: { min: 60 } }] }
+    ])
+  })
+  it('a comma between stats keeps every one', () => {
+    for (const q of ['ring 30 fire res, 30 cold res', 'ring, 30 fire res,30 cold res', 'ring 30 fire res, and 30 cold res']) {
+      const [w] = words(q)
+      expect([q, w.stats.map(s => s.label), w.unknown]).toEqual([q, ['Fire Resistance', 'Cold Resistance'], []])
+    }
+  })
+  it('"1,000 armour" is one number', () => {
+    const [w] = words('chest 1,000 armour, 100 life')
+    expect(w).toMatchObject({ stats: [{ min: 1000, label: 'Armour' }, { min: 100, label: 'maximum Life' }], unknown: [] })
+  })
+  it('every stat on every slot: the version a rare of that slot rolls', () => {
+    // From the game's mod list: the family says which version a mod is.
+    const file = read('craft-mods.json') as CraftModFile
+    const VERSION: Record<string, (weapon: boolean) => number> = {
+      'BaseLocalDefences|# to maximum Energy Shield': () => 4052037485,
+      'IncreasedEnergyShield|# to maximum Energy Shield': () => 3489782002,
+      'BaseLocalDefences|# to Armour': () => 3484657501,
+      'IncreasedPhysicalDamageReductionRating|# to Armour': () => 809229260,
+      'BaseLocalDefences|# to Evasion Rating': () => 53045048,
+      'IncreasedEvasionRating|# to Evasion Rating': () => 2144192055,
+      'IncreasedAttackSpeed|#% increased Attack Speed': weapon => weapon ? 210067635 : 681332047,
+      'CriticalStrikeChanceIncrease|#% increased Critical Strike Chance': () => 2375316951,
+      'CriticalStrikeChanceIncrease|#% increased Global Critical Strike Chance': () => 587431675
+    }
+    const wrong: string[] = []
+    const seen = new Set<string>()
+    let checked = 0
+    for (const cls of CLASS_WORDS) {
+      const kinds = kindsOf('poe1', cls, file).flatMap(g => g.kinds)
+      const weapon = cls.classes.every(c => WEAPON.has(c as ItemCategory))
+      const rolled = new Set(kinds.flatMap(k => file.classes[k].mods.map(m => `${file.words[m[1]]}|${template(file.texts[m[3]])}`)))
+      for (const stat of STAT_WORDS) {
+        const refs = [...stat.refs, stat.weapon ?? ''].map(r => r.replace(/^\+/, ''))
+        const want = [...rolled].filter(r => VERSION[r] && refs.includes(r.slice(r.indexOf('|') + 1)))
+        if (!want.length) continue
+        want.forEach(r => seen.add(r))
+        for (const w of words(`${cls.words[0]} 10 ${stat.words[0]}`)) {
+          checked++
+          const got = w.stats.flatMap(s => s.ids)
+          const right = [...new Set(want.map(r => id(VERSION[r](weapon))))]
+          if (got.join() !== right.join()) wrong.push(`${cls.label} ${stat.label}: ${got.join()} not ${right.join()}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
+    expect([...seen].sort()).toEqual(Object.keys(VERSION).sort())
+    expect(checked).toBeGreaterThan(50)
+  })
+})
+
+describe('PoE 2', () => {
+  beforeAll(load('poe2'))
+  const words = (q: string, file: ExplicitPoolsFile | null = pools) => readTradeWords(q, poe2StatIds(() => file), namedItem)
+
+  it('"ring 70 life 30 fire res" is a ring search with two stat minimums', () => {
+    const [w] = words('ring 70 life 30 fire res')
+    expect(w.item).toMatchObject({ category: 'accessory.ring', label: 'Rings' })
+    expect(w.stats).toEqual([
+      { ids: [id(3299347043)], min: 70, label: 'maximum Life' },
+      { ids: [id(3372524247)], min: 30, label: 'Fire Resistance' }
+    ])
+    expect(w.unknown).toEqual([])
+    expect(tradeQueryOf(words('ring 70 life')[0])).toEqual({ filters: { type_filters: { filters: { category: { option: 'accessory.ring' } } } }, stats: [{ type: 'and', filters: [{ id: id(3299347043), value: { min: 70 } }] }] })
+  })
+  it('every stat on every slot: only versions that slot rolls', () => {
+    const wrong: string[] = []
+    const cantRoll: string[] = []
+    let checked = 0
+    for (const { words: [word], label } of CLASS_WORDS) {
+      const { cls } = parseClass(word)
+      const named = cls!.classes.map(c => c.replace(/^(One|Two)-Handed /, '$1 Hand '))
+      const kinds = Object.values(pools.kinds).filter(k => named.includes(k.cls))
+      if (!kinds.length) continue
+      const rolls = new Set(kinds.flatMap(k => k.ids).map(id))
+      for (const stat of STAT_WORDS) {
+        const every = statTradeIds(stat, null)
+        for (const w of words(`${word} 10 ${stat.words[0]}`)) {
+          checked++
+          const got = w.stats.flatMap(s => s.ids)
+          if (!every.some(i => rolls.has(i))) { cantRoll.push(`${label} ${stat.label}`); expect(got).toEqual(every); continue }
+          if (!got.length || got.some(i => !rolls.has(i))) wrong.push(`${label} ${stat.label}: ${got.join()}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(checked).toBeGreaterThan(300)
+    // Only uniques of the slot could have these: asked for as typed.
+    expect(cantRoll).toContain('Rings Movement Speed')
+    expect(cantRoll).not.toContain('Helmets maximum Energy Shield')
+  })
+  it('before the mod pools are read, and for a named item: either version will do', () => {
+    expect(ids(words('helmet 60 es', null)[0])).toEqual([[id(3489782002), id(4052037485)]])
+    expect(ids(words('headhunter 60 es')[0])[0]).toHaveLength(2)
+  })
+})
+
+describe.each(['poe1', 'poe2'] as const)('%s', game => {
+  beforeAll(load(game))
+  const look = (q: string) => tradeWordsLookup(game === 'poe2' ? poe2StatIds(() => pools) : statTradeIds, namedItem, q => `https://x/${JSON.stringify(q)}`)(q, ctx)
+  it.each([['mace', 'mace'], ['axe', 'axe'], ['sword', 'sword']])('"trade %s 100 phys" is a search for each hand', (word, option) => {
+    const cards = look(`trade ${word} 100 phys`)
+    expect(cards.map(c => c.name)).toEqual([`Search trade: One-handed ${word}s`, `Search trade: Two-handed ${word}s`])
+    expect(new Set(cards.map(c => c.id)).size).toBe(2)
+    cards.forEach((c, i) => {
+      const { url } = c.actions[0] as { url: string }
+      expect(url).toContain(`"option":"weapon.${['one', 'two'][i]}${option}"`)
+      expect(url).toContain(id(1509134228))
+      expect(c.sections.some(s => s.text?.[0].startsWith('Not understood'))).toBe(false)
+    })
   })
   it('words it can\'t read are named on the card, not guessed', () => {
-    const [card] = tradeWordsLookup(p2, named, () => 'https://x')('trade ring 70 life 5 zorp', ctx)
+    const [card] = look('trade ring 70 life 5 zorp')
     expect(card.sections.some(s => s.text?.[0].includes('5 zorp'))).toBe(true)
-    expect(card.actions[0]).toEqual({ label: 'Open in trade', url: 'https://x' })
-  })
-  it('the query carries the category and the stat filters', () => {
-    const q = tradeQueryOf(readTradeWords('ring 70 life', p2, named))
-    expect(q).toEqual({ filters: { type_filters: { filters: { category: { option: 'accessory.ring' } } } }, stats: [{ type: 'and', filters: [{ id: p2('# to maximum Life'), value: { min: 70 } }] }] })
   })
   it('only "trade ..." searches', () => {
-    expect(tradeWordsLookup(p2, named, () => null)('ring 70 life', ctx)).toEqual([])
+    expect(look('ring 70 life')).toEqual([])
   })
 })

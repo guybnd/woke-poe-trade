@@ -13,6 +13,16 @@ export interface Poe2HistoryPoint {
   byKind: Record<string, number>
   // Count by item, kept on the newest points only (Since last sync).
   counts?: Record<string, number>
+  // Beside the counts: each item's price then (chaos), the ones at your own
+  // price, and the ones you left out.
+  units?: Record<string, number>
+  own?: string[]
+  out?: string[]
+  // The left-out categories, or null while the stash wasn't read once yet.
+  scope?: string | null
+  // Gained since the sync before; null: the two can't be compared. Points
+  // from before this was kept lack it.
+  gain?: number | null
 }
 
 export interface Poe2History {
@@ -40,6 +50,10 @@ function cleanRecord (v: unknown, max = 5000): Record<string, number> | null {
   return out
 }
 
+function cleanKeys (v: unknown): string[] | null {
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string' && k.length <= 300).slice(0, 5000) : null
+}
+
 // A point from the overlay, checked; null when it isn't one.
 export function cleanPoint (v: unknown): Poe2HistoryPoint | null {
   if (!v || typeof v !== 'object') return null
@@ -48,7 +62,21 @@ export function cleanPoint (v: unknown): Poe2HistoryPoint | null {
   const byKind = cleanRecord(p.byKind, 64) ?? {}
   const counts = cleanRecord(p.counts)
   const divine = num(p.divine) && p.divine > 0 ? { divine: p.divine } : {}
-  return { at: p.at, chaos: p.chaos, ...divine, byKind, ...(counts ? { counts } : {}) }
+  const units = cleanRecord(p.units)
+  const own = cleanKeys(p.own)
+  const out = cleanKeys(p.out)
+  return {
+    at: p.at,
+    chaos: p.chaos,
+    ...divine,
+    byKind,
+    ...(counts ? { counts } : {}),
+    ...(units ? { units } : {}),
+    ...(own ? { own } : {}),
+    ...(out ? { out } : {}),
+    ...(p.scope === null || (typeof p.scope === 'string' && p.scope.length <= 300) ? { scope: p.scope } : {}),
+    ...(p.gain === null || num(p.gain) ? { gain: p.gain } : {})
+  }
 }
 
 export const emptyHistory = (league: string): Poe2History => ({ version: 1, league, points: [] })
@@ -72,7 +100,7 @@ export function addPoint (h: Poe2History, p: Poe2HistoryPoint): Poe2History {
     ...h,
     points: kept.map((x, i) => {
       if (i >= cut || !x.counts) return x
-      const { counts: _, ...rest } = x
+      const { counts: _, units: _u, own: _o, out: _l, ...rest } = x
       return rest
     })
   }

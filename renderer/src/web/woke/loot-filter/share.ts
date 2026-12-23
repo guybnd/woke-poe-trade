@@ -4,9 +4,16 @@
 import { isPatch, isValidEdit } from './edits'
 import type { FilterEdit } from './edits'
 import type { OwnRule } from './rules'
-import { conditionKind } from './rules'
+import { CONDITION_KINDS, POE2_CONDITION_KINDS, conditionKind } from './rules'
 import type { Presets } from './presets'
 import { normalizePresets } from './presets'
+import { isPoe2Loot, lootGame } from './loot-game'
+import type { LootGame } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
+import { SECTION_ID } from './currency-settings'
+import { ALL_CATEGORIES, kindOf } from './currency-weights'
+import { POE1_DFLT, POE2_MULT } from './weight-settings'
+import type { WeightKey } from './weight-settings'
 import { CHANCING_DIV } from './chancing'
 import type { SharePart } from './share-parts'
 import { isSharePart } from './share-parts'
@@ -85,7 +92,55 @@ const PREFIXES = { deflate: PREFIX_DEFLATE, plain: PREFIX_PLAIN }
 export const POE2_PREFIXES = { deflate: 'WOKE2F1.', plain: 'WOKE2F0.' }
 
 export async function encodeChanges (c: SharedChanges): Promise<string> {
-  return packCode({ v: 2, ...c }, PREFIXES)
+  return packCode({ v: 2, game: lootGame.value, ...c }, PREFIXES)
+}
+
+const CAT_IDS = new Set(ALL_CATEGORIES.map(c => c.id))
+// Pages whose sections are never shared between the games (loot-game.ts sectionInGame).
+const SPLIT_KINDS = new Set(['currency', 'fragments', 'cards', 'gems'])
+const CLASSES_1 = new Set(['Maps', 'Warstaves', 'Rune Daggers', 'Thrusting One Hand Swords'])
+const CLASSES_2 = new Set(['Waystones', 'Tablet', 'Augment', 'Omen', 'Quarterstaves', 'Crossbows', 'Spears', 'Flails', 'Talismans', 'Foci', 'Bucklers'])
+const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {}
+
+// The game an unmarked code (before 2026-12-23) came from, by what only one
+// game writes. Null when nothing tells, or it holds both games' settings (the
+// other game's code was imported before they were refused): such a code still
+// imports.
+function guessGame (raw: Record<string, unknown>): LootGame | null {
+  const presets = record(raw.presets)
+  const c = record(presets.currency)
+  const w = record(presets.weights)
+  // PoE 2's prices in its own units (currency-settings.ts divV), its built-in
+  // steps, its exceptional uniques.
+  let two = c.divV != null || c.exceptional != null || JSON.stringify(c.from) === JSON.stringify(POE2_LOOT.from)
+  // Older than PoE 2's filter in this editor (2026-12-12).
+  let one = raw.v === 1 || (typeof w.v === 'number' && w.v < 8)
+  // Loot sections.
+  const cats = [c.bias, c.cats, c.rulers, c.offBy, c.catMode].flatMap(r => Object.keys(record(r))).concat(Object.values(record(raw.itemCats)).filter((x): x is string => typeof x === 'string'))
+  for (const id of cats) {
+    if (!CAT_IDS.has(id)) continue
+    if (id.endsWith('2')) two = true
+    else if (SPLIT_KINDS.has(kindOf(id))) one = true
+  }
+  // Rare weights: a code holds every row, and the games' defaults differ.
+  // PoE 2 took its own at v11. Most of the rows must agree: a player who set
+  // them all by hand lands on a few of the other game's numbers.
+  const mult = record(w.mult)
+  let lean = 0
+  for (const k of Object.keys(POE2_MULT) as WeightKey[]) lean += mult[k] === POE2_MULT[k] ? 1 : mult[k] === POE1_DFLT[k] ? -1 : 0
+  if (lean >= 5) two = true
+  else if (lean <= -5 && Number(w.v) >= 11) one = true
+  // Your own rules: conditions and item classes.
+  for (const r of Array.isArray(raw.rules) ? raw.rules : []) {
+    const conds = record(r).conditions
+    for (const x of Array.isArray(conds) ? conds.map(record) : []) {
+      const [in1, in2] = [CONDITION_KINDS, POE2_CONDITION_KINDS].map(kinds => conditionKind(String(x.key), kinds) != null)
+      const classes = x.key === 'Class' && Array.isArray(x.values) ? x.values as unknown[] : []
+      if ((in2 && !in1) || classes.some(v => CLASSES_2.has(v as string))) two = true
+      if ((in1 && !in2) || classes.some(v => CLASSES_1.has(v as string))) one = true
+    }
+  }
+  return one === two ? null : two ? 'poe2' : 'poe1'
 }
 
 const NOT_CODE = 'That isn\'t a loot filter changes code (it starts with WOKEF1.)'
@@ -93,7 +148,7 @@ const NOT_CODE = 'That isn\'t a loot filter changes code (it starts with WOKEF1.
 // Throws with a message a player can act on.
 export async function decodeChanges (code: string): Promise<SharedChanges> {
   const text = code.trim().replace(/\s+/g, '')
-  if (text.startsWith(POE2_PREFIXES.deflate) || text.startsWith(POE2_PREFIXES.plain)) throw new Error('That is a PoE 2 loot filter code: import it in PoE 2')
+  if (text.startsWith(POE2_PREFIXES.deflate) || text.startsWith(POE2_PREFIXES.plain)) throw new Error(isPoe2Loot() ? 'That code is from the old PoE 2 loot filter, which can\'t be imported any more' : 'That is a PoE 2 loot filter code: import it in PoE 2')
   let raw: Record<string, unknown> | null
   try {
     raw = await unpackCode(text, PREFIXES)
@@ -102,6 +157,11 @@ export async function decodeChanges (code: string): Promise<SharedChanges> {
   }
   if (!raw) throw new Error(NOT_CODE)
   if (raw?.v !== 1 && raw?.v !== 2) throw new Error('That code is from a newer version of the toolkit')
+  const game = raw.game === 'poe1' || raw.game === 'poe2' ? raw.game : guessGame(raw)
+  if (game && game !== lootGame.value) {
+    const from = game === 'poe2' ? 'PoE 2' : 'PoE 1'
+    throw new Error(`That is a ${from} loot filter code: import it in ${from}`)
+  }
   const edits = Array.isArray(raw.edits) ? raw.edits.filter(isEdit) : []
   const rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule) : []
   const locks = Array.isArray(raw.locks) ? raw.locks.filter((x): x is string => typeof x === 'string') : []
@@ -110,7 +170,7 @@ export async function decodeChanges (code: string): Promise<SharedChanges> {
   if (raw.itemCats && typeof raw.itemCats === 'object') {
     const cats: Record<string, string> = {}
     for (const [n, c] of Object.entries(raw.itemCats as Record<string, unknown>)) {
-      if (n in out.presets.currency.items && typeof c === 'string' && /^[a-z]{1,20}$/.test(c)) cats[n] = c
+      if (n in out.presets.currency.items && typeof c === 'string' && SECTION_ID.test(c)) cats[n] = c
     }
     out.itemCats = cats
   }
@@ -139,7 +199,7 @@ function isEdit (e: unknown): e is FilterEdit {
 function isRule (r: unknown): r is OwnRule {
   const x = r as Partial<OwnRule> | null
   return Boolean(x && typeof x === 'object' && typeof x.id === 'number' && typeof x.name === 'string' &&
-    Array.isArray(x.conditions) && x.conditions.every(c => c && conditionKind(c.key) && Array.isArray(c.values) && c.values.every(v => typeof v === 'string')) &&
+    Array.isArray(x.conditions) && x.conditions.every(c => c && (conditionKind(c.key) ?? (isPoe2Loot() ? conditionKind(c.key, POE2_CONDITION_KINDS) : null)) && Array.isArray(c.values) && c.values.every(v => typeof v === 'string')) &&
     ['Show', 'Hide', 'Minimal'].includes(x.visibility as string) && isPatch(x.patch) && safeStrings(x))
 }
 
