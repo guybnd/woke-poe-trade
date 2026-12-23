@@ -16,7 +16,7 @@ async function load (league: string) {
   if (loadingFor === league) return
   loadingFor = league
   try {
-    // Read through exchange-read.ts, which the price card's pairs share.
+    // Read through exchange-read.ts, which keeps each reply.
     const o = await overviewFor(league)
     const items: ExchangeItem[] = []
     // One at a time, so poe.ninja isn't asked 25 times at once.
