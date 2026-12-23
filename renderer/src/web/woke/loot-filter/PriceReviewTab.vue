@@ -145,8 +145,11 @@
       <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('soon')" data-price-soon-fold @click="toggle('soon')" @keydown.enter.prevent="toggle('soon')" @keydown.space.prevent="toggle('soon')">
         <i class="fas text-xs" :class="isOpen('soon') ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <span>Moving soon</span>
-        <span :class="$style.count">{{ soon.length }}</span>
-        <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+        <template v-if="soon.length">
+          <span :class="$style.count">{{ soon.length }}</span>
+          <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+        </template>
+        <span v-else class="text-xs w-dim w-trunc" :class="$style.hint">all applied</span>
         <span class="grow" />
         <button v-if="canUndoSoon" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply now (Ctrl + Z)" data-price-soon-undo @click.stop="undo" @keydown.stop><i class="fas fa-undo" /> Undo</button>
         <button v-if="soon.length" type="button" :class="$style.foldBtn" class="w-focusable" title="Move every item here to today's price now" data-price-soon-apply-all @click.stop="applySoon(soon)" @keydown.stop>Apply all {{ soon.length }} now</button>
@@ -363,16 +366,12 @@ watch(days, list => {
 }, { immediate: true })
 log.loadIndex().catch(() => {})
 const WHO: Record<LoggedMove['w'], string> = { auto: 'by itself', you: 'you applied', kept: 'you kept it' }
-// The Loot tab's row of a logged item when it's still listed (a unique
-// base's uniques, a gem's level); else its name.
-const lootRows = computed(() => {
-  const breakdown = props.store.prices.breakdown.value
-  const min = props.config.safetyNet.minChaos
-  const rows = new Map<string, ReturnType<typeof lootTipRef>>()
-  for (const m of [...props.store.priceReview.value, ...props.store.priceSoon.value]) if (m.item) rows.set(`${m.cat}|${m.name}`, lootTipRef(m.item, breakdown, min))
-  return rows
-})
-const logTip = (m: LoggedMove) => lootRows.value.get(`${m.c}|${m.n}`) ?? { name: m.n }
+// The Loot tab's row of a logged item, found by its hold key like its 7-day
+// line (a unique base's uniques, a gem's level); else its name.
+function logTip (m: LoggedMove) {
+  const item = lootItems.value.get(m.k)
+  return item ? lootTipRef(item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.n }
+}
 function dayLabel (day: string) {
   const today = dayOf(Date.now())
   if (day === today) return 'Today'
