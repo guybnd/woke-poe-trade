@@ -89,6 +89,13 @@ export function priceReward (reward: string, items: PriceItem[]): PricedReward {
   return { bestName: rows[0].item.name, upTo: rows[0].chaos, chaos: median, count: rows.length }
 }
 
+// A reward with what it is first and where it comes from last, so a narrow
+// row still says what you get: "Unique gloves, trapped chest".
+export function rewardFirst (reward: string): string {
+  const m = /^(Trapped chest|Crafting bench): (.+)$/.exec(reward)
+  return m ? `${m[2][0].toUpperCase()}${m[2].slice(1)}, ${m[1].toLowerCase()}` : reward
+}
+
 export function slotKey (member: string, division: number): string {
   return `${member}|${division}`
 }
