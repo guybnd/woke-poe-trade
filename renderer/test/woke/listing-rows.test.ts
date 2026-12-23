@@ -138,7 +138,6 @@ describe('groupListings', () => {
     expect(row.ageText).toBe('')
     expect(row.band).toBe('fresh')
   })
-
 })
 
 describe('rowTitle', () => {
