@@ -195,4 +195,16 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(timer.locator('[data-w-panel]')).toHaveCount(1)
     await expect(timer.locator('[data-w-panel] [data-testid="run-timer-idle"]')).toHaveCount(0)
   })
+  // It still follows Settings' panel size and the hide-all key, as panels do.
+  test(`${game}: the strip follows the panel size and the hide-all key`, async ({ overlay }) => {
+    await overlay.boot({ game, overlayActive: true, widgets: [RUN_TIMER], patch: c => { c.woke.hideAllHotkey = 'Alt + H' } })
+    const strip = overlay.widget('woke-run-timer').locator('[data-w-strip]')
+    await expect(strip).toBeVisible()
+    await overlay.page.evaluate(() => document.documentElement.style.setProperty('--w-ui-scale', '1.4'))
+    await expect(strip).toHaveCSS('zoom', '1.4')
+    await overlay.pressHotkey('Alt + H')
+    await expect(strip).toBeHidden()
+    await overlay.pressHotkey('Alt + H')
+    await expect(strip).toBeVisible()
+  })
 }

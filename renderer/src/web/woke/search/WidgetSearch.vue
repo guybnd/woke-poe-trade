@@ -6,7 +6,7 @@
     <DefinePriceRows v-slot="{ group }">
       <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :class="$style.ago" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right" :class="$style.ago">24h ago</span><span class="text-right" :class="$style.ago">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
       <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && isVariantRow(v, shownVariant), [$style.gridExtra]: extraRange }]" data-search-price-row>
-        <span class="w-trunc">{{ variantLabels(group).get(v) }}
+        <span class="w-trunc">{{ rowLabels(group).get(v) }}
           <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
           <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
         <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
@@ -506,6 +506,9 @@ function priceEntry (group: PriceGroup): PriceEntry {
     sub: group.variants.length > 1 ? `${group.variants.length} prices` : (group.variants[0].variant || kindLabel(group.type, group.name)),
     group
   }
+}
+function rowLabels (group: PriceGroup) {
+  return variantLabels(group, group.variants.length > 1 && nsOf(group.type) === 'UNIQUE' ? basesOfUnique(baseUniqueName(group.name)) : [])
 }
 // A unique found through its base says which base: one of `shown` if it's on
 // several, in the game's language.

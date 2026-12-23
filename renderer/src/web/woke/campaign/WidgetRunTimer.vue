@@ -24,7 +24,7 @@
     <!-- Docked with the panel shut there is nothing to show: no empty framed box. -->
     <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1">
       <!-- HUD strip: with the campaign tracker placed, its card has the run time. -->
-      <div v-if="!docked" data-widget-drag :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
+      <div v-if="!docked" data-widget-drag data-w-strip :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
         <template v-if="run">
           <span :class="$style.where" class="w-head-font w-accent w-trunc">
             {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>

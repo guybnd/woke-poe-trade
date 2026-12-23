@@ -831,7 +831,7 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   line-height: 1.15;
 }
 .ruleBtn {
-  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; margin-left: auto;
   padding: 3px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm);
   background: var(--w-panel-3); color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer;
 }
