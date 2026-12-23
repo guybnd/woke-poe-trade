@@ -9,7 +9,6 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::Client;
 use woke_net::client::Search;
 use woke_net::prices::store::Prices;
-use woke_net::prices::units::Rates;
 use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
 use woke_net::table::currency::{self, View as Coins};
 use woke_net::table::insight::{self, Insight, Worth};
@@ -149,9 +148,6 @@ impl Panel {
     pub fn with_market(mut self, market: Market) -> Panel {
         self.market = Some(market);
         self
-    }
-    pub(crate) fn rates(&self) -> Rates {
-        self.market.as_ref().map(|m| m.prices.book().rates(self.kit.unit())).unwrap_or_default()
     }
 
     /// The trade site's request for the check as it stands.
