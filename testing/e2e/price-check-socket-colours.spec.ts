@@ -47,7 +47,7 @@ async function expectTilesInside (page: Page, atLeast: number) {
     const left = r.x + parseFloat(cs.paddingLeft)
     return { x: left, width: r.right - parseFloat(cs.paddingRight) - left }
   })
-  const tiles = page.locator('#price-window .filter-name-tiles > *')
+  const tiles = page.locator('#price-window .filter-name :is(.filter-name-tiles, .filter-name-colours) > *')
   expect(await tiles.count()).toBeGreaterThanOrEqual(atLeast)
   for (const tile of await tiles.all()) {
     const box = await tile.boundingBox()

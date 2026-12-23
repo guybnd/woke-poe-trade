@@ -16,6 +16,14 @@
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
         <span v-if="baseName" class="filter-name-base" :title="baseName">{{ baseName }}</span>
       </div>
+      <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B), beside the Links box;
+           on the name's line, so the switches under it keep their words (Guy, 23 Dec). -->
+      <div v-if="filters.socketColours" class="filter-name-colours">
+        <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
+          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+            :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
+        </span>
+      </div>
       <!-- woke (Guy, 23 Dec): In your build ends the name's line, stacked over the facts that end line 2. -->
       <div class="filter-name-build"><slot name="build" /></div>
       <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
@@ -92,13 +100,6 @@
         <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
           :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
       </span>
-      <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B). -->
-      <template v-if="filters.socketColours">
-        <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
-          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
-            :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
-        </span>
-      </template>
       <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
         :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
       <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
@@ -412,6 +413,8 @@ export default defineComponent({
   gap: 6px 10px;
   margin-bottom: 0.5rem;
 }
+/* The title bar's own edge is space enough above the name. */
+#price-window .w-pc-verdict-slot:empty + .filter-name { margin-top: -6px; }
 .filter-name > * { grid-column: 1 / -1; }
 .filter-name > .filter-name-line1 { grid-column: 1; grid-row: 1; }
 .filter-name > .filter-name-line2 { grid-column: 1; grid-row: 2; }
@@ -435,6 +438,9 @@ export default defineComponent({
 /* In your build: at the right end of the name's line. Short of room its words shorten first
    (they are on its hover), then the name. */
 .filter-name-build { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; flex: 0 1000 auto; }
+.filter-name-build:has(> [data-swap-chip]) { min-width: calc(24px * var(--w-text-scale, 1)); }
+.filter-name-build:has(> [data-build-fit]) { min-width: calc(28px * var(--w-text-scale, 1)); }
+.filter-name-build:has(> [data-build-fit] ~ [data-swap-chip]) { min-width: calc(56px * var(--w-text-scale, 1)); }
 .filter-name-build:not(:has(> *)) { display: none; }
 .filter-name > .filter-name-line1 > .filter-name-build > * { margin-left: 0; flex: none; }
 .filter-name > .filter-name-line1 > .filter-name-build > [data-build-fit] { flex: 0 1 auto; min-width: calc(28px * var(--w-text-scale, 1)); overflow: hidden; }
@@ -457,10 +463,36 @@ export default defineComponent({
 .filter-name > .filter-name-line2 > .filter-name-facts > * { margin-left: 0; }
 .filter-name-versions { min-width: 0; }
 .filter-name-versions:not(:has(> *)) { display: none; }
-/* With the colour tiles out, the influences keep only their icon, so the switches stay on one line. */
-.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button > span { display: none; }
-.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-chips { column-gap: 4px; }
-.filter-name:has(> .filter-name-tiles > .filter-name-scol) .filter-name-influence > button { padding-inline: 4px; }
+/* Short of room, the influences give up their words and keep their icons, so the switches stay on
+   one line: a label with no room wraps under the icon, out of the chip's one line. */
+.filter-name-chips:has(> .filter-name-influence) { flex-wrap: nowrap; min-width: 0; }
+.filter-name-chips:has(> .filter-name-influence) > * { flex: none; }
+.filter-name-chips > .filter-name-influence { display: flex; flex: 0 1 auto; min-width: calc(30px * var(--w-text-scale, 1)); }
+.filter-name-influence > button {
+  width: 100%;
+  height: calc(24px * var(--w-text-scale, 1));
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}
+.filter-name-influence > button > * { height: calc(22px * var(--w-text-scale, 1)); object-fit: contain; line-height: calc(22px * var(--w-text-scale, 1)); }
+/* Two influences never fit with their words: icons only, no wider than they need. */
+.filter-name-chips > .filter-name-influence:has(~ .filter-name-influence),
+.filter-name-influence ~ .filter-name-influence { flex: none; }
+.filter-name-influence:has(~ .filter-name-influence) > button > span,
+.filter-name-influence ~ .filter-name-influence > button > span { display: none; }
+/* Four small tiles joined in a strip, right against the Links box. */
+.filter-name-colours { display: flex; flex: none; margin-left: auto; }
+.filter-name-colours > .filter-name-scol + .filter-name-scol { margin-left: -1px; }
+.filter-name-colours + .filter-name-build { margin-left: 0; }
+/* The name needs the room: no base, and the numbers do without their arrows (wheel, drag and typing still work). */
+.filter-name-line1:has(> .filter-name-colours) { gap: 6px; }
+.filter-name-line1:has(> .filter-name-colours) :is(.filter-name-base, [data-build-fit-word]) { display: none; }
+#price-window .filter-name-line1:has(> .filter-name-colours) ~ .filter-name-tiles .w-poe-arr,
+#price-window .filter-name-line1 > .filter-name-colours .w-poe-arr { display: none; }
+#price-window .filter-name-line1 > .filter-name-colours [data-own-wheel] { padding: 0 4px; gap: 2px; border-radius: 0; }
+#price-window .filter-name-line1 > .filter-name-colours input[type="number"] { min-width: 0; width: 1.2ch !important; padding: 0; }
 .filter-name-title {
   display: flex;
   flex: 0 1 auto;
@@ -502,8 +534,9 @@ export default defineComponent({
   cursor: pointer;
 }
 .filter-name-pin:hover { color: var(--w-fg); }
+/* Short of room, the base gives way before the name. */
 .filter-name-base {
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -604,45 +637,36 @@ export default defineComponent({
 .filter-name-tiles {
   grid-column: 2;
   grid-row: 1 / span 2;
-  align-self: center;
   display: grid;
-  grid-template-rows: repeat(3, auto);
   grid-auto-flow: column;
-  align-items: center;
+  grid-template-rows: auto auto;
+  /* One or two keep the switches' size: the first level with the name, the second with the switches (Guy, 23 Dec). */
+  align-content: space-between;
   gap: 2px 4px;
   min-width: 0;
 }
-/* Three or more fill the height of the two lines; fewer keep their size, centred. */
-.filter-name-tiles:has(> :nth-child(3)) { align-self: stretch; grid-template-rows: repeat(3, 1fr); align-items: stretch; }
+.filter-name-tiles:not(:has(> :nth-child(2))) { grid-template-rows: auto; align-content: end; }
 .filter-name-tiles > span { display: flex; }
+.filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) { flex: 1 1 auto; justify-content: space-between; }
 /* No switches or facts: the numbers sit beside the name alone. */
-.filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles { grid-row: 1; }
-/* The socket colours, two by two at the left of the column, so the name keeps its room. */
-.filter-name-tiles > .filter-name-scol.r { grid-area: 1 / 1; }
-.filter-name-tiles > .filter-name-scol.g { grid-area: 2 / 1; }
-.filter-name-tiles > .filter-name-scol.b { grid-area: 1 / 2; }
-.filter-name-tiles > .filter-name-scol.w { grid-area: 2 / 2; }
-.filter-name-tiles:has(> .filter-name-scol) > :not(.filter-name-scol) { grid-column: 3; }
-#price-window .filter-name > .filter-name-tiles > .filter-name-scol .w-poe-arr { display: none; }
-/* Slim, so three fit beside the two lines (FilterBtnNumeric's own chip is 24px).
-   Both classes are named so these beat poe-mode.css's chip, which loads later. */
-#price-window .filter-name > .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) {
-  flex: 1 1 auto;
+.filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles { grid-row: 1; align-content: center; }
+/* Three fill the height of the two lines; a fourth starts a second column. Slim, so they fit
+   (FilterBtnNumeric's own chip is 24px). Both classes are named so these beat poe-mode.css's
+   chip, which loads later. */
+.filter-name-tiles:has(> :nth-child(3)) { grid-template-rows: repeat(3, 1fr); align-content: stretch; align-items: stretch; }
+#price-window .filter-name > .filter-name-tiles:has(> :nth-child(3)) :is([data-numeric-chip], [data-own-wheel]) {
   height: auto;
   min-height: calc(17px * var(--w-text-scale, 1));
-  justify-content: space-between;
   font-size: calc(12px * var(--w-text-scale, 1));
 }
-#price-window .filter-name > .filter-name-tiles [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
-#price-window .filter-name > .filter-name-tiles input[type="number"],
-#price-window .filter-name > .filter-name-tiles .w-poe-arr {
+#price-window .filter-name > .filter-name-tiles:has(> :nth-child(3)) [data-own-wheel] > * { font-size: inherit; line-height: calc(15px * var(--w-text-scale, 1)); }
+#price-window .filter-name > .filter-name-tiles:has(> :nth-child(3)) input[type="number"],
+#price-window .filter-name > .filter-name-tiles:has(> :nth-child(3)) .w-poe-arr {
   height: calc(15px * var(--w-text-scale, 1));
   font-size: calc(12px * var(--w-text-scale, 1));
   line-height: 1;
 }
-/* poe.ninja's mark in the title bar: the bar's button padding would squash it. Craft drops
-   its word beside it, so the two stay clear of the centred league name. */
-#price-window [data-price-title]:has([data-pc-title-ninja] button) [data-craft-word] { display: none; }
+/* poe.ninja's mark in the title bar: the bar's button padding would squash it. */
 #price-window [data-pc-title-ninja] button {
   width: calc(20px * var(--w-text-scale, 1));
   height: calc(20px * var(--w-text-scale, 1));

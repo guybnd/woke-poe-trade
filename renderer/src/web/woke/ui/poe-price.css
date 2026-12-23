@@ -38,9 +38,9 @@
   height: 40px;
   min-height: 40px;
   margin: 0 calc(-1 * var(--w-frame-inset));
-  padding: 0 76px 0 80px;
+  padding: 0 76px 0 58px;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   background:
     var(--art-titlebar-left) left center / auto 100% no-repeat,
     var(--art-titlebar-right) right center / auto 100% no-repeat,
@@ -52,6 +52,14 @@
 :root[data-woke-art] #price-window#price-window [data-price-title] > * > button { color: #b39a73; }
 :root[data-woke-art] #price-window#price-window [data-price-title] > button:hover,
 :root[data-woke-art] #price-window#price-window [data-price-title] > * > button:hover { color: #f0dcb2; }
+
+/* Tight sides: the pin, the rate, Craft, poe.ninja's mark and the look menu all clear the
+   league's plaque in the middle (Guy, 23 Dec). */
+:root[data-woke-art] #price-window#price-window [data-price-title] > button,
+:root[data-woke-art] #price-window#price-window [data-price-title] > * > button:not([data-price-title-text]) { padding-inline: 4px; }
+
+/* The rate's coin stands clear of the plaque, beside the pin. */
+:root[data-woke-art] #price-window#price-window [data-price-title] > [data-testid="price-window-div-rate"] { margin-left: -4px; }
 
 /* The league on the banner. */
 :root[data-woke-art] #price-window#price-window [data-price-title-text] {
