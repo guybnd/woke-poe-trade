@@ -214,6 +214,22 @@ export function tradeUrl (league: string, item: { name?: string | { option: stri
   return tradeSearchUrl(league, query, { host, poe2 })
 }
 
+// The group with exactly the name typed (the zone "The Ledge", PoE 2's map
+// "Hive") goes ahead of groups that only have the words inside others ("The
+// Hive of Knowledge", "Heatshiver"). A name the words start, with or without
+// their spaces ("prism weave"), or a row found by a mod keeps its place.
+function exactFirst<E> (query: string, sections: Array<ResultSection<E>>): Array<ResultSection<E>> {
+  const namesIn = (s: ResultSection<E>) => s.entries.map(e => (e as { name?: unknown }).name)
+  const inside = (n: unknown) => typeof n === 'string' && matchRank(n, query) === 2 && !letters(n).startsWith(letters(query))
+  const at = sections.findIndex(s => namesIn(s).some(n => typeof n === 'string' && normalize(n) === normalize(query)))
+  let to = at
+  while (to > 0 && namesIn(sections[to - 1]).every(inside)) to--
+  if (to === at) return sections
+  const out = [...sections]
+  out.splice(to, 0, ...out.splice(at, 1))
+  return out
+}
+
 // The palette's result groups in order. A tool whose name starts with the
 // query (4 letters or more) leads, ahead of prices (Guy's pick B): "watcher"
 // opens the Watcher's Eye finder, "market" Market, not The Marketplace zone.
@@ -239,8 +255,7 @@ export function arrangeSections<E> (query: string, parts: {
   return [
     ...parts.answer,
     ...(lead ? [tools] : []),
-    ...parts.items,
-    ...parts.cards,
+    ...exactFirst(query, [...parts.items, ...parts.cards]),
     ...(lead ? [] : [tools]),
     ...parts.rest,
     ...parts.web

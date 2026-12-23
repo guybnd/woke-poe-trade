@@ -12,6 +12,8 @@ export interface LookupRow {
   value?: string
   // A price in chaos, drawn as chaos or divines.
   chaos?: number | null
+  // The dearest of its versions, when `chaos` is the cheapest: "50 to 2,247".
+  high?: number | null
   // `content`: a tooltip of the lookup's own, for a name the item data
   // doesn't have (a map's cards).
   item?: { name: string, type?: string, content?: TipContent }

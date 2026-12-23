@@ -38,7 +38,7 @@
           <template v-if="defences.needs.length">
             <div :class="$style.heading">Can't use yet</div>
             <div v-for="n in defences.needs" :key="n.key" :class="$style.need">
-              <span class="w-trunc" :class="n.kind === 'gem' ? 'w-rarity-gem' : ''">{{ n.what }}</span>
+              <span v-item-tip="n.kind === 'gem' ? gemTip(n.what.replace(/ \d+$/, '')) : itemRefFromName(n.what)" class="w-trunc" :class="n.kind === 'gem' ? 'w-rarity-gem' : ''">{{ n.what }}</span>
               <span class="w-down text-xs">needs {{ n.short.join(', ') }}</span>
             </div>
           </template>
@@ -63,6 +63,7 @@
 import { computed, onBeforeUnmount, shallowRef, toRef } from 'vue'
 import { WButton } from '../ui'
 import { vItemTip } from '../ui/tooltip/item-tip'
+import { itemRefFromName } from '../ui/tooltip/item-text-ref'
 import CharDiffRows from './CharDiffRows.vue'
 import { gemData } from './gems'
 import { liveBuildPath } from './live-pob'

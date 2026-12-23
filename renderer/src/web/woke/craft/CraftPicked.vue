@@ -27,7 +27,7 @@
             :data-craft-grade="g.id"
             @click="action.id !== g.id && emit('grade', g.id)">{{ g.short }}</button>
         </span>
-        <span v-if="action.minLevel" :class="[css.chip, css.badge, $style.keep]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
+        <span v-if="action.minLevel" :class="[css.chip, css.badge, $style.keep, $style.lvl]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
         <button
           v-for="o in omens" :key="o.name"
           v-item-tip="{ name: o.name }"
@@ -125,7 +125,7 @@ const fullText = computed(() => {
 </script>
 
 <style module>
-.slot { display: grid; grid-template-rows: 34px 4.05em; gap: var(--w-s1); font-size: var(--w-fs-sm); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); }
+.slot { container-type: inline-size; display: grid; grid-template-rows: 34px 4.05em; gap: var(--w-s1); font-size: var(--w-fs-sm); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); }
 .tall { grid-template-rows: 34px 28px 4.05em; }
 .none { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .top { display: flex; gap: var(--w-s2); align-items: center; min-width: 0; }
@@ -137,8 +137,10 @@ const fullText = computed(() => {
 .grade { min-width: 24px; height: 24px; padding: 0 4px; font-family: var(--w-head); font-size: var(--w-fs-sm); line-height: 1; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: 2px; color: var(--w-text-dim); }
 .gradeEmpty { opacity: 0.35; text-decoration: line-through; }
 .gradeOn { border-color: var(--w-accent); color: var(--w-text); background: var(--w-chip-on, rgba(255, 255, 255, 0.08)); }
-.omen { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }
-.omen img { width: 24px; height: 24px; object-fit: contain; }
+.omen { width: 28px; min-width: 18px; height: 28px; flex: 0 1 auto; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--w-chip-line, var(--w-border)); border-radius: var(--w-r-sm); opacity: 0.6; }
+/* Dragged narrow, every omen stays in the row: they shrink, and the level (it's in the text and the grade's hover) goes. */
+.omen img { width: 24px; max-width: 100%; height: 24px; object-fit: contain; }
+@container (max-width: 19rem) { .lvl { display: none; } }
 .omen:hover { opacity: 1; }
 .text { line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; }
 .says { display: inline-block; margin-right: var(--w-s1); }
