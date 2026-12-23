@@ -1,42 +1,29 @@
-import type { RateLimiter } from './RateLimiter'
-
-const CACHE_TTL = 300
-
-// The same query gives the same key whatever order its fields were set in
-// (object-hash did this; a sorted JSON string is all the cache needs).
-function keyOf (value: unknown): string {
-  return JSON.stringify(value, (_k, v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
-    : v)
+// Answers kept for a while, by what was asked. The order in which a question's
+// fields were set makes no difference.
+function keyOf (question: unknown): string {
+  return JSON.stringify(question, (_name, value: unknown) => {
+    if (value == null || typeof value !== 'object' || Array.isArray(value)) return value
+    const fields = value as Record<string, unknown>
+    return Object.fromEntries(Object.keys(fields).sort().map(name => [name, fields[name]]))
+  })
 }
 
 export class Cache {
-  private cached = new Map<string, unknown>()
-  private timers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly answers = new Map<string, { value: unknown, timer: ReturnType<typeof setTimeout> }>()
 
-  get<T = unknown> (key: unknown): T | undefined {
-    const _key = keyOf(key)
-    return this.cached.get(_key) as T | undefined
+  get<T = unknown> (question: unknown): T | undefined {
+    return this.answers.get(keyOf(question))?.value as T | undefined
   }
 
-  set<T = unknown> (key: unknown, value: T, ttl: number): void {
-    const _key = keyOf(key)
-    this.cached.set(_key, value)
-
-    clearTimeout(this.timers.get(_key))
-    this.timers.set(_key, setTimeout(() => {
-      this.cached.delete(_key)
-      this.timers.delete(_key)
-    }, ttl * 1000))
+  set (question: unknown, value: unknown, seconds: number): void {
+    const key = keyOf(question)
+    clearTimeout(this.answers.get(key)?.timer)
+    const timer = setTimeout(() => { this.answers.delete(key) }, seconds * 1000)
+    this.answers.set(key, { value, timer })
   }
 
   clear (): void {
-    for (const timer of this.timers.values()) clearTimeout(timer)
-    this.timers.clear()
-    this.cached.clear()
-  }
-
-  static deriveTtl (...limits: RateLimiter[]): number {
-    return (limits.length) ? CACHE_TTL : 0
+    for (const { timer } of this.answers.values()) clearTimeout(timer)
+    this.answers.clear()
   }
 }
