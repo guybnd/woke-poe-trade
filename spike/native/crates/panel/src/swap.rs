@@ -335,6 +335,8 @@ impl Panel {
     /// "Price as" in a row's menu.
     pub(crate) fn price_as(&self, row: RowId, items: &mut Vec<MenuItem>) {
         let Some(s) = self.swaps.of(row) else { return };
+        // A fractured-only row's swap would mix fractured and any-copy ids.
+        if self.row(row).is_some_and(|f| woke_price::actions::is_fractured_only(f, &self.item)) { return }
         let line = |label: &str, mode| MenuItem::Entry(Entry { keys: "1 search", ..Entry::new(label, Action::PriceAs(mode)) });
         let mut add = vec![MenuItem::Heading("Price as")];
         if s.mod_.family.random { add.push(line("The ducat swap", Mode::Any)) } else {
