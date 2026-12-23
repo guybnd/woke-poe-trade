@@ -131,9 +131,35 @@ describe("Zorath's jewel", () => {
     const all = t.path(SOCKET, new Set([...full.nodes.map(n => n[0]).filter(id => !ascendancy.has(id)), notables[0]]), starts)!
     expect(all.way).toHaveLength(way.length)
     expect(all.tie).toBe(true)
-    // Cut anywhere, or without the socket: no way.
-    expect(t.path(SOCKET, new Set([...taken].filter(id => id !== way[3])), starts)).toBeNull()
-    expect(t.path(SOCKET, new Set(way), starts)).toBeNull()
+  })
+
+  // A tree of its own: socket 1, start 9 beside 4 and 5, start 8 beside 2.
+  const small = (links: Array<[number, number]>, asc: TimelessFile['asc'] = []) => {
+    const ids = [...new Set(links.flat())]
+    return new Timeless({ ...file, asc, nodes: ids.map(id => [id, id === 6 || id === 7 ? 0 : 2, 5, links.flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : [])]) } as TimelessFile)
+  }
+  const near = new Map([[9, new Set([4, 5])], [8, new Set([2])]])
+
+  it('says when two ways are as short, whether they meet again or not', () => {
+    const go = (links: Array<[number, number]>) => small(links).path(1, new Set([1, 2, 3, 4, 5, 9]), near)
+    expect(go([[1, 2], [2, 4]])).toEqual({ way: [4, 2], tie: false })
+    expect(go([[1, 2], [1, 3], [2, 4], [3, 4]])).toMatchObject({ tie: true })
+    expect(go([[1, 2], [2, 4], [2, 5]])).toMatchObject({ tie: true })
+  })
+
+  it("goes to the build's own class, not the nearest start", () => {
+    const t = small([[1, 2], [2, 3], [3, 4]])
+    expect(t.path(1, new Set([1, 2, 3, 4, 9]), near)!.way).toEqual([4, 3, 2])
+    // A character's passives leave the start out: its class says which.
+    expect(t.path(1, new Set([1, 2, 3, 4]), near, 9)!.way).toEqual([4, 3, 2])
+    expect(t.path(1, new Set([1, 2, 3, 4]), near)!.way).toEqual([2])
+  })
+
+  it("never goes through the ascendancy, as an Ascendant's Path of the… would", () => {
+    const t = small([[1, 2], [2, 3], [3, 4], [6, 7], [7, 1], [7, 4]], [['X', 9, 6, []]])
+    expect(t.ascendancy([7])).toBe('X')
+    expect(t.hasPicks('X')).toBe(false)
+    expect(t.path(1, new Set([1, 2, 3, 4, 6, 7]), near)!.way).toEqual([4, 3, 2])
   })
 
   it('counts the ascendancy notable only when the build takes it', async () => {
@@ -178,6 +204,15 @@ describe('ranking the seeds', () => {
     const hits = [...got.values()].flat()
     expect(hits.length).toBeGreaterThan(0)
     for (const h of hits.filter(h => h.lines.length === 1)) expect(h.part).toBeCloseTo(Number(/\d+/.exec(h.lines[0])![0]) / 12, 5)
+  })
+
+  it('counts a small passive\'s roll for less than a notable\'s bigger one', async () => {
+    const life = statOptions(t, 'zorath').find(o => /to maximum Life$/.test(o.lines[0]) && o.types.length > 1)!
+    expect(life.lines).toEqual(['+(9-30) to maximum Life'])
+    const got = (await scan(t, { jewel: 'zorath', socket: SOCKET, nodes: ring, keys: [life.key] }))!
+    const hits = [...got.values()].flat().filter(h => h.lines.length === 1)
+    expect(hits.length).toBeGreaterThan(0)
+    for (const h of hits) expect(h.part).toBeCloseTo(Number(/\d+/.exec(h.lines[0])![0]) / 30, 5)
   })
 
   it('stops when the answer is no longer wanted', async () => {

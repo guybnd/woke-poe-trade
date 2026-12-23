@@ -225,13 +225,14 @@ export class Timeless {
 
   // The passives on the shortest way from a socket to the class's start,
   // through the ones taken, both ends left out. Null when they don't connect.
+  // `classStart`: for a build that names neither its ascendancy nor its start.
   // `tie`: another way is as short, and which one the game takes isn't known.
   // `starts`: each class start, with the passives beside it.
-  path (socket: number, taken: ReadonlySet<number>, starts: ReadonlyMap<number, ReadonlySet<number>>): { way: number[], tie: boolean } | null {
+  path (socket: number, taken: ReadonlySet<number>, starts: ReadonlyMap<number, ReadonlySet<number>>, classStart?: number): { way: number[], tie: boolean } | null {
     if (!taken.has(socket)) return null
     const name = this.ascendancy(taken)
     const own = [...starts.keys()].filter(id => taken.has(id))
-    const ends = name ? [this.ascendancies.get(name)!.classStart] : own.length ? own : [...starts.keys()]
+    const ends = name ? [this.ascendancies.get(name)!.classStart] : own.length ? own : classStart ? [classStart] : [...starts.keys()]
     const isEnd = (id: number) => ends.some(e => starts.get(e)?.has(id))
     const from = new Map<number, number>([[socket, 0]])
     const far = new Map([[socket, 0]])
@@ -250,6 +251,12 @@ export class Timeless {
     }
     return null
   }
+
+  // Whether a seed can change a notable of it. An Ascendant's all give a choice.
+  hasPicks (name: string): boolean { return (this.ascendancies.get(name)?.notables.size ?? 0) > 0 }
+
+  // The class start one of its ascendancies hangs off.
+  startOf (name: string): number | undefined { return this.ascendancies.get(name)?.classStart }
 
   // The ascendancy notable a seed changes: the first one a random walk from
   // the ascendancy's start comes beside. The class's start is a step too,

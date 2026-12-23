@@ -50,7 +50,7 @@
           <!-- Seeds -->
           <template v-if="wants.length">
             <div v-if="walks && !path" :class="$style.note" data-qa="timeless-empty">
-              {{ item }} changes the passives between its socket and your class's start. {{ taken.size ? 'Your build doesn\'t reach this socket: pick one marked taken.' : 'Pick a build above to see them.' }}
+              {{ item }} changes the passives between its socket and your class's start. {{ !taken.size ? 'Pick a build above to see them.' : taken.has(socket) ? 'The passives you take don\'t join this socket to it.' : 'Your build doesn\'t reach this socket: pick one marked taken.' }}
             </div>
             <div v-else-if="!scope.length" :class="$style.note" data-qa="timeless-empty">
               Your build takes no passives this jewel changes here.
@@ -206,13 +206,13 @@ watch(() => props.shown, open => { if (open && !ready.value) load() }, { immedia
 onBeforeUnmount(onSharedDataChange(() => { if (props.shown) load(); else { reads++; tree.value = null; engine.value = null } }))
 
 // ---- the build: its passives, and the jewel in each socket ----
-interface BuildTree { nodes: number[], jewels: Map<number, PobItem> }
+interface BuildTree { nodes: number[], jewels: Map<number, PobItem>, classId?: number }
 const mine = computed<BuildTree>(() => {
   const b = props.build
   if (b === 'character' && character.value && tree.value) {
     const slots = passiveTreeJewelSlots()
     const t = character.value.tree
-    return { nodes: t.nodes, jewels: new Map(t.jewels.filter(j => slots[j.x] != null).map(j => [slots[j.x], j.item])) }
+    return { nodes: t.nodes, classId: t.classId, jewels: new Map(t.jewels.filter(j => slots[j.x] != null).map(j => [slots[j.x], j.item])) }
   }
   if (!b || typeof b === 'string') return { nodes: [], jewels: new Map() }
   const d = b.details
@@ -296,12 +296,17 @@ const starts = computed(() => {
   for (const n of all) for (const to of n.out) out.get(to)?.add(n.id)
   return out
 })
-const walk = computed(() => walks.value && engine.value ? engine.value.path(socket.value, taken.value, starts.value) : null)
+// An ascendancy of each class, by the class's number in the game.
+const CLASSES = ['Ascendant', 'Juggernaut', 'Deadeye', 'Elementalist', 'Slayer', 'Hierophant', 'Assassin']
+const walk = computed(() => walks.value && engine.value ? engine.value.path(socket.value, taken.value, starts.value, engine.value.startOf(CLASSES[mine.value.classId ?? -1] ?? '')) : null)
 const path = computed(() => walk.value?.way ?? null)
 // Drawn as taken: the way the seeds count, or your whole build.
 const lit = computed(() => path.value ? new Set([socket.value, ...path.value]) : taken.value)
 // Yours, one notable of which a Zorath seed changes too.
-const ascendancy = computed(() => walks.value ? engine.value?.ascendancy(taken.value) ?? null : null)
+const ascendancy = computed(() => {
+  const name = walks.value ? engine.value?.ascendancy(taken.value) : null
+  return name && engine.value!.hasPicks(name) ? name : null
+})
 const KEEP = [
   { value: 'any', label: 'Any seed', title: 'Lists seeds that change an ascendancy notable you take, too' },
   { value: 'keep', label: 'Keep my ascendancy', title: 'Only seeds that leave the ascendancy notables you take as they are' }
@@ -420,7 +425,8 @@ const current = computed<Seed | null>(() => {
   if (hovered.value === worn.value && ranked.value.mine) return ranked.value.mine.seed
   return rows.value.find(s => s.seed === hovered.value) ?? rows.value[0] ?? null
 })
-const circles = computed(() => (current.value?.hits ?? []).map(h => ({ node: h.node, colour: COLOURS[h.want] })))
+// An ascendancy notable isn't in the picture.
+const circles = computed(() => (current.value?.hits ?? []).filter(h => engine.value?.typeFor(jewel.value, h.node) !== 5).map(h => ({ node: h.node, colour: COLOURS[h.want] })))
 const key = computed(() => [...(current.value?.hits ?? [])].sort((a, b) => a.want - b.want).map(h => ({
   id: `${h.node}|${h.want}`, colour: COLOURS[h.want], node: tree.value?.get(h.node), name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
 })))
