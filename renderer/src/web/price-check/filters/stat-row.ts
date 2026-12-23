@@ -4,7 +4,7 @@ import { StatBetter, isPoe2Data } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { applyIncr } from '@/parser/advanced-mod-desc'
 import { ModifierType, statSourcesTotal, translateStatWithRoll, type StatCalculated, type StatRoll, type StatSource } from '@/parser/modifiers'
-import { eldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
+import { eldritchRoll, type EldritchRoll } from '@/web/woke/price-insight/eldritch-roll'
 import { FilterTag, type StatFilter } from './interfaces'
 import { decodeOils } from './pseudo/anointments'
 import { percentRoll, percentRollDelta, roundRoll } from './util'
@@ -82,7 +82,7 @@ function tagOf ({ stat, sources, type }: StatCalculated, { info }: ParsedItem): 
 
 // ---- the range ----
 
-function rowRoll (calc: StatCalculated, roll: StatRoll, percent: number, item: ParsedItem, negate: boolean, mode: 'sum' | 'max'): Roll {
+function rowRoll (calc: StatCalculated, roll: EldritchRoll, percent: number, item: ParsedItem, negate: boolean, mode: 'sum' | 'max'): Roll {
   const { stat, sources } = calc
   const { value } = roll
   const isComparable = stat.better !== StatBetter.NotComparable
@@ -143,7 +143,7 @@ function searchesExact ({ stat, sources, type }: StatCalculated, { value, min, m
   return isPerfect && (item.rarity === ItemRarity.Unique || (isMagic && item.category === ItemCategory.Jewel) || isTopFractured())
 }
 
-function searchedAround ({ value, min, max, fixedTier }: StatRoll, percent: number, isComparable: boolean, { rarity }: ParsedItem, dp: boolean): Range {
+function searchedAround ({ value, min, max, fixedTier }: EldritchRoll, percent: number, isComparable: boolean, { rarity }: ParsedItem, dp: boolean): Range {
   // An eldritch tier that's one number searches that number; its range is only the bar's.
   if (fixedTier) return { min: roundRoll(value, dp), max: roundRoll(value, dp) }
   if (!isComparable) return { min: value, max: value }
