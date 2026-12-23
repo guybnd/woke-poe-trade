@@ -10,8 +10,6 @@ import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 import { instantCardKind, gemRowIsOwn } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from '@/web/price-check/trends/getDetailsId'
 
-const row = (name: string, variant: string, chaos: number): NinjaGemRow => ({ name, variant, chaos })
-
 // A real PoE 1 copy (gem-versions.spec.ts), clean: 20/20.
 const EYE_OF_WINTER = `Item Class: Skill Gems
 Rarity: Gem
