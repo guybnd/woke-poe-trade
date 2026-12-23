@@ -7,7 +7,7 @@ import { parsePoe2Line } from '@/web/woke/poe2/client-log'
 import type { LogEvent } from '@/web/woke/campaign/log-parse'
 import {
   POE1_RUN_RULES, adjustRun, adjustedStore, afkLine, applyAfk, applyRunEvent, awayNow, gameRestarted, isApprox, newRun,
-  personalBest, runElapsed, runTotal, useRunRules
+  pauseRun, personalBest, resumeRun, runElapsed, runTotal, useRunRules
 } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun, RunTimerStore, RunTimerWidget } from '@/web/woke/campaign/run-timer'
 import { POE2_RUN_RULES } from '@/web/woke/poe2/run-timer'
@@ -77,6 +77,19 @@ describe('PoE 1: town, hideout and AFK left out', () => {
     applyAfk(w, true, 21 * MIN)
     expect(gameRestarted(w, 24 * MIN)).toBe(true)
     expect(awayNow(w.run!, 24 * 60 * MIN).afkMs).toBe(8 * MIN)
+  })
+
+  it.each([['PoE 1', null], ['PoE 2', POE2_RUN_RULES]] as const)('%s: a restart closes AFK of a run paused by hand too, and leaves it paused', (_game, rules) => {
+    useRunRules(rules)
+    const w = { run: newRun(0) }
+    pauseRun(w.run, 10 * MIN)
+    applyAfk(w, true, 15 * MIN)
+    expect(gameRestarted(w, 30 * MIN)).toBe(true)
+    expect(w.run.runningSince).toBeNull()
+    expect(w.run.pausedByClose).toBeFalsy()
+    resumeRun(w.run, 1000 * MIN)
+    expect(runElapsed(w.run, 1020 * MIN)).toBe(30 * MIN)
+    expect(awayNow(w.run, 1020 * MIN).afkMs).toBe(0)
   })
 
   it('a finished run\'s clock leaves the time out too', () => {

@@ -81,6 +81,7 @@ describe('PoE 1: side rows', () => {
     const armour = row('# to Armour')
     const evasion = row('# to Evasion Rating')
     expect(armour.sources[0].modifier).toBe(evasion.sources[0].modifier)
+    const wasOff = armour.disabled
     removeMod(armour, active.stats, item)
     expect(evasion).toMatchObject({ removedMod: true, disabled: true })
     expect(removedModCount(active.stats, 'prefix')).toBe(1)
@@ -88,7 +89,7 @@ describe('PoE 1: side rows', () => {
     expect(removableSide(evasion, item)).toBe('prefix')
     restoreMod(evasion, active.stats, item)
     expect(armour.removedMod).toBeFalsy()
-    expect(armour.disabled).toBe(false)
+    expect(armour.disabled).toBe(wasOff)
     expect(removedModCount(active.stats, 'prefix')).toBe(0)
   })
 

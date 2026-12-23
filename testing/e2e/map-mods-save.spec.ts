@@ -25,8 +25,11 @@ test('stash search comes first, and Save overwrites a picked saved search', asyn
   await panel.getByText('Buffs on Players expire #% faster').locator('..').locator('[data-map-rate]').click()
   await panel.getByRole('button', { name: /Save…/ }).click()
   await panel.getByRole('button', { name: 'Saved searches' }).click()
-  await panel.getByRole('option', { name: /T16 juice/ }).click()
-  await expect(name).toHaveValue('T16 juice')
+  // The list can still move down as the new search is worked out: a click that lands on nothing is tried again.
+  await expect(async () => {
+    await panel.getByRole('option', { name: /T16 juice/ }).click({ timeout: 1500 })
+    await expect(name).toHaveValue('T16 juice', { timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
   await expect(panel.getByText('Replaces the search saved as "T16 juice".', { exact: false })).toBeVisible()
   await overlay.snap('map mods save overwrite')
   await panel.getByRole('button', { name: 'Overwrite' }).click()

@@ -3,7 +3,7 @@
 // Alt pins the tooltip, its underlined keywords then open their own tooltip,
 // a skill's stat sets are tabs, and Esc lets it go. PoE 2 with Earthshatter
 // (Guy's screenshot), PoE 1 with a unique that gives Onslaught.
-import { test, expect } from './harness'
+import { test, expect, pressButton } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -222,7 +222,7 @@ test('PoE 2: a listed skill gem shows the game\'s gem tooltip with a ring per su
   const rows = panel.locator('.w-pc-table tbody tr[data-item-tip]')
   await expect(async () => {
     const search = panel.getByRole('button', { name: 'Search', exact: true })
-    if (await search.isVisible()) await search.click()
+    if (await search.isVisible()) await pressButton(search)
     await expect(rows).toHaveCount(1, { timeout: 2000 })
   }).toPass({ timeout: 30_000 })
   await rows.first().locator('td').first().hover()

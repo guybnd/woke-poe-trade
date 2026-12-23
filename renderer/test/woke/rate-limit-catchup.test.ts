@@ -1,0 +1,33 @@
+// The trade site's reply says how many searches this IP has used. The client
+// must count all of them, or it believes it has searches left that it hasn't.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => { throw new Error('no network') } } }))
+vi.mock('@/web/Config', () => ({
+  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '' }),
+  poeWebApi: () => 'www.pathofexile.com'
+}))
+
+/* eslint-disable import-x/first */
+import { RATE_LIMIT_RULES, adjustRateLimits } from '@/web/price-check/trade/common'
+/* eslint-enable import-x/first */
+
+const reply = (used: number) => new Headers({
+  'x-rate-limit-rules': 'Ip',
+  'x-rate-limit-ip': '8:10:60',
+  'x-rate-limit-ip-state': `${used}:10:0`
+})
+const left = () => Math.min(...[...RATE_LIMIT_RULES.SEARCH].map(l => l.available))
+
+describe('rate limit catch-up with the server count', () => {
+  beforeEach(() => { RATE_LIMIT_RULES.SEARCH.clear() })
+
+  for (const used of [1, 2, 4, 6, 8]) {
+    it(`server says ${used} of 8 used: ${8 - used} left`, () => {
+      adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(0))
+      expect(left()).toBe(8)
+      adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(used))
+      expect(left()).toBe(8 - used)
+    })
+  }
+})

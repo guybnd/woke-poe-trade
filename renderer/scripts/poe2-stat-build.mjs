@@ -89,6 +89,32 @@ const H = {
   SHOCK_ON_YOU: 3801067695,
   RITUAL_TABLET_DEFER_COST: 1345835998,
   FASTER_CURSE_ACTIVATION: 1104825894,
+  POISON_DURATION_ON_YOU: 3301100256,
+  CURSE_EFFECT_ON_YOU: 3407849389,
+  CURSE_EFFECT_ON_MONSTERS: 3796523155,
+  PLAYER_FLASK_CHARGES: 2549889921,
+  PLAYER_RECOVERY_RATE: 4181072906,
+  READIED_SPEED_PENALTY: 227374493,
+  AILMENT_DURATION_ON_YOU: 548070846,
+  SLOWING_POTENCY_ON_YOU_AFTER_CHARM: 3839676903,
+  SLOWING_POTENCY_ON_YOU_RADIUS: 2580617872,
+  CURSED_ENEMIES_CHAOS_RES: 1772929282,
+  PHYS_TAKEN_FROM_ATTACK_HITS: 3441651621,
+  PHYS_TAKEN_FROM_HITS: 321765853,
+  PHYS_TAKEN_FROM_PROJECTILES: 3612407781,
+  AILMENT_EFFECT_ON_YOU: 1519474779,
+  CORRUPTED_BLOOD_LIFE_LOSS: 482932755,
+  GEAR_AND_GEM_REQUIREMENTS: 752930724,
+  CRIT_CHANCE_AGAINST_YOU: 4270096386,
+  CRIT_CHANCE_AGAINST_YOU_RADIUS: 2135541924,
+  CRIT_CHANCE_AGAINST_YOU_CHILLED: 3923947492,
+  ENEMIES_IN_STORMS_RES: 1427421137,
+  ENEMIES_IN_PRESENCE_FIRE_RES: 990363519,
+  ENEMIES_IN_PRESENCE_SLOWED: 219621047,
+  ARMOUR_BREAK_TAKEN: 2712223935,
+  DAMAGE_TAKEN_PER_ADAPTATION: 130984807,
+  UNDEAD_MINION_RESERVATION: 1176947534,
+  SANCTUM_RESOLVE_MITIGATION: 142859883,
   // Stats the trade site splits into one id per value ("explicit.stat_<n>|2").
   JEWEL_RADIUS_CHANGE: 3891355829,
   JEWEL_RING_RADIUS: 3642528642,
@@ -113,19 +139,40 @@ export const BETTER = new Map([
   [H.RITUAL_TABLET_REROLL_COST, -1], [H.FEWER_ENEMIES_SURROUNDED, -1], [H.SKILL_COOLDOWN_SECONDS, -1],
   [H.MOVEMENT_SPEED_PENALTY, -1], [H.TAKE_PERCENT_BLOCKED_DAMAGE, -1], [H.INCREASED_DAMAGE_TAKEN, -1],
   [H.BLEED_DURATION_ON_YOU, -1], [H.CURSE_DURATION_ON_YOU, -1], [H.CHILL_ON_YOU, -1],
-  [H.SHOCK_ON_YOU, -1], [H.RITUAL_TABLET_DEFER_COST, -1]
+  [H.SHOCK_ON_YOU, -1], [H.RITUAL_TABLET_DEFER_COST, -1],
+  // The way PoE 1 has the same stat: "reduced effect of Curses on you" is sought
+  // high, and so is a waystone's "less Recovery Rate", as on a map.
+  [H.CURSE_EFFECT_ON_YOU, -1], [H.POISON_DURATION_ON_YOU, -1], [H.CURSE_EFFECT_ON_MONSTERS, -1],
+  [H.PLAYER_FLASK_CHARGES, -1], [H.PLAYER_RECOVERY_RATE, -1],
+  // PoE 2 only, and every affix that rolls them rolls them below zero.
+  [H.FASTER_CURSE_ACTIVATION, -1], [H.READIED_SPEED_PENALTY, -1], [H.AILMENT_DURATION_ON_YOU, -1],
+  [H.SLOWING_POTENCY_ON_YOU_AFTER_CHARM, -1], [H.SLOWING_POTENCY_ON_YOU_RADIUS, -1],
+  [H.ABYSSAL_WASTING_TO_COLD_RES, -1], [H.ABYSSAL_WASTING_TO_FIRE_RES, -1], [H.ABYSSAL_WASTING_TO_LIGHTNING_RES, -1],
+  [H.CURSED_ENEMIES_CHAOS_RES, -1],
+  // Less of it is better for the wearer: "-12 Physical Damage taken", "20% reduced Critical Hit Chance against you".
+  [H.PHYS_TAKEN_FROM_ATTACK_HITS, -1], [H.PHYS_TAKEN_FROM_HITS, -1], [H.PHYS_TAKEN_FROM_PROJECTILES, -1],
+  [H.AILMENT_EFFECT_ON_YOU, -1], [H.CORRUPTED_BLOOD_LIFE_LOSS, -1], [H.GEAR_AND_GEM_REQUIREMENTS, -1],
+  [H.CRIT_CHANCE_AGAINST_YOU, -1], [H.CRIT_CHANCE_AGAINST_YOU_RADIUS, -1], [H.CRIT_CHANCE_AGAINST_YOU_CHILLED, -1],
+  [H.ENEMIES_IN_STORMS_RES, -1], [H.ENEMIES_IN_PRESENCE_FIRE_RES, -1], [H.ENEMIES_IN_PRESENCE_SLOWED, -1],
+  [H.ARMOUR_BREAK_TAKEN, -1], [H.DAMAGE_TAKEN_PER_ADAPTATION, -1], [H.UNDEAD_MINION_RESERVATION, -1],
+  [H.SANCTUM_RESOLVE_MITIGATION, -1]
 ])
-// The trade site lists these by the wording where a positive number is better
-// ("#% reduced Charm Charges Used"), the opposite of the game's own.
-// "#% less Damage" (Vivisection) is searched by its "less" number too, as the data had it.
-const TRADE_INVERTED = new Set([H.FLASK_CHARGES_USED, H.CHARM_CHARGES_USED, H.IGNITE_EFFECT_ON_YOU, H.VIVISECTION_DAMAGE])
+/**
+ * Whether the trade site stores a stat the other way round from the game: it
+ * keeps the number as its own wording shows it ("#% reduced Effect of Shock on
+ * you" is 40, not -40), so when that wording is the game's negated one, the
+ * sign flips. Checked on the live sites, 2026-12-23.
+ */
+export function storedInverted (matchers, tradeText) {
+  const plain = t => t.replace(/\+#/g, '#').toLowerCase()
+  if (!tradeText.includes('#')) return false
+  return Boolean(matchers.find(m => plain(m.string) === plain(tradeText))?.negate)
+}
 const ALWAYS_POSITIVE = new Set([
   H.MONSTER_EFFECTIVENESS, H.LIFE_REGENERATION_PERCENT, H.DAMAGE_AS_LIFE_RECOUP_DURING_EFFECT,
   H.DAMAGE_AS_MANA_RECOUP, H.DAMAGE_AS_LIFE_RECOUP, H.ABYSSAL_WASTING_TO_COLD_RES,
   H.ABYSSAL_WASTING_TO_FIRE_RES, H.ABYSSAL_WASTING_TO_LIGHTNING_RES
 ])
-// The game marks the wrong wording of this one as the negated one.
-const NEGATE_FLIPPED = new Set([H.FASTER_CURSE_ACTIVATION])
 
 export const OPTION_STATS = {
   [H.JEWEL_RADIUS_CHANGE]: { ref: 'Upgrades Radius to #', id: 'local_jewel_display_radius_change' },
@@ -212,8 +259,7 @@ export function describe (entry) {
       if (hash === H.RECOVERY_APPLIED_INSTANTLY && value === 100) continue
       m.value = value
     }
-    let negate = /negate/.test(handlers) || undefined
-    if (NEGATE_FLIPPED.has(hash)) negate = negate ? undefined : true
+    const negate = /negate/.test(handlers) || undefined
     const p = placeholders[hash === H.TIME_LOST_HISTORIC_JEWEL ? 1 : 0]
     const override = placeholders.length && !ALWAYS_POSITIVE.has(hash) && p === '#|-1'
     if (negate || override) m.negate = hash !== H.MONSTER_EFFECTIVENESS
@@ -345,7 +391,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
 
   for (const s of stats) {
     if (opts.areaStatIds?.has(s.id)) s.fromAreaMods = true
-    if (s.hash?.length && TRADE_INVERTED.has(s.hash[0])) s.trade.inverted = true
+    if (storedInverted(s.matchers, s.ref)) s.trade.inverted = true
     // Legacy of #: an option that counts (the data had it; nothing reads it yet).
     if (s.trade.option && s.hash?.[0] === H.LEGACY_OF) s.trade.count = true
   }

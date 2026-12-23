@@ -32,6 +32,19 @@ export interface Poe2StashReply {
   excluded?: string[]
   // The last sync's calls by top category ('all': the first search).
   requests?: Record<string, { searches: number, fetches: number }>
+  // The categories left out when a sync last read everything it listed; null:
+  // none has yet. Stash files from before this lack it.
+  readOnce?: string[] | null
+}
+
+// What a sync's total covers: the left-out categories, null while part of the
+// stash was never read (the next sync may only be getting to it), undefined
+// when the file can't say (saved before this was kept).
+export function scopeOf (r: Pick<Poe2StashReply, 'readOnce' | 'excluded' | 'waiting' | 'error'>): string | null | undefined {
+  const excluded = r.excluded ?? []
+  if (r.readOnce === undefined) return r.waiting > 0 || r.error ? null : undefined
+  if (!r.readOnce || !r.readOnce.every(k => excluded.includes(k))) return null
+  return [...excluded].sort().join(',')
 }
 
 // The note under the tabs for left-out categories: "Gems and Currency not counted".
