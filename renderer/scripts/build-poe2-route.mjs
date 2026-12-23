@@ -107,11 +107,20 @@ export function titleCase (s) {
   return words(s).trim().split(' ').map((w, i) => (i > 0 && SMALL.has(w)) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
+// Zones the guide sends you into without naming them, found by where it goes on
+// from: the Hallowed Tombs' first side area has the waypoint it later takes to
+// the Blighted Crypt.
+const UNNAMED = [['side-area_1 for (img:waypoint)', 'side-area_1: areaidg5_8_2 for (img:waypoint)']]
+// A note that sends you into a zone for its waypoint and back.
+const DETOUR = /^\(img:in-out2\).*areaid\w+(?::| for) \(img:waypoint\)/
+
 // The text of one guide line, in route syntax. `moves`: the line takes you
 // somewhere (its last area is entered); otherwise areas are only named.
 export function convertLine (raw, idOf, { moves }) {
   let line = raw.replace(/\s*;;.*$/, '').replace(/\s+/g, ' ').trim()
     .replace(/\(img:checkpoint\) -travel/g, 'checkpoint-travel')
+    .replace(/^\(img:checkpoint\) to /, 'checkpoint-travel to ')
+    .replace(/^find \(img:checkpoint\) \|\|/, 'find checkpoint ||')
     .replace(/ (and|with) \(img:checkpoint\)/g, ' $1 checkpoint')
     // An arena's icon before the arena's own name.
     .replace(/\(img:arena\) (?=arena\b|areaid|dreams\b|doors\b|side-area|heart_of|deserted_)/g, '')
@@ -200,8 +209,8 @@ export function convertLine (raw, idOf, { moves }) {
   }
   let text = out.join('').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
   text = text.replace(/^-\s*/, '').replace(/[,:]$/, '')
-  // A line that is only a zone: go there.
-  if (/^\{enter\|[^}]+\}$/.test(text)) text = `Enter ${text}`
+  // A line that is only a zone, or a zone for its waypoint: go there.
+  if (/^\{enter\|[^}]+\}(?: for \{waypoint_get\})?$/.test(text)) text = `Enter ${text}`
   // First letter up, unless the line starts with a fragment.
   if (text && !text.startsWith('{')) text = text.charAt(0).toUpperCase() + text.slice(1)
   return text
@@ -211,7 +220,7 @@ export function convertLine (raw, idOf, { moves }) {
 
 // One guide line, sorted: a step of its own, a note under a step, or dropped.
 export function classify (raw) {
-  let line = raw.trim()
+  let line = UNNAMED.reduce((l, [was, is]) => l.replace(was, is), raw.trim())
   let cond = null
   for (;;) {
     let m
@@ -222,7 +231,10 @@ export function classify (raw) {
   // About Exile-UI's own settings and timer, or the state of its guide.
   if (/\(quest:optionals\)|0\.5\.5_event|act-tracker_ends_here|using_the_timer|<guide_is_ready|semi-optimized route|turned on in the settings|^how to: rough world-map|info: \(quest:optional\) loot/.test(line)) return null
   line = line.replace(/^\(color:red\)timer-users:\s*/, '')
-  if (/^\(hint\)/.test(line)) return { kind: 'hint', cond, text: line.replace(/^\(hint\)[_\s-]*/, '') }
+  if (/^\(hint\)/.test(line)) {
+    const text = line.replace(/^\(hint\)[_\s-]*/, '')
+    return { kind: DETOUR.test(text) ? 'detour' : 'hint', cond, text }
+  }
   if (/^optional:\s*/.test(line)) return { kind: 'optional', cond, text: line.replace(/^optional:\s*/, '') }
   if (/^\(color:\w+\)info:|^how to:|^\(color:yellow\)non-linear/.test(line)) return { kind: 'note', cond, text: line }
   return { kind: 'step', cond, text: line }
@@ -230,6 +242,18 @@ export function classify (raw) {
 
 // A line without the area name Exile-UI keeps after ";;".
 const bare = text => text.replace(/\s*;;.*$/, '').trimEnd()
+
+// A detour is a step of its own, or walking it would jump to the zone's later
+// visit. It comes after the notes around it, which are about the step above.
+export function detoursAsSteps (items) {
+  const out = []
+  let waiting = []
+  for (const it of items) {
+    if (it.kind !== 'hint' && it.kind !== 'detour') { out.push(...waiting); waiting = [] }
+    if (it.kind === 'detour') waiting.push({ ...it, kind: 'step' }); else out.push(it)
+  }
+  return [...out, ...waiting]
+}
 
 // The guide breaks a long note over two lines ("skip it if" / "you find it
 // along the way"): a note that stops mid-sentence takes the next one in.
@@ -260,12 +284,14 @@ export function buildRoute (guide, idOf, start) {
       const isObj = !Array.isArray(group)
       const groupCond = isObj && group.condition?.[0] === 'league-start' ? (group.condition[1] === 'yes' ? 'LEAGUE_START' : '!LEAGUE_START') : null
       const raw = isObj ? group.lines : group
-      const items = joinNotes(raw.map(classify).filter(Boolean)).map(c => ({ ...c, cond: c.cond ?? groupCond }))
+      const items = detoursAsSteps(joinNotes(raw.map(classify).filter(Boolean))).map(c => ({ ...c, cond: c.cond ?? groupCond }))
       // Notes and optional stops before the group's first step go under it.
       // A note goes under a step that's in the same route as the note:
       // notes before the group's first step wait for it, and a note for one
       // mode (league start or twink) waits for a step that mode keeps, so
-      // the parser never hangs it on some earlier step.
+      // the parser never hangs it on some earlier step. A note for both modes
+      // above a step of one of them goes under that, and for the other mode
+      // under the next step it has.
       const held = []
       let stepCond
       const fits = (note, cond) => note.cond == null || cond == null || note.cond === cond
@@ -287,8 +313,11 @@ export function buildRoute (guide, idOf, start) {
           // A conditional move still says where the main line goes next:
           // league start and twink lines end in the same place.
           if (last && it.cond !== '!LEAGUE_START') area = last
-          for (const h of held.filter(h => fits(h, stepCond))) emit(h, stepCond)
-          for (let i = held.length - 1; i >= 0; i--) if (fits(held[i], stepCond)) held.splice(i, 1)
+          for (const h of held.splice(0)) {
+            if (!fits(h, stepCond)) { held.push(h); continue }
+            emit(h, stepCond)
+            if (h.cond == null && stepCond) held.push({ ...h, cond: stepCond === 'LEAGUE_START' ? '!LEAGUE_START' : 'LEAGUE_START' })
+          }
         } else {
           const prefix = it.kind === 'optional' ? 'Optional: ' : ''
           const text = convertLine(it.text, idOf, { moves: false })

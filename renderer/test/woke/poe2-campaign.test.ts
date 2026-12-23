@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { advanceOnEnter, DEFAULT_ROUTE_OPTIONS } from '@/web/woke/campaign/route-parse'
 import { POE2_CAMPAIGN, poe2ActOf, poe2AsleepAfter, poe2LevelPill, usePoe2Route } from '@/web/woke/poe2/campaign'
-import { classify, convertLine, joinNotes, titleCase } from '../../scripts/build-poe2-route.mjs'
+import { buildRoute, classify, convertLine, detoursAsSteps, joinNotes, titleCase } from '../../scripts/build-poe2-route.mjs'
 
 // The route file the app fetches in PoE 2.
 beforeAll(() => {
@@ -137,6 +137,21 @@ describe('Exile-UI guide lines', () => {
       .toEqual([hint('skip (img:arena) areaidg1_4 if you find it along the way')])
     const apart = [hint('follow the statues'), hint('enter side-area 2')]
     expect(joinNotes(apart)).toEqual(apart)
+  })
+
+  it('makes a trip for a waypoint a step after the notes around it', () => {
+    const trip = classify('(hint)_ - (img:in-out2) areaidg1_3 for (img:waypoint) ;; mud burrow')!
+    expect(trip.kind).toBe('detour')
+    const note = { kind: 'hint', cond: null, text: 'follow the statues' }
+    const next = { kind: 'step', cond: null, text: 'reach areaidg1_4' }
+    expect(detoursAsSteps([trip, note, next])).toEqual([note, { ...trip, kind: 'step' }, next])
+    expect(convertLine(trip.text, idOf, { moves: true })).toBe('Enter {enter|G1_3} for {waypoint_get}')
+  })
+
+  it('gives a note for both modes to both, above a step of one mode', () => {
+    const route = buildRoute([[['optional: check the camp', 'leaguestart: find the map', 'enter areaidg1_4']]], idOf, 'G1_3')
+    expect(route.split('\n').filter(l => l.includes('camp'))).toHaveLength(2)
+    expect(route).toContain('#ifndef LEAGUE_START\n#sub Optional: Check the camp\n#endif')
   })
 
   it('title-cases boss names', () => {
