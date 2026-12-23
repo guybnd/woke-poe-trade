@@ -44,7 +44,8 @@ impl Render for Panel {
                 }
             }).absolute().size_full())
             .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
-                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart).children(strips)
+                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart)
+                    .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().pt(px(4.)).child(mods)).child(added).children(search).children(tabs).children(results.filter(|_| !self.on_flip())).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

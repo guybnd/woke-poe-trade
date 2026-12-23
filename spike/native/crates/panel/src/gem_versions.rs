@@ -81,7 +81,7 @@ impl Panel {
                     .child(price(r.high))
                     .children(r.own.map(|own| div().flex().items_center().gap(px(3.)).text_size(XS).text_color(FAINT).child("yours").child(coined(&rates, own, 11., 16., poe2)))))
             });
-        Some(div().flex().flex_col().items_start().gap(px(2.)).mb(px(8.)).body(SM).child(head).when(open, |d| d.child(self.gem_table(g, cx))).into_any_element())
+        Some(div().flex().flex_col().items_start().gap(px(2.)).mb(px(8.)).label(SM).child(head).when(open, |d| d.child(self.gem_table(g, cx))).into_any_element())
     }
 
     fn gem_table(&self, g: &Gem, cx: &mut Context<Self>) -> Div {
@@ -113,10 +113,10 @@ impl Panel {
                     .on_click(cx.listener(move |this, _, _, cx| this.search_gem(&key, cx))).into_any_element()
             }).collect();
             div().flex().w_full().items_center().border_b_1().border_color(LINE_SOFT).when(r.first_of_level, |d| d.border_t_1().border_color(LINE))
-                .child(lead().id(name.clone()).num(SM).text_color(if r.own { GOLD_HI } else { FG }).when(r.own, |d| d.shadow(vec![shadow(2., 0., 0., 0., ACCENT, true)]))
+                .child(lead().id(name.clone()).text_color(if r.own { GOLD_HI } else { FG }).when(r.own, |d| d.shadow(vec![shadow(2., 0., 0., 0., ACCENT, true)]))
                     .child(name).when(!words.is_empty(), |d| d.tooltip(tip(words.join(", ")))))
                 .children(cells)
-                .child(last().num(XS).children(r.delta.filter(|_| !r.own).map(|d| div().text_color(tone(d)).child(signed(&rates, d)))))
+                .child(last().text_size(XS).children(r.delta.filter(|_| !r.own).map(|d| div().text_color(tone(d)).child(signed(&rates, d)))))
         }).collect::<Vec<_>>();
         div().w_full().flex().flex_col().child(head).children(rows)
     }
@@ -141,7 +141,7 @@ impl Panel {
         let price = |c: Option<f64>| coined_or_none(&rates, c, 11.5, 16., poe2);
         let small = |t: String| div().text_size(XS).text_color(FAINT).child(t);
         let line = |a: AnyElement, b: String, p: AnyElement, d: AnyElement| div().flex().items_center()
-            .child(div().flex_1().min_w_0().px(px(4.)).py(px(2.)).child(a)).child(div().w(px(48.)).flex_none().text_right().px(px(4.)).num(SM).child(b))
+            .child(div().flex_1().min_w_0().px(px(4.)).py(px(2.)).child(a)).child(div().w(px(58.)).flex_none().text_right().px(px(4.)).num(SM).child(b))
             .child(div().w(px(66.)).flex_none().flex().justify_end().px(px(4.)).child(p)).child(div().w(px(66.)).flex_none().text_right().px(px(4.)).num(SM).child(d));
         let delta = |d: f64| div().text_color(tone(d)).child(signed(&rates, d)).into_any_element();
         let word = |t: &'static str| div().child(t).into_any_element();

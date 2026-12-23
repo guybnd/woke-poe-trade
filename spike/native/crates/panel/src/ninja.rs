@@ -654,7 +654,7 @@ impl Render for InstantCard {
         let beast = info.namespace == Namespace::CapturedBeast;
         let ask = beast || found.as_ref().is_none_or(|f| self.about.doubt(f).is_some());
         let spot = self.spot.clone();
-        let imbue = self.special.imbue_chip().map(|d| d.child(canvas(move |b, _, _| spot.set(b), |_, _, _, _| ()).absolute().size_full())
+        let imbue = self.special.imbue_chip(crate::cards::ZOOM).map(|d| d.child(canvas(move |b, _, _| spot.set(b), |_, _, _, _| ()).absolute().size_full())
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_imbue(*on, cx))).into_any_element());
         let me = cx.entity().downgrade();
         let check: super::cards::Check = std::rc::Rc::new(move |item, cx| { let _ = me.update(cx, |_, cx| cx.emit(NinjaEvent::Check(item.clone()))); });

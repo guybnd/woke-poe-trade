@@ -38,7 +38,7 @@ pub(crate) struct Strips {
 }
 
 fn strip() -> Div {
-    div().mb(px(8.)).px(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID).body(SM).text_color(FG)
+    div().mb(px(8.)).px(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID).num(SM).text_color(FG)
 }
 /// A round badge with a number (controls.css .w-count).
 pub(crate) fn count(n: usize) -> Div {

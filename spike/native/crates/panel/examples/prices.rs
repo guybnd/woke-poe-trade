@@ -191,10 +191,10 @@ struct Shop { data: Arc<GameData>, league: &'static str, fixtures: PathBuf, publ
 impl Shop {
     fn new(public: &Path, fixtures: &Path, kept: &Path, poe2: bool) -> Self {
         let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
-        let weights = std::fs::read_to_string(public.join("data/stacked-decks/pl-weights.json")).unwrap_or_else(|_| "{\"weights\":{}}".into());
+        let weights = include_str!("../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json");
         Shop {
             data: Arc::new(GameData::load(public, game).unwrap()), league: if poe2 { "Forbidden Rites" } else { "Covens" }, fixtures: fixtures.into(),
-            public: public.into(), chances: Arc::new(CardChances::read(&weights).unwrap()), now: if poe2 { POE2_NOW } else { POE1_NOW }, kept: kept.into(),
+            public: public.into(), chances: Arc::new(CardChances::read(weights).unwrap()), now: if poe2 { POE2_NOW } else { POE1_NOW }, kept: kept.into(),
         }
     }
     fn about(&self, site: Site, text: &str) -> About {
@@ -453,9 +453,9 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("chips-viscera", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &[]), ("chips-viscera-tier", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &["tier=0"]),
         ("chips-ultimatum", false, one.item("ultimatum-cards"), Site::Empty, &[]), ("chips-ultimatum-currency", false, one.item("ultimatum-currency"), Site::Empty, &[]),
         ("chips-temple", false, one.item("chronicle-atzoatl"), Site::Empty, &[]), ("chips-temple-mine", false, one.item("chronicle-atzoatl"), Site::Empty, &["temple"]),
-        ("chips-swap", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "element=Fire"]),
-        ("chips-swap-flip", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip-all"]), ("chips-swap-unchecked", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip"]),
-        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["click=to Fire Resistance", "menu=to Fire Resistance"]),
+        ("chips-swap", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "element=Fire"]),
+        ("chips-swap-flip", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "flip-all"]), ("chips-swap-unchecked", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip"]),
+        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["click=to Fire Resistance", "menu=to Fire Resistance"]),
         ("chips-poe2-swap", true, two.item("../poe2/RareStaffSanctified"), Site::Offers, &["click=increased Fire Damage", "swap=Fire"]),
         ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=6-link"]),
         ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),

@@ -1,7 +1,7 @@
 //! What an item's own kind adds to a check, in the window and on the instant card:
 //! a card's full set and drops, a Stacked Deck's worth, "Imbue it?" and what a
 //! Vaal Orb could make of a clean gem.
-use super::chips::{alpha, card, coined, coined_or_none, pill, signed, tone};
+use super::chips::{alpha, card, coined, coined_or_none, pill_at, signed, tone};
 use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
 use super::ninja::{About, price_text};
 use gpui::{AnyElement, App, Context, Div, Hsla, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
@@ -20,6 +20,9 @@ use woke_ui::widgets::{item_picture, tip, tip_frame};
 fn gem_colour(letter: char) -> Rgba {
     match letter { 'r' => c(0xea6f5f), 'g' => c(0x72cf64), 'b' => c(0x7fa8f2), _ => c(0xe6e2d8) }
 }
+
+/// How much bigger the instant card draws everything (--w-instant-scale).
+pub(crate) const ZOOM: f32 = 1.4;
 
 pub(crate) struct Imbue { skill: String, clean: Option<f64>, results: Vec<CoreResult> }
 struct Drops { facts: DropFacts, tips: Vec<MapTip> }
@@ -104,21 +107,21 @@ impl Special {
 
     // ---- Stacked Deck ----
 
-    pub fn deck_chip(&self) -> Option<Stateful<Div>> {
+    pub fn deck_chip(&self, zoom: f32) -> Option<Stateful<Div>> {
         let (call, label, title) = self.deck.as_ref()?;
-        Some(pill("deck").map(|d| match call { DeckCall::Open => d.text_color(UP).bg(alpha(0.12, UP)), DeckCall::Luck => d.text_color(WARN), DeckCall::Sell => d.text_color(DIM) })
-            .child(icon('\u{f5fd}', XS)).child(label.clone()).tooltip(tip(title.clone())))
+        Some(pill_at("deck", zoom).map(|d| match call { DeckCall::Open => d.text_color(UP).bg(alpha(0.12, UP)), DeckCall::Luck => d.text_color(WARN), DeckCall::Sell => d.text_color(DIM) })
+            .child(icon('\u{f5fd}', px(11. * zoom))).child(label.clone()).tooltip(tip(title.clone())))
     }
 
     // ---- Imbue it? ----
 
-    pub fn imbue_chip(&self) -> Option<Stateful<Div>> {
+    pub fn imbue_chip(&self, zoom: f32) -> Option<Stateful<Div>> {
         let best = self.imbue.as_ref()?.results.first()?;
         let good = best.profit.is_some_and(|p| p >= 0.);
         let ink = match best.profit { None => DIM, Some(_) if good => UP, _ => DOWN };
         let profit = best.profit.map_or("?".into(), |p| signed(&self.rates, p));
-        Some(pill("imbue").relative().when(good, |d| d.bg(alpha(0.12, UP)).border_color(alpha(0.55, UP))).child("Imbue")
-            .child(div().num(SM).bold().text_color(ink).child(format!("{} {profit}", best.core)))
+        Some(pill_at("imbue", zoom).relative().when(good, |d| d.bg(alpha(0.12, UP)).border_color(alpha(0.55, UP))).child("Imbue")
+            .child(div().num(px(11.5 * zoom)).bold().text_color(ink).child(format!("{} {profit}", best.core)))
             .children(best.profit_chance.map(|p| div().text_color(FAINT).child(format!("· {}", percent(p))))))
     }
     pub fn imbue_card(&self) -> Option<AnyElement> {
@@ -158,10 +161,12 @@ impl Special {
 
     pub fn drops_line(&self, about: &About, centred: bool) -> Option<Div> {
         let Drops { facts, tips } = self.drops.as_ref()?;
+        let zoom = if centred { ZOOM } else { 1. };
+        let z = |v: f32| px(v * zoom);
         let chips = facts.maps.iter().zip(tips).enumerate().map(|(i, (m, t))| {
             let t = t.clone();
-            div().id(("drop", i)).flex().flex_none().items_center().px(px(7.)).py(px(1.)).label(MD).line_height(px(16.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
-                .child(m.label().to_string()).children(m.tier.map(|t| div().ml(px(4.)).text_size(SM).child(format!("T{t}"))))
+            div().id(("drop", i)).flex().flex_none().items_center().px(z(7.)).py(z(1.)).label(z(13.)).line_height(z(16.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
+                .child(m.label().to_string()).children(m.tier.map(|t| div().ml(z(4.)).text_size(z(11.5)).child(format!("T{t}"))))
                 .tooltip(move |_, cx| cx.new(|_| MapTipView(t.clone())).into())
         });
         let quiet = |t: &str| div().text_color(DIM).child(t.to_string());
@@ -172,18 +177,18 @@ impl Special {
             [one, rest @ ..] => Some(format!("{one} +{} more", rest.len())),
         };
         let deck = about.data.items_by_ref(Namespace::Item, cards::STACKED_DECK).and_then(|i| i.first().map(|i| i.icon.clone()));
-        Some(div().flex().flex_wrap().when(centred, |d| d.justify_center()).items_center().gap(px(4.)).my(px(2.)).body(MD).child(quiet("Drops:")).children(chips)
+        Some(div().flex().flex_wrap().when(centred, |d| d.justify_center()).items_center().gap(z(4.)).my(z(2.)).label(if centred { z(11.5) } else { px(14.) }).child(quiet("Drops:")).children(chips)
             .when(facts.maps.is_empty() && facts.other.is_empty(), |d| d.child(quiet(if facts.disabled { "no longer drops" } else { "no verified source yet" })))
-            .children(other.map(|t| div().id("drop-other").text_size(SM).text_color(DIM).child(t).tooltip(tip(facts.other.join("\n")))))
-            .children(facts.one_in.map(|n| div().id("drop-rarity").flex().flex_none().items_center().gap(px(3.)).ml(px(8.)).text_size(SM).text_color(DIM).whitespace_nowrap()
-                .child(cards::one_in_text(n)).map(|d| match &deck { Some(i) => d.child(item_picture(i, 17.)), None => d.child("stacked decks") }).tooltip(tip(cards::rarity_words(n))))))
+            .children(other.map(|t| div().id("drop-other").text_size(z(11.5)).text_color(DIM).child(t).tooltip(tip(facts.other.join("\n")))))
+            .children(facts.one_in.map(|n| div().id("drop-rarity").flex().flex_none().items_center().gap(z(3.)).ml(z(8.)).text_size(z(11.5)).text_color(DIM).whitespace_nowrap()
+                .child(cards::one_in_text(n)).map(|d| match &deck { Some(i) => d.child(item_picture(i, 17. * zoom)), None => d.child("stacked decks") }).tooltip(tip(cards::rarity_words(n))))))
     }
 
     // ---- the instant card ----
 
     /// Its blocks under the price, each with the game's fading line over it.
     pub fn blocks(&self, about: &About, tint: Rgba, imbue: Option<AnyElement>, check: Check) -> Vec<Div> {
-        const Z: f32 = 1.4;
+        const Z: f32 = ZOOM;
         let z = |v: f32| px(v * Z);
         let fade = |a: f32| -> Hsla { alpha(a, tint).into() };
         let block = || div().relative().flex().flex_col().items_center().gap(z(3.)).px(z(12.)).pt(z(8.)).pb(z(5.))
@@ -199,7 +204,7 @@ impl Special {
             }))));
         }
         out.extend(imbue.map(|chip| block().child(chip)));
-        out.extend(self.deck_chip().map(|chip| block().child(chip)));
+        out.extend(self.deck_chip(Z).map(|chip| block().child(chip)));
         out.extend(self.set.as_ref().map(|s| block().child(self.set_line(s, check))));
         out.extend(self.drops_line(about, true).map(|d| block().child(d)));
         out

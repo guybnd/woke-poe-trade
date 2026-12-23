@@ -97,9 +97,12 @@ pub(crate) fn signed(rates: &Rates, n: f64) -> String {
 pub(crate) fn tone(n: f64) -> Rgba {
     if n > 0. { UP } else if n < 0. { DOWN } else { FAINT }
 }
-pub(crate) fn pill(id: &'static str) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE_STRONG)
-        .body(SM).line_height(px(18.)).whitespace_nowrap().text_color(FG)
+pub(crate) fn pill(id: &'static str) -> Stateful<Div> { pill_at(id, 1.) }
+/// In the window a pill is Inter; the instant card draws it `zoom` times as big, in the card's own small caps.
+pub(crate) fn pill_at(id: &'static str, zoom: f32) -> Stateful<Div> {
+    let z = |v: f32| px(v * zoom);
+    div().id(id).flex().flex_none().items_center().gap(z(4.)).h(z(20.)).px(z(8.)).rounded(z(10.)).border_1().border_color(LINE_STRONG)
+        .map(|d| if zoom > 1. { d.label(z(11.5)) } else { d.num(SM) }).line_height(z(18.)).whitespace_nowrap().text_color(FG)
 }
 pub(crate) fn alpha(a: f32, colour: Rgba) -> Rgba { Rgba { a, ..colour } }
 
@@ -114,7 +117,7 @@ pub(crate) fn wide(window: &Window, text: &str, family: &'static str, size: f32,
 /// A hover card's box.
 pub(crate) fn card(width: f32) -> Div {
     div().w(px(width)).px(px(12.)).py(px(8.)).flex().flex_col().gap(px(6.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
-        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 12., 30., 0., ca(0, 0.7), false)]).body(SM).text_color(FG)
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 12., 30., 0., ca(0, 0.7), false)]).num(SM).text_color(FG)
 }
 
 impl Panel {
@@ -281,7 +284,7 @@ impl Panel {
         let mut out: Vec<AnyElement> = vec![];
         if let Some(dust) = self.item.dust_equivalent.filter(|d| *d > 0.) {
             let n = js::locale(dust);
-            out.push(div().id("dust").flex().flex_none().items_center().gap(px(2.)).px(px(8.)).body(MD).text_color(DIM).whitespace_nowrap()
+            out.push(div().id("dust").flex().flex_none().items_center().gap(px(2.)).px(px(8.)).num(MD).text_color(DIM).whitespace_nowrap()
                 .child(picture("dust.png", 20.)).child(n.clone()).tooltip(tip(format!("Disenchanting: {n} Kalguuran dust"))).into_any_element());
         }
         if let Some(d) = &x.dust {
@@ -290,9 +293,9 @@ impl Panel {
                 p.text_color(UP).bg(alpha(0.12, UP)).child(picture("dust.png", 14.)).child(format!("Disenchant · {amount} dust/c"))
             } else { p.text_color(DIM).child(format!("{amount} dust/c")) }).tooltip(tip(d.title.clone())).into_any_element());
         }
-        out.extend(x.special.deck_chip().map(|d| d.into_any_element()));
+        out.extend(x.special.deck_chip(1.).map(|d| d.into_any_element()));
         out.extend(self.vaal_chip(cx));
-        out.extend(x.special.imbue_chip().map(|d| d.child(self.spot("imbue")).on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_on("imbue", *on, cx))).into_any_element()));
+        out.extend(x.special.imbue_chip(1.).map(|d| d.child(self.spot("imbue")).on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_on("imbue", *on, cx))).into_any_element()));
         if let Some(h) = &x.high {
             out.push(pill("high-roll").text_color(GOLD_HI).border_color(GOLD_HI).bg(ACCENT_SOFT).cursor_pointer().hover(|s| s.bg(alpha(0.18, GOLD_HI)))
                 .child(format!("High roll {}%", h.pct))
@@ -301,7 +304,7 @@ impl Panel {
         }
         if let Some(b) = &x.base {
             out.push(div().id("base-price").flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
-                .body(px(12.)).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(LINE).bg(c(0x29241d)))
+                .num(px(12.)).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(LINE).bg(c(0x29241d)))
                 .child(div().text_color(DIM).child("Base")).child(div().text_size(MD).semibold().child(b.price.clone())).child(picture(coin_file(b.coin, false), 14.))
                 .tooltip(tip(b.title.clone())).on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());
         }
@@ -332,7 +335,7 @@ impl Panel {
             let t = rates.price(c);
             wide(window, &group_amount(t.rsplit_once(' ').map_or(&t, |t| t.0)), NUM, 12., FontWeight::SEMIBOLD) + 16.
         };
-        let body = |t: &str, size: f32| wide(window, t, BODY, size, FontWeight::NORMAL);
+        let body = |t: &str, size: f32| wide(window, t, LABEL, size, FontWeight::NORMAL);
         let widths: Vec<f32> = ordered.iter().map(|p| {
             let range = if is_range(p) { price_wide(p.price.1) + 2. * 2. + body("–", 12.) } else { 0. };
             let times = p.times_text();
@@ -366,7 +369,7 @@ impl Panel {
             .child(if open { "Less".to_string() } else { format!("+{}", ordered.len() - shown) })
             .tooltip(tip(if open { "Back to one line" } else { "Show all versions" }))
             .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.show_all_versions(cx) })));
-        Some(div().id("versions").flex().when(open, |d| d.flex_wrap()).when(!open, |d| d.overflow_hidden()).items_center().gap(px(GAP)).body(px(12.5)).text_color(FG)
+        Some(div().id("versions").flex().when(open, |d| d.flex_wrap()).when(!open, |d| d.overflow_hidden()).items_center().gap(px(GAP)).label(px(12.5)).text_color(FG)
             .tooltip(tip(x.premium_tip.clone()))
             .child(div().flex_none().mr(px(2.)).label(px(12.)).text_color(DIM).child("Worth vs plain")).children(chips).children(more).into_any_element())
     }

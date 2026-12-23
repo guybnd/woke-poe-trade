@@ -258,7 +258,7 @@ impl Panel {
         if !f.is_kind(woke_core::parser::modifiers::ModifierType::Pseudo) {
             let mode = cand.picked(f);
             let word = match mode { None => cand.word(cand.from), Some(Mode::Any) => "Any", Some(Mode::Key(k)) => cand.word(k) };
-            out.push(div().id(("element", id.0 as usize)).relative().flex_none().h(px(18.)).px(px(5.)).flex().items_center().body(SM).line_height(px(16.)).border_1().rounded(px(2.)).whitespace_nowrap().cursor_pointer()
+            out.push(div().id(("element", id.0 as usize)).relative().flex_none().h(px(18.)).px(px(5.)).flex().items_center().label(SM).line_height(px(16.)).border_1().rounded(px(2.)).whitespace_nowrap().cursor_pointer()
                 .bg(CHIP_ON).map(|d| if mode.is_some() { d.border_color(ACCENT).text_color(ACCENT) } else { d.border_color(LINE).text_color(DIM).hover(|s| s.text_color(FG)) })
                 .child(spot(false)).child(format!("{word} ▾")).tooltip(tip("Which element this row searches for")).on_click(toggle(Pop::Element)).into_any_element());
         }
@@ -292,7 +292,7 @@ impl Panel {
         let (s, f) = (self.swaps.of(row)?, self.row(row)?);
         let b = self.swaps.spots.get(&(row, pop == Pop::Marker))?.get();
         let cand = &s.mod_;
-        let frame = div().id("swap-pop").occlude().p(px(4.)).bg(c(0x0d0a07)).text_color(c(0xc8c0b0)).rounded(px(4.)).body(SM)
+        let frame = div().id("swap-pop").occlude().p(px(4.)).bg(c(0x0d0a07)).text_color(c(0xc8c0b0)).rounded(px(4.)).label(SM)
             .shadow(vec![shadow(0., 0., 0., 1., c(0x4a381c), false), shadow(0., 6., 18., 0., ca(0, 0.6), false)])
             // A click on its own button shuts it there.
             .on_mouse_down_out(cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| if !b.contains(&e.position) { this.shut_swap(cx); }));
@@ -322,7 +322,7 @@ impl Panel {
                 .child(div().semibold().child(format!("{} · {}", cand.family.craft(), cand.family.what())))
                 .child(div().flex().flex_col().gap(px(2.)).children(s.costs.iter().map(|(to, what, chaos)| div().flex().justify_between().gap(px(12.))
                     .child(div().flex_none().child(format!("{} → {}", cand.word(cand.from), cand.word(*to))))
-                    .child(div().text_color(DIM).child(match chaos { Some(c) => format!("{what} ≈ {}", rates.price(*c)), None => format!("{what} · no price yet") })))))
+                    .child(div().min_w_0().text_color(DIM).child(match chaos { Some(c) => format!("{what} ≈ {}", rates.price(*c)), None => format!("{what} · no price yet") })))))
                 .when(cand.family.random, |d| d.child(small("You don't pick: it lands on one of these at random.")))
                 .when(cand.random_target, |d| d.child(warn("Another mod on this item is hit by the same craft. The game picks one of the two at random.")))
                 .when(cand.family.any_roll, |d| d.child(small("Tiers differ between elements, so swaps are searched at any roll.")))
@@ -371,7 +371,7 @@ impl Panel {
         let all: Vec<Candidate> = self.swaps.list.iter().map(|s| s.mod_.clone()).collect();
         let loading = self.swaps.runs.values().any(|r| matches!(r.state, State::Loading));
         let n = all.len();
-        div().flex().flex_col().gap(px(12.)).pt(px(8.)).body(SM)
+        div().flex().flex_col().gap(px(12.)).pt(px(8.)).label(SM)
             .child(div().flex().flex_wrap().justify_between().items_center().gap(px(8.)).child(div().label(px(12.)).text_color(DIM).child(swap::panel_name(&all)))
                 .child(button("check-all").h(px(20.)).px(px(8.)).label(SM).child(format!("Check all ({n} {})", if n == 1 { "search" } else { "searches" })).when(loading, |d| d.opacity(0.45))
                     .when(!loading, |d| d.on_click(cx.listener(|this, _, _, cx| this.run_all_swaps(cx))))))
