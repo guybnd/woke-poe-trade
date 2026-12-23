@@ -444,8 +444,11 @@ const footTip = computed(() => wants.value.length ? `${item.value} seeds for ${w
 
 <style module>
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: var(--w-fs-sm); }
-.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.controls select { max-width: 12.5rem; }
+/* One line whatever the font: the lists give way, their open menu still shows it all. */
+.controls { display: flex; align-items: center; gap: 6px; }
+.controls > * { flex: 0 1 auto; min-width: 0; }
+.controls > :last-child { flex: none; }
+.controls select { width: 100%; max-width: 12.5rem; }
 .cols { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 12px; align-items: start; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; position: sticky; top: 0; }
 .key { display: grid; align-content: start; gap: 2px; overflow-y: auto; }
