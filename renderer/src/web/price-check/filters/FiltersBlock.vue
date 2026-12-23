@@ -367,6 +367,7 @@ export default defineComponent({
     // Alt + Click and the right-click menu's Exclude it, as on mod rows.
     function chipClick (e: MouseEvent, c: ItemChip) {
       const f = c.filter
+      if (e.ctrlKey && actions) { actions.searchOnly(f); return }
       // Unticked as a row ("Search only this" on another row too): no longer a Not.
       if (actions && f.not && f.disabled) {
         actions.toggleExclude(f)
@@ -382,10 +383,9 @@ export default defineComponent({
       }
       f.disabled = !f.disabled
     }
-    // Right-click on a tile or its open row: the row menu. A chip that can't be excluded has nothing in it.
+    // Right-click on a tile or its open row: the row menu, as on any line.
     function tileMenu (e: MouseEvent, f: StatFilter) {
-      if (!actions || (isChip(f) && !actions.canExclude(f))) return
-      if ((e.target as HTMLElement).closest('input, [data-roll-slider]')) return
+      if (!actions || (e.target as HTMLElement).closest('input, [data-roll-slider]')) return
       e.preventDefault()
       e.stopPropagation()
       actions.menu(e, f).catch(() => {})

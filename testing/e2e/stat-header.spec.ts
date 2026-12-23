@@ -179,6 +179,75 @@ for (const c of [
   })
 }
 
+// Guy (23 Dec): a tile does what a usual stat line does: right click, wheel, Ctrl and Alt click.
+for (const c of [
+  { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', other: 'ele' },
+  { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt', cell: 'armour', other: 'es' }
+]) {
+  test(`${c.game}: a tile takes the wheel, right click, Ctrl + Click and a dragged number`, async ({ overlay }) => {
+    if (c.game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(c.game === 'poe2'
+      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
+      : { patch: poe })
+    await overlay.copyItem(c.item)
+    const page = overlay.page
+    const win = page.locator('#price-window')
+    const tile = win.locator(`[data-stat-header] [data-cell="${c.cell}"]`)
+    const other = win.locator(`[data-stat-header] [data-cell="${c.other}"]`)
+    const pop = win.locator('[data-tile-pop]')
+    await expect(tile).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 })
+    const searched = async () => Number((await tile.locator('[data-search-min]').innerText()).replace('≥', ''))
+
+    const from = await searched()
+    await tile.hover()
+    await expect(pop).toBeVisible()
+    await page.mouse.wheel(0, -100)
+    await expect.poll(searched).toBeGreaterThan(from)
+    const up = await searched()
+    await page.mouse.wheel(0, 100)
+    await expect.poll(searched).toBeLessThan(up)
+
+    // Dragging the min sideways changes it, and the row still closes after.
+    const box = (await pop.locator('input').first().boundingBox())!
+    await page.mouse.move(box.x + 10, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 4 })
+    await page.mouse.up()
+    await settle(page)
+
+    // Typed into, the row closes on a press in the list.
+    await tile.hover()
+    await pop.locator('input').first().click()
+    await page.keyboard.type('5')
+    await page.mouse.move(2, 2)
+    await win.locator('[data-side-head], .w-add-main-search').last().click()
+    await expect(pop).toHaveCount(0)
+
+    // Right click: the usual menu, on a searched tile and one that isn't.
+    await tile.click({ button: 'right' })
+    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
+    await overlay.snap(`${c.game} stat tile menu`)
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('My roll', { exact: true })).toHaveCount(0)
+
+    // Every tile picked: nothing moves.
+    const head = win.locator('[data-stat-header]')
+    const tall = (await head.boundingBox())!.height
+    const off = head.locator('[data-cell][aria-pressed="false"]')
+    for (let n = await off.count(); n > 0; n--) await off.first().click()
+    await expect(off).toHaveCount(0)
+    expect((await head.boundingBox())!.height).toBe(tall)
+
+    await other.click({ modifiers: ['Control'] })
+    await expect(other).toHaveAttribute('aria-pressed', 'true')
+    await expect(win.locator('[data-stat-header] [data-cell][aria-pressed="true"]')).toHaveCount(1)
+    await expect(win.getByText(/^(Mods )?1 of \d+$/)).toBeVisible()
+    await tile.click({ button: 'right' })
+    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
+    expect(overlay.errors).toEqual([])
+  })
+}
+
 test('poe2: rune and skill tiles say their words on hover', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } })

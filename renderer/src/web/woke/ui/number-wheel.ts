@@ -99,12 +99,17 @@ function flushChange () {
 }
 
 function onBoxWheel (e: WheelEvent) {
-  const box = e.currentTarget as HTMLInputElement
+  wheelBox(e.currentTarget as HTMLInputElement, e)
+}
+
+/** Steps `box` by this wheel; `over` is what the pointer is on when that isn't the box
+ *  itself (a price check stat tile stepping its row's min). */
+export function wheelBox (box: HTMLInputElement, e: WheelEvent, over: Element = box) {
   if (e.defaultPrevented || e.ctrlKey || e.deltaY === 0 || !e.cancelable) return
   if (box.type !== 'number' || box.disabled || box.readOnly || box.dataset.noWheel != null) return
   // Something around the box steps it itself (price check chips, Hide <).
   if (box.closest('[data-own-wheel]')) return
-  if (lastWheelOn !== box && e.timeStamp - lastWheelAt < SCROLL_GAP_MS) return
+  if (!(lastWheelOn instanceof Node && over.contains(lastWheelOn)) && e.timeStamp - lastWheelAt < SCROLL_GAP_MS) return
 
   // Over the box, the wheel belongs to it: no panel scroll, no Chromium step.
   e.preventDefault()

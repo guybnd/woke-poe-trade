@@ -7,7 +7,7 @@
        Never searches: Search stays manual. -->
   <div ref="root" :class="$style.head" :data-stat-header="model ? '' : undefined"
     @click="onClick" @keydown.enter.space="onKey" @contextmenu="onMenu"
-    @mouseover="onOver" @mouseleave="pop.leave()" @focusin="onFocus" @focusout="onBlur">
+    @mouseover="onOver" @mouseleave="pop.leave()" @wheel="onWheel" @focusin="onFocus" @focusout="onBlur" @keydown.down="onDown">
     <div :class="$style.tiles" data-layout-ok="tiles go on another line when they don't fit; never squeezed">
       <div v-for="(g, i) of groups" :key="i" :class="g.length > 1 ? $style.strip : $style.solo" :data-strip="g.length > 1 || undefined">
         <component :is="c.filter ? 'div' : 'span'" v-for="c of g" :key="c.key"
@@ -15,8 +15,12 @@
           :aria-pressed="c.filter ? isOn(c) : undefined" :aria-label="c.filter ? `${c.name} ${c.text}` : undefined"
           :data-goto-spot="c.key === 'base' ? 'base-percentile' : undefined"
           :class="[$style.tile, cellClass(c)]" :title="hasPop(c) ? undefined : cellTitle(c)">
-          <span :class="$style.v">{{ c.text }}</span><span :class="$style.k">{{ c.label }}</span>
-          <span v-if="searchText(c)" :class="$style.ge" data-search-min>{{ searchText(c) }}</span>
+          <span :class="$style.v">{{ c.text }}</span><span :class="$style.side">
+            <span :class="$style.k">{{ c.label }}</span>
+            <span v-if="searchText(c)" :class="$style.ge" data-search-min>{{ searchText(c) }}</span>
+            <!-- Its room, kept while unpicked: a pick never moves the tiles or the list. -->
+            <span v-else-if="c.filter && isHeaderFilter(c.filter)" :class="[$style.ge, $style.room]" aria-hidden="true">≥{{ c.text }}</span>
+          </span>
           <span v-if="c.fill != null && !c.fixed" :class="$style.track" data-track>
             <b :style="barStyle(c)" />
             <i v-if="minAt(c) != null" :class="$style.min" data-min-mark :style="{ left: `${minAt(c)}%` }" />
@@ -33,7 +37,7 @@
         <span v-if="c.num" :class="{ [$style.struck]: chipNot(c) }">{{ c.num }}</span>
       </button>
     </div>
-    <div v-if="openCell || openChip" :class="$style.pop" data-tile-pop @pointerdown="onPopDown" @keydown="pop.hold('typing', true)">
+    <div v-if="openCell || openChip" :class="$style.pop" data-tile-pop @pointerdown="onPopDown" @keydown="onType">
       <div :class="$style.popBox">
         <slot v-if="openCell || chipOn(openChip!)" name="row" :filter="(openCell ?? openChip)!.filter!" />
         <slot v-else name="chip" :chip="openChip!" />
@@ -52,11 +56,14 @@ import type { HeaderCell, HeaderModel } from './stat-header'
 import { isHeaderFilter, minMark, pickFixed, searchText, tileGroups } from './stat-header'
 import { runeIcon } from './augment-runes'
 import { useHeaderPop } from './header-pop'
+import { useStatActions } from './stat-actions'
+import { wheelBox } from '@/web/woke/ui/number-wheel'
 
 const props = defineProps<{ model: HeaderModel | null, chips: ItemChip[], item: ParsedItem, localRow?: (f: StatFilter) => boolean }>()
 const emit = defineEmits<{ chip: [e: MouseEvent, c: ItemChip], menu: [e: MouseEvent, f: StatFilter] }>()
 const $style = useCssModule()
 const root = ref<HTMLElement | null>(null)
+const actions = useStatActions()
 
 const groups = computed(() => props.model ? tileGroups(props.model) : [])
 const cells = computed(() => new Map(groups.value.flat().map(c => [c.key, c])))
@@ -89,7 +96,7 @@ const icons = computed(() => new Map(props.chips.map(c => {
 })))
 
 function cellClass (c: HeaderCell) {
-  return { [$style.hit]: Boolean(c.filter), [$style.sel]: isOn(c), [$style.ro]: !c.filter, [$style.top]: c.atMax, [$style.local]: Boolean(c.filter && isHeaderFilter(c.filter) && props.localRow?.(c.filter)) }
+  return { [$style.hit]: Boolean(c.filter), [$style.sel]: isOn(c) && !c.filter!.not, [$style.not]: isOn(c) && c.filter!.not, [$style.ro]: !c.filter, [$style.top]: c.atMax, [$style.local]: Boolean(c.filter && isHeaderFilter(c.filter) && props.localRow?.(c.filter)) }
 }
 
 function cellTitle (c: HeaderCell) {
@@ -125,6 +132,8 @@ function opens (key: string | undefined): key is string {
 }
 
 function onOver (e: MouseEvent) {
+  // A slider drag or a sweep down the list passing over opens nothing.
+  if (e.buttons) return
   // Between tiles, or on one with nothing to open, an open row stays until the pointer leaves the header.
   if (inPop(e)) { pop.stay(); return }
   const key = keyAt(e)
@@ -137,28 +146,62 @@ function onFocus (e: FocusEvent) {
 }
 function onBlur (e: FocusEvent) {
   const to = e.relatedTarget as HTMLElement | null
-  if (root.value?.contains(to)) return
+  if (to?.closest('[data-tile-pop]') && root.value?.contains(to)) return
   pop.hold('typing', false)
   if (!root.value?.matches(':hover')) pop.leave()
 }
 // A box clicked into keeps the row open while the mouse is elsewhere; a drag of the slider
-// or a number keeps it until the button goes up.
+// or a number keeps it until the button goes up (or the window loses the mouse).
+const UP = ['pointerup', 'pointercancel', 'blur'] as const
+let pressed: HTMLElement | null = null
 function onPopDown (e: PointerEvent) {
-  pop.hold('typing', (e.target as HTMLElement).tagName === 'INPUT')
+  pressed = e.target as HTMLElement
+  pop.hold('typing', false)
   pop.hold('drag', true)
-  window.addEventListener('pointerup', onUp, { once: true })
-  window.addEventListener('pointercancel', onUp, { once: true })
+  for (const type of UP) window.addEventListener(type, onUp)
 }
 function onUp () {
-  window.removeEventListener('pointerup', onUp)
-  window.removeEventListener('pointercancel', onUp)
+  for (const type of UP) window.removeEventListener(type, onUp)
   pop.hold('drag', false)
+  // Dragging a number leaves its box without focus: that isn't typing.
+  pop.hold('typing', pressed?.tagName === 'INPUT' && document.activeElement === pressed)
+  pressed = null
   if (!root.value?.matches(':hover')) pop.leave()
 }
+function onType (e: KeyboardEvent) {
+  if ((e.target as HTMLElement).tagName === 'INPUT') pop.hold('typing', true)
+}
+// A press anywhere else is done with the row. The list's own press keeps the focus where
+// it was (paint-tick.ts), so the box is left here.
+function onOutside (e: PointerEvent) {
+  if (pop.key.value == null || root.value?.contains(e.target as Node)) return
+  const at = document.activeElement
+  if (at instanceof HTMLElement && at.closest('[data-tile-pop]')) at.blur()
+  pop.close()
+}
+document.addEventListener('pointerdown', onOutside, true)
 onUnmounted(() => {
-  window.removeEventListener('pointerup', onUp)
-  window.removeEventListener('pointercancel', onUp)
+  document.removeEventListener('pointerdown', onOutside, true)
+  for (const type of UP) window.removeEventListener(type, onUp)
 })
+
+/** The keyboard's way into the open row, which comes after every tile. */
+function onDown (e: KeyboardEvent) {
+  if (inPop(e) || pop.key.value == null) return
+  const box = root.value?.querySelector<HTMLElement>('[data-tile-pop] input')
+  if (!box) return
+  e.preventDefault()
+  box.focus()
+}
+
+// The wheel over a searched tile steps its min, as over the box in its row. Only once the
+// row is open: a scroll passing by carries on.
+function onWheel (e: WheelEvent) {
+  const el = inPop(e) ? null : (e.target as HTMLElement).closest('[data-cell], [data-item-chip]')
+  if (!el || keyAt(e) !== pop.key.value) return
+  const box = root.value?.querySelector<HTMLInputElement>('[data-tile-pop] input[type="number"]')
+  if (box) wheelBox(box, e, el)
+}
 
 function onKey (e: KeyboardEvent) {
   const t = e.target as HTMLElement
@@ -172,7 +215,7 @@ function onMenu (e: MouseEvent) {
   if (inPop(e)) return
   const key = keyAt(e)
   const c = key == null ? undefined : cells.value.get(key)
-  const f = c ? (hasPop(c) ? c.filter : undefined) : props.chips.find(x => x.key === key)?.filter
+  const f = c ? c.filter : props.chips.find(x => x.key === key)?.filter
   if (f) emit('menu', e, f)
 }
 
@@ -184,8 +227,16 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   if (c) {
     const f = c.filter
     if (!f) return
-    if (f.disabled) pickFixed(f)
-    f.disabled = !f.disabled
+    // Ctrl + Click and Alt + Click, as on any line.
+    if (e.ctrlKey && actions) {
+      pickFixed(f)
+      actions.searchOnly(f)
+    } else if (e.altKey && actions?.canExclude(f)) {
+      actions.toggleExclude(f)
+    } else {
+      if (f.disabled) pickFixed(f)
+      f.disabled = !f.disabled
+    }
   } else {
     const chip = props.chips.find(x => x.key === key)
     if (!chip) return
@@ -216,8 +267,8 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   flex: 1 1 auto;
   align-items: center;
   gap: 5px;
-  min-height: calc(28px * var(--w-text-scale, 1));
-  padding: 0 7px 4px;
+  min-height: calc(34px * var(--w-text-scale, 1));
+  padding: 2px 7px 5px;
   border: 1px solid var(--w-chip-line);
   border-radius: var(--w-r-sm, 2px);
   background: rgba(255, 255, 255, .025);
@@ -243,10 +294,12 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   text-transform: uppercase;
   color: var(--w-dim);
 }
+/* The label, with the least it searches under it. */
+.side { display: flex; flex-direction: column; }
+.side > * { line-height: 1.05; }
+.side > .room { height: 0; visibility: hidden; }
 .ge {
-  margin-left: auto;
-  padding-left: 4px;
-  font: 500 var(--w-fs-sm) var(--w-num);
+  font: 500 var(--w-fs-xs) var(--w-num);
   font-variant-numeric: tabular-nums;
   color: var(--w-gold-hi);
 }
@@ -291,7 +344,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   font-variant-numeric: tabular-nums;
 }
 .icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 50%; }
-.noArt { font-size: 12px; color: var(--w-mod-enchant); }
+.noArt { font-size: var(--w-fs-sm); color: var(--w-mod-enchant); }
 /* An excluded rune line (right-click Exclude it): the "not" colours, struck through. */
 .not, .not:hover { color: var(--w-bad-fg); border-color: var(--w-bad-line); background: var(--w-bad-ground); }
 .notWord { font: 600 var(--w-fs-xs) var(--w-small); }

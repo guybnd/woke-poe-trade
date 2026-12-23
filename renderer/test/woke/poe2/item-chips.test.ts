@@ -54,17 +54,16 @@ describe('PoE 2: sockets, runes and skills are chips', () => {
 
   it('rare armour: "3 sockets" (one past the base, so on) and its rune line, off', () => {
     const got = chips(fixture('poe2/ArmourHighValueRareItem.txt'))
-    expect(got.map(c => c.text)).toEqual(['3 sockets', '54% inc Armour, Evasion, ES'])
+    expect(got.map(c => c.num)).toEqual(['3 sockets', '54%'])
     expect(got[1].full).toBe('54% increased Armour, Evasion and Energy Shield')
     expect(got[1].kind).toBe('Rune')
-    expect(got[1].num).toBe('54%')
     expect(got.map(c => c.filter.disabled)).toEqual([false, true])
   })
 
   it('Screamcatcher: each granted skill is a chip with its level and gem tooltip', () => {
     const got = chips(fixture('poe2/UniqueScreamcatcher.txt')).filter(c => c.kind === 'Skill')
     expect(got.length).toBe(2)
-    expect(got[0].text).toMatch(/^Lv \d+ /)
+    expect(got[0].full).toMatch(/^Grants Skill: Level \d+ /)
     expect(got.every(c => c.itemTip)).toBe(true)
     expect(got.every(c => /^\d+$/.test(c.num))).toBe(true)
   })
