@@ -22,11 +22,13 @@ pub(crate) struct Picker {
 }
 
 /// PoE 2's uniques that can't drop.
-static RULES: OnceLock<Option<RuledOut>> = OnceLock::new();
+static RULES: OnceLock<RuledOut> = OnceLock::new();
 impl Kit {
     /// Off the drawing thread, after the first check can open. Without it nothing is ruled out.
     pub fn read_unid_rules(&self) {
-        if self.data.is_poe2() { RULES.get_or_init(|| RuledOut::read(&std::fs::read_to_string(self.files().join("poe2/uniques.json")).ok()?)); }
+        if !self.data.is_poe2() || RULES.get().is_some() { return }
+        let read = std::fs::read_to_string(self.files().join("poe2/uniques.json")).ok().and_then(|t| RuledOut::read(&t));
+        if let Some(r) = read { let _ = RULES.set(r); }
     }
 }
 
@@ -44,8 +46,7 @@ fn as_listed(b: &BaseType) -> serde_json::Value {
 impl Panel {
     /// Finds what an unidentified unique can be. The only one it can be is taken right away.
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
-        let rules = RULES.get().and_then(Option::as_ref);
-        let Some(of) = resolve(&self.data, &self.item, rules) else { return self };
+        let Some(of) = resolve(&self.data, &self.item, RULES.get()) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
         self.unid = Some(Picker { of, made: None, open: false, rows: vec![] });
         if let Some(one) = only { self.take_unique(one, false, cx); }
