@@ -23,6 +23,7 @@ impl Render for Panel {
         let head = self.header(window, cx);
         let mods = self.mods(window, cx);
         let added = self.added(window, cx);
+        let maps = self.map_strips(window, cx);
         let search = self.search_row(cx);
         let results = self.results(window, cx);
         let menu = self.menu_layer(cx);
@@ -30,7 +31,7 @@ impl Render for Panel {
         let online = self.online_menu(cx);
         let (verdict, chart) = (self.price_verdict(cx), self.chart(cx));
         div().relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) || this.shut_online(cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
@@ -44,7 +45,7 @@ impl Render for Panel {
             .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
                 .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note())
                     .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
-                        .child(head).children(chart).child(div().pt(px(4.)).child(mods)).child(added))
+                        .child(head).children(chart).children(maps).child(div().pt(px(4.)).child(mods)).child(added))
                    .children(search).children(results).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

@@ -15,7 +15,8 @@ use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
 use woke_price::add::Index;
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
-use woke_price::look::order::{Line, layout};
+use woke_price::look::order::Line;
+use woke_price::maps::layout_without;
 use woke_price::look::slider::End;
 use woke_price::tables::Tables;
 use woke_price::*;
@@ -34,10 +35,12 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
     unit: (PathBuf, Mutex<PriceUnit>),
+    /// Map mods' settings and files.
+    pub(crate) maps: super::maps::Store,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(),
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
@@ -113,7 +116,8 @@ impl Panel {
 
     pub(crate) fn lay_out(&mut self) {
         let shown = self.edits.shown(self.hidden_too);
-        self.layout = layout(&self.data, &self.item, self.stats(), &shown);
+        self.map_facts();
+        self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
         let item = self.item.clone();
         self.facts = self.act(|p| {
             let quality = scope::catalyst_quality(p.stats).cloned();
@@ -134,6 +138,7 @@ impl Panel {
             }
             facts
         });
+        if !self.maps.owned.is_empty() { self.facts.all = Some(self.beside_strips(|p| p.act(|p| p.all_state()))) }
         // Each mod once, under the first line it feeds; faded lines get what's left.
         let mut listed: Vec<Arc<ParsedModifier>> = Vec::new();
         let mut sources = HashMap::new();
@@ -241,7 +246,7 @@ impl Panel {
 
     /// Any, Near or Top on every ticked mod. Runs the search.
     pub(crate) fn roll_all(&mut self, preset: RollPreset, cx: &mut Context<Self>) {
-        rolls::apply_all(&mut self.preset_mut().stats, preset);
+        self.beside_strips(|p| rolls::apply_all(&mut p.preset_mut().stats, preset));
         self.by_value = None;
         self.changed(cx);
         self.search(false, false, cx);
@@ -258,7 +263,7 @@ impl Panel {
     /// Tight on the mods that carry the price, loose on the rest.
     pub(crate) fn roll_by_value(&mut self, cx: &mut Context<Self>) {
         let worth = self.worth();
-        worth::apply(&mut self.preset_mut().stats, &worth);
+        self.beside_strips(|p| worth::apply(&mut p.preset_mut().stats, &worth));
         self.by_value = Some(ticks(self.stats()));
         self.changed(cx);
         self.search(false, false, cx);

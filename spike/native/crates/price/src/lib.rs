@@ -5,6 +5,7 @@ pub mod actions;
 pub mod add;
 pub mod filters;
 pub mod look;
+pub mod maps;
 pub mod tables;
 pub mod trade;
 

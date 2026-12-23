@@ -141,6 +141,7 @@ impl Panel {
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),
             ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
+            ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
             ("details", _) => { self.details = !self.details; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
