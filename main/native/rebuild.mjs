@@ -7,7 +7,8 @@
 //
 // Needs Python and a C compiler: on Windows the Visual Studio 2022 C++ build
 // tools, on Linux gcc with libxcb1-dev libx11-dev libxrandr-dev libxtst-dev
-// libxt-dev. The Native addons workflow runs it for both.
+// libxt-dev, and an X display (xvfb-run will do). The Native addons workflow
+// runs it for both.
 import { execFileSync } from 'child_process'
 import crypto from 'crypto'
 import fs from 'fs'
