@@ -294,7 +294,7 @@ const tabOptions = computed(() => [
   // Price moves are changes to your filter too.
   { value: 'changes', label: 'History', count: props.config.edits.length + activePriceMoves.value || undefined }
 ])
-watch(ours, o => { if (!o) loadRulesTab().catch(() => {}) }, { immediate: true })
+watch(() => !ours.value && !!props.config.sourceName, file => { if (file) loadRulesTab().catch(() => {}) }, { immediate: true })
 // Back to Loot when the profile switches to our own filter on a file's tab.
 watch(ours, o => { if (o && (tab.value === 'rules' || tab.value === 'presets' || tab.value === 'gear')) tab.value = 'currency' })
 
