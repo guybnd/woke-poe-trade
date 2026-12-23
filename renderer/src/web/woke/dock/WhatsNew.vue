@@ -22,7 +22,7 @@
                 <span v-if="g.lines.length === 1" :class="$style.name" data-no-item-tip="A tool's name, not an item"><ToolIcon :art="artFor(n.wmType)" :icon="iconFor(n.wmType)" :class="$style.toolIcon" />{{ n.name }}</span>
                 <span>{{ sentence(n.note) }}</span>
               </div>
-              <w-button v-if="hasShowMe(n, byName, personalOn, hasOwn)" size="sm" variant="ghost" data-whats-new-show @click="show(n, $event)">Show me</w-button>
+              <w-button v-if="hasShowMe(n, byName, personalSignedIn, hasOwn)" size="sm" variant="ghost" data-whats-new-show @click="show(n, $event)">Show me</w-button>
               <w-button size="sm" variant="ghost" icon="fas fa-times" title="Dismiss" data-whats-new-dismiss @click="markSeen([n])" />
             </div>
           </div>
@@ -65,7 +65,7 @@ import { DOCK_ART_ITEMS, gameIcon } from '../ui/game-icons'
 // Each line's title shows its tool's icon, as All tools and the dock do.
 import ToolIcon from '../tab-bar/ToolIcon.vue'
 import { artFor, iconFor } from '../tab-bar/tools'
-import { personalOn } from '../personal'
+import { personalOn, personalSignedIn } from '../personal'
 import { requestGoto } from '../tab-bar/goto'
 import { NEWS_SPOTS } from '../tab-bar/goto-targets'
 import { NEWS_DEMOS, hasShowMe } from '../tab-bar/news-demos'
@@ -101,10 +101,10 @@ const worth = computed<NewsItem | null>(() => {
   const l = worthLine(woke.hints, {
     unseenNews: new Set(lines.value.map(n => n.id)),
     byName: sampleChecks(),
-    reader: personalOn.value,
+    reader: personalSignedIn.value,
     toolOn: t => isWidgetTypeOn(AppConfig(), t)
   })
-  return l && hasShowMe(l, sampleChecks(), personalOn.value, hasOwn) ? { ...l, since: '' } : null
+  return l && hasShowMe(l, sampleChecks(), personalSignedIn.value, hasOwn) ? { ...l, since: '' } : null
 })
 // Its note with key chips; Ctrl + Space reads the player's own search key.
 const worthBits = computed(() => worth.value

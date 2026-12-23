@@ -20,20 +20,20 @@
     <WPanel v-if="started" size-key="net-worth" :title="config.wmTitle || 'Net worth'" icon="divine" width="40rem" max-height="85vh"
       :hotkey="config.hotkey" :busy="salesReading || stashRunning" :stale="!!shownError">
       <template #actions>
-        <WButton v-if="view !== 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
-        <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+        <WButton v-if="view !== 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league || asking" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
+        <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league || asking" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       </template>
       <!-- PoE 1's window tabs, its names and order (polish pick A): Holdings is
            the public tabs' view. -->
       <template v-if="stashOn" #tabs>
         <WTabs :model-value="view" :options="VIEWS" data-poe2-view @update:model-value="config.poe2View = $event as 'stash' | 'listed' | 'sales'" />
       </template>
-      <template v-if="shownError" #banner>
+      <template v-if="shownError && !asking" #banner>
         <WBanner :tone="shownError.kind === 'rate-limited' || shownError.kind === 'busy' ? 'warn' : 'error'">{{ view !== 'sales' ? stashErrorLine : errorLine }}</WBanner>
       </template>
       <div :class="$style.body">
         <WEmpty v-if="!league" icon="fas fa-coins">Pick a league under Settings › Game & league.</WEmpty>
-        <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+        <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see your sales." />
         <Poe2StashView v-else-if="view === 'stash'" :divine="divine" :config="config" :nw="nw" :can-sync="!stashRunning && !coolingDown && !!league" @view="config.poe2View = $event" @sync="syncNow">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
@@ -68,16 +68,9 @@
 </template>
 
 <script lang="ts">
-import type { WidgetSpec } from '@/web/overlay/interfaces'
-import { NET_WORTH_TYPE } from './widget'
+import { NET_WORTH_SPEC } from './widget'
 
-export default {
-  widget: {
-    type: NET_WORTH_TYPE,
-    instances: 'multi',
-    trNameKey: 'Net worth'
-  } satisfies WidgetSpec
-}
+export default { widget: NET_WORTH_SPEC }
 </script>
 
 <script setup lang="ts">
@@ -110,6 +103,7 @@ import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { askPoe2StashOn, loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
+import SignInPrompt from './SignInPrompt.vue'
 import FootCue from './FootCue.vue'
 import ReadAge from './ReadAge.vue'
 import { usePoe2Ledger } from './poe2-ledger-store'
@@ -155,6 +149,16 @@ watch(started, (yes) => {
     .then((s) => { signedIn.value = (s as { signedIn?: boolean } | null)?.signedIn === true })
     .catch(() => {})
 }, { immediate: true })
+const asking = computed(() => !!league.value && signedIn.value === false && !sales.value.length)
+// Signed in or out since, from here or from Settings.
+const signIns = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
+  if (topic !== 'stash-reader' || signedIn.value == null) return
+  const now = !!(data as { account?: string | null }).account
+  const read = now && asking.value
+  signedIn.value = now
+  if (read) refresh()
+})
+onUnmounted(() => { signIns.abort() })
 
 const ninja = usePoeninja()
 // The divine rate from poe.ninja's PoE 2 prices; the ex switch shows exalts.

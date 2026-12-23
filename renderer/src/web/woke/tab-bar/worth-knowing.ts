@@ -28,7 +28,7 @@ export interface WorthLine {
   sameAs?: string
   // Its Show me is a price check by name (English clients only).
   byName?: true
-  // Net worth: needs the stash reader on.
+  // Net worth: needs a sign-in to pathofexile.com.
   reader?: true
 }
 

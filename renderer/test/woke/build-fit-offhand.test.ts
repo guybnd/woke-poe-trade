@@ -18,7 +18,7 @@ vi.mock('@/web/woke/pob-builds/active', () => ({
     details, level: ref(90), act: ref(10), charName: ref(''), loadout: ref(undefined), className: ref('Templar'), relPath: ref('a.xml')
   })
 }))
-vi.mock('@/web/woke/personal', () => ({ personalOn: computed(() => false) }))
+vi.mock('@/web/woke/personal', () => ({ personalSignedIn: computed(() => false) }))
 
 const tree = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/passive-tree.json'), 'utf8')) as { nodes: Array<{ id: number, name: string, stats: string[] }> }
 beforeAll(loadGameData)

@@ -48,7 +48,7 @@ import { newsIsOff, unseenNews } from './tab-bar/news'
 import { dayOf, refreshWorth, worthLine } from './tab-bar/worth-knowing'
 import { hintPlaceOk, overlayOpen } from './shared/hints'
 import { zone } from './shared/zone'
-import { personalOn } from './personal'
+import { personalSignedIn } from './personal'
 
 // What's new in the dock, loaded only after an update brings some, or with a
 // Worth knowing line (tab-bar/worth-knowing.ts) due.
@@ -57,7 +57,7 @@ function worthCtx (woke: WokeModulesConfig) {
   return {
     unseenNews: new Set(unseenNews(woke, MainProcess.version.value).map(n => n.id)),
     byName: AppConfig().language === 'en',
-    reader: personalOn.value,
+    reader: personalSignedIn.value,
     toolOn: (t: string) => isWidgetTypeOn(AppConfig(), t)
   }
 }
