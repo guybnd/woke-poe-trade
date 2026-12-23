@@ -20,7 +20,7 @@ export default { name: 'settings.chat' }
 </script>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import HotkeyInput from './HotkeyInput.vue'
 import { configProp } from './utils'

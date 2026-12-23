@@ -12,7 +12,7 @@ export default { name: 'settings.debug' }
 </script>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 import UiCheckbox from '@/web/ui/UiCheckbox.vue'
 import { configModelValue, configProp } from './utils'

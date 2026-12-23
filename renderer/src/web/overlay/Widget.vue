@@ -15,7 +15,7 @@
 import { defineComponent, PropType, computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import type { Widget, Anchor, WidgetManager } from './interfaces'
 import { allowedPoints, anchoredStyle, handleOnScreen, handleOnWidget } from './anchor'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { openMenu, toast } from '@/web/woke/ui/layer'
 import type { MenuEntry } from '@/web/woke/ui/layer'

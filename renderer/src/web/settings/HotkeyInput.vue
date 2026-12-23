@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { KeyToCode, hotkeyToString } from '@ipc/KeyToCode'
 
 withDefaults(defineProps<{ modelValue?: string | null }>(), { modelValue: null })

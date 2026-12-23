@@ -2,7 +2,6 @@
 // Runs a component's setup, watchers and lifecycle on a stand-in page, without
 // drawing it: for tests of what a window does rather than how it looks.
 import { createRenderer, h, nextTick, shallowReactive, ssrContextKey } from 'vue'
-import { createI18n } from 'vue-i18n'
 import { vi } from 'vitest'
 
 const noop = () => {}
@@ -37,7 +36,6 @@ export function mountSetup (component: any, given: Record<string, unknown>, prov
   app.config.warnHandler = noop
   app.provide(ssrContextKey, {})
   for (const [k, v] of Object.entries(provided)) app.provide(k, v)
-  app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false }))
   app.mount(node())
   return { props, state: (app as any)._instance.subTree.component.setupState as any, unmount: () => { app.unmount() } }
 }

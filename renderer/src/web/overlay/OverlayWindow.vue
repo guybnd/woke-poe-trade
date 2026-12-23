@@ -24,9 +24,9 @@
     <div v-if="!active && remindOfSettings"
       class="widget-default-style absolute inset-x-0 mx-auto mt-6 p-6 bg-blue-600 text-center text-base"
       style="min-width: 30rem; width: fit-content; z-index: 998;">
-      <i18n-t keypath="reopen_settings">
+      <I18nT keypath="reopen_settings">
         <span class="px-1 rounded bg-blue-800">{{ AppConfig().overlayKey }}</span>
-      </i18n-t>
+      </I18nT>
     </div>
   </div>
 </template>
@@ -35,7 +35,7 @@
 // The overlay's page: every window, the shade behind them, and what the main
 // process tells it of the game.
 import { computed, nextTick, onMounted, provide, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 // Before Prices, Leagues and Config: they and the windows import each other, and
 // a window that uses one of them while it loads needs that one to be ready.
