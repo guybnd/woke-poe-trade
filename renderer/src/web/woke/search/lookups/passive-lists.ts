@@ -11,7 +11,7 @@ import type { Lookup, LookupRow } from './types'
 export const POE1_CLASSES: Array<{ name: string, ascendancies: string[] }> = [
   { name: 'Marauder', ascendancies: ['Juggernaut', 'Berserker', 'Chieftain'] },
   { name: 'Duelist', ascendancies: ['Slayer', 'Gladiator', 'Champion'] },
-  { name: 'Ranger', ascendancies: ['Deadeye', 'Raider', 'Pathfinder'] },
+  { name: 'Ranger', ascendancies: ['Deadeye', 'Warden', 'Pathfinder'] },
   { name: 'Shadow', ascendancies: ['Assassin', 'Trickster', 'Saboteur'] },
   { name: 'Witch', ascendancies: ['Necromancer', 'Elementalist', 'Occultist'] },
   { name: 'Templar', ascendancies: ['Inquisitor', 'Hierophant', 'Guardian'] },

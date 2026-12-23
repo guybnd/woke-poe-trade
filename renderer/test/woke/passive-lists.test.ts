@@ -47,3 +47,18 @@ describe('PoE 2 passive lists', () => {
     expect(p2('zorpmancer', ctx)).toEqual([])
   })
 })
+
+describe('PoE 1 Wardens', () => {
+  it('"warden" is the Ranger\'s ascendancy, not the wildwood\'s', () => {
+    const [card] = p1('warden', ctx)
+    expect(card.sub).toMatch(/^Ranger ascendancy · /)
+    expect(card.sections.map(s => s.label)).toContain('Oath of Spring')
+    expect(card.sections.map(s => s.label)).not.toContain('Oath of the Maji')
+  })
+  it('"ranger ascendancies" names it, and never Raider', () => {
+    expect(p1('ranger ascendancies', ctx)[0].sub).toBe('Deadeye · Warden · Pathfinder')
+  })
+  it('the wildwood one keeps its notables under its own name', () => {
+    expect(p1('warden of the maji', ctx)[0].sections.map(s => s.label)).toContain('Oath of the Maji')
+  })
+})
