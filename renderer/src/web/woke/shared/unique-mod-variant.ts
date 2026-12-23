@@ -116,3 +116,28 @@ export function shrineBeltQuery (unique: string, lines: readonly string[]): { ns
   const variant = shrineBuffsVariant(lines)
   return variant ? { ns: 'ITEM', name: SCREAMS, variant } : null
 }
+
+const plainName = (name: string) => name.replace(/^Foulborn /, '')
+
+// Which kind of a mod-priced unique this is ("5 Flasks", "Unnatural
+// Strength", "Gloom, Impenetrable"); null: another unique, or its mod unread.
+export function uniqueModKind (unique: string, lines: readonly string[]): string | null {
+  const name = plainName(unique)
+  return modKeyedVariant(name, lines) ?? forbiddenQuery(name, lines)?.name ?? shrineBeltQuery(name, lines)?.variant ?? null
+}
+
+const KINDED = `(?:Foulborn )?(?:${[...MOD_KEYED_UNIQUES, ...FORBIDDEN_JEWELS, SCREAMS].join('|')})`
+const KINDED_KEY = new RegExp(`^(${KINDED} [^|]+)(\\|.+)?$`)
+const KINDED_LABEL = new RegExp(`^(${KINDED}) \\(.+\\)$`)
+
+// Net worth's key for one of these uniques (valuation.ts itemKey) without its
+// kind: how reads before 2026-12-23 kept every kind, and how one whose mod is
+// unread (unidentified) is still kept. null: the key of anything else.
+export function kindlessKey (key: string): string | null {
+  return KINDED_KEY.exec(key)?.[1] ?? null
+}
+
+// "Mageblood (5 Flasks)", a Net worth label, back to the unique's name.
+export function withoutKind (label: string): string {
+  return label.replace(KINDED_LABEL, '$1')
+}

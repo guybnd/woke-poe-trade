@@ -1,7 +1,7 @@
 // A column per ticked stat in the price check's listings, compared to the item
 // being checked.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -61,7 +61,7 @@ test('a seller\'s stash listings with different stats keep their own rows', asyn
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '2')
   await expect(panel.locator('tbody tr:not(.w-pc-yours)')).toHaveCount(2)
   await expect(panel.locator('tbody')).toContainText('1192')
@@ -73,7 +73,7 @@ test('ticked stats get columns, coloured against the checked item', async ({ ove
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '5')
 
   const yours = panel.locator('tr.w-pc-yours')

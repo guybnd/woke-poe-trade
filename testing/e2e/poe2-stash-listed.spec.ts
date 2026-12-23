@@ -6,7 +6,7 @@
 // their tabs (~b/o 1 regal...) and ten unpriced items.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, pressButton } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 const fetchFile = (name: string) => JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2', name), 'utf8')) as { result: Array<{ id: string }> }
@@ -87,7 +87,7 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   await expect(overlay.page.locator('[data-poe2-stash]')).toBeVisible()
   await overlay.page.locator('[data-poe2-stash-sync]').click()
   await expect(overlay.page.locator('[data-poe2-stash-tab]').filter({ hasText: 'gem' })).toHaveCount(1, SLOW)
@@ -124,7 +124,7 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   await expect(bar.locator('[data-listed-bar-tab]')).toHaveText('in ~sell 3 · col 12, row 9')
   await expect(bar.locator('[data-listed-bar-ask]')).toHaveText('1 regal')
   const searchButton = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await searchButton.isVisible()) await searchButton.click()
+  if (await searchButton.isVisible()) await pressButton(searchButton)
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   // The cheapest real ask is 4 exalted (the 3 ex one is bait). Your 1 regal
   // already asks less than both, now that PoE 2's own orbs have a rate (bug

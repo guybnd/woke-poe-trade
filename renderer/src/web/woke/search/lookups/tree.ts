@@ -1,6 +1,7 @@
 // Passive tree lookup: keystones, notables, ascendancy notables and cluster
 // jewel notables, with what they do. From the PoB tool's tree data.
 import { matchRank } from '../search'
+import { treeAscendancyShown } from '../../forbidden/notables'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
 import type { Lookup, LookupCard, LookupContext, LookupSection } from './types'
 
@@ -88,7 +89,7 @@ export function passiveList (
     if (!kind || !name || out.has(`${kind}|${name}`)) continue
     // Class markers on the ascendancy trees, not passives.
     if (kind === 'Ascendancy notable' && /(Ascendancy|Display)$/.test(name)) continue
-    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(s => s.split('\n')), ...kind === 'Ascendancy notable' && n.asc ? { owner: n.asc } : {} })
+    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(s => s.split('\n')), ...kind === 'Ascendancy notable' && n.asc ? { owner: treeAscendancyShown(n.asc) } : {} })
   }
   for (const [name, c] of Object.entries(clusterNamed ?? {})) {
     const kind: PassiveKind = c.key ? 'Cluster jewel keystone' : 'Cluster jewel notable'

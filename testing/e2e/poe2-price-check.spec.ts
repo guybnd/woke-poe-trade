@@ -27,7 +27,9 @@ test('listings: a PoE 2 rare is searched on the PoE 2 trade site and its listing
   const panel = overlay.widget('price-check')
   // PoE 2 has pseudo totals too: life, mana and resistances read as totals.
   await expect(panel).toContainText('total maximum Life', SLOW)
-  await search(panel)
+  // A real click, always: most specs press Search without the mouse (pressSearch).
+  await overlay.page.mouse.move(2, 2)
+  await panel.getByRole('button', { name: 'Search', exact: true }).click()
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(0)
   expect(trade.searches[0].url).toContain(`/api/trade2/search/poe2/${encodeURIComponent(POE2_LEAGUE)}`)
   // PoE 2's filter groups: item level sits under type filters there.

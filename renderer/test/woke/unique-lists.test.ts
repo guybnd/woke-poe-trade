@@ -2,11 +2,15 @@
 // "unique crossbow", "chase uniques", "boots under 1 div".
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
-import { parseClass, readUniques, uniqueListLookup } from '@/web/woke/search/lookups/unique-lists'
+import { describe, expect, it, vi } from 'vitest'
+import { gearData, poe1UniqueLevels } from '@/web/woke/search/lookups/gear-data'
+import { asksLevel, parseClass, readUniques, uniqueListLookup } from '@/web/woke/search/lookups/unique-lists'
 import { socketableLookup } from '@/web/woke/search/poe2/socketables'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 import type { PriceItem } from '@/web/woke/market/types'
+
+// The tooltip's unique file, without the tooltip's own page parts.
+vi.mock('@/web/woke/ui/tooltip/item-tip', () => ({ loadTipUniques: async () => JSON.parse(fs.readFileSync(path.join(__dirname, '../../public/data/tips/uniques.json'), 'utf8')) }))
 
 const DATA = path.join(__dirname, '../../public/data')
 const items = (file: string) => fs.readFileSync(path.join(DATA, file), 'utf8').trim().split('\n')
@@ -126,10 +130,34 @@ describe('uniques by level', () => {
     expect(uniqueListLookup(poe2)('uniques lvl 30', ctx)).toEqual([])
     expect(uniqueListLookup(poe2, levelOf)('zorp lvl 30', ctx)).toEqual([])
   })
-  it('PoE 1: base levels from the tooltip file', () => {
+  it('PoE 1: each unique\'s own level from the tooltip file, its base\'s when it has none', () => {
     const bases = JSON.parse(fs.readFileSync(path.join(DATA, 'tips/bases.json'), 'utf8')) as Record<string, { l?: number }>
-    const [c] = uniqueListLookup(poe1, u => bases[(u as { base: string }).base]?.l ?? undefined)('leveling boots', ctxOf([]))
-    expect(c.sections[0].rows!.length).toBeGreaterThan(0)
-    expect(c.sections[0].rows!.map(r => r.label)).toContain('Wanderlust')
+    const own = poe1UniqueLevels(JSON.parse(fs.readFileSync(path.join(DATA, 'tips/uniques.json'), 'utf8')))
+    const lv = (u: { name: string, base: string }) => own(u.name) ?? bases[u.base]?.l
+    const only = (n: string) => uniqueListLookup(poe1.filter(u => u.name === n), lv)
+    expect(uniqueListLookup(poe1, lv)('leveling boots', ctxOf([]))[0].sections[0].rows!.map(r => r.label)).toContain('Wanderlust')
+    // Needs 20 on a base with no level; needs 63 on a base that needs 23.
+    expect(only('Andvarius')('uniques lvl 30', ctxOf([]))[0].sections[0].rows![0].note).toBe('Gold Ring · lv 20')
+    expect(only('Matua Tupuna')('uniques lvl 30', ctxOf([]))).toEqual([])
+    expect(only('Matua Tupuna')('uniques lvl 63', ctxOf([]))[0].sections[0].rows![0].note).toMatch(/ · lv 63$/)
+    for (const q of ['leveling rings', 'leveling belts']) expect(uniqueListLookup(poe1, lv)(q, ctxOf([]))[0]?.sections[0].rows!.length).toBeGreaterThan(5)
+  })
+  it('PoE 1: the gear facts the search loads carry those levels', async () => {
+    const gear = await vi.waitFor(() => { const g = gearData(); if (!g) throw new Error('loading'); return g }, { timeout: 10_000 })
+    expect([gear.game, gear.uniqueLevel('Andvarius'), gear.uniqueLevel('Matua Tupuna'), gear.uniqueLevel('zorp')]).toEqual(['poe1', 20, 63, undefined])
+  })
+  it('the levels load for every wording the list reads, and not for other searches', () => {
+    for (const q of ['leveling uniques', 'levelling uniques', 'uniques lvl30', 'uniques lvl 30', 'lvl 30 uniques', 'boots level 20']) {
+      expect([q, asksLevel(q), uniqueListLookup(poe2, levelOf)(q, ctx).length]).toEqual([q, true, 1])
+    }
+    for (const q of ['unique bow', 'chase uniques', 'boots under 1 div']) expect([q, asksLevel(q)]).toEqual([q, false])
+  })
+})
+
+describe('unique staff', () => {
+  it('PoE 2: quarterstaves are their own class; PoE 1 keeps warstaves with staves', () => {
+    expect(parseClass('unique staff', true).cls?.classes).toEqual(['Staff'])
+    expect(parseClass('unique quarterstaff', true).cls?.classes).toEqual(['Warstaff'])
+    expect(parseClass('unique staff', false).cls?.classes).toEqual(['Staff', 'Warstaff'])
   })
 })
