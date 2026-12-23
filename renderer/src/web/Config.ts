@@ -1,17 +1,16 @@
 import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
-import { bringUpToDate, LATEST_VERSION, nextWidgetId } from './config/old-versions'
 import { hostConfigOf } from './config/host'
 import { applyConfig } from './woke/shared/apply-config'
 import { Host } from '@/web/background/IPC'
 import { isPoe2Data } from '@/assets/data'
 import type { HostConfig } from '@ipc/types'
 import type * as widget from './overlay/widgets'
+import { nextWidgetId } from './overlay/next-id'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
 import { addEssenceScanWidget } from './woke/essence-scan/widget'
-import { addRuneshapeScanWidget, moveRuneshapeKeys } from './woke/runeshape/widget'
-import type { RuneshapeScanWidget } from './woke/runeshape/widget'
-import { ensureWokeConfig, renameOldDefaultTitles, isModuleOn, isRetiredWidgetType, WOKE_CONFIG_VERSION } from './woke/modules'
+import { addRuneshapeScanWidget } from './woke/runeshape/widget'
+import { ensureWokeConfig, isModuleOn, isRetiredWidgetType, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
 import { foldIntoSessions, initAnalyticsWidget } from './woke/analytics/widget'
 import { ANALYTICS_TYPE } from './woke/analytics/types'
@@ -23,16 +22,12 @@ import { SCRYING_TYPE, initScryingWidget } from './woke/scrying/widget'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './woke/watchers-eye/widget'
 import { CRAFT_TYPE, initCraftWidget, moveCraftKey } from './woke/craft/widget'
 import type { CraftWidget } from './woke/craft/widget'
-import { keysTakenOutsideScans, moveToScanKey } from './woke/shared/scan-key'
-import { SEARCH_TYPE, initSearchWidget, moveSearchKey } from './woke/search/widget'
-import type { SearchWidget } from './woke/search/widget'
+import { SEARCH_TYPE, initSearchWidget } from './woke/search/widget'
 import { moveStashSearchToLibrary } from './woke/regex-library/apt-import'
 import { renameQuantityStarter } from './woke/regex-library/widget'
 import type { RegexEntry } from './woke/regex-library/widget'
 import { carryRewordedRatings } from './woke/map-mods/rules'
 import type { ModRating } from './woke/map-mods/rules'
-import { movePopupsToNewSpot } from './woke/ui/window-anchor'
-import { foldMarketWindow } from './woke/market/widget'
 import { dropSellFor } from './woke/scarab-flip/widget'
 import type { WokeModulesConfig } from './woke/modules'
 import type { ItemCheckWidget } from './item-check/widget'
@@ -281,7 +276,7 @@ function defaultWidgets (): widget.Widget[] {
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: LATEST_VERSION,
+  configVersion: 18,
   widgets: defaultWidgets(),
   language: 'en',
   realm: 'pc-ggg',
@@ -325,8 +320,22 @@ function upgradeConfig (_config: Config): Config {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const config = _config as Omit<Config, 'widgets'> & { widgets: Array<Record<string, any>> }
 
-  bringUpToDate(config, wmType => defaultConfig().widgets.find(w => w.wmType === wmType))
+  // Every release of this app wrote version 18. The caller falls back to
+  // defaults and leaves an older file as it is.
+  if (config.configVersion < 18) throw new Error(`Settings version ${config.configVersion} is too old`)
+
+  if (config.logKeys === undefined) {
+    config.logKeys = false
+  }
+
   const priceCheck = config.widgets.find(w => w.wmType === 'price-check') as widget.PriceCheckWidget
+  if (priceCheck.merchantOnly === undefined) {
+    priceCheck.merchantOnly = true
+  }
+  if (priceCheck.defaultCurrency === undefined) {
+    priceCheck.defaultCurrency = null
+  }
+
   // woke: the keys of tools that are gone would still count as taken below.
   for (const w of config.widgets) {
     if (isRetiredWidgetType(w.wmType)) for (const k of Object.keys(w)) if (/hotkey|key$/i.test(k)) w[k] = undefined
@@ -372,12 +381,10 @@ function upgradeConfig (_config: Config): Config {
   // still count as taken when a tool below looks for a free one.
   for (const w of config.widgets) if (w.wmType === 'woke-net-worth') delete w.runHotkey
   // woke: the search hotkey. A key you already use elsewhere isn't taken over.
-  {
+  if (!config.widgets.some(w => w.wmType === SEARCH_TYPE)) {
     const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
     taken.push(`${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
-    const search = config.widgets.find(w => w.wmType === SEARCH_TYPE)
-    if (search) moveSearchKey(search as unknown as SearchWidget, taken)
-    else config.widgets.push(initSearchWidget(nextWidgetId(config.widgets), taken))
+    config.widgets.push(initSearchWidget(nextWidgetId(config.widgets), taken))
   }
   // woke: the filter rule hotkey works without adding the editor first.
   // Once only, so one you removed stays removed.
@@ -408,8 +415,7 @@ function upgradeConfig (_config: Config): Config {
     addRuneshapeScanWidget(config, `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
     ensureWokeConfig(modules).woke.runeshapeScanSeeded = true
   }
-  // woke: Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17).
-  // Old default keys move once; a key you set yourself stays.
+  // woke: Alt + C is the crafter: a Craft just added takes it from Craft of Exile.
   {
     const priceKey = `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`
     const craft = config.widgets.find(w => w.wmType === CRAFT_TYPE) as unknown as CraftWidget | undefined
@@ -419,12 +425,6 @@ function upgradeConfig (_config: Config): Config {
       const taken = [...JSON.stringify(others).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
       taken.push(priceKey)
       moveCraftKey(craft, itemCheck, taken)
-    }
-    const takenByOthers = keysTakenOutsideScans(config, [priceKey])
-    for (const w of config.widgets) {
-      if (w.wmType === 'woke-essence-scan') moveToScanKey(w as unknown as { hotkey: string | null, keysCV?: boolean }, 'Alt + E', takenByOthers)
-      // Expedition Solver: Alt + Q reads the screen once.
-      else if (w.wmType === 'woke-runeshape-scan') moveRuneshapeKeys(w as unknown as RuneshapeScanWidget, takenByOthers)
     }
   }
   // woke: map mod ratings follow mods the game has reworded.
@@ -437,21 +437,12 @@ function upgradeConfig (_config: Config): Config {
   // woke: the map quantity starter string reads 3.30's Atlas Drops line.
   renameQuantityStarter(config.widgets as Array<{ wmType: string, entries?: RegexEntry[] }>)
   dropSellFor(config.widgets as Array<{ wmType: string }>)
-  // woke: Market is one window with Prices, Movers and Watchlist tabs, opening on Prices.
-  if ((modules.woke?.version ?? 0) < 3) {
-    foldMarketWindow(config.widgets as unknown as Array<Record<string, unknown> & { wmId: number, wmType: string }>)
-  }
-  // woke: the Forbidden pair finder is the Jewel searcher's Forbidden tab now
-  // (the Megalomaniac searcher grew tabs). Someone who had the Megalomaniac
-  // searcher off but the Forbidden finder on keeps the finder: the Jewel
-  // searcher comes on, once.
+  // woke: the Forbidden pair finder is the Jewel searcher's Forbidden tab now.
+  // Someone who had that searcher off but the finder on keeps the finder: the
+  // Jewel searcher comes on, once.
   if (modules.woke && (modules.woke.version ?? 0) < 5 && modules.woke.off.includes('megalo') && !modules.woke.off.includes('forbidden')) {
     modules.woke.off = modules.woke.off.filter(id => id !== 'megalo')
   }
-  // woke: each tool has one name now.
-  renameOldDefaultTitles(config.widgets as Array<{ wmType: string, wmTitle?: string }>)
-  // woke: panels still on their old default spot open in the new one.
-  movePopupsToNewSpot(config.widgets as Array<Record<string, any> & { wmType: string }>)
   // woke: panels whose z-order grew past the item tooltip's come back under it.
   keepZorderUnderCap(config.widgets as Array<{ wmZorder: number | 'exclusive' | null }>)
   // woke: the fix-ups above are safe to rerun. One that isn't checks

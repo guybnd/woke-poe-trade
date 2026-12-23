@@ -8,14 +8,11 @@ test('settings from a newer version open, say so, and stay untouched', async ({ 
   expect(JSON.parse(fs.readFileSync(fakeApp.configPath(), 'utf8')).configVersion).toBe(999)
 })
 
-test('settings the upgrade can\'t handle fall back to defaults, and stay untouched', async ({ overlay, fakeApp, page }) => {
+test('settings too old to read fall back to defaults, and stay untouched', async ({ overlay, fakeApp, page }) => {
   await overlay.boot({
     overlayActive: true,
-    patch: (c) => {
-      c.configVersion = 2
-      c.widgets = c.widgets.filter((w: { wmType: string }) => w.wmType !== 'menu')
-    }
+    patch: (c) => { c.configVersion = 17 }
   })
   await expect(page.getByRole('alert').filter({ hasText: 'couldn\'t be upgraded' })).toBeVisible()
-  expect(JSON.parse(fs.readFileSync(fakeApp.configPath(), 'utf8')).configVersion).toBe(2)
+  expect(JSON.parse(fs.readFileSync(fakeApp.configPath(), 'utf8')).configVersion).toBe(17)
 })

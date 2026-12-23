@@ -3,7 +3,7 @@
 // Each window's state is in its settings entry, so it outlives a restart.
 import { computed, readonly, shallowRef } from 'vue'
 import { AppConfig } from '@/web/Config'
-import { nextWidgetId } from '@/web/config/old-versions'
+import { nextWidgetId } from './next-id'
 import { Host } from '@/web/background/IPC'
 import { requestRestore } from '@/web/woke/ui/window-anchor'
 import type { Widget, WidgetManager } from './interfaces'

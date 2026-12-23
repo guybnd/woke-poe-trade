@@ -14,6 +14,8 @@ import path from 'path'
 
 export const DATA_FOLDER = 'woke-poe-trade'
 const OLD_FOLDER = 'awakened-poe-trade'
+// The settings version Config.ts in the page reads (configVersion).
+const APT_SETTINGS_VERSION = 18
 
 // Chromium caches and locks: rebuilt on their own, and copying them can fail.
 const SKIP = new Set([
@@ -43,8 +45,11 @@ function migrate (newDir: string): MigrationResult {
   }
 
   let isToolkit = false
+  let isCurrent = false
   try {
-    isToolkit = (JSON.parse(contents) as { woke?: unknown }).woke != null
+    const old = JSON.parse(contents) as { woke?: unknown, configVersion?: unknown }
+    isToolkit = old.woke != null
+    isCurrent = Number(old.configVersion) >= APT_SETTINGS_VERSION
   } catch {}
 
   if (isToolkit) {
@@ -59,6 +64,9 @@ function migrate (newDir: string): MigrationResult {
     return 'toolkit'
   }
 
+  // Settings of an Awakened PoE Trade too old to read: a fresh start beats
+  // copying a file the app would refuse on every run.
+  if (!isCurrent) return 'none'
   // A normal Awakened PoE Trade install: start from its settings (league,
   // hotkeys, language) and its OCR files, leave the rest alone.
   fs.mkdirSync(path.dirname(newConfig), { recursive: true })

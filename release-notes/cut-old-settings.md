@@ -1,0 +1,1 @@
+- Settings copied from an Awakened PoE Trade older than 3.27.103 (November 2025) are no longer converted: the app starts fresh and leaves that file alone. Settings from any earlier release of this app come along as before.
