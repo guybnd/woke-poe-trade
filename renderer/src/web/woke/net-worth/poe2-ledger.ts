@@ -255,16 +255,21 @@ const gainAt = (points: readonly Poe2HistoryPoint[], i: number): number | null =
 
 // Today: what each sync since the last one before today brought in (or since
 // today's first), and since the last sync. A stretch that can't be told is
-// left out. null: no sync yet, or none of today can be told.
+// left out. null: no sync yet, or none of today can be told ("+0" after a
+// sync saved by an older version would be made up).
 export function gainToday (points: readonly Poe2HistoryPoint[], now: Poe2HistoryPoint, startOfDay: number): number | null {
   let from = -1
   for (let i = 0; i < points.length; i++) if (points[i].at < startOfDay) from = i
   if (from < 0) from = points.findIndex(p => p.at >= startOfDay)
   if (from < 0) return null
-  const gains = [splitFrom(points[points.length - 1], now)?.gain ?? null]
+  const last = points[points.length - 1]
+  const sinceLast = splitFrom(last, now)?.gain ?? null
+  const gains: Array<number | null> = []
   for (let i = from + 1; i < points.length; i++) gains.push(gainAt(points, i))
-  const told = gains.filter((g): g is number => g != null)
-  return told.length ? told.reduce((s, g) => s + g, 0) : null
+  const told = [...gains, sinceLast].filter((g): g is number => g != null)
+  // `now` is usually the last sync itself, which says nothing of its own.
+  const onlyItself = sinceLast === 0 && gains.length > 0 && gains.every(g => g == null)
+  return told.length && !onlyItself ? told.reduce((s, g) => s + g, 0) : null
 }
 
 // The chart's points, oldest first, in divines (each at its own day's rate,

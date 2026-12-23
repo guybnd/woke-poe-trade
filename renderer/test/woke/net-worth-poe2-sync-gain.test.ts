@@ -193,6 +193,10 @@ describe("PoE 2 Net worth: what counts as a sync's gain", () => {
     const now = { ...at(4, [div(1), div(2)], 300), gain: undefined }
     expect(gainFrom(old[2], now)).toBeNull()
     expect(gainToday(old, at(5, [div(1), div(2)], 300), 2)).toBeNull()
+    // The sync just saved, held against itself, is no news either.
+    const saved = at(5, [div(1), div(2)], 300)
+    expect(gainToday([...old, saved], saved, 2)).toBeNull()
+    expect(gainToday([saved], saved, 2)).toBe(0)
     // What came is still listed, without a total.
     expect(sinceLastSync([...old, now], poe2Ledger([div(1), div(2)] as never, () => ({ chaos: 300 })), 4)).toMatchObject({ chaos: null, changes: [{ delta: 8 }] })
     // The next sync on, it's told.

@@ -23,10 +23,11 @@ test('Bench locks, poe1: a Chaos Orb says it keeps the suffixes, and does', asyn
   await expect(win.locator('[data-craft-says]')).toHaveText('keeps suffixes')
   await overlay.snap('craft-bench-locks-poe1')
   await win.locator('[data-craft-use]').click()
-  const card = win.locator('[data-craft-card]')
-  await expect(card).toContainText('to all Elemental Resistances')
-  await expect(card).toContainText('to Lightning Resistance')
-  await expect(card).not.toContainText('Suffix Modifiers cannot be changed')
+  // The mods it has now: a mod just taken off fades out on the card for a moment.
+  const mods = win.locator('[data-craft-card] [data-craft-mod]')
+  await expect(mods.filter({ hasText: 'to all Elemental Resistances' })).toHaveCount(1)
+  await expect(mods.filter({ hasText: 'to Lightning Resistance' })).toHaveCount(1)
+  await expect(mods.filter({ hasText: 'Suffix Modifiers cannot be changed' })).toHaveCount(0)
   await expect(win.locator('[data-craft-last]')).toContainText('kept the suffixes')
 })
 
