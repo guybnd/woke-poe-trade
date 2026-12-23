@@ -1,0 +1,1 @@
+- App: item and stat data is loaded by our own code.
