@@ -50,10 +50,6 @@ const NUM = /\((-?[\d.]+)-(-?[\d.]+)\)|(-?[\d.]+)/g
 function lowRoll (line: string) {
   return line.replace(NUM, (_m, lo: string | undefined, _hi, n: string | undefined) => lo ?? n ?? '')
 }
-// "(28-56)% increased X" -> "#% increased X": the line as its stat reads.
-export function lineRef (line: string) {
-  return line.replace(NUM, '#')
-}
 
 /** A mod's lines as trade filters, or null when a line has no stat. */
 export function modFilters (lines: readonly string[]): PickFilter[] | null {

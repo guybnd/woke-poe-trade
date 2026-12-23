@@ -45,14 +45,13 @@ Flips that pay today, plus boss runs and lab gems.
 </p>
 
 ### On your screen
-Small icons that open when they matter: trades, league mechanics, campaign, challenges, the lab, your drop tally, your last death.
+Small icons that open when they matter: trades, league mechanics, campaign, challenges and the lab.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#trades"><img src="docs/public/f/trades-1.webp" width="49%" alt="Trade card with buyers and the stash position"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#expedition"><img src="docs/public/f/expedition-1.webp" width="49%" alt="Expedition card with vendor currencies priced"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#campaign"><img src="docs/public/f/campaign-1.webp" width="49%" alt="Campaign card with the zone and next steps"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab"><img src="docs/public/f/lab-1.webp" width="49%" alt="Today's labyrinth layout in a card"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#drop-counter"><img src="docs/public/f/drop-counter-1.webp" width="49%" alt="Drop counter card with drop counts and maps run"></a>
 </p>
 
 ### Regex
@@ -74,7 +73,6 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Economy | Flips | Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more |
 | Economy | Disenchant | Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant |
 | Economy | Soul cores | Which skill gems pay most with each Soul Core |
-| Economy | Drop counter | A tally of the drops you choose, and maps run |
 | Economy | Stacked decks | Cards from the Stacked Decks you open: profit, big hits and luck |
 | Economy | Sessions | Your play sessions and every map you ran: profit, time, deaths and what killed you |
 | Economy | Wickerman (3.30) | Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one |

@@ -12,68 +12,6 @@ test.describe.configure({ mode: 'parallel' })
 const SLOW = { timeout: 20_000 }
 const HIDEOUT = () => enter('HideoutFelled', 'Felled Hideout', 65)
 
-test('Drop counter: PoE 2 maps count from the area table, and its items are added by name', async ({ overlay }) => {
-  await routePoe2(overlay)
-  await overlay.boot({
-    game: 'poe2',
-    patch: poe2League,
-    widgets: [{
-      wmType: 'woke-drop-counter',
-      wmFlags: ['invisible-on-blur'],
-      wmTitle: 'Drop counter',
-      anchor: { pos: 'cc', x: 50, y: 50 },
-      items: [{ type: '', name: 'Divine Orb', drops: [4] }],
-      maps: 10,
-      autoCountMaps: true,
-      layout: 'list',
-      hotkey: null
-    }]
-  })
-  const icon = overlay.dockIcon('drop-counter')
-  // A waystone map counts once; a portal back in, the Abyssal Depths and the hideout don't.
-  await overlay.log([...HIDEOUT(), ...enter('MapCrypt', 'Crypt', 79, 11)])
-  await expect(icon.getByText('11', { exact: true })).toBeVisible(SLOW)
-  await overlay.log([...HIDEOUT(), ...enter('MapCrypt', 'Crypt', 79, 11)])
-  await overlay.log([...enter('Abyss_Depths1', 'Abyssal Depths', 79, 5), ...enter('MapCrypt', 'Crypt', 79, 11)])
-  await expect(icon.getByText('11', { exact: true })).toBeVisible()
-  // A claimable hideout is run with a waystone: a map.
-  await overlay.log([...HIDEOUT(), ...enter('MapHideoutFelled_Claimable', 'Felled Hideout', 70, 12)])
-  await expect(icon.getByText('12', { exact: true })).toBeVisible()
-  await overlay.hoverDockIcon('drop-counter')
-  await expect(icon.getByRole('button', { name: 'Add one Divine Orb' })).toBeVisible()
-  await overlay.snap('poe2 drop counter card')
-  // Levelling: the icon stays off in an act zone.
-  await overlay.moveMouse(960, 540)
-  await overlay.log(enter('G1_1', 'The Riverbank', 1, 9))
-  await expect(icon).toBeHidden(SLOW)
-})
-
-test('Drop counter panel: the search finds PoE 2 items and adds one', async ({ overlay }) => {
-  await routePoe2(overlay)
-  await overlay.boot({
-    game: 'poe2',
-    patch: poe2League,
-    overlayActive: true,
-    widgets: [{ wmType: 'woke-drop-counter', wmWants: 'show', wmFlags: ['invisible-on-blur'], wmTitle: 'Drop counter', anchor: { pos: 'cc', x: 50, y: 50 }, items: [], maps: 0, autoCountMaps: true, layout: 'list', hotkey: null }]
-  })
-  const panel = overlay.widget('woke-drop-counter')
-  const search = panel.getByPlaceholder('Add an item')
-  // Empty: a faint example row, not a sentence.
-  await expect(panel.locator('[data-drop-ghost]')).toBeVisible()
-  // The PoE 2 item index loads with the widget: type until it answers.
-  await expect(async () => {
-    await search.fill('')
-    await search.fill('Mageblo')
-    await expect(panel.getByRole('button', { name: /^Mageblood/ })).toBeVisible({ timeout: 1500 })
-  }).toPass(SLOW)
-  await panel.getByRole('button', { name: /^Mageblood/ }).click()
-  await expect(panel.locator('[data-drop-ghost]')).toHaveCount(0)
-  // Remove sits behind the row's hover ⋯.
-  await panel.locator('[data-drop-row]', { hasText: 'Mageblood' }).hover()
-  await expect(panel.getByRole('button', { name: 'More for Mageblood' })).toBeVisible()
-  await overlay.snap('poe2 drop counter panel')
-})
-
 test('Boss runs: a PoE 2 pinnacle arena shows its boss, and the panel lists the PoE 2 bosses', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-boss-runs' }] })
@@ -257,12 +195,12 @@ test('New item search: a PoE 2 unique the data doesn\'t know is searched by name
 
 // The log line comes while PoE 2's own chunks are still on their way: it's
 // kept until they are in, not dropped.
-test('Drop counter and League mechanics: a zone entered before their PoE 2 data is in still counts', async ({ overlay }) => {
+test('League mechanics: a zone entered before its PoE 2 data is in still counts', async ({ overlay }) => {
   await routePoe2(overlay)
   let release = () => {}
   const held = new Promise<void>(resolve => { release = resolve })
   const asked: string[] = []
-  await overlay.page.route(/\/assets\/(mechanics|drops)-[^/]*\.js/, async route => {
+  await overlay.page.route(/\/assets\/mechanics-[^/]*\.js/, async route => {
     asked.push(route.request().url())
     await held
     await route.continue()
@@ -270,23 +208,11 @@ test('Drop counter and League mechanics: a zone entered before their PoE 2 data 
   await overlay.boot({
     game: 'poe2',
     patch: poe2League,
-    widgets: [{
-      wmType: 'woke-drop-counter',
-      wmFlags: ['invisible-on-blur'],
-      wmTitle: 'Drop counter',
-      anchor: { pos: 'cc', x: 50, y: 50 },
-      items: [],
-      maps: 0,
-      poe2: { items: [{ type: '', name: 'Divine Orb', drops: [0] }], maps: 10 },
-      autoCountMaps: true,
-      layout: 'list',
-      hotkey: null
-    }, { wmType: 'woke-mechanics' }]
+    widgets: [{ wmType: 'woke-mechanics' }]
   })
-  await expect.poll(() => new Set(asked).size).toBeGreaterThanOrEqual(2)
+  await expect.poll(() => new Set(asked).size).toBeGreaterThanOrEqual(1)
   await overlay.log([...enter('MapCrypt', 'Crypt', 79, 11), ...enter('ExpeditionSubArea_Forest', 'Forest', 80, 12)])
   release()
   await expect(overlay.dockIcon('mechanics')).toBeVisible(SLOW)
-  await expect(overlay.dockIcon('drop-counter').getByText('11', { exact: true })).toBeVisible(SLOW)
   expect(overlay.errors).toEqual([])
 })

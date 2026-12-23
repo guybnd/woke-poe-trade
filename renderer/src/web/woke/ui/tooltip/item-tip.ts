@@ -54,7 +54,7 @@ export interface ItemTipRef {
   delay?: number
   // How many of it (a stack, a stash line): the price strip adds their value.
   count?: number
-  // The row's right-click is its own (the drop counter's take-one-back): no item menu.
+  // The row's right-click is its own (a run in Map history): no item menu.
   noMenu?: boolean
   // Shown as it is, with no lookup: an item whose own mods are known (a sold
   // item from the trade history).

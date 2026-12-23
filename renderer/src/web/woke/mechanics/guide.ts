@@ -20,8 +20,7 @@ export const GUIDE: Record<string, MechanicGuide> = {
   delve: {
     kind: 'zone',
     gets: 'Fossils and resonators ranked by price, so you only detour for nodes worth it. A few rules of thumb in the full panel.',
-    when: ['You enter the Azurite Mine', 'Niko speaks in a map'],
-    tool: { text: 'Delve grid: marks the mine map', go: 'Toggle key in Hotkeys', page: 'hotkeys' }
+    when: ['You enter the Azurite Mine', 'Niko speaks in a map']
   },
   expedition: {
     kind: 'zone',

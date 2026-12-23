@@ -15,7 +15,6 @@
             <WIcon :src="u.art ?? art" size="sm" />
             <span class="w-trunc w-rarity-unique">{{ u.name }}</span>
             <span v-if="u.restricted" :class="$style.source" :title="u.restricted.title" data-testid="drop-source">{{ u.restricted.label }}</span>
-            <span v-if="u.setsTier" :class="$style.tag" title="Your price tiers moved this base to its tier for this unique's price">sets tier</span>
           </span>
           <span v-if="u.price" :class="$style.range">
             <template v-if="u.price.low !== u.price.high"><WPrice :bulk="u.price.bulk" :chaos="u.price.low" :divine="divine" /> to </template><WPrice :bulk="u.price.bulk" :chaos="u.price.high" :divine="divine" :thin="u.price.thin" />
@@ -56,7 +55,6 @@ export interface UniqueOnBaseRow {
   tip?: ItemTipRef
   art?: string
   price: { low: number, high: number, bulk?: boolean, thin?: boolean } | null
-  setsTier?: boolean
   own?: boolean
   foulborn?: { max: number, thin: boolean } | null
   // Not a random drop on this base: where it comes from. Pass these rows
@@ -85,7 +83,7 @@ const emit = defineEmits<{ pick: [row: UniqueOnBaseRow] }>()
 const all = ref(false)
 watch(() => props.resetKey, () => { all.value = false })
 // The unique that set the tier and the copy you hold stay in view past the cut.
-const shown = computed(() => (!props.limit || all.value) ? props.rows : props.rows.filter((u, i) => i < props.limit || u.setsTier || u.own))
+const shown = computed(() => (!props.limit || all.value) ? props.rows : props.rows.filter((u, i) => i < props.limit || u.own))
 const restrictedCount = computed(() => props.rows.filter(u => u.restricted).length)
 </script>
 
@@ -96,7 +94,6 @@ const restrictedCount = computed(() => props.rows.filter(u => u.restricted).leng
 .name { display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
 .range { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .own { background: var(--w-accent-soft); }
-.tag { flex: none; font-size: var(--w-fs-xs); color: var(--w-accent); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); padding: 0 4px; line-height: 1.3; }
 .split { margin-top: var(--w-s2); padding: 2px 0; font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); font-family: var(--w-caps-face); color: var(--w-faint); border-bottom: 1px solid var(--w-line); }
 .restricted { opacity: 0.6; }
 .restricted:hover, .restricted:focus-visible { opacity: 1; }

@@ -50,7 +50,7 @@ export const HEADLINES = [
     poe2: { line: 'What your stash is worth, what a boss pays after costs, and every map you ran.' },
     subs: [
       ['Net worth', ['net-worth']],
-      ['Runs', ['profit-run', 'boss-runs', 'drop-counter']],
+      ['Runs', ['profit-run', 'boss-runs']],
       ['After the map', ['map-history']]
     ] },
   { id: 'tips', step: 'decent', name: 'Read and compare items',
@@ -406,8 +406,6 @@ export const FEATURES = [
     poe1: 'Start a run and it books what came in, what you spent on maps and what sold: profit per map and per hour, best drops first.' },
   { id: 'boss-runs', name: 'Boss runs',
     both: 'Entry cost, drops and profit per kill for each boss. It counts the kills from the game\'s log.' },
-  { id: 'drop-counter', name: 'Drop counter',
-    both: 'Counts the drops you choose with a hotkey, per map and per hour.' },
   { id: 'map-history', name: 'Map history',
     poe1: 'Every map from the game\'s log: time, deaths, mechanics met, and the profit once Net worth is signed in. A map you died in keeps the mods it had.',
     poe2: 'Every map from the game\'s log: tier, time, deaths, bosses and mechanics met. A map you died in keeps its waystone\'s mods if you checked it.' },

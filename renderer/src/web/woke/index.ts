@@ -57,7 +57,6 @@ export const wokeWidgets: WidgetComponent[] = [
   lazy(specs.widgetAtlasSpec, () => import('./atlas/WidgetAtlas.vue')),
   lazy(specs.widgetLabSpec, () => import('./lab/WidgetLab.vue')),
   lazy(specs.widgetChallengesSpec, () => import('./challenges/WidgetChallenges.vue')),
-  lazy(specs.widgetDropCounterSpec, () => import('./drop-counter/WidgetDropCounter.vue')),
   lazy(specs.widgetStackedDecksSpec, () => import('./stacked-decks/WidgetStackedDecks.vue')),
   lazy(specs.widgetMechanicsSpec, () => import('./mechanics/WidgetMechanics.vue')),
   lazy(specs.widgetMapModsSpec, () => import('./map-mods/WidgetMapMods.vue')),

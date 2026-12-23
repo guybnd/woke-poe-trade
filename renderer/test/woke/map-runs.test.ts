@@ -1,5 +1,5 @@
 // The one map tracker (shared/map-runs.ts): every tool that counts maps run
-// from Client.txt (Sessions, its deaths, Net worth, Drop counter) counts
+// from Client.txt (Sessions, its deaths, Net worth) counts
 // the same maps, on real PoE 1 and PoE 2 logs. Map A, map B, back to A is one
 // run of A (WOKEPOET-658).
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,9 +12,8 @@ import type { Poe2AreaFile } from '@/assets/data/poe2/areas'
 import { poe2AreaRules } from '@/web/woke/poe2/area-rules'
 import { poe2LogEvent } from '@/web/woke/poe2/client-log'
 import { useAreaRules } from '@/web/woke/shared/area-rules'
-import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
-import { MapRuns, RECENT_MAPS, countNewMap } from '@/web/woke/shared/map-runs'
-import { isFarmedMap } from '@/web/woke/shared/map-areas'
+import { useLogReader } from '@/web/woke/campaign/log-parse'
+import { MapRuns, RECENT_MAPS } from '@/web/woke/shared/map-runs'
 import { MapLog } from '@/web/woke/session-story/map-log'
 import { isSkippedArea } from '@/web/woke/shared/skip-areas'
 import { emptyMarks, feedMarks } from '@/web/woke/net-worth/play-time'
@@ -51,16 +50,10 @@ function counts (log: string[], poe2 = false) {
   const ml = new MapLog((r) => { if (!isSkippedArea(r.name)) keys.add(r.key) })
   for (const l of log) ml.feed(l, 0)
   ml.finish(ml.lastAt)
-  const s: { recentMaps?: string[] } = {}
-  let drop = 0
-  for (const l of log) {
-    const ev = parseLogLine(l)
-    if (ev?.kind === 'area' && isFarmedMap(ev.areaId) && countNewMap(s, ev.areaId, ev.seed)) drop++
-  }
   let death = 0
   const dt = new DeathTracker({ onMap: (m) => { if (!m.returned) death++ }, onDeath: () => {} }, poe2 ? deathRules(AREAS) : undefined)
   for (const l of log) dt.feed(l, 0)
-  return { sessionStory: keys.size, netWorth: feedMarks(emptyMarks(), log).maps.length, dropCounter: drop, deathRecap: death }
+  return { sessionStory: keys.size, netWorth: feedMarks(emptyMarks(), log).maps.length, deathRecap: death }
 }
 
 describe('map runs', () => {
@@ -102,13 +95,12 @@ describe('map runs', () => {
   })
 
   it('every tool counts the same maps in a real PoE 1 session', () => {
-    expect(counts(lines(fixture('client-logs/mapping-session.txt')))).toEqual({ sessionStory: 2, netWorth: 2, dropCounter: 2, deathRecap: 2 })
+    expect(counts(lines(fixture('client-logs/mapping-session.txt')))).toEqual({ sessionStory: 2, netWorth: 2, deathRecap: 2 })
   })
 
   it('map A, map B, back to A counts A once in every tool', () => {
-    // Before, only the Drop counter differed: it counted 4 (it kept only the
-    // last map). Sessions saves A's second visit into A's record.
-    expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, dropCounter: 3, deathRecap: 3 })
+    // Sessions saves A's second visit into A's record.
+    expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, deathRecap: 3 })
   })
 
   // Sessions also counts Expedition logbook runs (Guy's pick B, 2026-12-02,
@@ -117,7 +109,7 @@ describe('map runs', () => {
     Data.useGameData('poe2')
     useAreaRules(poe2AreaRules(AREAS))
     useLogReader(poe2LogEvent)
-    expect(counts(poe2Night(1), true)).toEqual({ sessionStory: 22, netWorth: 11, dropCounter: 11, deathRecap: 11 })
-    expect(counts(poe2Night(2), true)).toEqual({ sessionStory: 11, netWorth: 9, dropCounter: 9, deathRecap: 9 })
+    expect(counts(poe2Night(1), true)).toEqual({ sessionStory: 22, netWorth: 11, deathRecap: 11 })
+    expect(counts(poe2Night(2), true)).toEqual({ sessionStory: 11, netWorth: 9, deathRecap: 9 })
   })
 })

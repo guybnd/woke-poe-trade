@@ -79,17 +79,6 @@ class HostTransport {
     return state.contents
   }
 
-  /** Copies a file into the app's own folder. Resolves to its name there. */
-  async importFile (file: File): Promise<string> {
-    const response = await fetch(`/uploads/${file.name}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: file
-    })
-    const saved: { name: string } = await response.json()
-    return saved.name
-  }
-
   /** `fetch` through main, for sites that don't answer a page. The address goes without its protocol. */
   proxy: typeof window['fetch'] = (url, init) => window.fetch(`/proxy/${url as string}`, init)
 

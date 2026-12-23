@@ -24,7 +24,7 @@ function setup (game: 'poe1' | 'poe2') {
     widgets: [
       w(1, 'woke-map-mods', { hotkey: 'Alt + M', regexHotkey: null }),
       w(2, 'woke-pob-builds', {}),
-      w(3, 'woke-drop-counter', { hotkey: 'Alt + S' })
+      w(3, 'woke-craft', { hotkey: 'Alt + S' })
     ]
   } as never as Parameters<typeof hotkeyFields>[0]
 }
@@ -37,7 +37,7 @@ it.each(['poe1', 'poe2'] as const)('%s: every listed key is registered', (game) 
   const c = setup(game)
   expect(listed(c)).toEqual(registered(c))
 })
-it('poe2: Drop counter on Alt + S clashes with nothing', () => {
+it('poe2: Craft on Alt + S clashes with nothing', () => {
   expect(hotkeyUses(hotkeyFields(setup('poe2'))).get(normalizeKey('Alt + S'))).toHaveLength(1)
 })
 

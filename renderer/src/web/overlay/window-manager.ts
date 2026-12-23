@@ -91,9 +91,8 @@ export function createWindowManager () {
   /** The overlay came up over the game, or went away. */
   function setActive (on: boolean) {
     active.value = on
-    for (const w of widgets.value) {
-      if (has(w, on ? 'hide-on-focus' : 'hide-on-blur')) hide(w.wmId)
-    }
+    if (on) return
+    for (const w of widgets.value) if (has(w, 'hide-on-blur')) hide(w.wmId)
   }
 
   const wm: WidgetManager = {

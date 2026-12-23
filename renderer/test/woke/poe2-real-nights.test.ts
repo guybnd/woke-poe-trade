@@ -1,5 +1,5 @@
 // Two real nights from Guy's PoE 2 Client.txt (testing/fixtures/client-logs/poe2-real-nights.txt)
-// through every tool that reads the log in PoE 2: the Drop counter's map count,
+// through every tool that reads the log in PoE 2: the shared map count,
 // Sessions, its deaths, Boss runs' arena look-up and the shared zone kind.
 // Night 1: waystone maps, Expedition logbooks (with a death in one) and a unique
 // map. Night 2: pinnacle bosses between maps. PoE 1 runs on its own rules
@@ -19,7 +19,7 @@ import type { Poe2AreaFile } from '@/assets/data/poe2/areas'
 import { poe2AreaRules } from '@/web/woke/poe2/area-rules'
 import { poe2LogEvent, parsePoe2Line } from '@/web/woke/poe2/client-log'
 import { useAreaRules } from '@/web/woke/shared/area-rules'
-import { countNewMap } from '@/web/woke/shared/map-runs'
+import { MapRuns } from '@/web/woke/shared/map-runs'
 import { zoneKind } from '@/web/woke/shared/zone'
 import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
 import { MapLog, runItemName, tierText, usualMapMs } from '@/web/woke/session-story/map-log'
@@ -30,7 +30,6 @@ import type { NightDraft } from '@/web/woke/session-story/story'
 import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import type { DeathRecord, MapEntry } from '@/web/woke/death-recap/death-log'
 import { poe2AreaRules as deathRules } from '@/web/woke/death-recap/poe2/rules'
-import { isFarmedMap } from '@/web/woke/shared/map-areas'
 import { POE2_PINNACLES, poe2ArenaIndex } from '@/web/woke/boss-runs/poe2/bosses'
 /* eslint-enable import-x/first */
 
@@ -51,14 +50,15 @@ function areaIds (lines: string[]): string[] {
   return out
 }
 
-// As WidgetDropCounter.vue counts maps run.
-function dropCounterMaps (lines: string[]) {
-  const s: { recentMaps?: string[] } = {}
+// The maps the shared tracker counts as new runs, by area id.
+function newRuns (lines: string[]) {
+  const runs = new MapRuns()
   const out: string[] = []
   for (const line of lines) {
     const ev = parseLogLine(line)
-    if (ev?.kind !== 'area' || !isFarmedMap(ev.areaId)) continue
-    if (countNewMap(s, ev.areaId, ev.seed)) out.push(ev.areaId)
+    if (ev?.kind !== 'area') continue
+    const step = runs.enter(ev.areaId, ev.seed)
+    if (step.kind === 'map' && step.farmed && step.isNew) out.push(ev.areaId)
   }
   return out
 }
@@ -105,14 +105,14 @@ describe('two real PoE 2 nights', () => {
     }
   })
 
-  it('Drop counter: each new waystone or unique map counts once, never a logbook, hideout or boss arena', () => {
-    expect(dropCounterMaps(night(1))).toEqual([
+  it('map runs: each new waystone or unique map counts once, never a logbook, hideout or boss arena', () => {
+    expect(newRuns(night(1))).toEqual([
       'MapVaalFactory', 'MapMarrow', 'MapOvergrown', 'MapBastille', 'MapSnowfall', 'MapRiverhold',
       'MapVaalFactory', 'MapSump', 'MapRazedFields', 'MapRiverhold', 'MapUniqueReactor_04'
     ])
     // Grimhaven twice through its portal (one seed) is one map; the Origin Tower,
     // the Withered Willow and four Kingsmarch runs are pinnacle fights.
-    expect(dropCounterMaps(night(2))).toEqual([
+    expect(newRuns(night(2))).toEqual([
       'MapVaalCity', 'MapNecropolis', 'MapOrnateChambers', 'MapSteppe', 'MapGrimhaven',
       'MapSandspit', 'MapRugosa', 'MapRazedFields', 'MapExcavation'
     ])

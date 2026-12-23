@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runRowActs, runRowMark, runRowMenu } from '@/web/woke/campaign/run-row-menu'
-import { stopwatchButtons } from '@/web/stopwatch/stopwatch-tips'
 
 const labels = (items: ReturnType<typeof runRowMenu>) => items.map(i => 'label' in i ? i.label : '-')
 
@@ -39,16 +38,5 @@ describe('Past runs row menu (pick t5)', () => {
     expect(runRowActs({ timeline: true, complete: true, racing: false })).toBe('click:Timeline|right:More')
     expect(runRowActs({ timeline: false, complete: true, racing: false })).toBe('click:Race it|right:More')
     expect(runRowActs({ timeline: false, complete: false, racing: false })).toBe('right:More')
-  })
-})
-
-describe('Stopwatch buttons (picks t2, t3)', () => {
-  it("shows the player's own keys in the tips, none when unset", () => {
-    const b = stopwatchButtons(true, 'F5', 'Shift + F5')
-    expect(b.toggle).toMatchObject({ title: 'Pause', icon: 'fas fa-pause', keys: 'F5', acts: 'click:Pause' })
-    expect(b.reset).toMatchObject({ title: 'Reset', keys: 'Shift + F5', acts: 'click:Reset' })
-    const idle = stopwatchButtons(false, null, '')
-    expect(idle.toggle).toMatchObject({ title: 'Start', icon: 'fas fa-play', keys: undefined })
-    expect(idle.reset.keys).toBeUndefined()
   })
 })

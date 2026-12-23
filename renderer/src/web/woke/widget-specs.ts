@@ -13,7 +13,6 @@ import { CHALLENGES_TYPE } from './challenges/widget'
 import { DISENCHANT_TYPE } from './disenchant/widget'
 import { SOUL_CORES_TYPE } from './soul-cores/widget'
 import { WICKERMAN_TYPE } from './wickerman/widget'
-import { DROP_COUNTER_TYPE } from './drop-counter/drop-counter'
 import { ESSENCE_SCAN_TYPE } from './essence-scan/widget'
 import { RUNESHAPE_SCAN_TYPE } from './runeshape/widget'
 import { LAB_GEMS_TYPE } from './lab-gems/widget'
@@ -101,12 +100,6 @@ export const widgetChallengesSpec = {
   type: CHALLENGES_TYPE,
   instances: 'multi',
   trNameKey: 'Challenges'
-} satisfies WidgetSpec
-
-export const widgetDropCounterSpec = {
-  type: DROP_COUNTER_TYPE,
-  instances: 'multi',
-  trNameKey: 'Drop counter'
 } satisfies WidgetSpec
 
 export const widgetStackedDecksSpec = {

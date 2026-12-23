@@ -1,7 +1,7 @@
 // What the main process needs of the settings: the hotkeys, and the few
 // options it acts on by itself.
 import type { HostConfig, ShortcutAction } from '@ipc/types'
-import type { DelveGridWidget, PriceCheckWidget, StopwatchWidget, Widget } from '../overlay/widgets'
+import type { PriceCheckWidget, Widget } from '../overlay/widgets'
 import type { ItemCheckWidget } from '../item-check/widget'
 import type { Config } from '../Config'
 import { isPoe2Data } from '@/assets/data'
@@ -47,18 +47,10 @@ function shortcutsOf (config: Config): ShortcutAction[] {
   add(item.stashSearchKey, copyItem('search-similar'))
   add(item.hotkey, copyItem('item-check', true))
 
-  add(widget<DelveGridWidget>('delve-grid').toggleKey, event('delve-grid'), true)
-
   for (const { hotkey, text, send } of config.commands) add(hotkey, { type: 'paste-in-chat', text, send })
 
   list.push(...wokeGlobalShortcuts(config))
-  for (const w of config.widgets) {
-    list.push(...wokeShortcutsFor(w, config))
-    if (w.wmType !== 'timer') continue
-    const timer = w as StopwatchWidget
-    add(timer.toggleKey, event(`stopwatch-start-stop:${w.wmId}`), true)
-    add(timer.resetKey, event(`stopwatch-reset:${w.wmId}`), true)
-  }
+  for (const w of config.widgets) list.push(...wokeShortcutsFor(w, config))
   return list
 }
 

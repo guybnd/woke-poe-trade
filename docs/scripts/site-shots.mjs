@@ -30,7 +30,7 @@ const PAD = 14
 // The price check has no box of its own (its widget is the whole screen), but
 // the specs always open it in this place.
 const CHECK = { 'check': [660, 0, 500, 1080], 'check+': [660, 0, 830, 1080], 'all': [0, 0, 1920, 1080] }
-const NOT_WINDOWS = /^dock:|^page$|hotkeys|item-search|image-strip|^price-check$/
+const NOT_WINDOWS = /^dock:|^page$|hotkeys|item-search|^price-check$/
 
 export function cropBox (def, boxes, W = 1920, H = 1080) {
   if (def.el) {

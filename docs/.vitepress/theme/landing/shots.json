@@ -142,8 +142,6 @@
  "scrying-1": {"from": "scrying--scrying-ranked-with-an-orb-priced"},
  "boss-runs-1": {"from": "landing--tour-boss-runs"},
  "boss-runs-2": {"from": "landing-scenes--poe2-boss-runs-a-boss"},
- "drop-counter-1": {"from": "landing--hl-drop-counter", "crop": "card", "trim": [0, 0, 12, 0]},
- "drop-counter-2": {"from": "landing-scenes--poe2-drop-counter-in-a-map", "crop": "card", "trim": [12, 0, 0, 0], "css": "no dock shelf"},
  "net-worth-1": {"from": "landing--hl-nw-holdings"},
  "net-worth-2": {"from": "landing-scenes--poe2-net-worth"},
  "profit-run-1": {"from": "landing--hl-profit-run", "trim": [0, 0, 0, 12]},

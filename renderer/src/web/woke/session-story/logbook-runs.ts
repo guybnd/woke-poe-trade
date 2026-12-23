@@ -4,7 +4,7 @@
 // its Ctrl+Space list) reads them this way. Sessions' saved records hold
 // them, so readers that want device maps only leave them out by `isLogbookKey`:
 // Net worth's runs (run-store.ts), PoE 2's atlas progress and map cards, the
-// usual map time. The Drop counter and the death log count from Client.txt with
+// usual map time. The death log counts from Client.txt with
 // shared/map-runs.ts GAME_RULES.
 //
 // Area ids from real logs:

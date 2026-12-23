@@ -1,6 +1,6 @@
 // 1.0's league, Conquerors of Wraeclast: its areas are in the area table
 // (scripts/build-poe2-areas.mjs), so an endgame point of interest or a castle
-// counts as a map run in Sessions, its deaths and Drop counter. Before,
+// counts as a map run in Sessions and its deaths. Before,
 // the table left every Conquerors_ area out and they read as plain endgame play.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
@@ -122,7 +122,7 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(p.topTier).toBe(6)
   })
 
-  it('Drop counter counts them as map runs', () => {
+  it('the area rules count them as map runs', () => {
     expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison_Endgame')).toBe(true)
     expect(poe2AreaRules(AREAS).isMap('Conquerors_Castle_Ezomyte')).toBe(true)
     expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison')).toBe(false)

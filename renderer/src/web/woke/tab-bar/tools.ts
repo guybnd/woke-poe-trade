@@ -105,9 +105,7 @@ export function railAnchor (): Anchor {
 
 // APT's own windows; toolkit modules use their module icon (modules.ts).
 const APT_ICONS: Record<string, string> = {
-  'settings': 'fa-cog',
-  'image-strip': 'fa-images',
-  'timer': 'fa-stopwatch'
+  settings: 'fa-cog'
 }
 
 // APT's icon-only windows have no name of their own to show on hover.
@@ -119,10 +117,7 @@ export const ICON_TOOL_NAMES: Record<string, string> = {
 // The launcher's foot line: what the hovered tool does.
 const APT_DESCRIPTIONS: Record<string, string> = {
   'settings': 'Every switch and hotkey the overlay has',
-  'item-search': 'Find any item and its price',
-  'timer': 'A stopwatch on the screen',
-  'image-strip': 'Pictures you keep on the screen, like cheat sheets',
-  'delve-grid': 'The Delve map grid'
+  'item-search': 'Find any item and its price'
 }
 
 export function toolDescription (wmType: string): string {
@@ -147,13 +142,6 @@ export function iconFor (wmType: string): string {
   const mod = moduleIconForWidget(wmType)
   if (mod) return mod.fa.replace(/^fa[srb] /, '')
   return TOOL_ICONS[wmType]?.fa ?? APT_ICONS[wmType] ?? 'fa-window-maximize'
-}
-
-// Only APT's own multi widgets may have several copies (each holds different
-// content). Every woke module is one tool, so adding it again opens the one
-// already placed.
-export function allowsCopies (wmType: string): boolean {
-  return !wmType.startsWith('woke-')
 }
 
 export type LauncherState = 'placed' | 'available' | 'off' | 'dock'

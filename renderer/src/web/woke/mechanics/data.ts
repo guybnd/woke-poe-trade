@@ -98,8 +98,7 @@ export const MECHANICS: Mechanic[] = [
     scarabs: /Sulphite/,
     tips: [
       'Fossil nodes show their fossil icon on the mine map; detour only for the ones at the top of this list.',
-      'Walls hide extra fossil and resonator chests; flares reveal them from the cart path.',
-      'APT\'s Delve grid widget is still there for marking the map.'
+      'Walls hide extra fossil and resonator chests; flares reveal them from the cart path.'
     ],
     zone: /^Delve|Azurite Mine/i
   },

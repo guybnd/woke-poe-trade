@@ -20,7 +20,6 @@ title: Tools
 | Economy | Flips | Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more |
 | Economy | Disenchant | Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant |
 | Economy | Soul cores | Which skill gems pay most with each Soul Core |
-| Economy | Drop counter | A tally of the drops you choose, and maps run |
 | Economy | Stacked decks | Cards from the Stacked Decks you open: profit, big hits and luck |
 | Economy | Sessions | Your play sessions and every map you ran: profit, time, deaths and what killed you |
 | Economy | Wickerman (3.30) | Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one |
@@ -52,7 +51,7 @@ title: Tools
 
 ### What tools need
 
-- **Client.txt:** tools that follow your zones or chat read the game's log file: campaign, run timer, drop counter, stacked decks, sessions, boss runs, essence scan, loot filter editor, league mechanics and trades. The setup window finds it; change it under Settings, **Game & league**.
+- **Client.txt:** tools that follow your zones or chat read the game's log file: campaign, run timer, stacked decks, sessions, boss runs, essence scan, loot filter editor, league mechanics and trades. The setup window finds it; change it under Settings, **Game & league**.
 - **Screen reading:** essence scan and Sessions (the mods of the map you enter) read the game screen. The installer ships everything they need.
 - **Hotkeys:** each tool's keys are on its Settings page. A few tools start with an Alt key (map mods, essence scan, loot filter) and search uses `Ctrl + Space`; most others have none until you set one.
 - **Prices** come from poe.ninja and the official trade site for the league picked under **Game & league**.

@@ -168,7 +168,7 @@ const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
 const listIds = computed(() => leagues.list.value.map(l => l.id))
 
-const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, Sessions, drop counter and league mechanics.
+const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, Sessions and league mechanics.
 - With the game in another language they still follow zone changes and map counts.
 - They miss zone names, level-ups, boss splits, whispers, deaths and the game's map mod list.`
 

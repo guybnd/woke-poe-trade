@@ -15,11 +15,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import { followPointer } from '@/web/woke/ui/pointer-drag'
 import { landingAt, makeRoom, moved } from './drag-order'
 
-const props = defineProps<{
-  modelValue: T[]
-  // Rows side by side, not one under the other.
-  sideways?: boolean
-}>()
+const props = defineProps<{ modelValue: T[] }>()
 const emit = defineEmits<{ 'update:modelValue': [list: T[]] }>()
 
 // A press that moves less than this is a click: nothing lifts.
@@ -56,13 +52,13 @@ function lift (e: PointerEvent) {
   const zoom = (box as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
   const spans = rows.map(row => {
     const r = row.getBoundingClientRect()
-    return props.sideways ? { start: r.left, end: r.right } : { start: r.top, end: r.bottom }
+    return { start: r.top, end: r.bottom }
   })
-  const scroller = props.sideways ? null : scrollerOf(box)
+  const scroller = scrollerOf(box)
   const scrolledAt = scroller?.scrollTop ?? 0
   // Measured now: the lifted row itself makes the box longer past its end.
   const scrollEnd = scroller ? scroller.scrollHeight - scroller.clientHeight : 0
-  const pressedAt = props.sideways ? e.clientX : e.clientY
+  const pressedAt = e.clientY
   let pointer = pressedAt
   let to = from
   let frame = 0
@@ -70,7 +66,7 @@ function lift (e: PointerEvent) {
   let lifted = false
 
   const shift = (row: HTMLElement, px: number) => {
-    row.style.transform = px ? `translate${props.sideways ? 'X' : 'Y'}(${px / zoom}px)` : ''
+    row.style.transform = px ? `translateY(${px / zoom}px)` : ''
   }
   function draw () {
     // What scrolled by under the pointer counts as moved over.
@@ -93,7 +89,7 @@ function lift (e: PointerEvent) {
   const onScroll = () => { if (lifted) draw() }
   scroller?.addEventListener('scroll', onScroll)
   drop = followPointer((ev) => {
-    pointer = props.sideways ? ev.clientX : ev.clientY
+    pointer = ev.clientY
     if (!lifted) {
       if (Math.abs(pointer - pressedAt) < LIFT_AFTER) return
       lifted = true

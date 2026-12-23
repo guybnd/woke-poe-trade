@@ -11,7 +11,6 @@ import { ATLAS_TYPE } from './atlas/widget'
 import { LAB_TYPE } from './lab/lab'
 import { CHALLENGES_TYPE } from './challenges/widget'
 import { ANALYTICS_TYPE } from './analytics/types'
-import { DROP_COUNTER_TYPE } from './drop-counter/drop-counter'
 import { STACKED_DECKS_TYPE } from './stacked-decks/deck'
 import { MECHANICS_TYPE } from './mechanics/widget'
 import { MAP_MODS_TYPE } from './map-mods/widget'
@@ -34,7 +33,6 @@ const AtlasEditor = defineAsyncComponent(() => import('./atlas/atlas-editor.vue'
 const LabEditor = defineAsyncComponent(() => import('./lab/lab-editor.vue'))
 const ChallengesEditor = defineAsyncComponent(() => import('./challenges/challenges-editor.vue'))
 const SessionsEditor = defineAsyncComponent(() => import('./analytics/sessions-editor.vue'))
-const DropCounterEditor = defineAsyncComponent(() => import('./drop-counter/drop-counter-editor.vue'))
 const StackedDecksEditor = defineAsyncComponent(() => import('./stacked-decks/stacked-decks-editor.vue'))
 const MechanicsEditor = defineAsyncComponent(() => import('./mechanics/mechanics-editor.vue'))
 const MapModsEditor = defineAsyncComponent(() => import('./map-mods/map-mods-editor.vue'))
@@ -64,7 +62,6 @@ const editors: Record<string, Component> = {
   [MECHANICS_TYPE]: MechanicsEditor,
   [LOOT_FILTER_TYPE]: LootFilterEditor,
   [ANALYTICS_TYPE]: SessionsEditor,
-  [DROP_COUNTER_TYPE]: DropCounterEditor,
   [STACKED_DECKS_TYPE]: StackedDecksEditor,
   [TRADE_TYPE]: TradeEditor,
   [SCARAB_FLIP_TYPE]: FlipsEditor,

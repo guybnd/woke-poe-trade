@@ -22,8 +22,6 @@ import { CAMPAIGN_TYPE, hotkeyTarget as campaignHotkeyTarget } from './campaign/
 import type { CampaignWidget } from './campaign/widget'
 import { RUN_TIMER_TYPE, hotkeyTarget as timerHotkeyTarget } from './campaign/run-timer'
 import type { RunTimerWidget } from './campaign/run-timer'
-import { DROP_COUNTER_TYPE, DROP_COUNTER_TARGET } from './drop-counter/drop-counter'
-import type { DropCounterWidget } from './drop-counter/drop-counter'
 import { TRADE_TYPE, hotkeyTarget as tradeHotkeyTarget } from './trade/widget'
 import type { TradeWidget } from './trade/widget'
 import { CRAFT_TYPE, CRAFT_TARGET } from './craft/widget'
@@ -35,7 +33,6 @@ type Action = ShortcutAction['action']
 const event = (target: string): Action => ({ type: 'trigger-event', target })
 // Gives the overlay focus too, so you can click or type right away.
 const focusEvent = (target: string): Action => ({ type: 'trigger-event', target, focusOverlay: true })
-const copyItem = (target: string): Action => ({ type: 'copy-item', target })
 const focusCopyItem = (target: string): Action => ({ type: 'copy-item', target, focusOverlay: true })
 
 // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
@@ -72,9 +69,6 @@ const buildTable = (): Record<string, ToolHotkeys> => ({
       when: w => !!mapModsPasteText(w, isPoe2Data()),
       action: w => ({ type: 'stash-search', text: mapModsPasteText(w, isPoe2Data()) })
     }
-  ]),
-  [DROP_COUNTER_TYPE]: toolHotkeys<DropCounterWidget>('drop-counter', [
-    { prop: 'hotkey', label: 'Drop counter: +1 the hovered item', action: () => copyItem(DROP_COUNTER_TARGET) }
   ]),
   [CRAFT_TYPE]: toolHotkeys<CraftWidget>('hotkeys', [
     { prop: 'hotkey', label: 'Craft: what each currency can do to the hovered item', action: () => focusCopyItem(CRAFT_TARGET) }

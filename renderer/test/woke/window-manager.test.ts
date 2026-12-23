@@ -101,8 +101,6 @@ describe('where a widget is held', () => {
 
   it('offers the points its window allows', () => {
     expect(allowedPoints('corners')).toEqual(['tl', 'tr', 'bl', 'br'])
-    expect(allowedPoints('top-bottom')).toEqual(['tl', 'tc', 'tr', 'bl', 'bc', 'br'])
-    expect(allowedPoints('center')).toEqual(['cc'])
     expect(allowedPoints('none')).toEqual([])
     expect(allowedPoints(undefined)).toHaveLength(9)
     expect(allowedPoints(['tl'])).toEqual(['tl'])
