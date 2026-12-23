@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
-import { CONDITION_KINDS, POE2_CONDITION_KINDS, RULE_TYPE, newRule, ruleBlocks, ruleProblem, ruleSummary } from '@/web/woke/loot-filter/rules'
+import { CONDITION_KINDS, POE2_CONDITION_KINDS, RULE_TYPE, nameCheck, newRule, ruleBlocks, ruleProblem, ruleSummary } from '@/web/woke/loot-filter/rules'
 import type { OwnRule } from '@/web/woke/loot-filter/rules'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { decodeChanges, encodeChanges } from '@/web/woke/loot-filter/share'
@@ -65,6 +65,12 @@ describe('PoE 2 own rules', () => {
     expect(ruleProblem(p1, undefined, POE2_CONDITION_KINDS)).toMatch(/can't read/)
     // Written commented out, so the game doesn't read it.
     expect(withRules([p1]).blocks.filter(b => b.type === RULE_TYPE).map(b => b.disabled)).toEqual([true])
+  })
+
+  it("PoE 1's class check only warns: an unknown class is no problem", () => {
+    const check = nameCheck(null)
+    expect(check.classes).toBeUndefined()
+    expect(ruleProblem(rule({ conditions: [{ key: 'Class', op: '==', count: null, values: ['Made Up Class'] }] }), check)).toBeNull()
   })
 
   it('PoE 1 keeps its own conditions (influence yes, waystone tier no)', () => {
