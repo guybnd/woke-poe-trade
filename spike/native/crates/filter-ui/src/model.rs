@@ -22,7 +22,8 @@ use woke_loot::profiles::Profiles;
 use woke_loot::step_hold::{self, StepHold};
 use woke_loot::style::Patch;
 use woke_loot::tuning::{Game, TuningId};
-use woke_loot::{Ctx, LEVEL_NAMES};
+use woke_loot::doc::{self, Doc};
+use woke_loot::{Ctx, LEVEL_NAMES, own_base};
 
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
@@ -48,6 +49,8 @@ pub struct Filter {
     pub built: Option<Arc<Built>>,
     pub building: bool,
     pub timeline: Timeline,
+    /// What your changes to single rules were at each save, newest first.
+    pub saves: Vec<Value>,
     pub data: Option<Arc<GameData>>,
     pub hold: Option<StepHold>,
     pub saving: bool,
@@ -90,7 +93,7 @@ impl Filter {
                         Ok((t, s, shut)) => {
                             f.shut = shut;
                             f.tables = Some(t);
-                            (f.cfg, f.profiles, f.timeline, f.hold) = (s.cfg, s.profiles, s.timeline, s.hold);
+                            (f.cfg, f.profiles, f.timeline, f.saves, f.hold) = (s.cfg, s.profiles, s.timeline, s.saves, s.hold);
                             f.market = f.market.clone().heeding(&f.cfg);
                             f.opened();
                             f.rebuild(cx);
@@ -102,7 +105,7 @@ impl Filter {
             }).detach();
             let cfg = Config::fresh(game);
             Filter {
-                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), hold: None,
+                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None,
                 saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
             }
         })
@@ -194,11 +197,37 @@ impl Filter {
         self.put(part);
         self.changed(cx);
     }
+    /// A setting that isn't part of the filter: no undo, no new build.
+    pub fn keep_apart(&mut self, key: &str, v: Value, cx: &mut Context<Self>) {
+        self.cfg.rest.insert(key.into(), v);
+        self.keep(cx);
+        cx.notify();
+    }
+    /// Your changes to single rules as they were at an earlier save.
+    pub fn restore(&mut self, ts: f64, cx: &mut Context<Self>) {
+        let Some(s) = self.saves.iter().find(|s| s["ts"].as_f64() == Some(ts)).filter(|_| self.ready()) else { return };
+        let part: Part = ["edits", "moves"].map(|k| (k.to_string(), s[k].clone())).into_iter().collect();
+        let before = Arc::new(self.part.clone());
+        self.put_back(&part, cx);
+        cx.emit(FilterEvent::Undoable("Changes are back the way they were at that save".into(), before));
+    }
     /// Plays a sound of the filter, and says so when it can't.
     pub fn play(&mut self, id: &str, volume: f64, cx: &mut Context<Self>) {
         let (places, id) = (self.sounds(), id.to_string());
         let job = cx.background_spawn(async move { sound::play(&places, &id, volume) });
         cx.spawn(async move |this, cx| if let Err(e) = job.await { let _ = this.update(cx, |_, cx| cx.emit(FilterEvent::Toast(e.into()))); }).detach();
+    }
+    /// The filter at another strictness with all your changes on it, or (None)
+    /// our base with no rules on it. Slow: run it on another thread.
+    pub fn other(&self, level: Option<usize>) -> Option<impl FnOnce() -> Doc + Send + 'static> {
+        let (t, mut cfg, market, hold) = (self.tables.clone()?, self.cfg.clone(), self.market.clone(), self.hold.clone());
+        Some(move || match level {
+            Some(l) => { cfg.level = l; store::make(&t, &cfg, &market, hold.as_ref(), false, store::now()).doc }
+            None => {
+                let from = if cfg.presets.currency.on { cfg.presets.currency.map_from as f64 } else { 1. };
+                doc::parse(&own_base::text(&t.game.ctx(cfg.presets.currency.tuning_id()), Some(woke_loot::compose::LEVEL_IDS[cfg.level.min(6)]), None, from))
+            }
+        })
     }
     /// Puts a sound of the pack where the game plays it from.
     pub fn install_sound(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -353,7 +382,8 @@ impl Filter {
         self.cfg = self.profiles.settings();
         if let Some(t) = &self.tables { self.cfg.settle(&t.game) }
         self.profiles.keep(&self.cfg);
-        self.timeline = Timeline::read(&self.disk.read(&store::history_file(self.profiles.active())));
+        let kept = self.disk.read(&store::history_file(self.profiles.active()));
+        (self.timeline, self.saves) = (Timeline::read(&kept), history::read_saves(&kept["saves"]));
         self.opened();
         (self.copied, self.error) = (None, None);
         self.keep(cx);
@@ -378,10 +408,17 @@ impl Filter {
     }
     fn after(&mut self, cx: &mut Context<Self>) {
         self.keep(cx);
-        let timeline = self.timeline.clone();
-        self.write_later(&store::history_file(self.profiles.active()), move || serde_json::to_string(&timeline).unwrap_or_default(), cx);
+        self.keep_history(cx);
         self.rebuild(cx);
         cx.notify();
+    }
+    fn keep_history(&mut self, cx: &mut Context<Self>) {
+        let (timeline, saves) = (self.timeline.clone(), self.saves.clone());
+        self.write_later(&store::history_file(self.profiles.active()), move || {
+            let mut v = woke_loot::json::of(&timeline);
+            v["saves"] = Value::Array(saves);
+            v.to_string()
+        }, cx);
     }
     fn keep(&mut self, cx: &mut Context<Self>) {
         self.profiles.keep(&self.cfg);
@@ -449,6 +486,7 @@ impl Filter {
                 if asked { f.saving = false }
                 match done {
                     Ok(_) if f.profiles.active() == profile => {
+                        if store::put_save(&mut f.saves, &save.settings, store::now()) { f.keep_history(cx) }
                         store::put_last_save(&mut f.cfg.rest, Some(save));
                         f.keep(cx);
                         cx.emit(FilterEvent::Written(asked));

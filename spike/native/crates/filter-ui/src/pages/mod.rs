@@ -26,6 +26,9 @@ use crate::parts::bits::empty;
 use crate::parts::popup::Popups;
 use gpui::{AnyView, App, Context, Entity, SharedString, Window, div, prelude::*};
 
+/// A chase look's name by its id.
+pub fn chase_name(id: &str) -> Option<&'static str> { priced::chase_name(id) }
+
 /// What every page gets: the filter to read and edit, the one popup, and
 /// where you are (with what is typed in the search box).
 #[derive(Clone)]

@@ -5,6 +5,7 @@ use crate::names::crafted;
 use std::collections::{HashMap, HashSet};
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::doc::{Block, Doc, Visibility};
+use woke_loot::edits::signature;
 use woke_loot::matcher::{Facts, Matcher};
 use woke_loot::rows::Row;
 use woke_loot::style::{self, Colour, Patch};
@@ -386,6 +387,9 @@ pub struct Shown {
     pub kind: Str,
     pub tier: Str,
     pub conditions: Vec<woke_loot::doc::Cond>,
+    /// The rule's conditions as an edit on it names them, and the edit that made it.
+    pub anchor: String,
+    pub edit: Option<f64>,
     /// Shown by a levelling rule, not by its price or Strictness.
     pub levelling: bool,
 }
@@ -395,7 +399,7 @@ pub fn run(m: &Matcher, drop: Drop) -> Shown {
     let b = hit.rule;
     Shown {
         visibility: hit.visibility, look: style::read(&actions), kind: b.map(|b| b.kind.clone()).unwrap_or_default(), tier: b.map(|b| b.tier.clone()).unwrap_or_default(),
-        conditions: b.map(|b| b.conditions.clone()).unwrap_or_default(), levelling: hit.visibility != Visibility::Hide && b.is_some_and(levels), drop,
+        conditions: b.map(|b| b.conditions.clone()).unwrap_or_default(), anchor: b.map(signature).unwrap_or_default(), edit: b.and_then(|b| b.edit_id), levelling: hit.visibility != Visibility::Hide && b.is_some_and(levels), drop,
     }
 }
 fn levels(b: &Block) -> bool {
@@ -404,7 +408,7 @@ fn levels(b: &Block) -> bool {
 impl Shown {
     pub fn hidden(&self) -> bool { self.visibility == Visibility::Hide }
     /// The step one of Woke's rules puts it on; None for any other rule.
-    fn known(&self) -> Option<u8> {
+    pub fn known(&self) -> Option<u8> {
         if self.hidden() { return Some(0) }
         if !self.kind.starts_with("woke->") { return None }
         if self.tier == "faint" { return Some(0) }
@@ -462,7 +466,7 @@ mod tests {
     use super::*;
     #[test]
     fn steps_of_rules() {
-        let s = |kind: &str, tier: &str, look: Patch| Shown { drop: Drop { label: String::new(), facts: Facts::default() }, visibility: Visibility::Show, look, kind: kind.into(), tier: tier.into(), conditions: vec![], levelling: false }.step();
+        let s = |kind: &str, tier: &str, look: Patch| Shown { drop: Drop { label: String::new(), facts: Facts::default() }, visibility: Visibility::Show, look, kind: kind.into(), tier: tier.into(), conditions: vec![], anchor: String::new(), edit: None, levelling: false }.step();
         assert_eq!(s("woke->currency", "s3", Patch::default()), 3);
         assert_eq!(s("woke->weights", "s3", Patch::default()), 4);
         assert_eq!(s("woke->currency", "faint", Patch::default()), 0);

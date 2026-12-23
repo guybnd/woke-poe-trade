@@ -73,6 +73,7 @@ const CHASE_NAMES: [(&str, &str); 10] = [
     ("T1", "Ice blue"), ("T2", "Ice blue, blue edge"), ("T3", "Steel blue"), ("T4", "Teal"), ("T5", "Lavender"), ("T6", "Sage"),
     ("C1", "Cream"), ("C2", "White (T1 unique)"), ("C3", "Brown slab"), ("C4", "Ember"),
 ];
+pub(super) fn chase_name(id: &str) -> Option<&'static str> { CHASE_NAMES.iter().find(|x| x.0 == id).map(|x| x.1) }
 const SIDE: f32 = 352.;
 /// The page gives way with the drops preview, down to what its ruler needs.
 const PAGE: (f32, f32) = (960., 576.);

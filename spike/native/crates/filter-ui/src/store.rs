@@ -110,7 +110,19 @@ pub fn write_filter(disk: &Disk, name: &str, text: &str) -> io::Result<bool> {
 }
 
 /// Saved settings, or a new player's.
-pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub hold: Option<StepHold> }
+pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub saves: Vec<Value>, pub hold: Option<StepHold> }
+/// Adds a save point, 20 at most; none when nothing changed since the last.
+pub fn put_save(saves: &mut Vec<Value>, now: &history::Part, ts: f64) -> bool {
+    let list = |k: &str| now.get(k).cloned().unwrap_or_else(|| json!([]));
+    let (edits, moves) = (list("edits"), list("moves"));
+    if saves.first().is_some_and(|s| s["edits"] == edits && s["moves"] == moves) { return false }
+    let count = |v: &Value, what: &str| { let n = v.as_array().map_or(0, Vec::len); (n, format!("{n} {what}{}", if n == 1 { "" } else { "s" })) };
+    let (changes, moved) = (count(&edits, "change"), count(&moves, "price move"));
+    let label = if moved.0 > 0 { format!("{}, {}", changes.1, moved.1) } else { changes.1 };
+    saves.insert(0, json!({ "ts": ts, "label": label, "edits": edits, "moves": moves }));
+    saves.truncate(20);
+    true
+}
 pub fn history_file(profile: u64) -> String { format!("{}.json", history::doc_key(profile)) }
 pub fn read(disk: &Disk, t: &Tables) -> Saved {
     let game = t.game.game;
@@ -120,7 +132,8 @@ pub fn read(disk: &Disk, t: &Tables) -> Saved {
     let mut cfg = if fresh { Config::fresh(game) } else { profiles.settings() };
     cfg.settle(&t.game);
     profiles.keep(&cfg);
-    Saved { timeline: Timeline::read(&disk.read(&history_file(profiles.active()))), hold: StepHold::read(&disk.read("hold.json")), cfg, profiles }
+    let kept = disk.read(&history_file(profiles.active()));
+    Saved { timeline: Timeline::read(&kept), saves: history::read_saves(&kept["saves"]), hold: StepHold::read(&disk.read("hold.json")), cfg, profiles }
 }
 
 /// What the last save wrote, kept in the settings.

@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 woke-core = { path = "../core" }
 woke-loot = { path = "../loot" }
+woke-net = { path = "../net" }
 woke-panel = { path = "../panel" }
 woke-ui = { path = "../ui" }
 indexmap = "2"
