@@ -68,7 +68,7 @@
             <span class="w-socket" :class="$style.headIcon"><w-icon :src="current.icon.art ?? undefined" :item="current.icon.item" :fallback="current.icon.fa" size="lg" /></span>
             <div>
               <div :class="$style.pageTitle">{{ current.name }}</div>
-              <div class="w-dim" :class="$style.small">{{ current.description }}</div>
+              <div class="w-dim" :class="$style.small">{{ descriptionOf(current, gameProfile().id) }}</div>
             </div>
           </div>
           <module-page :key="current.id" :config="clone" :page="current" :widget-id="currentWidgetId" @open="open" @add="addWidget" />
@@ -101,7 +101,7 @@ import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
 import { keepAdopted, onBasePatch } from './live-list'
-import { PAGES, PAGE_BY_ID, labelsOf, pageByName, pageForWidgetType, pageInGame } from './pages'
+import { PAGES, PAGE_BY_ID, descriptionOf, labelsOf, pageByName, pageForWidgetType, pageInGame } from './pages'
 import type { SettingsPage } from './pages'
 import ModulePage from './ModulePage.vue'
 import { followPointer } from '../ui/pointer-drag'
@@ -437,7 +437,7 @@ const results = computed<Result[]>(() => {
   if (!q) return []
   const out: Result[] = []
   for (const page of allPages.value) {
-    if (page.name.toLowerCase().includes(q) || page.description.toLowerCase().includes(q)) out.push({ page, label: page.name, highlight: null, value: pageValue(page) })
+    if (page.name.toLowerCase().includes(q) || descriptionOf(page, gameProfile().id).toLowerCase().includes(q)) out.push({ page, label: page.name, highlight: null, value: pageValue(page) })
     for (const label of labelsOf(page, gameProfile().id)) if (label.toLowerCase().includes(q)) out.push({ page, label, highlight: label, value: clone.value ? searchValue(clone.value, label, gameProfile().id) : null })
   }
   const hk = PAGE_BY_ID.get('hotkeys')!

@@ -35,6 +35,8 @@ export interface SettingsPage {
   id: string
   name: string
   description: string
+  // Shown in PoE 2 instead, where the page has less.
+  poe2Description?: string
   group: PageGroup
   // Sub-heading inside Modules.
   sub?: string
@@ -240,6 +242,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
     description: 'Danger strip for map mods, profiles and weights, map scan (reads hovered maps on screen), and the death recap.',
+    poe2Description: 'Danger strip for map mods, profiles and weights, and the death recap.',
     modules: ['map-mods', 'death-recap'],
     widgets: ['woke-map-mods'],
     find: ['Death recap', 'Map scan', 'Scan mode', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Rolling mode', 'Alert when a map passes', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
@@ -424,6 +427,10 @@ export const PAGE_BY_ID = shallowReactive(new Map(PAGES.map(p => [p.id, p])))
 
 /** False for a page whose tools the current game doesn't have (Essence scan in PoE 2). */
 export const pageInGame = (page: SettingsPage): boolean => !page.modules?.length || page.modules.some(isModuleAllowed)
+
+/** What the page holds, in this game. */
+export const descriptionOf = (page: SettingsPage, game: Game): string =>
+  (game === 'poe2' ? page.poe2Description : undefined) ?? page.description
 
 /** The setting labels search offers on a page, in this game. */
 export const labelsOf = (page: SettingsPage, game: Game): string[] =>

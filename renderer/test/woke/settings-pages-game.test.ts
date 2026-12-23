@@ -15,6 +15,7 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     const g = await import('@/web/woke/game')
     g.activeGame.value = game
     g.hideForGame(game)
+    ;(await import('@/assets/data')).useGameData(game)
     const C = await import('@/web/Config')
     C.updateConfig(C.defaultConfig())
     const SettingsShell = (await import('@/web/woke/settings/SettingsShell.vue')).default
@@ -35,10 +36,21 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     expect(found('Gilded runes').includes('runeshape-scan')).toBe(game === 'poe2')
   })
 
+  it('tells of map scan only where Map mods has it', async () => {
+    const { MODULES } = await import('@/web/woke/modules')
+    expect(MODULES.find(m => m.id === 'map-mods')!.description.includes('map scan')).toBe(game === 'poe1')
+    shell.query = 'map scan'
+    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(game === 'poe1')
+    shell.query = 'death recap'
+    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(true)
+  })
+
   it('Ctrl+Space offers none of them', async () => {
     const WidgetSearch = (await import('@/web/woke/search/WidgetSearch.vue')).default
     const { state, unmount } = mountSetup(WidgetSearch, { config: { wmId: 1, wmType: 'woke-search', wmWants: 'hide', anchor: { pos: 'cc', x: 50, y: 50 } } }, { wm: { widgets: ref([]), active: ref(false) } })
-    const ids = state.settingEntries('settings').map((e: any) => e.id)
+    const entries = state.settingEntries('settings')
+    expect(entries.find((e: any) => e.id === 's:map-mods').about.includes('map scan')).toBe(game === 'poe1')
+    const ids = entries.map((e: any) => e.id)
     for (const id of hidden) expect(ids).not.toContain(`s:${id}`)
     for (const id of own) expect(ids).toContain(`s:${id}`)
     unmount()
