@@ -1,16 +1,31 @@
 // Our own popover and drag list, in PoE 1 and PoE 2: the listing filter opens
 // on hover, stays while the pointer is in it and inside its window, and closes
 // after; a saved search is dragged to another place by its handle.
-import { test, expect } from './harness'
+import { readFileSync } from 'fs'
+import type { Page } from '@playwright/test'
+import { test, expect, pressSearch } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
+
+// The listing filter shows once a search has found something.
+async function routePoe1 (page: Page) {
+  const headers = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
+  const [item] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))
+  await page.route('**/api/trade/search/**', route => route.fulfill({ headers, json: { id: 'q', total: 1, result: ['r0'] } }))
+  await page.route('**/api/trade/fetch/**', route => route.fulfill({
+    headers,
+    json: { result: [{ id: 'r0', item, listing: { indexed: new Date().toISOString(), price: { amount: 30, currency: 'chaos' }, account: { name: 'seller', lastCharacterName: 'sellerc' } } }] }
+  }))
+}
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`the listing filter opens on hover and closes when the pointer leaves (${game})`, async ({ overlay }) => {
-    if (game === 'poe2') await routePoe2(overlay)
+    if (game === 'poe2') await routePoe2(overlay, { listings: [{ amount: 5, currency: 'exalted' }] })
+    else await routePoe1(overlay.page)
     await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-ring.txt')
     const { page } = overlay
     const panel = overlay.widget('price-check')
+    await pressSearch(panel)
     const button = panel.locator('.w-pc-online-btn').first()
     await expect(button).toBeVisible({ timeout: 15_000 })
     const pop = page.locator('[data-w-popover]')
@@ -48,7 +63,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot({
       overlayActive: true,
       game,
-      widgets: [{ wmType: 'woke-trade-searches', wmTitle: 'Trade searches', wmFlags: [], enableHotkeys: false, entries, poe2: { entries: structuredClone(entries), folders: [] } }],
+      widgets: [{ wmType: 'woke-trade-searches', wmTitle: 'Trade searches', wmFlags: [], anchor: { pos: 'tl', x: 20, y: 12 }, enableHotkeys: false, entries, poe2: { entries: structuredClone(entries), folders: [] } }],
       patch: c => { if (game === 'poe2') poe2League(c) }
     })
     await overlay.widget('menu').locator('.fa-cog').click()
