@@ -110,9 +110,10 @@ function tabList (after: boolean) {
 }
 const tabDump = (after: boolean) => JSON.stringify({ numTabs: 2, items: items(DUMP, after, 'd') })
 
-// A day of sales from the trade history, newest first.
-function sales () {
-  const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+// A day of sales from the trade history, newest first. `now` stays the same for
+// every read: a sale is known by its item and time, so a moving one is a new sale.
+function sales (now: number) {
+  const ago = (m: number) => new Date(now - m * 60_000).toISOString()
   const sale = (m: number, name: string, amount: number, currency: string, frameType: number, more: Record<string, unknown> = {}) =>
     ({ time: ago(m), item_id: `s${m}`, price: { amount, currency }, item: { typeLine: name, baseType: name, frameType, icon: iconOf(name), ...more } })
   return JSON.stringify({
@@ -170,11 +171,12 @@ export function clearDocs (fakeApp: FakeApp) {
 
 export async function showcaseSite (fakeApp: FakeApp) {
   const state = { after: false }
+  const now = Date.now()
   fakeApp.site.reply = (url) => {
     const u = new URL(url)
     if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
     if (u.pathname === '/character-window/get-stash-items') return { status: 200, body: u.searchParams.get('tabIndex') === '0' ? tabList(state.after) : tabDump(state.after) }
-    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales() }
+    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales(now) }
     return null
   }
   return state

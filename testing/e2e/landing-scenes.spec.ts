@@ -785,3 +785,57 @@ for (const game of GAMES) {
     await overlay.snap(`${game} gems by where they come from`)
   })
 }
+
+// A total opened into the mods it is made of (PoE 1's is in price-check-poe-mode).
+test('poe2: a total opened into its mods', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const win = overlay.page.locator('#price-window')
+  const tag = win.locator('.w-poe-tier-open').first()
+  await expect(tag).toContainText('▾', SLOW)
+  await tag.click()
+  await expect(win.locator('.w-poe-child').first()).toBeVisible()
+  await away(overlay)
+  await overlay.snap('poe2 total opened')
+})
+
+// The catalysed Mana's slider, the ring's Q tag picked.
+test('poe2: a catalyst in a roll', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const win = overlay.page.locator('#price-window')
+  const line = win.locator('.w-poe-line', { hasText: 'maximum Mana' })
+  await line.locator('.w-poe-line-text').first().click(SLOW)
+  await expect(win.locator('[data-catalyst-band]')).toHaveCount(1)
+  await win.locator('[data-catalyst-tag]').first().click()
+  await away(overlay)
+  await overlay.snap('poe2 catalyst slider')
+})
+
+// A white item taken to a rare, one orb at a time, the log open.
+for (const game of GAMES) {
+  test(`${game}: the Craft log of a few steps`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    else await livePoe1(overlay.page)
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
+    await overlay.copyItem(game === 'poe2' ? poe2Item('NormalShield') : 'items/normal-glorious-plate.txt', 'Alt + C')
+    const win = overlay.widget('woke-craft')
+    await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
+    let steps = 1
+    for (const orb of ['transmute', 'aug', 'regal', 'exalt', 'exalt']) {
+      await win.locator(`[data-craft-action="${orb}"]`).click()
+      const use = win.locator('[data-craft-use]').first()
+      // A Transmutation can give both mods: nothing left to augment.
+      if (orb === 'aug' && await use.isDisabled()) continue
+      await use.click()
+      await expect(win.locator('[data-craft-step]')).toHaveCount(++steps)
+    }
+    if (!await win.locator('[data-craft-log-row]').first().isVisible()) await win.locator('[data-craft-log-fold]').click()
+    await expect(win.locator('[data-craft-log-row]')).toHaveCount(steps)
+    await away(overlay)
+    await overlay.snap(`${game} craft log`)
+  })
+}
