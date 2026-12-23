@@ -132,6 +132,12 @@ export function poeTier (filter: StatFilter): string {
     : marks.join('/')
 }
 
+/** "×3": how many mods a total adds up, for one whose mods don't all have a tier. */
+export function poeModCount (filter: StatFilter): string {
+  const total = filter.tag === FilterTag.Pseudo || filter.inTotal
+  return total && filter.sources.length > 1 ? `×${filter.sources.length}` : ''
+}
+
 /** Gold, as T1 in the Alt tooltip: every mod behind the line is tier 1. */
 export function isTopTier (tier: string): boolean {
   return /^T1(\/1)*$/.test(tier)

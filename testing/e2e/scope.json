@@ -1127,11 +1127,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
-  "pseudo-split.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/"
-  ],
   "poe2-mageblood-lookup.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

@@ -111,7 +111,7 @@ describe('PoE 1 jewel tiers', () => {
     expect(lower?.tier).toBeGreaterThan(1)
   })
 
-  it("price check: a real Cobalt Jewel copy's crit multiplier row has its tiers (All tiers menu)", () => {
+  it("price check: a real Cobalt Jewel copy's crit multiplier row has its tiers", () => {
     const item = parseItem(fixture('items/rare-jewel-cobalt.txt'))
     const all = rows(initUiModFilters(item, { searchStatRange: 10 }) as StatFilter[])
     const multi = all.find(f => f.statRef.includes('Global Critical Strike Multiplier'))!

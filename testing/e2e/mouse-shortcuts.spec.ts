@@ -26,7 +26,7 @@ const poe2Leagues = (page: Page) => page.route('**/api/trade2/data/leagues', rou
 const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/ArmourHighValueRareItem.txt' } as const
 
 // Plain mods (not a hybrid's line, not a split's part): all, not picked, picked.
-const PLAIN = '[data-stat-row]:not(.w-poe-hybrid):not(.w-poe-child)'
+const PLAIN = '[data-stat-row]'
 const LINE = `.w-poe-line${PLAIN}`
 const ROW = `.w-poe-row${PLAIN}`
 // A mod by its place in the list (FiltersBlock's data-stat-row): its line or row.
@@ -55,7 +55,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     // Only that mod searches now.
     await expect.poll(() => isPicked(mod(win, i))).toBe(true)
-    await expect(win.locator('.w-poe-row:not(.w-poe-child)')).toHaveCount(1)
+    await expect(win.locator('.w-poe-row')).toHaveCount(1)
   })
 
   test(`paint to tick: hold on a mod, sweep, release sets them all (${game})`, async ({ overlay }) => {

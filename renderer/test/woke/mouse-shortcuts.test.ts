@@ -37,7 +37,6 @@ describe('paint to tick', () => {
   })
 
   it('skips a mod taken off the item', () => {
-    expect(paintable({ removedMod: true } as StatFilter)).toBe(false)
     expect(paintable({} as StatFilter)).toBe(true)
     expect(paintable(undefined)).toBe(false)
   })

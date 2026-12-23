@@ -15,7 +15,7 @@ import type { StatFilter } from '@/web/price-check/filters/interfaces'
 export const SWEPT = 'w-paint-swept'
 const ROW = '[data-stat-row]'
 // Presses on these keep their own meaning: typing, the tier toggle, chips.
-const OWN = 'input, select, textarea, .w-poe-tier-open, [data-catalyst-tag], [data-clear-nums], .w-poe-chip, .w-poe-qtag'
+const OWN = 'input, select, textarea, [data-catalyst-tag], [data-clear-nums], .w-poe-chip, .w-poe-qtag'
 
 /** The rows a sweep covers: from the first to the current, in list order. */
 export function sweptRange<T> (order: T[], from: T, to: T): T[] {
@@ -28,7 +28,7 @@ export function sweptRange<T> (order: T[], from: T, to: T): T[] {
 /** Whether a row can be painted: a stat filter that isn't a mod taken off
  *  (FiltersBlock leaves out hybrid lines and open totals before this). */
 export function paintable (f: StatFilter | undefined): f is StatFilter {
-  return !!f && !f.removedMod
+  return !!f
 }
 
 export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: number) => StatFilter | undefined) {

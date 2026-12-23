@@ -4,7 +4,6 @@
 // suffix behind them (properties, implicits, enchants, added mods) keep their
 // place; the side rows gather where the first of them was.
 import { ModifierType } from '@/parser/modifiers'
-import type { ParsedModifier } from '@/parser/advanced-mod-desc'
 import { FilterTag, ItemHasEmptyModifier, type FilterOrGroup, type StatFilter } from './interfaces'
 
 export type Side = 'prefix' | 'suffix' | 'both'
@@ -40,26 +39,6 @@ export function sideOf (s: StatFilter): Side | null {
     else if (info.generation === 'suffix') suffix = true
   }
   return prefix && suffix ? 'both' : prefix ? 'prefix' : suffix ? 'suffix' : null
-}
-
-/** The item mods behind a row, if they're all one prefix or suffix mod (a hybrid's rows each read it). */
-export function soleAffixMod (s: StatFilter): ParsedModifier | null {
-  if (!s.sources.length) return null
-  const side = sideOf(s)
-  if (side !== 'prefix' && side !== 'suffix') return null
-  const mod = s.sources[0].modifier
-  return s.sources.every(src => src.modifier === mod) ? mod : null
-}
-
-/** How many mods "Remove from item" took off a side: a hybrid's rows count once. */
-export function removedModCount (stats: FilterOrGroup[], side: 'prefix' | 'suffix'): number {
-  const mods = new Set<ParsedModifier>()
-  for (const s of stats) {
-    if (s.group || !s.removedMod || sideOf(s) !== side) continue
-    const mod = soleAffixMod(s)
-    if (mod) mods.add(mod)
-  }
-  return mods.size
 }
 
 const RANK: Record<Side, number> = { prefix: 0, suffix: 1, both: 2 }
