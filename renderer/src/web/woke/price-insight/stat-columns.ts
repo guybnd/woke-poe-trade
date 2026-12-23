@@ -13,9 +13,10 @@ import { modDomain, modText, stripLinks, grantedSkillLines, ListingItem, Listing
 
 type Reader = (item: ListingItem) => number | undefined
 
-function propValue (name: string): Reader {
+// Several names: PoE 1's, then PoE 2's.
+function propValue (...names: string[]): Reader {
   return (item) => {
-    const raw = item.properties?.find(p => p.name != null && stripLinks(p.name) === name)?.values[0]?.[0]
+    const raw = item.properties?.find(p => p.name != null && names.includes(stripLinks(p.name)))?.values[0]?.[0]
     if (raw == null) return undefined
     const n = parseFloat(raw)
     return Number.isFinite(n) ? n : undefined
@@ -65,17 +66,17 @@ const PROPERTIES: Record<string, { label: string, read: Reader, showOnly?: boole
   'item.energy_shield': { label: 'ES', read: i => i.extended?.es },
   'item.ward': { label: 'Ward', read: i => i.extended?.ward },
   'item.rune_sockets': { label: 'Sockets', read: runeSocketCount },
-  'item.block': { label: 'Block', read: propValue('Chance to Block') },
+  'item.block': { label: 'Block', read: propValue('Chance to Block', 'Block chance') },
   'item.base_percentile': { label: 'Base', read: i => i.extended?.base_defence_percentile },
   'item.total_dps': { label: 'DPS', read: i => i.extended?.dps },
   'item.physical_dps': { label: 'pDPS', read: i => i.extended?.pdps },
   'item.elemental_dps': { label: 'eDPS', read: i => i.extended?.edps },
   'item.aps': { label: 'APS', read: propValue('Attacks per Second') },
-  'item.crit': { label: 'Crit', read: propValue('Critical Strike Chance') },
+  'item.crit': { label: 'Crit', read: propValue('Critical Strike Chance', 'Critical Hit Chance') },
   // woke: a map's numbers, from the listing's own properties.
   'item.map_item_quantity': { label: 'Qty', read: propValue('Item Quantity'), showOnly: true },
   'item.map_item_rarity': { label: 'Rarity', read: propValue('Item Rarity'), showOnly: true },
-  'item.map_pack_size': { label: 'Pack', read: propValue('Monster Pack Size'), showOnly: true },
+  'item.map_pack_size': { label: 'Pack', read: propValue('Monster Pack Size', 'Pack Size'), showOnly: true },
   'item.map_atlas_drops': { label: 'Atlas', read: propValue('Atlas Drops'), showOnly: true },
   'pseudo.pseudo_map_more_currency_drops': { label: 'Curr', read: mapMoreValue('More Currency'), showOnly: true },
   'pseudo.pseudo_map_more_scarab_drops': { label: 'Thread', read: mapMoreValue('More Scarabs', 'More Threads'), showOnly: true },
@@ -244,6 +245,14 @@ function statDp (ref: string): boolean {
   const found = STAT_BY_REF_V2(ref)
   if (!found) return false
   return 'stats' in found ? found.stats.some(st => st.dp) : Boolean(found.dp)
+}
+
+// The ref is the game's negated wording ("#% reduced Effect of Shock on you"):
+// a line with it is read as a negative number, but shown and searched as positive.
+function refNegated (ref: string): boolean {
+  const found = STAT_BY_REF_V2(ref)
+  const stat = found && ('stats' in found ? found.stats.find(st => st.ref === ref) : found)
+  return Boolean(stat?.matchers.find(m => m.string === ref)?.negate)
 }
 
 function addedAsFilter (mod: AddedMod): StatFilter {
