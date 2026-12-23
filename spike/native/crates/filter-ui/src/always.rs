@@ -60,11 +60,11 @@ pub const PAGES: [(Kind, &str); 11] = [
     (Kind::Gems, "Enlighten Support"), (Kind::Maps, "Map"), (Kind::Jewels, "Large Cluster Jewel"), (Kind::Flasks, "Divine Life Flask"), (Kind::Special, ""),
 ];
 pub fn page_label(kind: Kind) -> &'static str { if kind == Kind::Special { "Special gear" } else { names::short_name(kind) } }
-/// Belongs to this game. (Today's app lists both games' sections in each.)
-fn of_game(cat: Cat, poe2: bool) -> bool {
-    let both = matches!(cat.kind(), Kind::Gold | Kind::Flasks);
-    if cat == Cat::Uniqcraft2 || cat == Cat::Uniqtablet2 { return poe2 }
-    both || cat.as_str().ends_with('2') == poe2 || (cat.kind() == Kind::Uniques && matches!(cat, Cat::Uniqplain | Cat::Uniqchase | Cat::Uniqvar | Cat::Uniqearly | Cat::Uniqboss | Cat::Uniqbossmix))
+/// A section this game shows (sectionInGame). Today's Always on page doesn't
+/// ask, and lists both games' sections in each.
+pub fn in_game(cat: Cat, poe2: bool) -> bool {
+    let two = cat.as_str().ends_with('2');
+    if poe2 { two || matches!(cat.kind(), Kind::Uniques | Kind::Gold) } else { !two }
 }
 fn some(n: usize, w: &str) -> String { format!("{n} {w}{}", if n == 1 { "" } else { "s" }) }
 fn art_of(r: Option<&Row>, name: &Str) -> Str { r.and_then(|r| r.bt.clone().or_else(|| r.bts.as_ref()?.first().cloned())).unwrap_or_else(|| name.clone()) }
@@ -74,7 +74,7 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
     let mut count: HashMap<Cat, usize> = HashMap::new();
     for r in rows { *count.entry(r.cat).or_default() += 1 }
     let sections = |mode: Mode| -> Vec<Line> {
-        Cat::ALL.iter().copied().filter(|x| c.mode(*x) == mode && x.kind() != Kind::Special && (of_game(*x, poe2) || count.contains_key(x) || c.cat_mode.contains_key(x.as_str()))).map(|x| {
+        Cat::ALL.iter().copied().filter(|x| c.mode(*x) == mode && x.kind() != Kind::Special && (in_game(*x, poe2) || count.contains_key(x) || c.cat_mode.contains_key(x.as_str()))).map(|x| {
             let mine = c.cat_mode.contains_key(x.as_str());
             let n = count.get(&x).copied();
             let what = if mode == Mode::Always { "Always" } else { "Hide" };

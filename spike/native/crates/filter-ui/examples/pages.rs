@@ -17,6 +17,7 @@ use woke_loot::cond;
 use woke_loot::currency::ItemEdit;
 use woke_loot::doc::Visibility;
 use woke_loot::economy::{Price, Prices2};
+use woke_loot::label_look::LabelLook;
 use woke_loot::own_rules::OwnRule;
 use woke_loot::style::{Colour, Effect, Icon, Patch, Sound};
 use woke_loot::tuning::Game as LootGame;
@@ -78,6 +79,8 @@ const RULES: &[Shot] = &[
     ("rules-menu", &[Right(400., 180.)]),
     ("always", &[Key("escape"), Click(5., 400.), Set(some_edits), Go(Tab::Loot, Loot::AlwaysOn)]),
     ("always-menu", &[Right(400., 200.)]),
+    ("style", &[Click(5., 400.), Go(Tab::Style, Loot::AlwaysOn)]),
+    ("style-moved", &[Set(some_look)]),
 ];
 /// One of every kind of condition, one off, one that can't be read.
 fn some_rules(c: &mut Config) {
@@ -87,6 +90,11 @@ fn some_rules(c: &mut Config) {
         OwnRule { on: false, visibility: Visibility::Hide, ..rule(2., "No scrolls", vec![cond!("BaseType", "==", "Scroll of Wisdom")]) },
         rule(3., "Not finished", vec![cond!("Class", "==")]),
     ];
+}
+fn some_look(c: &mut Config) {
+    let p = &mut c.presets;
+    p.look = LabelLook { on: true, size: 120., background: 50., colour: 60. };
+    (p.bigger.on, p.colour_blind.on, p.volume.on) = (true, true, true);
 }
 fn some_edits(c: &mut Config) {
     let set = |step, min, supply| ItemEdit { step, min, supply, ..ItemEdit::default() };
