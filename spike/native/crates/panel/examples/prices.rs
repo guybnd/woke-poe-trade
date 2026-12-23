@@ -91,7 +91,7 @@ impl Saved {
         json!({ "id": "Q", "total": total, "result": result })
     }
 
-    /// Twelve listings, a door in each state on the first ones; signed out, no passes.
+    /// Twelve listings, passes on the first ones; signed out, on none.
     fn listing(&self, id: &str) -> Value {
         let n: usize = id[1..].parse().unwrap();
         let mut listing = json!({
@@ -100,7 +100,7 @@ impl Saved {
         });
         if n != 8 && n != 9 { listing["fee"] = json!(100) }
         if self.site == Site::Doors && n < 8 { listing["hideout_token"] = json!(format!("pass{n}")) }
-        json!({ "id": id, "item": { "ilvl": 84, "corrupted": n == 3 || n == 9, "note": "~price" }, "listing": listing })
+        json!({ "id": id, "item": { "ilvl": 84, "corrupted": n == 1 || n == 3, "note": "~price" }, "listing": listing })
     }
 
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
@@ -401,14 +401,13 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let armour = one.item("rare-body-armour-tiers");
     let staff = std::fs::read_to_string(two.fixtures.join("poe2/HighDamageRareItem.txt")).unwrap();
     let whole = whole.into_iter().chain([
-        ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=0"]),
-        ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=3"]), ("window-sign-in", false, armour, Site::SignedOut, &["search"]),
-        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search", "over=5"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
+        ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
+        ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour, Site::SignedOut, &["search"]),
+        ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]);
     for (name, poe2, text, site, steps) in whole {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
-        let high = if steps.contains(&"search") { 1200. } else { 900. };
-        add(name, (500., high), 700, Box::new(move |w, cx| {
+        add(name, (500., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
@@ -417,9 +416,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None, leagues: Arc::from([league.clone(), "Standard".into(), "Hardcore".into()]),
             };
             let now = market.client.now();
-            for (i, trip) in [Trip::Sending, Trip::Travelling(now), Trip::InDemand, Trip::Expired, Trip::Limited(Some(now + 42_000.)), Trip::Limited(None), Trip::Failed("Resource not found".into())].into_iter().enumerate() {
-                market.client.trips().set(&format!("pass{}", i + 1), trip);
-            }
+            // Only the first rows are in the picture, so each game shows its own half.
+            let trips = if poe2 {
+                [Trip::Limited(Some(now + 42_000.)), Trip::Failed("Resource not found".into()), Trip::Limited(None), Trip::Expired]
+            } else { [Trip::InDemand, Trip::Sending, Trip::Travelling(now + 60_000.), Trip::Travelling(0.)] };
+            for (i, trip) in trips.into_iter().enumerate() { market.client.trips().set(&format!("pass{i}"), trip) }
             let web = woke_panel::Web { builtin: site == Site::SignedOut, signs_in: true, ..Default::default() };
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_web(web).with_market(market).with_prices(sources, cx));
             panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });
