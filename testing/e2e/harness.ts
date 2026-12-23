@@ -21,6 +21,7 @@ import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
+import { saveSiteSnap, siteDir } from './site-snap'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -110,7 +111,7 @@ export class Overlay {
   config: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
   // The website's shots set this: the price check keeps the app's default layout
   // (Tooltip lines) instead of the Rows layout the other specs check.
-  appDefaults = false
+  appDefaults = !!process.env.WOKE_APP_DEFAULTS
   // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
   // can end with no requestfailed, and would hold every later price check for 15 s.
   private ninjaInFlight = new Set<unknown>()
@@ -440,6 +441,8 @@ export class Overlay {
 
   // Full-window screenshot, attached to the test report.
   async snap (name: string) {
+    // WOKE_SITE_SHOTS=some/folder: the website's pictures (site-snap.ts).
+    if (siteDir) await saveSiteSnap(this.page, path.basename(this.testInfo.file, '.spec.ts'), name)
     const body = await this.page.screenshot()
     await this.testInfo.attach(name, { body, contentType: 'image/png' })
     // WOKE_SNAP_DIR=some/folder keeps every snapshot as a file, to look over.

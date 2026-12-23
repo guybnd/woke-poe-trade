@@ -1,7 +1,7 @@
 // After a retake: a picture that looks the same as the one in git goes back to
 // the one in git, so a retake commits only pictures that changed (a new encode
-// of the same screen differs in its bytes, not its pixels). Clips are kept
-// as retaken. Run from docs/: node scripts/keep-same-shots.mjs
+// of the same screen differs in its bytes, not its pixels).
+// Run from docs/: node scripts/keep-same-shots.mjs
 import { execFileSync } from 'node:child_process'
 import sharp from 'sharp'
 
@@ -9,7 +9,7 @@ import sharp from 'sharp'
 // well under it; a moved panel or a new number is far over.
 const SAME = 1.5
 const git = (...args) => execFileSync('git', args, { encoding: 'buffer', maxBuffer: 64 << 20 })
-const changed = git('diff', '--name-only', '--', 'public/shots').toString().split('\n').filter(f => f.endsWith('.webp'))
+const changed = git('diff', '--name-only', '--', 'public/f').toString().split('\n').filter(f => f.endsWith('.webp'))
 let kept = 0
 for (const file of changed) {
   const rel = file.replace(/^docs\//, '')
