@@ -130,13 +130,14 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 See [DEVELOPING.md](DEVELOPING.md) for running the app from source, and [testing/README.md](testing/README.md) for the tests, including the fake game every pull request runs against.
 
-The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. Its screenshots, and the ones above, are the real overlay drawn over real game screens by `testing/e2e/landing-shots.spec.ts` and `landing-highlights.spec.ts`. To take them again (the lab gems shot uses live poe.ninja prices):
+The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. The app's name and links on it are in one file, `docs/.vitepress/theme/landing/site.js`. Each feature is a line in `features.js` beside it, with one text and one picture for each game.
+
+The pictures are the tests' own snapshots of the real overlay, taken at double resolution and cropped as `shots.json` says. To retake them, run **Actions > Website shots > Run workflow** on a branch: it commits only the pictures that look different. Or locally, for some specs:
 
 ```sh
-cd testing && WOKE_LANDING_SHOTS=1 npx playwright test e2e/landing-shots.spec.ts e2e/landing-highlights.spec.ts
+cd testing && WOKE_SITE_SHOTS=$PWD/.cache/site npx playwright test market-map craft-anoint
+cd ../docs && node scripts/site-shots.mjs ../testing/.cache/site
 ```
-
-Or retake them on GitHub, in parts: **Actions > Website shots > Run workflow** on a branch, tick the site's sections to retake (or leave "changed since the last release" on), and it commits only the pictures that look different back to the branch. The parts and the app folders each one shows are in `testing/tools/shot-parts.mjs`; `node tools/shot-parts.mjs --parts pob` prints the `-g` filter for a local run. The shots show the app as a new install sees it (default theme, price check in Tooltip lines): the landing specs set `overlay.appDefaults`, which stops the harness switching the price check to Rows. Clips are 2560 wide from PNG frames at x264 CRF 17 (`testing/e2e/clip.ts`): lower settings smear the small game text.
 
 ## Credits
 
