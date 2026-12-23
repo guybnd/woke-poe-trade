@@ -3,15 +3,19 @@ name: Tests
 # Runs on every pull request: unit tests, type checks, and the fake-game
 # tests (the real app driven by a fake Path of Exile; see testing/README.md).
 # A pull request that only touches the website skips the work: see `changes`.
-# Master gets every test every 2 hours, when something merged since the last
-# time. Not after each merge: on a busy day each one cancelled the run before
-# it, so no run of master ever finished. A failure opens an issue (see
-# `master-result`).
+# Master gets every test after a merge, at most every 2 hours: on a busy day a
+# run per merge had each one cancel the run before it, and none ever finished.
+# The schedule is for the last merges of a day. GitHub starts this repo's
+# schedules 6 to 19 hours late, so it can't be the only trigger. A failure
+# opens an issue (see `master-result`).
 # A run started by hand on a branch (scripts/woke-check.ps1, before there's a
 # pull request) tests what the branch changed since master, as its pull request
 # would; that pull request then skips its own run for the same commit.
 on:
   pull_request:
+  push:
+    branches:
+      - 'master'
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
@@ -22,8 +26,10 @@ on:
         default: false
 
 concurrency:
-  group: tests-${{ github.ref }}
-  # A run of master always finishes; the newest one waits for it.
+  # A run of master always finishes; the newest one waits for it. Merges wait
+  # in a line of their own: one could otherwise push out a waiting run someone
+  # asked for, then skip.
+  group: tests-${{ github.ref }}${{ github.event_name == 'push' && '-merge' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
@@ -38,10 +44,11 @@ jobs:
   # Guy's own runs go to his machines when the repo variable WOKE_DEVBOX says so
   # ("Runners on the devbox" in DEVELOPING.md); the condition here is the guard's
   # (scripts/devbox-runner/job-started.sh), which refuses anything else there,
-  # the schedule included: that one runs on GitHub's.
+  # the schedule included. Master's own runs stay on GitHub's, so a devbox
+  # that is down can't hold them up.
   changes:
     name: What changed
-    runs-on: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && fromJSON('["self-hosted", "woke-devbox-small"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && github.event_name != 'push' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && fromJSON('["self-hosted", "woke-devbox-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -94,7 +101,7 @@ jobs:
         SLOTS: ${{ vars.WOKE_PC_SLOTS || '2' }}
         WINDOWS_SEEN: ${{ vars.WOKE_WINDOWS_SEEN }}
         DEVBOX: ${{ vars.WOKE_DEVBOX }}
-        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
+        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && github.event_name != 'push' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
       run: |
         [ "$OWN" = true ] || exit 0
         # Jobs with this label, queued or running, in the other runs.
@@ -148,14 +155,22 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           exit 0
         }
-        if [ "$GITHUB_EVENT_NAME" = schedule ]; then
-          # Nothing merged since master's last full run (it passed, or its
-          # failure has an issue). A cancelled run doesn't count.
-          tested=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$HEAD_SHA&branch=master&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.conclusion == "success" or .conclusion == "failure")] | length') || tested=0
-          if [ "${tested:-0}" -gt 0 ]; then
-            echo "::notice::Master's tip already had its full run, so this one skips. If that run failed, there is an open issue."
-            skip_all
-          fi
+        if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+          # Master's tip already had its full run (it passed, or its failure has
+          # an issue), or after a merge, a full run passed in the last 2 hours. A
+          # failed one doesn't hold back the merge that may fix it. A cancelled
+          # run doesn't count, nor one that skipped its jobs here.
+          since=$(date -u -d '2 hours ago' +%FT%TZ)
+          runs=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?branch=master&status=completed&per_page=50" --jq '.workflow_runs[] | select(.event != "pull_request") | select(.conclusion == "success" or .conclusion == "failure") | "\(.id) \(.head_sha) \(.created_at) \(.conclusion)"') || runs=
+          while read -r id sha at how; do
+            [ -n "$id" ] || continue
+            [ "$sha" = "$HEAD_SHA" ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ "$how" = success ] && [[ "$at" > "$since" ]]; } || continue
+            full=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=50" --jq '[.jobs[] | select(.name == "Fake-game OCR, perf, Electron" and (.conclusion == "success" or .conclusion == "failure"))] | length') || full=0
+            if [ "${full:-0}" -gt 0 ]; then
+              echo "::notice::Master had its full run at $at ($GITHUB_SERVER_URL/$REPO/actions/runs/$id), so this one skips. If that run failed, there is an open issue."
+              skip_all
+            fi
+          done <<< "$runs"
         elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
           # A run started by hand already passed on this very commit (woke-check
           # before the pull request was opened): every job skips, which counts
@@ -744,7 +759,7 @@ jobs:
         if [ -z "$failed" ]; then
           # An old run started again says nothing about master now.
           tip=$(gh api "repos/$GH_REPO/commits/master" --jq .sha) || tip=
-          if [ -n "$num" ] && [ "$tip" = "$GITHUB_SHA" ]; then gh issue close "$num" --comment "Passes again at $GITHUB_SHA: $run"; fi
+          if [ -n "$num" ] && { [ "$GITHUB_RUN_ATTEMPT" = 1 ] || [ "$tip" = "$GITHUB_SHA" ]; }; then gh issue close "$num" --comment "Passes again at $GITHUB_SHA: $run"; fi
           exit 0
         fi
         printf 'At %s:\n\n%s\n\n[The run](%s). This closes by itself when a full run of master passes.\n' "$GITHUB_SHA" "$(printf '%s\n' "$failed" | sed 's/^/- /')" "$run" > "$RUNNER_TEMP/issue.md"
