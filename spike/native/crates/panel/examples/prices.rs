@@ -146,7 +146,7 @@ impl Saved {
             "indexed": iso(self.now - (i as f64 * 5. + 1.) * 3_600_000.), "price": { "type": "~price", "amount": 20 + i * 5, "currency": "chaos" },
             "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("SellerChar{i}"), "online": { "league": "Covens" } }, "whisper": "@SellerChar Hi" },
             "item": { "ilvl": 83, "name": "Fearmaw", "typeLine": "Wild Hellion Alpha", "baseType": "Wild Hellion Alpha", "rarity": "Rare", "frameType": 2, "identified": true,
-                "explicitMods": if i % 3 == 1 { vec![format!("{}% chance to not be consumed when sacrificed at the Blood Altar", 20 + i)] } else { vec!["Tiger Prey".into()] } } })).collect();
+                "explicitMods": if i % 3 == 1 { vec![format!("{}% chance not to be consumed when sacrificed at the Blood Altar", 20 + i)] } else { vec!["Tiger Prey".into()] } } })).collect();
         json!({ "result": result })
     }
     /// Seven made-up Valdo maps, each with a few of the mods they can have.

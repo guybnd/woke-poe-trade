@@ -1,10 +1,10 @@
 //! poe.ninja and the bulk exchange in the window: which of them answers a check
 //! instead of a trade search, and where their parts sit.
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
-use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, coin_file, stack_value};
+use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
 use super::rate_chip::{RateChip, RateEvent};
 use super::{Panel, PanelEvent};
-use gpui::{AnyElement, Context, Entity, Pixels, Point, SharedString, Subscription, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, Context, Entity, Pixels, Point, Subscription, anchored, deferred, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{GameData, ParsedItem};
 use woke_net::prices::history::History;
@@ -15,7 +15,7 @@ use woke_net::prices::units::PriceUnit;
 use woke_price::actions::scope;
 use woke_price::trade::bulk::{MapExchange, map_exchange};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::tip;
 
 /// What every check's price parts share, beside the market.
 #[derive(Clone)]

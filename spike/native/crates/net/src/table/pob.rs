@@ -20,9 +20,10 @@ pub fn pob_text(t: &TipItem) -> String {
     parts.push(props);
     parts.push(if t.sockets.is_empty() { vec![] } else { vec![format!("Sockets: {} ", t.sockets)] });
     parts.push(t.item_level.filter(|l| *l > 0.).map(|l| format!("Item Level: {l}")).into_iter().collect());
-    let (enchants, implicits): (Vec<&String>, Vec<&String>) = t.implicits.iter().partition(|l| l.starts_with("Allocates "));
+    let (enchants, rest): (Vec<&String>, Vec<&String>) = t.implicits.iter().partition(|l| l.starts_with("Allocates "));
+    let (skills, implicits): (Vec<&String>, Vec<&String>) = rest.into_iter().partition(|l| l.starts_with("Grants Skill: "));
     parts.push(enchants.into_iter().map(|l| format!("{l} (enchant)")).collect());
-    parts.push(t.granted_skills.iter().map(|l| format!("Grants Skill: {l}")).collect());
+    parts.push(skills.into_iter().cloned().collect());
     if !implicits.is_empty() { parts.push(std::iter::once("{ Implicit Modifier }".to_string()).chain(implicits.into_iter().cloned()).collect()) }
     // A heading on every line: lines under one heading read as one mod.
     parts.push(t.mods.iter().enumerate().flat_map(|(i, line)| {
@@ -39,6 +40,19 @@ pub fn pob_text(t: &TipItem) -> String {
 mod tests {
     use super::*;
 
+    /// goldens/net/item-text-golden.mjs writes the file.
+    #[test]
+    fn listed_items_as_today() {
+        use std::io::BufRead;
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/net/item-text.ndjson.gz");
+        let mut n = 0;
+        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
+            let c: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
+            assert_eq!(pob_text(&crate::table::tip::tip_item(&c["item"]).expect("gear")), c["text"].as_str().unwrap());
+            n += 1;
+        }
+        assert!(n > 100, "{n} items");
+    }
     #[test]
     fn a_ring_as_game_text() {
         let t = TipItem {
