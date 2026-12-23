@@ -61,6 +61,10 @@ describe('PoE 1', () => {
       expect([q, w.stats.map(s => s.label), w.unknown]).toEqual([q, ['Fire Resistance', 'Cold Resistance'], []])
     }
   })
+  it('"1,000 armour" is one number', () => {
+    const [w] = words('chest 1,000 armour, 100 life')
+    expect(w).toMatchObject({ stats: [{ min: 1000, label: 'Armour' }, { min: 100, label: 'maximum Life' }], unknown: [] })
+  })
   it('every stat on every slot: the version a rare of that slot rolls', () => {
     // From the game's mod list: the family says which version a mod is.
     const file = read('craft-mods.json') as CraftModFile

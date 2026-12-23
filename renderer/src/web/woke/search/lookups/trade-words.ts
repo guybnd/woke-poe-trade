@@ -102,7 +102,8 @@ function classItems (cls: { label: string, classes: string[] }): TradeItem[] {
 /** The searches the words mean: one, or one per hand ("mace"). `named`: an
  *  item's name in the data's case, whether it's a unique and its class, or null. */
 export function readTradeWords (text: string, statIds: StatIds, named: (text: string) => NamedItem | null): TradeWords[] {
-  const q = norm(text)
+  // "1,000" is one number.
+  const q = norm(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
   const first = q.search(/(^| )\+?\d/)
   const head = (first < 0 ? q : q.slice(0, first)).trim().replace(/,$/, '')
   const tail = first < 0 ? '' : norm(q.slice(first).replace(/(?<!\d),|,(?!\d)/g, ' '))
