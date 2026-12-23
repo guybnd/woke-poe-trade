@@ -55,13 +55,16 @@ const PROP_WORDS: PropWord[] = [
 ]
 
 // ---- "max level 30" and "10 uses", anywhere in a search ----
-const MAX_LEVEL = /(^| )(?:(?:max(?:imum)?|up to|under|for) )?(?:req(?:uired)? )?(?:level|lvl|lv) ?(\d{1,3})(?= |,|$)/i
+// "item level 82" is another thing, and a bare "lvl 84" is most likely that too:
+// past 70 it takes a word ("max level 84") to be the level to wear it.
+const MAX_LEVEL = /(?:^|(?<!\b(?:item|gem|area|map|monster)) )((?:(?:max(?:imum)?|up to|under|for) )?(?:req(?:uired)? )?)(?:level|lvl|lv) ?(\d{1,3})(?= |,|$)/i
+const BARE_LEVEL_MAX = 70
 const USES = /(^| )(?:(\d{1,2})\+? ?uses?(?: (?:left|remaining))?|uses?(?: left| remaining)? ?(\d{1,2})\+?)(?= |,|$)/i
 export interface Taken { rest: string, value: number | null }
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/ ,/g, ',').replace(/,+(?=,|$)/g, '').trim()
 export function takeMaxLevel (text: string): Taken {
   const m = MAX_LEVEL.exec(text)
-  return m && Number(m[2]) >= 1 && Number(m[2]) <= 100 ? { rest: tidy(text.replace(MAX_LEVEL, ' ')), value: Number(m[2]) } : { rest: text, value: null }
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= (m[1] ? 100 : BARE_LEVEL_MAX) ? { rest: tidy(text.replace(MAX_LEVEL, ' ')), value: Number(m[2]) } : { rest: text, value: null }
 }
 export function takeUses (text: string): Taken {
   const m = USES.exec(text)

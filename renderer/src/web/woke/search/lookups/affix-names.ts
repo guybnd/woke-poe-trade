@@ -13,7 +13,7 @@ import { ModPool } from '../../craft/pool'
 import type { CraftGame, CraftMod, CraftModFile } from '../../craft/pool'
 import { entriesByText, idsForItem, sharedAddIndex, statKey } from '../../price-insight/add-mod-search'
 import { tierClassKey } from '../../ui/tooltip/mod-tiers'
-import { closestName, foldAccents } from '../search'
+import { foldAccents } from '../search'
 import { gearData } from './gear-data'
 import { kindsOf } from './gear-lists'
 import { parseClass } from './unique-lists'
@@ -33,10 +33,14 @@ export interface AffixSource {
   bases: readonly AffixBase[]
   /** The trade ids of a mod line on an item class; none given: any version. */
   idsOf: (line: string, cls?: ItemCategory) => string[]
+  /** Letters only: is it the whole name of something in the game (a base, a gem, a card)? */
+  isName: (letters: string) => boolean
 }
 
-interface Named { mod: CraftMod, kinds: Set<string> }
-interface Tables { names: Map<string, Named[]>, bases: Map<string, AffixBase>, baseNames: string[] }
+type Affix = Pick<CraftMod, 'name' | 'gen' | 'text'> & { tiers?: string }
+// A name's mod, and which tier it is on each list of mods that has it.
+interface Named { mod: CraftMod, kinds: Map<string, string> }
+interface Tables { names: Map<string, Named[]>, nameKeys: string[], bases: Map<string, AffixBase>, baseKeys: string[] }
 
 const tables = new WeakMap<AffixSource, Tables>()
 function tablesOf (src: AffixSource): Tables {
@@ -49,12 +53,14 @@ function tablesOf (src: AffixSource): Tables {
       const key = bareName(mod.name)
       const list = names.get(key) ?? []
       const had = list.find(n => n.mod.text === mod.text && n.mod.gen === mod.gen && n.mod.name === mod.name)
-      if (had) had.kinds.add(kind)
-      else list.push({ mod, kinds: new Set([kind]) })
+      const tier = `tier ${mod.tier} of ${mod.tiers}`
+      if (had) had.kinds.set(kind, tier)
+      else list.push({ mod, kinds: new Map([[kind, tier]]) })
       names.set(key, list)
     }
   }
-  t = { names, bases: new Map(src.bases.map(b => [lettersOf(b.name), b])), baseNames: src.bases.map(b => b.name) }
+  const bases = new Map(src.bases.map(b => [lettersOf(b.name), b]))
+  t = { names, nameKeys: [...names.keys()], bases, baseKeys: [...bases.keys()] }
   tables.set(src, t)
   return t
 }
@@ -75,34 +81,51 @@ function modsNamed (t: Tables, typed: string, typos = true): Named[] {
   if (q.length < 4) return []
   const exact = t.names.get(q)
   if (exact) return exact
-  const keys = [...t.names.keys()]
+  const keys = t.nameKeys
   const start = keys.filter(k => k.startsWith(q) && k.length - q.length <= 2)
   return (start.length || !typos ? start : keys.filter(k => oneOff(k, q) || (k.endsWith('s') && oneOff(k.slice(0, -1), q)))).flatMap(k => t.names.get(k)!)
+}
+
+// The tier on the lists it's for; none when they number it differently.
+function affixOf (n: Named, kinds: ReadonlySet<string> | null): Affix {
+  const tiers = new Set([...n.kinds].filter(([k]) => !kinds || kinds.has(k)).map(([, t]) => t))
+  return { name: n.mod.name, gen: n.mod.gen, text: n.mod.text, ...tiers.size === 1 ? { tiers: [...tiers][0] } : {} }
 }
 
 interface Target { items: TradeItem[], kinds: ReadonlySet<string> | null, label: string, base?: string }
 
 function targetOf (src: AffixSource, t: Tables, text: string, fuzzy: boolean): Target | null {
   const key = lettersOf(text)
-  if (key.length < 3) return null
-  const close = fuzzy && key.length >= 6 ? closestName(t.baseNames, text) : null
-  const base = t.bases.get(key) ?? (close ? t.bases.get(lettersOf(close)) : undefined)
+  // "ring of" light is a ring "of light", not a name to guess at.
+  if (key.length < 3 || /(?:^| )(?:of|the)$/i.test(text)) return null
+  // The class first, as "trade ring" reads it: both games have a base called just "Ring".
+  const { cls, unique } = parseClass(text, src.game === 'poe2')
+  if (cls && !unique) {
+    return { items: classItems(cls).map(i => ({ ...i, nonunique: true as const })), kinds: new Set(kindsOf(src.game, cls, src.file).flatMap(g => g.kinds)), label: cls.label }
+  }
+  const close = fuzzy ? t.baseKeys.find(k => oneOff(k, key)) : undefined
+  const base = t.bases.get(key) ?? (close ? t.bases.get(close) : undefined)
   if (base) {
     const cls = base.category.replace(/^(One|Two) Hand /, '$1-Handed ') as ItemCategory
     return { items: [{ type: base.name, nonunique: true, classes: [cls], label: base.name }], kinds: new Set(base.kind ? [base.kind] : []), label: base.name, base: base.name }
   }
-  const { cls, unique } = parseClass(text, src.game === 'poe2')
-  if (!cls || unique) return null
-  return { items: classItems(cls).map(i => ({ ...i, nonunique: true as const })), kinds: new Set(kindsOf(src.game, cls, src.file).flatMap(g => g.kinds)), label: cls.label }
+  return null
 }
 
-export interface AffixHit { target: Target | null, mods: CraftMod[] }
+export interface AffixHit { target: Target | null, mods: Affix[] }
 
 /** What the words mean: an item with the affixes named around it, most of the words as the item first. */
 export function readAffixNames (src: AffixSource, text: string): AffixHit[] {
-  const t = tablesOf(src)
   const ws = foldAccents(text.toLowerCase()).split(/\s+/).filter(Boolean)
-  if (!ws.length || ws.length > 10) return []
+  const whole = lettersOf(text)
+  if (whole.length < 5 || ws.length > 10) return []
+  const t = tablesOf(src)
+  const hits = readSplit(src, t, ws)
+  // "Sapphire Ring", "Heavy Bow", "Precision", "Gadiator Helmet": that thing, not an affix with its name.
+  return hits.length && (src.isName(whole) || t.baseKeys.some(k => oneOff(k, whole))) ? [] : hits
+}
+
+function readSplit (src: AffixSource, t: Tables, ws: string[]): AffixHit[] {
   for (const fuzzy of [false, true]) {
     for (let n = ws.length - 1; n >= 1; n--) {
       for (let i = 0; i + n <= ws.length; i++) {
@@ -112,7 +135,7 @@ export function readAffixNames (src: AffixSource, text: string): AffixHit[] {
         if (named.some(m => !m.length)) continue
         const target = targetOf(src, t, ws.slice(i, i + n).join(' '), fuzzy)
         if (!target) continue
-        const fit = named.map(list => list.filter(m => [...m.kinds].some(k => target.kinds!.has(k))).map(m => m.mod))
+        const fit = named.map(list => list.filter(m => [...m.kinds.keys()].some(k => target.kinds!.has(k))).map(m => affixOf(m, target.kinds)))
         if (fit.some(m => !m.length)) continue
         if (fit.length === 1) return fit[0].map(mod => ({ target, mods: [mod] }))
         const pairs = fit[0].flatMap(a => fit[1].filter(b => b.gen !== a.gen).map(b => ({ target, mods: [a, b] })))
@@ -121,8 +144,7 @@ export function readAffixNames (src: AffixSource, text: string): AffixHit[] {
     }
   }
   // A name alone: that mod on anything.
-  const alone = modsNamed(t, ws.join(' '), false)
-  return ws.join('').length >= 5 ? alone.map(m => ({ target: null, mods: [m.mod] })) : []
+  return modsNamed(t, ws.join(' '), false).map(m => ({ target: null, mods: [affixOf(m, null)] }))
 }
 
 /** The lowest number a line's tier rolls, as the trade site counts it: "Adds # to #" by its average. */
@@ -135,7 +157,7 @@ export function lowRoll (line: string): number | null {
 }
 
 const GEN = { prefix: 'Prefix', suffix: 'Suffix' } as const
-const tierText = (m: CraftMod) => `${GEN[m.gen]} "${m.name}", tier ${m.tier} of ${m.tiers}`
+const tierText = (m: Affix) => `${GEN[m.gen]} "${m.name}"${m.tiers ? `, ${m.tiers}` : ''}`
 
 function cardOf (src: AffixSource, hit: AffixHit, item: TradeItem | null, query: string, maxLevel: number | null, urlOf: (q: Record<string, unknown>, ctx: LookupContext) => string | null, ctx: LookupContext): LookupCard | null {
   const lines = hit.mods.flatMap(m => m.text.split('\n'))
@@ -162,7 +184,7 @@ function cardOf (src: AffixSource, hit: AffixHit, item: TradeItem | null, query:
     sections: [
       { fields: [maxLevelField(query)] },
       ...hit.target?.base ? [{ rows: [{ label: hit.target.base, item: { name: hit.target.base } }] }] : [],
-      ...[first, second].filter((m): m is CraftMod => !!m).map(m => ({
+      ...[first, second].filter((m): m is Affix => !!m).map(m => ({
         label: tierText(m),
         rows: m.text.split('\n').map(line => {
           const s = stats.find(x => x.label === line)
@@ -175,11 +197,14 @@ function cardOf (src: AffixSource, hit: AffixHit, item: TradeItem | null, query:
   }
 }
 
-export function affixNamesLookup (src: AffixSource, urlOf: (q: Record<string, unknown>, ctx: LookupContext) => string | null): Lookup {
+/** `source`: made at the first search that can be a name, not with an empty box. */
+export function affixNamesLookup (source: () => AffixSource, urlOf: (q: Record<string, unknown>, ctx: LookupContext) => string | null): Lookup {
   return (query, ctx) => {
     const said = query.trim().replace(/^(?:trade|wtb|buy) /i, '')
     const { rest, value } = takeMaxLevel(said)
     const out: LookupCard[] = []
+    if (lettersOf(rest).length < 5) return out
+    const src = source()
     for (const hit of readAffixNames(src, rest)) {
       for (const item of hit.target?.items ?? [null]) {
         const card = out.length < MAX_CARDS ? cardOf(src, hit, item, query.trim(), value, urlOf, ctx) : null
@@ -215,15 +240,21 @@ export function affixBases (file: CraftModFile, items: Iterable<BaseType>, kindO
 
 const poe1Kind = (b: BaseType) => tierClassKey(b.craftable!.category, b.armour ? { ar: b.armour.ar, ev: b.armour.ev, es: b.armour.es, wd: b.armour.ward } as never : undefined, b.refName)
 
+// Read at the first search that finds an affix, once.
+function nameTest (): (letters: string) => boolean {
+  let all: Set<string> | null = null
+  return (letters) => (all ??= new Set([...ITEMS_ITERATOR('"namespace":"')].flatMap(i => [lettersOf(i.name), lettersOf(i.refName)]))).has(letters)
+}
+
 let made: { file: CraftModFile, src: AffixSource } | null = null
 /** The source for the game's data, made once per data. */
 export function affixSource (game: CraftGame, file: CraftModFile, kinds: () => (b: BaseType) => string | null, idsOf: AffixSource['idsOf'] = lineTradeIds): AffixSource {
-  if (made?.file !== file) made = { file, src: { game, file, bases: affixBases(file, ITEMS_ITERATOR('"craftable"'), kinds()), idsOf } }
+  if (made?.file !== file) made = { file, src: { game, file, bases: affixBases(file, ITEMS_ITERATOR('"craftable"'), kinds()), idsOf, isName: nameTest() } }
   return made.src
 }
 
 export function poe1AffixNames (): Lookup {
   const gear = gearData()
   if (!gear || gear.game !== 'poe1' || isPoe2Data()) return () => []
-  return affixNamesLookup(affixSource('poe1', gear.mods, () => poe1Kind), appTradeUrl(getTradeEndpoint()))
+  return affixNamesLookup(() => affixSource('poe1', gear.mods, () => poe1Kind), appTradeUrl(getTradeEndpoint()))
 }

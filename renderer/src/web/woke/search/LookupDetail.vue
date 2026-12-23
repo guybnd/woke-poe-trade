@@ -11,7 +11,7 @@
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
       <div v-if="section.fields" :class="$style.fields">
         <label v-for="f in section.fields" :key="f.label" class="w-chip" :class="[$style.field, { on: f.value != null }]" :data-card-field="f.label">{{ f.label }}
-          <input type="number" min="1" :max="f.max" placeholder="any" :value="f.value ?? ''" @change="setField(f, $event)" @keydown.stop="fieldKey">
+          <input type="number" min="1" :max="f.max" placeholder="any" :value="f.value ?? ''" @change="setField(f, $event)" @keydown="fieldKey">
         </label>
       </div>
       <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
@@ -128,7 +128,7 @@ function tableCells (row: LookupTableRow, priceAt?: number) {
 }
 // "15–25" or "12–14 / 8–9" stays on one line; words may wrap.
 const isNumber = (cell: unknown) => typeof cell === 'string' && /^[-\d.–\s/]+$/.test(cell)
-const emit = defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'craft', ev: MouseEvent): void }>()
+const emit = defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'done'): void, (e: 'craft', ev: MouseEvent): void }>()
 // A number box: the search again with its number, once typed in full (Enter, the arrows or leaving it).
 function setField (f: LookupField, e: Event) {
   const el = e.target as HTMLInputElement
@@ -138,7 +138,11 @@ function setField (f: LookupField, e: Event) {
   emit('act', { label: f.label, search: f.search(value), keep: true })
 }
 function fieldKey (e: KeyboardEvent) {
-  if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+  // The number typed: the search takes it, and the keyboard goes back to the search box.
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  ;(e.target as HTMLInputElement).blur()
+  emit('done')
 }
 // An item card prices here when its Enter action is a price check.
 const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.actions[0]

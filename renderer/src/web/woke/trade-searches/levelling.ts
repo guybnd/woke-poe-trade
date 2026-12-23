@@ -6,11 +6,11 @@
 import { isPoe2Data } from '@/assets/data'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { nextId } from '../shared/library'
-import { cleanPath } from '../shared/saved-tree'
+import { cleanPath, fullOrder } from '../shared/saved-tree'
 import { tradeUrl } from '../search/search'
-import { namedItem, readTradeWords, statTradeIds, tradeQueryOf } from '../search/lookups/trade-words'
+import { forgetNames, namedItem, readTradeWords, statTradeIds, tradeQueryOf } from '../search/lookups/trade-words'
 import type { StatIds } from '../search/lookups/trade-words'
-import { UNCATEGORIZED, emptyEntry, folderNames } from './widget'
+import { emptyEntry } from './widget'
 import type { TradeSearchEntry, TradeSearchList } from './widget'
 
 export const LEVELLING = 'Levelling'
@@ -106,10 +106,11 @@ export function addLevelling (list: TradeSearchList, searches: ReturnType<typeof
   const added = searches.map((s, i): TradeSearchEntry => ({ ...emptyEntry(list.entries), id: first - i, name: s.name, url: s.url, category: `${root}/${s.folder}`, preset: true }))
   list.entries = [...list.entries, ...added]
   const folders = [...new Set(added.map(e => e.category))]
-  // Every folder of the player's keeps its place, ours come after.
-  const before = own ? [] : folderNames({ ...list, entries: list.entries.slice(0, -added.length) }).filter(f => f !== UNCATEGORIZED)
+  // Every folder of the player's keeps its place as drawn, parents too; ours come after.
+  const listed = (list.folders ?? []).map(f => f.name)
+  const before = fullOrder(list.entries.slice(0, -added.length), e => e.category, listed, listed)
   const records = new Map((list.folders ?? []).map(f => [f.name, f]))
-  list.folders = [...new Set([...records.keys(), ...before, root, ...folders])].map(name => records.get(name) ?? (name === LEVELLING ? { name, icon: ICON } : { name }))
+  list.folders = [...new Set([...before, ...listed, root, ...folders])].map(name => records.get(name) ?? (name === LEVELLING ? { name, icon: ICON } : { name }))
   // Its folders start folded; the Levelling folder too, below searches of your own.
   if (hadSome) list.closedFolders = [...new Set([...list.closedFolders ?? [], ...own ? folders : [root]])]
 }
@@ -122,4 +123,6 @@ export async function seedLevelling (list: TradeSearchList, league: string): Pro
     ids = poe2StatIds(() => pools)
   }
   addLevelling(list, levellingSearches(ids, league))
+  // Every item's name, about a megabyte: the search window reads them again if it's used.
+  forgetNames()
 }

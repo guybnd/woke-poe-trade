@@ -14,7 +14,7 @@ export function poe2AffixNames (): Lookup {
   const gear = gearData()
   if (!gear || gear.game !== 'poe2') return () => []
   const file = gear.mods
-  return affixNamesLookup(affixSource('poe2', file, () => {
+  return affixNamesLookup(() => affixSource('poe2', file, () => {
     const tiers = new Poe2ModTiers(file as unknown as Poe2ModTierFile)
     return (b: BaseType & { tags?: string[] }) => tiers.kindOf({ name: b.refName, category: b.craftable!.category, tags: b.tags })
   }, (line, cls) => {

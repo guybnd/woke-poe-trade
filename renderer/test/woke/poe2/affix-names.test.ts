@@ -63,6 +63,16 @@ describe('PoE 1', () => {
     expect(field.search(null)).toBe('dictator siege axe')
     expect(look('dictator siege axe max level 40', ctx)[0].id).toBe(card.id)
   })
+  it('a class is the class, not the base named just "Ring", and its own tiers', () => {
+    const [ring] = look('virile ring of the titan', ctx)
+    expect(ring.name).toBe('Virile rings of the Titan')
+    expect(queryOf(look, 'virile ring of the titan')).toMatchObject({ filters: { type_filters: { filters: { category: { option: 'accessory.ring' } } } } })
+    expect(queryOf(look, 'hale ring').type).toBeUndefined()
+    expect(ring.sections.map(s => s.label)).toContain('Prefix "Virile", tier 1 of 8')
+  })
+  it('the name of a base, a gem or a card is that thing, one letter off too', () => {
+    nothing(look, ['Sapphire Ring', 'Cerulean Ring', 'Glorious Plate', 'Golden Plate', 'Reaver Axe', 'Precision', 'Anger', 'Frost Blades', 'precision level 20', 'Gadiator Helmet'])
+  })
   it('nothing for a base alone, an affix the base never rolls, or other searches', () => {
     nothing(look, ['siege axe', 'longsword', 'ring', 'life', 'dictator ring', 'headhunter', 'divine orb', 'boss drops', 'ring 70 life', 'mageblood price'])
   })
@@ -85,7 +95,12 @@ describe('PoE 2', () => {
     expect(show(look, 'hellion boots')).toEqual(["Hellion's boots | 35% increased Movement Speed"])
   })
   it('nothing for other searches', () => {
-    nothing(look, ['siege crossbow', 'crossbow', 'divine orb', 'breach tablet'])
+    nothing(look, ['siege crossbow', 'crossbow', 'divine orb', 'breach tablet', 'Heavy Bow', 'Elegant Plate', 'Cultist Focus', 'Cultst Focus', 'Lightning Conduit', 'Rising Tempest'])
+  })
+  it('a ring with a suffix is a ring, not a Ring Flail', () => {
+    nothing(look, ['ring of light']) // no ring rolls it
+    expect(queryOf(look, 'virile ring').type).toBeUndefined()
+    expect(look('virile ring', ctx)[0].sections.map(s => s.label)).toContain('Prefix "Virile", tier 1 of 8')
   })
 })
 

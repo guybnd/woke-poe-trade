@@ -150,7 +150,7 @@
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" />
             </template>
             <!-- woke: a PoE 2 item card shows its poe.ninja rows as PoE 1's price rows do (cardGroup). -->
-            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" :craft="craftKind" :craft-key="craftKeyNow" @act="act" @craft="craftSelected(cursorPoint($event))">
+            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" :craft="craftKind" :craft-key="craftKeyNow" @act="act" @done="focusInput()" @craft="craftSelected(cursorPoint($event))">
               <template v-if="cardGroup">
                 <ReusePriceRows :group="cardGroup" />
                 <ReuseConv :group="cardGroup" />
@@ -1280,7 +1280,10 @@ function act (action: LookupAction) {
   else if ('trade' in action) tradeBeast(action.trade)
   else if ('copy' in action) copyText(action.copy).then(ok => { if (ok) toast(`Copied ${action.copy}`, { ms: 1800 }) })
   else {
-    showAnswer = true
+    // A card's number box: that card stays picked, whichever it is.
+    const id = selected.value?.id
+    if (!action.keep) showAnswer = true
+    else if (action.search !== query.value) wantEntry = e => e.id === id
     query.value = action.search
     if (!action.keep) focusInput()
   }

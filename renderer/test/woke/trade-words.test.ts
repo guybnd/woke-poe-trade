@@ -202,6 +202,8 @@ it('PoE 1: "4 links" is a box; PoE 2 has no links', async () => {
 it('reads a level and uses out of the words, and leaves others alone', () => {
   expect(takeMaxLevel('ring 70 life')).toEqual({ rest: 'ring 70 life', value: null })
   expect(takeMaxLevel('ring max level 0').value).toBeNull()
+  for (const q of ['boots 30 ms item level 82', 'helmet lvl 84', 'boots ilvl 40']) expect(takeMaxLevel(q)).toEqual({ rest: q, value: null })
+  expect(takeMaxLevel('helmet max level 84')).toEqual({ rest: 'helmet', value: 84 })
   expect(takeUses('breach tablet 10 uses left')).toEqual({ rest: 'breach tablet', value: 10 })
   expect(takeUses('breach tablet uses 5+')).toEqual({ rest: 'breach tablet', value: 5 })
   expect(takeUses('breach tablet')).toEqual({ rest: 'breach tablet', value: null })

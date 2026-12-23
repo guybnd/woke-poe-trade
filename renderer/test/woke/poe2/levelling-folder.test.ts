@@ -55,6 +55,11 @@ describe('a list with searches', () => {
     expect(list.closedFolders).toEqual(['Levelling'])
     expect(list.entries.slice(0, 2).map(e => e.id)).toEqual([4, 9])
   })
+  it('comes after a folder that only has folders in it', () => {
+    const list: TradeSearchList = { entries: [entry(1, 'Builds/Mine')] }
+    addLevelling(list, levellingSearches(statTradeIds, 'Standard'))
+    expect(list.folders!.map(f => f.name).slice(0, 3)).toEqual(['Builds', 'Builds/Mine', 'Levelling'])
+  })
   it('a Levelling folder of the player\'s own takes them', () => {
     const list: TradeSearchList = { entries: [entry(1, 'leveling/act 1')] }
     addLevelling(list, levellingSearches(statTradeIds, 'Standard'))

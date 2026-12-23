@@ -114,6 +114,19 @@ test('PoE 1: affix names on a base, and the Max level box', async ({ overlay }) 
   await field.fill('')
   await field.press('Enter')
   await expect(box).toHaveValue('trade boots 20 ms')
+  // Enter gives the keyboard back to the search box.
+  await expect(box).toBeFocused()
+  // The second of two cards stays picked when its own box changes.
+  await show('dictator axe', "Dictator's two-handed axes")
+  const picked = panel.locator('[data-selected]')
+  await expect(async () => {
+    await box.press('ArrowDown')
+    await expect(picked).toContainText("Dictator's two-handed axes", { timeout: 300 })
+  }).toPass({ timeout: 10_000 })
+  await field.fill('60')
+  await field.press('Enter')
+  await expect(box).toHaveValue('dictator axe max level 60')
+  await expect(picked).toContainText("Dictator's two-handed axes")
 })
 
 test('PoE 2: affix names, max level and a tablet with uses left', async ({ overlay }) => {
