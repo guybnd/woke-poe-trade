@@ -1,7 +1,7 @@
 // What a pull request needs to test, from the files it changes (one per line
 // on stdin): the overlay specs (testing/e2e/scope.json) and the renderer files
 // whose unit tests to run (vitest related). "all" when a change reaches
-// shared code. Master and releases run everything and never ask this.
+// shared code. Master runs everything and never asks this.
 //   git diff --name-only origin/master... | node testing/tools/ci-scope.mjs [--base master-scope.json]
 // prints {"e2e": "all" | ["a.spec.ts", ...], "unit": "all" | ["src/x.ts", ...]}
 // with unit paths relative to renderer/, as vitest there takes them.
@@ -20,8 +20,21 @@ export const SCANS = [
   'test/woke/panel-opacity.test.ts', 'test/woke/readme.test.ts', 'test/woke/text-scale.test.ts'
 ]
 
-// Changes no test can see (docs, .gitignore files). README.md is read by readme.test.ts.
-const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/]
+// Changes no test can see (docs, .gitignore files, how long each spec takes,
+// our machines' own scripts, workflows other than the tests and the release).
+// README.md is read by readme.test.ts.
+const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/,
+  /^testing\/e2e\/times\.json$/, /^scripts\/(woke-check|woke-dev|pc-runner)\./, /^scripts\/(devbox|windows)-runner\//,
+  /^\.github\/workflows\/(?!(test|release)\.yml$)/]
+
+// Fixtures only the unit tests read (ci-scope.test.ts checks that nothing in
+// testing/ names them): every unit test, no overlay test.
+export const UNIT_FIXTURES = [
+  'testing/fixtures/drops/rare-stages.json', 'testing/fixtures/ninja-mod-keyed/', 'testing/fixtures/ninja-picks-price/',
+  'testing/fixtures/poe1-parity/', 'testing/fixtures/poe2-parity/', 'testing/fixtures/poe2-data-shapes.json',
+  'testing/fixtures/trade-queries.json', 'testing/fixtures/unique-mod-lines/'
+]
+const under = (f, paths) => paths.some(p => p.endsWith('/') ? f.startsWith(p) : f === p)
 
 export function scope (files, scopeDoc = SCOPE, baseDoc = null) {
   files = files.map(f => f.trim().replace(/\\/g, '/')).filter(f => f && !IGNORED.some(r => r.test(f)))
@@ -42,7 +55,7 @@ function e2eScope (files, doc, baseDoc) {
   const picked = new Set()
   for (const f of files) {
     // Unit tests and main's own tests (run with the OCR job in full) touch nothing the overlay runs.
-    if (/^renderer\/test\/|^testing\/main\/|^testing\/vision\//.test(f) || f === 'README.md') continue
+    if (/^renderer\/test\/|^testing\/main\/|^testing\/vision\//.test(f) || f === 'README.md' || under(f, UNIT_FIXTURES)) continue
     const spec = /^testing\/e2e\/([^/]+\.spec\.ts)$/.exec(f)
     if (spec) { picked.add(spec[1]); continue }
     // The spec map itself: the specs whose paths changed against master's
@@ -56,7 +69,7 @@ function e2eScope (files, doc, baseDoc) {
       if (JSON.stringify(doc.smoke) !== JSON.stringify(baseDoc.smoke)) for (const s of doc.smoke) picked.add(s)
       continue
     }
-    const specs = Object.entries(doc.specs).filter(([, paths]) => paths.some(p => p.endsWith('/') ? f.startsWith(p) : f === p))
+    const specs = Object.entries(doc.specs).filter(([, paths]) => under(f, paths))
     if (!specs.length && isPoe2Path(f)) {
       for (const s of Object.keys(doc.specs)) if (/poe2/.test(s)) picked.add(s)
       continue
@@ -72,7 +85,7 @@ function e2eScope (files, doc, baseDoc) {
 function unitScope (files) {
   const related = new Set()
   for (const f of files) {
-    if (/^testing\/(main|vision|e2e|tools)\//.test(f)) continue
+    if (/^testing\/(main|vision|e2e|tools|fake-host|perf|electron)\//.test(f)) continue
     if (f === 'README.md') { related.add('test/woke/readme.test.ts'); continue }
     if (/^(renderer\/src|main\/src|ipc)\//.test(f) || /^renderer\/test\/.*\.test\.ts$/.test(f)) {
       related.add(path.posix.relative('renderer', f))
