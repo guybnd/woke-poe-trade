@@ -125,7 +125,8 @@
         <section v-else-if="item.mods.length" :class="$style.block">
           <div v-for="(m, i) in item.mods" :key="i" :class="[$style.mod, kindClass(i)]"><KwText :text="m" /></div>
         </section>
-        <section v-if="item.corrupted || item.mirrored" :class="$style.block">
+        <section v-if="item.corrupted || item.mirrored || item.sanctified" :class="$style.block">
+          <div v-if="item.sanctified" :class="$style.mod">Sanctified</div>
           <div v-if="item.mirrored" :class="$style.mod">Mirrored</div>
           <div v-if="item.corrupted" :class="$style.corrupted">{{ item.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</div>
         </section>
