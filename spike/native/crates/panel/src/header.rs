@@ -1,0 +1,211 @@
+//! The item's name and what it is: chips that switch parts of the search, and its numbers.
+use super::numbers::Num;
+use super::{Panel, PanelEvent};
+use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use woke_core::parser::item::ItemRarity;
+use woke_price::*;
+use woke_ui::theme::*;
+use woke_ui::widgets::{chip, picture, tip};
+
+/// The title's words for a trade category.
+fn category_name(id: &str) -> &'static str {
+    match id {
+        "map" => "Map", "jewel.abyss" => "Abyss Jewel", "accessory.amulet" => "Amulet", "accessory.belt" => "Belt",
+        "armour.chest" => "Body Armour", "armour.boots" => "Boots", "weapon.bow" => "Bow", "weapon.claw" => "Claw",
+        "weapon.dagger" => "Dagger", "weapon.rod" => "Fishing Rod", "flask" => "Flask", "armour.gloves" => "Gloves",
+        "armour.helmet" => "Helmet", "jewel" => "Jewel", "weapon.oneaxe" => "One-Handed Axe", "weapon.onemace" => "One-Handed Mace",
+        "weapon.onesword" => "One-Handed Sword", "armour.quiver" => "Quiver", "accessory.ring" => "Ring",
+        "weapon.runedagger" => "Rune Dagger", "weapon.sceptre" => "Sceptre", "armour.shield" => "Shield", "weapon.staff" => "Staff",
+        "weapon.twoaxe" => "Two-Handed Axe", "weapon.twomace" => "Two-Handed Mace", "weapon.twosword" => "Two-Handed Sword",
+        "weapon.wand" => "Wand", "weapon.warstaff" => "Warstaff", "jewel.cluster" => "Cluster Jewel",
+        "heistmission.blueprint" => "Heist Blueprint", "heistmission.contract" => "Heist Contract",
+        "heistequipment.heisttool" => "Heist Tool", "heistequipment.heistreward" => "Heist Brooch",
+        "heistequipment.heistweapon" => "Heist Gear", "heistequipment.heistutility" => "Heist Cloak",
+        "accessory.trinket" => "Trinket", "sanctum.relic" => "Sanctum Relic", "tincture" => "Tincture", "azmeri.charm" => "Charm",
+        "idol" => "Idol", "graft" => "Graft", "chart" => "Chart", "viscera" => "Viscera", "viscera.head" => "Head Viscera",
+        "viscera.body" => "Body Viscera", "viscera.arm" => "Arm Viscera", "viscera.leg" => "Leg Viscera",
+        "weapon.crossbow" => "Crossbow", "weapon.spear" => "Spear", "weapon.flail" => "Flail", "weapon.talisman" => "Talisman",
+        "weapon.trap" => "Trap", "armour.focus" => "Focus", "armour.buckler" => "Buckler",
+        _ => "Item",
+    }
+}
+
+pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
+    match r {
+        Some(ItemRarity::Magic) => MAGIC,
+        Some(ItemRarity::Rare) => RARE,
+        Some(ItemRarity::Unique) => c(0xd98a4a),
+        _ => NORMAL,
+    }
+}
+
+impl Panel {
+    fn heading(&self) -> SharedString {
+        let f = &self.preset().filters;
+        let s = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
+        s.name.clone().or_else(|| s.base_type.clone()).map(Into::into).unwrap_or_else(|| {
+            let id = s.category_trade.as_deref().or_else(|| s.category.as_ref().and_then(woke_price::trade::category::trade_id));
+            category_name(id.unwrap_or_default()).into()
+        })
+    }
+    /// The base under a unique's name, or beside a name that isn't the base.
+    fn base_name(&self, heading: &str) -> Option<String> {
+        if let Some(b) = &self.item.unique_base {
+            return Some(if self.item.is_vestigial { format!("Vestigial {}", b.name) } else { b.name.clone() });
+        }
+        let relaxed = self.preset().filters.search_relaxed.is_some();
+        (!relaxed && self.item.info.name != heading).then(|| self.item.info.name.clone())
+    }
+    /// The colour of the rarity searched, else the item's own.
+    fn heading_colour(&self) -> Rgba {
+        match self.preset().filters.rarity.as_ref().filter(|r| !r.disabled).map(|r| r.value.as_str()) {
+            Some("normal") => NORMAL,
+            Some("magic") => MAGIC,
+            Some("rare") => RARE,
+            _ => rarity_colour(self.item.rarity),
+        }
+    }
+
+    pub(crate) fn header(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let name = self.heading();
+        let base = self.base_name(&name);
+        let swap = self.preset().filters.search_relaxed.as_ref().map(|r| r.disabled);
+        let level = self.level_shown();
+        let nums: Vec<Num> = Num::CHIPS.into_iter()
+            .filter(|n| self.num(*n).is_some() && (!matches!(n, Num::ItemLevel | Num::RequiredLevel) || *n == level)).collect();
+        // Three stand slim beside the name and switches; a fourth starts a second column.
+        let slim = nums.len() >= 3;
+        let rows = if slim { 3 } else { 2 };
+        let mut columns = Vec::new();
+        for part in nums.chunks(rows) {
+            let list: Vec<AnyElement> = part.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
+            columns.push(div().flex().flex_col().items_end().gap(px(if slim { 2. } else { 6. })).children(list));
+        }
+        let colours = self.preset().filters.socket_colours.is_some()
+            .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
+
+        let title = div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
+            .child(div().min_w_0().truncate().child(name))
+            .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
+                .tooltip(tip(if own { "Searching this base type only.\nClick: search any item of this category." }
+                    else { "Searching any item of this category.\nClick: search this base type only." }))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
+                    this.changed(cx);
+                })));
+        div().flex().gap(px(10.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE)
+            .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
+                .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
+                    .children(base.map(|b| div().min_w_0().truncate().label(px(12.)).text_color(DIM).child(b)))
+                    .children(colours.map(|c| div().flex().ml_auto().children(c))))
+                .child(div().flex().flex_wrap().items_center().gap(px(6.)).children(self.switches(cx))))
+            .child(div().flex().flex_none().gap(px(6.)).children(columns))
+            .into_any_element()
+    }
+
+    fn switches(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let f = &self.preset().filters;
+        let mut out: Vec<AnyElement> = Vec::new();
+        if let Some(k) = f.corrupted {
+            let word = match k.search {
+                CorruptedSearch::Any => "Any",
+                CorruptedSearch::Corrupted if k.twice => "Twice Corrupted",
+                CorruptedSearch::Corrupted => "Corr",
+                CorruptedSearch::NotCorrupted => "Not",
+            };
+            out.push(chip("corrupted", k.search != CorruptedSearch::Any).tooltip(tip("Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)."))
+                .child(self.orb("Vaal Orb", 0xb03a2e)).child(div().min_w(px(26.)).text_center().child(word))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(k) = &mut this.preset_mut().filters.corrupted {
+                        k.search = match k.search {
+                            CorruptedSearch::Any => CorruptedSearch::Corrupted,
+                            CorruptedSearch::Corrupted => CorruptedSearch::NotCorrupted,
+                            CorruptedSearch::NotCorrupted => CorruptedSearch::Any,
+                        };
+                    }
+                    this.changed(cx);
+                })).into_any_element());
+        }
+        let exact = match &f.search_relaxed { Some(r) if !r.disabled => &r.search, _ => &f.search_exact };
+        if let Some(sub) = &exact.sub {
+            let name = sub.search.name.clone().or_else(|| sub.search.base_type.clone()).unwrap_or_default();
+            out.push(chip("sub", !sub.disabled).child(name).on_click(cx.listener(|this, _, _, cx| {
+                let f = &mut this.preset_mut().filters;
+                let s = match &mut f.search_relaxed { Some(r) if !r.disabled => &mut r.search, _ => &mut f.search_exact };
+                if let Some(sub) = &mut s.sub { sub.disabled = !sub.disabled }
+                this.changed(cx);
+            })).into_any_element());
+        }
+        for (i, inf) in f.influences.iter().enumerate() {
+            let name = format!("{:?}", inf.value);
+            out.push(chip(("influence", i), !inf.disabled).px(px(6.)).tooltip(tip(name.clone())).child(picture(&format!("influence-{name}.png"), 18.))
+                .when(f.influences.len() == 1, |d| d.child(name.clone()))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let inf = &mut this.preset_mut().filters.influences[i];
+                    inf.disabled = !inf.disabled;
+                    this.changed(cx);
+                })).into_any_element());
+        }
+        if let Some(r) = &f.rarity && self.item.rarity != Some(ItemRarity::Unique) {
+            let (word, ink, orb) = match r.value.as_str() {
+                _ if r.disabled => ("Any", None, 0xb08a4a),
+                "normal" => ("Normal", Some(NORMAL), 0x9a9a9a),
+                "magic" => ("Magic", Some(MAGIC), 0x5a6ad0),
+                "rare" => ("Rare", Some(RARE), 0xc8b04a),
+                _ => ("Any", None, 0xb08a4a),
+            };
+            out.push(chip("rarity", ink.is_some()).tooltip(tip("Rarity filter. Click to change: Any, Normal, Magic, Rare."))
+                .when_some(ink, |d, ink| d.border_color(ink).text_color(ink))
+                .child(self.orb("rarity", orb)).child(div().min_w(px(40.)).text_center().child(word))
+                .on_click(cx.listener(|this, _, _, cx| { this.next_rarity(); this.changed(cx) })).into_any_element());
+        }
+        // Lit means: this one only.
+        type Get = fn(&mut ItemFilters) -> Option<&mut Switch>;
+        let plain: [(&'static str, Option<Switch>, bool, &'static str, Get); 6] = [
+            ("sanctified", f.sanctified, false, "Sanctified", |f| f.sanctified.as_mut()),
+            ("unidentified", f.unidentified, false, "Unidentified", |f| f.unidentified.as_mut()),
+            ("foil", f.foil, false, "Foil Unique", |f| f.foil.as_mut()),
+            // A plain "Mirrored" sends nothing: only "Not mirrored" is lit.
+            ("mirrored", f.mirrored, true, if f.mirrored.is_some_and(|m| m.disabled) { "Not Mirrored" } else { "Mirrored" }, |f| f.mirrored.as_mut()),
+            ("uncatalysed", f.not_catalysed, false, "Not Catalysed", |f| f.not_catalysed.as_mut()),
+            ("split", f.split, true, if f.split.is_some_and(|m| m.disabled) { "Not Split" } else { "Split" }, |f| f.split.as_mut()),
+        ];
+        for (id, at, lit_off, word, get) in plain {
+            let Some(s) = at.filter(|s| !s.hidden) else { continue };
+            out.push(chip(id, s.disabled == lit_off).child(word).on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
+                this.changed(cx);
+            })).into_any_element());
+        }
+        if let Some(v) = &f.veiled {
+            out.push(chip("veiled", !v.disabled).child("Veiled").on_click(cx.listener(|this, _, _, cx| {
+                if let Some(v) = &mut this.preset_mut().filters.veiled { v.disabled = !v.disabled }
+                this.changed(cx);
+            })).into_any_element());
+        }
+        out
+    }
+
+    /// An orb's picture comes with the prices; until then its colour.
+    fn orb(&self, _name: &str, colour: u32) -> AnyElement {
+        div().flex_none().size(px(12.)).mx(px(2.)).rounded_full().bg(vertical(c(colour), ca(colour, 0.45))).border_1().border_color(ca(0, 0.6)).into_any_element()
+    }
+
+    fn next_rarity(&mut self) {
+        let Some(r) = &mut self.preset_mut().filters.rarity else { return };
+        let next = match r.value.as_str() { _ if r.disabled => "normal", "normal" => "magic", "magic" => "rare", "rare" => "nonunique", _ => "normal" };
+        r.value = next.into();
+        r.disabled = false;
+    }
+
+    /// Search, and what else can be asked before the first search.
+    pub(crate) fn search_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().items_center().gap(px(4.)).pt(px(8.))
+            .child(woke_ui::widgets::button("search").min_w(px(80.)).h(px(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+                .on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
+            .child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
+                .tooltip(tip("Search, then show only sellers with 2 or more copies at one price."))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::SearchBulk))))
+            .into_any_element()
+    }
+}

@@ -1,0 +1,41 @@
+//! The window around the check: stone, frame, crest and title bar.
+use super::{Panel, PanelEvent};
+use gpui::{Context, MouseButton, Window, bounds, canvas, div, point, prelude::*, px, size};
+use woke_ui::art::{self, Set};
+use woke_ui::theme::*;
+use woke_ui::widgets::{picture, tip};
+
+pub const WIDTH: f32 = 460.;
+const TITLE: f32 = 40.;
+
+impl Render for Panel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let set = self.set();
+        let head = self.header(window, cx);
+        let mods = self.mods(window, cx);
+        let search = self.search_row(cx);
+        div().relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
+            .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
+            .child(canvas(|_, _, _| (), move |b, _, w, _| {
+                if let Some(stone) = set.get("stone") {
+                    let s = stone.size(0);
+                    art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.));
+                }
+            }).absolute().size_full())
+            .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
+                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().child(head).child(div().pt(px(4.)).child(mods)).child(search)))
+            .child(canvas(|_, _, _| (), move |b, _, w, _| {
+                if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
+                let bar = bounds(b.origin, size(b.size.width, px(TITLE)));
+                art::title_bar(w, set, bar);
+                art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
+            }).absolute().size_full())
+            .child(div().absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(self.title.clone()))
+            .child(div().id("close").absolute().top(px(7.)).right(px(if set == Set::Poe2 { 14. } else { 10. })).size(px(22.)).cursor_pointer().tooltip(tip("Close"))
+                .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
+    }
+}

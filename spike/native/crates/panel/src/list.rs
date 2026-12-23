@@ -1,0 +1,148 @@
+//! The mods: their heading, the tiles over them and the rows in order.
+use super::Panel;
+use gpui::{AnyElement, Context, Rgba, Window, div, prelude::*, px, relative};
+use woke_price::look::order::{AffixSide, Line, SideSlots};
+use woke_price::look::tiles::{self, Cell, Paint};
+use woke_price::*;
+use woke_ui::theme::*;
+use woke_ui::widgets::{separator, tip};
+
+fn paint(p: Paint) -> Rgba {
+    c(match p {
+        Paint::Plain => 0xa8884f,
+        Paint::Phys | Paint::Armour => 0xc9c4ba,
+        Paint::Fire => 0xe0613f,
+        Paint::Cold => 0x5f9fe0,
+        Paint::Lightning => 0xe8c94c,
+        Paint::Ele => 0xe0a050,
+        Paint::Chaos => 0xc06ad8,
+        Paint::Evasion => 0x6fbf73,
+        Paint::EnergyShield => 0x7fb0e8,
+        Paint::Ward => 0xd9a35f,
+    })
+}
+
+impl Panel {
+    pub(crate) fn mods(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let layout = self.layout.clone();
+        if self.stats().is_empty() { return div().into_any_element() }
+        let head = self.list_head(cx);
+        if !self.list_open { return div().child(head).into_any_element() }
+        let rows: Vec<FilterOrGroup> = self.stats().to_vec();
+        let mut list: Vec<AnyElement> = Vec::new();
+        for line in &layout.lines {
+            match line {
+                Line::Separator => list.push(separator().into_any_element()),
+                Line::Heading { side, slots, empty } => list.push(self.side_head(*side, *slots, *empty, cx)),
+                Line::Row { at, faded } => {
+                    list.push(self.mod_row(rows[*at].head(), *faded, window, cx));
+                    if let FilterOrGroup::Group(g) = &rows[*at] && g.expanded {
+                        for r in &g.stats { list.push(div().ml(px(28.)).child(self.mod_row(r, *faded, window, cx)).into_any_element()) }
+                    }
+                }
+            }
+        }
+        div().flex().flex_col()
+            .child(head)
+            .child(div().mx(px(-6.)).pt(px(8.)).pb(px(6.)).flex().flex_col().bg(ca(0, 0.28)).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(well_shadow())
+                .children(self.tiles(cx)).children(list))
+            .into_any_element()
+    }
+
+    fn list_head(&self, cx: &mut Context<Self>) -> AnyElement {
+        let l = &self.layout;
+        let (on, all) = (self.countable().filter(|r| !r.disabled).count(), self.countable().count());
+        let glyph = match on { 0 => '\u{f0c8}', n if n == all => '\u{f14a}', _ => '\u{f146}' };
+        let hidden = l.hidden;
+        let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
+        div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
+            .child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
+                .when(on > 0, |d| d.text_color(FG))
+                .child(icon(glyph, px(12.)).when(on == 0, |d| d.opacity(0.6))).child("All")
+                .tooltip(tip(if on > 0 { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_all(cx))))
+            .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
+                .child(if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
+                .child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(10.)).text_color(DIM))
+                .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
+            .when(self.list_open && hidden > 0, |d| d.child(quiet(div().id("hidden").ml_auto().text_size(px(12.75)))
+                .child(if self.shown.hidden_too { format!("Hide {hidden}") } else { format!("+{hidden} hidden") })
+                .tooltip(tip("The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."))
+                .on_click(cx.listener(|this, _, _, cx| { this.shown.hidden_too = !this.shown.hidden_too; this.changed(cx) }))))
+            .into_any_element()
+    }
+
+    fn side_head(&self, side: AffixSide, slots: Option<SideSlots>, empty: Option<usize>, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().items_center().gap(px(6.)).pt(px(4.)).pb(px(1.)).px(px(10.)).label(XS).text_color(DIM)
+            .child(side.label())
+            .children(slots.map(|s| div().num(XS).opacity(0.8).child(format!("{}/{}", s.used, s.max))))
+            .child(div().flex_1().h(px(1.)).bg(LINE))
+            .children(empty.zip(slots).map(|(at, s)| {
+                let row = self.stats()[at].head();
+                let (id, on) = (row.id, !row.disabled);
+                div().id(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
+                    .when(!on, |d| d.border_dashed()).when(on, |d| d.bg(CHIP_ON).text_color(GOLD_HI))
+                    .hover(|h| h.bg(CHIP_ON).text_color(GOLD_HI))
+                    .child(format!("{} {} empty", if on { "\u{2713}" } else { "+" }, s.open))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle(id, cx)))
+            }))
+            .into_any_element()
+    }
+
+    fn tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let l = &self.layout;
+        if l.tiles.is_none() && l.chips.is_empty() { return None }
+        let groups = l.tiles.iter().flat_map(|t| &t.groups).map(|g| {
+            let strip = g.len() > 1;
+            div().flex().when(strip, |d| d.w_full())
+                .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, strip, i > 0, cx)))
+        }).collect::<Vec<_>>();
+        let chips = l.chips.iter().map(|at| self.chip(*at, cx)).collect::<Vec<_>>();
+        Some(div().flex().flex_wrap().gap(px(4.)).mx(px(6.)).mb(px(4.)).pb(px(6.)).border_b_1().border_color(GOLD_FADE)
+            .children(groups).children(chips).into_any_element())
+    }
+
+    fn tile(&self, cell: &Cell, strip: bool, joined: bool, cx: &mut Context<Self>) -> AnyElement {
+        let row = cell.row.map(|at| self.stats()[at].head());
+        let on = row.is_some_and(|r| !r.disabled);
+        let id = row.map(|r| r.id);
+        let ink = if let [one] = cell.paint[..] && one != Paint::Plain { paint(one) } else { FG };
+        let mut hint = cell.name.to_string();
+        if let Some(r) = &cell.range { hint += &format!("\n{} to {}{}", r.min, r.max, if r.note.is_empty() { String::new() } else { format!(" {}", r.note) }) }
+        if cell.row.is_some() { hint += if on { "\nClick to stop searching for it." } else { "\nClick to search for it." } }
+        div().id(cell.key).relative().flex().items_center().justify_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
+            .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
+            .when(strip, |d| d.flex_1()).when(joined, |d| d.ml(px(-1.)))
+            .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
+            .tooltip(tip(hint))
+            .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(ink).child(cell.text.clone()))
+            .child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase()))
+            .when_some(cell.fill.filter(|_| !cell.fixed), |d, k| d.child(
+                div().absolute().left_0().right_0().bottom_0().h(px(4.)).bg(c(0x2a2114))
+                    .child(div().absolute().left_0().top_0().bottom_0().w(relative(k as f32)).bg(gpui::linear_gradient(90.,
+                        gpui::linear_color_stop(FRAME, 0.), gpui::linear_color_stop(GOLD_HI, 1.))))
+                    .child(div().absolute().top(px(-2.)).bottom_0().left(relative(k as f32)).ml(px(-2.)).w(px(2.)).bg(c(0xf4ead2)))))
+            .when_some(id, |d, id| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI)).on_click(cx.listener(move |this, _, _, cx| this.pick_tile(id, cx))))
+            .into_any_element()
+    }
+
+    fn chip(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
+        let row = self.stats()[at].head();
+        let (id, on, not) = (row.id, !row.disabled, row.not && !row.disabled);
+        let chip = tiles::chip(row);
+        div().id(("chip", id.0 as usize)).flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
+            .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { DIM })
+            .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
+            .tooltip(tip(chip.full.clone()))
+            .when(not, |d| d.child("Not"))
+            .when(!chip.kind.is_empty(), |d| d.child(icon('\u{f3a5}', px(12.)).text_color(MOD_ENCHANT)))
+            .when(!chip.num.is_empty(), |d| d.child(div().when(not, |d| d.line_through()).child(chip.num.clone())))
+            .on_click(cx.listener(move |this, _, _, cx| this.pick_tile(id, cx)))
+            .into_any_element()
+    }
+
+    /// Any, Near or Top for one row.
+    pub(crate) fn roll_pick(&self, _f: &StatFilter, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+}
