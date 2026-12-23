@@ -14,6 +14,10 @@ export const POE2_LEAGUE = 'Dawn of the Hunt'
 // Item text as PoE 2 copies it (Ctrl+Alt+C), from fixtures/poe2 or inline.
 export const poe2Item = (name: string) => fs.readFileSync(path.join(FIXTURES, 'poe2', `${name}.txt`), 'utf8').replace(/\r\n/g, '\n')
 
+// A ring whose Mana an 18% catalyst raised. The game writes a raised mod as
+// "— 51% Increased" (RareRubyInstilled); the saved ring's copy lacks it.
+export const CATALYSED_RING = poe2Item('RareRingResLife').replace('(Tier: 1) — Mana }', '(Tier: 1) — Mana — 18% Increased }')
+
 export const DIVINE = `Item Class: Stackable Currency
 Rarity: Currency
 Divine Orb

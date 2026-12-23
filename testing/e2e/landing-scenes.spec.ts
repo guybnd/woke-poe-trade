@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
-import { POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
+import { CATALYSED_RING, POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
 import { liveDense, liveExchange } from './site-dress'
 import { liveNinjaPoe2, siteDir } from './site-snap'
 import { clearDocs, firstRead, localIcons, showcaseSite } from './profit-showcase'
@@ -808,7 +808,7 @@ test('poe2: a total opened into its mods', async ({ overlay }) => {
 test('poe2: a catalyst in a roll', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
+  await overlay.copyItem(CATALYSED_RING)
   const win = overlay.page.locator('#price-window')
   const line = win.locator('.w-poe-line', { hasText: 'maximum Mana' })
   await line.locator('.w-poe-line-text').first().click(SLOW)

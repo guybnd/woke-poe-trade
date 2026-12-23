@@ -1,7 +1,7 @@
 // A catalysed row's slider stripes the part only catalysed items reach, and says so
 // once the min leaves out every item without catalyst quality (Guy's pick B).
 import { test, expect } from './harness'
-import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { CATALYSED_RING, poe2League, routePoe2 } from './poe2-world'
 
 for (const style of ['poe', 'standard']) {
   test(`${style}: the catalyst-only part of the slider is marked`, async ({ overlay }) => {
@@ -31,7 +31,7 @@ for (const style of ['poe', 'standard']) {
 test('poe2: the catalyst-only part of the slider is marked, the Q tag asks for the quality', async ({ overlay }) => {
   const { searches } = await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
+  await overlay.copyItem(CATALYSED_RING)
   const win = overlay.page.locator('#price-window')
   await expect(win).toContainText('maximum Mana', { timeout: 30_000 })
   await expect(win.locator('[data-catalyst-band]')).toHaveCount(1)
