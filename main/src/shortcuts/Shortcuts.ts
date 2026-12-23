@@ -258,7 +258,7 @@ export class Shortcuts {
               if (action.focusOverlay && this.overlay.wasUsedRecently) {
                 // woke: a Ctrl still held is let go here, not at the press: the
                 // window that opens takes plain clicks and keys.
-                if (entry.keepModKeys && entry.shortcut.startsWith('Ctrl + ')) uIOhook.keyToggle(UiohookKey.Ctrl, 'up')
+                if (entry.keepModKeys && action.target === 'price-check' && entry.shortcut.startsWith('Ctrl + ')) uIOhook.keyToggle(UiohookKey.Ctrl, 'up')
                 this.overlay.assertOverlayActive()
               }
             }).catch(() => {
