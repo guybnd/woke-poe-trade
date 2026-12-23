@@ -9,7 +9,8 @@
 // never moves the mouse, types only while its own windows are in front (it stops
 // otherwise), and puts the clipboard and the window in front back afterwards.
 // --hidden runs it on a desktop nobody sees, where Windows gives no focus and no
-// keys: it only checks that the app starts and the test can talk to everything.
+// keys: it only checks that the app starts, a price check opens for an item handed to
+// it, and the test can talk to everything.
 //
 // Needs main built with `node build/script.mjs --prod` and the overlay built
 // (`renderer: npx vite build`). It uses the files the installer packs, not the
@@ -27,8 +28,8 @@ const mainDir = path.join(root, 'main')
 const hidden = process.argv.includes('--hidden')
 const asked = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const GAMES = {
-  poe1: { title: 'Path of Exile', item: 'items/rare-ring.txt' },
-  poe2: { title: 'Path of Exile 2', item: 'poe2/RareFocus.txt' }
+  poe1: { title: 'Path of Exile', item: 'items/rare-ring.txt', line: 'Adds 7 to 13 Physical Damage to Attacks', league: (config, list) => { config.leagueId = 'Standard'; config.woke.leagues = list } },
+  poe2: { title: 'Path of Exile 2', item: 'poe2/RareFocus.txt', line: '+75 to maximum Energy Shield', league: (config, list) => { config.woke.poe2 = { ...config.woke.poe2, leagueId: 'Standard', leagues: list } } }
 }
 if (process.platform !== 'win32') throw new Error('Windows only')
 
@@ -69,7 +70,7 @@ if (hidden && !process.env.WOKE_ON_HIDDEN_DESKTOP) {
 }
 
 async function run (game, deskExe) {
-  const { title, item } = GAMES[game]
+  const { title, item, line, league } = GAMES[game]
   const itemFile = path.join(root, 'testing/fixtures', item)
   const dir = path.join(stage, game)
   const appDir = path.join(dir, 'app')
@@ -103,11 +104,13 @@ async function run (game, deskExe) {
     if (answer.error) throw new Error(`${parts[0]}: ${answer.error}`)
     return answer.ok
   }
-  const app = spawn(path.join(mainDir, 'node_modules/electron/dist/electron.exe'), [appDir], {
+  const start = () => spawn(path.join(mainDir, 'node_modules/electron/dist/electron.exe'), [appDir], {
     env: { ...process.env, WOKE_GAME_TEST_DATA: data, ELECTRON_RUN_AS_NODE: undefined, VITE_DEV_SERVER_URL: '' }, stdio: ['ignore', 'pipe', 'pipe']
   })
+  let app = start()
   let log = ''
-  app.stdout.on('data', d => { log += d }); app.stderr.on('data', d => { log += d })
+  const listen = () => { app.stdout.on('data', d => { log += d }); app.stderr.on('data', d => { log += d }) }
+  listen()
   const door = async (what, body = {}) => {
     const port = fs.readFileSync(path.join(data, 'door'), 'utf8')
     const answer = await (await fetch(`http://127.0.0.1:${port}/${what}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(10000) })).json()
@@ -126,8 +129,10 @@ async function run (game, deskExe) {
   }
   const expect = async (what, f, ms) => { const r = await until(f, ms); check(r.ok, what, r.last) }
   const overlay = async () => (await ask('windows', app.pid)).find(w => w.topmost)
-  // Within 2 pixels: Electron rounds to whole units at 125 % and the like.
-  const near = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 2)
+  // Electron places windows in whole units of the display's scale: at 150 % each
+  // edge can be up to 1.5 pixels out, so a size up to 3.
+  let scale = 1
+  const near = (a, b) => ['x', 'y', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 2 * scale)
   const onGame = async () => {
     const o = await overlay()
     const g = await ask('picture', 'game')
@@ -141,7 +146,26 @@ async function run (game, deskExe) {
     const up = await until(async () => (await door('state')).loaded, 60000)
     check(up.ok, 'the app starts and its page loads', `${up.last}\n${log.slice(-1500)}`)
     if (!up.ok) return failed
+    // The price check needs a league. The app reads the list online and keeps
+    // the last one, so offline a second start with a kept one has it.
+    const configFile = path.join(settings, 'config.json')
+    await door('save')
+    const saved = await until(async () => !!JSON.parse(fs.readFileSync(configFile, 'utf8')).woke)
+    check(saved.ok, 'it saves its settings', saved.last)
+    await door('quit')
+    const quit = await until(() => app.exitCode === 0)
+    check(quit.ok, 'it quits by itself', `exit ${app.exitCode}`)
+    if (!saved.ok || !quit.ok) return failed
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
+    league(config, { list: ['Standard'], known: ['Standard'] })
+    fs.writeFileSync(configFile, JSON.stringify(config))
+    fs.rmSync(path.join(data, 'door'))
+    app = start(); listen()
+    const again = await until(async () => (await door('state')).loaded, 60000)
+    check(again.ok, 'and starts again with them', `${again.last}\n${log.slice(-1500)}`)
+    if (!again.ok) return failed
     const state = await door('state')
+    scale = state.scale
     check(path.resolve(state.userData).startsWith(path.resolve(data)), 'it uses the empty test settings', state.userData)
     await ask('app', app.pid)
     const area = await ask('screen')
@@ -152,6 +176,8 @@ async function run (game, deskExe) {
     check(picture.width > 900 && picture.height > 600, 'the stand-in game opens', JSON.stringify(picture))
     if (hidden) {
       check(Array.isArray(await ask('windows', app.pid)) && Array.isArray(await door('registered', { keys: HOTKEYS })), 'the test can see windows and hotkeys')
+      await door('copied', { text: fs.readFileSync(itemFile, 'utf8') })
+      await expect(`a copied item opens the price check (${line})`, () => door('shows', { text: line }), 8000)
       return failed
     }
     await ask('keepClipboard')
@@ -184,8 +210,7 @@ async function run (game, deskExe) {
     await ask('got', 'game')
     await ask('press', 'Ctrl+D')
     await expect('Ctrl + D copies the item from the game', async () => { const g = await ask('got', 'game'); return g.some(k => /^C\+/.test(k)) || g })
-    const name = fs.readFileSync(itemFile, 'utf8').split(/\r?\n/)[2]
-    await expect(`and the price check opens for it (${name})`, () => door('shows', { text: name }), 8000)
+    await expect(`and the price check opens for it (${line})`, () => door('shows', { text: line }), 8000)
     check((await ask('held')).length === 0, 'no key is left held down')
     if ((await ask('inFront')) !== 'game') { await ask('press', 'Escape'); await until(() => inFront('game')) }
 
