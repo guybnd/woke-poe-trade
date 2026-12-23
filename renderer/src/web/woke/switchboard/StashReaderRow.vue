@@ -21,8 +21,8 @@
 </template>
 
 <script setup lang="ts">
-// The stash reader's row under Economy, shown to every player (off until they
-// turn it on). Turning it on asks first, with the risk; no banner after that.
+// The stash reader's row under Economy, shown to every player. On by default;
+// turning it back on asks first, with the risk.
 import { defineAsyncComponent } from 'vue'
 import { WBanner, WButton, WToggle } from '../ui'
 import { personalForced, personalOn } from '../personal'

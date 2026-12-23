@@ -30,7 +30,10 @@ function shortcutsOf (config: Config): ShortcutAction[] {
 
   const price = widget<PriceCheckWidget>('price-check')
   add(price.hotkey && `${price.hotkeyHold} + ${price.hotkey}`, copyItem('price-check', false), true)
-  add(price.hotkeyLocked, copyItem('price-check', true))
+  // With a plain Ctrl key, main lets go of Ctrl itself once the overlay takes
+  // over: let go here, a second D would reach the game as a plain D. Other keys
+  // are let go now, as the copy must not see a held Shift.
+  add(price.hotkeyLocked, copyItem('price-check', true), /^Ctrl \+ [^+]+$/.test(price.hotkeyLocked ?? ''))
   add(price.wokePinKey, event(PRICE_PIN_TARGET))
 
   // Sent even when it isn't set.

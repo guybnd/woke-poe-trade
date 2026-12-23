@@ -17,6 +17,7 @@ describe('seedLootFilterWidget', () => {
     const w = seedLootFilterWidget(1, ['Alt + F'])
     expect(w.sampleHotkey).toBeNull()
     expect(w.editorHotkey).toBe('Alt + Shift + F')
+    expect(w.reloadHotkey).toBe('Ctrl + Alt + F')
     expect(seedLootFilterWidget(1, ['Shift + Alt + F']).editorHotkey).toBeNull()
   })
 })

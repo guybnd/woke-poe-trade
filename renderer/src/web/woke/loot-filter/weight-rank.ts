@@ -1,4 +1,5 @@
 // A base's rank in Rare weights, as the Alt+F card reads and changes it.
+import { EXTRA_MAX } from './weight-settings'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
@@ -14,7 +15,7 @@ export function weightRow (store: LootFilterStore, config: LootFilterWidget, fac
   const w = config.presets.weights
   if (!w.on || (facts.itemLevel ?? 0) < ilvlSteps().i68) return null
   if (facts.rarity === 'Rare' && !!facts.identified !== id) return null
-  const bases = store.weightBases.value.length ? store.weightBases.value : (store.doc.value ? filterBases(store.doc.value, w.ranks) : [])
+  const bases = store.weightBases.value.length ? store.weightBases.value : (store.doc.value ? filterBases(store.doc.value, w.ranks, w.extra) : [])
   return pastedRare(facts, bases)
 }
 
@@ -38,6 +39,29 @@ export function setWeightRank (config: LootFilterWidget, row: BaseRow, to: RankK
   const orig = row.was ?? row.rank
   const rest = Object.fromEntries(Object.entries(w.ranks).filter(([n]) => n !== row.name))
   w.ranks = to === orig ? rest : { ...rest, [row.name]: to }
+}
+
+// The extra score of these bases or whole classes, in points (0 takes it off). A whole new object, so
+// it's one undo step however many bases it covers.
+export function setExtra (config: LootFilterWidget, names: readonly string[], points: number) {
+  if (Number.isFinite(points)) writeExtra(config, names, () => points)
+}
+
+// Each of them moved by this many points.
+export function stepExtra (config: LootFilterWidget, names: readonly string[], by: number) {
+  writeExtra(config, names, now => now + by)
+}
+
+function writeExtra (config: LootFilterWidget, names: readonly string[], to: (now: number) => number) {
+  const w = config.presets.weights
+  const next = new Map(Object.entries(w.extra ?? {}))
+  for (const n of names) {
+    const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, Math.round(to(next.get(n) ?? 0))))
+    if (p) next.set(n, p)
+    else next.delete(n)
+  }
+  // None left: no key, as in a filter saved before extra scores.
+  w.extra = next.size ? Object.fromEntries(next) : undefined
 }
 
 export const rankStep = (r: RankKey, dir: 1 | -1): RankKey | null => RANK_KEYS[RANK_KEYS.indexOf(r) + dir] ?? null

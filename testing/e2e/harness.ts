@@ -274,6 +274,9 @@ export class Overlay {
     // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
     if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
+    // And both price check keys: Ctrl + D closes on a mouse move here, Ctrl + Alt + D stays.
+    // The app's default is Ctrl + D for the one that stays (new-defaults.spec.ts).
+    if (priceCheck && !this.appDefaults) Object.assign(priceCheck, { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' })
     opts.patch?.(config)
     // The website's pictures: real PoE 2 prices, a search window that fits a card.
     await siteWorld(this.page, opts.game ?? 'poe1', config)
@@ -507,14 +510,14 @@ export class Overlay {
     await this.moveMouse(x, y)
     this.app.pressMouse(x, y)
     this.app.releaseMouse()
-    await this.moveMouse(1000, 900)
+    await this.moveMouse(300, 500)
   }
 
   async clickDockIconAndLeave (moduleId: string) {
     const box = await this.dockIcon(moduleId).boundingBox()
     if (!box) throw new Error(`Dock icon ${moduleId} is not on screen`)
     this.app.pressMouse(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2))
-    this.app.moveMouse(1000, 900)
+    this.app.moveMouse(300, 500)
   }
 }
 
@@ -592,6 +595,13 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     await fakeApp.signOut()
   }
 })
+
+// Settings › All modules is open: signs in to the test's pathofexile.com from
+// Net worth's row (`site.reply` answers /my-account as Tester#1234).
+export async function signInStash (settings: Locator) {
+  await settings.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+}
 
 // Presses a price check's Search without moving the mouse. The mouse coming
 // onto the Search row from the filters searches at once (hover to search), so

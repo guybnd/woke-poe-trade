@@ -1,0 +1,1 @@
+- `Ctrl + D` pressed twice while you keep holding `Ctrl` no longer sends a plain `D` to the game.

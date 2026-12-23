@@ -195,7 +195,7 @@ export function buildTools (deps: LinkDeps): ToolDef[] {
       run: async (a) => {
         const league = await leagueOf(deps, a.league)
         const cache = await deps.stashCache(league)
-        if (!cache) return { league, tabs: [], note: 'No stash read for this league. Turn on the stash reader in the app (Net worth) and read once.' }
+        if (!cache) return { league, tabs: [], note: 'No stash read for this league. Sign in from Net worth in the app and read once.' }
         const tabName = str(a.tab)
         const search = str(a.search)
         const tabs = cache.tabs.filter(t => !tabName || has(t.name, tabName))

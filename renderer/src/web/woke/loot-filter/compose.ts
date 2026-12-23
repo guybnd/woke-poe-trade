@@ -202,7 +202,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // PoE 2 scores its gear the same way, on its own bases, ranks and item
   // levels (weights.ts); the identified-mod rows read PoE 1's affix table, so
   // they stay off there.
-  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
+  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks, cfg.presets.weights.extra) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).
   const weights = applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, poe2 ? [] : cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).

@@ -17,6 +17,7 @@ const PENDING: string[] = []
 // Name the file and the expression, and why it stays short.
 const DYNAMIC: Record<string, string> = {
   'ui/WSettingRow.vue :text="hint"': 'passes the hint of the row, which the scan checks where it is written',
+  'settings/HotkeysPage.vue :text="hotkeyHelp(f, config)!"': 'the texts of settings/hotkey-help.ts, checked by hotkey-help.test.ts',
   'settings/ModulePage.vue :hint="m.description"': 'module descriptions, checked by the module list test below',
   'settings/ScreenPage.vue :hint="m.description"': 'module descriptions, checked by the module list test below',
   'settings/ScreenPage.vue :hint="f.off ? \'Module off\' : undefined"': 'two words',

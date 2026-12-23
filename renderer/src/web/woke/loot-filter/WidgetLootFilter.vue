@@ -25,7 +25,7 @@
             </div>
           </template>
           <div v-if="reloadWaiting" :class="$style.reload">
-            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press the refresh button by the item filter list, then reload here.</div>
+            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.</div>
             <div v-else class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" @click="store.reloadInGame(true)">Reload now</WButton>
@@ -106,7 +106,7 @@ import { WEIGHT_TYPE as WEIGHT_TYPE_ID } from './weight-settings'
 import FilterEditor from './FilterEditor.vue'
 import { useGoto } from '../tab-bar/goto'
 import { askLegend } from './legend-ask'
-import { askGearRanks, askGearScore, askRareLegend } from './gear-drag'
+import { askBaseExtra, askGearRanks, askGearScore, askRareLegend } from './gear-drag'
 import { useLootFilter } from './store'
 import { isValidEdit } from './edits'
 import { cleanEdit, setFilterApplier } from '../claude-link/suggestions'
@@ -117,6 +117,7 @@ import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
 import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
+import { RELOAD_STEPS } from './new-file'
 import type { Anchor } from '@/web/overlay/widgets'
 import { activeGame } from '../game'
 import { lootGame } from './loot-game'
@@ -224,7 +225,7 @@ const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: '
 // (cat:sg...) opens on the Equipment tab.
 useGoto(props.config, 'woke-loot-filter', {
   editor: openEditor,
-  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'noapp-copy': () => { openEditor() }, 'price-review': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'price-log': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'gear-special': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-pin': lootSpot('cat:orbs:Regal Orb'), 'exceptional-uniques': lootSpot('cat:uniqplain:'), 'loot-chancing': lootSpot('chancing') }
+  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'base-extra': () => { openEditor(); askBaseExtra() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'noapp-copy': () => { openEditor() }, 'price-review': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'price-log': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'gear-special': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-pin': lootSpot('cat:orbs:Regal Orb'), 'exceptional-uniques': lootSpot('cat:uniqplain:'), 'loot-chancing': lootSpot('chancing') }
 })
 
 // A change Claude suggested, applied from the Suggestions card: added like an
@@ -419,7 +420,7 @@ const allNotes = computed<Notice[]>(() => {
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
-  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Open the editor and save again.' })
+  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.' })
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
@@ -478,7 +479,7 @@ async function rebuild () {
     return
   }
   const priced = store.prices.lookup.value != null
-  if (await store.save()) toast(priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.')
+  if (await store.save()) toast((priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.') + store.newFileHint())
 }
 
 function otherLeague () {
@@ -492,7 +493,7 @@ function switchBack () {
 // One Strictness looser, in a file of its own (noapp.ts).
 async function exportNoApp (level?: number) {
   const got = await store.exportNoApp(level)
-  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
+  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ` (${RELOAD_STEPS} first: the game only sees new filters after that)` : ''}.`, { ms: 10000 })
 }
 
 function gotIt () {

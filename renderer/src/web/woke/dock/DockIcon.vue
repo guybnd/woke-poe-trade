@@ -69,6 +69,8 @@ const props = defineProps<{
   extras: DockEntry[]
   vertical: boolean
 }>()
+// The mouse is on it, or its card or menu is open.
+const emit = defineEmits<{ busy: [on: boolean] }>()
 
 const wm = inject<WidgetManager>('wm')!
 
@@ -107,6 +109,8 @@ const overIcon = useHoverZone(iconEl, { enabled: () => true, activate: () => tru
 const overCard = useHoverZone(cardEl, { enabled: () => cardOpen.value, activate: () => true })
 const overMenu = useHoverZone(menuEl, { enabled: () => menuOpen.value, activate: () => true })
 const hovering = computed(() => overIcon.value || overCard.value || overMenu.value)
+watch(() => hovering.value || showCard.value || menuOpen.value, on => { emit('busy', on) })
+onUnmounted(() => { emit('busy', false) })
 
 // Opens once the mouse rests on the icon, so sweeping past it doesn't pop the
 // card; closes a moment after leaving so moving onto the card doesn't flicker.

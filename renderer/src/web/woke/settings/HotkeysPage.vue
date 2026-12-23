@@ -12,7 +12,10 @@
     <template v-for="g in groups" :key="g.name">
       <w-setting-section :title="g.name">
         <div v-for="f in g.fields" :key="f.id" :class="[$style.row, { [$style.bad]: problemOf(f), [$style.off]: f.off }]" :data-hotkey-label="f.label">
-          <span :class="$style.label">{{ f.label }}</span>
+          <span :class="$style.name">
+            <span :class="$style.label">{{ f.label }}</span>
+            <w-info v-if="hotkeyHelp(f, config)" :text="hotkeyHelp(f, config)!" />
+          </span>
           <span :class="$style.status">
             <!-- A clash names the other action; a click takes you to it (settings polish pick A). -->
             <button v-if="clashWith(f).length" type="button" :class="$style.also" :title="problemOf(f) ?? undefined" data-clash-also
@@ -57,11 +60,12 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef } from 'vue'
 import type { Config } from '@/web/Config'
-import { WChip, WEmpty, WField, WHotkeyCell, WKbd, WSegmented, WSettingRow, WSettingSection, WToggle, normalizeKey, useHotkeyContext } from '../ui'
+import { WChip, WEmpty, WField, WHotkeyCell, WInfo, WKbd, WSegmented, WSettingRow, WSettingSection, WToggle, normalizeKey, useHotkeyContext } from '../ui'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { RESCUE_HOTKEY } from '@ipc/KeyToCode'
 import { poeBindNote, reservedKeyNote } from '../ui/hotkey-context'
-import { fieldKey, hotkeyFields } from './hotkey-fields'
+import { fieldKey, hotkeyFields, liftGroups } from './hotkey-fields'
+import { hotkeyHelp } from './hotkey-help'
 import { onOffText, resetTo } from '../ui/setting-reset'
 import type { HotkeyField } from './hotkey-fields'
 
@@ -136,7 +140,7 @@ const groups = computed(() => {
     if (map.get('Clashes')?.includes(f)) continue
     map.set(f.group, [...(map.get(f.group) ?? []), f])
   }
-  return [...map.entries()].map(([name, fields]) => ({ name, fields }))
+  return liftGroups([...map.entries()].map(([name, fields]) => ({ name, fields })))
 })
 </script>
 
@@ -157,6 +161,7 @@ const groups = computed(() => {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto 24px; align-items: center; gap: var(--w-s2);
   min-height: var(--w-row-h); padding: 2px var(--w-s1); border-bottom: 1px solid var(--w-line-soft);
 }
+.name { display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
 .label { color: var(--w-fg); font-size: var(--w-fs-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status { font-size: var(--w-fs-xs); color: var(--w-dim); text-align: right; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bad { background: color-mix(in srgb, var(--w-down) 10%, transparent); }
