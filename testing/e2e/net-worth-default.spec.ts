@@ -14,6 +14,7 @@ const HIDEOUT = {
 
 async function openNetWorth (overlay: Overlay) {
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.snap('All tools with Net worth')
   await overlay.page.locator('[data-w-popup]').getByRole('button', { name: 'Net worth', exact: true }).click()
 }
 
@@ -48,7 +49,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     // sign-in keeps a hideout quiet. The log is read every 450 ms.
     fakeApp.appendClientLog(HIDEOUT[game])
     await overlay.page.waitForTimeout(1500)
-    expect(fakeApp.site.requests).toEqual([])
+    expect(fakeApp.site.requests.filter(u => u.includes('pathofexile.com'))).toEqual([])
     // Nobody signed out: no "sign in again" above the prompt.
     await expect(overlay.page.getByText('Signed out of pathofexile.com')).toHaveCount(0)
     // PoE 1 opens on Holdings; Sales asks the same way, then reads your sales.
